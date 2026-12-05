@@ -165,7 +165,22 @@ Harte Regeln:
   (5/6 und 4/5), Grenzen < 30 s. 44 Unit-Tests + 5 UI-Tests grün.
   Hinweis: Replay-Sollwerte fassen gleiche Abschnitte hintereinander zusammen (eine Abfahrt Gipfel → Tal).
   Tests mit eigenem `-derivedDataPath build/DD`, falls Xcode gleichzeitig offen ist.
-  Nächster Schritt: Phase 3 (Ischgl-Daten und Karte), sobald Greg zustimmt.
+- 5.12.2026: **Phase 3 fertig (Ischgl-Daten und Karte).** Datenpaket Ischgl per
+  `Tools/fetch_resort.py` (OpenSkiMap-GeoJSON: 526 Pisten, 47 Lifte; Protomaps-Basiskarte z0–15 und
+  Mapterhorn-Gelände z0–12 als PMTiles, ausgeschnitten mit eigenem `Tools/pmtiles_extract.py`,
+  da fremde Binaries nicht ausgeführt werden dürfen). MapLibre Native 7.1 (SPM) mit lokalem Stil
+  (`MapStyle`, nur `pmtiles://file://` und `file://`-Glyphen). Pistenplan Silvretta Arena als
+  zoombares Bild (`Tools/fetch_pistenplan.sh`, nur private Nutzung). `MapMatcher` (HMM/Viterbi,
+  `SpatialIndex`) ordnet Abfahrten Pisten und Liftfahrten Liften zu, Schlüssel = `groupKey`
+  (`piste:<ref>`, `lift:<ref>`; Sektionen wie Silvrettabahn I/II teilen den Schlüssel).
+  `DayAnalyzer` (Version 2) = Erkennung + Zuordnung; Cache wird bei neuer Version neu berechnet.
+  Verlauf/Statistik zeigen Pisten und Lifte mit Anzahl, Karte mit Track und Detailblättern.
+  Drittes Replay `ischgl_real_day` fährt die echten Pisten (Dijkstra durchs Pistennetz).
+  53 Unit-Tests + 8 UI-Tests grün, IPA ~18 MB.
+  Lehren: Dieser Mac ist eine VM ohne Metal → MapLibre stürzt im Simulator ab; `MetalSupport`
+  schaltet dort auf die vereinfachte `SchematicMapView` um. Die echte Karte nur am iPhone prüfbar.
+  Ressourcen landen flach im Bundle → eindeutige Namen (`ischgl.runs.geojson`, `glyph~Font~0-255.pbf`).
+  Nächster Schritt: Phase 4 (Heatmap und Analyse), sobald Greg zustimmt.
 
 ## Offene Fragen
 

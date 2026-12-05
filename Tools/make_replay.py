@@ -84,6 +84,19 @@ class Day:
         self.last_truth = kind
         self.emit({"t": round(self.t, 2), "type": "truth", "kind": kind})
 
+    def truth_keys(self, kind, keys):
+        """Soll-Abschnitt mit Pisten-/Lift-Gruppen (für den Test der Zuordnung)."""
+        self.last_truth = kind
+        self.emit({"t": round(self.t, 2), "type": "truth", "kind": kind, "keys": keys})
+
+    def patch_truth_keys(self, keys):
+        for i in range(len(self.lines) - 1, -1, -1):
+            if '"type":"truth"' in self.lines[i]:
+                obj = json.loads(self.lines[i])
+                obj["keys"] = keys
+                self.lines[i] = json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
+                return
+
     def activity(self, kind, confidence="high"):
         self.emit({"t": round(self.t, 2), "type": "activity", "activity": kind, "confidence": confidence})
 

@@ -76,7 +76,9 @@ struct DayDetailView: View {
 
     @ViewBuilder
     private func content(_ segments: [Segment], _ summary: DaySummary) -> some View {
+        let resort = environment.resort(id: day.resortID)
         Section("Überblick") {
+            if let resort { LabeledContent("Skigebiet", value: resort.manifest.name) }
             LabeledContent("Abfahrten", value: "\(summary.runs.count)")
                 .accessibilityIdentifier("detail.runCount")
             LabeledContent("Liftfahrten", value: "\(summary.lifts.count)")
@@ -85,6 +87,12 @@ struct DayDetailView: View {
                 LabeledContent("Ende", value: end.formatted(date: .omitted, time: .shortened))
                 LabeledContent("Dauer", value: Format.duration(end.timeIntervalSince(day.startDate)))
             }
+            NavigationLink {
+                DayMapView(day: day)
+            } label: {
+                Label("Auf der Karte zeigen", systemImage: "map")
+            }
+            .accessibilityIdentifier("detail.map")
         }
         if !segments.isEmpty {
             Section {
@@ -123,13 +131,29 @@ struct DayDetailView: View {
             LabeledContent("Höchster Punkt", value: Format.altitude(day.maxAltitude))
             LabeledContent("Tiefster Punkt", value: Format.altitude(day.minAltitude))
         }
+        if let resort, !summary.pisteCounts.isEmpty {
+            Section("Pisten") {
+                ForEach(summary.pisteCounts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }, id: \.key) { key, count in
+                    ElementCountRow(title: resort.title(forGroup: key),
+                                    color: resort.piste(forGroup: key)?.difficulty.mapColor ?? .gray, count: count)
+                }
+            }
+            .accessibilityIdentifier("detail.pistes")
+        }
+        if let resort, !summary.liftCounts.isEmpty {
+            Section("Lifte") {
+                ForEach(summary.liftCounts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }, id: \.key) { key, count in
+                    ElementCountRow(title: resort.title(forGroup: key), color: .black, count: count, icon: "cablecar")
+                }
+            }
+        }
         if !summary.runs.isEmpty {
             Section("Abfahrten") {
                 ForEach(Array(summary.runs.enumerated()), id: \.element.id) { i, run in
                     NavigationLink {
-                        SegmentDetailView(title: "Abfahrt \(i + 1)", segment: run, wait: nil)
+                        SegmentDetailView(title: "Abfahrt \(i + 1)", day: day, segment: run, wait: nil)
                     } label: {
-                        SegmentRow(number: i + 1, segment: run)
+                        SegmentRow(number: i + 1, segment: run, resort: resort)
                     }
                     .accessibilityIdentifier("detail.run.\(i + 1)")
                 }
@@ -140,9 +164,9 @@ struct DayDetailView: View {
                 ForEach(Array(summary.lifts.enumerated()), id: \.element.id) { i, lift in
                     let wait = DaySummary.waitBefore(lift, in: segments)
                     NavigationLink {
-                        SegmentDetailView(title: "Liftfahrt \(i + 1)", segment: lift, wait: wait)
+                        SegmentDetailView(title: "Liftfahrt \(i + 1)", day: day, segment: lift, wait: wait)
                     } label: {
-                        SegmentRow(number: i + 1, segment: lift, wait: wait)
+                        SegmentRow(number: i + 1, segment: lift, wait: wait, resort: resort)
                     }
                 }
             }
@@ -150,7 +174,7 @@ struct DayDetailView: View {
         Section {
             LabeledContent("GPS-Punkte", value: "\(day.pointCount)")
         } footer: {
-            Text("Welche Piste und welcher Lift, Karte und Geschwindigkeits-Heatmap folgen in den nächsten Phasen.")
+            Text("Geschwindigkeits-Heatmap und Höhenprofil folgen in Phase 4.")
         }
     }
 }
@@ -160,6 +184,16 @@ private struct SegmentRow: View {
     let number: Int
     let segment: Segment
     var wait: TimeInterval?
+    var resort: Resort?
+
+    /// „12 → 13“ bzw. Liftname
+    private var elements: String? {
+        guard let resort, let matches = segment.matches else { return nil }
+        let keys = matches.compactMap(\.key)
+        guard !keys.isEmpty else { return nil }
+        if segment.kind == .lift { return resort.title(forGroup: segment.primaryKey ?? keys[0]) }
+        return keys.map { k in resort.piste(forGroup: k)?.ref ?? resort.title(forGroup: k) }.joined(separator: " → ")
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -169,6 +203,11 @@ private struct SegmentRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(segment.kind.title) \(number) · \(segment.start.formatted(date: .omitted, time: .shortened))")
                     .font(.subheadline.weight(.semibold))
+                if let elements {
+                    Text(segment.kind == .run ? "Piste \(elements)" : elements)
+                        .font(.caption)
+                        .lineLimit(1)
+                }
                 HStack(spacing: 10) {
                     Text(Format.duration(segment.duration))
                     if segment.kind == .lift {
@@ -190,12 +229,42 @@ private struct SegmentRow: View {
 
 /// Statistik einer einzelnen Abfahrt oder Liftfahrt.
 struct SegmentDetailView: View {
+    @Environment(AppEnvironment.self) private var environment
     let title: String
+    let day: SkiDayRecord
     let segment: Segment
     let wait: TimeInterval?
 
     var body: some View {
+        let resort = environment.resort(id: day.resortID)
         List {
+            if let resort, let matches = segment.matches, !matches.isEmpty {
+                Section(segment.kind == .lift ? "Lift" : "Pisten") {
+                    ForEach(Array(matches.enumerated()), id: \.offset) { _, m in
+                        if let key = m.key {
+                            LabeledContent {
+                                Text(Format.distance(m.distance))
+                            } label: {
+                                Label {
+                                    Text(resort.title(forGroup: key))
+                                } icon: {
+                                    Circle().fill(segment.kind == .lift ? .black
+                                                  : resort.piste(forGroup: key)?.difficulty.mapColor ?? .gray)
+                                        .frame(width: 10, height: 10)
+                                }
+                            }
+                        } else {
+                            LabeledContent("Abseits der Pisten", value: Format.distance(m.distance))
+                        }
+                    }
+                }
+                .accessibilityIdentifier("segment.elements")
+            }
+            NavigationLink {
+                DayMapView(day: day, highlight: segment)
+            } label: {
+                Label("Auf der Karte zeigen", systemImage: "map")
+            }
             Section("Zeit") {
                 LabeledContent("Start", value: segment.start.formatted(date: .omitted, time: .standard))
                 LabeledContent("Ende", value: segment.end.formatted(date: .omitted, time: .standard))
@@ -222,11 +291,35 @@ struct SegmentDetailView: View {
             Section {
                 LabeledContent("GPS-Punkte", value: "\(segment.pointCount)")
             } footer: {
-                Text("Pistenname, Karte und Heatmap dieser \(segment.kind.title) folgen in Phase 3 und 4.")
+                Text("Geschwindigkeits-Heatmap dieser \(segment.kind.title) folgt in Phase 4.")
             }
         }
         .navigationTitle(title)
         .accessibilityIdentifier("segment.detail")
+    }
+}
+
+/// Piste oder Lift mit „wie oft“.
+struct ElementCountRow: View {
+    let title: String
+    let color: Color
+    let count: Int
+    var icon: String?
+
+    var body: some View {
+        LabeledContent {
+            Text("\(count)×").monospacedDigit()
+        } label: {
+            Label {
+                Text(title)
+            } icon: {
+                if let icon {
+                    Image(systemName: icon).foregroundStyle(color)
+                } else {
+                    Circle().fill(color).frame(width: 10, height: 10)
+                }
+            }
+        }
     }
 }
 

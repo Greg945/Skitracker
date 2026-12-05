@@ -105,6 +105,49 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "7-Abfahrt")
     }
 
+    /// Offline-Karte mit Pisten, Liften und dem Track eines Tages auf echten Ischgler Pisten.
+    func testMapShowsResortAndTrack() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES",
+                               "-trackingReplay", "ischgl_real_day.skireplay",
+                               "-trackingReplaySpeed", "0"]
+        app.launch()
+        let start = app.buttons["today.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.buttons["today.start"])
+        waitForExpectations(timeout: 30)
+
+        app.tabBars.buttons["Karte"].tap()
+        sleep(5)   // Kacheln rendern
+        attachScreenshot(app, name: "8-Karte")
+        XCTAssertTrue(app.descendants(matching: .any)["map.attribution"].waitForExistence(timeout: 10))
+
+        app.segmentedControls["map.mode"].buttons["Pistenplan"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["map.plan"].waitForExistence(timeout: 10))
+        sleep(1)
+        attachScreenshot(app, name: "9-Pistenplan")
+
+        // Pisten im Tagesdetail
+        app.tabBars.buttons["Verlauf"].tap()
+        app.cells.firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["detail.runCount"].waitForExistence(timeout: 10))
+        for _ in 0..<3 { app.swipeUp() }
+        attachScreenshot(app, name: "10-Pisten-im-Tag")
+        let firstRun = app.buttons["detail.run.1"]
+        for _ in 0..<4 where !firstRun.isHittable { app.swipeUp() }
+        firstRun.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["segment.elements"].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "11-Abfahrt-Pisten")
+        app.buttons["Auf der Karte zeigen"].tap()
+        sleep(2)
+        attachScreenshot(app, name: "12-Abfahrt-Karte")
+
+        app.tabBars.buttons["Statistik"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["stats.runs"].waitForExistence(timeout: 10))
+        attachScreenshot(app, name: "13-Statistik")
+    }
+
     private func attachScreenshot(_ app: XCUIApplication, name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

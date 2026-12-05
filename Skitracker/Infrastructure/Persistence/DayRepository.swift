@@ -7,6 +7,8 @@ final class DayRepository {
     /// Container stürzt SwiftData beim nächsten Speichern ab (EXC_BAD_INSTRUCTION).
     let container: ModelContainer
     let context: ModelContext
+    /// Auswertung (Abschnitte + Pisten/Lifte). Die App setzt sie mit Skigebietsdaten.
+    var analyzer = DayAnalyzer()
 
     /// Nutzt den Haupt-Kontext, damit `@Query` in den Ansichten Änderungen sofort sieht.
     init(container: ModelContainer) {
@@ -39,16 +41,16 @@ final class DayRepository {
 
     /// Gespeicherte Abschnitte, falls sie zur aktuellen Erkennung passen.
     func storedSegments(of day: SkiDayRecord) -> [Segment]? {
-        guard day.segmentsVersion == SegmentDetector.version, let data = day.segmentsData else { return nil }
+        guard day.segmentsVersion == DayAnalyzer.version, let data = day.segmentsData else { return nil }
         return try? JSONDecoder().decode([Segment].self, from: data)
     }
 
     /// Abschnitte eines Tages; berechnet und speichert sie neu, wenn sie fehlen oder veraltet sind.
     func segments(of day: SkiDayRecord) -> [Segment] {
         if let stored = storedSegments(of: day) { return stored }
-        let segments = SegmentDetector.detect(points(of: day))
-        try? store(segments, in: day)
-        return segments
+        let result = analyzer.analyze(points(of: day))
+        try? store(result, in: day)
+        return result.segments
     }
 
     func engine(of day: SkiDayRecord) -> TrackingEngine? {
@@ -82,13 +84,15 @@ final class DayRepository {
         day.isActive = false
         day.endDate = engine.metrics.lastDate ?? .now
         day.engineState = nil   // nicht mehr nötig, spart Platz
-        try store(SegmentDetector.detect(points(of: day)), in: day)
+        try store(analyzer.analyze(points(of: day)), in: day)
     }
 
     /// Speichert Abschnitte und die Zähler für die Liste.
-    func store(_ segments: [Segment], in day: SkiDayRecord) throws {
+    func store(_ result: DayAnalyzer.Result, in day: SkiDayRecord) throws {
+        let segments = result.segments
+        if let id = result.resortID { day.resortID = id }
         day.segmentsData = try JSONEncoder().encode(segments)
-        day.segmentsVersion = SegmentDetector.version
+        day.segmentsVersion = DayAnalyzer.version
         day.runCount = segments.count { $0.kind == .run }
         day.liftCount = segments.count { $0.kind == .lift }
         try context.save()

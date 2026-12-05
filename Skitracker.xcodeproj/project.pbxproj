@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		5A1B2C3D4E5F600000000001 /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1B2C3D4E5F600000000002 /* MapLibre */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		74AA610230C4859700BF60A3 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +56,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A1B2C3D4E5F600000000001 /* MapLibre in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +117,7 @@
 			);
 			name = Skitracker;
 			packageProductDependencies = (
+				5A1B2C3D4E5F600000000002 /* MapLibre */,
 			);
 			productName = Skitracker;
 			productReference = 74AA60F230C4859600BF60A3 /* Skitracker.app */;
@@ -195,6 +201,9 @@
 			);
 			mainGroup = 74AA60E930C4859600BF60A3;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				5A1B2C3D4E5F600000000003 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 74AA60F330C4859600BF60A3 /* Products */;
 			projectDirPath = "";
@@ -578,6 +587,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		5A1B2C3D4E5F600000000003 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/maplibre/maplibre-gl-native-distribution";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 7.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		5A1B2C3D4E5F600000000002 /* MapLibre */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5A1B2C3D4E5F600000000003 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */;
+			productName = MapLibre;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 74AA60EA30C4859600BF60A3 /* Project object */;
 }

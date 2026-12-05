@@ -18,6 +18,10 @@ final class TrackingService {
     /// Abschnitte des laufenden Tages (gedrosselt neu berechnet, nur bei sichtbarer UI).
     private(set) var segments: [Segment] = []
     var summary: DaySummary { DaySummary(segments: segments) }
+    /// Zählt hoch, wenn die Live-Abschnitte (und damit der Track) neu berechnet wurden.
+    private(set) var trackRevision = 0
+    /// Alle Punkte des laufenden Tages (für die Karte).
+    var livePoints: [TrackPoint] { dayPoints }
     /// Was man gerade macht (letzter Abschnitt).
     var currentActivity: SegmentKind? { state == .recording ? segments.last?.kind : nil }
 
@@ -159,6 +163,7 @@ final class TrackingService {
         if state == .recording, lastPublish.timeIntervalSince(lastDetection) >= Self.detectionInterval {
             segments = SegmentDetector.detect(dayPoints)
             lastDetection = lastPublish
+            trackRevision += 1
         }
     }
 

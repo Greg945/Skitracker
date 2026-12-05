@@ -17,6 +17,13 @@ nonisolated struct Segment: Codable, Hashable, Sendable, Identifiable {
     var maxSpeed: Double = 0
     var startAltitude: Double = 0
     var endAltitude: Double = 0
+    /// Pisten (Abfahrt) bzw. Lift (Liftfahrt) in zeitlicher Reihenfolge; `nil` ohne Skigebietsdaten.
+    var matches: [ElementMatch]?
+
+    /// Hauptpiste bzw. Lift: der längste zugeordnete Teil.
+    var primaryKey: String? {
+        matches?.filter { $0.key != nil }.max { $0.distance < $1.distance }?.key
+    }
 
     var id: Date { start }
     var duration: TimeInterval { end.timeIntervalSince(start) }
@@ -44,6 +51,24 @@ nonisolated struct DaySummary: Hashable, Sendable {
     }
 
     func time(_ kind: SegmentKind) -> TimeInterval { time[kind] ?? 0 }
+
+    /// Wie oft jede Piste gefahren wurde (eine Abfahrt zählt je Piste höchstens einmal).
+    var pisteCounts: [String: Int] {
+        var counts: [String: Int] = [:]
+        for run in runs {
+            for key in Set((run.matches ?? []).compactMap(\.key)) { counts[key, default: 0] += 1 }
+        }
+        return counts
+    }
+
+    /// Wie oft jeder Lift genommen wurde.
+    var liftCounts: [String: Int] {
+        var counts: [String: Int] = [:]
+        for lift in lifts {
+            if let key = lift.primaryKey { counts[key, default: 0] += 1 }
+        }
+        return counts
+    }
     var longestRun: Segment? { runs.max { $0.distance < $1.distance } }
     var fastestRun: Segment? { runs.max { $0.maxSpeed < $1.maxSpeed } }
 

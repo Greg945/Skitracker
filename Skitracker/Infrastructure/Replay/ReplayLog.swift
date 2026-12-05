@@ -34,6 +34,8 @@ nonisolated struct ReplayLog: Sendable {
     struct TruthMarker: Sendable, Hashable {
         var offset: TimeInterval
         var kind: SegmentKind
+        /// Soll-Pisten bzw. -Lifte (`groupKey`), nur in Replays auf echten Pisten.
+        var keys: [String]? = nil
     }
 
     var header: Header
@@ -110,7 +112,7 @@ nonisolated enum ReplayParser {
                     ActivityReading(timestamp: date, kind: kind, confidence: confidence))))
             case "truth":
                 if let kind = record.kind.flatMap(SegmentKind.init(rawValue:)) {
-                    truth.append(.init(offset: record.t, kind: kind))
+                    truth.append(.init(offset: record.t, kind: kind, keys: record.keys))
                 }
             default:
                 continue   // unbekannter Typ: überspringen
@@ -144,5 +146,6 @@ nonisolated enum ReplayParser {
         var rel: Double?, pressure: Double?
         var activity: String?, confidence: String?
         var kind: String?
+        var keys: [String]?
     }
 }

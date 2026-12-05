@@ -16,6 +16,9 @@ final class AppEnvironment {
     let settings: TrackingSourceSettings
     /// Gesetzt, wenn die Datenbank nicht geöffnet werden konnte.
     let storageError: String?
+    /// Mitgelieferte Skigebiete (Pisten, Lifte, Karte).
+    let resorts: [Resort]
+    let resortError: String?
 
     init(inMemory: Bool = false,
          permissions: PermissionsService = PermissionsService(),
@@ -32,11 +35,31 @@ final class AppEnvironment {
             storageError = error.localizedDescription
         }
         repository = DayRepository(container: modelContainer)
+        let loader = ResortLoader()
+        var loaded: [Resort] = []
+        var resortError: String?
+        for id in loader.availableIDs() {
+            do { loaded.append(try loader.load(id)) } catch { resortError = error.localizedDescription }
+        }
+        resorts = loaded
+        self.resortError = resortError
+        repository.analyzer.resortFor = { points in
+            guard !points.isEmpty else { return nil }
+            let mid = points[points.count / 2].coordinate
+            return loaded.first { $0.manifest.contains(mid) }
+        }
         backup = BackupService(repository: repository)
         settings = TrackingSourceSettings(defaults: defaults)
         tracking = TrackingService(repository: repository) { [unowned self] in
             try await self.makeTrackingSources()
         }
+    }
+
+    /// Das Skigebiet für Karte und Statistik (vorerst nur Ischgl).
+    var defaultResort: Resort? { resorts.first }
+
+    func resort(id: String?) -> Resort? {
+        id.flatMap { id in resorts.first { $0.id == id } }
     }
 
     /// Echte iPhone-Sensoren.

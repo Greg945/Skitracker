@@ -1,0 +1,132 @@
+import Foundation
+
+/// Lädt Skigebiets-Pakete aus dem App-Paket (`<id>.resort.json`, `<id>.runs.geojson`, …).
+/// Neues Skigebiet = neues Paket von `Tools/fetch_resort.py`, kein Code.
+nonisolated struct ResortLoader: Sendable {
+    var bundle: Bundle = .main
+
+    enum LoadError: LocalizedError {
+        case missingFile(String)
+        var errorDescription: String? {
+            switch self { case .missingFile(let f): "Skigebiets-Datei fehlt: \(f)" }
+        }
+    }
+
+    /// IDs aller mitgelieferten Skigebiete.
+    func availableIDs() -> [String] {
+        (bundle.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? [])
+            .map(\.lastPathComponent)
+            .filter { $0.hasSuffix(".resort.json") }
+            .map { String($0.dropLast(".resort.json".count)) }
+            .sorted()
+    }
+
+    func url(_ id: String, _ suffix: String) throws -> URL {
+        let name = "\(id).\(suffix)"
+        guard let url = bundle.url(forResource: name, withExtension: nil) else { throw LoadError.missingFile(name) }
+        return url
+    }
+
+    func load(_ id: String) throws -> Resort {
+        let manifest = try JSONDecoder().decode(ResortManifest.self, from: Data(contentsOf: url(id, "resort.json")))
+        let runs = try JSONDecoder().decode(FeatureCollection<RunProperties>.self,
+                                            from: Data(contentsOf: url(id, "runs.geojson")))
+        let lifts = try JSONDecoder().decode(FeatureCollection<LiftProperties>.self,
+                                             from: Data(contentsOf: url(id, "lifts.geojson")))
+        let pistes = runs.features.compactMap { f -> Piste? in
+            let line = f.geometry.mainLine
+            guard line.count >= 2 else { return nil }
+            let p = f.properties
+            return Piste(id: p.id, ref: p.ref, name: p.name, difficulty: PisteDifficulty(osmValue: p.difficulty),
+                         isArea: p.area ?? false, isConnection: p.connection ?? false, line: line,
+                         length: p.length ?? GeoMath.length(of: line),
+                         minElevation: p.minEle, maxElevation: p.maxEle)
+        }
+        let liftList = lifts.features.compactMap { f -> Lift? in
+            let line = f.geometry.mainLine
+            guard line.count >= 2 else { return nil }
+            let p = f.properties
+            return Lift(id: p.id, ref: p.ref, name: p.name, kind: LiftKind(osmValue: p.liftType), line: line,
+                        length: p.length ?? GeoMath.length(of: line), bottomElevation: p.bottomEle,
+                        topElevation: p.topEle, duration: p.duration, capacity: p.capacity,
+                        heated: p.heating, bubble: p.bubble)
+        }
+        return Resort(manifest: manifest, pistes: pistes, lifts: liftList)
+    }
+
+    /// Das Skigebiet, in dem die Punkte (überwiegend) liegen.
+    func resort(containing points: [TrackPoint]) -> Resort? {
+        guard !points.isEmpty else { return nil }
+        let sample = points[points.count / 2].coordinate
+        for id in availableIDs() {
+            if let r = try? load(id), r.manifest.contains(sample) { return r }
+        }
+        return nil
+    }
+}
+
+// MARK: GeoJSON (nur was das Paket braucht)
+
+nonisolated struct FeatureCollection<P: Decodable & Sendable>: Decodable, Sendable {
+    var features: [Feature<P>]
+}
+
+nonisolated struct Feature<P: Decodable & Sendable>: Decodable, Sendable {
+    var geometry: Geometry
+    var properties: P
+}
+
+nonisolated enum Geometry: Decodable, Sendable {
+    case lineString([GeoPoint])
+    case polygon([[GeoPoint]])
+    case other
+
+    private enum Keys: String, CodingKey { case type, coordinates }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        func point(_ v: [Double]) -> GeoPoint { GeoPoint(latitude: v[1], longitude: v[0]) }
+        switch try c.decode(String.self, forKey: .type) {
+        case "LineString":
+            self = .lineString(try c.decode([[Double]].self, forKey: .coordinates).map(point))
+        case "Polygon":
+            self = .polygon(try c.decode([[[Double]]].self, forKey: .coordinates).map { $0.map(point) })
+        default:
+            self = .other
+        }
+    }
+
+    var mainLine: [GeoPoint] {
+        switch self {
+        case .lineString(let l): l
+        case .polygon(let rings): rings.first ?? []
+        case .other: []
+        }
+    }
+}
+
+nonisolated struct RunProperties: Decodable, Sendable {
+    var id: String
+    var ref: String?
+    var name: String?
+    var difficulty: String?
+    var area: Bool?
+    var connection: Bool?
+    var length: Double?
+    var minEle: Double?
+    var maxEle: Double?
+}
+
+nonisolated struct LiftProperties: Decodable, Sendable {
+    var id: String
+    var ref: String?
+    var name: String?
+    var liftType: String?
+    var capacity: Double?
+    var duration: Double?
+    var bubble: Bool?
+    var heating: Bool?
+    var length: Double?
+    var bottomEle: Double?
+    var topEle: Double?
+}

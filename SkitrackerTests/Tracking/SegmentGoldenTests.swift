@@ -7,7 +7,7 @@ import Testing
 /// Soll-Abschnitten („truth“) passen.
 @MainActor
 struct SegmentGoldenTests {
-    static let replays = ["ischgl_synthetic_day.skireplay", "ischgl_hard_day.skireplay"]
+    nonisolated static let replays = ["ischgl_synthetic_day.skireplay", "ischgl_hard_day.skireplay"]
 
     private func detect(_ file: String) async throws -> (segments: [Segment], log: ReplayLog, points: [TrackPoint]) {
         let item = try #require(ReplayCatalog().items().first { $0.url.lastPathComponent == file })

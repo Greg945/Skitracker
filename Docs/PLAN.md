@@ -471,7 +471,7 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
   (aus den Punkten jederzeit neu berechenbar). Bewegungssensoren (Gyro) für die Erkennung erst,
   wenn echte Daten zeigen, dass Barometer + GPS nicht reichen.
 
-**Phase 3 – Ischgl-Daten und Karte**
+**Phase 3 – Ischgl-Daten und Karte** ✅ (5.12.2026; Abweichungen: eigener PMTiles-Extraktor statt `pmtiles`-CLI, Pistenplan als PDF von samnaun.ch, Gelände nur bis Zoom 12, im Simulator ohne Metal vereinfachte Karte)
 - `Tools/fetch_resort.py`, Datenpaket Ischgl (GeoJSON + Basiskarte und Gelände als PMTiles),
   Qualitätsprüfung, Lizenzhinweis.
 - MapLibre einbinden (einzige externe Abhängigkeit), Offline-Stil, Kartenebenen

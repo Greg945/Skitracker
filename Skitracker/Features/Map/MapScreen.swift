@@ -1,15 +1,169 @@
+import SwiftData
 import SwiftUI
 
+/// Karte: Offline-Karte von Ischgl mit Pisten, Liften und deinem Track, oder der offizielle Pistenplan.
 struct MapScreen: View {
+    enum Mode: String, CaseIterable, Identifiable {
+        case map = "Karte", plan = "Pistenplan"
+        var id: String { rawValue }
+    }
+
+    @Environment(AppEnvironment.self) private var environment
+    @Query(filter: #Predicate<SkiDayRecord> { !$0.isActive }, sort: \SkiDayRecord.startDate, order: .reverse)
+    private var days: [SkiDayRecord]
+    @State private var mode: Mode = .map
+    /// nil = automatisch (laufender Tag, sonst letzter Tag); `UUID()` mit „kein Track“ siehe `hideTrack`.
+    @State private var selectedDayID: UUID?
+    @State private var hideTrack = false
+    @State private var selection: MapSelection?
+    @State private var dayTrack: MapTrack?
+
+    private var tracking: TrackingService { environment.tracking }
+
     var body: some View {
         NavigationStack {
-            PlaceholderView(
-                title: "Karte Ischgl",
-                systemImage: "map",
-                message: "Die Offline-Karte mit Pisten, Liften und deinen Abfahrten kommt in Phase 3.")
-                .navigationTitle("Karte")
+            Group {
+                if let resort = environment.defaultResort {
+                    switch mode {
+                    case .map: map(resort)
+                    case .plan: PistePlanView(resortID: resort.id)
+                    }
+                } else {
+                    PlaceholderView(title: "Keine Kartendaten", systemImage: "map",
+                                    message: LocalizedStringKey(environment.resortError ?? "Das Skigebiets-Paket fehlt."))
+                }
+            }
+            .navigationTitle(environment.defaultResort?.manifest.name ?? "Karte")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Picker("Ansicht", selection: $mode) {
+                        ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 220)
+                    .accessibilityIdentifier("map.mode")
+                }
+                if mode == .map { ToolbarItem(placement: .topBarTrailing) { trackMenu } }
+            }
+            .sheet(item: $selection) { item in
+                ElementDetailSheet(selection: item).presentationDetents([.medium, .large])
+            }
+        }
+    }
+
+    private func map(_ resort: Resort) -> some View {
+        ZStack(alignment: .bottom) {
+            ResortMap(resort: resort, track: currentTrack) { selection = $0 }
+            MapAttribution(text: resort.manifest.attribution)
+        }
+        .task(id: selectedDay?.id) { loadDayTrack() }
+    }
+
+    /// Welcher Tag gezeigt wird.
+    private var selectedDay: SkiDayRecord? {
+        if hideTrack || (tracking.isRecording && selectedDayID == nil) { return nil }
+        if let id = selectedDayID { return days.first { $0.id == id } }
+        return days.first
+    }
+
+    private var currentTrack: MapTrack? {
+        if hideTrack { return nil }
+        if tracking.isRecording && selectedDayID == nil {
+            return MapTrack(points: tracking.livePoints, segments: tracking.segments, revision: tracking.trackRevision)
+        }
+        return dayTrack
+    }
+
+    private func loadDayTrack() {
+        guard let day = selectedDay else { dayTrack = nil; return }
+        let points = environment.repository.points(of: day)
+        dayTrack = MapTrack(points: points, segments: environment.repository.segments(of: day),
+                            revision: day.pointCount)
+    }
+
+    private var trackMenu: some View {
+        Menu {
+            Button("Kein Track", systemImage: "eye.slash") { hideTrack = true }
+            if tracking.isRecording {
+                Button("Heute (live)", systemImage: "dot.radiowaves.left.and.right") { hideTrack = false; selectedDayID = nil }
+            }
+            Section("Skitage") {
+                ForEach(days.prefix(15)) { day in
+                    Button(day.startDate.formatted(date: .abbreviated, time: .omitted)) {
+                        hideTrack = false; selectedDayID = day.id
+                    }
+                }
+            }
+        } label: {
+            Label("Track", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+        }
+        .accessibilityIdentifier("map.trackMenu")
+    }
+}
+
+/// Wählt die Kartenansicht: MapLibre mit Offline-Basiskarte, wenn Metal verfügbar ist (jedes
+/// iPhone), sonst die vereinfachte Karte (Simulator ohne GPU).
+struct ResortMap: View {
+    let resort: Resort
+    var track: MapTrack?
+    var fitToTrack = false
+    var onSelect: (MapSelection) -> Void = { _ in }
+
+    var body: some View {
+        if MetalSupport.isUsable, let style = try? MapStyle.prepare(resortID: resort.id) {
+            ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, onSelect: onSelect)
+                .ignoresSafeArea(edges: .bottom)
+        } else {
+            SchematicMapView(resort: resort, track: track, fitToTrack: fitToTrack, onSelect: onSelect)
         }
     }
 }
 
-#Preview { MapScreen() }
+/// Quellenangabe (Pflicht laut ODbL), klein über der Karte.
+struct MapAttribution: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.system(size: 9))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 6).padding(.vertical, 3)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+            .padding(.bottom, 6)
+            .accessibilityIdentifier("map.attribution")
+    }
+}
+
+/// Karte eines einzelnen Tages oder einer Abfahrt (aus dem Verlauf).
+struct DayMapView: View {
+    @Environment(AppEnvironment.self) private var environment
+    let day: SkiDayRecord
+    var highlight: Segment?
+    @State private var track: MapTrack?
+    @State private var selection: MapSelection?
+
+    var body: some View {
+        Group {
+            if let resort = environment.resort(id: day.resortID) ?? environment.defaultResort {
+                ZStack(alignment: .bottom) {
+                    if let track {
+                        ResortMap(resort: resort, track: track, fitToTrack: true) { selection = $0 }
+                    } else {
+                        ProgressView()
+                    }
+                    MapAttribution(text: resort.manifest.attribution)
+                }
+            } else {
+                PlaceholderView(title: "Keine Kartendaten", systemImage: "map", message: "Für diesen Tag gibt es keine Karte.")
+            }
+        }
+        .navigationTitle(highlight == nil ? "Karte" : "Abfahrt auf der Karte")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            let points = environment.repository.points(of: day)
+            track = MapTrack(points: points, segments: environment.repository.segments(of: day), revision: points.count,
+                             highlight: highlight.map { $0.startIndex...$0.endIndex })
+        }
+        .sheet(item: $selection) { ElementDetailSheet(selection: $0).presentationDetents([.medium, .large]) }
+    }
+}

@@ -80,7 +80,7 @@ struct PersistenceTests {
         #expect(repo.storedSegments(of: day) == nil)
         let segments = repo.segments(of: day)
         #expect(!segments.isEmpty)
-        #expect(day.segmentsVersion == SegmentDetector.version)
+        #expect(day.segmentsVersion == DayAnalyzer.version)
     }
 
     /// Ein Speicher aus Phase 1 (Schema V1) muss sich ohne Datenverlust öffnen lassen.
