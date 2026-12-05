@@ -32,6 +32,10 @@ struct TrackingServiceTests {
         #expect(abs(day.distance - expected.distance) / expected.distance < 0.05)
         #expect(day.pointCount == repo.points(of: day).count)
         #expect(day.chunks.count >= 1)
+        // Abschnitte wurden beim Beenden erkannt und gespeichert.
+        #expect(day.runCount == expected.runs)
+        #expect(day.liftCount == expected.lifts)
+        #expect(repo.storedSegments(of: day)?.isEmpty == false)
     }
 
     @Test func restoreResumesActiveDay() async throws {

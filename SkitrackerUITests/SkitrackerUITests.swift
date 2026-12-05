@@ -67,8 +67,42 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(firstDay.waitForExistence(timeout: 5))
         attachScreenshot(app, name: "3-Verlauf")
         firstDay.tap()
-        XCTAssertTrue(app.staticTexts["Höhenmeter bergab"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["detail.runCount"].waitForExistence(timeout: 10))
         attachScreenshot(app, name: "4-Tagesdetail")
+    }
+
+    /// Ganzer Replay-Tag sofort abgespielt: Abfahrten und Liftfahrten erscheinen im Tagesdetail.
+    func testFullDayShowsRunsAndLifts() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES",
+                               "-trackingReplay", "ischgl_synthetic_day.skireplay",
+                               "-trackingReplaySpeed", "0"]
+        app.launch()
+
+        let start = app.buttons["today.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        // Das Replay endet von selbst, danach ist der Tag gespeichert.
+        let finished = NSPredicate(format: "exists == true")
+        expectation(for: finished, evaluatedWith: app.buttons["today.start"])
+        waitForExpectations(timeout: 30)
+
+        app.tabBars.buttons["Verlauf"].tap()
+        let firstDay = app.cells.firstMatch
+        XCTAssertTrue(firstDay.waitForExistence(timeout: 5))
+        firstDay.tap()
+
+        let runCount = app.descendants(matching: .any)["detail.runCount"]
+        XCTAssertTrue(runCount.waitForExistence(timeout: 10))
+        XCTAssertTrue(runCount.label.contains("5"), "Abfahrten: \(runCount.label)")
+        attachScreenshot(app, name: "5-Tagesablauf")
+
+        let firstRun = app.buttons["detail.run.1"]
+        for _ in 0..<6 where !firstRun.isHittable { app.swipeUp() }
+        attachScreenshot(app, name: "6-Abfahrten")
+        firstRun.tap()
+        XCTAssertTrue(app.navigationBars["Abfahrt 1"].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "7-Abfahrt")
     }
 
     private func attachScreenshot(_ app: XCUIApplication, name: String) {

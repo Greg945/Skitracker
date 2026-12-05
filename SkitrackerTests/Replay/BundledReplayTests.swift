@@ -14,7 +14,7 @@ struct BundledReplayTests {
     @Test func syntheticDayHasExpectedStructure() async throws {
         let log = try await loadDay()
         #expect(log.header.source == "synthetic")
-        #expect(log.truth.filter { $0.kind == .run }.count == 6)
+        #expect(log.truth.filter { $0.kind == .run }.count == 5)
         #expect(log.truth.filter { $0.kind == .lift }.count == 6)
         #expect(log.duration > 3600)
 

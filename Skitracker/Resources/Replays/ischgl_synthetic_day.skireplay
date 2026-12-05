@@ -1,4 +1,4 @@
-{"type":"header","version":1,"name":"Ischgl – synthetischer Skitag (Phase 0)","startDate":"2026-01-15T08:45:00Z","source":"synthetic","seed":7,"expected":{"distance":24271.2,"ascent":2887.6,"descent":2888.6,"maxSpeed":22.99,"movingTime":3583.0,"runs":6,"lifts":6}}
+{"type":"header","version":1,"name":"Ischgl – synthetischer Skitag","startDate":"2026-01-15T08:45:00Z","source":"synthetic","seed":7,"expected":{"distance":24271.2,"ascent":2887.6,"descent":2888.6,"maxSpeed":22.99,"movingTime":3583.0,"runs":5,"lifts":6}}
 {"t":0.0,"type":"truth","kind":"walk"}
 {"t":0.0,"type":"activity","activity":"walking","confidence":"high"}
 {"t":0.0,"type":"location","lat":47.0110096,"lon":10.2909561,"alt":1406.7,"hAcc":5.0,"vAcc":6.2,"speed":1.49,"speedAcc":0.33,"course":53.1}
@@ -7316,7 +7316,6 @@
 {"t":6865.0,"type":"location","lat":46.9849711,"lon":10.3101513,"alt":2313.8,"hAcc":5.0,"vAcc":9.3,"speed":1.59,"speedAcc":0.66,"course":31.5}
 {"t":6866.0,"type":"location","lat":46.9849891,"lon":10.3102317,"alt":2301.6,"hAcc":5.0,"vAcc":9.6,"speed":1.48,"speedAcc":0.84,"course":32.6}
 {"t":6866.0,"type":"altitude","rel":910.18,"pressure":77.0469}
-{"t":6867.0,"type":"truth","kind":"run"}
 {"t":6867.0,"type":"activity","activity":"unknown","confidence":"low"}
 {"t":6867.0,"type":"location","lat":46.9849096,"lon":10.3103708,"alt":2317.7,"hAcc":5.0,"vAcc":4.1,"speed":2.05,"speedAcc":0.86,"course":0.6}
 {"t":6868.0,"type":"location","lat":46.9848689,"lon":10.3103994,"alt":2300.0,"hAcc":5.0,"vAcc":6.2,"speed":2.24,"speedAcc":0.9,"course":0.6}

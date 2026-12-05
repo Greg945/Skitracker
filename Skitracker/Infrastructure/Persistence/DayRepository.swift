@@ -37,6 +37,20 @@ final class DayRepository {
         day.chunks.sorted { $0.index < $1.index }.flatMap { TrackPointCodec.decode($0.payload) }
     }
 
+    /// Gespeicherte Abschnitte, falls sie zur aktuellen Erkennung passen.
+    func storedSegments(of day: SkiDayRecord) -> [Segment]? {
+        guard day.segmentsVersion == SegmentDetector.version, let data = day.segmentsData else { return nil }
+        return try? JSONDecoder().decode([Segment].self, from: data)
+    }
+
+    /// Abschnitte eines Tages; berechnet und speichert sie neu, wenn sie fehlen oder veraltet sind.
+    func segments(of day: SkiDayRecord) -> [Segment] {
+        if let stored = storedSegments(of: day) { return stored }
+        let segments = SegmentDetector.detect(points(of: day))
+        try? store(segments, in: day)
+        return segments
+    }
+
     func engine(of day: SkiDayRecord) -> TrackingEngine? {
         day.engineState.flatMap { try? JSONDecoder().decode(TrackingEngine.self, from: $0) }
     }
@@ -68,6 +82,15 @@ final class DayRepository {
         day.isActive = false
         day.endDate = engine.metrics.lastDate ?? .now
         day.engineState = nil   // nicht mehr nötig, spart Platz
+        try store(SegmentDetector.detect(points(of: day)), in: day)
+    }
+
+    /// Speichert Abschnitte und die Zähler für die Liste.
+    func store(_ segments: [Segment], in day: SkiDayRecord) throws {
+        day.segmentsData = try JSONEncoder().encode(segments)
+        day.segmentsVersion = SegmentDetector.version
+        day.runCount = segments.count { $0.kind == .run }
+        day.liftCount = segments.count { $0.kind == .lift }
         try context.save()
     }
 

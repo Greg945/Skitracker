@@ -81,6 +81,8 @@ final class BackupService {
                 context.insert(chunk)
                 chunk.day = day
             }
+            // Abschnitte werden nicht gesichert, sondern aus den Punkten neu berechnet.
+            try repository.store(SegmentDetector.detect(points), in: day)
             imported += 1
         }
         try context.save()

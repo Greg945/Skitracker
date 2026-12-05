@@ -68,5 +68,41 @@ struct PersistenceTests {
         #expect(imported.id == day.id)
         #expect(imported.distance == day.distance)
         #expect(target.points(of: imported).count == 120)
+        #expect(target.storedSegments(of: imported) != nil)   // Abschnitte neu berechnet
+    }
+
+    @Test func staleSegmentsAreRecomputed() throws {
+        let repo = try makeRepository()
+        let day = try repo.startDay(at: .now)
+        var engine = engineWithPoints(120)
+        try repo.finish(day, engine: engine, remaining: engine.drainPoints())
+        day.segmentsVersion = 0   // so tun, als käme die Erkennung aus einer älteren App-Version
+        #expect(repo.storedSegments(of: day) == nil)
+        let segments = repo.segments(of: day)
+        #expect(!segments.isEmpty)
+        #expect(day.segmentsVersion == SegmentDetector.version)
+    }
+
+    /// Ein Speicher aus Phase 1 (Schema V1) muss sich ohne Datenverlust öffnen lassen.
+    @Test func storeFromSchemaV1Migrates() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appending(path: "Skitracker.store")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let id = UUID()
+        do {
+            let schema = Schema(versionedSchema: SkitrackerSchemaV1.self)
+            let old = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url)])
+            let context = ModelContext(old)
+            let day = SkitrackerSchemaV1.SkiDayRecord(id: id, startDate: .now, isActive: false)
+            day.distance = 12_345
+            context.insert(day)
+            try context.save()
+        }
+        let repo = DayRepository(container: try PersistenceController.makeContainer(url: url))
+        let day = try #require(try repo.day(id: id))
+        #expect(day.distance == 12_345)
+        #expect(day.runCount == 0)
+        #expect(day.segmentsData == nil)
     }
 }

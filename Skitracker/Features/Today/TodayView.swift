@@ -48,14 +48,27 @@ struct TodayView: View {
 
     private var liveMetrics: some View {
         let m = tracking.metrics
+        let summary = tracking.summary
         return VStack(spacing: 12) {
             if tracking.resumedAfterRestart {
                 Label("Aufzeichnung nach Neustart fortgesetzt", systemImage: "arrow.clockwise")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            if let activity = tracking.currentActivity {
+                Label(activity.activityTitle, systemImage: activity.systemImage)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(activity.color)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("today.activity")
+            }
             MetricTile(title: "Geschwindigkeit", value: Format.speed(m.currentSpeed),
                        systemImage: "speedometer", prominent: true)
             Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                GridRow {
+                    MetricTile(title: "Abfahrten", value: "\(summary.runs.count)", systemImage: "figure.skiing.downhill")
+                        .accessibilityIdentifier("today.runs")
+                    MetricTile(title: "Liftfahrten", value: "\(summary.lifts.count)", systemImage: "cablecar")
+                }
                 GridRow {
                     MetricTile(title: "Höchstgeschw.", value: Format.speed(m.maxSpeed), systemImage: "bolt")
                     MetricTile(title: "Ø in Bewegung", value: Format.speed(m.averageMovingSpeed), systemImage: "gauge.with.dots.needle.33percent")
@@ -71,7 +84,7 @@ struct TodayView: View {
                 }
                 GridRow {
                     MetricTile(title: "Zeit gesamt", value: Format.duration(m.elapsed), systemImage: "clock")
-                    MetricTile(title: "In Bewegung", value: Format.duration(m.movingTime), systemImage: "figure.skiing.downhill")
+                    MetricTile(title: "In Bewegung", value: Format.duration(m.movingTime), systemImage: "figure.walk.motion")
                 }
             }
         }

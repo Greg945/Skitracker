@@ -15,6 +15,11 @@ final class TrackingService {
     private(set) var sourceName = ""
     private(set) var errorMessage: String?
     private(set) var resumedAfterRestart = false
+    /// Abschnitte des laufenden Tages (gedrosselt neu berechnet, nur bei sichtbarer UI).
+    private(set) var segments: [Segment] = []
+    var summary: DaySummary { DaySummary(segments: segments) }
+    /// Was man gerade macht (letzter Abschnitt).
+    var currentActivity: SegmentKind? { state == .recording ? segments.last?.kind : nil }
 
     /// Wird von der App gesetzt (scenePhase). Unsichtbar = keine UI-Updates.
     var isUIVisible = true {
@@ -30,6 +35,12 @@ final class TrackingService {
     @ObservationIgnored private var lastFlush = Date.distantPast
     @ObservationIgnored private var lastPublish = Date.distantPast
     @ObservationIgnored private var latestAccuracy: Double?
+    /// Alle Punkte des laufenden Tages, für die Live-Erkennung der Abschnitte.
+    @ObservationIgnored private var dayPoints: [TrackPoint] = []
+    @ObservationIgnored private var lastDetection = Date.distantPast
+
+    /// Live-Erkennung höchstens so oft, s.
+    static let detectionInterval: TimeInterval = 3
 
     /// Speichern spätestens nach so vielen Sekunden bzw. Punkten.
     static let flushInterval: TimeInterval = 30
@@ -52,6 +63,8 @@ final class TrackingService {
         do {
             let day = try repository.startDay(at: .now)
             engine = TrackingEngine()
+            dayPoints = []
+            segments = []
             try await begin(day: day)
         } catch {
             fail(error)
@@ -64,6 +77,7 @@ final class TrackingService {
         guard state == .idle, let day = try? repository.activeDay() else { return }
         state = .starting
         engine = repository.engine(of: day) ?? TrackingEngine()
+        dayPoints = repository.points(of: day)
         resumedAfterRestart = true
         do {
             try await begin(day: day)
@@ -87,6 +101,8 @@ final class TrackingService {
         }
         day = nil
         activeDayID = nil
+        dayPoints = []
+        segments = []
         state = .idle
         publish()
     }
@@ -114,6 +130,7 @@ final class TrackingService {
         let stream = hub.start()
         state = .recording
         lastFlush = .now
+        lastDetection = .distantPast
         publish()
         consumer = Task { [weak self] in
             for await event in stream {
@@ -125,7 +142,7 @@ final class TrackingService {
     }
 
     private func handle(_ event: SensorEvent) {
-        engine.process(event)
+        if let point = engine.process(event) { dayPoints.append(point) }
         if case .location(let r) = event { latestAccuracy = r.horizontalAccuracy }
         let now = Date.now
         if now.timeIntervalSince(lastFlush) >= Self.flushInterval
@@ -139,6 +156,10 @@ final class TrackingService {
         metrics = engine.metrics
         lastAccuracy = latestAccuracy
         lastPublish = .now
+        if state == .recording, lastPublish.timeIntervalSince(lastDetection) >= Self.detectionInterval {
+            segments = SegmentDetector.detect(dayPoints)
+            lastDetection = lastPublish
+        }
     }
 
     private func fail(_ error: any Error) {

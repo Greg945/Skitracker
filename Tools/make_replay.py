@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Erzeugt einen synthetischen Skitag als .skireplay (JSON Lines).
 
-Phase 0: Die Geometrie ist eine grobe Näherung an Ischgl (Tal → Idalp → Gipfelbereich),
+Zwei Tage:
+  ischgl_synthetic_day      einfacher Tag (Seed 7)
+  ischgl_hard_day           schwieriger Tag (Seed 11): Stopp mitten in der Abfahrt, langer Ziehweg,
+                            Schlepplift, GPS-Funkloch in der Gondel, mehr Ausreißer, Rutscher beim Gehen.
+
+Die Geometrie ist eine grobe Näherung an Ischgl (Tal → Idalp → Gipfelbereich),
 noch nicht die echten OSM-Pisten. Ab Phase 3 ersetzt `fetch_resort.py` die Linien durch echte
 Pisten und Lifte.
 
@@ -12,7 +17,7 @@ Format (siehe Skitracker/Infrastructure/Replay/ReplayRecord.swift):
   die App ignoriert diese Zeilen beim Abspielen.
 
 Aufruf:
-  python3 Tools/make_replay.py [--seed 7] [--out Skitracker/Resources/Replays/ischgl_synthetic_day.skireplay]
+  python3 Tools/make_replay.py            (schreibt beide Tage nach Skitracker/Resources/Replays/)
 """
 import argparse
 import json
@@ -27,6 +32,7 @@ VALLEY = (47.0118, 10.2925, 1400.0)      # Talstation Ischgl
 IDALP = (46.9849, 10.3104, 2310.0)       # Idalp
 TOP = (46.9725, 10.2990, 2720.0)         # oberer Bereich (Palinkopf-Gegend)
 TOP_B = (46.9700, 10.3260, 2650.0)       # zweiter Gipfelpunkt (Höllspitz-Gegend)
+TBAR_TOP = (46.9800, 10.3170, 2490.0)    # Bergstation eines Schlepplifts oberhalb der Idalp
 
 
 def offset(p, north_m, east_m):
@@ -49,14 +55,16 @@ def bearing_deg(a, b):
 
 
 class Day:
-    def __init__(self, seed):
+    def __init__(self, seed, outliers=3):
         self.rng = random.Random(seed)
         self.t = 0.0
         self.lines = []
         self.pos = VALLEY
         self.base_alt = VALLEY[2]
         self.last_alt_t = -10.0
-        self.outliers_left = 3
+        self.outliers_left = outliers
+        self.last_truth = None
+        self.gap = None   # (von, bis) in Sekunden: keine GPS-Punkte (Funkloch)
         # Sollwerte aus der rauschfreien Bewegung (für Golden-Tests)
         self.true_distance = 0.0
         self.true_ascent = 0.0
@@ -70,6 +78,10 @@ class Day:
         self.lines.append(json.dumps(obj, separators=(",", ":")))
 
     def truth(self, kind):
+        # Gleiche Art direkt hintereinander ist ein Abschnitt (z. B. Abfahrt Gipfel → Tal ohne Halt).
+        if kind == self.last_truth:
+            return
+        self.last_truth = kind
         self.emit({"t": round(self.t, 2), "type": "truth", "kind": kind})
 
     def activity(self, kind, confidence="high"):
@@ -78,6 +90,9 @@ class Day:
     def sample(self, p, speed, course, h_acc=5.0):
         rng = self.rng
         lat, lon, alt = p
+        if self.gap and self.gap[0] <= self.t < self.gap[1]:
+            self._baro(alt)
+            return
         if self.outliers_left > 0 and rng.random() < 0.0006:
             # GPS-Ausreißer: Sprung um ~250 m, schlechte Genauigkeit
             self.outliers_left -= 1
@@ -94,6 +109,10 @@ class Day:
             "speedAcc": round(rng.uniform(0.3, 0.9), 2),
             "course": round(course, 1),
         })
+        self._baro(alt)
+
+    def _baro(self, alt):
+        rng = self.rng
         if self.t - self.last_alt_t >= 2.0:
             self.last_alt_t = self.t
             rel = alt - self.base_alt + rng.gauss(0, 0.12)
@@ -116,8 +135,10 @@ class Day:
 
     # --- Bausteine ---------------------------------------------------------
     def stand(self, seconds, kind, activity="stationary"):
+        """kind=None: Stopp ohne eigenen Abschnitt (z. B. kurz stehen mitten in der Abfahrt)."""
         self._true_prev = self.pos
-        self.truth(kind)
+        if kind:
+            self.truth(kind)
         self.activity(activity)
         end = self.t + seconds
         while self.t < end:
@@ -125,34 +146,66 @@ class Day:
             self.sample(jitter, 0.2 if kind == "queue" else 0.0, 0.0, h_acc=8.0)
             self.t += 2.0
 
-    def walk(self, target):
+    def walk(self, target, speed=1.3):
         self.truth("walk")
         self.activity("walking")
-        self.travel(self.pos, target, lambda f: 1.3, step=2.0, turns=0)
+        self.travel(self.pos, target, lambda f: speed, step=2.0, turns=0)
         self.pos = target
 
-    def lift(self, start, end, speed):
+    def lift(self, start, end, speed, gap=None):
+        """gap=(f0, f1): zwischen diesen Anteilen der Fahrt kein GPS (Funkloch)."""
         self.truth("lift")
         self.activity("stationary", "medium")
+        if gap:
+            n, e = local_vec(start, end)
+            duration = math.hypot(n, e) / speed
+            self.gap = (self.t + gap[0] * duration, self.t + gap[1] * duration)
         self.travel(start, end, lambda f: speed, step=2.0, turns=0, h_acc=6.0)
+        self.gap = None
         self.pos = end
 
-    def run(self, start, end, vmax, bumps=True):
+    def run(self, start, end, vmax, bumps=True, stop=None, flat=None):
+        """stop=(Anteil, Sekunden): kurz stehen bleiben, gehört zur Abfahrt.
+        flat=(f0, f1): langer, leicht ansteigender Ziehweg mit Schiebetempo."""
+        if stop:
+            f, seconds = stop
+            mid = interpolate(start, end, f)
+            self.run(start, mid, vmax, bumps=bumps)
+            self.stand(seconds, None)
+            self.run(mid, end, vmax, bumps=False)
+            return
         self.truth("run")
         self.activity("unknown", "low")
         rng = self.rng
         phase = rng.uniform(0, 6.28)
 
         def speed_at(f):
+            if flat and flat[0] <= f <= flat[1]:
+                return 3.2
             ramp = min(1.0, f * 12.0, (1.0 - f) * 10.0)
             wave = 0.75 + 0.25 * math.sin(f * 37.0 + phase)
             return max(2.0, vmax * ramp * wave)
 
-        def alt_bump(f):
-            # kleiner Gegenhang in der Mitte (Ziehweg)
-            return 12.0 * math.exp(-((f - 0.55) / 0.03) ** 2) if bumps else 0.0
+        def alt_extra(f):
+            extra = 0.0
+            if bumps:
+                # kleiner Gegenhang in der Mitte
+                extra += 12.0 * math.exp(-((f - 0.55) / 0.03) ** 2)
+            if flat:
+                # Höhe im Ziehweg halten (+5 m), das Gefälle davor und danach steiler machen
+                f0, f1 = flat
+                drop = end[2] - start[2]
+                linear = drop * f
+                if f < f0:
+                    target = drop * (f / f0) * (f0 / (1 - (f1 - f0)))
+                elif f <= f1:
+                    target = drop * f0 / (1 - (f1 - f0)) + 5.0 * (f - f0) / (f1 - f0)
+                else:
+                    target = drop * (f0 + (f - f1)) / (1 - (f1 - f0))
+                extra += target - linear
+            return extra
 
-        self.travel(start, end, speed_at, step=1.0, turns=18.0, alt_extra=alt_bump)
+        self.travel(start, end, speed_at, step=1.0, turns=18.0, alt_extra=alt_extra)
         self.pos = end
 
     def travel(self, a, b, speed_fn, step, turns, h_acc=5.0, alt_extra=lambda f: 0.0):
@@ -176,6 +229,12 @@ class Day:
             self._track_truth(p, v, step)
             dist += v * step
             self.t += step
+
+
+def interpolate(a, b, f):
+    n, e = local_vec(a, b)
+    lat, lon, _ = offset(a, n * f, e * f)
+    return (lat, lon, a[2] + (b[2] - a[2]) * f)
 
 
 def build(seed):
@@ -203,17 +262,41 @@ def build(seed):
     return d
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("--out", default="Skitracker/Resources/Replays/ischgl_synthetic_day.skireplay")
-    args = ap.parse_args()
-    d = build(args.seed)
+def build_hard(seed):
+    """Schwieriger Tag: alles, was die Erkennung verwirren kann."""
+    d = Day(seed, outliers=8)
+    d.pos = offset(VALLEY, -90.0, -120.0)
+    d.walk(VALLEY)
+    d.stand(180, "queue")
+    d.lift(VALLEY, IDALP, 6.0, gap=(0.35, 0.6))       # Gondel mit Funkloch
+    d.stand(60, "pause", "walking")
+    d.lift(IDALP, TOP, 5.0)
+    d.run(TOP, IDALP, 18.0, stop=(0.4, 90))            # 1,5 min stehen mitten in der Abfahrt
+    d.stand(150, "queue")
+    d.lift(IDALP, TOP_B, 5.0)
+    d.run(TOP_B, IDALP, 20.0, flat=(0.45, 0.62))       # langer Ziehweg mit leichtem Anstieg
+    d.stand(30, "queue")
+    d.lift(IDALP, TBAR_TOP, 3.0)                       # Schlepplift, langsam und flach
+    d.run(TBAR_TOP, IDALP, 15.0, bumps=False)
+    hut = offset(IDALP, 60.0, 80.0)
+    hut = (hut[0], hut[1], IDALP[2] - 18.0)
+    d.walk(hut, speed=1.6)                             # zur Hütte, leicht bergab gehen
+    d.stand(30 * 60, "pause")
+    d.walk(IDALP)
+    d.stand(90, "queue")
+    d.lift(IDALP, TOP, 5.0)
+    d.run(TOP, IDALP, 22.0, stop=(0.7, 60))
+    d.run(IDALP, VALLEY, 17.0)                         # weiter bis ins Tal, ohne Halt
+    d.stand(120, "pause")
+    return d
+
+
+def write(d, out, name, seed, start):
     header = {
         "type": "header", "version": 1,
-        "name": "Ischgl – synthetischer Skitag (Phase 0)",
-        "startDate": datetime(2026, 1, 15, 8, 45, tzinfo=timezone.utc).isoformat().replace("+00:00", "Z"),
-        "source": "synthetic", "seed": args.seed,
+        "name": name,
+        "startDate": start.isoformat().replace("+00:00", "Z"),
+        "source": "synthetic", "seed": seed,
         "expected": {
             "distance": round(d.true_distance, 1),
             "ascent": round(d.true_ascent, 1),
@@ -224,12 +307,22 @@ def main():
             "lifts": sum(1 for l in d.lines if '"kind":"lift"' in l),
         },
     }
-    with open(args.out, "w", encoding="utf-8") as fh:
+    with open(out, "w", encoding="utf-8") as fh:
         fh.write(json.dumps(header, ensure_ascii=False, separators=(",", ":")) + "\n")
         fh.write("\n".join(d.lines) + "\n")
     runs = sum(1 for l in d.lines if '"kind":"run"' in l)
     lifts = sum(1 for l in d.lines if '"kind":"lift"' in l)
-    print(f"{args.out}: {len(d.lines)} Ereignisse, {d.t / 3600:.1f} h, {runs} Abfahrten, {lifts} Liftfahrten")
+    print(f"{out}: {len(d.lines)} Ereignisse, {d.t / 3600:.1f} h, {runs} Abfahrten, {lifts} Liftfahrten")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dir", default="Skitracker/Resources/Replays")
+    args = ap.parse_args()
+    write(build(7), f"{args.dir}/ischgl_synthetic_day.skireplay",
+          "Ischgl – synthetischer Skitag", 7, datetime(2026, 1, 15, 8, 45, tzinfo=timezone.utc))
+    write(build_hard(11), f"{args.dir}/ischgl_hard_day.skireplay",
+          "Ischgl – schwieriger Skitag", 11, datetime(2026, 1, 16, 8, 30, tzinfo=timezone.utc))
 
 
 if __name__ == "__main__":

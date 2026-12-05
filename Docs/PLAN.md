@@ -463,10 +463,13 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 - Persistenz (Schema V1, Chunks), Heute-Bildschirm, Hintergrundbetrieb, Export/Backup, Diagnose-Log.
 - Fertig, wenn: ein Replay-Tag ergibt korrekte Summen (Unit-Test mit Sollwerten).
 
-**Phase 2 – Lift/Abfahrt-Erkennung**
+**Phase 2 – Lift/Abfahrt-Erkennung** ✅ erledigt am 5.12.2026
 - `SegmentDetector`, Nachbearbeitung, Abfahrts- und Liftfahrtsstatistik, Verlauf-Bildschirme.
 - Fertig, wenn: Replay-Tage mit bekannter Anzahl Abfahrten/Liftfahrten exakt erkannt werden,
   auch mit Pausen, Ziehwegen und GPS-Ausreißern.
+- Umgesetzt: Abschnitte als JSON-Cache am Tag statt eigener `RunRecord`/`LiftRideRecord`-Tabellen
+  (aus den Punkten jederzeit neu berechenbar). Bewegungssensoren (Gyro) für die Erkennung erst,
+  wenn echte Daten zeigen, dass Barometer + GPS nicht reichen.
 
 **Phase 3 – Ischgl-Daten und Karte**
 - `Tools/fetch_resort.py`, Datenpaket Ischgl (GeoJSON + Basiskarte und Gelände als PMTiles),

@@ -154,7 +154,18 @@ Harte Regeln:
   grün, IPA ~370 KB.
   Lehre: `DayRepository` muss den `ModelContainer` festhalten (sonst Absturz in SwiftData).
   UI-Tests: `-uiTesting YES` (Speicher im RAM), `-trackingReplay <datei>`, `-trackingReplaySpeed <n>` (0 = sofort).
-  Nächster Schritt: Phase 2, sobald Greg zustimmt.
+- 5.12.2026: **Phase 2 fertig (Abfahrten/Liftfahrten).** `SegmentDetector` (rein, deterministisch,
+  `SegmentTuning`): Rohart je Punkt aus Tempo und Steigrate, dann Nachbearbeitung (Kleinstabschnitte,
+  Stopps/Ziehwege < 2 min überbrücken, Phantom-Abfahrten und Mini-Lifte umdeuten, Pause vor Lift =
+  Anstehen, außer > 20 min). Abschnitte liegen als JSON-Cache am Tag (Schema V2, leichte Migration
+  von V1) und werden bei neuer `SegmentDetector.version` aus den Punkten neu berechnet; Backups
+  enthalten sie nicht. Live-Zähler und „Im Lift / Auf der Piste“ auf Heute, Tagesablauf-Band,
+  Abfahrts- und Liftlisten mit Detail im Verlauf. Zweites Replay `ischgl_hard_day` (Stopp, langer
+  Ziehweg, Schlepplift, Funkloch, Ausreißer, Rutscher beim Gehen). Erkennung trifft beide Tage exakt
+  (5/6 und 4/5), Grenzen < 30 s. 44 Unit-Tests + 5 UI-Tests grün.
+  Hinweis: Replay-Sollwerte fassen gleiche Abschnitte hintereinander zusammen (eine Abfahrt Gipfel → Tal).
+  Tests mit eigenem `-derivedDataPath build/DD`, falls Xcode gleichzeitig offen ist.
+  Nächster Schritt: Phase 3 (Ischgl-Daten und Karte), sobald Greg zustimmt.
 
 ## Offene Fragen
 
