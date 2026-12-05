@@ -1,0 +1,31 @@
+import Foundation
+
+/// Eine Quelle für Sensordaten. Jede Quelle gibt es live (iPhone) und als Replay
+/// (Simulator/Tests). Die Tracking-Logik sieht nur diesen Strom.
+protocol SensorSource: AnyObject {
+    /// Kurzer Name für Diagnose-Anzeigen.
+    var name: String { get }
+    /// Ob die Quelle auf diesem Gerät überhaupt Daten liefern kann.
+    var isAvailable: Bool { get }
+    /// Startet die Quelle. Der Strom endet, wenn die Quelle fertig ist oder `stop()` gerufen wird.
+    func events() -> AsyncStream<SensorEvent>
+    func stop()
+}
+
+/// Wie genau und wie oft GPS messen soll. Wird ab Phase 5 von der `PowerPolicy` gesetzt.
+nonisolated struct LocationConfiguration: Hashable, Sendable {
+    enum Accuracy: String, Sendable, CaseIterable {
+        case best          // beste verfügbare Genauigkeit
+        case tenMeters
+        case hundredMeters
+    }
+
+    var accuracy: Accuracy
+    /// Mindestbewegung in Metern bis zum nächsten Punkt (0 = jede Messung).
+    var distanceFilter: Double
+
+    static let balanced = LocationConfiguration(accuracy: .best, distanceFilter: 5)
+    static let precise = LocationConfiguration(accuracy: .best, distanceFilter: 0)
+    static let batterySaver = LocationConfiguration(accuracy: .tenMeters, distanceFilter: 12)
+    static let idle = LocationConfiguration(accuracy: .hundredMeters, distanceFilter: 50)
+}

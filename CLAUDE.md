@@ -42,7 +42,10 @@ Texte in der App auf Deutsch über `Localizable.xcstrings`.
   Approachable Concurrency. Alles ist standardmäßig `@MainActor`. Rechenarbeit im
   Hintergrund (Tracking-Engine, Map-Matching, Import) explizit in eigene `actor`s bzw.
   `nonisolated` Funktionen legen.
-- Bundle-ID `com.greg.Skitracker`. Persistenz: SwiftData.
+- Bundle-ID `com.greg.Skitracker`, nur iPhone, nur Hochformat. Persistenz: SwiftData (ab Phase 1).
+- Info.plist: generiert aus Build-Settings (`INFOPLIST_KEY_*`, u. a. Berechtigungstexte) plus
+  `Config/Info.plist` (Background Mode `location`, Dateifreigabe, Dateityp `.skireplay`).
+  `Config/` liegt bewusst außerhalb von `Skitracker/`.
 - Tests: Swift Testing (`import Testing`, `@Test`, `#expect`) in `SkitrackerTests/`.
 
 ## Architektur in Kürze
@@ -60,10 +63,16 @@ Resources/       Resorts/<id>/ (GeoJSON-Pakete), Replays/, Localizable.xcstrings
 Harte Regeln:
 1. `Core/` importiert **kein** SwiftUI, SwiftData, MapLibre, MapKit oder UIKit. Eigene Typen
    (`GeoPoint`, `TrackSample`, `Segment` …) statt `CLLocation` u. Ä.
-2. Sensoren nur über Protokolle (`LocationSource`, `AltitudeSource`, `ActivitySource`,
-   `MotionSource`) und den `SensorHub`. Jede Quelle hat eine Live- und eine Replay-Variante.
+2. Sensoren nur über das Protokoll `SensorSource` (liefert `AsyncStream<SensorEvent>`) und den
+   `SensorHub`, der alle Quellen zusammenführt. Live: `LiveLocationSource`,
+   `LiveAltitudeSource`, `LiveActivitySource`. Replay: `ReplaySensorSource` liefert alle
+   Ereignisarten aus einer Datei. Neue Sensorart = neuer Fall in `SensorEvent`.
 3. Die `TrackingEngine` läuft unabhängig von der UI. Im Hintergrund keine UI-Updates,
    keine Kartenberechnung, kein Netzwerk.
+   **UI-Werte gedrosselt veröffentlichen** (höchstens ~10× pro Sekunde, Muster siehe
+   `SensorDebugModel` und `ReplaySensorSource`): Ein `@Observable`-Wert, der sich bei jedem
+   Sensorereignis ändert, lässt SwiftUI bei schnellen Replays dauernd neu rendern und die
+   Verarbeitung hinkt dann Minuten hinterher.
 4. Views schreiben nie direkt in SwiftData, nur über Repositories/Services.
 5. Trackpunkte werden als binäre Chunks gespeichert (`TrackChunkRecord`, externalStorage),
    nicht als einzelne SwiftData-Objekte. Schema immer über `VersionedSchema` +
@@ -104,14 +113,24 @@ Harte Regeln:
 - Xcode-MCP (`mcp__xcode__*`) bevorzugen: `BuildProject` nach jeder Änderung,
   `RunAllTests`/`RunSomeTests`, `RenderPreview` für UI, `XcodeListNavigatorIssues` für Fehler.
   Fallback: `xcodebuild -scheme Skitracker -destination 'platform=iOS Simulator,name=iPhone 17e'`.
-- Für UI-Prüfungen im Simulator die App bauen, starten und per Screenshot ansehen.
-  Tracking-Abläufe über den Debug-Bildschirm mit einem Replay prüfen.
+- Für UI-Prüfungen den UI-Test laufen lassen, Screenshots aus dem Ergebnis exportieren und ansehen:
+  ```bash
+  xcodebuild test -project Skitracker.xcodeproj -scheme Skitracker \
+    -destination 'platform=iOS Simulator,name=iPhone 17e' -parallel-testing-enabled NO \
+    -only-testing:SkitrackerUITests -resultBundlePath build/uitest.xcresult
+  xcrun xcresulttool export attachments --path build/uitest.xcresult --output-path build/shots
+  ```
+  `-parallel-testing-enabled NO` ist nötig, sonst scheitern Simulator-Klone an Systemlimits.
+  Tracking-Abläufe über Einstellungen → Diagnose mit einem Replay prüfen (Tempo bis 300× oder „Sofort“).
+- IPA fürs iPhone: `Tools/build_ipa.sh` → `build/Skitracker.ipa` (unsigniert).
+- Synthetische Replays: `python3 Tools/make_replay.py` (nur Standardbibliothek, Seed fest).
 - Phasenweise vorgehen (siehe `Docs/PLAN.md`, Abschnitt 7). Eine Phase ist fertig, wenn Build
   und Tests grün sind und das Ergebnis im Simulator per Replay geprüft wurde.
 - Neue Logik in `Core/` immer mit Tests. Für Erkennungslogik Golden-Tests mit Replay-Fixtures.
 - Jede SwiftUI-Ansicht bekommt eine `#Preview` mit `AppEnvironment.preview`.
 - Außer MapLibre keine externen Abhängigkeiten (Swift Packages) ohne Rückfrage bei Greg.
-- Commits nur, wenn Greg es möchte. Kleine, thematische Commits.
+- Kleine, thematische Commits. Repo: github.com/Greg945/Skitracker (privat), Branch `main`.
+  Am Ende einer Phase committen und pushen.
 - Annahmen, die nur am echten Gerät prüfbar sind (Akku, Hintergrundverhalten, Sensorrauschen),
   im Code mit `// DEVICE-VERIFY:` markieren und in `Docs/PLAN.md` unter Risiken ergänzen.
 
@@ -119,7 +138,14 @@ Harte Regeln:
 
 - 5.12.2026: Projekt aus der Xcode-Vorlage (SwiftUI + SwiftData, `Item`-Beispiel noch drin).
   Plan und Architektur festgelegt und an Gregs Antworten angepasst (Entscheidungen in
-  `Docs/PLAN.md` Abschnitt 11). Noch kein App-Code. Nächster Schritt: Phase 0, sobald Greg zustimmt.
+  `Docs/PLAN.md` Abschnitt 11).
+- 5.12.2026: **Phase 0 fertig.** Ordnerstruktur, Tab-Gerüst (Platzhalter), Info.plist mit
+  Hintergrund-Standort, Domain-/Geo-Typen, Sensor-Schnittstellen mit Live- und Replay-Quellen,
+  Diagnose-Bildschirm (Einstellungen → Sensoren & Replay), synthetischer Skitag (6 Abfahrten,
+  6 Liftfahrten, ~2 h), 17 Unit-Tests + UI-Test grün, unsigniertes IPA baut (arm64, ~250 KB).
+  Die Geometrie des synthetischen Tages ist noch eine grobe Näherung; echte Pisten ab Phase 3.
+  Bekannt: Rohdistanz ist durch GPS-Rauschen in Pausen zu hoch → Filter in Phase 1.
+  Nächster Schritt: Phase 1 (Tracking MVP), sobald Greg zustimmt.
 
 ## Offene Fragen
 

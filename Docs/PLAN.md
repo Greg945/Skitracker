@@ -403,7 +403,7 @@ Skitracker/                           (Repo-Wurzel)
 │   ├── Core/
 │   │   ├── Domain/                   reine Modelle
 │   │   ├── Geo/                      Geometrie, Distanzen, räumlicher Index, Polylinien
-│   │   ├── Sensors/                  Protokolle LocationSource, AltitudeSource, ActivitySource, MotionSource, SensorHub
+│   │   ├── Sensors/                  SensorEvent, Protokoll SensorSource, SensorHub, LocationConfiguration
 │   │   ├── Tracking/                 TrackingEngine, Filter, Fusion, SegmentDetector, PowerPolicy, TrackingTuning
 │   │   ├── Analysis/                 MetricCalculator, MetricRegistry, Statistiken, Rekorde
 │   │   └── ResortData/               Resort-Paket laden, GeoJSON-Decoder, MapMatcher
@@ -448,7 +448,7 @@ Pistenplan (offizielles Bild, offline, zoombar) als eigene Ansicht innerhalb der
 
 Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft, Commit.
 
-**Phase 0 – Fundament**
+**Phase 0 – Fundament** ✅ erledigt am 5.12.2026
 - Ordnerstruktur anlegen, Vorlage `Item` entfernen, `AppEnvironment`, Tab-Gerüst.
 - Info.plist-Texte, Background Mode Location, Berechtigungs-Ablauf.
 - Domain-Typen, Geo-Hilfen, Replay-Dateiformat und Replay-Quellen, Debug-Bildschirm.

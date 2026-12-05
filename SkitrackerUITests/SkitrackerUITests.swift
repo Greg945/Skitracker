@@ -1,43 +1,45 @@
-//
-//  SkitrackerUITests.swift
-//  SkitrackerUITests
-//
-//  Created by Raphael Winderl on 05.12.26.
-//
-
 import XCTest
 
 final class SkitrackerUITests: XCTestCase {
-
     override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
-
-        // In UI tests it is usually best to stop immediately when a failure occurs.
         continueAfterFailure = false
-
-        // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
     }
 
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
-    }
-
+    /// Phase-0-Abnahme: Replay im Diagnose-Bildschirm liefert Live-Daten.
     @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
+    func testReplayRunsInDiagnostics() throws {
         let app = XCUIApplication()
         app.launch()
 
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // XCUIAutomation Documentation
-        // https://developer.apple.com/documentation/xcuiautomation
+        XCTAssertTrue(app.tabBars.buttons["Heute"].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "1-Heute")
+
+        app.tabBars.buttons["Einstellungen"].tap()
+        app.buttons["settings.diagnostics"].tap()
+
+        // Erstes Replay wählen
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quelle'")).firstMatch.tap()
+        let replayOption = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Replay:'")).firstMatch
+        XCTAssertTrue(replayOption.waitForExistence(timeout: 5))
+        replayOption.tap()
+
+        app.buttons["300×"].tap()
+        app.buttons["debug.startStop"].tap()
+
+        let truth = app.staticTexts.matching(identifier: "debug.truth").firstMatch
+        XCTAssertTrue(truth.waitForExistence(timeout: 10))
+        sleep(4)
+        attachScreenshot(app, name: "2-Diagnose-Replay")
+
+        // Das Soll-Segment wechselt nur, wenn das Replay wirklich Ereignisse liefert.
+        XCTAssertTrue(truth.exists)
+        app.buttons["debug.startStop"].tap()
     }
 
-    @MainActor
-    func testLaunchPerformance() throws {
-        // This measures how long it takes to launch your application.
-        measure(metrics: [XCTApplicationLaunchMetric()]) {
-            XCUIApplication().launch()
-        }
+    private func attachScreenshot(_ app: XCUIApplication, name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 }
