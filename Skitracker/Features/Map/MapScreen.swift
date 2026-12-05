@@ -108,14 +108,18 @@ struct ResortMap: View {
     let resort: Resort
     var track: MapTrack?
     var fitToTrack = false
+    var marker: GeoPoint?
+    var interactive = true
     var onSelect: (MapSelection) -> Void = { _ in }
 
     var body: some View {
         if MetalSupport.isUsable, let style = try? MapStyle.prepare(resortID: resort.id) {
-            ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, onSelect: onSelect)
+            ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, marker: marker,
+                          interactive: interactive, onSelect: onSelect)
                 .ignoresSafeArea(edges: .bottom)
         } else {
-            SchematicMapView(resort: resort, track: track, fitToTrack: fitToTrack, onSelect: onSelect)
+            SchematicMapView(resort: resort, track: track, fitToTrack: fitToTrack, marker: marker,
+                             interactive: interactive, onSelect: onSelect)
         }
     }
 }
@@ -151,7 +155,10 @@ struct DayMapView: View {
                     } else {
                         ProgressView()
                     }
-                    MapAttribution(text: resort.manifest.attribution)
+                    VStack(spacing: 6) {
+                        if highlight?.kind == .run { SpeedLegend().padding(.horizontal) }
+                        MapAttribution(text: resort.manifest.attribution)
+                    }
                 }
             } else {
                 PlaceholderView(title: "Keine Kartendaten", systemImage: "map", message: "Für diesen Tag gibt es keine Karte.")
@@ -162,7 +169,7 @@ struct DayMapView: View {
         .task {
             let points = environment.repository.points(of: day)
             track = MapTrack(points: points, segments: environment.repository.segments(of: day), revision: points.count,
-                             highlight: highlight.map { $0.startIndex...$0.endIndex })
+                             highlight: highlight.map { $0.startIndex...$0.endIndex }, heatmap: highlight?.kind == .run)
         }
         .sheet(item: $selection) { ElementDetailSheet(selection: $0).presentationDetents([.medium, .large]) }
     }

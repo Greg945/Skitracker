@@ -55,12 +55,12 @@ private struct DayRow: View {
     }
 }
 
-/// Details eines Skitags: Überblick, Tagesablauf, Abfahrten und Liftfahrten.
-/// Karte und Pistennamen kommen in Phase 3, Heatmap und Höhenprofil in Phase 4.
+/// Details eines Skitags: Überblick, Höhenverlauf, Tagesablauf, Pisten, Abfahrten und Liftfahrten.
 struct DayDetailView: View {
     @Environment(AppEnvironment.self) private var environment
     let day: SkiDayRecord
     @State private var segments: [Segment]?
+    @State private var points: [TrackPoint] = []
 
     var body: some View {
         List {
@@ -71,7 +71,10 @@ struct DayDetailView: View {
             }
         }
         .navigationTitle(day.startDate.formatted(date: .abbreviated, time: .omitted))
-        .task(id: day.id) { segments = environment.repository.segments(of: day) }
+        .task(id: day.id) {
+            segments = environment.repository.segments(of: day)
+            points = environment.repository.points(of: day)
+        }
     }
 
     @ViewBuilder
@@ -93,6 +96,12 @@ struct DayDetailView: View {
                 Label("Auf der Karte zeigen", systemImage: "map")
             }
             .accessibilityIdentifier("detail.map")
+        }
+        if points.count > 2 {
+            Section("Höhenverlauf") {
+                DayProfileChart(points: points, segments: segments)
+                    .padding(.vertical, 4)
+            }
         }
         if !segments.isEmpty {
             Section {
@@ -173,8 +182,6 @@ struct DayDetailView: View {
         }
         Section {
             LabeledContent("GPS-Punkte", value: "\(day.pointCount)")
-        } footer: {
-            Text("Geschwindigkeits-Heatmap und Höhenprofil folgen in Phase 4.")
         }
     }
 }
@@ -260,11 +267,13 @@ struct SegmentDetailView: View {
                 }
                 .accessibilityIdentifier("segment.elements")
             }
+            RunAnalysisSection(day: day, segment: segment)
             NavigationLink {
                 DayMapView(day: day, highlight: segment)
             } label: {
-                Label("Auf der Karte zeigen", systemImage: "map")
+                Label("Große Karte", systemImage: "map")
             }
+            .accessibilityIdentifier("segment.map")
             Section("Zeit") {
                 LabeledContent("Start", value: segment.start.formatted(date: .omitted, time: .standard))
                 LabeledContent("Ende", value: segment.end.formatted(date: .omitted, time: .standard))
@@ -290,8 +299,6 @@ struct SegmentDetailView: View {
             }
             Section {
                 LabeledContent("GPS-Punkte", value: "\(segment.pointCount)")
-            } footer: {
-                Text("Geschwindigkeits-Heatmap dieser \(segment.kind.title) folgt in Phase 4.")
             }
         }
         .navigationTitle(title)

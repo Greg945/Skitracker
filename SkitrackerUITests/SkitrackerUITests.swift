@@ -139,13 +139,38 @@ final class SkitrackerUITests: XCTestCase {
         firstRun.tap()
         XCTAssertTrue(app.descendants(matching: .any)["segment.elements"].waitForExistence(timeout: 5))
         attachScreenshot(app, name: "11-Abfahrt-Pisten")
-        app.buttons["Auf der Karte zeigen"].tap()
+        // Heatmap und Höhenprofil (Phase 4)
+        XCTAssertTrue(app.descendants(matching: .any)["run.heatmap"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["speed.legend"].firstMatch.exists)
+        app.swipeUp()
+        let profile = app.descendants(matching: .any)["run.profile"].firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 5))
+        profile.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
+        sleep(1)
+        attachScreenshot(app, name: "12-Heatmap-Profil")
+        app.swipeDown()
+        sleep(1)
+        attachScreenshot(app, name: "12a-Heatmap")
+        let bigMap = app.buttons["Große Karte"]
+        for _ in 0..<4 where !bigMap.isHittable { app.swipeUp() }
+        bigMap.tap()
         sleep(2)
-        attachScreenshot(app, name: "12-Abfahrt-Karte")
+        attachScreenshot(app, name: "12b-Abfahrt-Karte")
 
         app.tabBars.buttons["Statistik"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["stats.runs"].waitForExistence(timeout: 10))
         attachScreenshot(app, name: "13-Statistik")
+        let records = app.descendants(matching: .any)["stats.record.topSpeed"].firstMatch
+        for _ in 0..<4 where !records.isHittable { app.swipeUp() }
+        XCTAssertTrue(records.exists)
+        attachScreenshot(app, name: "14-Rekorde")
+        let collection = app.buttons["stats.collection"]
+        for _ in 0..<4 where !collection.isHittable { app.swipeUp() }
+        collection.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["collection.progress"].firstMatch.waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "15-Pisten-Sammlung")
+        app.swipeUp()
+        attachScreenshot(app, name: "16-Abzeichen")
     }
 
     private func attachScreenshot(_ app: XCUIApplication, name: String) {

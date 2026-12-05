@@ -1,0 +1,214 @@
+import Charts
+import SwiftUI
+
+extension Color {
+    /// Farbe der Heatmap für eine Geschwindigkeit in m/s (siehe `SpeedScale`).
+    init(speed: Double) {
+        let c = SpeedScale.rgb(forSpeed: speed)
+        self.init(red: c.r, green: c.g, blue: c.b)
+    }
+
+    init(hex: String) {
+        let c = SpeedScale.rgb(hex: hex)
+        self.init(red: c.r, green: c.g, blue: c.b)
+    }
+}
+
+/// Farbskala der Heatmap mit km/h-Beschriftung.
+struct SpeedLegend: View {
+    var body: some View {
+        VStack(spacing: 2) {
+            LinearGradient(stops: SpeedScale.stops.map {
+                .init(color: Color(hex: $0.hex), location: $0.kmh / SpeedScale.maxKmh)
+            }, startPoint: .leading, endPoint: .trailing)
+            .frame(height: 8)
+            .clipShape(Capsule())
+            HStack {
+                ForEach(Array(SpeedScale.stops.enumerated()), id: \.offset) { i, stop in
+                    if i > 0 { Spacer(minLength: 0) }
+                    Text(i == SpeedScale.stops.count - 1 ? "\(Int(stop.kmh))+" : "\(Int(stop.kmh))")
+                }
+            }
+            .font(.system(size: 9).monospacedDigit())
+            .foregroundStyle(.secondary)
+            Text("km/h").font(.system(size: 9)).foregroundStyle(.secondary)
+        }
+        .padding(8)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Farbskala Geschwindigkeit von 0 bis 80 Kilometer pro Stunde")
+        .accessibilityIdentifier("speed.legend")
+    }
+}
+
+/// Höhenprofil einer Abfahrt: Höhe über der Strecke, Linie nach Tempo eingefärbt. Antippen oder
+/// Ziehen wählt eine Stelle (wird auf der Karte markiert).
+struct RunProfileChart: View {
+    let samples: [ElevationProfile.Sample]
+    var fastest: Int?
+    @Binding var selection: ElevationProfile.Sample?
+    @State private var rawSelection: Double?
+
+    private var gradient: LinearGradient {
+        let total = max(samples.last?.distance ?? 1, 1)
+        // Höchstens ~60 Farbstopps, sonst wird das Zeichnen langsam.
+        let stride = max(1, samples.count / 60)
+        let stops = Swift.stride(from: 0, to: samples.count, by: stride).map { i in
+            Gradient.Stop(color: Color(speed: samples[i].speed), location: samples[i].distance / total)
+        }
+        return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
+    }
+
+    var body: some View {
+        let altitudes = samples.map(\.altitude)
+        let lo = (altitudes.min() ?? 0) - 20, hi = (altitudes.max() ?? 0) + 20
+        Chart {
+            ForEach(samples) { s in
+                AreaMark(x: .value("Strecke", s.distance), yStart: .value("Basis", lo), yEnd: .value("Höhe", s.altitude))
+                    .foregroundStyle(.gray.opacity(0.15))
+                LineMark(x: .value("Strecke", s.distance), y: .value("Höhe", s.altitude))
+                    .foregroundStyle(gradient)
+                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+            }
+            if let fastest, let s = samples.min(by: { abs($0.index - fastest) < abs($1.index - fastest) }) {
+                PointMark(x: .value("Strecke", s.distance), y: .value("Höhe", s.altitude))
+                    .foregroundStyle(.red)
+                    .symbolSize(50)
+            }
+            if let selection {
+                RuleMark(x: .value("Strecke", selection.distance))
+                    .foregroundStyle(.blue.opacity(0.6))
+                    .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .fit, y: .disabled)) {
+                        VStack(spacing: 0) {
+                            Text(Format.speed(selection.speed)).bold()
+                            Text("\(Format.altitude(selection.altitude)) · \(Format.distance(selection.distance))")
+                        }
+                        .font(.caption2.monospacedDigit())
+                        .padding(4)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+                    }
+            }
+        }
+        .chartYScale(domain: lo...hi)
+        .chartXAxis {
+            AxisMarks { v in
+                AxisGridLine()
+                AxisValueLabel { if let d = v.as(Double.self) { Text(Format.distance(d)) } }
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading) { v in
+                AxisGridLine()
+                AxisValueLabel { if let a = v.as(Double.self) { Text("\(Int(a))") } }
+            }
+        }
+        .chartXSelection(value: $rawSelection)
+        .onChange(of: rawSelection) { _, d in
+            selection = d.flatMap { ElevationProfile.nearest(samples, toDistance: $0) }
+        }
+        .frame(height: 180)
+        .accessibilityIdentifier("run.profile")
+    }
+}
+
+/// Höhenverlauf eines ganzen Tages über der Uhrzeit, gefärbt nach Abschnitt.
+struct DayProfileChart: View {
+    let points: [TrackPoint]
+    let segments: [Segment]
+
+    private struct Sample: Identifiable {
+        var id: Int
+        var time: Date
+        var altitude: Double
+        var segment: Int
+        var kind: SegmentKind
+    }
+
+    private var samples: [Sample] {
+        guard !points.isEmpty else { return [] }
+        let step = max(1, points.count / 500)
+        var out: [Sample] = []
+        var seg = 0
+        for i in Swift.stride(from: 0, to: points.count, by: step) {
+            while seg < segments.count - 1, segments[seg].endIndex < i { seg += 1 }
+            out.append(Sample(id: i, time: points[i].timestamp, altitude: points[i].altitude, segment: seg,
+                              kind: segments.isEmpty ? .other : segments[seg].kind))
+        }
+        // Übergang lückenlos: letzter Punkt jedes Abschnitts auch als erster des nächsten
+        return out
+    }
+
+    var body: some View {
+        let data = samples
+        Chart(data) { s in
+            LineMark(x: .value("Zeit", s.time), y: .value("Höhe", s.altitude),
+                     series: .value("Abschnitt", s.segment))
+                .foregroundStyle(s.kind.color)
+                .lineStyle(StrokeStyle(lineWidth: 2))
+        }
+        .chartYScale(domain: .automatic(includesZero: false))
+        .chartYAxis {
+            AxisMarks(position: .leading) { v in
+                AxisGridLine()
+                AxisValueLabel { if let a = v.as(Double.self) { Text("\(Int(a))") } }
+            }
+        }
+        .frame(height: 160)
+        .accessibilityIdentifier("day.profile")
+    }
+}
+
+/// Heatmap-Karte, Legende und Höhenprofil einer Abfahrt, mit gemeinsamer Auswahl.
+struct RunAnalysisSection: View {
+    @Environment(AppEnvironment.self) private var environment
+    let day: SkiDayRecord
+    let segment: Segment
+    @State private var points: [TrackPoint] = []
+    @State private var daySegments: [Segment] = []
+    @State private var samples: [ElevationProfile.Sample] = []
+    @State private var fastest: Int?
+    @State private var selection: ElevationProfile.Sample?
+
+    var body: some View {
+        Section {
+            if let resort = environment.resort(id: day.resortID) ?? environment.defaultResort, !points.isEmpty {
+                ResortMap(resort: resort,
+                          track: MapTrack(points: points, segments: daySegments,
+                                          revision: points.count, highlight: segment.startIndex...segment.endIndex,
+                                          heatmap: segment.kind == .run),
+                          fitToTrack: true,
+                          marker: selection.map { points[$0.index].coordinate },
+                          interactive: false)
+                    .frame(height: 300)
+                    .listRowInsets(EdgeInsets())
+                    .accessibilityIdentifier("run.heatmap")
+            }
+            if segment.kind == .run {
+                SpeedLegend()
+                    .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+                if let fastest, points.indices.contains(fastest) {
+                    LabeledContent {
+                        Text("\(Format.speed(points[fastest].speed)) · \(Format.altitude(points[fastest].altitude))")
+                    } label: {
+                        Label("Schnellster Punkt", systemImage: "bolt.fill").foregroundStyle(.red)
+                    }
+                }
+            }
+            if samples.count > 2 {
+                RunProfileChart(samples: samples, fastest: fastest, selection: $selection)
+                    .padding(.top, 24)
+            }
+        } header: {
+            Text(segment.kind == .run ? "Heatmap & Höhenprofil" : "Höhenprofil")
+        } footer: {
+            if samples.count > 2 { Text("Im Profil tippen oder ziehen, um die Stelle auf der Karte zu sehen.") }
+        }
+        .task(id: segment.id) {
+            points = environment.repository.points(of: day)
+            daySegments = environment.repository.segments(of: day)
+            let range = segment.startIndex...segment.endIndex
+            samples = ElevationProfile.samples(points, range: range)
+            fastest = segment.kind == .run ? SpeedHeatmap.fastestIndex(points, range: range) : nil
+        }
+    }
+}

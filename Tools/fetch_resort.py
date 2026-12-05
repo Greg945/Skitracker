@@ -41,6 +41,8 @@ RESORTS = {
         "openskimap_id": "7c2f2690d339d9df6f820e7c6e596a9b0ba3dce5",
         "center": [10.29, 46.98],
         "zoom": 12.5,
+        # Teilgebiete für Abzeichen (Pisten-Sammlung): erkannt am Buchstaben der Liftnummer.
+        "regions": [{"id": "samnaun", "name": "Samnaun", "liftRefPrefixes": ["L", "M", "N", "O", "P"]}],
     },
 }
 
@@ -294,6 +296,7 @@ def main():
         "center": cfg["center"],
         "zoom": cfg["zoom"],
         "bbox": bbox,
+        "regions": cfg.get("regions", []),
         "generated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "sources": {
             "runsLifts": "OpenSkiMap (" + OSM_BASE + ")",

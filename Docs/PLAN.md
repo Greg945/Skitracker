@@ -479,7 +479,7 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 - Pistenplan-Bild (offline, zoombar).
 - `MapMatcher`: Abfahrt → Pisten, Liftfahrt → Lift. Statistik „welche Piste wie oft“.
 
-**Phase 4 – Heatmap und Analyse**
+**Phase 4 – Heatmap und Analyse** ✅ (5.12.2026; Bestwerte je Piste als Höchst- und bestes Ø-Tempo statt Bestzeit, da Abfahrten selten eine ganze Piste abdecken)
 - Gradient-Heatmap pro Abfahrt, Speed-Legende, schnellster Punkt, Höhenprofil (Swift Charts),
   Rekorde, Pisten-Sammlung.
 

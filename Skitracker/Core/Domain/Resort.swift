@@ -11,6 +11,20 @@ nonisolated struct ResortManifest: Codable, Hashable, Sendable {
     var bbox: [Double]
     var generated: String?
     var attribution: String
+    /// Teilgebiete (z. B. Samnaun) für Abzeichen; fehlt in älteren Paketen.
+    var regions: [Region]?
+
+    nonisolated struct Region: Codable, Hashable, Sendable {
+        var id: String
+        var name: String
+        /// Lifte, deren Nummer so beginnt, gehören zum Teilgebiet.
+        var liftRefPrefixes: [String]
+
+        func contains(_ lift: Lift) -> Bool {
+            guard let ref = lift.ref, let first = ref.first else { return false }
+            return liftRefPrefixes.contains(String(first))
+        }
+    }
 
     func contains(_ p: GeoPoint) -> Bool {
         bbox.count == 4 && (bbox[0]...bbox[2]).contains(p.longitude) && (bbox[1]...bbox[3]).contains(p.latitude)

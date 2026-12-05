@@ -10,6 +10,12 @@ nonisolated struct ElementMatch: Codable, Hashable, Sendable {
     var endIndex: Int
     /// Gefahrene Strecke in diesem Teil, m.
     var distance: Double
+    /// Dauer in s und Höchstgeschwindigkeit in m/s dieses Teils (ab `DayAnalyzer.version` 3).
+    var duration: Double?
+    var maxSpeed: Double?
+
+    /// Durchschnitt in m/s.
+    var averageSpeed: Double? { duration.flatMap { $0 > 0 ? distance / $0 : nil } }
 }
 
 /// Ordnet Abfahrten Pisten und Liftfahrten Liften zu (PLAN 5.3).

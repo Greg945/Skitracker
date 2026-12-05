@@ -180,7 +180,18 @@ Harte Regeln:
   Lehren: Dieser Mac ist eine VM ohne Metal → MapLibre stürzt im Simulator ab; `MetalSupport`
   schaltet dort auf die vereinfachte `SchematicMapView` um. Die echte Karte nur am iPhone prüfbar.
   Ressourcen landen flach im Bundle → eindeutige Namen (`ischgl.runs.geojson`, `glyph~Font~0-255.pbf`).
-  Nächster Schritt: Phase 4 (Heatmap und Analyse), sobald Greg zustimmt.
+- 5.12.2026: **Phase 4 fertig (Heatmap und Analyse).** `Core/Analysis`: `SpeedScale` (feste Skala
+  0–80 km/h, Hex-Farben für Karte und SwiftUI), `SpeedHeatmap` (Stücke ähnlicher Geschwindigkeit,
+  schnellster Punkt über 3 Punkte gehalten), `ElevationProfile` (nach Strecke ausgedünnt),
+  `RecordBook` (Rekorde, Bestwerte je Piste aus `ElementMatch.duration/maxSpeed`),
+  `PisteCollection` (nummerierte Pisten je Farbe, Abzeichen; Teilgebiete wie Samnaun über
+  `regions` im resort.json, erkannt am Buchstaben der Liftnummer). `DayAnalyzer.version` = 3.
+  Abfahrtsdetail: Heatmap-Karte (feste Vorschau, „Große Karte“ zum Zoomen), Legende, schnellster
+  Punkt, Höhenprofil (Swift Charts, Tippen markiert die Stelle auf der Karte). Tagesdetail:
+  Höhenverlauf. Statistik: Rekorde (führen zum Tag) und Pisten-Sammlung. 54 Unit-Tests + UI-Tests grün.
+  Lehre: Karten in Listen ohne Gesten (`interactive: false`), sonst schluckt die Karte das Scrollen;
+  `GeometryReader` in Listen hat beim ersten Erscheinen oft Größe 0 → erst bei echter Größe einpassen.
+  Nächster Schritt: Phase 5 (Akku und Automatik), sobald Greg zustimmt.
 
 ## Offene Fragen
 

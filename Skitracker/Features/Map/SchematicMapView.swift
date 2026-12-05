@@ -8,12 +8,16 @@ struct SchematicMapView: View {
     let resort: Resort
     var track: MapTrack?
     var fitToTrack = false
+    var marker: GeoPoint?
+    /// false = feste Vorschau (in Listen), damit Wischen die Liste scrollt.
+    var interactive = true
     var onSelect: (MapSelection) -> Void = { _ in }
 
     @State private var scale: Double = 1
     @State private var offset: CGSize = .zero
     @GestureState private var pinch: Double = 1
     @GestureState private var drag: CGSize = .zero
+    @State private var didFit = false
 
     private var projection: LocalProjection {
         LocalProjection(origin: GeoPoint(latitude: resort.manifest.center[1], longitude: resort.manifest.center[0]))
@@ -42,14 +46,31 @@ struct SchematicMapView: View {
                     ctx.stroke(path, with: .color(.black), lineWidth: 1.5)
                 }
                 if let track, track.points.count >= 2 {
-                    for f in trackParts(track) {
-                        let path = polyline(f.points, toScreen)
+                    let parts = track.parts()
+                    for f in parts.segments {
+                        let path = polyline(track.points[f.range].map(\.coordinate), toScreen)
                         if f.kind == .run { ctx.stroke(path, with: .color(.white.opacity(f.dim ? 0.3 : 1)), lineWidth: 6) }
-                        ctx.stroke(path, with: .color(f.color.opacity(f.dim ? 0.3 : 1)),
+                        ctx.stroke(path, with: .color(Self.color(f.kind).opacity(f.dim ? 0.3 : 1)),
                                    style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round,
                                                       dash: f.kind == .lift ? [3, 4] : []))
                     }
+                    if !parts.heat.isEmpty, let first = parts.heat.first, let last = parts.heat.last {
+                        let all = polyline(track.points[first.range.lowerBound...last.range.upperBound].map(\.coordinate), toScreen)
+                        ctx.stroke(all, with: .color(.white), style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+                        for piece in parts.heat {
+                            ctx.stroke(polyline(track.points[piece.range].map(\.coordinate), toScreen),
+                                       with: .color(Color(speed: piece.speed)),
+                                       style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
+                        }
+                    }
+                    if let i = parts.fastest {
+                        let c = toScreen(track.points[i].coordinate)
+                        dot(ctx, c, .red)
+                        ctx.draw(Text(Format.speed(track.points[i].speed)).font(.caption.bold()).foregroundStyle(.black),
+                                 at: CGPoint(x: c.x, y: c.y - 16))
+                    }
                 }
+                if let marker { dot(ctx, toScreen(marker), .blue) }
                 // Liftnamen ab mittlerem Zoom
                 if s > 0.25 {
                     for l in resort.lifts where l.ref != nil {
@@ -67,7 +88,13 @@ struct SchematicMapView: View {
             .onTapGesture(count: 1, coordinateSpace: .local) { point in
                 select(at: point, size: geo.size, scale: s, offset: o)
             }
-            .onAppear { if fitToTrack { fit(size: geo.size) } }
+            .allowsHitTesting(interactive)
+            // In Listen ist die Größe beim ersten Erscheinen oft noch 0, daher erst bei echter Größe einpassen.
+            .task(id: geo.size) {
+                guard fitToTrack, !didFit, geo.size.width > 10, geo.size.height > 10, track != nil else { return }
+                didFit = true
+                fit(size: geo.size)
+            }
             .overlay(alignment: .top) {
                 Label("Vereinfachte Karte (ohne Grafikbeschleunigung)", systemImage: "info.circle")
                     .font(.caption2).padding(6)
@@ -105,20 +132,12 @@ struct SchematicMapView: View {
         return path
     }
 
-    private struct Part { var points: [GeoPoint]; var kind: SegmentKind; var dim: Bool
-        var color: Color { kind == .run ? .purple : kind == .lift ? .gray : .green }
-    }
+    private static func color(_ kind: SegmentKind) -> Color { kind == .run ? .purple : kind == .lift ? .gray : .green }
 
-    private func trackParts(_ track: MapTrack) -> [Part] {
-        let segs = track.segments.isEmpty
-            ? [Segment(kind: .other, start: .now, end: .now, startIndex: 0, endIndex: track.points.count - 1)]
-            : track.segments
-        return segs.compactMap { s in
-            let hi = min(s.endIndex + 1, track.points.count - 1)
-            guard hi > s.startIndex else { return nil }
-            let dim = track.highlight.map { !$0.overlaps(s.startIndex...hi) } ?? false
-            return Part(points: track.points[s.startIndex...hi].map(\.coordinate), kind: s.kind, dim: dim)
-        }
+    private func dot(_ ctx: GraphicsContext, _ c: CGPoint, _ color: Color) {
+        let r = CGRect(x: c.x - 7, y: c.y - 7, width: 14, height: 14)
+        ctx.fill(Path(ellipseIn: r), with: .color(.white))
+        ctx.fill(Path(ellipseIn: r.insetBy(dx: 2.5, dy: 2.5)), with: .color(color))
     }
 
     private func fit(size: CGSize) {
