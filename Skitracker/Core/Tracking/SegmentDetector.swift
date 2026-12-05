@@ -44,7 +44,8 @@ nonisolated struct SegmentTuning: Codable, Hashable, Sendable {
 ///    überbrücken, zu kleine Lifte und Phantom-Abfahrten umdeuten, Pause vor Lift = Anstehen.
 nonisolated enum SegmentDetector {
     /// Bei Änderungen am Verfahren erhöhen: gespeicherte Abschnitte werden dann neu berechnet.
-    static let version = 1
+    /// 2: Steigrate auch bei dünnen Punkten (gedrosseltes GPS) aus den Nachbarpunkten.
+    static let version = 2
 
     static func detect(_ points: [TrackPoint], tuning: SegmentTuning = .standard) -> [Segment] {
         guard points.count >= 2 else { return [] }
@@ -80,8 +81,11 @@ nonisolated enum SegmentDetector {
             let t = p[i].timestamp
             while p[lo].timestamp < t.addingTimeInterval(-tuning.verticalWindow) { lo += 1 }
             while hi + 1 < p.count, p[hi + 1].timestamp <= t.addingTimeInterval(tuning.verticalWindow) { hi += 1 }
-            let dt = p[hi].timestamp.timeIntervalSince(p[lo].timestamp)
-            let vz = dt > 0 ? (p[hi].altitude - p[lo].altitude) / dt : 0
+            // Gedrosseltes GPS (Lift, Akku-Sparer): weniger als ein Punkt je Fenster. Dann mindestens
+            // die Nachbarpunkte nehmen, sonst ist die Steigrate 0 und ein Lift wird nicht erkannt.
+            let a = min(lo, max(i - 1, 0)), b = max(hi, min(i + 1, p.count - 1))
+            let dt = p[b].timestamp.timeIntervalSince(p[a].timestamp)
+            let vz = dt > 0 ? (p[b].altitude - p[a].altitude) / dt : 0
             let v = p[i].speed
 
             if vz > tuning.liftClimbRate && v >= tuning.stationarySpeed {
@@ -102,8 +106,13 @@ nonisolated enum SegmentDetector {
     /// Abschnitte unter `minSegmentDuration` gehen im längeren Nachbarn auf.
     private static func absorbTiny(_ input: [Segment], _ p: [TrackPoint], _ tuning: SegmentTuning) -> [Segment] {
         var segs = input
-        while segs.count > 1, let i = segs.indices.filter({ segs[$0].duration < tuning.minSegmentDuration })
-            .min(by: { segs[$0].duration < segs[$1].duration }) {
+        // Dauer bis zum nächsten Abschnitt: bei gedrosseltem GPS liegen Punkte weit auseinander, die
+        // Zeit vom ersten bis letzten Punkt eines Abschnitts unterschätzt ihn dann stark.
+        func span(_ i: Int) -> TimeInterval {
+            i + 1 < segs.count ? segs[i + 1].start.timeIntervalSince(segs[i].start) : segs[i].duration
+        }
+        while segs.count > 1, let i = segs.indices.filter({ span($0) < tuning.minSegmentDuration })
+            .min(by: { span($0) < span($1) }) {
             let prev = i > 0 ? segs[i - 1] : nil
             let next = i + 1 < segs.count ? segs[i + 1] : nil
             let kind: SegmentKind
@@ -123,16 +132,18 @@ nonisolated enum SegmentDetector {
         var segs = input
         var i = 1
         while i + 1 < segs.count {
-            let gap = segs[i]
-            if segs[i - 1].kind == .run, segs[i + 1].kind == .run, gap.kind != .run,
-               gap.duration <= tuning.maxRunInterruption,
-               gap.kind != .lift || gap.ascent < tuning.minLiftAscent {
-                segs[i].kind = .run
-                segs = merge(segs, p, tuning)
-                i = max(1, i - 1)
-            } else {
+            // Eine Unterbrechung kann aus mehreren kurzen Abschnitten bestehen (Gehen + Stehen),
+            // vor allem bei gedrosseltem GPS. Gemessen wird bis zum Beginn der nächsten Abfahrt.
+            guard segs[i - 1].kind == .run, segs[i].kind != .run,
+                  let next = segs[i...].firstIndex(where: { $0.kind == .run }),
+                  segs[next].start.timeIntervalSince(segs[i].start) <= tuning.maxRunInterruption,
+                  segs[i..<next].allSatisfy({ $0.kind != .lift || $0.ascent < tuning.minLiftAscent }) else {
                 i += 1
+                continue
             }
+            for k in i..<next { segs[k].kind = .run }
+            segs = merge(segs, p, tuning)
+            i = max(1, i - 1)
         }
         return segs
     }

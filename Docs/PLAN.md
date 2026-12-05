@@ -483,7 +483,7 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 - Gradient-Heatmap pro Abfahrt, Speed-Legende, schnellster Punkt, Höhenprofil (Swift Charts),
   Rekorde, Pisten-Sammlung.
 
-**Phase 5 – Akku und Automatik**
+**Phase 5 – Akku und Automatik** ✅ (6.12.2026; zusätzlich Stand-Punkte aus dem Barometer, damit die Erkennung mit gedrosseltem GPS stimmt)
 - `PowerPolicy` mit Profilen, Einstellungen, Auto-Pause, optionaler Auto-Start per Region (Standard aus), Neustartfestigkeit.
 - Test im Simulator: Replay prüft, dass die Policy die richtigen Raten setzt (Verbrauch selbst
   nur am Gerät messbar).

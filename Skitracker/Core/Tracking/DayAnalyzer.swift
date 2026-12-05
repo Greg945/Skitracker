@@ -5,7 +5,7 @@ import Foundation
 nonisolated struct DayAnalyzer: Sendable {
     /// Bei Änderungen an Erkennung, Zuordnung oder Skigebietsdaten erhöhen: alle Tage werden neu
     /// ausgewertet (die Punkte bleiben unverändert).
-    static let version = 3
+    static let version = 4
 
     var tuning: SegmentTuning = .standard
     /// Liefert das Skigebiet zu den Punkten (oder nil, dann ohne Zuordnung).

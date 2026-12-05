@@ -191,7 +191,23 @@ Harte Regeln:
   Höhenverlauf. Statistik: Rekorde (führen zum Tag) und Pisten-Sammlung. 54 Unit-Tests + UI-Tests grün.
   Lehre: Karten in Listen ohne Gesten (`interactive: false`), sonst schluckt die Karte das Scrollen;
   `GeometryReader` in Listen hat beim ersten Erscheinen oft Größe 0 → erst bei echter Größe einpassen.
-  Nächster Schritt: Phase 5 (Akku und Automatik), sobald Greg zustimmt.
+- 6.12.2026: **Phase 5 fertig (Akku und Automatik).** `Core/Power/PowerPolicy`: Zustände
+  Bewegung/Lift/Stillstand live aus Tempo, Barometer-Steigrate und Bewegungs-Coprozessor; je Profil
+  (Akku-Sparer, Ausgewogen, Präzise, Benutzerdefiniert) eine `LocationConfiguration`. Raus aus dem
+  Lift nach 8 s ohne Steigen, Auto-Pause nach 2 min Stillstand, Aufwachen per Tempo, Höhenänderung
+  ≥ 4 m oder Aktivität. `TrackingService` setzt die Raten an allen `LocationConfigurable`-Quellen
+  (Replay protokolliert sie nur). Auto-Start per `CLMonitor` um das Skigebiet (Mitteilung oder
+  direkt, Standard aus, „Immer“ wird erst beim Einschalten gefragt), Auto-Stopp (`AutoStopRule`:
+  20 min außerhalb oder ab 15 Uhr 45 min Ruhe). Akkuverbrauch je Profil gemessen (`BatteryMeter`,
+  Einstellungen). Start/Wiederaufnahme schon in `SkitrackerApp.init` (Hintergrund-Neustart).
+  Damit die Erkennung auch mit gedrosseltem GPS stimmt: `TrackingEngine` setzt Stand-Punkte, wenn
+  GPS 20 s schweigt und das Barometer ruhig ist; `SegmentDetector` (Version 2) nimmt für die
+  Steigrate mindestens die Nachbarpunkte, misst Kleinstabschnitte bis zum nächsten Abschnitt und
+  überbrückt Unterbrechungen aus mehreren Teilen. `DayAnalyzer.version` = 4. Test bildet den
+  `distanceFilter` nach: alle drei Replays ergeben mit Akku-Sparer dieselben Zahlen.
+  63 Unit-Tests + 7 UI-Tests grün. DEVICE-VERIFY: echter Verbrauch, Region-Ereignisse, direkter
+  Start aus dem Hintergrund.
+  Nächster Schritt: Phase 6 (Komfort), sobald Greg zustimmt.
 
 ## Offene Fragen
 

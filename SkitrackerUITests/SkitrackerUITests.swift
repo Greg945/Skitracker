@@ -173,6 +173,37 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "16-Abzeichen")
     }
 
+    /// Akku-Profil wählen, Automatik-Schalter, Anzeige der Akku-Steuerung während der Aufzeichnung.
+    func testPowerSettingsAndLiveState() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES",
+                               "-trackingReplay", "ischgl_synthetic_day.skireplay",
+                               "-trackingReplaySpeed", "60"]
+        app.launch()
+        app.tabBars.buttons["Einstellungen"].tap()
+        let profile = app.buttons["settings.profile"]
+        XCTAssertTrue(profile.waitForExistence(timeout: 5))
+        profile.tap()
+        app.buttons["Akku-Sparer"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Akku-Sparer"].waitForExistence(timeout: 3)
+                      || profile.label.contains("Akku-Sparer"))
+        let autoStop = app.switches["settings.autoStop"]
+        XCTAssertTrue(autoStop.exists)
+        attachScreenshot(app, name: "17-Akku-Einstellungen")
+        app.swipeUp()
+        attachScreenshot(app, name: "18-Automatik")
+
+        app.tabBars.buttons["Heute"].tap()
+        app.buttons["today.start"].tap()
+        let power = app.descendants(matching: .any)["today.power"].firstMatch
+        XCTAssertTrue(power.waitForExistence(timeout: 10))
+        XCTAssertTrue(power.label.contains("Akku-Sparer"), power.label)
+        app.swipeUp()
+        attachScreenshot(app, name: "19-Heute-Akku")
+        app.buttons["today.stop"].tap()
+        app.buttons["today.confirmStop"].firstMatch.tap()
+    }
+
     private func attachScreenshot(_ app: XCUIApplication, name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

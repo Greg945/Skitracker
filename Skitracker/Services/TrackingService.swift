@@ -24,6 +24,11 @@ final class TrackingService {
     var livePoints: [TrackPoint] { dayPoints }
     /// Was man gerade macht (letzter Abschnitt).
     var currentActivity: SegmentKind? { state == .recording ? segments.last?.kind : nil }
+    /// Zustand der Akku-Steuerung (Fahrt, Lift, Auto-Pause) und die aktuelle GPS-Einstellung.
+    private(set) var powerState: PowerPolicy.State = .moving
+    private(set) var locationConfiguration: LocationConfiguration = .balanced
+    /// Warum der Tag zuletzt automatisch beendet wurde (für den Hinweis auf „Heute“).
+    private(set) var autoStopReason: AutoStopRule.Reason?
 
     /// Wird von der App gesetzt (scenePhase). Unsichtbar = keine UI-Updates.
     var isUIVisible = true {
@@ -42,6 +47,18 @@ final class TrackingService {
     /// Alle Punkte des laufenden Tages, für die Live-Erkennung der Abschnitte.
     @ObservationIgnored private var dayPoints: [TrackPoint] = []
     @ObservationIgnored private var lastDetection = Date.distantPast
+    @ObservationIgnored private var policy = PowerPolicy()
+    @ObservationIgnored private var configurables: [any LocationConfigurable] = []
+    /// Liefert die aktuellen Einstellungen (aus `PowerSettingsStore`).
+    @ObservationIgnored var powerSettings: () -> PowerSettings = { .standard }
+    @ObservationIgnored var automationSettings: () -> AutomationSettings = { .standard }
+    /// Skigebiet für den Auto-Stopp (verlassen = Tag beenden).
+    @ObservationIgnored var resortRegion: ResortRegion?
+    @ObservationIgnored var battery: BatteryMeter?
+    @ObservationIgnored private var autoStop = AutoStopRule()
+    @ObservationIgnored private var lastMovement: Date?
+    @ObservationIgnored private var leftResortAt: Date?
+    @ObservationIgnored private var lastAutoStopCheck = Date.distantPast
 
     /// Live-Erkennung höchstens so oft, s.
     static let detectionInterval: TimeInterval = 3
@@ -64,6 +81,7 @@ final class TrackingService {
         state = .starting
         errorMessage = nil
         resumedAfterRestart = false
+        autoStopReason = nil
         do {
             let day = try repository.startDay(at: .now)
             engine = TrackingEngine()
@@ -92,6 +110,7 @@ final class TrackingService {
 
     func stop() {
         guard state != .idle else { return }
+        battery?.end(profile: policy.settings.profile)
         consumer?.cancel()
         consumer = nil
         hub?.stop()
@@ -129,6 +148,14 @@ final class TrackingService {
         self.day = day
         activeDayID = day.id
         sourceName = sources.map(\.name).joined(separator: ", ")
+        // Akku-Steuerung: beginnt mit „in Bewegung“, damit der erste Punkt genau ist.
+        policy = PowerPolicy(settings: powerSettings())
+        configurables = sources.compactMap { $0 as? any LocationConfigurable }
+        applyConfiguration(policy.configuration)
+        powerState = policy.state
+        lastMovement = nil
+        leftResortAt = nil
+        battery?.begin()
         let hub = SensorHub(sources: sources)
         self.hub = hub
         let stream = hub.start()
@@ -145,8 +172,32 @@ final class TrackingService {
         }
     }
 
+    /// Neue Einstellungen (z. B. anderes Akku-Profil) sofort übernehmen.
+    func settingsChanged() {
+        guard state == .recording else { return }
+        let new = powerSettings()
+        if new.profile != policy.settings.profile { battery?.split(profile: policy.settings.profile) }
+        policy.settings = new
+        applyConfiguration(policy.configuration)
+    }
+
+    private func applyConfiguration(_ c: LocationConfiguration) {
+        locationConfiguration = c
+        for source in configurables { source.configuration = c }
+    }
+
     private func handle(_ event: SensorEvent) {
-        if let point = engine.process(event) { dayPoints.append(point) }
+        if let c = policy.process(event) { applyConfiguration(c) }
+        if powerState != policy.state { powerState = policy.state }
+        if let point = engine.process(event) {
+            dayPoints.append(point)
+            if point.speed >= 1.5 { lastMovement = point.timestamp }
+            if let region = resortRegion {
+                if region.contains(point.coordinate) { leftResortAt = nil }
+                else if leftResortAt == nil { leftResortAt = point.timestamp }
+            }
+        }
+        checkAutoStop(at: event.timestamp)
         if case .location(let r) = event { latestAccuracy = r.horizontalAccuracy }
         let now = Date.now
         if now.timeIntervalSince(lastFlush) >= Self.flushInterval
@@ -154,6 +205,17 @@ final class TrackingService {
             flush()
         }
         if isUIVisible, now.timeIntervalSince(lastPublish) >= 0.1 { publish() }
+    }
+
+    /// Höchstens einmal pro Minute (Sensorzeit) prüfen, ob der Tag automatisch enden soll.
+    private func checkAutoStop(at time: Date) {
+        guard automationSettings().autoStop, time.timeIntervalSince(lastAutoStopCheck) >= 60 else { return }
+        lastAutoStopCheck = time
+        if let reason = autoStop.shouldStop(now: time, lastMovement: lastMovement ?? day?.startDate,
+                                            leftResortAt: leftResortAt) {
+            stop()
+            autoStopReason = reason
+        }
     }
 
     private func publish() {

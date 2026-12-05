@@ -129,7 +129,15 @@ struct TodayView: View {
             if let error = tracking.errorMessage {
                 Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
             }
+            if let reason = tracking.autoStopReason, tracking.state == .idle {
+                Label(reason == .leftResort ? "Skitag automatisch beendet: Skigebiet verlassen"
+                                            : "Skitag automatisch beendet: lange keine Bewegung",
+                      systemImage: "stop.circle")
+            }
             if tracking.state == .recording {
+                Label("\(tracking.powerState.title) · \(environment.power.power.profile.title)",
+                      systemImage: tracking.powerState.systemImage)
+                    .accessibilityIdentifier("today.power")
                 Text("Quelle: \(tracking.sourceName)")
                 if let acc = tracking.lastAccuracy {
                     Text("GPS-Genauigkeit: ±\(Format.distance(acc))")

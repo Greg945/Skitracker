@@ -15,14 +15,8 @@ struct SettingsView: View {
         @Bindable var settings = environment.settings
         NavigationStack {
             Form {
-                Section {
-                    LabeledContent("Start", value: "Von Hand")
-                    LabeledContent("Akku-Profil", value: "Ausgewogen")
-                } header: {
-                    Text("Tracking")
-                } footer: {
-                    Text("Akku-Profile und Auto-Start kommen in Phase 5.")
-                }
+                PowerSettingsSection()
+                AutomationSettingsSection()
 
                 Section {
                     Picker("Datenquelle", selection: $settings.replayFileName) {

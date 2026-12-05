@@ -14,6 +14,9 @@ final class AppEnvironment {
     let backup: BackupService
     @ObservationIgnored private(set) var tracking: TrackingService!
     let settings: TrackingSourceSettings
+    /// Akku-Profil, Auto-Pause, Auto-Start/-Stopp, gemessener Verbrauch.
+    let power: PowerSettingsStore
+    @ObservationIgnored private(set) var autoStart: AutoStartService!
     /// Gesetzt, wenn die Datenbank nicht geöffnet werden konnte.
     let storageError: String?
     /// Mitgelieferte Skigebiete (Pisten, Lifte, Karte).
@@ -50,9 +53,32 @@ final class AppEnvironment {
         }
         backup = BackupService(repository: repository)
         settings = TrackingSourceSettings(defaults: defaults)
+        power = PowerSettingsStore(defaults: inMemory ? Self.testDefaults() : defaults)
         tracking = TrackingService(repository: repository) { [unowned self] in
             try await self.makeTrackingSources()
         }
+        let power = self.power
+        tracking.powerSettings = { power.power }
+        tracking.automationSettings = { power.automation }
+        let region = loaded.first.flatMap { ResortRegion.around($0.manifest) }
+        tracking.resortRegion = region
+        tracking.battery = BatteryMeter(store: power)
+        autoStart = AutoStartService(tracking: tracking, settings: power, region: region)
+    }
+
+    /// Im Test (UI-Tests, Vorschau) eigene, leere Einstellungen, damit nichts vom Gerät hineinspielt.
+    private static func testDefaults() -> UserDefaults {
+        let name = "skitracker.tests"
+        let d = UserDefaults(suiteName: name)!
+        d.removePersistentDomain(forName: name)
+        return d
+    }
+
+    /// Beim App-Start (auch im Hintergrund nach einem Standort-Neustart durch iOS): laufenden Tag
+    /// fortsetzen und den Auto-Start wieder einrichten.
+    func launch() async {
+        await tracking.restoreIfNeeded()
+        await autoStart.refresh()
     }
 
     /// Das Skigebiet für Karte und Statistik (vorerst nur Ischgl).
@@ -71,7 +97,7 @@ final class AppEnvironment {
     func makeTrackingSources() async throws -> [any SensorSource] {
         guard let name = settings.replayFileName,
               let item = replayCatalog.items().first(where: { $0.url.lastPathComponent == name }) else {
-            return makeLiveSources()
+            return makeLiveSources(configuration: PowerPolicy.configuration(for: .moving, settings: power.power))
         }
         let log = try await ReplayParser.load(contentsOf: item.url)
         return [ReplaySensorSource(log: log, speed: settings.replaySpeed)]

@@ -4,12 +4,12 @@ import Foundation
 /// GPS über `CLLocationManager`. Gewählt statt `CLLocationUpdate.liveUpdates`, weil nur hier
 /// Genauigkeit und `distanceFilter` einstellbar sind (Akku-Profile, siehe PLAN 5.4).
 /// DEVICE-VERIFY: Hintergrundverhalten und Verbrauch über einen ganzen Skitag.
-final class LiveLocationSource: NSObject, SensorSource {
+final class LiveLocationSource: NSObject, SensorSource, LocationConfigurable {
     let name = "GPS"
     var isAvailable: Bool { true }   // Ortungsdienste aus = Berechtigung fehlt, siehe PermissionsService
 
     var configuration: LocationConfiguration {
-        didSet { apply(configuration) }
+        didSet { if configuration != oldValue { apply(configuration) } }
     }
 
     private let manager = CLLocationManager()

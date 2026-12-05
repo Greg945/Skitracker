@@ -12,9 +12,14 @@ protocol SensorSource: AnyObject {
     func stop()
 }
 
-/// Wie genau und wie oft GPS messen soll. Wird ab Phase 5 von der `PowerPolicy` gesetzt.
+/// Eine Quelle, deren GPS-Genauigkeit und -Rate die `PowerPolicy` während der Aufzeichnung ändert.
+protocol LocationConfigurable: AnyObject {
+    var configuration: LocationConfiguration { get set }
+}
+
+/// Wie genau und wie oft GPS messen soll. Wird von der `PowerPolicy` gesetzt.
 nonisolated struct LocationConfiguration: Hashable, Sendable {
-    enum Accuracy: String, Sendable, CaseIterable {
+    enum Accuracy: String, Codable, Sendable, CaseIterable {
         case best          // beste verfügbare Genauigkeit
         case tenMeters
         case hundredMeters

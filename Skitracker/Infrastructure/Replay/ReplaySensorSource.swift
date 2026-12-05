@@ -4,12 +4,18 @@ import Observation
 /// Spielt eine Replay-Datei als Sensorquelle ab. Die Zeitstempel bleiben die originalen
 /// (Startdatum + Offset), nur das Abspieltempo lässt sich beschleunigen.
 @Observable
-final class ReplaySensorSource: SensorSource {
+final class ReplaySensorSource: SensorSource, LocationConfigurable {
     let log: ReplayLog
     /// Abspieltempo: 1 = Echtzeit, 60 = eine Minute pro Sekunde, `.infinity` = sofort.
     var speed: Double
     private(set) var currentOffset: TimeInterval = 0
     private(set) var isPlaying = false
+    /// Wird von der `PowerPolicy` gesetzt. Das Replay liefert trotzdem alle Punkte (die Aufnahme ist
+    /// fest); die Änderungen werden nur protokolliert, damit Tests und Diagnose sie prüfen können.
+    var configuration: LocationConfiguration = .balanced {
+        didSet { if configuration != oldValue { configurationLog.append((currentOffset, configuration)) } }
+    }
+    @ObservationIgnored private(set) var configurationLog: [(offset: TimeInterval, configuration: LocationConfiguration)] = []
 
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var generation = 0

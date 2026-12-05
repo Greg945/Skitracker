@@ -42,8 +42,19 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     private var speed = SpeedEstimator()
     private var lastPoint: TrackPoint?
     private var lastDopplerSpeed: Double?
+    /// Seit wann die Höhe ruhig ist (für Stand-Punkte). Optional, damit ältere gespeicherte
+    /// Zustände ohne dieses Feld lesbar bleiben.
+    private var stillSince: Date?
+    private var stillAltitude: Double?
     /// Neue Punkte seit dem letzten `drainPoints()`.
     private var pending: [TrackPoint] = []
+
+    /// Gedrosseltes GPS (`distanceFilter`) liefert im Stand keine Punkte. Damit Pausen trotzdem im
+    /// Track stehen (z. B. Umsteigen an der Mittelstation), entsteht nach so vielen Sekunden ohne
+    /// GPS-Punkt ein Stand-Punkt an der letzten Position, wenn das Barometer keine Bewegung zeigt.
+    /// Konstanten statt `TrackingTuning`, damit gespeicherte Engine-Zustände lesbar bleiben.
+    static let heldPointInterval: TimeInterval = 20
+    static let heldPointMaxAltitudeChange = 1.5
 
     init(tuning: TrackingTuning = .standard) {
         self.tuning = tuning
@@ -59,7 +70,7 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         case .altitude(let r):
             fusion.addBarometer(r.relativeAltitude)
             updateAltitude()
-            return nil
+            return holdPointIfStill(at: r.timestamp)
         case .activity:
             return nil   // ab Phase 2 für die Segmentierung
         case .location(let r):
@@ -114,6 +125,27 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         }
         lastDopplerSpeed = dopplerSpeed(r)
         lastPoint = point
+        pending.append(point)
+        metrics.pointCount += 1
+        return point
+    }
+
+    private mutating func holdPointIfStill(at time: Date) -> TrackPoint? {
+        guard let alt = fusion.altitude else { return nil }
+        if let ref = stillAltitude, abs(alt - ref) <= Self.heldPointMaxAltitudeChange {
+            // ruhig
+        } else {
+            stillSince = time
+            stillAltitude = alt
+        }
+        guard let last = lastPoint, let since = stillSince,
+              time.timeIntervalSince(last.timestamp) >= Self.heldPointInterval,
+              time.timeIntervalSince(since) >= Self.heldPointInterval else { return nil }
+        let point = TrackPoint(timestamp: time, coordinate: last.coordinate, altitude: alt, speed: 0,
+                               horizontalAccuracy: last.horizontalAccuracy)
+        lastPoint = point
+        lastDopplerSpeed = nil   // nächste Strecke aus der Position, nicht aus Tempo × Zeit
+        metrics.currentSpeed = 0
         pending.append(point)
         metrics.pointCount += 1
         return point
