@@ -1,0 +1,127 @@
+# CLAUDE.md – Skitracker
+
+Ski-Tracking-App fürs iPhone. Zeichnet Skitage im Hintergrund auf, erkennt jede Abfahrt und
+Liftfahrt, ordnet sie den Pisten und Liften zu und zeigt alles auf einer interaktiven Karte
+(erstes Skigebiet: Silvretta Arena Ischgl–Samnaun).
+
+**Der ausführliche Plan steht in [`Docs/PLAN.md`](Docs/PLAN.md). Vor größeren Änderungen lesen.**
+
+Sprache: Mit Greg auf Deutsch sprechen. Code, Bezeichner und Commit-Messages auf Englisch.
+Texte in der App auf Deutsch über `Localizable.xcstrings`.
+
+## Rahmenbedingungen (nicht verhandelbar)
+
+- Zielgerät: **iPhone 14 (kein Pro) mit iOS 27.2.1**. Entwicklung mit **Xcode 26.6** (iOS-26-SDK),
+  Xcode kann nicht aktualisiert werden.
+- **Kein Live-Debugging auf dem iPhone**, nur Simulator. Deshalb:
+  - Nur APIs bis iOS 26 verwenden. Keine iOS-27-APIs, keine Beta-Features.
+  - Deployment Target bleibt 26.5.
+  - Jede Logik muss ohne Gerät testbar sein (Unit-Tests + Replay-Modus).
+  - Der Simulator hat kein Barometer und keine Bewegungssensoren, und Xcodes GPX-Simulation
+    liefert keine Höhe und keine echten Zeitstempel. Für realistische Tests immer die
+    eigenen **Replay-Quellen** (`Infrastructure/Replay`, Dateien `*.skireplay`) nutzen.
+  - Simulator: „iPhone 17e“ (Bildschirm wie iPhone 14) oder „iPhone 17“.
+- **Installation ohne bezahltes Entwicklerkonto**: `Tools/build_ipa.sh` baut ein unsigniertes
+  IPA (`generic/platform=iOS`, `CODE_SIGNING_ALLOWED=NO`), Greg signiert es unter Windows
+  (Sideloadly, kostenlose Apple-ID). Folgen: Signatur hält 7 Tage, Bundle-ID
+  `com.greg.Skitracker` nie ändern, **keine App-Erweiterungen** ohne Rückfrage (Widgets,
+  Live-Aktivitäten), keine Berechtigungen außer Info.plist-Einträgen (kein HealthKit, iCloud,
+  Push, WeatherKit). Details: `Docs/PLAN.md` Abschnitt 2.1.
+- Akku hat Vorrang, Genauigkeit direkt danach.
+- **Komplett offline**: Tracking, Karte (Basiskarte, Gelände, Pisten, Lifte) und Pistenplan
+  funktionieren ohne Netz (Samnaun = Roaming). Netz ist nur optional für Aktualisierungen.
+- Tracking startet **von Hand**; Auto-Start ist eine Option in den Einstellungen (Standard aus).
+- Daten **nur lokal** (SwiftData), kein Apple Health, keine Cloud. Export/Backup-Funktion Pflicht.
+
+## Projekt-Fakten
+
+- `Skitracker.xcodeproj` nutzt **ordnersynchronisierte Gruppen**: Jede Datei unter
+  `Skitracker/` ist automatisch im App-Target. Keine `project.pbxproj`-Änderungen für neue
+  Dateien nötig. Nicht-App-Dateien (Doku, Skripte) gehören **nicht** in `Skitracker/`.
+- Build-Settings: Swift 5 Sprachmodus, `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`,
+  Approachable Concurrency. Alles ist standardmäßig `@MainActor`. Rechenarbeit im
+  Hintergrund (Tracking-Engine, Map-Matching, Import) explizit in eigene `actor`s bzw.
+  `nonisolated` Funktionen legen.
+- Bundle-ID `com.greg.Skitracker`. Persistenz: SwiftData.
+- Tests: Swift Testing (`import Testing`, `@Test`, `#expect`) in `SkitrackerTests/`.
+
+## Architektur in Kürze
+
+```
+Features/        SwiftUI-Bildschirme, kennen sich gegenseitig nicht
+Services/        @Observable Stores (TrackingService, HistoryStore, ResortStore, SettingsStore)
+Core/            UI-freie Logik: Domain, Geo, Sensors (Protokolle), Tracking, Analysis, ResortData
+Infrastructure/  Frameworks: LiveSensors, Replay, Persistence (SwiftData), MapRendering (MapLibre), System, Backup
+App/             Einstieg, AppEnvironment (Live/Replay/Preview), AppRouter, Tab-Register
+DesignSystem/    Farben (Pisten, Speed-Skala), Komponenten, Formatierer
+Resources/       Resorts/<id>/ (GeoJSON-Pakete), Replays/, Localizable.xcstrings
+```
+
+Harte Regeln:
+1. `Core/` importiert **kein** SwiftUI, SwiftData, MapLibre, MapKit oder UIKit. Eigene Typen
+   (`GeoPoint`, `TrackSample`, `Segment` …) statt `CLLocation` u. Ä.
+2. Sensoren nur über Protokolle (`LocationSource`, `AltitudeSource`, `ActivitySource`,
+   `MotionSource`) und den `SensorHub`. Jede Quelle hat eine Live- und eine Replay-Variante.
+3. Die `TrackingEngine` läuft unabhängig von der UI. Im Hintergrund keine UI-Updates,
+   keine Kartenberechnung, kein Netzwerk.
+4. Views schreiben nie direkt in SwiftData, nur über Repositories/Services.
+5. Trackpunkte werden als binäre Chunks gespeichert (`TrackChunkRecord`, externalStorage),
+   nicht als einzelne SwiftData-Objekte. Schema immer über `VersionedSchema` +
+   Migrationsplan ändern.
+6. Alle Schwellwerte für Erkennung und Filter gehören in `TrackingTuning`, nicht verstreut
+   in den Code.
+7. Skigebiets-Daten sind Daten, kein Code: `Resources/Resorts/<id>/manifest.json`,
+   `runs.geojson`, `lifts.geojson`, optional `pois.geojson`, `overrides.json`, `LICENSE.txt`.
+
+## So kommen neue Dinge dazu
+
+| Was | Wie |
+|---|---|
+| Skigebiet | Ordner unter `Resources/Resorts/` per `Tools/fetch_resort.py` erzeugen |
+| Kennzahl | Typ, der `MetricCalculator` erfüllt, in `MetricRegistry` eintragen |
+| Sensor | Protokoll-Implementierung (live + replay) im `SensorHub` registrieren |
+| Bildschirm | Ordner in `Features/`, Eintrag in `AppTab` bzw. `AppRoute` |
+| Kartenebene | Neuer `MapLayer` |
+| Kartenanbieter | Neue `MapRenderer`-Implementierung (MapLibre ist Standard) |
+| Export | Neuer `TrackExporter` |
+
+## Daten und Lizenzen
+
+- Pisten/Lifte: **OpenStreetMap über OpenSkiMap** (ODbL). Downloads:
+  `https://tiles.openskimap.org/geojson/{ski_areas,runs,lifts}.geojson` (täglich aktualisiert).
+  Pflicht-Hinweis in der App: „Kartendaten © OpenStreetMap-Mitwirkende, aufbereitet von OpenSkiMap“.
+- Karte: **MapLibre Native iOS** (Swift Package, einzige erlaubte externe Abhängigkeit),
+  eigener SwiftUI-Wrapper. Offline-Basiskarte als `basemap.pmtiles` (Protomaps/OSM-Ausschnitt),
+  Gelände als `terrain.pmtiles` (Mapterhorn), Glyphen/Sprites im App-Paket. Pisten, Lifte und
+  Tracks als GeoJSON-Ebenen. Kein Netzabruf für Kacheln, Stile oder Schriften.
+- Pistenplan: offizielles Ischgl-Bild, per `Tools/fetch_pistenplan.sh` geladen und eingebaut.
+  **Nur private Nutzung**, vor einer Veröffentlichung entfernen.
+- Wetter (später): Open-Meteo (CC BY 4.0).
+- Zur Laufzeit beim Tracking keine Netzabfragen.
+
+## Arbeitsablauf für Claude
+
+- Xcode-MCP (`mcp__xcode__*`) bevorzugen: `BuildProject` nach jeder Änderung,
+  `RunAllTests`/`RunSomeTests`, `RenderPreview` für UI, `XcodeListNavigatorIssues` für Fehler.
+  Fallback: `xcodebuild -scheme Skitracker -destination 'platform=iOS Simulator,name=iPhone 17e'`.
+- Für UI-Prüfungen im Simulator die App bauen, starten und per Screenshot ansehen.
+  Tracking-Abläufe über den Debug-Bildschirm mit einem Replay prüfen.
+- Phasenweise vorgehen (siehe `Docs/PLAN.md`, Abschnitt 7). Eine Phase ist fertig, wenn Build
+  und Tests grün sind und das Ergebnis im Simulator per Replay geprüft wurde.
+- Neue Logik in `Core/` immer mit Tests. Für Erkennungslogik Golden-Tests mit Replay-Fixtures.
+- Jede SwiftUI-Ansicht bekommt eine `#Preview` mit `AppEnvironment.preview`.
+- Außer MapLibre keine externen Abhängigkeiten (Swift Packages) ohne Rückfrage bei Greg.
+- Commits nur, wenn Greg es möchte. Kleine, thematische Commits.
+- Annahmen, die nur am echten Gerät prüfbar sind (Akku, Hintergrundverhalten, Sensorrauschen),
+  im Code mit `// DEVICE-VERIFY:` markieren und in `Docs/PLAN.md` unter Risiken ergänzen.
+
+## Aktueller Stand
+
+- 5.12.2026: Projekt aus der Xcode-Vorlage (SwiftUI + SwiftData, `Item`-Beispiel noch drin).
+  Plan und Architektur festgelegt und an Gregs Antworten angepasst (Entscheidungen in
+  `Docs/PLAN.md` Abschnitt 11). Noch kein App-Code. Nächster Schritt: Phase 0, sobald Greg zustimmt.
+
+## Offene Fragen
+
+Derzeit keine. Gregs Antworten vom 5.12.2026 stehen in `Docs/PLAN.md` Abschnitt 11.
+Neue Fragen hier sammeln.

@@ -1,0 +1,33 @@
+# macOS
+.DS_Store
+
+# Xcode user data
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+
+# Build output
+build/
+DerivedData/
+*.ipa
+*.xcarchive
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Packages/.build/
+
+# Tools / Python
+__pycache__/
+*.pyc
+.venv/
+Tools/.cache/
+
+# Secrets (never commit)
+.env
+*.p12
+*.mobileprovision
+*.cer
