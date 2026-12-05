@@ -142,7 +142,7 @@ Harte Regeln:
 - 5.12.2026: **Phase 0 fertig.** Ordnerstruktur, Tab-Gerüst (Platzhalter), Info.plist mit
   Hintergrund-Standort, Domain-/Geo-Typen, Sensor-Schnittstellen mit Live- und Replay-Quellen,
   Diagnose-Bildschirm (Einstellungen → Sensoren & Replay), synthetischer Skitag (6 Abfahrten,
-  6 Liftfahrten, ~2 h), 17 Unit-Tests + UI-Test grün, unsigniertes IPA baut (arm64, ~250 KB).
+  6 Liftfahrten, ~2 h), 16 Unit-Tests + 2 UI-Tests grün, unsigniertes IPA baut (arm64, ~250 KB).
   Die Geometrie des synthetischen Tages ist noch eine grobe Näherung; echte Pisten ab Phase 3.
   Bekannt: Rohdistanz ist durch GPS-Rauschen in Pausen zu hoch → Filter in Phase 1.
   Nächster Schritt: Phase 1 (Tracking MVP), sobald Greg zustimmt.
