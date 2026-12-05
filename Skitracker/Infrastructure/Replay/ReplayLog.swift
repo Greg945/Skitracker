@@ -12,6 +12,18 @@ nonisolated struct ReplayLog: Sendable {
         var name: String
         var startDate: Date
         var source: String?
+        /// Sollwerte bei synthetischen Replays (aus der rauschfreien Bewegung berechnet).
+        var expected: Expected?
+    }
+
+    struct Expected: Codable, Sendable, Hashable {
+        var distance: Double
+        var ascent: Double
+        var descent: Double
+        var maxSpeed: Double
+        var movingTime: Double
+        var runs: Int
+        var lifts: Int
     }
 
     struct Entry: Sendable, Hashable {
@@ -66,7 +78,8 @@ nonisolated enum ReplayParser {
               raw.type == "header" else { throw ReplayError.missingHeader }
         guard raw.version <= supportedVersion else { throw ReplayError.unsupportedVersion(raw.version) }
         let header = ReplayLog.Header(version: raw.version, name: raw.name,
-                                      startDate: raw.startDate, source: raw.source)
+                                      startDate: raw.startDate, source: raw.source,
+                                      expected: raw.expected)
 
         var entries: [ReplayLog.Entry] = []
         var truth: [ReplayLog.TruthMarker] = []
@@ -119,6 +132,7 @@ nonisolated enum ReplayParser {
         var name: String
         var startDate: Date
         var source: String?
+        var expected: ReplayLog.Expected?
     }
 
     private struct RawRecord: Decodable {

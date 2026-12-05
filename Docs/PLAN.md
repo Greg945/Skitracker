@@ -457,7 +457,7 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 - Fertig, wenn: App startet im Simulator, Replay lässt Live-Daten im Debug-Bildschirm laufen,
   und Greg kann das IPA unter Windows signieren und installieren (erster Gerätetest).
 
-**Phase 1 – Tracking MVP**
+**Phase 1 – Tracking MVP** ✅ erledigt am 5.12.2026
 - `LocationSource`/`AltitudeSource`/`ActivitySource` live + replay, `SensorHub`.
 - `TrackingEngine` mit Filter, Höhen- und Speed-Fusion, Grundkennzahlen.
 - Persistenz (Schema V1, Chunks), Heute-Bildschirm, Hintergrundbetrieb, Export/Backup, Diagnose-Log.

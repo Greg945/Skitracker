@@ -1,4 +1,4 @@
-{"type":"header","version":1,"name":"Ischgl – synthetischer Skitag (Phase 0)","startDate":"2026-01-15T08:45:00Z","source":"synthetic","seed":7}
+{"type":"header","version":1,"name":"Ischgl – synthetischer Skitag (Phase 0)","startDate":"2026-01-15T08:45:00Z","source":"synthetic","seed":7,"expected":{"distance":24271.2,"ascent":2887.6,"descent":2888.6,"maxSpeed":22.99,"movingTime":3583.0,"runs":6,"lifts":6}}
 {"t":0.0,"type":"truth","kind":"walk"}
 {"t":0.0,"type":"activity","activity":"walking","confidence":"high"}
 {"t":0.0,"type":"location","lat":47.0110096,"lon":10.2909561,"alt":1406.7,"hAcc":5.0,"vAcc":6.2,"speed":1.49,"speedAcc":0.33,"course":53.1}

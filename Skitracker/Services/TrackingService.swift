@@ -1,0 +1,150 @@
+import Foundation
+import Observation
+
+/// Steuert die Aufzeichnung eines Skitags: Sensoren → Engine → Speicher, plus Live-Werte für die UI.
+/// Läuft auch im Hintergrund weiter; die UI wird dann nicht aktualisiert (Akku).
+@Observable
+final class TrackingService {
+    enum State: Equatable { case idle, starting, recording }
+
+    private(set) var state: State = .idle
+    /// Gedrosselte Kopie der Kennzahlen für die Anzeige.
+    private(set) var metrics = TrackingMetrics()
+    private(set) var lastAccuracy: Double?
+    private(set) var activeDayID: UUID?
+    private(set) var sourceName = ""
+    private(set) var errorMessage: String?
+    private(set) var resumedAfterRestart = false
+
+    /// Wird von der App gesetzt (scenePhase). Unsichtbar = keine UI-Updates.
+    var isUIVisible = true {
+        didSet { if isUIVisible { publish() } }
+    }
+
+    @ObservationIgnored private let repository: DayRepository
+    @ObservationIgnored private let makeSources: () async throws -> [any SensorSource]
+    @ObservationIgnored private var engine = TrackingEngine()
+    @ObservationIgnored private var day: SkiDayRecord?
+    @ObservationIgnored private var hub: SensorHub?
+    @ObservationIgnored private var consumer: Task<Void, Never>?
+    @ObservationIgnored private var lastFlush = Date.distantPast
+    @ObservationIgnored private var lastPublish = Date.distantPast
+    @ObservationIgnored private var latestAccuracy: Double?
+
+    /// Speichern spätestens nach so vielen Sekunden bzw. Punkten.
+    static let flushInterval: TimeInterval = 30
+    static let flushPointLimit = 300
+
+    init(repository: DayRepository, makeSources: @escaping () async throws -> [any SensorSource]) {
+        self.repository = repository
+        self.makeSources = makeSources
+    }
+
+    var isRecording: Bool { state == .recording }
+
+    // MARK: Steuerung
+
+    func start() async {
+        guard state == .idle else { return }
+        state = .starting
+        errorMessage = nil
+        resumedAfterRestart = false
+        do {
+            let day = try repository.startDay(at: .now)
+            engine = TrackingEngine()
+            try await begin(day: day)
+        } catch {
+            fail(error)
+        }
+    }
+
+    /// Nach einem App-Neustart eine laufende Aufzeichnung fortsetzen.
+    /// DEVICE-VERIFY: Neustart im Hintergrund durch iOS (Standort-Relaunch).
+    func restoreIfNeeded() async {
+        guard state == .idle, let day = try? repository.activeDay() else { return }
+        state = .starting
+        engine = repository.engine(of: day) ?? TrackingEngine()
+        resumedAfterRestart = true
+        do {
+            try await begin(day: day)
+        } catch {
+            fail(error)
+        }
+    }
+
+    func stop() {
+        guard state != .idle else { return }
+        consumer?.cancel()
+        consumer = nil
+        hub?.stop()
+        hub = nil
+        if let day {
+            do {
+                try repository.finish(day, engine: engine, remaining: engine.drainPoints())
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+        day = nil
+        activeDayID = nil
+        state = .idle
+        publish()
+    }
+
+    /// Speichert sofort (z. B. wenn die App in den Hintergrund geht).
+    func flush() {
+        guard let day, state == .recording else { return }
+        do {
+            try repository.append(engine.drainPoints(), engine: engine, to: day)
+            lastFlush = .now
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: Intern
+
+    private func begin(day: SkiDayRecord) async throws {
+        let sources = try await makeSources()
+        self.day = day
+        activeDayID = day.id
+        sourceName = sources.map(\.name).joined(separator: ", ")
+        let hub = SensorHub(sources: sources)
+        self.hub = hub
+        let stream = hub.start()
+        state = .recording
+        lastFlush = .now
+        publish()
+        consumer = Task { [weak self] in
+            for await event in stream {
+                self?.handle(event)
+            }
+            // Quelle zu Ende (z. B. Replay fertig): Tag abschließen.
+            if let self, self.state == .recording, !Task.isCancelled { self.stop() }
+        }
+    }
+
+    private func handle(_ event: SensorEvent) {
+        engine.process(event)
+        if case .location(let r) = event { latestAccuracy = r.horizontalAccuracy }
+        let now = Date.now
+        if now.timeIntervalSince(lastFlush) >= Self.flushInterval
+            || engine.pendingPointCount >= Self.flushPointLimit {
+            flush()
+        }
+        if isUIVisible, now.timeIntervalSince(lastPublish) >= 0.1 { publish() }
+    }
+
+    private func publish() {
+        metrics = engine.metrics
+        lastAccuracy = latestAccuracy
+        lastPublish = .now
+    }
+
+    private func fail(_ error: any Error) {
+        errorMessage = error.localizedDescription
+        hub?.stop()
+        hub = nil
+        state = .idle
+    }
+}

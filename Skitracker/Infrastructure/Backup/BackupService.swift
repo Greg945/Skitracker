@@ -1,0 +1,93 @@
+import Foundation
+import SwiftData
+
+/// Sichert alle Skitage in eine JSON-Datei und liest sie wieder ein.
+/// Wichtig, weil die kostenlose Signatur alle 7 Tage abläuft (PLAN 2.1).
+nonisolated struct BackupFile: Codable, Sendable {
+    static let currentVersion = 1
+
+    struct Day: Codable, Sendable {
+        var id: UUID
+        var startDate: Date
+        var endDate: Date?
+        var resortID: String?
+        var note: String?
+        var distance: Double
+        var movingTime: Double
+        var maxSpeed: Double
+        var ascent: Double
+        var descent: Double
+        var maxAltitude: Double?
+        var minAltitude: Double?
+        var pointCount: Int
+        /// Alle Punkte, kodiert mit `TrackPointCodec` (im JSON als Base64).
+        var points: Data
+    }
+
+    var version: Int
+    var exportedAt: Date
+    var appVersion: String
+    var days: [Day]
+}
+
+final class BackupService {
+    private let repository: DayRepository
+
+    init(repository: DayRepository) {
+        self.repository = repository
+    }
+
+    /// Alle abgeschlossenen Skitage als JSON.
+    func exportData(appVersion: String = Bundle.main.versionString) throws -> Data {
+        let days = try repository.allDays().filter { !$0.isActive }.map { day in
+            BackupFile.Day(
+                id: day.id, startDate: day.startDate, endDate: day.endDate, resortID: day.resortID,
+                note: day.note, distance: day.distance, movingTime: day.movingTime,
+                maxSpeed: day.maxSpeed, ascent: day.ascent, descent: day.descent,
+                maxAltitude: day.maxAltitude, minAltitude: day.minAltitude, pointCount: day.pointCount,
+                points: TrackPointCodec.encode(repository.points(of: day)))
+        }
+        let file = BackupFile(version: BackupFile.currentVersion, exportedAt: .now,
+                              appVersion: appVersion, days: days)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(file)
+    }
+
+    /// Liest ein Backup ein. Bereits vorhandene Tage (gleiche ID) werden übersprungen.
+    /// - Returns: Anzahl neu importierter Tage.
+    @discardableResult
+    func importData(_ data: Data) throws -> Int {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let file = try decoder.decode(BackupFile.self, from: data)
+        guard file.version <= BackupFile.currentVersion else {
+            throw CocoaError(.fileReadUnsupportedScheme)
+        }
+        let context = repository.context
+        var imported = 0
+        for d in file.days where try repository.day(id: d.id) == nil {
+            let day = SkiDayRecord(id: d.id, startDate: d.startDate, isActive: false, resortID: d.resortID)
+            day.endDate = d.endDate; day.note = d.note
+            day.distance = d.distance; day.movingTime = d.movingTime; day.maxSpeed = d.maxSpeed
+            day.ascent = d.ascent; day.descent = d.descent
+            day.maxAltitude = d.maxAltitude; day.minAltitude = d.minAltitude; day.pointCount = d.pointCount
+            context.insert(day)
+            let points = TrackPointCodec.decode(d.points)
+            if let first = points.first {
+                let chunk = TrackChunkRecord(index: 0, startDate: first.timestamp,
+                                             pointCount: points.count, payload: d.points)
+                context.insert(chunk)
+                chunk.day = day
+            }
+            imported += 1
+        }
+        try context.save()
+        return imported
+    }
+
+    static func suggestedFileName(date: Date = .now) -> String {
+        "Skitracker-Backup-\(date.formatted(.iso8601.year().month().day()))"
+    }
+}

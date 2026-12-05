@@ -145,7 +145,16 @@ Harte Regeln:
   6 Liftfahrten, ~2 h), 16 Unit-Tests + 2 UI-Tests grün, unsigniertes IPA baut (arm64, ~250 KB).
   Die Geometrie des synthetischen Tages ist noch eine grobe Näherung; echte Pisten ab Phase 3.
   Bekannt: Rohdistanz ist durch GPS-Rauschen in Pausen zu hoch → Filter in Phase 1.
-  Nächster Schritt: Phase 1 (Tracking MVP), sobald Greg zustimmt.
+- 5.12.2026: **Phase 1 fertig (Tracking MVP).** `TrackingEngine` mit Filtern (Ausreißer,
+  Genauigkeit, Sprünge), Baro/GPS-Höhenfusion, Höhen-Hysterese, Höchstgeschw. nur bei 3 Messungen
+  in Folge, Distanz per Doppler-Integration. Speicherung in SwiftData (Schema V1, Trackpunkte als
+  Binärblöcke), Wiederaufnahme nach App-Neustart, Backup-Export/-Import (JSON), Tabs Heute
+  (Start/Stopp, Live-Werte) und Verlauf (Liste + Tagesdetail), Testmodus-Replay in den
+  Einstellungen. Goldener Test: Distanz/Höhe/Max im Toleranzbereich. 30 Unit-Tests + 4 UI-Tests
+  grün, IPA ~370 KB.
+  Lehre: `DayRepository` muss den `ModelContainer` festhalten (sonst Absturz in SwiftData).
+  UI-Tests: `-uiTesting YES` (Speicher im RAM), `-trackingReplay <datei>`, `-trackingReplaySpeed <n>` (0 = sofort).
+  Nächster Schritt: Phase 2, sobald Greg zustimmt.
 
 ## Offene Fragen
 

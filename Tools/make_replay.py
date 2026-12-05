@@ -57,6 +57,13 @@ class Day:
         self.base_alt = VALLEY[2]
         self.last_alt_t = -10.0
         self.outliers_left = 3
+        # Sollwerte aus der rauschfreien Bewegung (für Golden-Tests)
+        self.true_distance = 0.0
+        self.true_ascent = 0.0
+        self.true_descent = 0.0
+        self.true_max_speed = 0.0
+        self.true_moving_time = 0.0
+        self._true_prev = None
 
     # --- Ausgabe -----------------------------------------------------------
     def emit(self, obj):
@@ -94,8 +101,22 @@ class Day:
             self.emit({"t": round(self.t, 2), "type": "altitude",
                        "rel": round(rel, 2), "pressure": round(pressure, 4)})
 
+    def _track_truth(self, p, v, step):
+        if self._true_prev is not None:
+            n, e = local_vec(self._true_prev, p)
+            self.true_distance += math.hypot(n, e)
+            dz = p[2] - self._true_prev[2]
+            if dz > 0:
+                self.true_ascent += dz
+            else:
+                self.true_descent -= dz
+        self._true_prev = p
+        self.true_max_speed = max(self.true_max_speed, v)
+        self.true_moving_time += step
+
     # --- Bausteine ---------------------------------------------------------
     def stand(self, seconds, kind, activity="stationary"):
+        self._true_prev = self.pos
         self.truth(kind)
         self.activity(activity)
         end = self.t + seconds
@@ -152,6 +173,7 @@ class Day:
             p = offset((a[0], a[1], alt), n, e)
             course = (bearing_deg(a, b) + (25.0 * math.cos(dist / 45.0) if turns else 0.0)) % 360.0
             self.sample(p, v, course, h_acc=h_acc)
+            self._track_truth(p, v, step)
             dist += v * step
             self.t += step
 
@@ -192,6 +214,15 @@ def main():
         "name": "Ischgl – synthetischer Skitag (Phase 0)",
         "startDate": datetime(2026, 1, 15, 8, 45, tzinfo=timezone.utc).isoformat().replace("+00:00", "Z"),
         "source": "synthetic", "seed": args.seed,
+        "expected": {
+            "distance": round(d.true_distance, 1),
+            "ascent": round(d.true_ascent, 1),
+            "descent": round(d.true_descent, 1),
+            "maxSpeed": round(d.true_max_speed, 2),
+            "movingTime": round(d.true_moving_time, 1),
+            "runs": sum(1 for l in d.lines if '"kind":"run"' in l),
+            "lifts": sum(1 for l in d.lines if '"kind":"lift"' in l),
+        },
     }
     with open(args.out, "w", encoding="utf-8") as fh:
         fh.write(json.dumps(header, ensure_ascii=False, separators=(",", ":")) + "\n")
