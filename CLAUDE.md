@@ -110,6 +110,21 @@ Harte Regeln:
 
 ## Arbeitsablauf für Claude
 
+- **Apple-Skills immer nutzen (Plugin `apple-skills`).** Bei jeder Arbeit an der App vor dem
+  Schreiben von Code den passenden Skill per Skill-Tool laden, auch ohne ausdrückliche Aufforderung:
+  - Allgemeine iOS-Arbeit, Code-Review, HIG/Barrierefreiheit: `apple-skills:ios`
+  - SwiftUI-Views, State, Layout, Listen-Performance: `apple-skills:swiftui`
+  - UI-Design, Animationen, Haptik, SF Symbols, Typografie, Liquid Glass: `apple-skills:design`
+  - Swift-Sprache, Concurrency, Architektur: `apple-skills:swift`
+  - Persistenz mit SwiftData: `apple-skills:swiftdata`
+  - Karten, Orte, Geocoding: `apple-skills:mapkit`
+  - Langsam, Ruckeln, Speicher, Akkuverbrauch: `apple-skills:performance`
+  - Tests und TDD: `apple-skills:testing`
+  - App Intents, Foundation Models: `apple-skills:apple-intelligence`
+  - Fertige Bausteine (Onboarding, Einstellungen, Widgets, Benachrichtigungen …): `apple-skills:generators`
+  - Vor einem Release: `apple-skills:release-review`
+  - Bei Aufgaben, die mehrere Bereiche berühren, alle passenden Skills laden. Die Rahmenbedingungen
+    oben (nur APIs bis iOS 26, keine externen Abhängigkeiten ohne Rückfrage) haben Vorrang vor den Skills.
 - Xcode-MCP (`mcp__xcode__*`) bevorzugen: `BuildProject` nach jeder Änderung,
   `RunAllTests`/`RunSomeTests`, `RenderPreview` für UI, `XcodeListNavigatorIssues` für Fehler.
   Fallback: `xcodebuild -scheme Skitracker -destination 'platform=iOS Simulator,name=iPhone 17e'`.
@@ -232,6 +247,23 @@ Harte Regeln:
   (bräuchten eine App-Erweiterung, mit kostenloser Signatur unsicher).
   DEVICE-VERIFY: Sturz-Hinweis im echten Gelände (Fehlalarme?), Technik-Werte mit echtem GPS.
   Nächster Schritt: offen, Greg fragen (Gerätetest am Berg, Feinschliff).
+
+- 6.12.2026: **Redesign „Neon Glacier“.** App immer im Dunkelmodus (`RootView`), Nachthimmel-Hintergrund
+  mit Polarlicht-Schimmer und Bergsilhouette, Eis-Cyan → Violett als Hauptverlauf, Orange → Pink für
+  Lifte, Gold für Rekorde. Alles über `DesignSystem/Theme.swift` (Farben, `Spacing`, `Radius`,
+  `AppTextStyle` + `.appText`) und `DesignSystem/Components.swift` (`AppBackground`, `.appScreen()`,
+  `.card()`, `.gradientCard()`, `.themedRow()`/`.bareRow()` für Listen, `IconBadge`, `SectionTitle`,
+  `PisteDot`, `ProgressRing`, `HeroStatPill`, `GlowButtonStyle`, `GhostButtonStyle`, `Banner`).
+  Heute: Tacho (`SpeedGauge`) mit Live-Punkt, Leuchtknopf, Kacheln. Verlauf: Datums-Kacheln, Hero-Karte
+  im Tagesdetail (`DayHeroCard`). Statistik: Saison-Hero, Rekorde in Gold.
+  Regeln: keine festen Farben/Größen in Views, nur Tokens. Listen: Inhalt in `Group { … }.themedRow()`,
+  Liste mit `.appScreen()`. Schwarze Pisten immer mit `PisteDot` (heller Rand), sonst unsichtbar.
+  Lehren: `strokeBorder(LinearGradient)` in einer langen generischen Modifier-Kette stürzte im
+  Simulator ab (`swift_retain` in `StrokeBorderShapeView`) → Karte als eigener `CardModifier`.
+  Keine großen `blur`/`.shadow` auf zusammengesetzten Views und kein Material im Hintergrund:
+  blockiert den Software-Renderer der VM (UI-Tests verlieren Taps) und kostet Akku; Leuchten als
+  `RadialGradient` bzw. eigene Ebene dahinter. Verlaufsflächen wirken im Simulator blasser als
+  erwartet (Ringe/Tacho stimmen) → Farben am iPhone prüfen. 82 Unit-Tests + 9 UI-Tests grün.
 
 ## Offene Fragen
 
