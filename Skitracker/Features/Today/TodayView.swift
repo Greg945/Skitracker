@@ -25,12 +25,21 @@ struct TodayView: View {
                         liveMetrics
                     }
                     controls
+                    if environment.weather.isAvailable { WeatherCard() }
                     footer
                 }
                 .padding()
                 .animation(.default, value: tracking.state)
             }
             .navigationTitle("Heute")
+            .sheet(item: Binding(get: { tracking.fallAlert }, set: { tracking.fallAlert = $0 })) { alert in
+                FallAlertView(alert: alert) {
+                    tracking.fallAlert = nil
+                    FallNotifier.clear()
+                }
+                .presentationDetents([.large])
+                .interactiveDismissDisabled()
+            }
             .confirmationDialog("Skitag beenden?", isPresented: $confirmStop, titleVisibility: .visible) {
                 Button("Beenden und speichern", role: .destructive) { tracking.stop() }
                     .accessibilityIdentifier("today.confirmStop")

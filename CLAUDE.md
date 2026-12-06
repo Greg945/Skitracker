@@ -217,7 +217,21 @@ Harte Regeln:
   Banner auf Heute ab 2 Tagen vorher, Mitteilung am Vortag 18 Uhr, Datum in Einstellungen → Info.
   UI-Test-Argument `-signatureDaysLeft <n>` täuscht ein Profil vor. 68 Unit-Tests + 8 UI-Tests grün.
   DEVICE-VERIFY: Sideloadly legt das Profil ins Paket, Siri-Phrasen auf Deutsch.
-  Nächster Schritt: Phase 7 (Erweiterungen), sobald Greg zustimmt.
+- 6.12.2026: **Phase 7 fertig (Erweiterungen).** Weitere Skigebiete auf Gregs Wunsch vorerst nicht,
+  nur Ischgl. `Core/Analysis/WaitTimes`: Wartezeiten aus eigenen Daten (`.queue` vor einer Liftfahrt,
+  sonst 0), je Lift und Uhrzeit, Ansicht unter Statistik → Wartezeiten (keine öffentlichen
+  Live-Daten für Ischgl). `Core/Analysis/TurnAnalysis`: Schwünge aus dem GPS (alle 4 m abgetastet,
+  Falllinie über 80 m geglättet, Seitenwechsel mit 2 m Hysterese), Stil, Rhythmus, Spurbreite im
+  Abfahrtsdetail; nur Schätzung bei 1 Hz. `Core/Safety/FallDetector`: ≥ 30 km/h → < 1 m/s in 3 s,
+  dann 45 s innerhalb 15 m, nicht an einer Talstation (120 m) → Blatt „Alles in Ordnung?“ mit
+  112/140/1414 und Standort teilen, Mitteilung im Hintergrund; Schalter „Sturz-Hinweis“ (Standard an,
+  `AutomationSettings` dekodiert alte Daten tolerant). Kein Fehlalarm in den drei Replays.
+  Wetter: Open-Meteo (ohne Schlüssel) für tiefste Talstation und höchste Bergstation, 3 Tage,
+  stündlich neu, Cache in Caches/weather.json, Karte auf Heute. UI-Test-Argumente `-weatherSample`,
+  `-simulateFall`. 82 Unit-Tests + 9 UI-Tests grün. Widgets/Live-Aktivität nicht gebaut
+  (bräuchten eine App-Erweiterung, mit kostenloser Signatur unsicher).
+  DEVICE-VERIFY: Sturz-Hinweis im echten Gelände (Fehlalarme?), Technik-Werte mit echtem GPS.
+  Nächster Schritt: offen, Greg fragen (Gerätetest am Berg, Feinschliff).
 
 ## Offene Fragen
 

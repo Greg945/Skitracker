@@ -54,6 +54,11 @@ final class TrackingService {
     @ObservationIgnored var automationSettings: () -> AutomationSettings = { .standard }
     /// Skigebiet für den Auto-Stopp (verlassen = Tag beenden).
     @ObservationIgnored var resortRegion: ResortRegion?
+    /// Wahrscheinlicher Sturz; die Oberfläche fragt „Alles in Ordnung?“.
+    var fallAlert: FallDetector.Alert?
+    @ObservationIgnored var fallDetector = FallDetector()
+    /// Wird bei einem Sturz-Hinweis aufgerufen (Mitteilung, falls die App im Hintergrund ist).
+    @ObservationIgnored var onFall: ((FallDetector.Alert) -> Void)?
     @ObservationIgnored var battery: BatteryMeter?
     @ObservationIgnored private var autoStop = AutoStopRule()
     @ObservationIgnored private var lastMovement: Date?
@@ -198,7 +203,13 @@ final class TrackingService {
             }
         }
         checkAutoStop(at: event.timestamp)
-        if case .location(let r) = event { latestAccuracy = r.horizontalAccuracy }
+        if case .location(let r) = event {
+            latestAccuracy = r.horizontalAccuracy
+            if automationSettings().fallHint, let alert = fallDetector.process(r) {
+                fallAlert = alert
+                onFall?(alert)
+            }
+        }
         let now = Date.now
         if now.timeIntervalSince(lastFlush) >= Self.flushInterval
             || engine.pendingPointCount >= Self.flushPointLimit {

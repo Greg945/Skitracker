@@ -253,6 +253,46 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "24-Signatur-Info")
     }
 
+    /// Phase 7: Wetter, Sturz-Hinweis, Wartezeiten, Technik.
+    func testWeatherFallWaitsAndTechnique() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES",
+                               "-trackingReplay", "ischgl_real_day.skireplay",
+                               "-trackingReplaySpeed", "0",
+                               "-weatherSample", "-simulateFall"]
+        app.launch()
+        let fall = app.descendants(matching: .any)["fall.sheet"].firstMatch
+        XCTAssertTrue(fall.waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "25-Sturz-Hinweis")
+        app.buttons["fall.ok"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["today.weather"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Schneefall · Wind 0 km/h"].exists || app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Schneefall'")).firstMatch.exists)
+        attachScreenshot(app, name: "26-Wetter")
+
+        app.buttons["today.start"].tap()
+        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.buttons["today.start"])
+        waitForExpectations(timeout: 30)
+
+        app.tabBars.buttons["Statistik"].tap()
+        let waits = app.buttons["stats.waits"]
+        for _ in 0..<5 where !waits.isHittable { app.swipeUp() }
+        waits.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["waits.chart"].firstMatch.waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "27-Wartezeiten")
+
+        app.tabBars.buttons["Verlauf"].tap()
+        app.cells.firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["detail.runCount"].waitForExistence(timeout: 10))
+        let firstRun = app.buttons["detail.run.1"]
+        for _ in 0..<6 where !firstRun.isHittable { app.swipeUp() }
+        firstRun.tap()
+        let style = app.descendants(matching: .any)["technique.style"].firstMatch
+        for _ in 0..<8 where !style.exists { app.swipeUp() }
+        XCTAssertTrue(style.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !style.isHittable { app.swipeUp() }
+        attachScreenshot(app, name: "28-Technik")
+    }
+
     private func attachScreenshot(_ app: XCUIApplication, name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

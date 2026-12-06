@@ -491,7 +491,7 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 **Phase 6 – Komfort** ✅ (6.12.2026; GPX-Export auf Gregs Wunsch weggelassen)
 - ~~GPX-Export~~, Teilen-Bild, App Intents (Siri/Kurzbefehle), Tag-Replay, Hinweis auf Signatur-Ablauf.
 
-**Phase 7+ – Erweiterungen**
+**Phase 7+ – Erweiterungen** ✅ teilweise (6.12.2026: Wetter, Wartezeiten aus eigenen Daten, Sturz-Hinweis, Technik-Analyse; weitere Skigebiete auf Gregs Wunsch vorerst nicht; Widgets offen)
 - Wetter, Wartezeiten, Sturz-Hinweis, Technik-Analyse, weitere Skigebiete,
   Live-Aktivität und Widgets (nur wenn das kostenlose Signieren mit Erweiterungen klappt).
 

@@ -19,6 +19,8 @@ final class AppEnvironment {
     @ObservationIgnored private(set) var autoStart: AutoStartService!
     /// Ablauf der kostenlosen Signatur (7 Tage): Warnung und Erinnerung.
     let signature: SignatureService
+    /// Wetter am Skigebiet (Tal und Berg), zwischengespeichert.
+    let weather: WeatherService
     /// Gesetzt, wenn die Datenbank nicht geöffnet werden konnte.
     let storageError: String?
     /// Mitgelieferte Skigebiete (Pisten, Lifte, Karte).
@@ -55,6 +57,7 @@ final class AppEnvironment {
         }
         backup = BackupService(repository: repository)
         signature = SignatureService()
+        weather = WeatherService(points: loaded.first.flatMap(WeatherPoints.init(resort:)))
         settings = TrackingSourceSettings(defaults: defaults)
         power = PowerSettingsStore(defaults: inMemory ? Self.testDefaults() : defaults)
         tracking = TrackingService(repository: repository) { [unowned self] in
@@ -66,6 +69,11 @@ final class AppEnvironment {
         let region = loaded.first.flatMap { ResortRegion.around($0.manifest) }
         tracking.resortRegion = region
         tracking.battery = BatteryMeter(store: power)
+        tracking.fallDetector = FallDetector(resort: loaded.first)
+        tracking.onFall = { alert in FallNotifier.notify(alert) }
+        if ProcessInfo.processInfo.arguments.contains("-simulateFall") {   // UI-Test
+            tracking.fallAlert = .init(time: .now, coordinate: GeoPoint(latitude: 46.9705, longitude: 10.2915), speedBefore: 13.4)
+        }
         autoStart = AutoStartService(tracking: tracking, settings: power, region: region)
     }
 

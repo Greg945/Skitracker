@@ -168,6 +168,7 @@ struct RunAnalysisSection: View {
     @State private var samples: [ElevationProfile.Sample] = []
     @State private var fastest: Int?
     @State private var selection: ElevationProfile.Sample?
+    @State private var technique: TurnAnalysis?
 
     var body: some View {
         Section {
@@ -209,6 +210,43 @@ struct RunAnalysisSection: View {
             let range = segment.startIndex...segment.endIndex
             samples = ElevationProfile.samples(points, range: range)
             fastest = segment.kind == .run ? SpeedHeatmap.fastestIndex(points, range: range) : nil
+            technique = segment.kind == .run && points.indices.contains(segment.endIndex)
+                ? TurnAnalysis.analyze(points[range]) : nil
+        }
+        if let t = technique { TechniqueSection(analysis: t) }
+    }
+}
+
+/// Technik einer Abfahrt: Schwünge, Länge, Rhythmus, Stil (Schätzung aus dem GPS).
+struct TechniqueSection: View {
+    let analysis: TurnAnalysis
+
+    var body: some View {
+        Section {
+            LabeledContent("Stil", value: analysis.style.title)
+                .accessibilityIdentifier("technique.style")
+            LabeledContent("Schwünge", value: "\(analysis.turns)")
+                .accessibilityIdentifier("technique.turns")
+            LabeledContent("Pro 100 m", value: analysis.turnsPer100m.formatted(.number.precision(.fractionLength(1))))
+            if let len = analysis.averageTurnLength {
+                LabeledContent("Strecke pro Schwung", value: Format.distance(len))
+            }
+            if let width = analysis.averageWidth {
+                LabeledContent("Spurbreite", value: Format.distance(2 * width))
+            }
+            if let rhythm = analysis.rhythm {
+                LabeledContent("Rhythmus") {
+                    HStack {
+                        ProgressView(value: rhythm, total: 100).frame(width: 80)
+                        Text("\(Int(rhythm)) %").monospacedDigit()
+                    }
+                }
+            }
+            LabeledContent("Gerade gefahren", value: (analysis.straightShare).formatted(.percent.precision(.fractionLength(0))))
+        } header: {
+            Text("Technik")
+        } footer: {
+            Text("Geschätzt aus dem GPS-Track (1 Punkt pro Sekunde). Bei kurzen, schnellen Schwüngen zählt die App eher zu wenig. Rhythmus 100 % = alle Schwünge gleich lang.")
         }
     }
 }

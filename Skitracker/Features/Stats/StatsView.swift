@@ -16,6 +16,7 @@ struct StatsView: View {
         var descent = 0.0
         var records = RecordBook(days: [])
         var collection: PisteCollection?
+        var waits = WaitTimes(days: [])
     }
 
     var body: some View {
@@ -67,6 +68,20 @@ struct StatsView: View {
                     .accessibilityIdentifier("stats.collection")
                 }
             }
+            if t.waits.liftRides > 0, let resort {
+                Section {
+                    NavigationLink {
+                        WaitTimesView(waits: t.waits, resort: resort)
+                    } label: {
+                        LabeledContent {
+                            Text(Format.duration(t.waits.total))
+                        } label: {
+                            Label("Wartezeiten an Liften", systemImage: "hourglass")
+                        }
+                    }
+                    .accessibilityIdentifier("stats.waits")
+                }
+            }
             if let resort, !t.records.pistes.isEmpty {
                 Section {
                     ForEach(t.records.pistes.sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }, id: \.key) { key, best in
@@ -101,6 +116,7 @@ struct StatsView: View {
             inputs.append(.init(id: day.id, date: day.startDate, segments: segments, maxAltitude: day.maxAltitude))
         }
         t.records = RecordBook(days: inputs)
+        t.waits = WaitTimes(days: inputs)
         if let resort = environment.defaultResort { t.collection = PisteCollection(resort: resort, records: t.records) }
         return t
     }

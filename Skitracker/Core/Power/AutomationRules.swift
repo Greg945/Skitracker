@@ -13,8 +13,21 @@ nonisolated struct AutomationSettings: Codable, Hashable, Sendable {
     var autoStart = false
     var startMode: StartMode = .ask
     var autoStop = false
+    /// Nach einem wahrscheinlichen Sturz „Alles in Ordnung?“ fragen.
+    var fallHint = true
 
     static let standard = AutomationSettings()
+
+    init() {}
+
+    /// Fehlende Felder (ältere gespeicherte Einstellungen) bekommen den Standardwert.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        autoStart = try c.decodeIfPresent(Bool.self, forKey: .autoStart) ?? false
+        startMode = try c.decodeIfPresent(StartMode.self, forKey: .startMode) ?? .ask
+        autoStop = try c.decodeIfPresent(Bool.self, forKey: .autoStop) ?? false
+        fallHint = try c.decodeIfPresent(Bool.self, forKey: .fallHint) ?? true
+    }
 }
 
 /// Die Fläche um ein Skigebiet, die für den Auto-Start überwacht wird.

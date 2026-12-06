@@ -62,10 +62,12 @@ struct AutomationSettingsSection: View {
             }
             Toggle("Auto-Stopp", isOn: $store.automation.autoStop)
                 .accessibilityIdentifier("settings.autoStop")
+            Toggle("Sturz-Hinweis", isOn: $store.automation.fallHint)
+                .accessibilityIdentifier("settings.fallHint")
         } header: {
             Text("Automatik")
         } footer: {
-            Text("Standard ist der Start von Hand. Auto-Stopp beendet den Tag, wenn du das Skigebiet 20 Minuten verlassen hast oder ab 15 Uhr 45 Minuten keine Bewegung war.")
+            Text("Standard ist der Start von Hand. Auto-Stopp beendet den Tag, wenn du das Skigebiet 20 Minuten verlassen hast oder ab 15 Uhr 45 Minuten keine Bewegung war. Der Sturz-Hinweis fragt nach einem abrupten Halt aus schneller Fahrt, ob alles in Ordnung ist; er ruft nie selbst Hilfe.")
         }
         .onChange(of: store.automation.autoStart) { _, on in
             Task {

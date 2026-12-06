@@ -1,0 +1,45 @@
+import SwiftUI
+
+/// „Alles in Ordnung?“ nach einem wahrscheinlichen Sturz: Entwarnung, Notrufnummern, Standort.
+struct FallAlertView: View {
+    let alert: FallDetector.Alert
+    let dismiss: () -> Void
+
+    private var locationText: String {
+        let lat = String(format: "%.5f", alert.coordinate.latitude)
+        let lon = String(format: "%.5f", alert.coordinate.longitude)
+        return "Mein Standort: \(lat), \(lon) – https://maps.apple.com/?ll=\(lat),\(lon)"
+    }
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "figure.fall")
+                .font(.system(size: 56)).foregroundStyle(.orange)
+            Text("Alles in Ordnung?").font(.title.bold())
+                .accessibilityIdentifier("fall.sheet")
+            Text("Um \(alert.time.formatted(date: .omitted, time: .shortened)) hast du aus \(Format.speed(alert.speedBefore)) abrupt angehalten und dich danach kaum bewegt.")
+                .multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Button(action: dismiss) {
+                Label("Mir geht's gut", systemImage: "checkmark").frame(maxWidth: .infinity).padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent).controlSize(.large)
+            .accessibilityIdentifier("fall.ok")
+            VStack(spacing: 8) {
+                ForEach(EmergencyNumbers.all, id: \.number) { entry in
+                    Link(destination: URL(string: "tel:\(entry.number)")!) {
+                        Label("\(entry.title) \(entry.number)", systemImage: "phone.fill")
+                            .frame(maxWidth: .infinity).padding(.vertical, 4)
+                    }
+                    .buttonStyle(.bordered).tint(.red)
+                }
+                ShareLink(item: locationText) {
+                    Label("Standort senden", systemImage: "location.fill").frame(maxWidth: .infinity).padding(.vertical, 4)
+                }
+                .buttonStyle(.bordered)
+            }
+            Text("Koordinaten: \(String(format: "%.5f, %.5f", alert.coordinate.latitude, alert.coordinate.longitude))")
+                .font(.footnote.monospacedDigit()).foregroundStyle(.secondary).textSelection(.enabled)
+        }
+        .padding(24)
+    }
+}
