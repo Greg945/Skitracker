@@ -11,14 +11,18 @@ struct ElementDetailSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                switch selection {
-                case .piste(let p): piste(p)
-                case .lift(let l): lift(l)
+                Group {
+                    switch selection {
+                    case .piste(let p): piste(p)
+                    case .lift(let l): lift(l)
+                    }
+                    Section("Deine Fahrten") {
+                        LabeledContent("So oft gefahren", value: timesRidden.map { "\($0)×" } ?? "…")
+                    }
                 }
-                Section("Deine Fahrten") {
-                    LabeledContent("So oft gefahren", value: timesRidden.map { "\($0)×" } ?? "…")
-                }
+                .themedRow()
             }
+            .appScreen()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .task { timesRidden = count() }

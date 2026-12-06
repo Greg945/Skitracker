@@ -7,54 +7,59 @@ struct PisteCollectionView: View {
 
     var body: some View {
         List {
-            Section {
-                VStack(spacing: 14) {
-                    ZStack {
-                        ProgressRing(progress: collection.progress, lineWidth: 12)
-                        VStack(spacing: 0) {
-                            Text("\(Int((collection.progress * 100).rounded())) %").font(.title.bold()).monospacedDigit()
-                            Text("\(collection.drivenCount) von \(collection.items.count)").font(.caption).foregroundStyle(.secondary)
+            Group {
+                Section {
+                    VStack(spacing: 14) {
+                        ZStack {
+                            ProgressRing(progress: collection.progress, lineWidth: 16)
+                            VStack(spacing: 0) {
+                                Text("\(Int((collection.progress * 100).rounded())) %").appText(.display).monospacedDigit()
+                                    .foregroundStyle(Theme.iceGradient)
+                                Text("\(collection.drivenCount) von \(collection.items.count)").font(.caption).foregroundStyle(.secondary)
+                            }
                         }
-                    }
-                    .frame(width: 140, height: 140)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("collection.progress")
-                    HStack(spacing: 18) {
-                        ForEach(PisteCollection.Level.allCases, id: \.self) { level in
-                            let items = collection.items(level)
-                            if !items.isEmpty {
-                                VStack(spacing: 2) {
-                                    Circle().fill(level.color).frame(width: 10, height: 10)
-                                    Text("\(items.filter(\.driven).count)/\(items.count)").font(.caption.monospacedDigit())
-                                    Text(level.title).font(.caption2).foregroundStyle(.secondary)
+                        .frame(width: 170, height: 170)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("collection.progress")
+                        HStack(spacing: 18) {
+                            ForEach(PisteCollection.Level.allCases, id: \.self) { level in
+                                let items = collection.items(level)
+                                if !items.isEmpty {
+                                    VStack(spacing: 2) {
+                                        PisteDot(color: level.color)
+                                        Text("\(items.filter(\.driven).count)/\(items.count)").font(.caption.monospacedDigit())
+                                        Text(level.title).font(.caption2).foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                         }
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-            }
-            Section("Abzeichen") {
-                ForEach(collection.badges) { BadgeRow(badge: $0) }
-            }
-            ForEach(PisteCollection.Level.allCases, id: \.self) { level in
-                let items = collection.items(level)
-                if !items.isEmpty {
-                    Section("\(level.title) – \(items.filter(\.driven).count) von \(items.count)") {
-                        ForEach(items) { item in
-                            PisteItemRow(item: item, best: records.pistes[item.key])
+                Section("Abzeichen") {
+                    ForEach(collection.badges) { BadgeRow(badge: $0) }
+                }
+                ForEach(PisteCollection.Level.allCases, id: \.self) { level in
+                    let items = collection.items(level)
+                    if !items.isEmpty {
+                        Section("\(level.title) – \(items.filter(\.driven).count) von \(items.count)") {
+                            ForEach(items) { item in
+                                PisteItemRow(item: item, best: records.pistes[item.key])
+                            }
                         }
                     }
                 }
-            }
-            let other = collection.items.filter { $0.level == nil }
-            if !other.isEmpty {
-                Section("Ohne Schwierigkeit") {
-                    ForEach(other) { PisteItemRow(item: $0, best: records.pistes[$0.key]) }
+                let other = collection.items.filter { $0.level == nil }
+                if !other.isEmpty {
+                    Section("Ohne Schwierigkeit") {
+                        ForEach(other) { PisteItemRow(item: $0, best: records.pistes[$0.key]) }
+                    }
                 }
             }
+            .themedRow()
         }
+        .appScreen()
         .navigationTitle("Pisten-Sammlung")
     }
 }
@@ -66,19 +71,21 @@ private struct BadgeRow: View {
         HStack(spacing: 12) {
             Image(systemName: badge.systemImage)
                 .font(.title3)
-                .foregroundStyle(badge.achieved ? .yellow : .secondary)
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(badge.achieved ? Color.orange.opacity(0.25) : Color.secondary.opacity(0.12)))
+                .foregroundStyle(badge.achieved ? AnyShapeStyle(Theme.goldGradient) : AnyShapeStyle(Theme.textTertiary))
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(badge.achieved ? Theme.record.opacity(0.18) : Theme.surface))
+                .overlay(Circle().strokeBorder(badge.achieved ? Theme.record.opacity(0.6) : Theme.stroke, lineWidth: 1))
+                .shadow(color: badge.achieved ? Theme.record.opacity(0.5) : .clear, radius: 8)
             VStack(alignment: .leading, spacing: 3) {
                 Text(badge.title).font(.subheadline.weight(.semibold))
                     .foregroundStyle(badge.achieved ? .primary : .secondary)
                 Text(badge.detail).font(.caption).foregroundStyle(.secondary)
                 if let p = badge.progress, !badge.achieved {
-                    ProgressView(value: p).tint(.orange)
+                    ProgressView(value: p).tint(Theme.lift)
                 }
             }
             Spacer()
-            if badge.achieved { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+            if badge.achieved { Image(systemName: "checkmark.seal.fill").foregroundStyle(Theme.success) }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("badge.\(badge.id)")
@@ -92,7 +99,8 @@ private struct PisteItemRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: item.driven ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(item.driven ? item.difficulty.mapColor : .secondary)
+                .foregroundStyle(item.driven ? Theme.success : Theme.textTertiary)
+            PisteDot(color: item.difficulty.mapColor)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title).foregroundStyle(item.driven ? .primary : .secondary)
                 if let best, item.driven {
@@ -112,21 +120,6 @@ private struct PisteItemRow: View {
 }
 
 /// Fortschrittsring.
-struct ProgressRing: View {
-    let progress: Double
-    var lineWidth: CGFloat = 8
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(Color.secondary.opacity(0.2), lineWidth: lineWidth)
-            Circle().trim(from: 0, to: max(0.001, min(progress, 1)))
-                .stroke(AngularGradient(colors: [.blue, .red, .black, .blue], center: .center),
-                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-        }
-    }
-}
-
 extension PisteCollection.Level {
     var title: String {
         switch self {

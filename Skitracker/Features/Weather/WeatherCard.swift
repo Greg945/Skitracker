@@ -8,32 +8,30 @@ struct WeatherCard: View {
         let service = environment.weather
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Wetter", systemImage: "mountain.2").font(.headline)
-                Spacer()
-                if service.loading { ProgressView().controlSize(.small) }
+                SectionTitle(title: "Wetter am Berg", systemImage: "snowflake")
+                if service.loading { ProgressView().controlSize(.small).tint(Theme.accent) }
             }
             if let w = service.weather {
                 HStack(spacing: 12) {
                     now(w.valley)
-                    Divider()
+                    Rectangle().fill(Theme.stroke).frame(width: 1)
                     now(w.summit)
                 }
                 HStack(spacing: 8) {
                     ForEach(w.summit.days) { day($0) }
                 }
                 if let hint = w.summit.days.first.flatMap(WeatherCode.hint) {
-                    Label(hint, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
+                    Label(hint, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Theme.warning)
                 }
                 Text("Stand \(w.fetched.formatted(date: .omitted, time: .shortened)) · \(OpenMeteo.attribution)")
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.caption2).foregroundStyle(Theme.textTertiary)
             } else if let error = service.errorMessage {
-                Text(error).font(.footnote).foregroundStyle(.secondary)
+                Text(error).font(.footnote).foregroundStyle(Theme.textSecondary)
             } else {
-                Text("Wird geladen …").font(.footnote).foregroundStyle(.secondary)
+                Text("Wird geladen …").font(.footnote).foregroundStyle(Theme.textSecondary)
             }
         }
-        .padding()
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
+        .card(radius: Radius.xl)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today.weather")
         .task { await service.refresh() }
@@ -41,14 +39,15 @@ struct WeatherCard: View {
 
     private func now(_ p: ResortWeather.Place) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(p.name) · \(Format.altitude(p.elevation))").font(.caption).foregroundStyle(.secondary)
+            Text("\(p.name) · \(Format.altitude(p.elevation))").appText(.eyebrow.original).foregroundStyle(Theme.textSecondary)
             HStack(spacing: 8) {
                 Image(systemName: WeatherCode.symbol(p.current.code))
-                    .symbolRenderingMode(.multicolor).font(.title2)
-                Text(temp(p.current.temperature)).font(.title2.weight(.semibold)).monospacedDigit()
+                    .symbolRenderingMode(.multicolor).font(.title)
+                Text(temp(p.current.temperature)).appText(.display).monospacedDigit()
+                    .foregroundStyle(Theme.iceGradient)
             }
             Text("\(WeatherCode.title(p.current.code)) · Wind \(Int(p.current.wind.rounded())) km/h")
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                .font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -56,15 +55,15 @@ struct WeatherCard: View {
     private func day(_ d: ResortWeather.Day) -> some View {
         VStack(spacing: 4) {
             Text(d.date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "de_AT"))))
-                .font(.caption.weight(.semibold))
+                .appText(.eyebrow).foregroundStyle(Theme.textPrimary)
             Image(systemName: WeatherCode.symbol(d.code)).symbolRenderingMode(.multicolor)
             Text("\(temp(d.minTemperature)) / \(temp(d.maxTemperature))").font(.caption2).monospacedDigit()
             Text(d.snowfall >= 0.5 ? "❄︎ \(Int(d.snowfall.rounded())) cm" : "☀︎ \(Int(d.sunshine.rounded())) h")
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(.caption2).foregroundStyle(Theme.textSecondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
-        .background(.background.tertiary, in: RoundedRectangle(cornerRadius: 10))
+        .padding(.vertical, Spacing.s)
+        .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
     }
 
     private func temp(_ t: Double) -> String { "\(Int(t.rounded()))°" }

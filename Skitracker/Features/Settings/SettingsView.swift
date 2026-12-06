@@ -15,59 +15,63 @@ struct SettingsView: View {
         @Bindable var settings = environment.settings
         NavigationStack {
             Form {
-                PowerSettingsSection()
-                AutomationSettingsSection()
+                Group {
+                    PowerSettingsSection()
+                    AutomationSettingsSection()
 
-                Section {
-                    Picker("Datenquelle", selection: $settings.replayFileName) {
-                        Text("Echte Sensoren").tag(String?.none)
-                        ForEach(replays) { item in
-                            Text("Replay: \(item.displayName)").tag(Optional(item.url.lastPathComponent))
+                    Section {
+                        Picker("Datenquelle", selection: $settings.replayFileName) {
+                            Text("Echte Sensoren").tag(String?.none)
+                            ForEach(replays) { item in
+                                Text("Replay: \(item.displayName)").tag(Optional(item.url.lastPathComponent))
+                            }
                         }
-                    }
-                    .disabled(environment.tracking.state != .idle)
-                    if settings.replayFileName != nil {
-                        Picker("Tempo", selection: $settings.replaySpeed) {
-                            ForEach(Self.speeds, id: \.1) { Text($0.0).tag($0.1) }
+                        .disabled(environment.tracking.state != .idle)
+                        if settings.replayFileName != nil {
+                            Picker("Tempo", selection: $settings.replaySpeed) {
+                                ForEach(Self.speeds, id: \.1) { Text($0.0).tag($0.1) }
+                            }
+                            .pickerStyle(.segmented)
                         }
-                        .pickerStyle(.segmented)
+                    } header: {
+                        Text("Testmodus")
+                    } footer: {
+                        Text("Mit einem Replay zeichnet „Heute“ einen gespeicherten Skitag auf statt der echten Sensoren. Praktisch zum Ausprobieren ohne Piste.")
                     }
-                } header: {
-                    Text("Testmodus")
-                } footer: {
-                    Text("Mit einem Replay zeichnet „Heute“ einen gespeicherten Skitag auf statt der echten Sensoren. Praktisch zum Ausprobieren ohne Piste.")
-                }
 
-                Section {
-                    Button("Backup exportieren", systemImage: "square.and.arrow.up", action: exportBackup)
-                    Button("Backup importieren", systemImage: "square.and.arrow.down") { showImporter = true }
-                    if let backupMessage {
-                        Text(backupMessage).font(.footnote).foregroundStyle(.secondary)
+                    Section {
+                        Button("Backup exportieren", systemImage: "square.and.arrow.up", action: exportBackup)
+                        Button("Backup importieren", systemImage: "square.and.arrow.down") { showImporter = true }
+                        if let backupMessage {
+                            Text(backupMessage).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    } header: {
+                        Text("Daten")
+                    } footer: {
+                        Text("Sichere deine Skitage vor dem Neu-Signieren der App. Die Datei landet z. B. in der Dateien-App.")
                     }
-                } header: {
-                    Text("Daten")
-                } footer: {
-                    Text("Sichere deine Skitage vor dem Neu-Signieren der App. Die Datei landet z. B. in der Dateien-App.")
-                }
 
-                Section("Berechtigungen") {
-                    LabeledContent("Standort", value: environment.permissions.location.title)
-                    LabeledContent("Bewegung & Fitness", value: environment.permissions.motionTitle)
+                    Section("Berechtigungen") {
+                        LabeledContent("Standort", value: environment.permissions.location.title)
+                        LabeledContent("Bewegung & Fitness", value: environment.permissions.motionTitle)
+                    }
+                    Section("Diagnose") {
+                        NavigationLink("Sensoren & Replay") { SensorDebugView() }
+                            .accessibilityIdentifier("settings.diagnostics")
+                    }
+                    Section("Info") {
+                        LabeledContent("Version", value: Bundle.main.versionString)
+                        LabeledContent("Signatur gültig bis",
+                                       value: environment.signature.profile?.expirationDate
+                                           .formatted(date: .abbreviated, time: .shortened) ?? "unbekannt")
+                            .accessibilityIdentifier("settings.signature")
+                        Text("Kartendaten © OpenStreetMap-Mitwirkende, aufbereitet von OpenSkiMap (ODbL).")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
-                Section("Diagnose") {
-                    NavigationLink("Sensoren & Replay") { SensorDebugView() }
-                        .accessibilityIdentifier("settings.diagnostics")
-                }
-                Section("Info") {
-                    LabeledContent("Version", value: Bundle.main.versionString)
-                    LabeledContent("Signatur gültig bis",
-                                   value: environment.signature.profile?.expirationDate
-                                       .formatted(date: .abbreviated, time: .shortened) ?? "unbekannt")
-                        .accessibilityIdentifier("settings.signature")
-                    Text("Kartendaten © OpenStreetMap-Mitwirkende, aufbereitet von OpenSkiMap (ODbL).")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
+                .themedRow()
             }
+            .appScreen()
             .navigationTitle("Einstellungen")
             .task { replays = environment.replayCatalog.items() }
             .fileExporter(isPresented: $showExporter, document: exportDocument,

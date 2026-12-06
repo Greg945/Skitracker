@@ -65,19 +65,20 @@ struct RunProfileChart: View {
         Chart {
             ForEach(samples) { s in
                 AreaMark(x: .value("Strecke", s.distance), yStart: .value("Basis", lo), yEnd: .value("Höhe", s.altitude))
-                    .foregroundStyle(.gray.opacity(0.15))
+                    .foregroundStyle(LinearGradient(colors: [Theme.accent.opacity(0.35), Theme.glowViolet.opacity(0.02)],
+                                                    startPoint: .top, endPoint: .bottom))
                 LineMark(x: .value("Strecke", s.distance), y: .value("Höhe", s.altitude))
                     .foregroundStyle(gradient)
                     .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
             }
             if let fastest, let s = samples.min(by: { abs($0.index - fastest) < abs($1.index - fastest) }) {
                 PointMark(x: .value("Strecke", s.distance), y: .value("Höhe", s.altitude))
-                    .foregroundStyle(.red)
-                    .symbolSize(50)
+                    .foregroundStyle(Theme.record)
+                    .symbolSize(70)
             }
             if let selection {
                 RuleMark(x: .value("Strecke", selection.distance))
-                    .foregroundStyle(.blue.opacity(0.6))
+                    .foregroundStyle(Color.white.opacity(0.6))
                     .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .fit, y: .disabled)) {
                         VStack(spacing: 0) {
                             Text(Format.speed(selection.speed)).bold()
@@ -191,7 +192,7 @@ struct RunAnalysisSection: View {
                     LabeledContent {
                         Text("\(Format.speed(points[fastest].speed)) · \(Format.altitude(points[fastest].altitude))")
                     } label: {
-                        Label("Schnellster Punkt", systemImage: "bolt.fill").foregroundStyle(.red)
+                        Label("Schnellster Punkt", systemImage: "bolt.fill").foregroundStyle(Theme.record)
                     }
                 }
             }

@@ -19,12 +19,16 @@ struct SensorDebugView: View {
 
     var body: some View {
         Form {
-            sourceSection
-            if let replay = model.replay { replaySection(replay) }
-            valuesSection
-            countsSection
-            if case .live = selection { permissionsSection }
+            Group {
+                sourceSection
+                if let replay = model.replay { replaySection(replay) }
+                valuesSection
+                countsSection
+                if case .live = selection { permissionsSection }
+            }
+            .themedRow()
         }
+        .appScreen()
         .navigationTitle("Diagnose")
         .task { replays = environment.replayCatalog.items() }
         .onDisappear { model.stop() }

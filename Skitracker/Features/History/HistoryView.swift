@@ -16,11 +16,15 @@ struct HistoryView: View {
                                     message: "Starte unter „Heute“ deinen ersten Skitag.")
                 } else {
                     List {
-                        ForEach(days) { day in
-                            NavigationLink(value: day.id) { DayRow(day: day) }
+                        Group {
+                            ForEach(days) { day in
+                                NavigationLink(value: day.id) { DayRow(day: day) }
+                            }
+                            .onDelete(perform: delete)
                         }
-                        .onDelete(perform: delete)
+                        .themedRow()
                     }
+                    .appScreen()
                     .accessibilityIdentifier("history.list")
                 }
             }
@@ -40,18 +44,53 @@ private struct DayRow: View {
     let day: SkiDayRecord
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(day.startDate.formatted(date: .complete, time: .omitted))
-                .font(.headline)
-            HStack(spacing: 12) {
-                Label("\(day.runCount)", systemImage: "figure.skiing.downhill")
-                Label(Format.distance(day.distance), systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                Label(Format.altitude(day.descent), systemImage: "arrow.down.right")
-                Label(Format.speed(day.maxSpeed), systemImage: "bolt")
+        HStack(spacing: Spacing.m) {
+            VStack(spacing: 0) {
+                Text(day.startDate.formatted(.dateTime.day()))
+                    .font(.system(.title2, design: .rounded).weight(.heavy))
+                Text(day.startDate.formatted(.dateTime.month(.abbreviated).locale(Locale(identifier: "de_AT"))))
+                    .appText(.eyebrow)
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.white)
+            .frame(width: 54, height: 58)
+            .background {
+                ZStack {
+                    RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
+                        .fill(Theme.glowViolet).blur(radius: 8).opacity(0.5).offset(y: 4)
+                    RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
+                        .fill(Theme.accentGradient)
+                }
+            }
+            VStack(alignment: .leading, spacing: Spacing.xs + 2) {
+                Text("\(day.startDate.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "de_AT")))) · \(day.startDate.formatted(.dateTime.year()))")
+                    .appText(.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                HStack(spacing: Spacing.s) {
+                    chip("\(day.runCount)", "figure.skiing.downhill", Theme.run)
+                    chip(Format.altitude(day.descent), "arrow.down.right", Theme.glowPink)
+                    chip(Format.speed(day.maxSpeed), "bolt.fill", Theme.record)
+                }
+                Text(Format.distance(day.distance))
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
         }
+        .padding(.vertical, Spacing.xs)
+    }
+
+    private func chip(_ text: String, _ icon: String, _ tint: Color) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: icon)
+            Text(text)
+        }
+            .font(.caption2.weight(.bold))
+            .monospacedDigit()
+            .foregroundStyle(tint)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, Spacing.s - 2)
+            .padding(.vertical, 3)
+            .background(tint.opacity(0.15), in: Capsule())
     }
 }
 
@@ -65,12 +104,17 @@ struct DayDetailView: View {
 
     var body: some View {
         List {
-            if let segments {
-                content(segments, DaySummary(segments: segments))
-            } else {
-                ProgressView("Abschnitte werden berechnet …")
+
+            Group {
+                if let segments {
+                    content(segments, DaySummary(segments: segments))
+                } else {
+                    ProgressView("Abschnitte werden berechnet …")
+                }
             }
+            .themedRow()
         }
+        .appScreen()
         .navigationTitle(day.startDate.formatted(date: .abbreviated, time: .omitted))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -88,11 +132,7 @@ struct DayDetailView: View {
     @ViewBuilder
     private func content(_ segments: [Segment], _ summary: DaySummary) -> some View {
         let resort = environment.resort(id: day.resortID)
-        Section("Überblick") {
-            if let resort { LabeledContent("Skigebiet", value: resort.manifest.name) }
-            LabeledContent("Abfahrten", value: "\(summary.runs.count)")
-                .accessibilityIdentifier("detail.runCount")
-            LabeledContent("Liftfahrten", value: "\(summary.lifts.count)")
+        Section {
             LabeledContent("Start", value: day.startDate.formatted(date: .omitted, time: .shortened))
             if let end = day.endDate {
                 LabeledContent("Ende", value: end.formatted(date: .omitted, time: .shortened))
@@ -101,17 +141,20 @@ struct DayDetailView: View {
             NavigationLink {
                 DayMapView(day: day)
             } label: {
-                Label("Auf der Karte zeigen", systemImage: "map")
+                Label("Auf der Karte zeigen", systemImage: "map.fill").foregroundStyle(Theme.accent)
             }
             .accessibilityIdentifier("detail.map")
             if points.count > 2 {
                 NavigationLink {
                     DayReplayView(day: day)
                 } label: {
-                    Label("Tag abspielen", systemImage: "play.circle")
+                    Label("Tag abspielen", systemImage: "play.circle.fill").foregroundStyle(Theme.accent)
                 }
                 .accessibilityIdentifier("detail.replay")
             }
+        } header: {
+            DayHeroCard(day: day, summary: summary, resortName: resort?.manifest.name)
+                .heroHeader()
         }
         if points.count > 2 {
             Section("Höhenverlauf") {
@@ -133,7 +176,7 @@ struct DayDetailView: View {
                         Label {
                             Text(kind.title)
                         } icon: {
-                            Image(systemName: kind.systemImage).foregroundStyle(kind.color)
+                            IconBadge(systemImage: kind.systemImage, tint: kind.color, size: 26)
                         }
                     }
                 }
@@ -168,7 +211,7 @@ struct DayDetailView: View {
         if let resort, !summary.liftCounts.isEmpty {
             Section("Lifte") {
                 ForEach(summary.liftCounts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }, id: \.key) { key, count in
-                    ElementCountRow(title: resort.title(forGroup: key), color: .black, count: count, icon: "cablecar")
+                    ElementCountRow(title: resort.title(forGroup: key), color: Theme.lift, count: count, icon: "cablecar")
                 }
             }
         }
@@ -219,10 +262,16 @@ private struct SegmentRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: segment.kind.systemImage)
-                .foregroundStyle(segment.kind.color)
-                .frame(width: 24)
+        HStack(spacing: Spacing.m) {
+            ZStack {
+                IconBadge(systemImage: segment.kind.systemImage, tint: segment.kind.color, size: 38)
+                Text("\(number)")
+                    .font(.system(size: 10, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 4)
+                    .background(segment.kind.color, in: Capsule())
+                    .offset(x: 14, y: -14)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(segment.kind.title) \(number) · \(segment.start.formatted(date: .omitted, time: .shortened))")
                     .font(.subheadline.weight(.semibold))
@@ -243,10 +292,11 @@ private struct SegmentRow: View {
                     }
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textSecondary)
                 .monospacedDigit()
             }
         }
+        .padding(.vertical, Spacing.xxs)
     }
 }
 
@@ -261,62 +311,65 @@ struct SegmentDetailView: View {
     var body: some View {
         let resort = environment.resort(id: day.resortID)
         List {
-            if let resort, let matches = segment.matches, !matches.isEmpty {
-                Section(segment.kind == .lift ? "Lift" : "Pisten") {
-                    ForEach(Array(matches.enumerated()), id: \.offset) { _, m in
-                        if let key = m.key {
-                            LabeledContent {
-                                Text(Format.distance(m.distance))
-                            } label: {
-                                Label {
-                                    Text(resort.title(forGroup: key))
-                                } icon: {
-                                    Circle().fill(segment.kind == .lift ? .black
-                                                  : resort.piste(forGroup: key)?.difficulty.mapColor ?? .gray)
-                                        .frame(width: 10, height: 10)
+            Group {
+                if let resort, let matches = segment.matches, !matches.isEmpty {
+                    Section(segment.kind == .lift ? "Lift" : "Pisten") {
+                        ForEach(Array(matches.enumerated()), id: \.offset) { _, m in
+                            if let key = m.key {
+                                LabeledContent {
+                                    Text(Format.distance(m.distance))
+                                } label: {
+                                    Label {
+                                        Text(resort.title(forGroup: key))
+                                    } icon: {
+                                        PisteDot(color: segment.kind == .lift ? Theme.lift
+                                                                         : resort.piste(forGroup: key)?.difficulty.mapColor ?? .gray)
+                                    }
                                 }
+                            } else {
+                                LabeledContent("Abseits der Pisten", value: Format.distance(m.distance))
                             }
-                        } else {
-                            LabeledContent("Abseits der Pisten", value: Format.distance(m.distance))
+                        }
+                    }
+                    .accessibilityIdentifier("segment.elements")
+                }
+                RunAnalysisSection(day: day, segment: segment)
+                NavigationLink {
+                    DayMapView(day: day, highlight: segment)
+                } label: {
+                    Label("Große Karte", systemImage: "map.fill").foregroundStyle(Theme.accent)
+                }
+                .accessibilityIdentifier("segment.map")
+                Section("Zeit") {
+                    LabeledContent("Start", value: segment.start.formatted(date: .omitted, time: .standard))
+                    LabeledContent("Ende", value: segment.end.formatted(date: .omitted, time: .standard))
+                    LabeledContent("Dauer", value: Format.duration(segment.duration))
+                    if let wait { LabeledContent("Wartezeit davor", value: Format.duration(wait)) }
+                }
+                Section("Strecke & Tempo") {
+                    LabeledContent("Strecke", value: Format.distance(segment.distance))
+                    LabeledContent("Höchstgeschwindigkeit", value: Format.speed(segment.maxSpeed))
+                    LabeledContent("Durchschnitt", value: Format.speed(segment.averageSpeed))
+                }
+                Section("Höhe") {
+                    LabeledContent("Start", value: Format.altitude(segment.startAltitude))
+                    LabeledContent("Ziel", value: Format.altitude(segment.endAltitude))
+                    if segment.kind == .lift {
+                        LabeledContent("Höhenmeter bergauf", value: Format.altitude(segment.ascent))
+                    } else {
+                        LabeledContent("Höhenmeter bergab", value: Format.altitude(segment.descent))
+                        if segment.ascent > 0 {
+                            LabeledContent("Gegenanstiege", value: Format.altitude(segment.ascent))
                         }
                     }
                 }
-                .accessibilityIdentifier("segment.elements")
-            }
-            RunAnalysisSection(day: day, segment: segment)
-            NavigationLink {
-                DayMapView(day: day, highlight: segment)
-            } label: {
-                Label("Große Karte", systemImage: "map")
-            }
-            .accessibilityIdentifier("segment.map")
-            Section("Zeit") {
-                LabeledContent("Start", value: segment.start.formatted(date: .omitted, time: .standard))
-                LabeledContent("Ende", value: segment.end.formatted(date: .omitted, time: .standard))
-                LabeledContent("Dauer", value: Format.duration(segment.duration))
-                if let wait { LabeledContent("Wartezeit davor", value: Format.duration(wait)) }
-            }
-            Section("Strecke & Tempo") {
-                LabeledContent("Strecke", value: Format.distance(segment.distance))
-                LabeledContent("Höchstgeschwindigkeit", value: Format.speed(segment.maxSpeed))
-                LabeledContent("Durchschnitt", value: Format.speed(segment.averageSpeed))
-            }
-            Section("Höhe") {
-                LabeledContent("Start", value: Format.altitude(segment.startAltitude))
-                LabeledContent("Ziel", value: Format.altitude(segment.endAltitude))
-                if segment.kind == .lift {
-                    LabeledContent("Höhenmeter bergauf", value: Format.altitude(segment.ascent))
-                } else {
-                    LabeledContent("Höhenmeter bergab", value: Format.altitude(segment.descent))
-                    if segment.ascent > 0 {
-                        LabeledContent("Gegenanstiege", value: Format.altitude(segment.ascent))
-                    }
+                Section {
+                    LabeledContent("GPS-Punkte", value: "\(segment.pointCount)")
                 }
             }
-            Section {
-                LabeledContent("GPS-Punkte", value: "\(segment.pointCount)")
-            }
+            .themedRow()
         }
+        .appScreen()
         .navigationTitle(title)
         .accessibilityIdentifier("segment.detail")
     }
@@ -331,7 +384,13 @@ struct ElementCountRow: View {
 
     var body: some View {
         LabeledContent {
-            Text("\(count)×").monospacedDigit()
+            Text("\(count)×")
+                .font(.system(.subheadline, design: .rounded).weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(Theme.textPrimary)
+                .padding(.horizontal, Spacing.s)
+                .padding(.vertical, Spacing.xxs)
+                .background(Theme.surfaceRaised, in: Capsule())
         } label: {
             Label {
                 Text(title)
@@ -339,7 +398,7 @@ struct ElementCountRow: View {
                 if let icon {
                     Image(systemName: icon).foregroundStyle(color)
                 } else {
-                    Circle().fill(color).frame(width: 10, height: 10)
+                    PisteDot(color: color)
                 }
             }
         }

@@ -14,7 +14,7 @@ struct FallAlertView: View {
     var body: some View {
         VStack(spacing: 18) {
             Image(systemName: "figure.fall")
-                .font(.system(size: 56)).foregroundStyle(.orange)
+                .font(.system(size: 56)).foregroundStyle(Theme.hotGradient)
             Text("Alles in Ordnung?").font(.title.bold())
                 .accessibilityIdentifier("fall.sheet")
             Text("Um \(alert.time.formatted(date: .omitted, time: .shortened)) hast du aus \(Format.speed(alert.speedBefore)) abrupt angehalten und dich danach kaum bewegt.")
@@ -30,7 +30,7 @@ struct FallAlertView: View {
                         Label("\(entry.title) \(entry.number)", systemImage: "phone.fill")
                             .frame(maxWidth: .infinity).padding(.vertical, 4)
                     }
-                    .buttonStyle(.bordered).tint(.red)
+                    .buttonStyle(.bordered).tint(Theme.danger)
                 }
                 ShareLink(item: locationText) {
                     Label("Standort senden", systemImage: "location.fill").frame(maxWidth: .infinity).padding(.vertical, 4)

@@ -53,7 +53,7 @@ struct AutomationSettingsSection: View {
                 LabeledContent("Standort", value: permissions.location.title)
                 if permissions.location != .always {
                     Text("Für den Auto-Start braucht Skitracker den Standort „Immer“. Falls die Abfrage nicht erscheint: Einstellungen → Skitracker → Standort → Immer.")
-                        .font(.footnote).foregroundStyle(.orange)
+                        .font(.footnote).foregroundStyle(Theme.warning)
                 }
                 LabeledContent("Überwachung", value: environment.autoStart.isMonitoring ? "aktiv" : "aus")
                 if let event = environment.autoStart.lastEvent {

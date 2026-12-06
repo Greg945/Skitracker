@@ -38,12 +38,12 @@ extension SegmentKind {
 
     var color: Color {
         switch self {
-        case .run: .blue
-        case .lift: .orange
-        case .pause: .gray
-        case .queue: .red
-        case .walk: .green
-        case .other: .secondary
+        case .run: Theme.run
+        case .lift: Theme.lift
+        case .pause: Theme.pause
+        case .queue: Theme.queue
+        case .walk: Theme.walk
+        case .other: Theme.textTertiary
         }
     }
 }
@@ -58,13 +58,16 @@ struct SegmentTimeline: View {
             HStack(spacing: 0) {
                 ForEach(segments) { s in
                     Rectangle()
-                        .fill(s.kind.color)
+                        .fill(LinearGradient(colors: [s.kind.color, s.kind.color.opacity(0.7)],
+                                             startPoint: .top, endPoint: .bottom))
                         .frame(width: geo.size.width * s.duration / total)
                 }
             }
         }
-        .frame(height: 14)
-        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .frame(height: 18)
+        .clipShape(Capsule())
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.15), lineWidth: 1))
+        .shadow(color: Theme.run.opacity(0.35), radius: 8)
         .accessibilityLabel("Tagesablauf mit \(segments.count) Abschnitten")
     }
 }
@@ -83,6 +86,6 @@ struct SegmentLegend: View {
             }
         }
         .font(.caption2)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Theme.textSecondary)
     }
 }
