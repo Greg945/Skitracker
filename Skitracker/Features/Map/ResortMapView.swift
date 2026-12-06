@@ -169,18 +169,28 @@ struct ResortMapView: UIViewRepresentable {
             areas.fillOpacity = NSExpression(forConstantValue: 0.12)
             style.addLayer(areas)
 
-            let lines = MLNLineStyleLayer(identifier: "runs-line", source: runs)
-            lines.predicate = NSPredicate(format: "area == NO")
-            lines.lineColor = color
-            lines.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 1.2, 15, 3.5, 17, 6])
-            lines.lineDashPattern = NSExpression(mglJSONObject: ["case",
-                                                                 ["in", ["get", "difficulty"], ["literal", ["freeride", "extreme"]]],
-                                                                 ["literal", [2, 1.5]],
-                                                                 ["get", "connection"], ["literal", [1, 1]],
-                                                                 ["literal", [1, 0]]])
-            lines.lineCap = NSExpression(forConstantValue: "round")
-            lines.lineJoin = NSExpression(forConstantValue: "round")
-            style.addLayer(lines)
+            // MapLibre erlaubt kein datengetriebenes line-dasharray (Absturz beim Laden des Stils),
+            // daher eine Ebene je Strichmuster mit konstantem Muster.
+            let runWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 1.2, 15, 3.5, 17, 6])
+            let runLineKinds: [(id: String, predicate: String, dash: [Double]?)] = [
+                ("runs-line", "area == NO AND NOT (difficulty IN {'freeride', 'extreme'}) AND connection == NO", nil),
+                ("runs-line-connection", "area == NO AND NOT (difficulty IN {'freeride', 'extreme'}) AND connection == YES", [1, 1]),
+                ("runs-line-freeride", "area == NO AND difficulty IN {'freeride', 'extreme'}", [2, 1.5]),
+            ]
+            for kind in runLineKinds {
+                let lines = MLNLineStyleLayer(identifier: kind.id, source: runs)
+                lines.predicate = NSPredicate(format: kind.predicate)
+                lines.lineColor = color
+                lines.lineWidth = runWidth
+                if let dash = kind.dash {
+                    lines.lineDashPattern = NSExpression(forConstantValue: dash)
+                    lines.lineCap = NSExpression(forConstantValue: "butt")
+                } else {
+                    lines.lineCap = NSExpression(forConstantValue: "round")
+                }
+                lines.lineJoin = NSExpression(forConstantValue: "round")
+                style.addLayer(lines)
+            }
 
             let liftCasing = MLNLineStyleLayer(identifier: "lifts-casing", source: lifts)
             liftCasing.lineColor = NSExpression(forConstantValue: UIColor.white)
@@ -229,16 +239,23 @@ struct ResortMapView: UIViewRepresentable {
             casing.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 3.5, 16, 8])
             casing.lineOpacity = NSExpression(mglJSONObject: ["case", ["get", "dim"], 0.3, 1])
             style.addLayer(casing)
-            let line = MLNLineStyleLayer(identifier: "track-line", source: source)
             let heat: [Any] = ["interpolate", ["linear"], ["get", "kmh"]] + SpeedScale.stops.flatMap { [$0.kmh as Any, $0.hex as Any] }
-            line.lineColor = NSExpression(mglJSONObject: ["match", ["get", "kind"], "heat", heat,
+            let trackColor = NSExpression(mglJSONObject: ["match", ["get", "kind"], "heat", heat,
                                                           "run", "#8e2de2", "lift", "#555555", "#2f9e44"])
-            line.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 2, 16, 5])
-            line.lineOpacity = NSExpression(mglJSONObject: ["case", ["get", "dim"], 0.3, 1])
-            line.lineDashPattern = NSExpression(mglJSONObject: ["match", ["get", "kind"], "lift", ["literal", [1, 1.5]], ["literal", [1, 0]]])
-            line.lineCap = NSExpression(forConstantValue: "round")
-            line.lineJoin = NSExpression(forConstantValue: "round")
-            style.addLayer(line)
+            let trackWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 2, 16, 5])
+            let trackOpacity = NSExpression(mglJSONObject: ["case", ["get", "dim"], 0.3, 1])
+            // Liftfahrten gestrichelt: eigene Ebene, da line-dasharray nicht datengetrieben sein darf.
+            for (id, isLift) in [("track-line", false), ("track-line-lift", true)] {
+                let line = MLNLineStyleLayer(identifier: id, source: source)
+                line.predicate = NSPredicate(format: isLift ? "kind == 'lift'" : "kind != 'lift'")
+                line.lineColor = trackColor
+                line.lineWidth = trackWidth
+                line.lineOpacity = trackOpacity
+                if isLift { line.lineDashPattern = NSExpression(forConstantValue: [1, 1.5]) }
+                line.lineCap = NSExpression(forConstantValue: isLift ? "butt" : "round")
+                line.lineJoin = NSExpression(forConstantValue: "round")
+                style.addLayer(line)
+            }
 
             // Schnellster Punkt und Markierung aus dem Höhenprofil
             let points = MLNShapeSource(identifier: "track-points", shape: nil)
@@ -332,7 +349,7 @@ struct ResortMapView: UIViewRepresentable {
             guard let map = gesture.view as? MLNMapView else { return }
             let p = gesture.location(in: map)
             let rect = CGRect(x: p.x - 18, y: p.y - 18, width: 36, height: 36)
-            let features = map.visibleFeatures(in: rect, styleLayerIdentifiers: ["lifts-line", "runs-line", "run-areas"])
+            let features = map.visibleFeatures(in: rect, styleLayerIdentifiers: ["lifts-line", "runs-line", "runs-line-connection", "runs-line-freeride", "run-areas"])
             let resort = parent.resort
             if let id = features.lazy.compactMap({ $0.attribute(forKey: "kind") != nil ? $0.attribute(forKey: "id") as? String : nil }).first,
                let lift = resort.lift(id: id) {
