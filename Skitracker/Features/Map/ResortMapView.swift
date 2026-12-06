@@ -134,63 +134,120 @@ struct ResortMapView: UIViewRepresentable {
 
         // MARK: Pisten und Lifte
 
+        /// Ebenen, auf denen ein Antippen Pisten findet (wird beim Laden gefüllt).
+        private var pisteLayerIDs: [String] = []
+
+        private static func pisteColor(_ d: PisteDifficulty) -> UIColor {
+            switch d {
+            case .novice, .easy: UIColor(red: 0x2a / 255, green: 0x6f / 255, blue: 0xdb / 255, alpha: 1)
+            case .intermediate: UIColor(red: 0xd9 / 255, green: 0x2a / 255, blue: 0x2a / 255, alpha: 1)
+            case .advanced, .expert: UIColor(red: 0x1b / 255, green: 0x1b / 255, blue: 0x1b / 255, alpha: 1)
+            case .freeride, .extreme: UIColor(red: 0xe8 / 255, green: 0x89 / 255, blue: 0x0c / 255, alpha: 1)
+            case .unknown: UIColor(red: 0x7d / 255, green: 0x7d / 255, blue: 0x7d / 255, alpha: 1)
+            }
+        }
+
+        /// Farbgruppe einer Piste (gleiche Farbe = gleiche Gruppe).
+        private static func colorGroup(_ d: PisteDifficulty) -> String {
+            switch d {
+            case .novice, .easy: "blue"
+            case .intermediate: "red"
+            case .advanced, .expert: "black"
+            case .freeride, .extreme: "freeride"
+            case .unknown: "other"
+            }
+        }
+
         private func addResortLayers(to style: MLNStyle) {
             let resort = parent.resort
-            let runFeatures: [MLNShape & MLNFeature] = resort.pistes.map { p in
+            // Pisten werden in Swift nach Farbe und Strichart auf eigene Quellen verteilt. Jede Ebene
+            // hat dann nur konstante Werte, ohne Filter und ohne datengetriebenes line-dasharray
+            // (das lässt MapLibre nicht zu und stürzt ab).
+            enum Dash: String { case solid, connection, freeride }
+            struct Bucket { var color: UIColor; var lines: [MLNPolylineFeature] = []; var areas: [MLNPolygonFeature] = [] }
+            var buckets: [String: Bucket] = [:]
+            var order: [String] = []
+            for p in resort.pistes {
                 var coords = p.line.map(\.clLocation)
-                let feature: MLNShape & MLNFeature = p.isArea
-                    ? MLNPolygonFeature(coordinates: &coords, count: UInt(coords.count))
-                    : MLNPolylineFeature(coordinates: &coords, count: UInt(coords.count))
-                feature.attributes = ["id": p.id, "difficulty": p.difficulty.rawValue, "ref": p.ref ?? "",
-                                      "area": p.isArea, "connection": p.isConnection]
-                return feature
+                guard coords.count >= 2 else { continue }
+                let attributes: [String: Any] = ["id": p.id, "ref": p.ref ?? ""]
+                let dash: Dash = p.isArea ? .solid
+                    : (p.difficulty == .freeride || p.difficulty == .extreme) ? .freeride
+                    : p.isConnection ? .connection : .solid
+                let key = Self.colorGroup(p.difficulty) + "-" + dash.rawValue
+                if buckets[key] == nil {
+                    buckets[key] = Bucket(color: Self.pisteColor(p.difficulty))
+                    order.append(key)
+                }
+                if p.isArea {
+                    guard coords.count >= 3 else { continue }
+                    let f = MLNPolygonFeature(coordinates: &coords, count: UInt(coords.count))
+                    f.attributes = attributes
+                    buckets[key]!.areas.append(f)
+                } else {
+                    let f = MLNPolylineFeature(coordinates: &coords, count: UInt(coords.count))
+                    f.attributes = attributes
+                    buckets[key]!.lines.append(f)
+                }
             }
+
             let liftFeatures: [MLNPolylineFeature] = resort.lifts.map { l in
                 var coords = l.line.map(\.clLocation)
                 let f = MLNPolylineFeature(coordinates: &coords, count: UInt(coords.count))
                 f.attributes = ["id": l.id, "name": l.name ?? "", "ref": l.ref ?? "", "kind": l.kind.rawValue]
                 return f
             }
-            let runs = MLNShapeSource(identifier: "runs", shapes: runFeatures)
             let lifts = MLNShapeSource(identifier: "lifts", shapes: liftFeatures)
-            style.addSource(runs)
             style.addSource(lifts)
 
-            let color = NSExpression(mglJSONObject: ["match", ["get", "difficulty"],
-                                                     ["novice", "easy"], "#2a6fdb",
-                                                     "intermediate", "#d92a2a",
-                                                     ["advanced", "expert"], "#1b1b1b",
-                                                     ["freeride", "extreme"], "#e8890c",
-                                                     "#7d7d7d"])
-
-            let areas = MLNFillStyleLayer(identifier: "run-areas", source: runs)
-            areas.predicate = NSPredicate(format: "area == YES")
-            areas.fillColor = color
-            areas.fillOpacity = NSExpression(forConstantValue: 0.12)
-            style.addLayer(areas)
-
-            // MapLibre erlaubt kein datengetriebenes line-dasharray (Absturz beim Laden des Stils),
-            // daher eine Ebene je Strichmuster mit konstantem Muster.
             let runWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 1.2, 15, 3.5, 17, 6])
-            let runLineKinds: [(id: String, predicate: String, dash: [Double]?)] = [
-                ("runs-line", "area == NO AND NOT (difficulty IN {'freeride', 'extreme'}) AND connection == NO", nil),
-                ("runs-line-connection", "area == NO AND NOT (difficulty IN {'freeride', 'extreme'}) AND connection == YES", [1, 1]),
-                ("runs-line-freeride", "area == NO AND difficulty IN {'freeride', 'extreme'}", [2, 1.5]),
-            ]
-            for kind in runLineKinds {
-                let lines = MLNLineStyleLayer(identifier: kind.id, source: runs)
-                lines.predicate = NSPredicate(format: kind.predicate)
-                lines.lineColor = color
+            var areaLayers: [MLNStyleLayer] = []
+            var lineLayers: [MLNStyleLayer] = []
+            var labelLayers: [MLNStyleLayer] = []
+            pisteLayerIDs = []
+            for key in order {
+                guard let bucket = buckets[key] else { continue }
+                let colorValue = NSExpression(forConstantValue: bucket.color)
+                if !bucket.areas.isEmpty {
+                    let source = MLNShapeSource(identifier: "run-areas-\(key)", shapes: bucket.areas)
+                    style.addSource(source)
+                    let areas = MLNFillStyleLayer(identifier: "run-areas-\(key)", source: source)
+                    areas.fillColor = colorValue
+                    areas.fillOpacity = NSExpression(forConstantValue: 0.12)
+                    areaLayers.append(areas)
+                    pisteLayerIDs.append(areas.identifier)
+                }
+                guard !bucket.lines.isEmpty else { continue }
+                let source = MLNShapeSource(identifier: "runs-\(key)", shapes: bucket.lines)
+                style.addSource(source)
+                let lines = MLNLineStyleLayer(identifier: "runs-line-\(key)", source: source)
+                lines.lineColor = colorValue
                 lines.lineWidth = runWidth
-                if let dash = kind.dash {
-                    lines.lineDashPattern = NSExpression(forConstantValue: dash)
-                    lines.lineCap = NSExpression(forConstantValue: "butt")
+                if key.hasSuffix(Dash.freeride.rawValue) {
+                    lines.lineDashPattern = NSExpression(forConstantValue: [2, 1.5])
+                } else if key.hasSuffix(Dash.connection.rawValue) {
+                    lines.lineDashPattern = NSExpression(forConstantValue: [1, 1])
                 } else {
                     lines.lineCap = NSExpression(forConstantValue: "round")
                 }
                 lines.lineJoin = NSExpression(forConstantValue: "round")
-                style.addLayer(lines)
+                lineLayers.append(lines)
+                pisteLayerIDs.append(lines.identifier)
+
+                let labels = MLNSymbolStyleLayer(identifier: "runs-label-\(key)", source: source)
+                labels.minimumZoomLevel = 12.5
+                labels.text = NSExpression(mglJSONObject: ["get", "ref"])
+                labels.textFontNames = NSExpression(forConstantValue: ["NotoSansMedium"])
+                labels.textFontSize = NSExpression(forConstantValue: 11)
+                labels.symbolPlacement = NSExpression(forConstantValue: "line")
+                labels.symbolSpacing = NSExpression(forConstantValue: 250)
+                labels.textColor = NSExpression(forConstantValue: UIColor.white)
+                labels.textHaloColor = colorValue
+                labels.textHaloWidth = NSExpression(forConstantValue: 2.5)
+                labelLayers.append(labels)
             }
+            // Reihenfolge: Flächen, Pistenlinien, Lifte, Beschriftungen
+            for layer in areaLayers + lineLayers { style.addLayer(layer) }
 
             let liftCasing = MLNLineStyleLayer(identifier: "lifts-casing", source: lifts)
             liftCasing.lineColor = NSExpression(forConstantValue: UIColor.white)
@@ -201,18 +258,7 @@ struct ResortMapView: UIViewRepresentable {
             liftLine.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 1.2, 16, 2.5])
             style.addLayer(liftLine)
 
-            let runLabels = MLNSymbolStyleLayer(identifier: "runs-label", source: runs)
-            runLabels.predicate = NSPredicate(format: "area == NO AND ref != ''")
-            runLabels.minimumZoomLevel = 12.5
-            runLabels.text = NSExpression(mglJSONObject: ["get", "ref"])
-            runLabels.textFontNames = NSExpression(forConstantValue: ["NotoSansMedium"])
-            runLabels.textFontSize = NSExpression(forConstantValue: 11)
-            runLabels.symbolPlacement = NSExpression(forConstantValue: "line")
-            runLabels.symbolSpacing = NSExpression(forConstantValue: 250)
-            runLabels.textColor = NSExpression(forConstantValue: UIColor.white)
-            runLabels.textHaloColor = color
-            runLabels.textHaloWidth = NSExpression(forConstantValue: 2.5)
-            style.addLayer(runLabels)
+            for layer in labelLayers { style.addLayer(layer) }
 
             let liftLabels = MLNSymbolStyleLayer(identifier: "lifts-label", source: lifts)
             liftLabels.minimumZoomLevel = 12
@@ -349,7 +395,7 @@ struct ResortMapView: UIViewRepresentable {
             guard let map = gesture.view as? MLNMapView else { return }
             let p = gesture.location(in: map)
             let rect = CGRect(x: p.x - 18, y: p.y - 18, width: 36, height: 36)
-            let features = map.visibleFeatures(in: rect, styleLayerIdentifiers: ["lifts-line", "runs-line", "runs-line-connection", "runs-line-freeride", "run-areas"])
+            let features = map.visibleFeatures(in: rect, styleLayerIdentifiers: Set(["lifts-line"] + pisteLayerIDs))
             let resort = parent.resort
             if let id = features.lazy.compactMap({ $0.attribute(forKey: "kind") != nil ? $0.attribute(forKey: "id") as? String : nil }).first,
                let lift = resort.lift(id: id) {
