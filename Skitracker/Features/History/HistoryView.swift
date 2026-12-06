@@ -61,6 +61,7 @@ struct DayDetailView: View {
     let day: SkiDayRecord
     @State private var segments: [Segment]?
     @State private var points: [TrackPoint] = []
+    @State private var sharing = false
 
     var body: some View {
         List {
@@ -71,6 +72,13 @@ struct DayDetailView: View {
             }
         }
         .navigationTitle(day.startDate.formatted(date: .abbreviated, time: .omitted))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { sharing = true } label: { Label("Teilen", systemImage: "square.and.arrow.up") }
+                    .accessibilityIdentifier("detail.share")
+            }
+        }
+        .sheet(isPresented: $sharing) { ShareDayView(day: day) }
         .task(id: day.id) {
             segments = environment.repository.segments(of: day)
             points = environment.repository.points(of: day)
@@ -96,6 +104,14 @@ struct DayDetailView: View {
                 Label("Auf der Karte zeigen", systemImage: "map")
             }
             .accessibilityIdentifier("detail.map")
+            if points.count > 2 {
+                NavigationLink {
+                    DayReplayView(day: day)
+                } label: {
+                    Label("Tag abspielen", systemImage: "play.circle")
+                }
+                .accessibilityIdentifier("detail.replay")
+            }
         }
         if points.count > 2 {
             Section("Höhenverlauf") {

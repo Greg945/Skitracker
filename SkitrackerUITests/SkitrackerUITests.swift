@@ -204,6 +204,55 @@ final class SkitrackerUITests: XCTestCase {
         app.buttons["today.confirmStop"].firstMatch.tap()
     }
 
+    /// Phase 6: Teilen-Bild, Tag abspielen und Warnung vor Ablauf der Signatur.
+    func testShareReplayAndSignatureWarning() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES",
+                               "-trackingReplay", "ischgl_real_day.skireplay",
+                               "-trackingReplaySpeed", "0",
+                               "-signatureDaysLeft", "1"]
+        app.launch()
+        let warning = app.descendants(matching: .any)["today.signatureWarning"].firstMatch
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        XCTAssertTrue(warning.label.contains("morgen"), warning.label)
+        attachScreenshot(app, name: "20-Signatur-Warnung")
+
+        app.buttons["today.start"].tap()
+        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.buttons["today.start"])
+        waitForExpectations(timeout: 30)
+
+        app.tabBars.buttons["Verlauf"].tap()
+        app.cells.firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["detail.runCount"].waitForExistence(timeout: 10))
+        app.buttons["detail.share"].tap()
+        XCTAssertTrue(app.images["share.preview"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["share.button"].firstMatch.exists)
+        attachScreenshot(app, name: "21-Teilen")
+        app.buttons["Fertig"].tap()
+
+        let replay = app.buttons["detail.replay"]
+        XCTAssertTrue(replay.waitForExistence(timeout: 5))
+        replay.tap()
+        let time = app.staticTexts["replay.time"]
+        XCTAssertTrue(time.waitForExistence(timeout: 10))
+        let before = time.label
+        app.buttons["replay.play"].tap()
+        sleep(3)
+        XCTAssertNotEqual(time.label, before)
+        app.buttons["replay.play"].tap()
+        attachScreenshot(app, name: "22-Tag-abspielen")
+        app.sliders["replay.slider"].adjust(toNormalizedSliderPosition: 0.45)
+        sleep(1)
+        attachScreenshot(app, name: "23-Tag-abspielen-Mittag")
+
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["Einstellungen"].tap()
+        let signature = app.descendants(matching: .any)["settings.signature"].firstMatch
+        for _ in 0..<6 where !signature.isHittable { app.swipeUp() }
+        XCTAssertTrue(signature.exists)
+        attachScreenshot(app, name: "24-Signatur-Info")
+    }
+
     private func attachScreenshot(_ app: XCUIApplication, name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name

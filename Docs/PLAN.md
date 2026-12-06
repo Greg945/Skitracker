@@ -488,8 +488,8 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 - Test im Simulator: Replay prüft, dass die Policy die richtigen Raten setzt (Verbrauch selbst
   nur am Gerät messbar).
 
-**Phase 6 – Komfort**
-- GPX-Export, Teilen-Bild, App Intents (Siri/Kurzbefehle), Tag-Replay, Hinweis auf Signatur-Ablauf.
+**Phase 6 – Komfort** ✅ (6.12.2026; GPX-Export auf Gregs Wunsch weggelassen)
+- ~~GPX-Export~~, Teilen-Bild, App Intents (Siri/Kurzbefehle), Tag-Replay, Hinweis auf Signatur-Ablauf.
 
 **Phase 7+ – Erweiterungen**
 - Wetter, Wartezeiten, Sturz-Hinweis, Technik-Analyse, weitere Skigebiete,

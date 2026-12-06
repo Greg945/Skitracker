@@ -1,0 +1,68 @@
+import AppIntents
+import Foundation
+
+/// Siri und Kurzbefehle (PLAN 3.1 „App Intents“). Laufen ohne App-Erweiterung, also auch mit
+/// kostenloser Signatur. Das iPhone 14 hat keinen Action-Button; Kurzbefehle gehen trotzdem
+/// über Siri, die Kurzbefehle-App, Rückseite antippen oder den Sperrbildschirm.
+/// DEVICE-VERIFY: Siri-Phrasen auf Deutsch.
+
+struct StartSkiDayIntent: AppIntent {
+    static let title: LocalizedStringResource = "Skitag starten"
+    static let description = IntentDescription("Startet die Aufzeichnung eines Skitags.")
+    /// GPS im Hintergrund darf nur aus dem Vordergrund starten.
+    static let openAppWhenRun = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let tracking = AppEnvironment.live.tracking!
+        if tracking.isRecording { return .result(dialog: "Der Skitag läuft schon.") }
+        await tracking.start()
+        if let error = tracking.errorMessage { return .result(dialog: "Start fehlgeschlagen: \(error)") }
+        return .result(dialog: "Skitag gestartet. Viel Spaß auf der Piste!")
+    }
+}
+
+struct StopSkiDayIntent: AppIntent {
+    static let title: LocalizedStringResource = "Skitag beenden"
+    static let description = IntentDescription("Beendet die Aufzeichnung und speichert den Skitag.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let tracking = AppEnvironment.live.tracking!
+        guard tracking.isRecording else { return .result(dialog: "Gerade läuft kein Skitag.") }
+        let summary = tracking.summary
+        let descent = tracking.metrics.descent
+        tracking.stop()
+        return .result(dialog: "Skitag gespeichert: \(summary.runs.count) Abfahrten, \(Format.altitude(descent)) bergab.")
+    }
+}
+
+struct SkiDayStatusIntent: AppIntent {
+    static let title: LocalizedStringResource = "Skitag-Stand"
+    static let description = IntentDescription("Sagt, wie viele Abfahrten und Höhenmeter es heute bisher sind.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let tracking = AppEnvironment.live.tracking!
+        guard tracking.isRecording else { return .result(dialog: "Gerade läuft kein Skitag.") }
+        let m = tracking.metrics
+        let runs = SegmentDetector.detect(tracking.livePoints).filter { $0.kind == .run }.count
+        return .result(dialog: "\(runs) Abfahrten, \(Format.altitude(m.descent)) bergab, Höchsttempo \(Format.speed(m.maxSpeed)).")
+    }
+}
+
+struct SkitrackerShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: StartSkiDayIntent(),
+                    phrases: ["Skitag starten mit \(.applicationName)", "Starte \(.applicationName)",
+                              "\(.applicationName) starten"],
+                    shortTitle: "Skitag starten", systemImageName: "play.fill")
+        AppShortcut(intent: StopSkiDayIntent(),
+                    phrases: ["Skitag beenden mit \(.applicationName)", "Beende \(.applicationName)",
+                              "\(.applicationName) stoppen"],
+                    shortTitle: "Skitag beenden", systemImageName: "stop.fill")
+        AppShortcut(intent: SkiDayStatusIntent(),
+                    phrases: ["Wie läuft mein Skitag in \(.applicationName)", "\(.applicationName) Stand"],
+                    shortTitle: "Skitag-Stand", systemImageName: "figure.skiing.downhill")
+    }
+}

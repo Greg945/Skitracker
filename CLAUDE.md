@@ -207,7 +207,17 @@ Harte Regeln:
   `distanceFilter` nach: alle drei Replays ergeben mit Akku-Sparer dieselben Zahlen.
   63 Unit-Tests + 7 UI-Tests grün. DEVICE-VERIFY: echter Verbrauch, Region-Ereignisse, direkter
   Start aus dem Hintergrund.
-  Nächster Schritt: Phase 6 (Komfort), sobald Greg zustimmt.
+- 6.12.2026: **Phase 6 fertig (Komfort).** GPX-Export auf Gregs Wunsch weggelassen.
+  Teilen-Bild (`Features/Share`: `ShareCard` 360×450 per `ImageRenderer` ×3, Track ohne Karte nach
+  Tempo eingefärbt, `ShareLink`; Knopf „Teilen“ im Tagesdetail). Tag abspielen
+  (`Features/Replay/DayReplayView`, `Core/Analysis/DayTimeline`): Marker auf der Karte, Uhrzeit,
+  Tempo, Höhe, Piste/Lift, Schieberegler, 60–900× Zeitraffer. App Intents ohne Erweiterung
+  (`App/Intents`: Skitag starten/beenden/Stand, deutsche Siri-Phrasen). Signatur-Ablauf
+  (`ProvisioningProfile` schneidet die Plist aus `embedded.mobileprovision`, `SignatureService`):
+  Banner auf Heute ab 2 Tagen vorher, Mitteilung am Vortag 18 Uhr, Datum in Einstellungen → Info.
+  UI-Test-Argument `-signatureDaysLeft <n>` täuscht ein Profil vor. 68 Unit-Tests + 8 UI-Tests grün.
+  DEVICE-VERIFY: Sideloadly legt das Profil ins Paket, Siri-Phrasen auf Deutsch.
+  Nächster Schritt: Phase 7 (Erweiterungen), sobald Greg zustimmt.
 
 ## Offene Fragen
 

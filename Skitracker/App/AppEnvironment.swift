@@ -17,6 +17,8 @@ final class AppEnvironment {
     /// Akku-Profil, Auto-Pause, Auto-Start/-Stopp, gemessener Verbrauch.
     let power: PowerSettingsStore
     @ObservationIgnored private(set) var autoStart: AutoStartService!
+    /// Ablauf der kostenlosen Signatur (7 Tage): Warnung und Erinnerung.
+    let signature: SignatureService
     /// Gesetzt, wenn die Datenbank nicht geöffnet werden konnte.
     let storageError: String?
     /// Mitgelieferte Skigebiete (Pisten, Lifte, Karte).
@@ -52,6 +54,7 @@ final class AppEnvironment {
             return loaded.first { $0.manifest.contains(mid) }
         }
         backup = BackupService(repository: repository)
+        signature = SignatureService()
         settings = TrackingSourceSettings(defaults: defaults)
         power = PowerSettingsStore(defaults: inMemory ? Self.testDefaults() : defaults)
         tracking = TrackingService(repository: repository) { [unowned self] in
@@ -79,6 +82,7 @@ final class AppEnvironment {
     func launch() async {
         await tracking.restoreIfNeeded()
         await autoStart.refresh()
+        await signature.scheduleReminder()
     }
 
     /// Das Skigebiet für Karte und Statistik (vorerst nur Ischgl).

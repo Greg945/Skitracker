@@ -60,6 +60,10 @@ struct SettingsView: View {
                 }
                 Section("Info") {
                     LabeledContent("Version", value: Bundle.main.versionString)
+                    LabeledContent("Signatur gültig bis",
+                                   value: environment.signature.profile?.expirationDate
+                                       .formatted(date: .abbreviated, time: .shortened) ?? "unbekannt")
+                        .accessibilityIdentifier("settings.signature")
                     Text("Kartendaten © OpenStreetMap-Mitwirkende, aufbereitet von OpenSkiMap (ODbL).")
                         .font(.footnote).foregroundStyle(.secondary)
                 }

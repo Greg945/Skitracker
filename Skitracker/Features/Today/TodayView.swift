@@ -11,6 +11,14 @@ struct TodayView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    if let profile = environment.signature.profile, profile.needsWarning() {
+                        Label(profile.warningText, systemImage: "clock.badge.exclamationmark")
+                            .font(.subheadline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                            .background(.orange.opacity(0.18), in: RoundedRectangle(cornerRadius: 14))
+                            .accessibilityIdentifier("today.signatureWarning")
+                    }
                     if tracking.state == .idle {
                         idleHeader
                     } else {
