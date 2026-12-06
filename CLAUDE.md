@@ -145,7 +145,10 @@ Harte Regeln:
 - Jede SwiftUI-Ansicht bekommt eine `#Preview` mit `AppEnvironment.preview`.
 - Außer MapLibre keine externen Abhängigkeiten (Swift Packages) ohne Rückfrage bei Greg.
 - Kleine, thematische Commits. Repo: github.com/Greg945/Skitracker (privat), Branch `main`.
-  Am Ende einer Phase committen und pushen.
+  **Automatisch committen und auf `main` pushen** (Gregs Wunsch vom 6.12.2026): sobald ein
+  Feature oder eine Änderung fertig ist und Build + Tests grün sind, ohne nachzufragen. Nie mit
+  roten Tests pushen. Danach **automatisch das IPA bauen** (`Tools/build_ipa.sh` →
+  `build/Skitracker.ipa`) und Greg den Pfad nennen.
 - Annahmen, die nur am echten Gerät prüfbar sind (Akku, Hintergrundverhalten, Sensorrauschen),
   im Code mit `// DEVICE-VERIFY:` markieren und in `Docs/PLAN.md` unter Risiken ergänzen.
 
@@ -264,6 +267,16 @@ Harte Regeln:
   blockiert den Software-Renderer der VM (UI-Tests verlieren Taps) und kostet Akku; Leuchten als
   `RadialGradient` bzw. eigene Ebene dahinter. Verlaufsflächen wirken im Simulator blasser als
   erwartet (Ringe/Tacho stimmen) → Farben am iPhone prüfen. 82 Unit-Tests + 9 UI-Tests grün.
+- 6.12.2026: **Pisten und Lifte auf der Karte antippen → Detailblatt mit Statistik.**
+  `Core/Analysis/ElementStats.swift`: deine Fahrten je `groupKey` über alle Tage (Anzahl, Tage,
+  Bestzeit, Ø-Zeit, Höchsttempo, bestes Ø-Tempo, Strecke; Lifte: Ø/längste Wartezeit, Ø Fahrzeit,
+  Höhenmeter). Bestzeit/Ø zählen nur Fahrten ab der halben üblichen Strecke (kein Fantasie-Rekord
+  aus gestreiften Stücken). `Core/Domain/ElementFacts.swift`: Daten der ganzen Piste/Bahn über alle
+  OSM-Wege (Länge ohne Pistenflächen, Start/Ziel, Gefälle, geschätzte Fahrzeit bei 25 km/h; Lifte:
+  Fahrzeit laut Plan, Tempo, Kapazität). `ElementDetailSheet` zeigt Hero mit „Schon gefahren“ /
+  „Noch nicht gefahren“, „Die Piste“/„Der Lift“, „Deine Zeiten“ und „Deine Fahrten“ (führen zum Tag).
+  UI-Test-Argument `-mapSelect <groupKey>` öffnet das Blatt direkt (Simulator kann MapLibre nicht
+  antippen). 88 Unit-Tests + 10 UI-Tests.
 
 ## Offene Fragen
 
