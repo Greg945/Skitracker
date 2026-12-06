@@ -17,6 +17,8 @@ struct MapScreen: View {
     @State private var hideTrack = false
     @State private var selection: MapSelection?
     @State private var dayTrack: MapTrack?
+    /// UI-Test: `-mapSelect <groupKey>` öffnet beim ersten Anzeigen das Detailblatt.
+    @State private var didApplyTestSelection = false
 
     private var tracking: TrackingService { environment.tracking }
 
@@ -47,7 +49,9 @@ struct MapScreen: View {
                 if mode == .map { ToolbarItem(placement: .topBarTrailing) { trackMenu } }
             }
             .sheet(item: $selection) { item in
-                ElementDetailSheet(selection: item).presentationDetents([.medium, .large])
+                if let resort = environment.defaultResort {
+                    ElementDetailSheet(resort: resort, selection: item).presentationDetents([.medium, .large])
+                }
             }
         }
     }
@@ -58,6 +62,17 @@ struct MapScreen: View {
             MapAttribution(text: resort.manifest.attribution)
         }
         .task(id: selectedDay?.id) { loadDayTrack() }
+        .onAppear { applyTestSelection(resort) }
+    }
+
+    private func applyTestSelection(_ resort: Resort) {
+        guard !didApplyTestSelection, let key = UserDefaults.standard.string(forKey: "mapSelect") else { return }
+        didApplyTestSelection = true
+        if let lift = resort.lift(forGroup: key) {
+            selection = .lift(lift)
+        } else if let piste = resort.piste(forGroup: key) {
+            selection = .piste(piste)
+        }
     }
 
     /// Welcher Tag gezeigt wird.
@@ -171,6 +186,10 @@ struct DayMapView: View {
             track = MapTrack(points: points, segments: environment.repository.segments(of: day), revision: points.count,
                              highlight: highlight.map { $0.startIndex...$0.endIndex }, heatmap: highlight?.kind == .run)
         }
-        .sheet(item: $selection) { ElementDetailSheet(selection: $0).presentationDetents([.medium, .large]) }
+        .sheet(item: $selection) { item in
+            if let resort = environment.resort(id: day.resortID) ?? environment.defaultResort {
+                ElementDetailSheet(resort: resort, selection: item).presentationDetents([.medium, .large])
+            }
+        }
     }
 }

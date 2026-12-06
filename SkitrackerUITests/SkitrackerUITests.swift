@@ -105,6 +105,40 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "7-Abfahrt")
     }
 
+    /// Piste bzw. Lift auf der Karte antippen: Detailblatt mit „Schon gefahren“, Zahlen und Fahrten.
+    func testMapElementDetailShowsStats() throws {
+        for (key, name) in [("piste:11", "29-Piste-Details"), ("lift:B3", "30-Lift-Details")] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-uiTesting", "YES",
+                                   "-trackingReplay", "ischgl_real_day.skireplay",
+                                   "-trackingReplaySpeed", "0",
+                                   "-mapSelect", key]
+            app.launch()
+            let start = app.buttons["today.start"]
+            XCTAssertTrue(start.waitForExistence(timeout: 5))
+            start.tap()
+            expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.buttons["today.start"])
+            waitForExpectations(timeout: 30)
+
+            app.tabBars.buttons["Karte"].tap()
+            let status = app.descendants(matching: .any)["map.detail.status"].firstMatch
+            XCTAssertTrue(status.waitForExistence(timeout: 10), key)
+            XCTAssertTrue(status.label.contains("Schon gefahren"), "\(key): \(status.label)")
+            let count = app.descendants(matching: .any)["map.detail.count"].firstMatch
+            XCTAssertTrue(count.label.contains("2"), "\(key): \(count.label)")
+            app.swipeUp()   // Blatt auf volle Höhe
+            sleep(1)
+            attachScreenshot(app, name: name)
+            XCTAssertTrue(app.descendants(matching: .any)["map.detail.length"].firstMatch.waitForExistence(timeout: 5), key)
+            app.swipeUp()
+            sleep(1)
+            attachScreenshot(app, name: name + "-Fahrten")
+            XCTAssertTrue(app.descendants(matching: .any)["map.detail.rides"].firstMatch.exists
+                          || app.cells.count > 3, key)
+            app.terminate()
+        }
+    }
+
     /// Offline-Karte mit Pisten, Liften und dem Track eines Tages auf echten Ischgler Pisten.
     func testMapShowsResortAndTrack() throws {
         let app = XCUIApplication()
