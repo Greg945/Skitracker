@@ -76,35 +76,31 @@ struct ElementDetailSheet: View {
     @ViewBuilder
     private func piste(_ p: Piste, _ f: ElementFacts) -> some View {
         Section("Die Piste") {
-            if let ref = p.ref { LabeledContent("Nummer", value: ref) }
-            if let name = p.name, name != p.ref { LabeledContent("Name", value: name) }
-            LabeledContent("Schwierigkeit") {
+            LabeledContent {
                 HStack(spacing: Spacing.s) {
                     PisteDot(color: p.difficulty.mapColor)
                     Text(p.difficulty.title)
                 }
+            } label: {
+                Text([p.ref.map { "Nr. \($0)" }, p.name.flatMap { $0 == p.ref ? nil : $0 },
+                      p.isConnection ? "Skiweg / Verbindung" : nil].compactMap { $0 }.joined(separator: " · "))
             }
-            if p.isConnection { LabeledContent("Art", value: "Skiweg / Verbindung") }
-            if f.length > 0 {
-                LabeledContent("Länge", value: Format.distance(f.length))
-                    .accessibilityIdentifier("map.detail.length")
-            }
-            if f.sections > 1 { LabeledContent("Abschnitte", value: "\(f.sections)") }
-            if let top = f.top, let bottom = f.bottom {
-                LabeledContent("Start → Ziel", value: "\(Format.altitude(top)) → \(Format.altitude(bottom))")
-            }
-            if let drop = f.drop { LabeledContent("Höhenunterschied", value: Format.altitude(drop)) }
-            if let g = f.gradient { LabeledContent("Ø Gefälle", value: Self.percent(g)) }
-            if let t = f.estimatedRunTime {
-                LabeledContent {
-                    Text("ca. \(Format.duration(t))")
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Fahrzeit")
-                        Text("bei Ø \(Int((ElementFacts.typicalRunSpeed * 3.6).rounded())) km/h")
-                            .font(.caption).foregroundStyle(Theme.textTertiary)
-                    }
+            StatGroup(title: "Strecke", systemImage: "ruler") {
+                if f.length > 0 {
+                    StatCell(title: "Länge", value: Format.distance(f.length))
+                        .accessibilityIdentifier("map.detail.length")
                 }
+                if let t = f.estimatedRunTime {
+                    StatCell(title: "Fahrzeit", value: "ca. \(Format.duration(t))",
+                             detail: "bei Ø \(Int((ElementFacts.typicalRunSpeed * 3.6).rounded())) km/h")
+                }
+                if f.sections > 1 { StatCell(title: "Abschnitte", value: "\(f.sections)") }
+            }
+            StatGroup(title: "Gelände", systemImage: "mountain.2.fill") {
+                if let top = f.top { StatCell(title: "Start", value: Format.altitude(top)) }
+                if let bottom = f.bottom { StatCell(title: "Ziel", value: Format.altitude(bottom)) }
+                if let drop = f.drop { StatCell(title: "Höhenunterschied", value: Format.altitude(drop)) }
+                if let g = f.gradient { StatCell(title: "Ø Gefälle", value: Self.percent(g)) }
             }
         }
     }
@@ -112,24 +108,29 @@ struct ElementDetailSheet: View {
     @ViewBuilder
     private func lift(_ l: Lift, _ f: ElementFacts) -> some View {
         Section("Der Lift") {
-            if let ref = l.ref { LabeledContent("Nummer", value: ref) }
-            LabeledContent("Typ", value: l.kind.title)
-            if f.sections > 1 { LabeledContent("Sektionen", value: "\(f.sections)") }
-            LabeledContent("Länge", value: Format.distance(f.length))
-                .accessibilityIdentifier("map.detail.length")
-            if let bottom = f.bottom, let top = f.top {
-                LabeledContent("Tal → Berg", value: "\(Format.altitude(bottom)) → \(Format.altitude(top))")
+            LabeledContent(l.ref.map { "Nr. \($0)" } ?? "Typ", value: l.kind.title)
+            StatGroup(title: "Strecke", systemImage: "ruler") {
+                StatCell(title: "Länge", value: Format.distance(f.length))
+                    .accessibilityIdentifier("map.detail.length")
+                if let bottom = f.bottom { StatCell(title: "Tal", value: Format.altitude(bottom)) }
+                if let top = f.top { StatCell(title: "Berg", value: Format.altitude(top)) }
+                if let drop = f.drop { StatCell(title: "Höhenunterschied", value: Format.altitude(drop)) }
+                if let g = f.gradient { StatCell(title: "Ø Steigung", value: Self.percent(g)) }
+                if f.sections > 1 { StatCell(title: "Sektionen", value: "\(f.sections)") }
             }
-            if let drop = f.drop { LabeledContent("Höhenunterschied", value: Format.altitude(drop)) }
-            if let g = f.gradient { LabeledContent("Ø Steigung", value: Self.percent(g)) }
-            if let d = f.duration { LabeledContent("Fahrzeit laut Plan", value: Format.duration(d)) }
-            if let v = f.speed {
-                LabeledContent("Geschwindigkeit",
-                               value: "\(v.formatted(.number.precision(.fractionLength(1)))) m/s · \(Format.speed(v))")
+            StatGroup(title: "Fahrt", systemImage: "cablecar.fill") {
+                if let d = f.duration { StatCell(title: "Fahrzeit", value: Format.duration(d), detail: "laut Plan") }
+                if let v = f.speed {
+                    StatCell(title: "Tempo", value: Format.speed(v),
+                             detail: "\(v.formatted(.number.precision(.fractionLength(1)))) m/s")
+                }
+                if let c = f.capacity { StatCell(title: "Kapazität", value: "\(Int(c))", detail: "Pers./h") }
             }
-            if let c = f.capacity { LabeledContent("Kapazität", value: "\(Int(c)) Pers./h") }
-            if l.heated == true { LabeledContent("Sitzheizung", value: "ja") }
-            if l.bubble == true { LabeledContent("Wetterschutzhaube", value: "ja") }
+            if l.heated == true || l.bubble == true {
+                LabeledContent("Ausstattung", value: [l.heated == true ? "Sitzheizung" : nil,
+                                                       l.bubble == true ? "Wetterschutzhaube" : nil]
+                    .compactMap { $0 }.joined(separator: " · "))
+            }
         }
     }
 
@@ -137,47 +138,48 @@ struct ElementDetailSheet: View {
 
     @ViewBuilder
     private func yourPisteStats(_ s: ElementStats) -> some View {
-        Section("Deine Zeiten") {
-            if let best = s.fastestTime { record("Schnellste Zeit", Format.duration(best.duration), best.start) }
-            if let avg = s.averageTime { LabeledContent("Ø Zeit", value: Format.duration(avg)) }
-            if let top = s.topSpeed { record("Höchstgeschwindigkeit", Format.speed(top.maxSpeed), top.start) }
-            if let fast = s.fastestAverage { record("Bestes Ø-Tempo", Format.speed(fast.averageSpeed), fast.start) }
-            LabeledContent("Insgesamt gefahren", value: Format.distance(s.totalDistance))
-            firstAndLast(s)
+        Section("Deine Werte") {
+            StatGroup(title: "Bestwerte", systemImage: "trophy.fill") {
+                if let best = s.fastestTime { record("Schnellste Zeit", Format.duration(best.duration), best.start) }
+                if let top = s.topSpeed { record("Höchsttempo", Format.speed(top.maxSpeed), top.start) }
+                if let fast = s.fastestAverage { record("Bestes Ø-Tempo", Format.speed(fast.averageSpeed), fast.start) }
+            }
+            StatGroup(title: "Insgesamt", systemImage: "sum") {
+                if let avg = s.averageTime { StatCell(title: "Ø Zeit", value: Format.duration(avg)) }
+                StatCell(title: "Strecke", value: Format.distance(s.totalDistance))
+                firstAndLast(s)
+            }
         }
     }
 
     @ViewBuilder
     private func yourLiftStats(_ s: ElementStats) -> some View {
-        Section("Deine Liftfahrten") {
-            if let t = s.averageRideTime { LabeledContent("Ø Fahrzeit", value: Format.duration(t)) }
-            if let w = s.averageWait { LabeledContent("Ø Wartezeit", value: Format.duration(w)) }
-            if let w = s.longestWait, w > 0 { LabeledContent("Längste Wartezeit", value: Format.duration(w)) }
-            LabeledContent("Höhenmeter bergauf", value: Format.altitude(s.totalAscent))
-            firstAndLast(s)
+        Section("Deine Werte") {
+            StatGroup(title: "Warten & Fahren", systemImage: "hourglass") {
+                if let w = s.averageWait { StatCell(title: "Ø Wartezeit", value: Format.duration(w)) }
+                if let w = s.longestWait, w > 0 { StatCell(title: "Längste Wartezeit", value: Format.duration(w)) }
+                if let t = s.averageRideTime { StatCell(title: "Ø Fahrzeit", value: Format.duration(t)) }
+            }
+            StatGroup(title: "Insgesamt", systemImage: "sum") {
+                StatCell(title: "Bergauf", value: Format.altitude(s.totalAscent))
+                firstAndLast(s)
+            }
         }
     }
 
     @ViewBuilder
     private func firstAndLast(_ s: ElementStats) -> some View {
         if let first = s.firstRide {
-            LabeledContent("Erste Fahrt", value: Self.dateTime(first.start))
+            StatCell(title: "Erste Fahrt", value: first.start.formatted(Self.dayFormat), detail: Self.time(first.start))
         }
         if let last = s.lastRide, s.count > 1 {
-            LabeledContent("Letzte Fahrt", value: Self.dateTime(last.start))
+            StatCell(title: "Letzte Fahrt", value: last.start.formatted(Self.dayFormat), detail: Self.time(last.start))
         }
     }
 
-    /// Bestwert mit Datum darunter.
+    /// Bestwert in Gold mit Datum darunter.
     private func record(_ title: LocalizedStringKey, _ value: String, _ date: Date) -> some View {
-        LabeledContent {
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(value).foregroundStyle(Theme.goldGradient).monospacedDigit()
-                Text(date.formatted(Self.dayFormat)).font(.caption2).foregroundStyle(Theme.textTertiary)
-            }
-        } label: {
-            Text(title)
-        }
+        StatCell(title: title, value: value, detail: date.formatted(Self.dayFormat), highlight: Theme.record)
     }
 
     @ViewBuilder
@@ -202,9 +204,9 @@ struct ElementDetailSheet: View {
     private static let dayFormat = Date.FormatStyle.dateTime.day().month(.abbreviated).year()
         .locale(Locale(identifier: "de_AT"))
 
-    /// „17. Jän. 2026, 10:08“
-    private static func dateTime(_ date: Date) -> String {
-        "\(date.formatted(dayFormat)), \(date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "de_AT"))))"
+    /// „10:08“
+    private static func time(_ date: Date) -> String {
+        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "de_AT")))
     }
 
     private static func percent(_ value: Double) -> String {

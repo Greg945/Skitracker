@@ -283,6 +283,16 @@ Harte Regeln:
   Treffer kommt nicht mehr aus `visibleFeatures`, sondern aus `Core/Matching/ElementPicker`
   (Abstand zu Pisten-/Liftlinien, Radius 22 pt in Metern, Lift gewinnt bei ähnlichem Abstand);
   die vereinfachte Karte nutzt dieselbe Logik. `MapSelection` liegt jetzt in Core. 91 Unit-Tests + 10 UI-Tests.
+- 7.12.2026: **Sensoren live und Gruppen statt langer Listen.** `Core/Sensors/SensorSnapshot`: letzte
+  Rohwerte aller Sensoren mit Zählern, gleitender Rate, Alter und Barometer-Steigrate; `TrackingService.sensors`
+  (gedrosselt) und `SensorDebugModel.stats.sensors`. Einstellungen → Entwickler → **Sensoren live**
+  (`SensorInspectorView`): GPS (Position, Tempo, Qualität), Barometer, Bewegungs-Coprozessor, bei laufender
+  Aufzeichnung Auswertung und Akku-Steuerung, dazu Gerät/Berechtigungen; ohne Aufzeichnung misst die Ansicht
+  selbst. Einstellungen gruppiert mit Unterseiten (Akku & GPS, Automatik, Testmodus, Replay-Diagnose).
+  Neue Bausteine `StatCell`/`StatGrid`/`StatGroup`/`GroupPicker` (`DesignSystem/StatGrid.swift`): Technik
+  (Stil, Schwünge, Linie), Tages- und Abfahrtsdetail (Kennzahlen als Gruppen, Abfahrten/Liftfahrten/Pisten/
+  Lifte per Umschalter), Pisten-/Lift-Blatt. Regel: zusammengehörige Werte als `StatGroup`, nicht als lange
+  `LabeledContent`-Liste. Tests nur seriell auf einem Simulator (VM lahmt sonst).
 
 ## Offene Fragen
 

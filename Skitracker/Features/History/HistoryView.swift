@@ -101,6 +101,10 @@ struct DayDetailView: View {
     @State private var segments: [Segment]?
     @State private var points: [TrackPoint] = []
     @State private var sharing = false
+    @State private var listGroup: ListGroup = .runs
+
+    /// Welche Liste unten gezeigt wird.
+    enum ListGroup: Hashable { case runs, lifts, pistes, liftTypes }
 
     var body: some View {
         List {
@@ -184,64 +188,87 @@ struct DayDetailView: View {
                 Text("Tagesablauf")
             }
         }
-        Section("Strecke & Tempo") {
-            LabeledContent("Strecke gesamt", value: Format.distance(day.distance))
-            LabeledContent("Davon auf der Piste", value: Format.distance(summary.runDistance))
-            LabeledContent("Höchstgeschwindigkeit", value: Format.speed(day.maxSpeed))
-            LabeledContent("Ø in Bewegung", value: Format.speed(day.movingTime > 0 ? day.distance / day.movingTime : nil))
-            if let longest = summary.longestRun {
-                LabeledContent("Längste Abfahrt", value: Format.distance(longest.distance))
-            }
-        }
-        Section("Höhe") {
-            LabeledContent("Höhenmeter bergab", value: Format.altitude(day.descent))
-            LabeledContent("Höhenmeter bergauf", value: Format.altitude(day.ascent))
-            LabeledContent("Höchster Punkt", value: Format.altitude(day.maxAltitude))
-            LabeledContent("Tiefster Punkt", value: Format.altitude(day.minAltitude))
-        }
-        if let resort, !summary.pisteCounts.isEmpty {
-            Section("Pisten") {
-                ForEach(summary.pisteCounts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }, id: \.key) { key, count in
-                    ElementCountRow(title: resort.title(forGroup: key),
-                                    color: resort.piste(forGroup: key)?.difficulty.mapColor ?? .gray, count: count)
-                }
-            }
-            .accessibilityIdentifier("detail.pistes")
-        }
-        if let resort, !summary.liftCounts.isEmpty {
-            Section("Lifte") {
-                ForEach(summary.liftCounts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }, id: \.key) { key, count in
-                    ElementCountRow(title: resort.title(forGroup: key), color: Theme.lift, count: count, icon: "cablecar")
-                }
-            }
-        }
-        if !summary.runs.isEmpty {
-            Section("Abfahrten") {
-                ForEach(Array(summary.runs.enumerated()), id: \.element.id) { i, run in
-                    NavigationLink {
-                        SegmentDetailView(title: "Abfahrt \(i + 1)", day: day, segment: run, wait: nil)
-                    } label: {
-                        SegmentRow(number: i + 1, segment: run, resort: resort)
-                    }
-                    .accessibilityIdentifier("detail.run.\(i + 1)")
-                }
-            }
-        }
-        if !summary.lifts.isEmpty {
-            Section("Liftfahrten") {
-                ForEach(Array(summary.lifts.enumerated()), id: \.element.id) { i, lift in
-                    let wait = DaySummary.waitBefore(lift, in: segments)
-                    NavigationLink {
-                        SegmentDetailView(title: "Liftfahrt \(i + 1)", day: day, segment: lift, wait: wait)
-                    } label: {
-                        SegmentRow(number: i + 1, segment: lift, wait: wait, resort: resort)
-                    }
-                }
-            }
-        }
         Section {
-            LabeledContent("GPS-Punkte", value: "\(day.pointCount)")
+            StatGroup(title: "Strecke & Tempo", systemImage: "speedometer") {
+                StatCell(title: "Strecke", value: Format.distance(day.distance))
+                StatCell(title: "Auf der Piste", value: Format.distance(summary.runDistance))
+                StatCell(title: "Höchsttempo", value: Format.speed(day.maxSpeed), highlight: Theme.record)
+                StatCell(title: "Ø in Bewegung",
+                         value: Format.speed(day.movingTime > 0 ? day.distance / day.movingTime : nil))
+                if let longest = summary.longestRun {
+                    StatCell(title: "Längste Abfahrt", value: Format.distance(longest.distance))
+                }
+            }
+            StatGroup(title: "Höhe", systemImage: "mountain.2.fill") {
+                StatCell(title: "Bergab", value: Format.altitude(day.descent), systemImage: "arrow.down.right", tint: Theme.glowPink)
+                StatCell(title: "Bergauf", value: Format.altitude(day.ascent), systemImage: "arrow.up.right", tint: Theme.lift)
+                StatCell(title: "Höchster Punkt", value: Format.altitude(day.maxAltitude))
+                StatCell(title: "Tiefster Punkt", value: Format.altitude(day.minAltitude))
+            }
+        } header: {
+            Text("Kennzahlen")
+        } footer: {
+            Text("\(day.pointCount) GPS-Punkte")
         }
+        lists(segments, summary, resort)
+    }
+
+    /// Abfahrten, Liftfahrten, Pisten und Lifte in einer Section, umschaltbar statt untereinander.
+    @ViewBuilder
+    private func lists(_ segments: [Segment], _ summary: DaySummary, _ resort: Resort?) -> some View {
+        let groups = listGroups(summary, resort)
+        if !groups.isEmpty {
+            let current = groups.contains { $0.value == listGroup } ? listGroup : groups[0].value
+            Section {
+                GroupPicker(selection: $listGroup, options: groups)
+                    .accessibilityIdentifier("detail.listGroup")
+                switch current {
+                case .runs:
+                    ForEach(Array(summary.runs.enumerated()), id: \.element.id) { i, run in
+                        NavigationLink {
+                            SegmentDetailView(title: "Abfahrt \(i + 1)", day: day, segment: run, wait: nil)
+                        } label: {
+                            SegmentRow(number: i + 1, segment: run, resort: resort)
+                        }
+                        .accessibilityIdentifier("detail.run.\(i + 1)")
+                    }
+                case .lifts:
+                    ForEach(Array(summary.lifts.enumerated()), id: \.element.id) { i, lift in
+                        let wait = DaySummary.waitBefore(lift, in: segments)
+                        NavigationLink {
+                            SegmentDetailView(title: "Liftfahrt \(i + 1)", day: day, segment: lift, wait: wait)
+                        } label: {
+                            SegmentRow(number: i + 1, segment: lift, wait: wait, resort: resort)
+                        }
+                    }
+                case .pistes:
+                    if let resort {
+                        ForEach(summary.pisteCounts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }, id: \.key) { key, count in
+                            ElementCountRow(title: resort.title(forGroup: key),
+                                            color: resort.piste(forGroup: key)?.difficulty.mapColor ?? .gray, count: count)
+                        }
+                        .accessibilityIdentifier("detail.pistes")
+                    }
+                case .liftTypes:
+                    if let resort {
+                        ForEach(summary.liftCounts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }, id: \.key) { key, count in
+                            ElementCountRow(title: resort.title(forGroup: key), color: Theme.lift, count: count, icon: "cablecar")
+                        }
+                    }
+                }
+            } header: {
+                Text("Fahrten")
+            }
+        }
+    }
+
+    private func listGroups(_ summary: DaySummary, _ resort: Resort?) -> [(value: ListGroup, title: String)] {
+        var out: [(value: ListGroup, title: String)] = []
+        if !summary.runs.isEmpty { out.append((.runs, "Abfahrten")) }
+        if !summary.lifts.isEmpty { out.append((.lifts, "Liftfahrten")) }
+        if resort != nil, !summary.pisteCounts.isEmpty { out.append((.pistes, "Pisten")) }
+        if resort != nil, !summary.liftCounts.isEmpty { out.append((.liftTypes, "Lifte")) }
+        return out
     }
 }
 
@@ -340,31 +367,34 @@ struct SegmentDetailView: View {
                     Label("Große Karte", systemImage: "map.fill").foregroundStyle(Theme.accent)
                 }
                 .accessibilityIdentifier("segment.map")
-                Section("Zeit") {
-                    LabeledContent("Start", value: segment.start.formatted(date: .omitted, time: .standard))
-                    LabeledContent("Ende", value: segment.end.formatted(date: .omitted, time: .standard))
-                    LabeledContent("Dauer", value: Format.duration(segment.duration))
-                    if let wait { LabeledContent("Wartezeit davor", value: Format.duration(wait)) }
-                }
-                Section("Strecke & Tempo") {
-                    LabeledContent("Strecke", value: Format.distance(segment.distance))
-                    LabeledContent("Höchstgeschwindigkeit", value: Format.speed(segment.maxSpeed))
-                    LabeledContent("Durchschnitt", value: Format.speed(segment.averageSpeed))
-                }
-                Section("Höhe") {
-                    LabeledContent("Start", value: Format.altitude(segment.startAltitude))
-                    LabeledContent("Ziel", value: Format.altitude(segment.endAltitude))
-                    if segment.kind == .lift {
-                        LabeledContent("Höhenmeter bergauf", value: Format.altitude(segment.ascent))
-                    } else {
-                        LabeledContent("Höhenmeter bergab", value: Format.altitude(segment.descent))
-                        if segment.ascent > 0 {
-                            LabeledContent("Gegenanstiege", value: Format.altitude(segment.ascent))
+                Section {
+                    StatGroup(title: "Zeit", systemImage: "clock.fill") {
+                        StatCell(title: "Start", value: segment.start.formatted(date: .omitted, time: .standard))
+                        StatCell(title: "Ende", value: segment.end.formatted(date: .omitted, time: .standard))
+                        StatCell(title: "Dauer", value: Format.duration(segment.duration))
+                        if let wait { StatCell(title: "Warten davor", value: Format.duration(wait), tint: Theme.queue) }
+                    }
+                    StatGroup(title: "Strecke & Tempo", systemImage: "speedometer") {
+                        StatCell(title: "Strecke", value: Format.distance(segment.distance))
+                        StatCell(title: "Höchsttempo", value: Format.speed(segment.maxSpeed), highlight: Theme.record)
+                        StatCell(title: "Durchschnitt", value: Format.speed(segment.averageSpeed))
+                    }
+                    StatGroup(title: "Höhe", systemImage: "mountain.2.fill") {
+                        StatCell(title: "Start", value: Format.altitude(segment.startAltitude))
+                        StatCell(title: "Ziel", value: Format.altitude(segment.endAltitude))
+                        if segment.kind == .lift {
+                            StatCell(title: "Bergauf", value: Format.altitude(segment.ascent))
+                        } else {
+                            StatCell(title: "Bergab", value: Format.altitude(segment.descent))
+                            if segment.ascent > 0 {
+                                StatCell(title: "Gegenanstiege", value: Format.altitude(segment.ascent))
+                            }
                         }
                     }
-                }
-                Section {
-                    LabeledContent("GPS-Punkte", value: "\(segment.pointCount)")
+                } header: {
+                    Text("Kennzahlen")
+                } footer: {
+                    Text("\(segment.pointCount) GPS-Punkte")
                 }
             }
             .themedRow()

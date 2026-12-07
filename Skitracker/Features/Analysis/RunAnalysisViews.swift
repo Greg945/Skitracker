@@ -218,36 +218,48 @@ struct RunAnalysisSection: View {
     }
 }
 
-/// Technik einer Abfahrt: Schwünge, Länge, Rhythmus, Stil (Schätzung aus dem GPS).
+/// Technik einer Abfahrt, gruppiert: Stil oben, darunter Schwünge und Linie (Schätzung aus dem GPS).
 struct TechniqueSection: View {
     let analysis: TurnAnalysis
 
     var body: some View {
         Section {
-            LabeledContent("Stil", value: analysis.style.title)
-                .accessibilityIdentifier("technique.style")
-            LabeledContent("Schwünge", value: "\(analysis.turns)")
-                .accessibilityIdentifier("technique.turns")
-            LabeledContent("Pro 100 m", value: analysis.turnsPer100m.formatted(.number.precision(.fractionLength(1))))
-            if let len = analysis.averageTurnLength {
-                LabeledContent("Strecke pro Schwung", value: Format.distance(len))
-            }
-            if let width = analysis.averageWidth {
-                LabeledContent("Spurbreite", value: Format.distance(2 * width))
-            }
-            if let rhythm = analysis.rhythm {
-                LabeledContent("Rhythmus") {
-                    HStack {
-                        ProgressView(value: rhythm, total: 100).frame(width: 80)
-                        Text("\(Int(rhythm)) %").monospacedDigit()
-                    }
+            LabeledContent {
+                Text(analysis.style.title).appText(.headline).foregroundStyle(Theme.textPrimary)
+            } label: {
+                Label {
+                    Text("Stil")
+                } icon: {
+                    IconBadge(systemImage: "figure.skiing.downhill", tint: Theme.glowViolet, size: 26)
                 }
             }
-            LabeledContent("Gerade gefahren", value: (analysis.straightShare).formatted(.percent.precision(.fractionLength(0))))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("technique.style")
+
+            StatGroup(title: "Schwünge", systemImage: "arrow.triangle.swap") {
+                StatCell(title: "Anzahl", value: "\(analysis.turns)")
+                    .accessibilityIdentifier("technique.turns")
+                StatCell(title: "Pro 100 m",
+                         value: analysis.turnsPer100m.formatted(.number.precision(.fractionLength(1))))
+                if let len = analysis.averageTurnLength {
+                    StatCell(title: "Pro Schwung", value: Format.distance(len), detail: "Strecke")
+                }
+                if let rhythm = analysis.rhythm {
+                    StatCell(title: "Rhythmus", value: "\(Int(rhythm)) %", detail: "100 % = gleichmäßig")
+                }
+            }
+
+            StatGroup(title: "Linie", systemImage: "point.topleft.down.to.point.bottomright.curvepath") {
+                if let width = analysis.averageWidth {
+                    StatCell(title: "Spurbreite", value: Format.distance(2 * width))
+                }
+                StatCell(title: "Gerade gefahren",
+                         value: analysis.straightShare.formatted(.percent.precision(.fractionLength(0))))
+            }
         } header: {
             Text("Technik")
         } footer: {
-            Text("Geschätzt aus dem GPS-Track (1 Punkt pro Sekunde). Bei kurzen, schnellen Schwüngen zählt die App eher zu wenig. Rhythmus 100 % = alle Schwünge gleich lang.")
+            Text("Geschätzt aus dem GPS-Track (1 Punkt pro Sekunde). Bei kurzen, schnellen Schwüngen zählt die App eher zu wenig.")
         }
     }
 }

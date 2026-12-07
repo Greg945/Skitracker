@@ -23,7 +23,6 @@ struct SensorDebugView: View {
                 sourceSection
                 if let replay = model.replay { replaySection(replay) }
                 valuesSection
-                countsSection
                 if case .live = selection { permissionsSection }
             }
             .themedRow()
@@ -81,27 +80,30 @@ struct SensorDebugView: View {
     }
 
     private var valuesSection: some View {
-        Section("Werte (ungefiltert)") {
-            LabeledContent("Geschwindigkeit", value: Format.speed(model.stats.lastLocation?.speed))
-            LabeledContent("Höchstgeschwindigkeit", value: Format.speed(model.stats.maxSpeed))
-            LabeledContent("Strecke", value: Format.distance(model.stats.distance))
-                .accessibilityIdentifier("debug.distance")
-            LabeledContent("GPS-Höhe", value: Format.altitude(model.stats.lastLocation?.altitude))
-            LabeledContent("Barometer relativ", value: Format.altitude(model.stats.lastAltitude?.relativeAltitude))
-            LabeledContent("Höhenmeter bergab", value: Format.altitude(model.stats.descent))
-            LabeledContent("Höhenmeter bergauf", value: Format.altitude(model.stats.ascent))
-            LabeledContent("GPS-Genauigkeit", value: model.stats.lastLocation.map { Format.distance($0.horizontalAccuracy) } ?? "–")
-            LabeledContent("Bewegung", value: model.stats.lastActivity.map { "\($0.kind.rawValue) (\($0.confidence.rawValue))" } ?? "–")
-            LabeledContent("Zeit", value: Format.duration(model.stats.elapsed))
-        }
-    }
-
-    private var countsSection: some View {
-        Section("Ereignisse") {
-            LabeledContent("GPS-Punkte", value: "\(model.stats.locationCount)")
-                .accessibilityIdentifier("debug.locationCount")
-            LabeledContent("Barometer", value: "\(model.stats.altitudeCount)")
-            LabeledContent("Bewegung", value: "\(model.stats.activityCount)")
+        Section {
+            StatGroup(title: "Tempo & Strecke", systemImage: "speedometer") {
+                StatCell(title: "Tempo", value: Format.speed(model.stats.lastLocation?.speed))
+                StatCell(title: "Höchsttempo", value: Format.speed(model.stats.maxSpeed), highlight: Theme.record)
+                StatCell(title: "Strecke", value: Format.distance(model.stats.distance))
+                    .accessibilityIdentifier("debug.distance")
+                StatCell(title: "Zeit", value: Format.duration(model.stats.elapsed))
+            }
+            StatGroup(title: "Höhe", systemImage: "mountain.2.fill") {
+                StatCell(title: "GPS-Höhe", value: Format.altitude(model.stats.lastLocation?.altitude))
+                StatCell(title: "Barometer", value: Format.altitude(model.stats.lastAltitude?.relativeAltitude))
+                StatCell(title: "Bergab", value: Format.altitude(model.stats.descent))
+                StatCell(title: "Bergauf", value: Format.altitude(model.stats.ascent))
+            }
+            StatGroup(title: "Sensoren", systemImage: "antenna.radiowaves.left.and.right") {
+                StatCell(title: "GPS-Genauigkeit", value: model.stats.lastLocation.map { Format.distance($0.horizontalAccuracy) } ?? "–")
+                StatCell(title: "Bewegung", value: model.stats.lastActivity.map { "\($0.kind.rawValue) (\($0.confidence.rawValue))" } ?? "–")
+                StatCell(title: "GPS-Punkte", value: "\(model.stats.locationCount)")
+                    .accessibilityIdentifier("debug.locationCount")
+                StatCell(title: "Barometer", value: "\(model.stats.altitudeCount)")
+                StatCell(title: "Meldungen", value: "\(model.stats.activityCount)")
+            }
+        } header: {
+            Text("Werte (ungefiltert)")
         }
     }
 
