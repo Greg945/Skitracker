@@ -29,6 +29,8 @@ final class TrackingService {
     private(set) var locationConfiguration: LocationConfiguration = .balanced
     /// Warum der Tag zuletzt automatisch beendet wurde (für den Hinweis auf „Heute“).
     private(set) var autoStopReason: AutoStopRule.Reason?
+    /// Rohwerte aller Sensoren der laufenden Aufzeichnung (gedrosselt, für die Entwickler-Ansicht).
+    private(set) var sensors = SensorSnapshot()
 
     /// Wird von der App gesetzt (scenePhase). Unsichtbar = keine UI-Updates.
     var isUIVisible = true {
@@ -44,6 +46,7 @@ final class TrackingService {
     @ObservationIgnored private var lastFlush = Date.distantPast
     @ObservationIgnored private var lastPublish = Date.distantPast
     @ObservationIgnored private var latestAccuracy: Double?
+    @ObservationIgnored private var workingSensors = SensorSnapshot()
     /// Alle Punkte des laufenden Tages, für die Live-Erkennung der Abschnitte.
     @ObservationIgnored private var dayPoints: [TrackPoint] = []
     @ObservationIgnored private var lastDetection = Date.distantPast
@@ -160,6 +163,7 @@ final class TrackingService {
         powerState = policy.state
         lastMovement = nil
         leftResortAt = nil
+        workingSensors = SensorSnapshot()
         battery?.begin()
         let hub = SensorHub(sources: sources)
         self.hub = hub
@@ -192,6 +196,7 @@ final class TrackingService {
     }
 
     private func handle(_ event: SensorEvent) {
+        workingSensors.record(event)
         if let c = policy.process(event) { applyConfiguration(c) }
         if powerState != policy.state { powerState = policy.state }
         if let point = engine.process(event) {
@@ -232,6 +237,7 @@ final class TrackingService {
     private func publish() {
         metrics = engine.metrics
         lastAccuracy = latestAccuracy
+        sensors = workingSensors
         lastPublish = .now
         if state == .recording, lastPublish.timeIntervalSince(lastDetection) >= Self.detectionInterval {
             segments = SegmentDetector.detect(dayPoints)

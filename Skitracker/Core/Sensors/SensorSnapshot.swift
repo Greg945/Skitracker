@@ -1,0 +1,85 @@
+import Foundation
+
+/// Letzte Rohwerte aller Sensoren mit Zählern und Raten, für die Entwickler-Ansicht.
+/// Reiner Wert-Typ: wird je Ereignis fortgeschrieben (billig) und gedrosselt veröffentlicht.
+nonisolated struct SensorSnapshot: Hashable, Sendable {
+    var location: LocationReading?
+    var altitude: AltitudeReading?
+    var activity: ActivityReading?
+
+    var locationCount = 0
+    var altitudeCount = 0
+    var activityCount = 0
+
+    /// Zeit (Sensoruhr) des ersten und letzten Ereignisses.
+    var firstEvent: Date?
+    var lastEvent: Date?
+
+    /// Gleitender Abstand zwischen zwei Messungen derselben Art, s.
+    var locationInterval: TimeInterval?
+    var altitudeInterval: TimeInterval?
+
+    /// Steigrate laut Barometer, m/s (positiv = bergauf), gleitend geglättet.
+    var verticalSpeed: Double?
+
+    /// Seit wann die aktuelle Bewegungsart gilt.
+    var activitySince: Date?
+
+    /// Gewicht des neuesten Werts in den gleitenden Mitteln.
+    static let smoothing = 0.25
+
+    var eventCount: Int { locationCount + altitudeCount + activityCount }
+
+    /// Alter des letzten GPS-Punkts relativ zum neuesten Ereignis (Sensoruhr, passt auch zu Replays).
+    var locationAge: TimeInterval? {
+        guard let t = location?.timestamp, let last = lastEvent else { return nil }
+        return max(0, last.timeIntervalSince(t))
+    }
+
+    var altitudeAge: TimeInterval? {
+        guard let t = altitude?.timestamp, let last = lastEvent else { return nil }
+        return max(0, last.timeIntervalSince(t))
+    }
+
+    /// Messungen pro Sekunde aus dem gleitenden Abstand.
+    static func rate(_ interval: TimeInterval?) -> Double? {
+        guard let interval, interval > 0 else { return nil }
+        return 1 / interval
+    }
+
+    mutating func record(_ event: SensorEvent) {
+        let time = event.timestamp
+        if firstEvent == nil { firstEvent = time }
+        if lastEvent.map({ time > $0 }) ?? true { lastEvent = time }
+
+        switch event {
+        case .location(let r):
+            locationCount += 1
+            if let prev = location {
+                let dt = r.timestamp.timeIntervalSince(prev.timestamp)
+                if dt > 0 { locationInterval = Self.blend(locationInterval, dt) }
+            }
+            location = r
+        case .altitude(let r):
+            altitudeCount += 1
+            if let prev = altitude {
+                let dt = r.timestamp.timeIntervalSince(prev.timestamp)
+                if dt > 0 {
+                    altitudeInterval = Self.blend(altitudeInterval, dt)
+                    verticalSpeed = Self.blend(verticalSpeed, (r.relativeAltitude - prev.relativeAltitude) / dt)
+                }
+            }
+            altitude = r
+        case .activity(let r):
+            activityCount += 1
+            if activity?.kind != r.kind { activitySince = r.timestamp }
+            activity = r
+        }
+    }
+
+    private static func blend(_ old: Double?, _ new: Double) -> Double? {
+        guard new.isFinite else { return old }
+        guard let old else { return new }
+        return old + smoothing * (new - old)
+    }
+}

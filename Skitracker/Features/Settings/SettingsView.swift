@@ -16,27 +16,21 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Group {
-                    PowerSettingsSection()
-                    AutomationSettingsSection()
-
-                    Section {
-                        Picker("Datenquelle", selection: $settings.replayFileName) {
-                            Text("Echte Sensoren").tag(String?.none)
-                            ForEach(replays) { item in
-                                Text("Replay: \(item.displayName)").tag(Optional(item.url.lastPathComponent))
-                            }
+                    Section("Aufzeichnung") {
+                        NavigationLink {
+                            SettingsPage(title: "Akku & GPS") { PowerSettingsSection() }
+                        } label: {
+                            SettingsRow(title: "Akku & GPS", systemImage: "battery.75percent", tint: Theme.success,
+                                        value: environment.power.power.profile.title)
                         }
-                        .disabled(environment.tracking.state != .idle)
-                        if settings.replayFileName != nil {
-                            Picker("Tempo", selection: $settings.replaySpeed) {
-                                ForEach(Self.speeds, id: \.1) { Text($0.0).tag($0.1) }
-                            }
-                            .pickerStyle(.segmented)
+                        .accessibilityIdentifier("settings.power")
+                        NavigationLink {
+                            SettingsPage(title: "Automatik") { AutomationSettingsSection() }
+                        } label: {
+                            SettingsRow(title: "Automatik", systemImage: "wand.and.stars", tint: Theme.glowViolet,
+                                        value: automationSummary)
                         }
-                    } header: {
-                        Text("Testmodus")
-                    } footer: {
-                        Text("Mit einem Replay zeichnet „Heute“ einen gespeicherten Skitag auf statt der echten Sensoren. Praktisch zum Ausprobieren ohne Piste.")
+                        .accessibilityIdentifier("settings.automation")
                     }
 
                     Section {
@@ -51,14 +45,28 @@ struct SettingsView: View {
                         Text("Sichere deine Skitage vor dem Neu-Signieren der App. Die Datei landet z. B. in der Dateien-App.")
                     }
 
-                    Section("Berechtigungen") {
-                        LabeledContent("Standort", value: environment.permissions.location.title)
-                        LabeledContent("Bewegung & Fitness", value: environment.permissions.motionTitle)
+                    Section {
+                        NavigationLink { SensorInspectorView() } label: {
+                            SettingsRow(title: "Sensoren live", systemImage: "waveform.path.ecg", tint: Theme.accent)
+                        }
+                        .accessibilityIdentifier("settings.sensors")
+                        NavigationLink { SensorDebugView() } label: {
+                            SettingsRow(title: "Replay-Diagnose", systemImage: "play.rectangle", tint: Theme.lift)
+                        }
+                        .accessibilityIdentifier("settings.diagnostics")
+                        NavigationLink {
+                            SettingsPage(title: "Testmodus") { testModeSection }
+                        } label: {
+                            SettingsRow(title: "Testmodus", systemImage: "testtube.2", tint: Theme.warning,
+                                        value: settings.replayFileName == nil ? "Aus" : "Replay")
+                        }
+                        .accessibilityIdentifier("settings.testMode")
+                    } header: {
+                        Text("Entwickler")
+                    } footer: {
+                        Text("Rohdaten aller Sensoren, Replays und Testdaten. Praktisch am iPhone, wo es keinen Debugger gibt.")
                     }
-                    Section("Diagnose") {
-                        NavigationLink("Sensoren & Replay") { SensorDebugView() }
-                            .accessibilityIdentifier("settings.diagnostics")
-                    }
+
                     Section("Info") {
                         LabeledContent("Version", value: Bundle.main.versionString)
                         LabeledContent("Signatur gültig bis",
@@ -85,6 +93,35 @@ struct SettingsView: View {
         }
     }
 
+    /// Replay statt echter Sensoren für „Heute“.
+    private var testModeSection: some View {
+        @Bindable var settings = environment.settings
+        return Section {
+            Picker("Datenquelle", selection: $settings.replayFileName) {
+                Text("Echte Sensoren").tag(String?.none)
+                ForEach(replays) { item in
+                    Text("Replay: \(item.displayName)").tag(Optional(item.url.lastPathComponent))
+                }
+            }
+            .disabled(environment.tracking.state != .idle)
+            if settings.replayFileName != nil {
+                Picker("Tempo", selection: $settings.replaySpeed) {
+                    ForEach(Self.speeds, id: \.1) { Text($0.0).tag($0.1) }
+                }
+                .pickerStyle(.segmented)
+            }
+        } footer: {
+            Text("Mit einem Replay zeichnet „Heute“ einen gespeicherten Skitag auf statt der echten Sensoren. Praktisch zum Ausprobieren ohne Piste.")
+        }
+    }
+
+    private var automationSummary: String {
+        let a = environment.power.automation
+        let on = [a.autoStart ? "Auto-Start" : nil, a.autoStop ? "Auto-Stopp" : nil, a.fallHint ? "Sturz-Hinweis" : nil]
+            .compactMap { $0 }
+        return on.isEmpty ? "Aus" : on.count == 1 ? on[0] : "\(on.count) an"
+    }
+
     private func exportBackup() {
         do {
             exportDocument = BackupDocument(data: try environment.backup.exportData())
@@ -104,6 +141,41 @@ struct SettingsView: View {
         } catch {
             backupMessage = "Import fehlgeschlagen: \(error.localizedDescription)"
         }
+    }
+}
+
+/// Zeile der Einstellungen: Symbol, Titel und aktueller Wert rechts.
+struct SettingsRow: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    var tint: Color = Theme.accent
+    var value: String?
+
+    var body: some View {
+        LabeledContent {
+            if let value { Text(value).foregroundStyle(Theme.textSecondary) }
+        } label: {
+            Label {
+                Text(title)
+            } icon: {
+                IconBadge(systemImage: systemImage, tint: tint, size: 28)
+            }
+        }
+    }
+}
+
+/// Unterseite der Einstellungen mit dem App-Hintergrund.
+struct SettingsPage<Content: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Form {
+            Group { content }.themedRow()
+        }
+        .appScreen()
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

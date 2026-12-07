@@ -215,17 +215,26 @@ final class SkitrackerUITests: XCTestCase {
                                "-trackingReplaySpeed", "60"]
         app.launch()
         app.tabBars.buttons["Einstellungen"].tap()
+        let powerPage = app.buttons["settings.power"]
+        XCTAssertTrue(powerPage.waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "17a-Einstellungen-Gruppen")
+        powerPage.tap()
         let profile = app.buttons["settings.profile"]
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         profile.tap()
         app.buttons["Akku-Sparer"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Akku-Sparer"].waitForExistence(timeout: 3)
                       || profile.label.contains("Akku-Sparer"))
-        let autoStop = app.switches["settings.autoStop"]
-        XCTAssertTrue(autoStop.exists)
         attachScreenshot(app, name: "17-Akku-Einstellungen")
-        app.swipeUp()
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["settings.automation"].tap()
+        let autoStop = app.switches["settings.autoStop"]
+        XCTAssertTrue(autoStop.waitForExistence(timeout: 5))
         attachScreenshot(app, name: "18-Automatik")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["settings.sensors"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sensors.events"].firstMatch.waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "18a-Sensoren-live")
 
         app.tabBars.buttons["Heute"].tap()
         app.buttons["today.start"].tap()

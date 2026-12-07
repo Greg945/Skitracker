@@ -29,6 +29,8 @@ final class SensorDebugModel {
         var ascent: Double = 0
         var descent: Double = 0
         var firstTimestamp: Date?
+        /// Alle Rohwerte mit Raten (für die Entwickler-Ansicht).
+        var sensors = SensorSnapshot()
 
         var elapsed: TimeInterval {
             guard let first = firstTimestamp, let last = lastLocation?.timestamp else { return 0 }
@@ -110,6 +112,7 @@ final class SensorDebugModel {
     }
 
     private func update(_ s: inout Stats, with event: SensorEvent) {
+        s.sensors.record(event)
         switch event {
         case .location(let r):
             s.locationCount += 1
