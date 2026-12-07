@@ -60,8 +60,9 @@ struct ResortMapView: UIViewRepresentable {
     var fitToTrack = false
     /// Markierung, z. B. die Stelle, die im Höhenprofil gewählt ist.
     var marker: GeoPoint?
-    /// false = feste Vorschau (in Listen), damit Wischen die Liste scrollt.
-    var interactive = true
+    /// Karte in einer Liste: mit zwei Fingern verschieben, zoomen und drehen, ein Finger scrollt die
+    /// Liste. Sonst (große Karte) alles mit einem Finger. Karten sind immer beweglich (7.12.2026).
+    var embedded = false
     var onSelect: (MapSelection) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -78,12 +79,18 @@ struct ResortMapView: UIViewRepresentable {
                       zoomLevel: resort.manifest.zoom, animated: false)
         context.coordinator.installTapRecognizer(on: map)
         map.accessibilityIdentifier = "map.view"
-        if !interactive {
-            map.isScrollEnabled = false
-            map.isZoomEnabled = false
-            map.isRotateEnabled = false
+        if embedded {
+            // Zwei-Finger-Ziehen würde sonst neigen statt verschieben.
             map.isPitchEnabled = false
-            map.compassView.isHidden = true
+            for case let pan as UIPanGestureRecognizer in map.gestureRecognizers ?? [] {
+                pan.minimumNumberOfTouches = 2
+            }
+            // Während die Karte bewegt wird, darf die Liste nicht mitscrollen.
+            for gesture in map.gestureRecognizers ?? []
+            where gesture is UIPanGestureRecognizer || gesture is UIPinchGestureRecognizer
+                || gesture is UIRotationGestureRecognizer {
+                gesture.addTarget(context.coordinator, action: #selector(Coordinator.embeddedMapGesture(_:)))
+            }
         }
         return map
     }
@@ -105,6 +112,22 @@ struct ResortMapView: UIViewRepresentable {
         private var didFit = false
 
         init(_ parent: ResortMapView) { self.parent = parent }
+
+        /// Liste (umgebende Scroll-Ansicht) sperren, solange eine Kartengeste läuft.
+        @objc func embeddedMapGesture(_ gesture: UIGestureRecognizer) {
+            var view = gesture.view?.superview
+            while let v = view, !(v is UIScrollView) { view = v.superview }
+            guard let scroll = view as? UIScrollView else { return }
+            switch gesture.state {
+            case .began: activeMapGestures += 1
+            case .ended, .cancelled, .failed: activeMapGestures = max(0, activeMapGestures - 1)
+            default: return
+            }
+            scroll.isScrollEnabled = activeMapGestures == 0
+        }
+
+        /// Verschieben, Zoomen und Drehen laufen oft gleichzeitig.
+        private var activeMapGestures = 0
 
         nonisolated func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             MainActor.assumeIsolated {
@@ -392,7 +415,7 @@ struct ResortMapView: UIViewRepresentable {
         }
 
         @objc func tapped(_ gesture: UITapGestureRecognizer) {
-            guard gesture.state == .ended, parent.interactive, let map = gesture.view as? MLNMapView else { return }
+            guard gesture.state == .ended, let map = gesture.view as? MLNMapView else { return }
             let point = gesture.location(in: map)
             let coordinate = map.convert(point, toCoordinateFrom: map)
             // DEVICE-VERIFY: 22 pt Fangradius fühlt sich am iPhone gut an (Finger, dünne Linien).

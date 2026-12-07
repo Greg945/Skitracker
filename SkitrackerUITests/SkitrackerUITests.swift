@@ -71,6 +71,52 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "4-Tagesdetail")
     }
 
+    /// Während der Aufnahme die bisherigen Fahrten ansehen (wie im Verlauf), ohne zu stoppen.
+    @MainActor
+    func testLiveRunsWhileRecording() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES",
+                               "-trackingReplay", "ischgl_synthetic_day.skireplay",
+                               "-trackingReplaySpeed", "60"]
+        app.launch()
+        app.buttons["today.start"].tap()
+        XCTAssertTrue(app.buttons["today.stop"].waitForExistence(timeout: 10))
+        sleep(30)   // ~30 Minuten Skitag bei 60×: mindestens eine Abfahrt
+
+        let live = app.buttons["today.liveRuns"]
+        for _ in 0..<3 where !live.isHittable { app.swipeUp() }
+        attachScreenshot(app, name: "31-Heute-Fahrten-Karte")
+        live.tap()
+        let runCount = app.descendants(matching: .any)["live.runCount"].firstMatch
+        XCTAssertTrue(runCount.waitForExistence(timeout: 20))
+        attachScreenshot(app, name: "32-Bisherige-Fahrten")
+
+        let firstRun = app.buttons["detail.run.1"]
+        for _ in 0..<6 where !firstRun.isHittable { app.swipeUp() }
+        firstRun.tap()
+        XCTAssertTrue(app.navigationBars["Abfahrt 1"].waitForExistence(timeout: 5))
+        let heatmap = app.descendants(matching: .any)["run.heatmap"].firstMatch
+        XCTAssertTrue(heatmap.waitForExistence(timeout: 10))
+        attachScreenshot(app, name: "33-Live-Abfahrt")
+        heatmap.pinch(withScale: 2.5, velocity: 2)   // Karte in der Liste zoomen (zwei Finger)
+        sleep(1)
+        attachScreenshot(app, name: "33a-Heatmap-gezoomt")
+        let bigMap = app.buttons["Große Karte"]       // ein Finger scrollt weiter die Liste
+        for _ in 0..<6 where !bigMap.isHittable { app.swipeUp() }
+        XCTAssertTrue(bigMap.isHittable)
+
+        // Aufnahme läuft weiter
+        let stop = app.buttons["today.stop"]
+        for _ in 0..<3 where !stop.exists { app.navigationBars.buttons.firstMatch.tap(); sleep(1) }
+        XCTAssertTrue(stop.waitForExistence(timeout: 5), "Aufnahme muss weiterlaufen")
+
+        app.tabBars.buttons["Einstellungen"].tap()
+        let version = app.descendants(matching: .any)["settings.version"].firstMatch
+        for _ in 0..<6 where !version.isHittable { app.swipeUp() }
+        XCTAssertTrue(version.label.contains("1."), version.label)
+        attachScreenshot(app, name: "34-Version")
+    }
+
     /// Ganzer Replay-Tag sofort abgespielt: Abfahrten und Liftfahrten erscheinen im Tagesdetail.
     func testFullDayShowsRunsAndLifts() throws {
         let app = XCUIApplication()

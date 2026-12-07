@@ -124,17 +124,18 @@ struct ResortMap: View {
     var track: MapTrack?
     var fitToTrack = false
     var marker: GeoPoint?
-    var interactive = true
+    /// In einer Liste: Karte mit zwei Fingern bewegen, ein Finger scrollt die Liste.
+    var embedded = false
     var onSelect: (MapSelection) -> Void = { _ in }
 
     var body: some View {
         if MetalSupport.isUsable, let style = try? MapStyle.prepare(resortID: resort.id) {
             ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, marker: marker,
-                          interactive: interactive, onSelect: onSelect)
+                          embedded: embedded, onSelect: onSelect)
                 .ignoresSafeArea(edges: .bottom)
         } else {
             SchematicMapView(resort: resort, track: track, fitToTrack: fitToTrack, marker: marker,
-                             interactive: interactive, onSelect: onSelect)
+                             embedded: embedded, onSelect: onSelect)
         }
     }
 }
@@ -158,12 +159,14 @@ struct DayMapView: View {
     @Environment(AppEnvironment.self) private var environment
     let day: SkiDayRecord
     var highlight: Segment?
+    /// Punkte und Abschnitte direkt (laufende Aufnahme); sonst aus dem Speicher.
+    var data: TrackData?
     @State private var track: MapTrack?
     @State private var selection: MapSelection?
 
     var body: some View {
         Group {
-            if let resort = environment.resort(id: day.resortID) ?? environment.defaultResort {
+            if let resort = environment.resort(id: data?.resortID ?? day.resortID) ?? environment.defaultResort {
                 ZStack(alignment: .bottom) {
                     if let track {
                         ResortMap(resort: resort, track: track, fitToTrack: true) { selection = $0 }
@@ -182,12 +185,13 @@ struct DayMapView: View {
         .navigationTitle(highlight == nil ? "Karte" : "Abfahrt auf der Karte")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            let points = environment.repository.points(of: day)
-            track = MapTrack(points: points, segments: environment.repository.segments(of: day), revision: points.count,
+            let points = data?.points ?? environment.repository.points(of: day)
+            let segments = data?.segments ?? environment.repository.segments(of: day)
+            track = MapTrack(points: points, segments: segments, revision: points.count,
                              highlight: highlight.map { $0.startIndex...$0.endIndex }, heatmap: highlight?.kind == .run)
         }
         .sheet(item: $selection) { item in
-            if let resort = environment.resort(id: day.resortID) ?? environment.defaultResort {
+            if let resort = environment.resort(id: data?.resortID ?? day.resortID) ?? environment.defaultResort {
                 ElementDetailSheet(resort: resort, selection: item).presentationDetents([.medium, .large])
             }
         }

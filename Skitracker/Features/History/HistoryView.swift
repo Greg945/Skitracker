@@ -101,10 +101,6 @@ struct DayDetailView: View {
     @State private var segments: [Segment]?
     @State private var points: [TrackPoint] = []
     @State private var sharing = false
-    @State private var listGroup: ListGroup = .runs
-
-    /// Welche Liste unten gezeigt wird.
-    enum ListGroup: Hashable { case runs, lifts, pistes, liftTypes }
 
     var body: some View {
         List {
@@ -210,6 +206,24 @@ struct DayDetailView: View {
         } footer: {
             Text("\(day.pointCount) GPS-Punkte")
         }
+        DayRunsSection(day: day, segments: segments, summary: summary, resort: resort)
+    }
+}
+
+/// Abfahrten, Liftfahrten, Pisten und Lifte eines Tages in einer Section, umschaltbar statt untereinander.
+/// Wird im Verlauf und während der Aufnahme genutzt.
+struct DayRunsSection: View {
+    let day: SkiDayRecord
+    let segments: [Segment]
+    let summary: DaySummary
+    let resort: Resort?
+    /// Live-Daten der laufenden Aufnahme; nil = gespeicherter Tag.
+    var data: TrackData?
+    @State private var listGroup: ListGroup = .runs
+
+    enum ListGroup: Hashable { case runs, lifts, pistes, liftTypes }
+
+    var body: some View {
         lists(segments, summary, resort)
     }
 
@@ -226,7 +240,7 @@ struct DayDetailView: View {
                 case .runs:
                     ForEach(Array(summary.runs.enumerated()), id: \.element.id) { i, run in
                         NavigationLink {
-                            SegmentDetailView(title: "Abfahrt \(i + 1)", day: day, segment: run, wait: nil)
+                            SegmentDetailView(title: "Abfahrt \(i + 1)", day: day, segment: run, wait: nil, data: data)
                         } label: {
                             SegmentRow(number: i + 1, segment: run, resort: resort)
                         }
@@ -236,7 +250,7 @@ struct DayDetailView: View {
                     ForEach(Array(summary.lifts.enumerated()), id: \.element.id) { i, lift in
                         let wait = DaySummary.waitBefore(lift, in: segments)
                         NavigationLink {
-                            SegmentDetailView(title: "Liftfahrt \(i + 1)", day: day, segment: lift, wait: wait)
+                            SegmentDetailView(title: "Liftfahrt \(i + 1)", day: day, segment: lift, wait: wait, data: data)
                         } label: {
                             SegmentRow(number: i + 1, segment: lift, wait: wait, resort: resort)
                         }
@@ -334,9 +348,11 @@ struct SegmentDetailView: View {
     let day: SkiDayRecord
     let segment: Segment
     let wait: TimeInterval?
+    /// Punkte und Abschnitte direkt (laufende Aufnahme); sonst aus dem Speicher.
+    var data: TrackData?
 
     var body: some View {
-        let resort = environment.resort(id: day.resortID)
+        let resort = environment.resort(id: data?.resortID ?? day.resortID) ?? (data != nil ? environment.defaultResort : nil)
         List {
             Group {
                 if let resort, let matches = segment.matches, !matches.isEmpty {
@@ -360,9 +376,9 @@ struct SegmentDetailView: View {
                     }
                     .accessibilityIdentifier("segment.elements")
                 }
-                RunAnalysisSection(day: day, segment: segment)
+                RunAnalysisSection(day: day, segment: segment, data: data)
                 NavigationLink {
-                    DayMapView(day: day, highlight: segment)
+                    DayMapView(day: day, highlight: segment, data: data)
                 } label: {
                     Label("Große Karte", systemImage: "map.fill").foregroundStyle(Theme.accent)
                 }

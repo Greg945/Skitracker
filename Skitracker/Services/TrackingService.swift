@@ -82,6 +82,20 @@ final class TrackingService {
 
     var isRecording: Bool { state == .recording }
 
+    /// Der Tag, der gerade aufgezeichnet wird.
+    var activeDay: SkiDayRecord? { state == .recording ? day : nil }
+
+    /// Wertet alle bisherigen Punkte der laufenden Aufnahme komplett aus (Erkennung und Zuordnung
+    /// zu Pisten und Liften), abseits des Main Actors. Nur auf Abruf aus der Oberfläche, nie im
+    /// Hintergrund: Die Aufnahme läuft dabei unverändert weiter, gespeichert wird nichts.
+    func analyzeLiveDay() async -> TrackData? {
+        guard state == .recording, dayPoints.count >= 2 else { return nil }
+        let points = dayPoints
+        let analyzer = repository.analyzer
+        let result = await Task.detached(priority: .userInitiated) { analyzer.analyze(points) }.value
+        return TrackData(points: points, segments: result.segments, resortID: result.resortID)
+    }
+
     // MARK: Steuerung
 
     func start() async {

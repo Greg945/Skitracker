@@ -164,6 +164,8 @@ struct RunAnalysisSection: View {
     @Environment(AppEnvironment.self) private var environment
     let day: SkiDayRecord
     let segment: Segment
+    /// Punkte und Abschnitte direkt (laufende Aufnahme); sonst aus dem Speicher.
+    var data: TrackData?
     @State private var points: [TrackPoint] = []
     @State private var daySegments: [Segment] = []
     @State private var samples: [ElevationProfile.Sample] = []
@@ -173,14 +175,15 @@ struct RunAnalysisSection: View {
 
     var body: some View {
         Section {
-            if let resort = environment.resort(id: day.resortID) ?? environment.defaultResort, !points.isEmpty {
+            if let resort = environment.resort(id: data?.resortID ?? day.resortID) ?? environment.defaultResort,
+               points.indices.contains(segment.endIndex) {
                 ResortMap(resort: resort,
                           track: MapTrack(points: points, segments: daySegments,
                                           revision: points.count, highlight: segment.startIndex...segment.endIndex,
                                           heatmap: segment.kind == .run),
                           fitToTrack: true,
                           marker: selection.map { points[$0.index].coordinate },
-                          interactive: false)
+                          embedded: true)
                     .frame(height: 300)
                     .listRowInsets(EdgeInsets())
                     .accessibilityIdentifier("run.heatmap")
@@ -203,16 +206,20 @@ struct RunAnalysisSection: View {
         } header: {
             Text(segment.kind == .run ? "Heatmap & Höhenprofil" : "Höhenprofil")
         } footer: {
-            if samples.count > 2 { Text("Im Profil tippen oder ziehen, um die Stelle auf der Karte zu sehen.") }
+            Text("Karte mit zwei Fingern verschieben, zoomen und drehen, doppelt tippen zum Hineinzoomen. Im Profil tippen oder ziehen, um die Stelle auf der Karte zu sehen.")
         }
         .task(id: segment.id) {
-            points = environment.repository.points(of: day)
-            daySegments = environment.repository.segments(of: day)
+            points = data?.points ?? environment.repository.points(of: day)
+            daySegments = data?.segments ?? environment.repository.segments(of: day)
+            // Abschnitt passt nicht (mehr) zu den Punkten: nichts zeigen statt abstürzen.
+            guard points.indices.contains(segment.endIndex), segment.startIndex <= segment.endIndex else {
+                samples = []; fastest = nil; technique = nil
+                return
+            }
             let range = segment.startIndex...segment.endIndex
             samples = ElevationProfile.samples(points, range: range)
             fastest = segment.kind == .run ? SpeedHeatmap.fastestIndex(points, range: range) : nil
-            technique = segment.kind == .run && points.indices.contains(segment.endIndex)
-                ? TurnAnalysis.analyze(points[range]) : nil
+            technique = segment.kind == .run ? TurnAnalysis.analyze(points[range]) : nil
         }
         if let t = technique { TechniqueSection(analysis: t) }
     }

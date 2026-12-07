@@ -9,8 +9,9 @@ struct SchematicMapView: View {
     var track: MapTrack?
     var fitToTrack = false
     var marker: GeoPoint?
-    /// false = feste Vorschau (in Listen), damit Wischen die Liste scrollt.
-    var interactive = true
+    /// In einer Liste: nur Zoomen mit zwei Fingern (SwiftUI kennt kein Zwei-Finger-Ziehen),
+    /// ein Finger scrollt die Liste. Sonst verschieben und zoomen.
+    var embedded = false
     var onSelect: (MapSelection) -> Void = { _ in }
 
     @State private var scale: Double = 1
@@ -84,11 +85,11 @@ struct SchematicMapView: View {
             .gesture(MagnifyGesture().updating($pinch) { v, st, _ in st = v.magnification }
                 .onEnded { scale = min(max(scale * $0.magnification, 0.5), 40) })
             .simultaneousGesture(DragGesture().updating($drag) { v, st, _ in st = v.translation }
-                .onEnded { offset.width += $0.translation.width; offset.height += $0.translation.height })
+                .onEnded { offset.width += $0.translation.width; offset.height += $0.translation.height },
+                                 isEnabled: !embedded)
             .onTapGesture(count: 1, coordinateSpace: .local) { point in
                 select(at: point, size: geo.size, scale: s, offset: o)
             }
-            .allowsHitTesting(interactive)
             // In Listen ist die Größe beim ersten Erscheinen oft noch 0, daher erst bei echter Größe einpassen.
             .task(id: geo.size) {
                 guard fitToTrack, !didFit, geo.size.width > 10, geo.size.height > 10, track != nil else { return }

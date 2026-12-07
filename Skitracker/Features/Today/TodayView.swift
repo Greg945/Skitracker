@@ -21,6 +21,7 @@ struct TodayView: View {
                     } else {
                         liveMetrics
                     }
+                    if tracking.state == .recording { LiveRunsCard() }
                     controls
                     if environment.weather.isAvailable { WeatherCard() }
                     footer
