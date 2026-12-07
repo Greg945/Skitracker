@@ -278,7 +278,7 @@ Harte Regeln:
   UI-Test-Argument `-mapSelect <groupKey>` öffnet das Blatt direkt (Simulator kann MapLibre nicht
   antippen). 88 Unit-Tests + 10 UI-Tests.
 - 7.12.2026: **Fix: Antippen auf der echten Karte ging am iPhone nicht.** Der eigene Tipp-Erkenner
-  wurde vom eingebauten Einfach-Tipp von `MLNMapView` blockiert. Jetzt: Erkenner mit Delegate
+  wurde vermutlich vom eingebauten Einfach-Tipp von `MLNMapView` blockiert (am Gerät prüfen). Jetzt: Erkenner mit Delegate
   (`shouldRecognizeSimultaneouslyWith` = true), wartet nur auf Doppeltipp und Tippen-und-Ziehen.
   Treffer kommt nicht mehr aus `visibleFeatures`, sondern aus `Core/Matching/ElementPicker`
   (Abstand zu Pisten-/Liftlinien, Radius 22 pt in Metern, Lift gewinnt bei ähnlichem Abstand);
