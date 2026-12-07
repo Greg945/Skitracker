@@ -137,7 +137,17 @@ Harte Regeln:
   ```
   `-parallel-testing-enabled NO` ist nötig, sonst scheitern Simulator-Klone an Systemlimits.
   Tracking-Abläufe über Einstellungen → Diagnose mit einem Replay prüfen (Tempo bis 300× oder „Sofort“).
-- IPA fürs iPhone: `Tools/build_ipa.sh` → `build/Skitracker.ipa` (unsigniert).
+- IPA fürs iPhone: `Tools/build_ipa.sh` → `build/Skitracker.ipa` (unsigniert). Das Skript setzt die
+  Bundle-ID fest auf `com.greg.Skitracker` und übernimmt Version/Build aus `App/AppVersion.swift`.
+- **Versionsnummer bei jedem Commit erhöhen** (Gregs Wunsch vom 7.12.2026): `App/AppVersion.swift`
+  (`build` +1, `number` bei neuen Funktionen, `date`, kurze `changes`). Steht unten in den Einstellungen.
+- **Tests am iPhone** (seit 7.12.2026 möglich, iPhone „Raphael“ per Kabel/WLAN, Xcode mit eigener
+  kostenloser Apple-ID): Lokal in `project.pbxproj` Team `FCC3GG62ZX` und Bundle-IDs
+  `com.raphaelwinderl.Skitracker{,Tests,UITests}` – diese Änderung **nie committen**.
+  `xcodebuild test … -destination 'id=00008110-000E1C4E2663A01E' -allowProvisioningUpdates
+  -parallel-testing-enabled NO -derivedDataPath build/DDdev`. UI-Tests beenden und starten die App
+  dabei mehrfach (wirkt wie Abstürze). Absturzberichte: `xcrun devicectl device info files --device
+  <id> --domain-type systemCrashLogs`. Echte MapLibre-Karte nur so testbar.
 - Synthetische Replays: `python3 Tools/make_replay.py` (nur Standardbibliothek, Seed fest).
 - Phasenweise vorgehen (siehe `Docs/PLAN.md`, Abschnitt 7). Eine Phase ist fertig, wenn Build
   und Tests grün sind und das Ergebnis im Simulator per Replay geprüft wurde.
@@ -293,6 +303,14 @@ Harte Regeln:
   (Stil, Schwünge, Linie), Tages- und Abfahrtsdetail (Kennzahlen als Gruppen, Abfahrten/Liftfahrten/Pisten/
   Lifte per Umschalter), Pisten-/Lift-Blatt. Regel: zusammengehörige Werte als `StatGroup`, nicht als lange
   `LabeledContent`-Liste. Tests nur seriell auf einem Simulator (VM lahmt sonst).
+- 7.12.2026: **Version 1.1 (Build 2): Fahrten während der Aufnahme, bewegliche Karten.** „Heute“ zeigt
+  während der Aufnahme die Karte „Bisherige Fahrten“ → `LiveDayView`: `TrackingService.analyzeLiveDay()`
+  wertet die Punkte im Speicher auf Abruf aus (DayAnalyzer, abseits des Main Actors, speichert nichts),
+  Anzeige wie im Verlauf über `DayRunsSection` und `SegmentDetailView`/`RunAnalysisSection`/`DayMapView`
+  mit `TrackData` (Core) statt Speicher. Alle Karten sind verschieb- und zoombar, auch die Heatmap in der
+  Liste (Gregs Wunsch; Liste scrollt außerhalb der Karte). Versionsanzeige unten in den Einstellungen.
+  Absturz-Analyse am iPhone: einziger Bericht vom 6.12. 20:31 (`setLineDashPattern`, in `47a637e`
+  behoben); „Abstürze“ am 7.12. waren die UI-Tests, die die App neu starten.
 
 ## Offene Fragen
 

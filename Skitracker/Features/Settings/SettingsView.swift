@@ -68,13 +68,32 @@ struct SettingsView: View {
                     }
 
                     Section("Info") {
-                        LabeledContent("Version", value: Bundle.main.versionString)
                         LabeledContent("Signatur gültig bis",
                                        value: environment.signature.profile?.expirationDate
                                            .formatted(date: .abbreviated, time: .shortened) ?? "unbekannt")
                             .accessibilityIdentifier("settings.signature")
                         Text("Kartendaten © OpenStreetMap-Mitwirkende, aufbereitet von OpenSkiMap (ODbL).")
                             .font(.footnote).foregroundStyle(.secondary)
+                    }
+
+                    Section {
+                        VStack(alignment: .leading, spacing: Spacing.s) {
+                            HStack {
+                                Text("Version \(AppVersion.display)").appText(.headline).foregroundStyle(Theme.textPrimary)
+                                Spacer()
+                                Text(AppVersion.date).font(.footnote).foregroundStyle(Theme.textSecondary)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("settings.version")
+                            ForEach(AppVersion.changes, id: \.self) { change in
+                                Label(change, systemImage: "sparkle")
+                                    .font(.footnote)
+                                    .foregroundStyle(Theme.textSecondary)
+                            }
+                        }
+                        .padding(.vertical, Spacing.xs)
+                    } header: {
+                        Text("Diese Version")
                     }
                 }
                 .themedRow()
