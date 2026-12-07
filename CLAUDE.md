@@ -277,6 +277,12 @@ Harte Regeln:
   „Noch nicht gefahren“, „Die Piste“/„Der Lift“, „Deine Zeiten“ und „Deine Fahrten“ (führen zum Tag).
   UI-Test-Argument `-mapSelect <groupKey>` öffnet das Blatt direkt (Simulator kann MapLibre nicht
   antippen). 88 Unit-Tests + 10 UI-Tests.
+- 7.12.2026: **Fix: Antippen auf der echten Karte ging am iPhone nicht.** Der eigene Tipp-Erkenner
+  wurde vom eingebauten Einfach-Tipp von `MLNMapView` blockiert. Jetzt: Erkenner mit Delegate
+  (`shouldRecognizeSimultaneouslyWith` = true), wartet nur auf Doppeltipp und Tippen-und-Ziehen.
+  Treffer kommt nicht mehr aus `visibleFeatures`, sondern aus `Core/Matching/ElementPicker`
+  (Abstand zu Pisten-/Liftlinien, Radius 22 pt in Metern, Lift gewinnt bei ähnlichem Abstand);
+  die vereinfachte Karte nutzt dieselbe Logik. `MapSelection` liegt jetzt in Core. 91 Unit-Tests + 10 UI-Tests.
 
 ## Offene Fragen
 

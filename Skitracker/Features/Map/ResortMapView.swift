@@ -1,19 +1,6 @@
 import MapLibre
 import SwiftUI
 
-/// Was auf der Karte angetippt wurde.
-enum MapSelection: Identifiable, Hashable {
-    case piste(Piste)
-    case lift(Lift)
-
-    var id: String {
-        switch self {
-        case .piste(let p): "p" + p.id
-        case .lift(let l): "l" + l.id
-        }
-    }
-}
-
 /// Ein Track für die Karte: Punkte plus Abschnitte (für die Färbung Abfahrt/Lift).
 struct MapTrack: Equatable {
     var points: [TrackPoint]
@@ -89,11 +76,7 @@ struct ResortMapView: UIViewRepresentable {
         map.maximumZoomLevel = 17.5
         map.setCenter(CLLocationCoordinate2D(latitude: resort.manifest.center[1], longitude: resort.manifest.center[0]),
                       zoomLevel: resort.manifest.zoom, animated: false)
-        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
-        for recognizer in map.gestureRecognizers ?? [] {
-            if let t = recognizer as? UITapGestureRecognizer, t.numberOfTapsRequired == 2 { tap.require(toFail: t) }
-        }
-        map.addGestureRecognizer(tap)
+        context.coordinator.installTapRecognizer(on: map)
         map.accessibilityIdentifier = "map.view"
         if !interactive {
             map.isScrollEnabled = false
@@ -112,7 +95,7 @@ struct ResortMapView: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, MLNMapViewDelegate {
+    final class Coordinator: NSObject, MLNMapViewDelegate, UIGestureRecognizerDelegate {
         var parent: ResortMapView
         private var trackSource: MLNShapeSource?
         private var pointSource: MLNShapeSource?
@@ -133,9 +116,6 @@ struct ResortMapView: UIViewRepresentable {
         }
 
         // MARK: Pisten und Lifte
-
-        /// Ebenen, auf denen ein Antippen Pisten findet (wird beim Laden gefüllt).
-        private var pisteLayerIDs: [String] = []
 
         private static func pisteColor(_ d: PisteDifficulty) -> UIColor {
             switch d {
@@ -204,7 +184,6 @@ struct ResortMapView: UIViewRepresentable {
             var areaLayers: [MLNStyleLayer] = []
             var lineLayers: [MLNStyleLayer] = []
             var labelLayers: [MLNStyleLayer] = []
-            pisteLayerIDs = []
             for key in order {
                 guard let bucket = buckets[key] else { continue }
                 let colorValue = NSExpression(forConstantValue: bucket.color)
@@ -215,7 +194,6 @@ struct ResortMapView: UIViewRepresentable {
                     areas.fillColor = colorValue
                     areas.fillOpacity = NSExpression(forConstantValue: 0.12)
                     areaLayers.append(areas)
-                    pisteLayerIDs.append(areas.identifier)
                 }
                 guard !bucket.lines.isEmpty else { continue }
                 let source = MLNShapeSource(identifier: "runs-\(key)", shapes: bucket.lines)
@@ -232,7 +210,6 @@ struct ResortMapView: UIViewRepresentable {
                 }
                 lines.lineJoin = NSExpression(forConstantValue: "round")
                 lineLayers.append(lines)
-                pisteLayerIDs.append(lines.identifier)
 
                 let labels = MLNSymbolStyleLayer(identifier: "runs-label-\(key)", source: source)
                 labels.minimumZoomLevel = 12.5
@@ -391,19 +368,37 @@ struct ResortMapView: UIViewRepresentable {
 
         // MARK: Antippen
 
-        @objc func tapped(_ gesture: UITapGestureRecognizer) {
-            guard let map = gesture.view as? MLNMapView else { return }
-            let p = gesture.location(in: map)
-            let rect = CGRect(x: p.x - 18, y: p.y - 18, width: 36, height: 36)
-            let features = map.visibleFeatures(in: rect, styleLayerIdentifiers: Set(["lifts-line"] + pisteLayerIDs))
-            let resort = parent.resort
-            if let id = features.lazy.compactMap({ $0.attribute(forKey: "kind") != nil ? $0.attribute(forKey: "id") as? String : nil }).first,
-               let lift = resort.lift(id: id) {
-                parent.onSelect(.lift(lift))
-            } else if let id = features.lazy.compactMap({ $0.attribute(forKey: "id") as? String }).first,
-                      let piste = resort.piste(id: id) {
-                parent.onSelect(.piste(piste))
+        private lazy var picker = ElementPicker(resort: parent.resort)
+
+        /// Eigener Tipp-Erkenner. Er läuft gleichzeitig mit den eingebauten Gesten von MLNMapView
+        /// (deren Einfach-Tipp würde ihn sonst blockieren), wartet aber, bis Doppeltipp und
+        /// Tippen-und-Ziehen (Zoom) sicher nicht kommen.
+        func installTapRecognizer(on map: MLNMapView) {
+            let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+            tap.delegate = self
+            for recognizer in map.gestureRecognizers ?? [] {
+                if let t = recognizer as? UITapGestureRecognizer, t.numberOfTapsRequired >= 2 {
+                    tap.require(toFail: t)
+                } else if let l = recognizer as? UILongPressGestureRecognizer, l.numberOfTapsRequired >= 1 {
+                    tap.require(toFail: l)
+                }
             }
+            map.addGestureRecognizer(tap)
+        }
+
+        nonisolated func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            true
+        }
+
+        @objc func tapped(_ gesture: UITapGestureRecognizer) {
+            guard gesture.state == .ended, parent.interactive, let map = gesture.view as? MLNMapView else { return }
+            let point = gesture.location(in: map)
+            let coordinate = map.convert(point, toCoordinateFrom: map)
+            // DEVICE-VERIFY: 22 pt Fangradius fühlt sich am iPhone gut an (Finger, dünne Linien).
+            let radius = 22 * map.metersPerPoint(atLatitude: coordinate.latitude)
+            let geo = GeoPoint(latitude: coordinate.latitude, longitude: coordinate.longitude)
+            if let selection = picker.pick(at: geo, radius: radius) { parent.onSelect(selection) }
         }
     }
 }

@@ -156,15 +156,8 @@ struct SchematicMapView: View {
         let east = (Double(point.x) - size.width / 2 - o.width) / s
         let north = -(Double(point.y) - size.height / 2 - o.height) / s
         let geo = projection.unproject(east: east, north: north)
-        let radius = 25 / s   // 25 pt
-        let liftIndex = SpatialIndex(lines: resort.lifts.map(\.line), cellSize: 100)
-        if let hit = liftIndex.query(geo, radius: radius).min(by: { $0.distance < $1.distance }) {
-            onSelect(.lift(resort.lifts[hit.line])); return
-        }
-        let pistes = resort.pistes.filter { !$0.isArea }
-        let pisteIndex = SpatialIndex(lines: pistes.map(\.line), cellSize: 100)
-        if let hit = pisteIndex.query(geo, radius: radius).min(by: { $0.distance < $1.distance }) {
-            onSelect(.piste(pistes[hit.line]))
+        if let selection = ElementPicker(resort: resort).pick(at: geo, radius: 25 / s) {   // 25 pt
+            onSelect(selection)
         }
     }
 }

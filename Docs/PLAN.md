@@ -535,6 +535,7 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 | GPS in Steilhängen/Wäldern ungenau | Fusion mit Barometer, Map-Matching, Plausibilitätsfilter |
 | Kälte reduziert Akku | Akku-Sparer-Profil, Hinweis bei niedrigem Akku, Tracking hat Vorrang vor Karte |
 | Roaming in Samnaun | Keine Netzwerkpflicht beim Tracking, Datenpaket eingebaut |
+| Antippen auf der MapLibre-Karte nur am iPhone prüfbar (Simulator ohne Metal) | Treffer rechnet `ElementPicker` selbst aus der Geometrie (getestet), eigener Tipp-Erkenner läuft parallel zu MapLibres Gesten; Fangradius 22 pt am Gerät prüfen |
 | Lizenzen (Pistenplan, Daten) | OSM/ODbL-Daten mit Quellenangabe; offizielles Pistenplan-Bild nur für private Nutzung |
 
 ## 11. Entscheidungen von Greg (5.12.2026)
