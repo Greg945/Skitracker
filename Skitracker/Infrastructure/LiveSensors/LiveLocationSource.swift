@@ -16,6 +16,9 @@ final class LiveLocationSource: NSObject, SensorSource, LocationConfigurable {
     private var continuation: AsyncStream<SensorEvent>.Continuation?
     private var generation = 0
     private var backgroundSession: CLBackgroundActivitySession?
+    /// Bis zum ersten frischen Punkt werden alte (zwischengespeicherte) Standorte verworfen.
+    private var hadFreshFix = false
+    private let maxAgeAtStart = TrackingTuning.standard.maxLocationAgeAtStart
 
     init(configuration: LocationConfiguration = .balanced) {
         self.configuration = configuration
@@ -32,6 +35,7 @@ final class LiveLocationSource: NSObject, SensorSource, LocationConfigurable {
             bufferingPolicy: .bufferingNewest(5_000))
         self.continuation = continuation
         generation += 1
+        hadFreshFix = false
         let current = generation
         continuation.onTermination = { _ in
             Task { @MainActor in if self.generation == current { self.stop() } }
@@ -58,6 +62,7 @@ final class LiveLocationSource: NSObject, SensorSource, LocationConfigurable {
 
     private func apply(_ configuration: LocationConfiguration) {
         switch configuration.accuracy {
+        case .navigation: manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         case .best: manager.desiredAccuracy = kCLLocationAccuracyBest
         case .tenMeters: manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
         case .hundredMeters: manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
@@ -66,15 +71,24 @@ final class LiveLocationSource: NSObject, SensorSource, LocationConfigurable {
             ? configuration.distanceFilter : kCLDistanceFilterNone
     }
 
-    private func deliver(_ readings: [LocationReading]) {
-        readings.forEach { continuation?.yield(.location($0)) }
+    /// `received` = Zeitpunkt des Eintreffens. Am iPhone gemessen (8.12.2026): Der erste Punkt nach
+    /// dem Start war 55 s alt (Cache) und kam mehrfach mit gleichem Zeitstempel.
+    private func deliver(_ readings: [LocationReading], received: Date) {
+        for r in readings {
+            if !hadFreshFix {
+                guard received.timeIntervalSince(r.timestamp) <= maxAgeAtStart else { continue }
+                hadFreshFix = true
+            }
+            continuation?.yield(.location(r))
+        }
     }
 }
 
 extension LiveLocationSource: CLLocationManagerDelegate {
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         let readings = locations.map(LocationReading.init(location:))
-        Task { @MainActor in self.deliver(readings) }
+        let received = Date.now
+        Task { @MainActor in self.deliver(readings, received: received) }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
@@ -93,6 +107,7 @@ nonisolated extension LocationReading {
             verticalAccuracy: location.verticalAccuracy >= 0 ? location.verticalAccuracy : nil,
             speed: location.speed >= 0 ? location.speed : nil,
             speedAccuracy: location.speedAccuracy >= 0 ? location.speedAccuracy : nil,
-            course: location.course >= 0 ? location.course : nil)
+            course: location.course >= 0 ? location.course : nil,
+            courseAccuracy: location.courseAccuracy >= 0 ? location.courseAccuracy : nil)
     }
 }

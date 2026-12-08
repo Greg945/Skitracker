@@ -71,8 +71,12 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
             fusion.addBarometer(r.relativeAltitude)
             updateAltitude()
             return holdPointIfStill(at: r.timestamp)
-        case .activity:
-            return nil   // ab Phase 2 für die Segmentierung
+        case .absoluteAltitude(let r):
+            fusion.addAbsolute(r, tuning: tuning)
+            updateAltitude()
+            return nil
+        case .activity, .motion:
+            return nil
         case .location(let r):
             return processLocation(r)
         }
@@ -91,7 +95,7 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
             metrics.rejectedCount = filter.rejectedCount
             return nil
         }
-        fusion.addGPS(altitude: r.altitude, verticalAccuracy: r.verticalAccuracy, tuning: tuning)
+        fusion.addGPS(altitude: r.altitude, verticalAccuracy: r.verticalAccuracy, at: r.timestamp, tuning: tuning)
         if !fusion.hasBarometer { updateAltitude() }
 
         // Geschwindigkeit: Doppler, wenn verlässlich; sonst aus Strecke/Zeit.

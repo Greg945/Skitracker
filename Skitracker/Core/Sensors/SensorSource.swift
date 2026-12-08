@@ -20,6 +20,9 @@ protocol LocationConfigurable: AnyObject {
 /// Wie genau und wie oft GPS messen soll. Wird von der `PowerPolicy` gesetzt.
 nonisolated struct LocationConfiguration: Hashable, Sendable {
     enum Accuracy: String, Codable, Sendable, CaseIterable {
+        /// Beste Genauigkeit plus Bewegungssensoren (Apple: „BestForNavigation“). Glattere
+        /// Geschwindigkeit und Kurs, braucht etwas mehr Strom.
+        case navigation
         case best          // beste verfügbare Genauigkeit
         case tenMeters
         case hundredMeters
@@ -30,7 +33,7 @@ nonisolated struct LocationConfiguration: Hashable, Sendable {
     var distanceFilter: Double
 
     static let balanced = LocationConfiguration(accuracy: .best, distanceFilter: 5)
-    static let precise = LocationConfiguration(accuracy: .best, distanceFilter: 0)
+    static let precise = LocationConfiguration(accuracy: .navigation, distanceFilter: 0)
     static let batterySaver = LocationConfiguration(accuracy: .tenMeters, distanceFilter: 12)
     static let idle = LocationConfiguration(accuracy: .hundredMeters, distanceFilter: 50)
 }

@@ -253,6 +253,47 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "16-Abzeichen")
     }
 
+    /// Sensor-Labor (wie phyphox): Liste, Live-Kurven eines Sensors, CSV-Export nach Pause,
+    /// Experimente Hangneigung und Höhen-Vergleich. Im Simulator mit künstlichen Werten.
+    @MainActor
+    func testSensorLab() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES"]
+        app.launch()
+        app.tabBars.buttons["Einstellungen"].tap()
+        let lab = app.buttons["settings.lab"]
+        for _ in 0..<4 where !lab.isHittable { app.swipeUp() }
+        lab.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["lab.screen"].firstMatch.waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "40-Sensor-Labor")
+        app.swipeUp()
+        attachScreenshot(app, name: "40a-Sensor-Labor-Strategie")
+        app.swipeDown()
+
+        app.buttons["lab.sensor.acceleration"].tap()
+        let value = app.staticTexts["lab.value.0"]
+        XCTAssertTrue(value.waitForExistence(timeout: 5))
+        sleep(3)
+        XCTAssertNotEqual(value.label, "–")
+        attachScreenshot(app, name: "41-Beschleunigung")
+        app.buttons["lab.toggle"].tap()
+        XCTAssertTrue(app.buttons["lab.export"].waitForExistence(timeout: 3))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.buttons["lab.experiment.incline"].tap()
+        let degrees = app.staticTexts["incline.degrees"]
+        XCTAssertTrue(degrees.waitForExistence(timeout: 5))
+        sleep(2)
+        XCTAssertTrue(degrees.label.hasSuffix("°"), degrees.label)
+        attachScreenshot(app, name: "42-Hangneigung")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        app.buttons["lab.experiment.altitude"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["lab.value.1"].firstMatch.waitForExistence(timeout: 5))
+        sleep(3)
+        attachScreenshot(app, name: "43-Hoehen-Vergleich")
+    }
+
     /// Akku-Profil wählen, Automatik-Schalter, Anzeige der Akku-Steuerung während der Aufzeichnung.
     func testPowerSettingsAndLiveState() throws {
         let app = XCUIApplication()

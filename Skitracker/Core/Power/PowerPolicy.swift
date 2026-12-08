@@ -129,6 +129,8 @@ nonisolated struct PowerPolicy: Sendable {
                [.walking, .running, .automotive, .cycling].contains(r.kind) {
                 wake(at: time)
             }
+        case .absoluteAltitude, .motion:
+            break
         }
         update(at: time)
         let after = configuration

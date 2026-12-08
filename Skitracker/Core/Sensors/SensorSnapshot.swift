@@ -6,10 +6,16 @@ nonisolated struct SensorSnapshot: Hashable, Sendable {
     var location: LocationReading?
     var altitude: AltitudeReading?
     var activity: ActivityReading?
+    var absoluteAltitude: AbsoluteAltitudeReading?
+    var motion: MotionReading?
 
     var locationCount = 0
     var altitudeCount = 0
     var activityCount = 0
+    var absoluteAltitudeCount = 0
+    var motionCount = 0
+    /// Stärkster Stoß seit Beginn, g.
+    var maxPeakAcceleration = 0.0
 
     /// Zeit (Sensoruhr) des ersten und letzten Ereignisses.
     var firstEvent: Date?
@@ -28,7 +34,7 @@ nonisolated struct SensorSnapshot: Hashable, Sendable {
     /// Gewicht des neuesten Werts in den gleitenden Mitteln.
     static let smoothing = 0.25
 
-    var eventCount: Int { locationCount + altitudeCount + activityCount }
+    var eventCount: Int { locationCount + altitudeCount + activityCount + absoluteAltitudeCount + motionCount }
 
     /// Alter des letzten GPS-Punkts relativ zum neuesten Ereignis (Sensoruhr, passt auch zu Replays).
     var locationAge: TimeInterval? {
@@ -72,8 +78,15 @@ nonisolated struct SensorSnapshot: Hashable, Sendable {
             altitude = r
         case .activity(let r):
             activityCount += 1
-            if activity?.kind != r.kind { activitySince = r.timestamp }
+            if activity?.kind != r.kind { activitySince = r.since ?? r.timestamp }
             activity = r
+        case .absoluteAltitude(let r):
+            absoluteAltitudeCount += 1
+            absoluteAltitude = r
+        case .motion(let r):
+            motionCount += 1
+            maxPeakAcceleration = max(maxPeakAcceleration, r.peakAcceleration)
+            motion = r
         }
     }
 

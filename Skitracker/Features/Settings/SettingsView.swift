@@ -46,6 +46,10 @@ struct SettingsView: View {
                     }
 
                     Section {
+                        NavigationLink { SensorLabView() } label: {
+                            SettingsRow(title: "Sensor-Labor", systemImage: "chart.xyaxis.line", tint: Theme.glowViolet)
+                        }
+                        .accessibilityIdentifier("settings.lab")
                         NavigationLink { SensorInspectorView() } label: {
                             SettingsRow(title: "Sensoren live", systemImage: "waveform.path.ecg", tint: Theme.accent)
                         }
@@ -64,7 +68,7 @@ struct SettingsView: View {
                     } header: {
                         Text("Entwickler")
                     } footer: {
-                        Text("Rohdaten aller Sensoren, Replays und Testdaten. Praktisch am iPhone, wo es keinen Debugger gibt.")
+                        Text("Sensor-Labor: jeder Sensor einzeln mit Live-Kurven und CSV-Export (wie phyphox). Sensoren live: was die Aufzeichnung bekommt. Dazu Replays und Testdaten.")
                     }
 
                     Section("Info") {
@@ -112,10 +116,11 @@ struct SettingsView: View {
         }
     }
 
-    /// Replay statt echter Sensoren für „Heute“.
+    /// Replay statt echter Sensoren für „Heute“, Rohdaten mitschreiben.
+    @ViewBuilder
     private var testModeSection: some View {
         @Bindable var settings = environment.settings
-        return Section {
+        Section {
             Picker("Datenquelle", selection: $settings.replayFileName) {
                 Text("Echte Sensoren").tag(String?.none)
                 ForEach(replays) { item in
@@ -131,6 +136,12 @@ struct SettingsView: View {
             }
         } footer: {
             Text("Mit einem Replay zeichnet „Heute“ einen gespeicherten Skitag auf statt der echten Sensoren. Praktisch zum Ausprobieren ohne Piste.")
+        }
+        Section {
+            Toggle("Rohdaten mitschreiben", isOn: $settings.recordRawData)
+                .accessibilityIdentifier("settings.recordRaw")
+        } footer: {
+            Text("Speichert bei echten Aufzeichnungen alle Sensorwerte als Replay (etwa 10 MB pro Skitag) in „Dateien → Skitracker → Replays“. Damit lässt sich ein echter Tag später nachspielen und die Erkennung verbessern. Die Dateien erscheinen auch hier als Datenquelle.")
         }
     }
 

@@ -13,14 +13,18 @@ Texte in der App auf Deutsch über `Localizable.xcstrings`.
 
 - Zielgerät: **iPhone 14 (kein Pro) mit iOS 27.2.1**. Entwicklung mit **Xcode 26.6** (iOS-26-SDK),
   Xcode kann nicht aktualisiert werden.
-- **Kein Live-Debugging auf dem iPhone**, nur Simulator. Deshalb:
+- **Tests NUR auf Gregs iPhone, nie im Simulator** (Gregs Anweisung vom 8.12.2026: „der Simulator ist
+  scheiße“). Alle Unit- und UI-Tests laufen per `xcodebuild test` auf dem iPhone (Befehl unten unter
+  „Tests am iPhone“). **Vor jedem Testlauf** prüfen, ob das iPhone verbunden ist
+  (`xcrun devicectl list devices`, Zeile „Raphael … connected“). **Ist keine Verbindung möglich, das
+  Greg sofort sagen** und nicht auf den Simulator ausweichen. Bauen ohne Tests (`BuildProject`,
+  `xcodebuild build`) ist weiter erlaubt.
   - Nur APIs bis iOS 26 verwenden. Keine iOS-27-APIs, keine Beta-Features.
   - Deployment Target bleibt 26.5.
-  - Jede Logik muss ohne Gerät testbar sein (Unit-Tests + Replay-Modus).
-  - Der Simulator hat kein Barometer und keine Bewegungssensoren, und Xcodes GPX-Simulation
-    liefert keine Höhe und keine echten Zeitstempel. Für realistische Tests immer die
-    eigenen **Replay-Quellen** (`Infrastructure/Replay`, Dateien `*.skireplay`) nutzen.
-  - Simulator: „iPhone 17e“ (Bildschirm wie iPhone 14) oder „iPhone 17“.
+  - Jede Logik muss trotzdem ohne echte Bewegung testbar sein (Unit-Tests + Replay-Modus). Für
+    realistische Abläufe die eigenen **Replay-Quellen** (`Infrastructure/Replay`, `*.skireplay`) nutzen.
+  - Echte Sensorwerte am iPhone lesen: kleiner, App-gehosteter Test (`@Suite` nur ohne
+    `SIMULATOR_DEVICE_NAME`), der die Werte mit `print` ausgibt. Solche Probe-Tests nicht committen.
 - **Installation ohne bezahltes Entwicklerkonto**: `Tools/build_ipa.sh` baut ein unsigniertes
   IPA (`generic/platform=iOS`, `CODE_SIGNING_ALLOWED=NO`), Greg signiert es unter Windows
   (Sideloadly, kostenlose Apple-ID). Folgen: Signatur hält 7 Tage, Bundle-ID
@@ -125,17 +129,16 @@ Harte Regeln:
   - Vor einem Release: `apple-skills:release-review`
   - Bei Aufgaben, die mehrere Bereiche berühren, alle passenden Skills laden. Die Rahmenbedingungen
     oben (nur APIs bis iOS 26, keine externen Abhängigkeiten ohne Rückfrage) haben Vorrang vor den Skills.
-- Xcode-MCP (`mcp__xcode__*`) bevorzugen: `BuildProject` nach jeder Änderung,
-  `RunAllTests`/`RunSomeTests`, `RenderPreview` für UI, `XcodeListNavigatorIssues` für Fehler.
-  Fallback: `xcodebuild -scheme Skitracker -destination 'platform=iOS Simulator,name=iPhone 17e'`.
-- Für UI-Prüfungen den UI-Test laufen lassen, Screenshots aus dem Ergebnis exportieren und ansehen:
+- Xcode-MCP (`mcp__xcode__*`): `BuildProject` nach jeder Änderung, `XcodeListNavigatorIssues` für
+  Fehler. **Keine** `RunAllTests`/`RunSomeTests`/`RenderPreview` (laufen im Simulator).
+- Für UI-Prüfungen den UI-Test **am iPhone** laufen lassen, Screenshots exportieren und ansehen:
   ```bash
   xcodebuild test -project Skitracker.xcodeproj -scheme Skitracker \
-    -destination 'platform=iOS Simulator,name=iPhone 17e' -parallel-testing-enabled NO \
+    -destination 'id=00008110-000E1C4E2663A01E' -allowProvisioningUpdates \
+    -parallel-testing-enabled NO -derivedDataPath build/DDdev \
     -only-testing:SkitrackerUITests -resultBundlePath build/uitest.xcresult
   xcrun xcresulttool export attachments --path build/uitest.xcresult --output-path build/shots
   ```
-  `-parallel-testing-enabled NO` ist nötig, sonst scheitern Simulator-Klone an Systemlimits.
   Tracking-Abläufe über Einstellungen → Diagnose mit einem Replay prüfen (Tempo bis 300× oder „Sofort“).
 - IPA fürs iPhone: `Tools/build_ipa.sh` → `build/Skitracker.ipa` (unsigniert). Das Skript setzt die
   Bundle-ID fest auf `com.greg.Skitracker` und übernimmt Version/Build aus `App/AppVersion.swift`.
@@ -150,7 +153,7 @@ Harte Regeln:
   <id> --domain-type systemCrashLogs`. Echte MapLibre-Karte nur so testbar.
 - Synthetische Replays: `python3 Tools/make_replay.py` (nur Standardbibliothek, Seed fest).
 - Phasenweise vorgehen (siehe `Docs/PLAN.md`, Abschnitt 7). Eine Phase ist fertig, wenn Build
-  und Tests grün sind und das Ergebnis im Simulator per Replay geprüft wurde.
+  und Tests grün sind und das Ergebnis am iPhone per Replay geprüft wurde.
 - Neue Logik in `Core/` immer mit Tests. Für Erkennungslogik Golden-Tests mit Replay-Fixtures.
 - Jede SwiftUI-Ansicht bekommt eine `#Preview` mit `AppEnvironment.preview`.
 - Außer MapLibre keine externen Abhängigkeiten (Swift Packages) ohne Rückfrage bei Greg.
@@ -302,7 +305,7 @@ Harte Regeln:
   Neue Bausteine `StatCell`/`StatGrid`/`StatGroup`/`GroupPicker` (`DesignSystem/StatGrid.swift`): Technik
   (Stil, Schwünge, Linie), Tages- und Abfahrtsdetail (Kennzahlen als Gruppen, Abfahrten/Liftfahrten/Pisten/
   Lifte per Umschalter), Pisten-/Lift-Blatt. Regel: zusammengehörige Werte als `StatGroup`, nicht als lange
-  `LabeledContent`-Liste. Tests nur seriell auf einem Simulator (VM lahmt sonst).
+  `LabeledContent`-Liste. Tests nur seriell (VM lahmt sonst); seit 8.12. nur noch am iPhone.
 - 7.12.2026: **Version 1.1 (Build 2): Fahrten während der Aufnahme, bewegliche Karten.** „Heute“ zeigt
   während der Aufnahme die Karte „Bisherige Fahrten“ → `LiveDayView`: `TrackingService.analyzeLiveDay()`
   wertet die Punkte im Speicher auf Abruf aus (DayAnalyzer, abseits des Main Actors, speichert nichts),
@@ -311,6 +314,21 @@ Harte Regeln:
   Liste (Gregs Wunsch; Liste scrollt außerhalb der Karte). Versionsanzeige unten in den Einstellungen.
   Absturz-Analyse am iPhone: einziger Bericht vom 6.12. 20:31 (`setLineDashPattern`, in `47a637e`
   behoben); „Abstürze“ am 7.12. waren die UI-Tests, die die App neu starten.
+- 8.12.2026: **Version 1.2 (Build 3): Sensoren überarbeitet, Sensor-Labor.** Am iPhone gemessen (Gerätetest per
+  `xcodebuild test` mit App-gehostetem Test): `CMMotionActivity.startDate` lag Sekunden bis Stunden zurück und
+  verfälschte Startzeit/Laufzeit → `ActivityReading.timestamp` = Eingang, `since` = Beginn. Erster GPS-Punkt war
+  55 s alt (Cache) → `LiveLocationSource` verwirft bis zum ersten frischen Punkt alles älter als
+  `TrackingTuning.maxLocationAgeAtStart`. Neu: `SensorEvent.absoluteAltitude` (`CMAltimeter` absolute Höhe,
+  ±10 m; Zeitstempel kommt dort in Sekunden seit 2001, siehe `Date(coreMotion:)`) korrigiert in `AltitudeFusion`
+  den Barometer-Versatz statt der GPS-Höhe. `SensorEvent.motion` (`LiveMotionSource`, 25 Hz → 1 Hz verdichtet:
+  Stoß, Vibration, Drehrate) nur im Profil „Präzise“; `FallDetector` verlangt dann einen Stoß ≥ 1,5 g.
+  „Präzise“ nutzt `kCLLocationAccuracyBestForNavigation` (`Accuracy.navigation`). `TrackingTuning` dekodiert
+  tolerant (neue Felder in gespeicherten Engine-Zuständen). Rohdaten echter Aufzeichnungen landen als
+  `.skireplay` in Dokumente/Replays (`RawSensorRecorder`/`ReplayEncoder`, Schalter im Testmodus, Standard an).
+  **Sensor-Labor** (Einstellungen → Entwickler, `Features/SensorLab`, wie phyphox): 10 Sensoren mit Live-Kurven
+  (`SensorSeries` dünnt min/max-erhaltend aus, `SensorLabModel` veröffentlicht 10×/s), CSV-Export nach Pause,
+  Experimente Hangneigung (`Inclinometer`) und Höhen-Vergleich; im Simulator künstliche Werte
+  (`LabSensorReader`). UI-Test `testSensorLab`.
 
 ## Offene Fragen
 

@@ -92,7 +92,7 @@ extension PowerProfile {
         switch self {
         case .batterySaver: "Akku-Sparer: GPS auf etwa 10 m genau, ein Punkt alle 12 m, im Lift und in Pausen stark gedrosselt. Für lange, kalte Tage."
         case .balanced: "Ausgewogen: beste Genauigkeit, ein Punkt alle 5 m, im Lift und in Pausen gedrosselt. Für normale Skitage."
-        case .precise: "Präzise: jede GPS-Messung, auch im Lift genauer. Für detaillierte Heatmaps, braucht am meisten Akku."
+        case .precise: "Präzise: jede GPS-Messung im Navigationsmodus (GPS plus Bewegungssensoren), dazu Beschleunigung und Gyroskop für den Sturz-Hinweis, auch im Lift genauer. Für detaillierte Heatmaps, braucht am meisten Akku."
         case .custom: "Benutzerdefiniert: Genauigkeit und Abstand während der Fahrt selbst wählen."
         }
     }
@@ -101,6 +101,7 @@ extension PowerProfile {
 extension LocationConfiguration.Accuracy {
     var title: String {
         switch self {
+        case .navigation: "Navigation"
         case .best: "Beste"
         case .tenMeters: "≈ 10 m"
         case .hundredMeters: "≈ 100 m"

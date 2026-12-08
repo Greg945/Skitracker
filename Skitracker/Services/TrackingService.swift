@@ -63,6 +63,9 @@ final class TrackingService {
     /// Wird bei einem Sturz-Hinweis aufgerufen (Mitteilung, falls die App im Hintergrund ist).
     @ObservationIgnored var onFall: ((FallDetector.Alert) -> Void)?
     @ObservationIgnored var battery: BatteryMeter?
+    /// Liefert einen Rohdaten-Schreiber für die Aufzeichnung (nil = nicht mitschreiben).
+    @ObservationIgnored var makeRecorder: () -> RawSensorRecorder? = { nil }
+    @ObservationIgnored private var recorder: RawSensorRecorder?
     @ObservationIgnored private var autoStop = AutoStopRule()
     @ObservationIgnored private var lastMovement: Date?
     @ObservationIgnored private var leftResortAt: Date?
@@ -137,6 +140,8 @@ final class TrackingService {
         consumer = nil
         hub?.stop()
         hub = nil
+        recorder?.close()
+        recorder = nil
         if let day {
             do {
                 try repository.finish(day, engine: engine, remaining: engine.drainPoints())
@@ -157,6 +162,7 @@ final class TrackingService {
         guard let day, state == .recording else { return }
         do {
             try repository.append(engine.drainPoints(), engine: engine, to: day)
+            recorder?.flush()
             lastFlush = .now
         } catch {
             errorMessage = error.localizedDescription
@@ -178,6 +184,8 @@ final class TrackingService {
         lastMovement = nil
         leftResortAt = nil
         workingSensors = SensorSnapshot()
+        recorder?.close()
+        recorder = makeRecorder()
         battery?.begin()
         let hub = SensorHub(sources: sources)
         self.hub = hub
@@ -222,6 +230,8 @@ final class TrackingService {
             }
         }
         checkAutoStop(at: event.timestamp)
+        recorder?.record(event)
+        if case .motion(let m) = event { fallDetector.noteMotion(m) }
         if case .location(let r) = event {
             latestAccuracy = r.horizontalAccuracy
             if automationSettings().fallHint, let alert = fallDetector.process(r) {
@@ -264,6 +274,8 @@ final class TrackingService {
         errorMessage = error.localizedDescription
         hub?.stop()
         hub = nil
+        recorder?.close()
+        recorder = nil
         state = .idle
     }
 }

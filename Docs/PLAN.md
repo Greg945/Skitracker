@@ -220,7 +220,7 @@ steuerbarer Offline-Modus). Stattdessen:
 | Sensor | API | Wofür | Kosten |
 |---|---|---|---|
 | GPS | `CLLocationManager` / `CLLocationUpdate.liveUpdates` | Position, Geschwindigkeit (Doppler, `speed` + `speedAccuracy`), Strecke | Hoch, größter Hebel |
-| Barometer | `CMAltimeter` (relative und absolute Höhe) | Höhenmeter, Steigen vs. Fallen, Lift-Erkennung | Sehr niedrig |
+| Barometer | `CMAltimeter` (relative und absolute Höhe) | Höhenmeter, Steigen vs. Fallen, Lift-Erkennung; absolute Höhe (seit 8.12.2026) als Bezug statt GPS-Höhe | Sehr niedrig |
 | Aktivität | `CMMotionActivityManager` (Bewegungs-Coprozessor) | Stillstand, Gehen, Fahrzeug-ähnlich | Sehr niedrig |
 | Beschleunigung + Gyroskop | `CMMotionManager` / `CMDeviceMotion` | Kurven, Vibrationen (Fahrt vs. Lift), Sturz, Glättung der Geschwindigkeit zwischen GPS-Punkten | Mittel, nur bei Bedarf und niedriger Rate (10–25 Hz) |
 | Magnetometer | `CLHeading` / `CMDeviceMotion` mit Magnetfeld-Referenz | Kompass und Blickrichtung auf der Karte | Nur im Vordergrund, wenn die Karte offen ist |
@@ -536,6 +536,8 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 | Kälte reduziert Akku | Akku-Sparer-Profil, Hinweis bei niedrigem Akku, Tracking hat Vorrang vor Karte |
 | Roaming in Samnaun | Keine Netzwerkpflicht beim Tracking, Datenpaket eingebaut |
 | Antippen auf der MapLibre-Karte nur am iPhone prüfbar (Simulator ohne Metal) | Treffer rechnet `ElementPicker` selbst aus der Geometrie (getestet), eigener Tipp-Erkenner läuft parallel zu MapLibres Gesten; Fangradius 22 pt am Gerät prüfen |
+| Absolute Höhe (`CMAltimeter`) im Hintergrund und bei Wetterumschwung unbekannt | Nur mit Genauigkeit ≤ 20 m, zieht den Barometer-Versatz langsam; ohne sie GPS-Höhe wie bisher. Rohdaten eines echten Tages prüfen |
+| Stoß-Schwelle 1,5 g für den Sturz-Hinweis geschätzt | Nur im Profil „Präzise“, Rohdaten (`motion`) echter Tage auswerten, Wert im Sensor-Labor prüfen |
 | Lizenzen (Pistenplan, Daten) | OSM/ODbL-Daten mit Quellenangabe; offizielles Pistenplan-Bild nur für private Nutzung |
 
 ## 11. Entscheidungen von Greg (5.12.2026)

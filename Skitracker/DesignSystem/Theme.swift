@@ -48,6 +48,10 @@ enum Theme {
                                             startPoint: .top, endPoint: .bottom)
     static let strokeGradient = LinearGradient(colors: [Color.white.opacity(0.28), Color.white.opacity(0.04)],
                                                startPoint: .topLeading, endPoint: .bottomTrailing)
+    /// Messkanäle im Sensor-Labor (x, y, z, Betrag, …), gut unterscheidbar auf Dunkel.
+    static let channelColors: [Color] = [Color(hex: 0xF87171), Color(hex: 0x4ADE80), Color(hex: 0x60A5FA),
+                                         Color(hex: 0xFACC15), Color(hex: 0xC084FC), Color(hex: 0x2DD4BF)]
+    static func channel(_ index: Int) -> Color { channelColors[index % channelColors.count] }
     /// Ring/Tacho: kalt → heiß
     static let speedColors: [Color] = [Color(hex: 0x22D3EE), Color(hex: 0x3B82F6), Color(hex: 0x8B5CF6),
                                        Color(hex: 0xEC4899), Color(hex: 0xFB923C)]

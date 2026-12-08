@@ -6,7 +6,9 @@ import Foundation
 /// Bewusst vorsichtig, damit normale Stopps nicht auslösen: Es braucht hohes Tempo, ein sehr kurzes
 /// Abbremsen, danach eine Weile praktisch keine Bewegung, und der Ort darf nicht an einer
 /// Lift-Talstation liegen (dort bleibt man nach dem Abschwingen ganz normal stehen).
-/// Ohne Beschleunigungssensor, damit es kaum Akku kostet. Kein automatischer Notruf.
+/// Grundsätzlich ohne Beschleunigungssensor, damit es kaum Akku kostet. Laufen die Bewegungssensoren
+/// mit (Profil „Präzise“), muss zusätzlich ein Stoß um den Halt herum messbar sein: Ein bewusstes
+/// Abschwingen ist weich, ein Sturz nicht. Kein automatischer Notruf.
 nonisolated struct FallDetector: Sendable {
     struct Tuning: Sendable {
         /// So schnell (m/s) muss man kurz vorher gewesen sein (≈ 30 km/h).
@@ -22,6 +24,11 @@ nonisolated struct FallDetector: Sendable {
         var liftBaseRadius = 120.0
         /// Nach einem Hinweis so lange (s) keinen weiteren.
         var cooldown: TimeInterval = 600
+        /// Mit Bewegungssensoren: so stark (g, ohne Schwerkraft) muss der Stoß beim Halt sein.
+        /// DEVICE-VERIFY: Stöße beim normalen Fahren und bei echten Stürzen messen (Rohdaten).
+        var minImpact = 1.5
+        /// Zeitfenster (s) um den Halt, in dem der Stoß liegen muss.
+        var impactWindow: TimeInterval = 5
     }
 
     struct Alert: Hashable, Sendable, Identifiable {
@@ -39,6 +46,8 @@ nonisolated struct FallDetector: Sendable {
     private var recent: [(Date, Double)] = []
     private var candidate: (time: Date, at: GeoPoint, speed: Double)?
     private var lastAlert: Date?
+    /// (Zeit, stärkster Stoß in g) der Bewegungssensoren, letzte Minuten.
+    private var impacts: [(Date, Double)] = []
 
     init(tuning: Tuning = Tuning(), liftBases: [GeoPoint] = []) {
         self.tuning = tuning
@@ -47,6 +56,21 @@ nonisolated struct FallDetector: Sendable {
 
     init(resort: Resort?, tuning: Tuning = Tuning()) {
         self.init(tuning: tuning, liftBases: resort?.lifts.compactMap(\.line.first) ?? [])
+    }
+
+    /// Merkt sich die Stöße der Bewegungssensoren (nur wenn sie laufen).
+    mutating func noteMotion(_ m: MotionReading) {
+        impacts.append((m.timestamp, m.peakAcceleration))
+        impacts.removeAll { m.timestamp.timeIntervalSince($0.0) > tuning.stillFor + tuning.impactWindow * 4 }
+    }
+
+    /// Ob die Bewegungssensoren einen Sturz bestätigen. Ohne Daten um den Halt: nicht prüfbar, also ja.
+    private func impactConfirms(around time: Date) -> Bool {
+        let from = time.addingTimeInterval(-tuning.stopWithin - tuning.impactWindow)
+        let to = time.addingTimeInterval(tuning.impactWindow)
+        let window = impacts.filter { $0.0 >= from && $0.0 <= to }
+        guard !window.isEmpty else { return true }
+        return window.contains { $0.1 >= tuning.minImpact }
     }
 
     /// Verarbeitet eine GPS-Messung; gibt einen Hinweis zurück, wenn ein Sturz wahrscheinlich ist.
@@ -61,6 +85,7 @@ nonisolated struct FallDetector: Sendable {
                 candidate = nil   // wieder unterwegs: kein Sturz
             } else if t.timeIntervalSince(c.time) >= tuning.stillFor {
                 candidate = nil
+                guard impactConfirms(around: c.time) else { return nil }
                 lastAlert = t
                 return Alert(time: c.time, coordinate: c.at, speedBefore: c.speed)
             }

@@ -20,6 +20,7 @@ struct SensorInspectorView: View {
                 gpsSection(snap)
                 barometerSection(snap)
                 motionSection(snap)
+                imuSection(snap)
                 if usesRecording { recordingSection }
                 DeviceSection(permissions: environment.permissions)
             }
@@ -110,10 +111,40 @@ struct SensorInspectorView: View {
                 StatCell(title: "Alter", value: Self.seconds(snap.altitudeAge))
                 StatCell(title: "Messungen", value: "\(snap.altitudeCount)")
             }
+            let abs = snap.absoluteAltitude
+            StatGroup(title: "Höhe absolut (iPhone)", systemImage: "mountain.2") {
+                StatCell(title: "Höhe", value: Format.altitude(abs?.altitude))
+                StatCell(title: "± Genauigkeit", value: abs.map { Self.meters($0.accuracy) } ?? "–",
+                         highlight: abs.map { Self.accuracyColor($0.accuracy) })
+                StatCell(title: "Auflösung", value: abs.map { Self.meters($0.precision) } ?? "–")
+                StatCell(title: "Messungen", value: "\(snap.absoluteAltitudeCount)")
+            }
         } header: {
             Text("Barometer")
         } footer: {
             if snap.altitudeCount == 0 { Text("Keine Werte. Im Simulator gibt es kein Barometer.") }
+        }
+    }
+
+    private func imuSection(_ snap: SensorSnapshot) -> some View {
+        let m = snap.motion
+        return Section {
+            StatGrid {
+                StatCell(title: "Stoß (1 s)", value: m.map { Self.g($0.peakAcceleration) } ?? "–")
+                StatCell(title: "Stärkster Stoß", value: snap.motionCount > 0 ? Self.g(snap.maxPeakAcceleration) : "–",
+                         highlight: snap.maxPeakAcceleration >= 1.5 ? Theme.warning : nil)
+                StatCell(title: "Vibration", value: m.map { Self.g($0.vibration) } ?? "–")
+                StatCell(title: "Drehrate", value: m.map {
+                    ($0.rotation * 180 / .pi).formatted(.number.precision(.fractionLength(0))) + " °/s"
+                } ?? "–")
+                StatCell(title: "Messungen", value: "\(snap.motionCount)")
+            }
+        } header: {
+            Text("Beschleunigung + Gyroskop")
+        } footer: {
+            Text(snap.motionCount == 0
+                 ? "Laufen bei der Aufzeichnung nur im Profil „Präzise“. Einzelwerte mit Kurven: Sensor-Labor."
+                 : "Je Sekunde verdichtet (25 Hz). Ab etwa 1,5 g bestätigt ein Stoß den Sturz-Hinweis.")
         }
     }
 
@@ -162,6 +193,10 @@ struct SensorInspectorView: View {
     private static func span(_ snap: SensorSnapshot) -> TimeInterval {
         guard let a = snap.firstEvent, let b = snap.lastEvent else { return 0 }
         return b.timeIntervalSince(a)
+    }
+
+    private static func g(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(2))) + " g"
     }
 
     private static func coordinate(_ value: Double) -> String {
