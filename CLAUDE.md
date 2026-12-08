@@ -350,6 +350,12 @@ Harte Regeln:
   „Sprung x s“ auf der Heatmap (MapLibre und vereinfachte Karte). Verlauf: Wischen, Kontextmenü, „Bearbeiten“ und
   Menü im Tagesdetail löschen mit Rückfrage (Detail: erst zurück, dann löschen). Replay `ischgl_technique_demo`
   (`Tools/add_motion_demo.py`). 134 Unit-Tests + 14 UI-Tests am iPhone grün.
+- 8.12.2026: **Version 1.5 (Build 7): Technik live auf Heute.** `Core/Analysis/LiveTechnique` (fortgeschrieben je
+  Punkt, „aktuell“ nach Sensorzeit, nach Neustart aus den Punkten neu aufgebaut), `TrackingService.technique`
+  (gedrosselt), `LiveTechniqueCard` (Neigungszeiger, G-Kraft, Tageswerte, Sprung-Abzeichen + Haptik), nur wenn
+  Bewegungssensoren aktiv sind oder Daten vorliegen. UI-Test `testLiveTechniqueOnToday` (Demo-Replay 40×).
+  138 Unit-Tests + 15 UI-Tests am iPhone grün. Lehre: Container-`accessibilityIdentifier` überdeckt die IDs der
+  Kinder → vorher `.accessibilityElement(children: .contain)`.
 
 ## Offene Fragen
 

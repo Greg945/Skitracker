@@ -33,6 +33,9 @@ final class TrackingService {
     private(set) var sensors = SensorSnapshot()
     /// Modus der laufenden (oder letzten) Aufzeichnung: Skitag oder Testmodus Gehen.
     private(set) var mode: TrackingMode = .ski
+    /// Technik live (Aufkantwinkel, G-Kraft, Kurven, Sprünge), gedrosselt veröffentlicht.
+    private(set) var technique = LiveTechnique()
+    @ObservationIgnored private var workingTechnique = LiveTechnique()
     /// Liefert den Modus für einen neuen Tag (aus den Einstellungen).
     @ObservationIgnored var trackingMode: () -> TrackingMode = { .ski }
 
@@ -118,6 +121,7 @@ final class TrackingService {
             engine = TrackingEngine(tuning: mode.trackingTuning)
             dayPoints = []
             segments = []
+            workingTechnique = LiveTechnique()
             try await begin(day: day)
         } catch {
             fail(error)
@@ -132,6 +136,7 @@ final class TrackingService {
         mode = day.mode
         engine = repository.engine(of: day) ?? TrackingEngine(tuning: mode.trackingTuning)
         dayPoints = repository.points(of: day)
+        workingTechnique = LiveTechnique(points: dayPoints, tuning: mode.trackingTuning.motion)
         resumedAfterRestart = true
         do {
             try await begin(day: day)
@@ -160,6 +165,7 @@ final class TrackingService {
         activeDayID = nil
         dayPoints = []
         segments = []
+        workingTechnique = LiveTechnique()
         state = .idle
         publish()
     }
@@ -242,6 +248,7 @@ final class TrackingService {
         }
         if let point = engine.process(event) {
             dayPoints.append(point)
+            workingTechnique.add(point, tuning: mode.trackingTuning.motion)
             if point.speed >= mode.movementSpeed { lastMovement = point.timestamp }
             if mode.usesSkiSafetyRules, let region = resortRegion {
                 if region.contains(point.coordinate) { leftResortAt = nil }
@@ -281,6 +288,7 @@ final class TrackingService {
         metrics = engine.metrics
         lastAccuracy = latestAccuracy
         sensors = workingSensors
+        if technique != workingTechnique { technique = workingTechnique }
         lastPublish = .now
         if state == .recording, lastPublish.timeIntervalSince(lastDetection) >= Self.detectionInterval {
             segments = SegmentDetector.detect(dayPoints, tuning: mode.segmentTuning)

@@ -27,6 +27,10 @@ struct TodayView: View {
                     } else {
                         liveMetrics
                     }
+                    if tracking.state == .recording,
+                       tracking.technique.hasData || environment.power.power.usesMotionSensors {
+                        LiveTechniqueCard()
+                    }
                     if tracking.state == .recording { LiveRunsCard() }
                     controls
                     if environment.weather.isAvailable { WeatherCard() }

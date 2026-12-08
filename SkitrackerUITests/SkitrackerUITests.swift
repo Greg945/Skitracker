@@ -295,6 +295,36 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Noch keine Skitage"].waitForExistence(timeout: 5))
     }
 
+    /// Technik live auf „Heute“ während einer Abfahrt im Demo-Replay.
+    func testLiveTechniqueOnToday() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES",
+                               "-trackingReplay", "ischgl_technique_demo.skireplay",
+                               "-trackingReplaySpeed", "40"]
+        app.launch()
+        app.buttons["today.start"].tap()
+        let card = app.descendants(matching: .any)["today.technique"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        // Warten, bis eine Abfahrt läuft (Winkel wird angezeigt)
+        let lean = app.descendants(matching: .any)["today.technique.lean"].firstMatch
+        var inRun = false
+        for i in 0..<90 {
+            if lean.exists, lean.label != "–" { inRun = true; break }
+            sleep(1)
+        }
+        if !inRun { attachScreenshot(app, name: "L0-ohne-Abfahrt") }
+        XCTAssertTrue(inRun, "keine Abfahrt mit Winkel")
+        for _ in 0..<2 where !card.isHittable { app.swipeUp() }
+        attachScreenshot(app, name: "L1-Technik-live")
+        let flash = app.descendants(matching: .any)["today.technique.jumpFlash"].firstMatch
+        if flash.waitForExistence(timeout: 60) { attachScreenshot(app, name: "L2-Sprung-live") }
+        app.swipeDown(); app.swipeDown()
+        let stop = app.buttons["today.stop"]
+        for _ in 0..<4 where !stop.isHittable { app.swipeUp() }
+        stop.tap()
+        app.buttons["today.confirmStop"].firstMatch.tap()
+    }
+
     func testMapShowsResortAndTrack() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "YES",
