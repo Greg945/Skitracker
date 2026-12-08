@@ -24,6 +24,8 @@ struct MapTrack: Equatable {
         var segments: [Part] = []
         var heat: [SpeedHeatmap.Piece] = []
         var fastest: Int?
+        /// Sprünge (Flugzeit aus den Bewegungssensoren) im hervorgehobenen Bereich.
+        var jumps: [Int] = []
     }
 
     /// Gemeinsame Zerlegung für MapLibre und die vereinfachte Karte.
@@ -45,6 +47,7 @@ struct MapTrack: Equatable {
             let r = h.lowerBound...min(h.upperBound + 1, points.count - 1)
             out.heat = SpeedHeatmap.pieces(points, range: r)
             out.fastest = SpeedHeatmap.fastestIndex(points, range: h)
+            out.jumps = h.filter { points.indices.contains($0) && (points[$0].motion?.airtime ?? 0) > 0 }
         }
         return out
     }
@@ -121,7 +124,8 @@ struct ResortMapView: UIViewRepresentable {
         var parent: ResortMapView
         private var trackSource: MLNShapeSource?
         private var pointSource: MLNShapeSource?
-        private var fastestFeature: MLNPointFeature?
+        /// Schnellster Punkt und Sprünge des Tracks.
+        private var trackPointFeatures: [MLNPointFeature] = []
         private var shownMarker: GeoPoint?
         private var shownTrack: MapTrack?
         private var didFit = false
@@ -357,8 +361,8 @@ struct ResortMapView: UIViewRepresentable {
             style.addSource(points)
             pointSource = points
             let dots = MLNCircleStyleLayer(identifier: "track-points-circle", source: points)
-            dots.circleRadius = NSExpression(mglJSONObject: ["match", ["get", "role"], "cursor", 7, 6])
-            dots.circleColor = NSExpression(mglJSONObject: ["match", ["get", "role"], "cursor", "#1c7ed6", "#e03131"])
+            dots.circleRadius = NSExpression(mglJSONObject: ["match", ["get", "role"], "cursor", 7, "jump", 7, 6])
+            dots.circleColor = NSExpression(mglJSONObject: ["match", ["get", "role"], "cursor", "#1c7ed6", "jump", "#9b5cff", "#e03131"])
             dots.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
             dots.circleStrokeWidth = NSExpression(forConstantValue: 2.5)
             style.addLayer(dots)
@@ -377,7 +381,7 @@ struct ResortMapView: UIViewRepresentable {
             guard let source = pointSource, parent.marker != shownMarker || source.shape == nil else { return }
             shownMarker = parent.marker
             var features: [MLNPointFeature] = []
-            if let f = fastestFeature { features.append(f) }
+            features += trackPointFeatures
             if let m = parent.marker {
                 let f = MLNPointFeature()
                 f.coordinate = m.clLocation
@@ -392,15 +396,21 @@ struct ResortMapView: UIViewRepresentable {
             shownTrack = parent.track
             guard let track = parent.track, track.points.count >= 2 else {
                 source.shape = nil
-                fastestFeature = nil
+                trackPointFeatures = []
                 return
             }
             let parts = track.parts()
             source.shape = MLNShapeCollectionFeature(shapes: Self.features(for: track, parts: parts))
-            fastestFeature = parts.fastest.map { i in
+            trackPointFeatures = parts.fastest.map { i in
                 let f = MLNPointFeature()
                 f.coordinate = track.points[i].coordinate.clLocation
                 f.attributes = ["role": "fastest", "label": Format.speed(track.points[i].speed)]
+                return [f]
+            } ?? []
+            trackPointFeatures += parts.jumps.map { i in
+                let f = MLNPointFeature()
+                f.coordinate = track.points[i].coordinate.clLocation
+                f.attributes = ["role": "jump", "label": Format.jump(track.points[i].motion?.airtime ?? 0)]
                 return f
             }
             shownMarker = nil

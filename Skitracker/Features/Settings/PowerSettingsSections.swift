@@ -31,15 +31,6 @@ struct PowerSettingsSection: View {
             Text(store.power.profile.explanation
                  + " Auto-Pause: steht man länger als 2 Minuten (Hütte, Anstehen), misst GPS nur noch grob; Barometer und Bewegungssensor wecken es sofort wieder.")
         }
-        Section {
-            Toggle("Technik-Analyse", isOn: $store.power.motionAnalysis)
-                .disabled(store.power.profile == .batterySaver || store.power.profile == .precise)
-                .accessibilityIdentifier("settings.motionAnalysis")
-        } header: {
-            Text("Bewegungssensoren")
-        } footer: {
-            Text("Misst während der Abfahrten mit Gyroskop und Beschleunigungssensor Aufkantwinkel, Kurven, G-Kraft und Sprünge (Flugzeit). Im Lift und in Pausen aus. Kostet etwas Akku; im Akku-Sparer immer aus, in „Präzise“ immer an. Gilt ab der nächsten Aufzeichnung.")
-        }
         .onChange(of: store.power) { environment.tracking.settingsChanged() }
     }
 }

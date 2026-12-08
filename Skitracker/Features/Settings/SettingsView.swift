@@ -33,9 +33,11 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings.automation")
                     }
 
+                    MotionAnalysisSection()
+
                     Section {
                         Toggle(isOn: Bindable(environment.mapSettings).onlineDetail) {
-                            SettingsRow(title: "Weltkarte online", systemImage: "globe.europe.africa", tint: Theme.accent)
+                            SettingsToggleLabel(title: "Weltkarte online", systemImage: "globe.europe.africa", tint: Theme.accent)
                         }
                         .accessibilityIdentifier("settings.mapOnline")
                     } header: {
@@ -194,6 +196,38 @@ struct SettingsView: View {
 }
 
 /// Zeile der Einstellungen: Symbol, Titel und aktueller Wert rechts.
+/// Eigener Schalter für die Technik-Analyse (Gyroskop + Beschleunigung), weil sie Akku kostet.
+struct MotionAnalysisSection: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        @Bindable var store = environment.power
+        let profile = store.power.profile
+        Section {
+            Toggle(isOn: $store.power.motionAnalysis) {
+                SettingsToggleLabel(title: "Technik-Analyse", systemImage: "figure.skiing.crosscountry",
+                                    tint: Theme.glowViolet)
+            }
+            .disabled(profile == .batterySaver || profile == .precise)
+            .accessibilityIdentifier("settings.motionAnalysis")
+        } header: {
+            Text("Aufkantwinkel & Sprünge")
+        } footer: {
+            Text(footer(profile))
+        }
+        .onChange(of: store.power.motionAnalysis) { environment.tracking.settingsChanged() }
+    }
+
+    private func footer(_ profile: PowerProfile) -> String {
+        let base = String(localized: "Misst während der Abfahrten mit Gyroskop und Beschleunigungssensor Aufkantwinkel, Kurven, G-Kraft und Sprünge. Im Lift und in Pausen aus. Kostet etwas Akku (geschätzt 1–3 % pro Skitag); ausschalten spart ihn. Gilt ab der nächsten Aufzeichnung.")
+        switch profile {
+        case .batterySaver: return base + " " + String(localized: "Im Akku-Sparer immer aus.")
+        case .precise: return base + " " + String(localized: "Im Profil „Präzise“ immer an.")
+        default: return base
+        }
+    }
+}
+
 struct SettingsRow: View {
     let title: LocalizedStringKey
     let systemImage: String
@@ -209,6 +243,21 @@ struct SettingsRow: View {
             } icon: {
                 IconBadge(systemImage: systemImage, tint: tint, size: 28)
             }
+        }
+    }
+}
+
+/// Beschriftung für Schalter: Symbol und Titel in einer Zeile (`LabeledContent` bricht in einem
+/// `Toggle` den Titel unter das Symbol um).
+struct SettingsToggleLabel: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    var tint: Color = Theme.accent
+
+    var body: some View {
+        HStack(spacing: Spacing.m) {
+            IconBadge(systemImage: systemImage, tint: tint, size: 28)
+            Text(title).foregroundStyle(Theme.textPrimary)
         }
     }
 }

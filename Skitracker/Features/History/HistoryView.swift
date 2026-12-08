@@ -7,6 +7,9 @@ struct HistoryView: View {
     @Query(filter: #Predicate<SkiDayRecord> { !$0.isActive },
            sort: \SkiDayRecord.startDate, order: .reverse)
     private var days: [SkiDayRecord]
+    /// Tage, die nach Rückfrage gelöscht werden.
+    @State private var pendingDelete: [SkiDayRecord] = []
+    @State private var editMode: EditMode = .inactive
 
     var body: some View {
         NavigationStack {
@@ -19,25 +22,56 @@ struct HistoryView: View {
                         Group {
                             ForEach(days) { day in
                                 NavigationLink(value: day.id) { DayRow(day: day) }
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                        Button(role: .destructive) { pendingDelete = [day] } label: {
+                                            Label("Löschen", systemImage: "trash")
+                                        }
+                                        .accessibilityIdentifier("history.delete")
+                                    }
+                                    .contextMenu {
+                                        Button("Skitag löschen", systemImage: "trash", role: .destructive) {
+                                            pendingDelete = [day]
+                                        }
+                                    }
                             }
-                            .onDelete(perform: delete)
+                            .onDelete { offsets in pendingDelete = offsets.map { days[$0] } }
                         }
                         .themedRow()
                     }
                     .appScreen()
                     .accessibilityIdentifier("history.list")
+                    .environment(\.editMode, $editMode)
                 }
             }
             .navigationTitle("Verlauf")
+            .toolbar {
+                if !days.isEmpty {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button(editMode.isEditing ? "Fertig" : "Bearbeiten") {
+                            withAnimation { editMode = editMode.isEditing ? .inactive : .active }
+                        }
+                        .accessibilityIdentifier("history.edit")
+                    }
+                }
+            }
+            .confirmationDialog(pendingDelete.count == 1 ? "Skitag löschen?" : "\(pendingDelete.count) Skitage löschen?",
+                                isPresented: Binding(get: { !pendingDelete.isEmpty },
+                                                     set: { if !$0 { pendingDelete = [] } }),
+                                titleVisibility: .visible) {
+                Button("Löschen", role: .destructive) {
+                    for day in pendingDelete { try? environment.repository.delete(day) }
+                    pendingDelete = []
+                }
+                .accessibilityIdentifier("history.confirmDelete")
+            } message: {
+                Text("Alle Fahrten und Trackpunkte dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).")
+            }
             .navigationDestination(for: UUID.self) { id in
                 if let day = days.first(where: { $0.id == id }) { DayDetailView(day: day) }
             }
         }
     }
 
-    private func delete(at offsets: IndexSet) {
-        for index in offsets { try? environment.repository.delete(days[index]) }
-    }
 }
 
 private struct DayRow: View {
@@ -101,6 +135,8 @@ struct DayDetailView: View {
     @State private var segments: [Segment]?
     @State private var points: [TrackPoint] = []
     @State private var sharing = false
+    @State private var confirmDelete = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         List {
@@ -121,11 +157,31 @@ struct DayDetailView: View {
                 Button { sharing = true } label: { Label("Teilen", systemImage: "square.and.arrow.up") }
                     .accessibilityIdentifier("detail.share")
             }
+            ToolbarItem(placement: .secondaryAction) {
+                Button("Skitag löschen", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    .accessibilityIdentifier("detail.delete")
+            }
+        }
+        .confirmationDialog("Skitag löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Löschen", role: .destructive) { deleteDay() }
+                .accessibilityIdentifier("detail.confirmDelete")
+        } message: {
+            Text("Alle Fahrten und Trackpunkte dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).")
         }
         .sheet(isPresented: $sharing) { ShareDayView(day: day) }
         .task(id: day.id) {
             segments = environment.repository.segments(of: day)
             points = environment.repository.points(of: day)
+        }
+    }
+
+    /// Erst zurück zur Liste, dann löschen: Die Ansicht darf nicht auf ein gelöschtes Objekt zugreifen.
+    private func deleteDay() {
+        let repository = environment.repository, day = day
+        dismiss()
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            try? repository.delete(day)
         }
     }
 

@@ -70,6 +70,12 @@ struct SchematicMapView: View {
                         ctx.draw(Text(Format.speed(track.points[i].speed)).font(.caption.bold()).foregroundStyle(.black),
                                  at: CGPoint(x: c.x, y: c.y - 16))
                     }
+                    for i in parts.jumps {
+                        let c = toScreen(track.points[i].coordinate)
+                        dot(ctx, c, .purple)
+                        ctx.draw(Text(Format.jump(track.points[i].motion?.airtime ?? 0)).font(.caption.bold()).foregroundStyle(.black),
+                                 at: CGPoint(x: c.x, y: c.y - 16))
+                    }
                 }
                 if let marker { dot(ctx, toScreen(marker), .blue) }
                 // Liftnamen ab mittlerem Zoom

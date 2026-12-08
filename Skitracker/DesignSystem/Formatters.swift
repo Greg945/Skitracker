@@ -21,6 +21,11 @@ enum Format {
         return m.formatted(.number.precision(.fractionLength(0))) + " m"
     }
 
+    /// Flugzeit → „Sprung 0,6 s“
+    static func jump(_ airtime: Double) -> String {
+        String(localized: "Sprung") + " " + airtime.formatted(.number.precision(.fractionLength(1))) + " s"
+    }
+
     /// Sekunden → „1:05:09“ bzw. „5:09“
     static func duration(_ seconds: TimeInterval) -> String {
         let s = Int(seconds.rounded())

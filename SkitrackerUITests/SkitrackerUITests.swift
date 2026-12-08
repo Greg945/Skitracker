@@ -263,6 +263,36 @@ final class SkitrackerUITests: XCTestCase {
         for _ in 0..<3 where !jumps.isHittable { app.swipeUp() }
         sleep(1)
         attachScreenshot(app, name: "T2-Spruenge")
+
+        // Sprung auf der Heatmap-Karte (oben in der Abfahrt)
+        for _ in 0..<12 { app.swipeDown() }
+        XCTAssertTrue(app.descendants(matching: .any)["run.heatmap"].firstMatch.waitForExistence(timeout: 5))
+        sleep(3)
+        attachScreenshot(app, name: "T3-Heatmap-Sprung")
+
+        // Eigener Schalter auf der Einstellungen-Startseite
+        app.tabBars.buttons["Einstellungen"].tap()
+        let toggle = app.switches["settings.motionAnalysis"]
+        for _ in 0..<3 where !toggle.isHittable { app.swipeUp() }
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "T4-Einstellungen-Technik")
+
+        // Tag löschen: Wischen → Löschen → Bestätigen
+        app.tabBars.buttons["Verlauf"].tap()
+        let list = app.descendants(matching: .any)["history.list"]
+        for _ in 0..<3 where !list.exists {   // Tag → Abfahrt: zweimal zurück zur Liste
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            sleep(1)
+        }
+        let cell = app.cells.firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 5))
+        cell.swipeLeft()
+        let delete = app.buttons["history.delete"].exists ? app.buttons["history.delete"] : app.buttons["Löschen"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        delete.tap()
+        attachScreenshot(app, name: "T5-Loeschen-Rueckfrage")
+        app.buttons["history.confirmDelete"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Noch keine Skitage"].waitForExistence(timeout: 5))
     }
 
     func testMapShowsResortAndTrack() throws {
@@ -398,7 +428,9 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(autoStop.waitForExistence(timeout: 5))
         attachScreenshot(app, name: "18-Automatik")
         app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["settings.sensors"].tap()
+        let sensors = app.buttons["settings.sensors"]
+        for _ in 0..<5 where !sensors.isHittable { app.swipeUp() }
+        sensors.tap()
         XCTAssertTrue(app.descendants(matching: .any)["sensors.events"].firstMatch.waitForExistence(timeout: 5))
         attachScreenshot(app, name: "18a-Sensoren-live")
 

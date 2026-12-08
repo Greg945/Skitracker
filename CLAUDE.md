@@ -344,6 +344,12 @@ Harte Regeln:
   gespeichert (Schema V3, leichte Migration), Gehen-Tage nicht in Statistik. UI-Test-Argumente `-planLocation
   lat,lon,heading`, `-mapZoom <n>`. 132 Unit-Tests + 12 UI-Tests am iPhone grün.
   Lehre: Gesten auf `MLNMapView` gehen im UI-Test nicht (kein Element) → Zustand per Startargument setzen.
+- 8.12.2026: **Version 1.4 (Build 6): Technik-Schalter, Sprünge auf der Karte, Tage löschen.** Schalter
+  „Technik-Analyse“ als eigener Abschnitt auf der Einstellungen-Startseite (`MotionAnalysisSection`; Schalterzeilen
+  mit `SettingsToggleLabel`, `SettingsRow` bricht in `Toggle` um). `MapTrack.Parts.jumps` → violette Punkte
+  „Sprung x s“ auf der Heatmap (MapLibre und vereinfachte Karte). Verlauf: Wischen, Kontextmenü, „Bearbeiten“ und
+  Menü im Tagesdetail löschen mit Rückfrage (Detail: erst zurück, dann löschen). Replay `ischgl_technique_demo`
+  (`Tools/add_motion_demo.py`). 134 Unit-Tests + 14 UI-Tests am iPhone grün.
 
 ## Offene Fragen
 
