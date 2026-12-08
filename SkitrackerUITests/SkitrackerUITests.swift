@@ -235,6 +235,36 @@ final class SkitrackerUITests: XCTestCase {
         toggle.tap()
     }
 
+    /// Technik-Demo (Replay mit Gyroskop-Werten): Aufkantwinkel, Kurven und Sprünge im Abfahrtsdetail.
+    func testTechniqueDemoShowsLeanAndJumps() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES",
+                               "-trackingReplay", "ischgl_technique_demo.skireplay",
+                               "-trackingReplaySpeed", "0"]
+        app.launch()
+        let start = app.buttons["today.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.buttons["today.start"])
+        waitForExpectations(timeout: 30)
+
+        app.tabBars.buttons["Verlauf"].tap()
+        app.cells.firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["detail.runCount"].waitForExistence(timeout: 10))
+        let run = app.buttons["detail.run.1"]
+        for _ in 0..<5 where !run.isHittable { app.swipeUp() }
+        run.tap()
+        let lean = app.descendants(matching: .any)["motion.maxLean"].firstMatch
+        for _ in 0..<6 where !lean.isHittable { app.swipeUp() }
+        XCTAssertTrue(lean.waitForExistence(timeout: 5))
+        sleep(1)
+        attachScreenshot(app, name: "T1-Winkel-und-Kurven")
+        let jumps = app.descendants(matching: .any)["motion.jumps"].firstMatch
+        for _ in 0..<3 where !jumps.isHittable { app.swipeUp() }
+        sleep(1)
+        attachScreenshot(app, name: "T2-Spruenge")
+    }
+
     func testMapShowsResortAndTrack() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "YES",

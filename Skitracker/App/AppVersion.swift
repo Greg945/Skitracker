@@ -5,7 +5,7 @@ import Foundation
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
     static let number = "1.3"
-    static let build = 4
+    static let build = 5
     static let date = "8.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
@@ -13,6 +13,7 @@ enum AppVersion {
         "Karte: eigener Standort mit Blickrichtung, Folgen-Knopf, Weltkarte (offline grob, online genau)",
         "Pistenplan: Standort und Blickrichtung direkt im Plan",
         "Testmodus „Gehen“: Aufzeichnung mit Schwellwerten für Gehtempo (Einstellungen → Testmodus)",
+        "Replay „Technik-Demo“ mit Gyroskop-Werten zum Ausprobieren der Technik-Analyse",
     ]
 
     static var display: String { "\(number) (Build \(build))" }
