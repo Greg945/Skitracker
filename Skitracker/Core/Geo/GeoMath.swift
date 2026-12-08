@@ -23,6 +23,14 @@ nonisolated enum GeoMath {
         return (deg + 360).truncatingRemainder(dividingBy: 360)
     }
 
+    /// Punkt in `distance` Metern Entfernung in Richtung `bearing` (Grad, 0 = Nord). Eben genähert,
+    /// genau genug für kurze Strecken (< 10 km).
+    static func destination(from p: GeoPoint, bearing: Double, distance: Double) -> GeoPoint {
+        let dNorth = distance * cos(bearing.radians), dEast = distance * sin(bearing.radians)
+        return GeoPoint(latitude: p.latitude + (dNorth / earthRadius).degrees,
+                        longitude: p.longitude + (dEast / (earthRadius * cos(p.latitude.radians))).degrees)
+    }
+
     /// Länge eines Linienzugs in Metern.
     static func length(of points: [GeoPoint]) -> Double {
         zip(points, points.dropFirst()).reduce(0) { $0 + distance($1.0, $1.1) }

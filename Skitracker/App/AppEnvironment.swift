@@ -17,6 +17,10 @@ final class AppEnvironment {
     /// Akku-Profil, Auto-Pause, Auto-Start/-Stopp, gemessener Verbrauch.
     let power: PowerSettingsStore
     @ObservationIgnored private(set) var autoStart: AutoStartService!
+    /// Eigener Standort und Blickrichtung für den Pistenplan.
+    let compass = LiveCompass()
+    /// Karte: Online-Details außerhalb der Offline-Daten.
+    let mapSettings: MapSettings
     /// Ablauf der kostenlosen Signatur (7 Tage): Warnung und Erinnerung.
     let signature: SignatureService
     /// Wetter am Skigebiet (Tal und Berg), zwischengespeichert.
@@ -59,6 +63,7 @@ final class AppEnvironment {
         signature = SignatureService()
         weather = WeatherService(points: loaded.first.flatMap(WeatherPoints.init(resort:)))
         settings = TrackingSourceSettings(defaults: defaults)
+        mapSettings = MapSettings(defaults: inMemory ? Self.testDefaults() : defaults)
         power = PowerSettingsStore(defaults: inMemory ? Self.testDefaults() : defaults)
         tracking = TrackingService(repository: repository) { [unowned self] in
             try await self.makeTrackingSources()
@@ -66,6 +71,8 @@ final class AppEnvironment {
         let power = self.power
         tracking.powerSettings = { power.power }
         tracking.automationSettings = { power.automation }
+        let modeSettings = settings
+        tracking.trackingMode = { modeSettings.walkingTest ? .walkingTest : .ski }
         let region = loaded.first.flatMap { ResortRegion.around($0.manifest) }
         tracking.resortRegion = region
         tracking.battery = BatteryMeter(store: power)
@@ -107,7 +114,7 @@ final class AppEnvironment {
     }
 
     /// Echte iPhone-Sensoren.
-    /// `motion`: Beschleunigung und Gyroskop dazu (nur Profil „Präzise“ und Diagnose, kostet Strom).
+    /// `motion`: Beschleunigung und Gyroskop dazu (Technik-Analyse, Profil „Präzise“, Diagnose).
     func makeLiveSources(configuration: LocationConfiguration = .balanced, motion: Bool = false) -> [any SensorSource] {
         var sources: [any SensorSource] = [LiveLocationSource(configuration: configuration),
                                            LiveAltitudeSource(), LiveActivitySource()]
@@ -120,7 +127,7 @@ final class AppEnvironment {
         guard let name = settings.replayFileName,
               let item = replayCatalog.items().first(where: { $0.url.lastPathComponent == name }) else {
             return makeLiveSources(configuration: PowerPolicy.configuration(for: .moving, settings: power.power),
-                                   motion: power.power.profile == .precise)
+                                   motion: power.power.usesMotionSensors)
         }
         let log = try await ReplayParser.load(contentsOf: item.url)
         return [ReplaySensorSource(log: log, speed: settings.replaySpeed)]
@@ -140,6 +147,7 @@ final class TrackingSourceSettings {
     static let replayKey = "trackingReplay"
     static let speedKey = "trackingReplaySpeed"
     static let recordRawKey = "recordRawData"
+    static let walkingTestKey = "walkingTest"
 
     /// Dateiname eines Replays oder nil für Live-Sensoren.
     var replayFileName: String? {
@@ -155,10 +163,35 @@ final class TrackingSourceSettings {
         didSet { defaults.set(recordRawData, forKey: Self.recordRawKey) }
     }
 
+    /// Testmodus Gehen: neue Aufzeichnungen nutzen Schwellwerte für Gehtempo (`TrackingMode`).
+    var walkingTest: Bool {
+        didSet { defaults.set(walkingTest, forKey: Self.walkingTestKey) }
+    }
+
     init(defaults: UserDefaults) {
         self.defaults = defaults
+        walkingTest = defaults.bool(forKey: Self.walkingTestKey)
         replayFileName = defaults.string(forKey: Self.replayKey).flatMap { $0.isEmpty ? nil : $0 }
         replaySpeed = defaults.object(forKey: Self.speedKey) != nil ? defaults.double(forKey: Self.speedKey) : 60
         recordRawData = defaults.object(forKey: Self.recordRawKey) as? Bool ?? true
+    }
+}
+
+/// Einstellungen der Karte.
+@Observable
+final class MapSettings {
+    @ObservationIgnored private let defaults: UserDefaults
+    static let onlineKey = "mapOnlineDetail"
+
+    /// Außerhalb der Offline-Daten (Ischgl genau, Alpenraum grob, Welt sehr grob) Details aus dem
+    /// Netz laden (OpenFreeMap). Standard an; am Berg und beim Tracking spielt es keine Rolle,
+    /// dort ist alles offline. Roaming regelt iOS (Daten-Roaming aus = kein Abruf).
+    var onlineDetail: Bool {
+        didSet { defaults.set(onlineDetail, forKey: Self.onlineKey) }
+    }
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        onlineDetail = defaults.object(forKey: Self.onlineKey) as? Bool ?? true
     }
 }

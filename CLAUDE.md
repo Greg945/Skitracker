@@ -106,7 +106,9 @@ Harte Regeln:
 - Karte: **MapLibre Native iOS** (Swift Package, einzige erlaubte externe Abhängigkeit),
   eigener SwiftUI-Wrapper. Offline-Basiskarte als `basemap.pmtiles` (Protomaps/OSM-Ausschnitt),
   Gelände als `terrain.pmtiles` (Mapterhorn), Glyphen/Sprites im App-Paket. Pisten, Lifte und
-  Tracks als GeoJSON-Ebenen. Kein Netzabruf für Kacheln, Stile oder Schriften.
+  Tracks als GeoJSON-Ebenen. Offline-Weltkarte grob (`world.basemap.pmtiles` z0–5, `alps.basemap.pmtiles`
+  z6–7). Einzige Ausnahme vom Offline-Prinzip (Gregs Wunsch 8.12.2026): optionale Online-Details außerhalb
+  davon (OpenFreeMap, Einstellungen → Karte). Kein Netzabruf für Stile oder Schriften.
 - Pistenplan: offizielles Ischgl-Bild, per `Tools/fetch_pistenplan.sh` geladen und eingebaut.
   **Nur private Nutzung**, vor einer Veröffentlichung entfernen.
 - Wetter (später): Open-Meteo (CC BY 4.0).
@@ -329,6 +331,19 @@ Harte Regeln:
   (`SensorSeries` dünnt min/max-erhaltend aus, `SensorLabModel` veröffentlicht 10×/s), CSV-Export nach Pause,
   Experimente Hangneigung (`Inclinometer`) und Höhen-Vergleich; im Simulator künstliche Werte
   (`LabSensorReader`). UI-Test `testSensorLab`.
+
+- 8.12.2026: **Version 1.3 (Build 4): Technik-Analyse, Weltkarte, Standort im Pistenplan, Testmodus Gehen.**
+  `Core/Sensors/MotionFeatures` (`MotionFeatureExtractor`, 25 Hz → 1 Hz): Drehrate um die Senkrechte (lageunabhängig
+  aus Gyroskop · Schwerkraft), Links/Rechts-Wechsel, G-Kraft, Flugzeit (freier Fall < 0,35 g). Werte landen über die
+  Engine in `TrackPoint.motion` (Codec v2, 52 Byte; v1 bleibt ohne Bewegungsdaten). `Core/Analysis/MotionTechnique`:
+  Aufkantwinkel tan φ = v·ω/g, Kurven, Carving-Anteil, Sprünge → Abfahrtsdetail. Schalter „Technik-Analyse“
+  (`PowerSettings.motionAnalysis`, tolerant dekodiert); `LiveMotionSource` pausiert außerhalb von Abfahrten
+  (`MotionPausable`). Karte: Standort mit Blickrichtung (MapLibre-Puck), Knopf aus/folgen/drehen, Weltzoom, Stil mit
+  Quellen world/alps/online/basemap (`MapStyle`). Pistenplan: `PlanProjection` (Thin-Plate-Spline, Passpunkte
+  `ischgl.pistenplan.json`) + `LiveCompass`. `TrackingMode` (ski/walkingTest) mit eigenen Schwellwerten, am Tag
+  gespeichert (Schema V3, leichte Migration), Gehen-Tage nicht in Statistik. UI-Test-Argumente `-planLocation
+  lat,lon,heading`, `-mapZoom <n>`. 132 Unit-Tests + 12 UI-Tests am iPhone grün.
+  Lehre: Gesten auf `MLNMapView` gehen im UI-Test nicht (kein Element) → Zustand per Startargument setzen.
 
 ## Offene Fragen
 

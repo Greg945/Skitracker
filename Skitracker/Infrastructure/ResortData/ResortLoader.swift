@@ -54,6 +54,12 @@ nonisolated struct ResortLoader: Sendable {
         return Resort(manifest: manifest, pistes: pistes, lifts: liftList)
     }
 
+    /// Passpunkte des Pistenplans (`<id>.pistenplan.json`), nil wenn keine hinterlegt sind.
+    func planGeoreference(_ id: String) -> PlanGeoreference? {
+        guard let url = try? url(id, "pistenplan.json"), let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(PlanGeoreference.self, from: data)
+    }
+
     /// Das Skigebiet, in dem die Punkte (überwiegend) liegen.
     func resort(containing points: [TrackPoint]) -> Resort? {
         guard !points.isEmpty else { return nil }

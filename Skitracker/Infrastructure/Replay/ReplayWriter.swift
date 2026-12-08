@@ -52,6 +52,11 @@ nonisolated struct ReplayEncoder: Sendable {
             r.rms = Self.round(m.vibration, 3)
             r.rot = Self.round(m.rotation, 3)
             r.n = m.sampleCount
+            r.yaw = m.yawRate.map { Self.round($0, 3) }
+            r.turns = m.turnSwitches
+            r.maxG = m.maxG.map { Self.round($0, 3) }
+            r.minG = m.minG.map { Self.round($0, 3) }
+            r.air = m.airtime.map { Self.round($0, 2) }
         }
         return Self.string(r)
     }
@@ -84,6 +89,7 @@ nonisolated struct ReplayEncoder: Sendable {
         var activity: String?, confidence: String?, since: Double?
         var acc: Double?, prec: Double?
         var peak: Double?, rms: Double?, rot: Double?, n: Int?
+        var yaw: Double?, turns: Int?, maxG: Double?, minG: Double?, air: Double?
     }
 }
 

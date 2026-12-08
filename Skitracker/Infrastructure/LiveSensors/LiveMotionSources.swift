@@ -94,16 +94,27 @@ final class LiveActivitySource: SensorSource {
 }
 
 /// Beschleunigung und Gyroskop (`CMDeviceMotion`, Schwerkraft herausgerechnet) mit 25 Hz, verdichtet
-/// zu einem `MotionReading` pro Sekunde (Stoß, Vibration, Drehrate). Nur im Profil „Präzise“,
-/// weil das Gyroskop dauerhaft Strom braucht. Gerechnet wird auf einer eigenen Warteschlange.
+/// zu einem `MotionReading` pro Sekunde (`MotionFeatureExtractor`: Stoß, Vibration, Drehrate,
+/// Kurven, G-Kraft, Sprünge). Gerechnet wird auf einer eigenen Warteschlange.
+/// Läuft für die Technik-Analyse und im Profil „Präzise“. Spart Strom, indem die Aufzeichnung sie
+/// im Lift und in Pausen anhält (`isPaused`).
 /// DEVICE-VERIFY: Verbrauch über einen Skitag, Updates im Hintergrund.
-final class LiveMotionSource: SensorSource {
+final class LiveMotionSource: SensorSource, MotionPausable {
     let name = "Bewegungssensoren"
     var isAvailable: Bool { manager.isDeviceMotionAvailable }
 
     static let sampleRate = 25.0
 
+    /// Angehalten: keine Messungen (Gyroskop aus), der Strom bleibt offen.
+    var isPaused = false {
+        didSet {
+            guard isPaused != oldValue, continuation != nil else { return }
+            if isPaused { manager.stopDeviceMotionUpdates() } else { startUpdates() }
+        }
+    }
+
     private let manager = CMMotionManager()
+    private let tuning: MotionTuning
     private let queue: OperationQueue = {
         let q = OperationQueue()
         q.maxConcurrentOperationCount = 1
@@ -113,6 +124,8 @@ final class LiveMotionSource: SensorSource {
     }()
     private var continuation: AsyncStream<SensorEvent>.Continuation?
     private var generation = 0
+
+    init(tuning: MotionTuning = .standard) { self.tuning = tuning }
 
     func events() -> AsyncStream<SensorEvent> {
         stop()
@@ -128,13 +141,17 @@ final class LiveMotionSource: SensorSource {
             continuation.finish()
             return stream
         }
-        let aggregator = MotionAggregator()
+        if !isPaused { startUpdates() }
+        return stream
+    }
+
+    private func startUpdates() {
+        let box = ExtractorBox(MotionFeatureExtractor(tuning: tuning))
         manager.deviceMotionUpdateInterval = 1 / Self.sampleRate
         manager.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: queue) { [weak self] data, _ in
-            guard let data, let reading = aggregator.add(data) else { return }
+            guard let data, let reading = box.add(data) else { return }
             Task { @MainActor in _ = self?.continuation?.yield(.motion(reading)) }
         }
-        return stream
     }
 
     func stop() {
@@ -144,29 +161,18 @@ final class LiveMotionSource: SensorSource {
     }
 }
 
-/// Sammelt Messungen einer Sekunde. Nur auf der Warteschlange der `LiveMotionSource` benutzt.
-private nonisolated final class MotionAggregator: @unchecked Sendable {
-    private var start: TimeInterval?
-    private var peak = 0.0
-    private var sumAcc = 0.0
-    private var sumRot = 0.0
-    private var count = 0
+/// Hält den Extraktor. Nur auf der Warteschlange der `LiveMotionSource` benutzt.
+private nonisolated final class ExtractorBox: @unchecked Sendable {
+    private var extractor: MotionFeatureExtractor
+    init(_ extractor: MotionFeatureExtractor) { self.extractor = extractor }
 
     func add(_ d: CMDeviceMotion) -> MotionReading? {
-        let a = d.userAcceleration, r = d.rotationRate
-        let acc2 = a.x * a.x + a.y * a.y + a.z * a.z
-        peak = max(peak, acc2.squareRoot())
-        sumAcc += acc2
-        sumRot += r.x * r.x + r.y * r.y + r.z * r.z
-        count += 1
-        if start == nil { start = d.timestamp }
-        guard let s = start, d.timestamp - s >= 1 else { return nil }
-        let n = Double(count)
-        let reading = MotionReading(timestamp: Date(coreMotion: d.timestamp), peakAcceleration: peak,
-                                    vibration: (sumAcc / n).squareRoot(), rotation: (sumRot / n).squareRoot(),
-                                    sampleCount: count)
-        start = nil; peak = 0; sumAcc = 0; sumRot = 0; count = 0
-        return reading
+        let sample = MotionSample(
+            time: d.timestamp,
+            userAcceleration: Vector3(x: d.userAcceleration.x, y: d.userAcceleration.y, z: d.userAcceleration.z),
+            gravity: Vector3(x: d.gravity.x, y: d.gravity.y, z: d.gravity.z),
+            rotationRate: Vector3(x: d.rotationRate.x, y: d.rotationRate.y, z: d.rotationRate.z))
+        return extractor.add(sample).map { MotionReading(timestamp: Date(coreMotion: d.timestamp), features: $0) }
     }
 }
 

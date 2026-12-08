@@ -46,6 +46,8 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     /// Zustände ohne dieses Feld lesbar bleiben.
     private var stillSince: Date?
     private var stillAltitude: Double?
+    /// Bewegungssensor-Werte seit dem letzten Punkt (Technik-Analyse), landen im nächsten Punkt.
+    private var pendingMotion: PointMotion?
     /// Neue Punkte seit dem letzten `drainPoints()`.
     private var pending: [TrackPoint] = []
 
@@ -75,7 +77,14 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
             fusion.addAbsolute(r, tuning: tuning)
             updateAltitude()
             return nil
-        case .activity, .motion:
+        case .motion(let m):
+            if m.yawRate != nil {
+                var motion = pendingMotion ?? PointMotion()
+                motion.add(m)
+                pendingMotion = motion
+            }
+            return nil
+        case .activity:
             return nil
         case .location(let r):
             return processLocation(r)
@@ -110,7 +119,9 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
 
         let point = TrackPoint(timestamp: r.timestamp, coordinate: r.coordinate,
                                altitude: fusion.altitude ?? r.altitude ?? 0,
-                               speed: speed.current, horizontalAccuracy: r.horizontalAccuracy)
+                               speed: speed.current, horizontalAccuracy: r.horizontalAccuracy,
+                               motion: pendingMotion)
+        pendingMotion = nil
 
         // Strecke und Bewegungszeit nur, wenn man sich wirklich bewegt (kein GPS-Zittern im Stand).
         // Mit verlässlicher Doppler-Geschwindigkeit an beiden Enden wird die Geschwindigkeit
@@ -146,7 +157,8 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
               time.timeIntervalSince(last.timestamp) >= Self.heldPointInterval,
               time.timeIntervalSince(since) >= Self.heldPointInterval else { return nil }
         let point = TrackPoint(timestamp: time, coordinate: last.coordinate, altitude: alt, speed: 0,
-                               horizontalAccuracy: last.horizontalAccuracy)
+                               horizontalAccuracy: last.horizontalAccuracy, motion: pendingMotion)
+        pendingMotion = nil
         lastPoint = point
         lastDopplerSpeed = nil   // nächste Strecke aus der Position, nicht aus Tempo × Zeit
         metrics.currentSpeed = 0

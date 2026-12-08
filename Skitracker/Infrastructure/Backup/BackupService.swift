@@ -20,6 +20,8 @@ nonisolated struct BackupFile: Codable, Sendable {
         var maxAltitude: Double?
         var minAltitude: Double?
         var pointCount: Int
+        /// `TrackingMode.rawValue`; fehlt in älteren Backups (= Skitag).
+        var mode: String? = nil
         /// Alle Punkte, kodiert mit `TrackPointCodec` (im JSON als Base64).
         var points: Data
     }
@@ -45,6 +47,7 @@ final class BackupService {
                 note: day.note, distance: day.distance, movingTime: day.movingTime,
                 maxSpeed: day.maxSpeed, ascent: day.ascent, descent: day.descent,
                 maxAltitude: day.maxAltitude, minAltitude: day.minAltitude, pointCount: day.pointCount,
+                mode: day.mode == .ski ? nil : day.trackingMode,
                 points: TrackPointCodec.encode(repository.points(of: day)))
         }
         let file = BackupFile(version: BackupFile.currentVersion, exportedAt: .now,
@@ -73,6 +76,7 @@ final class BackupService {
             day.distance = d.distance; day.movingTime = d.movingTime; day.maxSpeed = d.maxSpeed
             day.ascent = d.ascent; day.descent = d.descent
             day.maxAltitude = d.maxAltitude; day.minAltitude = d.minAltitude; day.pointCount = d.pointCount
+            day.mode = d.mode.flatMap(TrackingMode.init(rawValue:)) ?? .ski
             context.insert(day)
             let points = TrackPointCodec.decode(d.points)
             if let first = points.first {
@@ -82,7 +86,7 @@ final class BackupService {
                 chunk.day = day
             }
             // Abschnitte werden nicht gesichert, sondern aus den Punkten neu berechnet.
-            try repository.store(repository.analyzer.analyze(points), in: day)
+            try repository.store(repository.analyzer(for: day).analyze(points), in: day)
             imported += 1
         }
         try context.save()

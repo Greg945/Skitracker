@@ -34,6 +34,17 @@ struct SettingsView: View {
                     }
 
                     Section {
+                        Toggle(isOn: Bindable(environment.mapSettings).onlineDetail) {
+                            SettingsRow(title: "Weltkarte online", systemImage: "globe.europe.africa", tint: Theme.accent)
+                        }
+                        .accessibilityIdentifier("settings.mapOnline")
+                    } header: {
+                        Text("Karte")
+                    } footer: {
+                        Text("Offline an Bord: Ischgl im Detail, Alpenraum und die ganze Welt grob. Mit „Weltkarte online“ lädt die Karte außerhalb davon Straßen und Orte aus dem Netz (OpenFreeMap); angesehene Gebiete bleiben im Zwischenspeicher. Die Aufzeichnung braucht nie Netz.")
+                    }
+
+                    Section {
                         Button("Backup exportieren", systemImage: "square.and.arrow.up", action: exportBackup)
                         Button("Backup importieren", systemImage: "square.and.arrow.down") { showImporter = true }
                         if let backupMessage {
@@ -62,7 +73,8 @@ struct SettingsView: View {
                             SettingsPage(title: "Testmodus") { testModeSection }
                         } label: {
                             SettingsRow(title: "Testmodus", systemImage: "testtube.2", tint: Theme.warning,
-                                        value: settings.replayFileName == nil ? "Aus" : "Replay")
+                                        value: settings.replayFileName != nil ? "Replay"
+                                            : settings.walkingTest ? "Gehen" : "Aus")
                         }
                         .accessibilityIdentifier("settings.testMode")
                     } header: {
@@ -120,6 +132,13 @@ struct SettingsView: View {
     @ViewBuilder
     private var testModeSection: some View {
         @Bindable var settings = environment.settings
+        Section {
+            Toggle("Test beim Gehen", isOn: $settings.walkingTest)
+                .disabled(environment.tracking.state != .idle)
+                .accessibilityIdentifier("settings.walkingTest")
+        } footer: {
+            Text("Zum Ausprobieren ohne Piste: Die Aufzeichnung nutzt Schwellwerte für Gehtempo. Gehen in der Ebene oder bergab zählt als „Abfahrt“, bergauf (ab etwa 5 % Steigung) als „Liftfahrt“, Stehen als Pause. Sturz-Hinweis und „Skigebiet verlassen“ sind aus. Solche Tage sind im Verlauf markiert und zählen nicht in Statistik und Rekorden.")
+        }
         Section {
             Picker("Datenquelle", selection: $settings.replayFileName) {
                 Text("Echte Sensoren").tag(String?.none)

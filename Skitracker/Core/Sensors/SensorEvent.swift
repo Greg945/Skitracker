@@ -46,6 +46,16 @@ nonisolated struct MotionReading: Hashable, Codable, Sendable {
     /// Effektivwert der Drehrate, rad/s.
     var rotation: Double
     var sampleCount: Int
+    /// Technik-Werte (`MotionFeatureExtractor`), nil bei älteren Aufzeichnungen.
+    /// Stärkste Drehrate um die senkrechte Achse (geglättet), rad/s; positiv = Linkskurve.
+    var yawRate: Double? = nil
+    /// Wechsel zwischen Links- und Rechtskurve in diesem Zeitraum.
+    var turnSwitches: Int? = nil
+    /// Höchste und niedrigste Gesamtbeschleunigung (mit Schwerkraft, geglättet), in g.
+    var maxG: Double? = nil
+    var minG: Double? = nil
+    /// Flugzeit (s) eines in diesem Zeitraum beendeten Sprungs, 0 = keiner.
+    var airtime: Double? = nil
 }
 
 /// Ergebnis des Bewegungs-Coprozessors.

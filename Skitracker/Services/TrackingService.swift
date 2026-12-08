@@ -31,6 +31,10 @@ final class TrackingService {
     private(set) var autoStopReason: AutoStopRule.Reason?
     /// Rohwerte aller Sensoren der laufenden Aufzeichnung (gedrosselt, für die Entwickler-Ansicht).
     private(set) var sensors = SensorSnapshot()
+    /// Modus der laufenden (oder letzten) Aufzeichnung: Skitag oder Testmodus Gehen.
+    private(set) var mode: TrackingMode = .ski
+    /// Liefert den Modus für einen neuen Tag (aus den Einstellungen).
+    @ObservationIgnored var trackingMode: () -> TrackingMode = { .ski }
 
     /// Wird von der App gesetzt (scenePhase). Unsichtbar = keine UI-Updates.
     var isUIVisible = true {
@@ -52,6 +56,7 @@ final class TrackingService {
     @ObservationIgnored private var lastDetection = Date.distantPast
     @ObservationIgnored private var policy = PowerPolicy()
     @ObservationIgnored private var configurables: [any LocationConfigurable] = []
+    @ObservationIgnored private var pausables: [any MotionPausable] = []
     /// Liefert die aktuellen Einstellungen (aus `PowerSettingsStore`).
     @ObservationIgnored var powerSettings: () -> PowerSettings = { .standard }
     @ObservationIgnored var automationSettings: () -> AutomationSettings = { .standard }
@@ -94,7 +99,7 @@ final class TrackingService {
     func analyzeLiveDay() async -> TrackData? {
         guard state == .recording, dayPoints.count >= 2 else { return nil }
         let points = dayPoints
-        let analyzer = repository.analyzer
+        let analyzer = repository.analyzer(for: mode)
         let result = await Task.detached(priority: .userInitiated) { analyzer.analyze(points) }.value
         return TrackData(points: points, segments: result.segments, resortID: result.resortID)
     }
@@ -108,8 +113,9 @@ final class TrackingService {
         resumedAfterRestart = false
         autoStopReason = nil
         do {
-            let day = try repository.startDay(at: .now)
-            engine = TrackingEngine()
+            mode = trackingMode()
+            let day = try repository.startDay(at: .now, mode: mode)
+            engine = TrackingEngine(tuning: mode.trackingTuning)
             dayPoints = []
             segments = []
             try await begin(day: day)
@@ -123,7 +129,8 @@ final class TrackingService {
     func restoreIfNeeded() async {
         guard state == .idle, let day = try? repository.activeDay() else { return }
         state = .starting
-        engine = repository.engine(of: day) ?? TrackingEngine()
+        mode = day.mode
+        engine = repository.engine(of: day) ?? TrackingEngine(tuning: mode.trackingTuning)
         dayPoints = repository.points(of: day)
         resumedAfterRestart = true
         do {
@@ -177,8 +184,9 @@ final class TrackingService {
         activeDayID = day.id
         sourceName = sources.map(\.name).joined(separator: ", ")
         // Akku-Steuerung: beginnt mit „in Bewegung“, damit der erste Punkt genau ist.
-        policy = PowerPolicy(settings: powerSettings())
+        policy = PowerPolicy(settings: powerSettings(), tuning: mode.powerTuning)
         configurables = sources.compactMap { $0 as? any LocationConfigurable }
+        pausables = sources.compactMap { $0 as? any MotionPausable }
         applyConfiguration(policy.configuration)
         powerState = policy.state
         lastMovement = nil
@@ -215,16 +223,27 @@ final class TrackingService {
     private func applyConfiguration(_ c: LocationConfiguration) {
         locationConfiguration = c
         for source in configurables { source.configuration = c }
+        updateMotionPause()
+    }
+
+    /// Bewegungssensoren nur in Bewegung (Abfahrt): im Lift und in Pausen braucht sie niemand.
+    /// Im Profil „Präzise“ laufen sie immer (Sturz-Hinweis).
+    private func updateMotionPause() {
+        let paused = policy.state != .moving && policy.settings.profile != .precise
+        for source in pausables where source.isPaused != paused { source.isPaused = paused }
     }
 
     private func handle(_ event: SensorEvent) {
         workingSensors.record(event)
         if let c = policy.process(event) { applyConfiguration(c) }
-        if powerState != policy.state { powerState = policy.state }
+        if powerState != policy.state {
+            powerState = policy.state
+            updateMotionPause()
+        }
         if let point = engine.process(event) {
             dayPoints.append(point)
-            if point.speed >= 1.5 { lastMovement = point.timestamp }
-            if let region = resortRegion {
+            if point.speed >= mode.movementSpeed { lastMovement = point.timestamp }
+            if mode.usesSkiSafetyRules, let region = resortRegion {
                 if region.contains(point.coordinate) { leftResortAt = nil }
                 else if leftResortAt == nil { leftResortAt = point.timestamp }
             }
@@ -234,7 +253,7 @@ final class TrackingService {
         if case .motion(let m) = event { fallDetector.noteMotion(m) }
         if case .location(let r) = event {
             latestAccuracy = r.horizontalAccuracy
-            if automationSettings().fallHint, let alert = fallDetector.process(r) {
+            if mode.usesSkiSafetyRules, automationSettings().fallHint, let alert = fallDetector.process(r) {
                 fallAlert = alert
                 onFall?(alert)
             }
@@ -264,7 +283,7 @@ final class TrackingService {
         sensors = workingSensors
         lastPublish = .now
         if state == .recording, lastPublish.timeIntervalSince(lastDetection) >= Self.detectionInterval {
-            segments = SegmentDetector.detect(dayPoints)
+            segments = SegmentDetector.detect(dayPoints, tuning: mode.segmentTuning)
             lastDetection = lastPublish
             trackRevision += 1
         }

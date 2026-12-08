@@ -37,6 +37,8 @@ nonisolated struct TrackingTuning: Codable, Hashable, Sendable {
     /// Beim Start liefert iOS oft einen zwischengespeicherten, alten Standort. Punkte, die beim
     /// Eintreffen älter sind als das (s), werden bis zum ersten frischen Punkt verworfen.
     var maxLocationAgeAtStart: TimeInterval = 10
+    /// Technik-Erkennung aus den Bewegungssensoren (Kurven, Aufkanten, Sprünge).
+    var motion = MotionTuning()
 
     static let standard = TrackingTuning()
 
@@ -62,5 +64,6 @@ nonisolated struct TrackingTuning: Codable, Hashable, Sendable {
         absoluteAltitudeCorrectionGain = value(.absoluteAltitudeCorrectionGain, d.absoluteAltitudeCorrectionGain)
         absoluteAltitudeHold = value(.absoluteAltitudeHold, d.absoluteAltitudeHold)
         maxLocationAgeAtStart = value(.maxLocationAgeAtStart, d.maxLocationAgeAtStart)
+        motion = value(.motion, d.motion)
     }
 }

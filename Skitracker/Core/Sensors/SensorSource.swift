@@ -17,6 +17,12 @@ protocol LocationConfigurable: AnyObject {
     var configuration: LocationConfiguration { get set }
 }
 
+/// Eine Quelle, die die Aufzeichnung anhalten kann, wenn ihre Daten gerade nicht gebraucht werden
+/// (Bewegungssensoren im Lift und in Pausen).
+protocol MotionPausable: AnyObject {
+    var isPaused: Bool { get set }
+}
+
 /// Wie genau und wie oft GPS messen soll. Wird von der `PowerPolicy` gesetzt.
 nonisolated struct LocationConfiguration: Hashable, Sendable {
     enum Accuracy: String, Codable, Sendable, CaseIterable {

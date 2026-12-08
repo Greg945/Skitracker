@@ -48,9 +48,18 @@ final class DayRepository {
     /// Abschnitte eines Tages; berechnet und speichert sie neu, wenn sie fehlen oder veraltet sind.
     func segments(of day: SkiDayRecord) -> [Segment] {
         if let stored = storedSegments(of: day) { return stored }
-        let result = analyzer.analyze(points(of: day))
+        let result = analyzer(for: day).analyze(points(of: day))
         try? store(result, in: day)
         return result.segments
+    }
+
+    /// Auswertung mit den Schwellwerten des Tages (Skitag oder Testmodus Gehen).
+    func analyzer(for day: SkiDayRecord) -> DayAnalyzer { analyzer(for: day.mode) }
+
+    func analyzer(for mode: TrackingMode) -> DayAnalyzer {
+        var a = analyzer
+        a.tuning = mode.segmentTuning
+        return a
     }
 
     func engine(of day: SkiDayRecord) -> TrackingEngine? {
@@ -59,8 +68,9 @@ final class DayRepository {
 
     // MARK: Schreiben
 
-    func startDay(at date: Date, resortID: String? = nil) throws -> SkiDayRecord {
+    func startDay(at date: Date, resortID: String? = nil, mode: TrackingMode = .ski) throws -> SkiDayRecord {
         let day = SkiDayRecord(startDate: date, resortID: resortID)
+        day.mode = mode
         context.insert(day)
         try context.save()
         return day
@@ -84,7 +94,7 @@ final class DayRepository {
         day.isActive = false
         day.endDate = engine.metrics.lastDate ?? .now
         day.engineState = nil   // nicht mehr nötig, spart Platz
-        try store(analyzer.analyze(points(of: day)), in: day)
+        try store(analyzer(for: day).analyze(points(of: day)), in: day)
     }
 
     /// Speichert Abschnitte und die Zähler für die Liste.

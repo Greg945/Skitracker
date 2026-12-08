@@ -63,6 +63,8 @@ struct ResortMapView: UIViewRepresentable {
     /// Karte in einer Liste: mit zwei Fingern verschieben, zoomen und drehen, ein Finger scrollt die
     /// Liste. Sonst (große Karte) alles mit einem Finger. Karten sind immer beweglich (7.12.2026).
     var embedded = false
+    /// Eigener Standort (Punkt mit Blickrichtung) und Folgen-Modus; nil = kein Standort.
+    var follow: Binding<UserFollowMode>?
     var onSelect: (MapSelection) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -73,11 +75,22 @@ struct ResortMapView: UIViewRepresentable {
         map.logoView.isHidden = true
         map.compassViewPosition = .topRight
         map.showsScale = true
-        map.minimumZoomLevel = 9
+        // Weltkarte: ganz herauszoomen erlaubt (offline grob, online genau).
+        map.minimumZoomLevel = 1
         map.maximumZoomLevel = 17.5
         map.setCenter(CLLocationCoordinate2D(latitude: resort.manifest.center[1], longitude: resort.manifest.center[0]),
                       zoomLevel: resort.manifest.zoom, animated: false)
+        // UI-Test: `-mapZoom <n>` (z. B. 2 = Weltkarte), da Kartengesten im Test nicht gehen.
+        if follow != nil, UserDefaults.standard.object(forKey: "mapZoom") != nil {
+            map.setZoomLevel(UserDefaults.standard.double(forKey: "mapZoom"), animated: false)
+        }
         context.coordinator.installTapRecognizer(on: map)
+        if follow != nil {
+            // MapLibre zeichnet Punkt, Genauigkeitskreis und Blickrichtung (Kompass) selbst und
+            // misst nur, solange die Karte sichtbar ist.
+            map.showsUserLocation = true
+            map.showsUserHeadingIndicator = true
+        }
         map.accessibilityIdentifier = "map.view"
         if embedded {
             // Zwei-Finger-Ziehen würde sonst neigen statt verschieben.
@@ -97,6 +110,8 @@ struct ResortMapView: UIViewRepresentable {
 
     func updateUIView(_ map: MLNMapView, context: Context) {
         context.coordinator.parent = self
+        if map.styleURL != styleURL { map.styleURL = styleURL }   // z. B. Online-Karte umgeschaltet
+        context.coordinator.applyFollow(on: map)
         context.coordinator.updateTrack(on: map)
         context.coordinator.updateMarker()
     }
@@ -131,10 +146,44 @@ struct ResortMapView: UIViewRepresentable {
 
         nonisolated func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             MainActor.assumeIsolated {
+                // Neuer Stil (auch nach dem Umschalten): Track und Markierung neu setzen.
+                shownTrack = nil
+                shownMarker = nil
                 addResortLayers(to: style)
                 addTrackLayers(to: style)
                 updateTrack(on: mapView)
                 updateMarker()
+            }
+        }
+
+        // MARK: Eigener Standort
+
+        private var appliedFollow: UserFollowMode?
+
+        func applyFollow(on map: MLNMapView) {
+            guard let mode = parent.follow?.wrappedValue, mode != appliedFollow else { return }
+            appliedFollow = mode
+            let target: MLNUserTrackingMode = switch mode {
+            case .off: .none
+            case .follow: .follow
+            case .heading: .followWithHeading
+            }
+            if map.userTrackingMode != target {
+                if mode != .off, map.zoomLevel < 13 { map.setZoomLevel(15, animated: false) }
+                map.setUserTrackingMode(target, animated: true, completionHandler: nil)
+            }
+        }
+
+        /// Verschieben beendet das Folgen (macht MapLibre selbst); den Knopf nachziehen.
+        nonisolated func mapView(_ mapView: MLNMapView, didChange mode: MLNUserTrackingMode, animated: Bool) {
+            MainActor.assumeIsolated {
+                let follow: UserFollowMode = switch mode {
+                case .follow: .follow
+                case .followWithHeading, .followWithCourse: .heading
+                default: .off
+                }
+                appliedFollow = follow
+                if let binding = parent.follow, binding.wrappedValue != follow { binding.wrappedValue = follow }
             }
         }
 

@@ -172,6 +172,7 @@ struct RunAnalysisSection: View {
     @State private var fastest: Int?
     @State private var selection: ElevationProfile.Sample?
     @State private var technique: TurnAnalysis?
+    @State private var motion: MotionTechnique?
 
     var body: some View {
         Section {
@@ -213,14 +214,18 @@ struct RunAnalysisSection: View {
             daySegments = data?.segments ?? environment.repository.segments(of: day)
             // Abschnitt passt nicht (mehr) zu den Punkten: nichts zeigen statt abstürzen.
             guard points.indices.contains(segment.endIndex), segment.startIndex <= segment.endIndex else {
-                samples = []; fastest = nil; technique = nil
+                samples = []; fastest = nil; technique = nil; motion = nil
                 return
             }
             let range = segment.startIndex...segment.endIndex
             samples = ElevationProfile.samples(points, range: range)
             fastest = segment.kind == .run ? SpeedHeatmap.fastestIndex(points, range: range) : nil
             technique = segment.kind == .run ? TurnAnalysis.analyze(points[range]) : nil
+            let mode = day.mode
+            motion = segment.kind == .run
+                ? MotionTechnique.analyze(points[range], tuning: mode.trackingTuning.motion) : nil
         }
+        if let m = motion { MotionTechniqueSection(technique: m) }
         if let t = technique { TechniqueSection(analysis: t) }
     }
 }
@@ -267,6 +272,56 @@ struct TechniqueSection: View {
             Text("Technik")
         } footer: {
             Text("Geschätzt aus dem GPS-Track (1 Punkt pro Sekunde). Bei kurzen, schnellen Schwüngen zählt die App eher zu wenig.")
+        }
+    }
+}
+
+/// Technik aus den Bewegungssensoren: Aufkantwinkel, Kurven, G-Kraft, Sprünge.
+struct MotionTechniqueSection: View {
+    let technique: MotionTechnique
+
+    private func degrees(_ v: Double) -> String { "\(Int(v.rounded()))°" }
+
+    var body: some View {
+        Section {
+            StatGroup(title: "Aufkanten", systemImage: "angle") {
+                StatCell(title: "Maximal", value: degrees(technique.maxLean), highlight: Theme.record)
+                    .accessibilityIdentifier("motion.maxLean")
+                StatCell(title: "Ø pro Kurve", value: degrees(technique.averageLean))
+                if let l = technique.leftLean {
+                    StatCell(title: "Links", value: degrees(l), systemImage: "arrow.turn.up.left")
+                }
+                if let r = technique.rightLean {
+                    StatCell(title: "Rechts", value: degrees(r), systemImage: "arrow.turn.up.right")
+                }
+            }
+            StatGroup(title: "Kurven", systemImage: "arrow.triangle.swap") {
+                StatCell(title: "Anzahl", value: "\(technique.turns)", detail: "laut Gyroskop")
+                    .accessibilityIdentifier("motion.turns")
+                StatCell(title: "Geschnitten", value: technique.carvingShare.formatted(.percent.precision(.fractionLength(0))),
+                         detail: "Kurven ab 35°")
+                StatCell(title: "Max. G-Kraft",
+                         value: technique.maxG.formatted(.number.precision(.fractionLength(1))) + " g")
+                if let balance = technique.sideBalance {
+                    StatCell(title: "Links/Rechts", value: abs(balance) < 3 ? "ausgeglichen"
+                                : "\(balance > 0 ? "links" : "rechts") +\(Int(abs(balance).rounded()))°")
+                }
+            }
+            StatGroup(title: "Sprünge", systemImage: "figure.skiing.crosscountry") {
+                StatCell(title: "Anzahl", value: "\(technique.jumps.count)")
+                    .accessibilityIdentifier("motion.jumps")
+                if let j = technique.longestJump {
+                    StatCell(title: "Längste Flugzeit",
+                             value: j.airtime.formatted(.number.precision(.fractionLength(2))) + " s",
+                             highlight: Theme.record)
+                    StatCell(title: "Höhe ca.", value: j.height.formatted(.number.precision(.fractionLength(1))) + " m")
+                    StatCell(title: "Weite ca.", value: Format.distance(j.distance))
+                }
+            }
+        } header: {
+            Text("Technik (Bewegungssensoren)")
+        } footer: {
+            Text("Aufkantwinkel geschätzt aus Drehrate (Gyroskop) und Tempo: tan φ = v · ω / g. Sprünge: Flugzeit, solange der Beschleunigungssensor fast 0 g misst. Bei kurzen Schwüngen dreht der Körper weniger als die Ski, der Winkel ist dann eher zu klein.")
         }
     }
 }

@@ -70,7 +70,7 @@ private struct DayRow: View {
                     chip(Format.altitude(day.descent), "arrow.down.right", Theme.glowPink)
                     chip(Format.speed(day.maxSpeed), "bolt.fill", Theme.record)
                 }
-                Text(Format.distance(day.distance))
+                Text(day.mode == .walkingTest ? "\(Format.distance(day.distance)) · Test beim Gehen" : Format.distance(day.distance))
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
             }

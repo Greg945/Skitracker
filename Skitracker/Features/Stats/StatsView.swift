@@ -4,7 +4,7 @@ import SwiftUI
 /// Statistik über alle Skitage: Summen, Rekorde, Pisten-Sammlung, welche Pisten und Lifte wie oft.
 struct StatsView: View {
     @Environment(AppEnvironment.self) private var environment
-    @Query(filter: #Predicate<SkiDayRecord> { !$0.isActive }, sort: \SkiDayRecord.startDate, order: .reverse)
+    @Query(filter: #Predicate<SkiDayRecord> { !$0.isActive && $0.trackingMode == "ski" }, sort: \SkiDayRecord.startDate, order: .reverse)
     private var days: [SkiDayRecord]
     @State private var totals: Totals?
 

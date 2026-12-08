@@ -19,6 +19,7 @@ struct MapScreen: View {
     @State private var dayTrack: MapTrack?
     /// UI-Test: `-mapSelect <groupKey>` öffnet beim ersten Anzeigen das Detailblatt.
     @State private var didApplyTestSelection = false
+    @State private var follow: UserFollowMode = .off
 
     private var tracking: TrackingService { environment.tracking }
 
@@ -58,11 +59,23 @@ struct MapScreen: View {
 
     private func map(_ resort: Resort) -> some View {
         ZStack(alignment: .bottom) {
-            ResortMap(resort: resort, track: currentTrack) { selection = $0 }
-            MapAttribution(text: resort.manifest.attribution)
+            ResortMap(resort: resort, track: currentTrack, follow: $follow) { selection = $0 }
+            VStack(alignment: .trailing, spacing: 8) {
+                Spacer()
+                LocateButton(mode: $follow)
+                    .padding(.trailing, 12)
+                MapAttribution(text: attribution(resort))
+                    .frame(maxWidth: .infinity)
+            }
         }
         .task(id: selectedDay?.id) { loadDayTrack() }
         .onAppear { applyTestSelection(resort) }
+    }
+
+    private func attribution(_ resort: Resort) -> String {
+        environment.mapSettings.onlineDetail
+            ? resort.manifest.attribution + " · " + MapStyle.onlineAttribution
+            : resort.manifest.attribution
     }
 
     private func applyTestSelection(_ resort: Resort) {
@@ -120,18 +133,22 @@ struct MapScreen: View {
 /// Wählt die Kartenansicht: MapLibre mit Offline-Basiskarte, wenn Metal verfügbar ist (jedes
 /// iPhone), sonst die vereinfachte Karte (Simulator ohne GPU).
 struct ResortMap: View {
+    @Environment(AppEnvironment.self) private var environment
     let resort: Resort
     var track: MapTrack?
     var fitToTrack = false
     var marker: GeoPoint?
     /// In einer Liste: Karte mit zwei Fingern bewegen, ein Finger scrollt die Liste.
     var embedded = false
+    /// Eigener Standort mit Blickrichtung und Folgen-Modus (nur die große Karte).
+    var follow: Binding<UserFollowMode>?
     var onSelect: (MapSelection) -> Void = { _ in }
 
     var body: some View {
-        if MetalSupport.isUsable, let style = try? MapStyle.prepare(resortID: resort.id) {
+        if MetalSupport.isUsable,
+           let style = try? MapStyle.prepare(resortID: resort.id, online: environment.mapSettings.onlineDetail) {
             ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, marker: marker,
-                          embedded: embedded, onSelect: onSelect)
+                          embedded: embedded, follow: follow, onSelect: onSelect)
                 .ignoresSafeArea(edges: .bottom)
         } else {
             SchematicMapView(resort: resort, track: track, fitToTrack: fitToTrack, marker: marker,
@@ -194,6 +211,56 @@ struct DayMapView: View {
             if let resort = environment.resort(id: data?.resortID ?? day.resortID) ?? environment.defaultResort {
                 ElementDetailSheet(resort: resort, selection: item).presentationDetents([.medium, .large])
             }
+        }
+    }
+}
+
+/// Was die Karte mit dem eigenen Standort macht.
+enum UserFollowMode: CaseIterable {
+    /// Standort-Punkt mit Blickrichtung wird gezeigt, die Karte bleibt, wo sie ist.
+    case off
+    /// Karte folgt dem Standort (Norden oben).
+    case follow
+    /// Karte folgt und dreht sich mit der Blickrichtung.
+    case heading
+
+    var next: UserFollowMode {
+        switch self { case .off: .follow; case .follow: .heading; case .heading: .off }
+    }
+}
+
+/// Knopf „Mein Standort“: aus → folgen → mit Blickrichtung drehen.
+struct LocateButton: View {
+    @Binding var mode: UserFollowMode
+
+    var body: some View {
+        Button {
+            mode = mode.next
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 18, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .background(.regularMaterial, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(mode == .off ? Color.primary : Color.accentColor)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("map.locate")
+    }
+
+    private var icon: String {
+        switch mode {
+        case .off: "location"
+        case .follow: "location.fill"
+        case .heading: "location.north.line.fill"
+        }
+    }
+
+    private var label: String {
+        switch mode {
+        case .off: "Mein Standort"
+        case .follow: "Karte folgt dem Standort"
+        case .heading: "Karte dreht mit der Blickrichtung"
         }
     }
 }

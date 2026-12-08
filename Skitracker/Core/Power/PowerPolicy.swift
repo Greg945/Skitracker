@@ -16,8 +16,33 @@ nonisolated struct PowerSettings: Codable, Hashable, Sendable {
     /// Nur für „Benutzerdefiniert“: GPS während der Fahrt.
     var customAccuracy: LocationConfiguration.Accuracy = .best
     var customDistanceFilter: Double = 5
+    /// Technik-Analyse: Bewegungssensoren (Gyroskop, Beschleunigung) während der Abfahrten für
+    /// Aufkantwinkel, Kurven und Sprünge. Im Lift und in Pausen angehalten. Nicht im Akku-Sparer.
+    var motionAnalysis = true
 
     static let standard = PowerSettings()
+
+    /// Ob die Bewegungssensoren laufen sollen.
+    var usesMotionSensors: Bool {
+        profile == .precise || (motionAnalysis && profile != .batterySaver)
+    }
+
+    init() {}
+
+    /// Tolerant: Fehlende (neue) Felder bekommen den Standardwert, statt alle Einstellungen zu verlieren.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = PowerSettings()
+        func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            ((try? c.decodeIfPresent(T.self, forKey: key)) ?? nil) ?? fallback
+        }
+        profile = value(.profile, d.profile)
+        throttleInLift = value(.throttleInLift, d.throttleInLift)
+        autoPause = value(.autoPause, d.autoPause)
+        customAccuracy = value(.customAccuracy, d.customAccuracy)
+        customDistanceFilter = value(.customDistanceFilter, d.customDistanceFilter)
+        motionAnalysis = value(.motionAnalysis, d.motionAnalysis)
+    }
 }
 
 /// Steuert GPS je nach erkanntem Zustand: Fahrt (genau), Lift (gedrosselt), Stillstand (Minimum).

@@ -1,0 +1,142 @@
+import Foundation
+
+/// Ein Vektor im Gerätekoordinatensystem (ohne simd/CoreMotion, damit Core frei bleibt).
+nonisolated struct Vector3: Hashable, Codable, Sendable {
+    var x: Double, y: Double, z: Double
+
+    static let zero = Vector3(x: 0, y: 0, z: 0)
+    var length: Double { (x * x + y * y + z * z).squareRoot() }
+    func dot(_ o: Vector3) -> Double { x * o.x + y * o.y + z * o.z }
+    static func + (a: Vector3, b: Vector3) -> Vector3 { Vector3(x: a.x + b.x, y: a.y + b.y, z: a.z + b.z) }
+    static func * (a: Vector3, f: Double) -> Vector3 { Vector3(x: a.x * f, y: a.y * f, z: a.z * f) }
+}
+
+/// Eine Messung der Bewegungssensoren (wie `CMDeviceMotion`, Einheiten wie dort).
+nonisolated struct MotionSample: Hashable, Sendable {
+    /// Sekunden, beliebiger Nullpunkt (z. B. seit Gerätestart).
+    var time: TimeInterval
+    /// Beschleunigung ohne Schwerkraft, g.
+    var userAcceleration: Vector3
+    /// Schwerkraft im Gerätesystem, g (Länge ≈ 1, zeigt nach unten).
+    var gravity: Vector3
+    /// Drehrate, rad/s (Rechte-Hand-Regel).
+    var rotationRate: Vector3
+}
+
+/// Schwellwerte der Technik-Erkennung aus den Bewegungssensoren. Teil von `TrackingTuning`.
+/// DEVICE-VERIFY: Werte mit echten Abfahrten (iPhone in Jacken- oder Hosentasche) prüfen.
+nonisolated struct MotionTuning: Codable, Hashable, Sendable {
+    /// Glättung der Drehrate um die Senkrechte, s (filtert Wackeln, lässt Kurven durch).
+    var yawSmoothing: TimeInterval = 0.3
+    /// Ab dieser geglätteten Drehrate zählt eine Kurve nach links bzw. rechts, rad/s.
+    var turnYawRate: Double = 0.35
+    /// Glättung der Gesamtbeschleunigung für die G-Kraft, s.
+    var gSmoothing: TimeInterval = 0.15
+    /// Darunter (Gesamtbeschleunigung, g) ist man in der Luft (freier Fall).
+    var freefallG: Double = 0.35
+    /// Ein Sprung braucht so viel Flugzeit (s); kürzer = Bodenwelle.
+    var minAirtime: TimeInterval = 0.25
+    /// Länger in der Luft ist kein Sprung (z. B. iPhone fällt herunter), s.
+    var maxAirtime: TimeInterval = 4
+    /// Aufkantwinkel nur ab diesem Tempo schätzen, m/s (darunter zu ungenau).
+    var minLeanSpeed: Double = 4
+    /// Ab diesem Aufkantwinkel (Grad, Spitze einer Kurve) gilt eine Kurve als geschnitten (Carving).
+    var carvingLean: Double = 35
+    /// Kleinster Winkel, der als Kurve zählt, Grad.
+    var minTurnLean: Double = 8
+
+    static let standard = MotionTuning()
+}
+
+/// Verdichtet Bewegungssensor-Messungen (25 Hz) zu einem `MotionReading` pro Sekunde: Stoß,
+/// Vibration und Drehrate wie bisher, dazu Kurven (Drehrate um die Senkrechte, egal wie das
+/// iPhone in der Tasche liegt), G-Kraft und Sprünge (freier Fall = Gesamtbeschleunigung ≈ 0 g).
+///
+/// Rein und deterministisch, damit es mit künstlichen Kurven und Sprüngen testbar ist.
+nonisolated struct MotionFeatureExtractor: Sendable {
+    var tuning: MotionTuning
+    /// Länge eines Zeitraums, s.
+    var window: TimeInterval = 1
+
+    private var start: TimeInterval?
+    private var lastTime: TimeInterval?
+    private var peak = 0.0, sumAcc = 0.0, sumRot = 0.0, count = 0
+    private var yaw = 0.0, peakYaw = 0.0
+    private var side = 0, switches = 0
+    private var g: Double?, maxG = 0.0, minG = Double.infinity
+    private var freefallStart: TimeInterval?
+    private var airtime = 0.0
+
+    init(tuning: MotionTuning = .standard) { self.tuning = tuning }
+
+    /// Nimmt eine Messung auf; gibt nach Ablauf eines Zeitraums dessen Zusammenfassung zurück.
+    mutating func add(_ s: MotionSample) -> MotionReading.Features? {
+        let dt = lastTime.map { min(max(s.time - $0, 0), 0.2) } ?? 0
+        lastTime = s.time
+        if start == nil { start = s.time }
+
+        let acc = s.userAcceleration.length
+        peak = max(peak, acc)
+        sumAcc += acc * acc
+        let rot = s.rotationRate.length
+        sumRot += rot * rot
+        count += 1
+
+        // Drehung um die Senkrechte: Schwerkraft zeigt nach unten, also Achse „oben“ = −g.
+        // Positiv = gegen den Uhrzeigersinn von oben = Linkskurve.
+        let gLen = s.gravity.length
+        let rawYaw = gLen > 0.5 ? -s.rotationRate.dot(s.gravity) / gLen : 0
+        yaw += (rawYaw - yaw) * Self.alpha(dt, tuning.yawSmoothing)
+        if abs(yaw) > abs(peakYaw) { peakYaw = yaw }
+        if yaw > tuning.turnYawRate, side != 1 {
+            if side == -1 { switches += 1 }
+            side = 1
+        } else if yaw < -tuning.turnYawRate, side != -1 {
+            if side == 1 { switches += 1 }
+            side = -1
+        }
+
+        // Gesamtbeschleunigung (was ein Beschleunigungsmesser wirklich spürt), in g.
+        let total = (s.gravity + s.userAcceleration).length
+        let smoothG = g.map { $0 + (total - $0) * Self.alpha(dt, tuning.gSmoothing) } ?? total
+        g = smoothG
+        maxG = max(maxG, smoothG)
+        minG = min(minG, total)
+        if total < tuning.freefallG {
+            if freefallStart == nil { freefallStart = s.time }
+        } else if let begin = freefallStart {
+            let duration = s.time - begin
+            if duration >= tuning.minAirtime, duration <= tuning.maxAirtime { airtime = max(airtime, duration) }
+            freefallStart = nil
+        }
+
+        guard let st = start, s.time - st >= window else { return nil }
+        let n = Double(count)
+        let out = MotionReading.Features(
+            peakAcceleration: peak, vibration: (sumAcc / n).squareRoot(), rotation: (sumRot / n).squareRoot(),
+            sampleCount: count, yawRate: peakYaw, turnSwitches: switches, maxG: maxG,
+            minG: minG.isFinite ? minG : 1, airtime: airtime)
+        start = nil
+        peak = 0; sumAcc = 0; sumRot = 0; count = 0
+        peakYaw = 0; switches = 0; maxG = 0; minG = .infinity; airtime = 0
+        return out
+    }
+
+    private static func alpha(_ dt: TimeInterval, _ tau: TimeInterval) -> Double {
+        tau > 0 ? min(1, dt / tau) : 1
+    }
+}
+
+nonisolated extension MotionReading {
+    /// Zusammenfassung eines Zeitraums ohne Zeitstempel (den setzt die Quelle).
+    struct Features: Hashable, Sendable {
+        var peakAcceleration: Double, vibration: Double, rotation: Double, sampleCount: Int
+        var yawRate: Double, turnSwitches: Int, maxG: Double, minG: Double, airtime: Double
+    }
+
+    init(timestamp: Date, features f: Features) {
+        self.init(timestamp: timestamp, peakAcceleration: f.peakAcceleration, vibration: f.vibration,
+                  rotation: f.rotation, sampleCount: f.sampleCount, yawRate: f.yawRate,
+                  turnSwitches: f.turnSwitches, maxG: f.maxG, minG: f.minG, airtime: f.airtime)
+    }
+}

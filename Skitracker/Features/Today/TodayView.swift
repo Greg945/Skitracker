@@ -16,6 +16,12 @@ struct TodayView: View {
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("today.signatureWarning")
                     }
+                    if tracking.state == .idle ? environment.settings.walkingTest : tracking.mode == .walkingTest {
+                        Banner(text: String(localized: "Testmodus Gehen: Gehen zählt als Abfahrt, bergauf als Lift"),
+                               systemImage: "figure.walk", tint: Theme.glowViolet)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("today.walkingTest")
+                    }
                     if tracking.state == .idle {
                         idleHeader
                     } else {

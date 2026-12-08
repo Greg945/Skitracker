@@ -19,9 +19,10 @@ final class SkitrackerUITests: XCTestCase {
         for _ in 0..<4 where !diagnostics.isHittable { app.swipeUp() }
         diagnostics.tap()
 
-        // Erstes Replay wählen
+        // Erstes mitgeliefertes Replay wählen (echte Rohdaten-Aufzeichnungen haben keine Sollwerte)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quelle'")).firstMatch.tap()
-        let replayOption = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Replay:'")).firstMatch
+        let replayOption = app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH 'Replay:' AND NOT (label CONTAINS 'Rohdaten')")).firstMatch
         XCTAssertTrue(replayOption.waitForExistence(timeout: 5))
         replayOption.tap()
 
@@ -186,6 +187,54 @@ final class SkitrackerUITests: XCTestCase {
     }
 
     /// Offline-Karte mit Pisten, Liften und dem Track eines Tages auf echten Ischgler Pisten.
+    /// Weltkarte mit eigenem Standort, Standort und Blickrichtung im Pistenplan, Testmodus Gehen.
+    func testWorldMapLocationAndPlanMarker() throws {
+        let app = XCUIApplication()
+        // Fester Standort auf der Idalp, Blick nach Südosten (Richtung Greitspitze).
+        app.launchArguments = ["-uiTesting", "YES", "-planLocation", "46.9800,10.3215,140", "-mapZoom", "3.5"]
+        addUIInterruptionMonitor(withDescription: "Standort") { alert in
+            for label in ["Beim Verwenden der App erlauben", "Allow While Using App", "Einmal erlauben", "Allow Once"]
+            where alert.buttons[label].exists {
+                alert.buttons[label].tap()
+                return true
+            }
+            return false
+        }
+        app.launch()
+
+        app.tabBars.buttons["Karte"].tap()
+        let locate = app.buttons["map.locate"]
+        XCTAssertTrue(locate.waitForExistence(timeout: 10))
+        sleep(5)   // Kacheln rendern (Start mit `-mapZoom 3.5`: Europa)
+        attachScreenshot(app, name: "W2-Weltkarte")
+        locate.tap()
+        sleep(5)
+        attachScreenshot(app, name: "W1-Karte-Standort")
+
+        app.segmentedControls["map.mode"].buttons["Pistenplan"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["map.plan"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["plan.marker"].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "W3-Pistenplan-Standort")
+        app.buttons["plan.locate"].tap()
+        sleep(2)
+        attachScreenshot(app, name: "W4-Pistenplan-gezoomt")
+
+        app.tabBars.buttons["Einstellungen"].tap()
+        let testMode = app.buttons["settings.testMode"]
+        for _ in 0..<5 where !testMode.isHittable { app.swipeUp() }
+        testMode.tap()
+        let walking = app.switches["settings.walkingTest"]
+        XCTAssertTrue(walking.waitForExistence(timeout: 5))
+        let toggle = walking.switches.firstMatch.exists ? walking.switches.firstMatch : walking
+        toggle.tap()
+        app.tabBars.buttons["Heute"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["today.walkingTest"].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "W5-Heute-Gehen")
+        // Wieder aus (die Einstellung bleibt sonst für spätere Tests gespeichert).
+        app.tabBars.buttons["Einstellungen"].tap()
+        toggle.tap()
+    }
+
     func testMapShowsResortAndTrack() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "YES",

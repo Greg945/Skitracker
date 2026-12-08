@@ -119,7 +119,9 @@ nonisolated enum ReplayParser {
             case "motion":
                 entries.append(.init(offset: record.t, event: .motion(
                     MotionReading(timestamp: date, peakAcceleration: record.peak ?? 0, vibration: record.rms ?? 0,
-                                  rotation: record.rot ?? 0, sampleCount: record.n ?? 0))))
+                                  rotation: record.rot ?? 0, sampleCount: record.n ?? 0,
+                                  yawRate: record.yaw, turnSwitches: record.turns, maxG: record.maxG,
+                                  minG: record.minG, airtime: record.air))))
             case "truth":
                 if let kind = record.kind.flatMap(SegmentKind.init(rawValue:)) {
                     truth.append(.init(offset: record.t, kind: kind, keys: record.keys))
@@ -157,6 +159,7 @@ nonisolated enum ReplayParser {
         var activity: String?, confidence: String?, since: Double?
         var acc: Double?, prec: Double?
         var peak: Double?, rms: Double?, rot: Double?, n: Int?
+        var yaw: Double?, turns: Int?, maxG: Double?, minG: Double?, air: Double?
         var kind: String?
         var keys: [String]?
     }

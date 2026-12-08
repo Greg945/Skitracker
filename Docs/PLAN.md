@@ -538,6 +538,9 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 | Antippen auf der MapLibre-Karte nur am iPhone prüfbar (Simulator ohne Metal) | Treffer rechnet `ElementPicker` selbst aus der Geometrie (getestet), eigener Tipp-Erkenner läuft parallel zu MapLibres Gesten; Fangradius 22 pt am Gerät prüfen |
 | Absolute Höhe (`CMAltimeter`) im Hintergrund und bei Wetterumschwung unbekannt | Nur mit Genauigkeit ≤ 20 m, zieht den Barometer-Versatz langsam; ohne sie GPS-Höhe wie bisher. Rohdaten eines echten Tages prüfen |
 | Stoß-Schwelle 1,5 g für den Sturz-Hinweis geschätzt | Nur im Profil „Präzise“, Rohdaten (`motion`) echter Tage auswerten, Wert im Sensor-Labor prüfen |
+| Technik-Analyse (Aufkantwinkel aus v·ω, Sprünge aus freiem Fall) nur geschätzt; iPhone in der Tasche dreht anders als die Ski | Werte als „Schätzung“ beschriftet, Schwellwerte in `MotionTuning`; mit Rohdaten echter Abfahrten (und Video) prüfen, Akkuverbrauch des Gyroskops messen |
+| Online-Weltkarte (OpenFreeMap) braucht Netz und ist ein fremder Dienst | Nur Anzeige, abschaltbar (Einstellungen → Karte); Ischgl, Alpenraum und Welt grob bleiben offline; Tracking nie betroffen |
+| Pistenplan-Position: Panorama-Verzerrung | Thin-Plate-Spline durch 49 Liftstationen (Median-Fehler ~40 px von 5000); Passpunkte in `ischgl.pistenplan.json` nachbessern, falls am Berg daneben |
 | Lizenzen (Pistenplan, Daten) | OSM/ODbL-Daten mit Quellenangabe; offizielles Pistenplan-Bild nur für private Nutzung |
 
 ## 11. Entscheidungen von Greg (5.12.2026)
@@ -549,6 +552,8 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 5. Tracking von Hand starten, automatischer Start als Option.
 6. Kein Apple Health, Speicherung nur lokal.
 7. Keine vorhandenen GPX-Tracks: Testdaten werden erzeugt.
+8. (8.12.2026) Weltkarte gewünscht: offline Welt grob + Alpenraum + Ischgl, Details außerhalb online
+   (OpenFreeMap, abschaltbar). Pistendaten weiterhin nur Ischgl.
 
 Neue offene Fragen stehen in `CLAUDE.md`.
 
