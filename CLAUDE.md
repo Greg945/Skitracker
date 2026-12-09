@@ -266,7 +266,7 @@ Harte Regeln:
   DEVICE-VERIFY: Sturz-Hinweis im echten Gelände (Fehlalarme?), Technik-Werte mit echtem GPS.
   Nächster Schritt: offen, Greg fragen (Gerätetest am Berg, Feinschliff).
 
-- 6.12.2026: **Redesign „Neon Glacier“.** App immer im Dunkelmodus (`RootView`), Nachthimmel-Hintergrund
+- 6.12.2026: **Redesign „Neon Glacier“** (am 9.12. durch „Pulverschnee“ ersetzt, Lehren gelten weiter). App immer im Dunkelmodus (`RootView`), Nachthimmel-Hintergrund
   mit Polarlicht-Schimmer und Bergsilhouette, Eis-Cyan → Violett als Hauptverlauf, Orange → Pink für
   Lifte, Gold für Rekorde. Alles über `DesignSystem/Theme.swift` (Farben, `Spacing`, `Radius`,
   `AppTextStyle` + `.appText`) und `DesignSystem/Components.swift` (`AppBackground`, `.appScreen()`,
@@ -356,6 +356,21 @@ Harte Regeln:
   Bewegungssensoren aktiv sind oder Daten vorliegen. UI-Test `testLiveTechniqueOnToday` (Demo-Replay 40×).
   138 Unit-Tests + 15 UI-Tests am iPhone grün. Lehre: Container-`accessibilityIdentifier` überdeckt die IDs der
   Kinder → vorher `.accessibilityElement(children: .contain)`.
+
+- 9.12.2026: **Version 2.0 (Build 8): Redesign „Pulverschnee“ (helles Thema, 3 Tabs).** Nach Gregs Vorlage
+  (helle Ski-App mit gezeichneter Berglandschaft). App immer hell (`RootView`). Tokens in `DesignSystem/Theme.swift`
+  (Himmel/Schnee/Lavendel für die Landschaft, Tinte `#1F2347` für Text, Akzent Violett, Rosa → Violett nur auf dem
+  Hauptknopf, Pisten blau, Lifte rosa). Neue Bausteine: `AlpineScene` (gezeichnete Landschaft in einem `Canvas`,
+  statisch), `DayRelief` (Tag als Sägezahn-Silhouette, Lift hoch rosa, Piste runter blau; Erkennungszeichen der App),
+  `SpeedReadout`, `FigureLabel`, `FrostChip`, `.card()` (milchige Tafel), `.insetPanel()` (weiße Innenfläche),
+  `PrimaryButtonStyle`/`SecondaryButtonStyle`/`RoundIconButtonStyle`, `SwipeStartButton`. Keine Versalien, keine
+  Leuchteffekte, Gewichte bis Semibold. Tabs: **Heute** (`TodayView`: Karte bildschirmfüllend, Live-Tafel mit „Mehr“
+  für alle Werte, Technik, bisherige Fahrten), **Berg** (`Features/Mountain`: Landschaft mit Wetter, Pistenplan,
+  Pisten-Sammlung, Wartezeiten, deine Pisten/Lifte), **Saison** (`Features/Season`: Saison-Gebirge aus den
+  Tagesreliefs, Umschalter Skitage | Rekorde als Lifttickets; `SeasonTotals` rechnet für Berg und Saison).
+  Einstellungen als Blatt über `SettingsButton` (Zahnrad, `open.settings`, „Fertig“ = `settings.done`).
+  `MapScreen` und `StatsView` entfallen, `HistoryView.swift` heißt jetzt `DayDetailView.swift`. Teilen-Bild ebenfalls hell.
+  UI-Test-Hilfen `openSettings`/`closeSettings`/`firstDay`; `-mapSelect` öffnet das Blatt erst, wenn ein Tag gespeichert ist.
 
 ## Offene Fragen
 

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Kopf des Detailblatts: Name, Farbe der Piste bzw. Lift-Symbol und deine wichtigsten Zahlen.
+/// Kopf des Detailblatts: Nummer in Pistenfarbe bzw. Lift-Symbol, Name, ob schon gefahren, und deine
+/// wichtigsten Zahlen (oder die Eckdaten, solange du sie noch nicht gefahren bist).
 struct ElementHeroCard: View {
     let selection: MapSelection
     /// nil = wird noch berechnet
@@ -9,13 +10,13 @@ struct ElementHeroCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.l) {
-            HStack(alignment: .top, spacing: Spacing.m) {
+            HStack(alignment: .center, spacing: Spacing.m) {
                 badge
                 VStack(alignment: .leading, spacing: Spacing.xxs) {
-                    Text(subtitle).appText(.eyebrow).foregroundStyle(.white.opacity(0.8))
+                    Text(subtitle).font(.subheadline).foregroundStyle(Theme.textSecondary)
                     Text(title)
                         .appText(.title)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.textPrimary)
                         .lineLimit(2)
                         .minimumScaleFactor(0.7)
                 }
@@ -24,39 +25,37 @@ struct ElementHeroCard: View {
             if let stats {
                 status(ridden: !stats.rides.isEmpty)
                 if stats.rides.isEmpty {
-                    HStack(spacing: Spacing.s) { factPills }
+                    HStack(spacing: Spacing.m) { factFigures }
+                        .insetPanel(padding: Spacing.m)
                 } else {
-                    VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
                         Text("\(stats.count)×")
-                            .font(.system(size: 52, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.white)
+                            .appText(.hero)
+                            .foregroundStyle(Theme.textPrimary)
                             .monospacedDigit()
                             .accessibilityIdentifier("map.detail.count")
-                        Text(stats.dayCount == 1 ? "gefahren an 1 Tag" : "gefahren an \(stats.dayCount) Tagen")
-                            .appText(.eyebrow)
-                            .foregroundStyle(.white.opacity(0.8))
+                        Text(stats.dayCount == 1 ? "an 1 Tag" : "an \(stats.dayCount) Tagen")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.textSecondary)
                     }
-                    HStack(spacing: Spacing.s) { pills(stats) }
+                    HStack(spacing: Spacing.m) { figures(stats) }
+                        .insetPanel(padding: Spacing.m)
                 }
             } else {
-                ProgressView().tint(.white)
+                ProgressView().tint(Theme.accent)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .gradientCard(gradient, padding: Spacing.xl)
+        .card(padding: Spacing.l, radius: Radius.xl)
         .accessibilityElement(children: .contain)
     }
 
-    /// „Schon gefahren ✓“ bzw. „Noch nicht gefahren“.
+    /// „Schon gefahren“ bzw. „Noch nicht gefahren“.
     private func status(ridden: Bool) -> some View {
         Label(ridden ? "Schon gefahren" : "Noch nicht gefahren",
-              systemImage: ridden ? "checkmark.seal.fill" : "circle.dashed")
-            .font(.subheadline.weight(.bold))
-            .foregroundStyle(ridden ? Theme.success : .white)
-            .padding(.horizontal, Spacing.m)
-            .padding(.vertical, Spacing.xs + 2)
-            .background(ridden ? Color.black.opacity(0.35) : Color.white.opacity(0.15), in: Capsule())
-            .overlay(Capsule().strokeBorder(ridden ? Theme.success.opacity(0.7) : .white.opacity(0.4), lineWidth: 1))
+              systemImage: ridden ? "checkmark.circle.fill" : "circle.dashed")
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(ridden ? Theme.success : Theme.textSecondary)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(ridden ? "Schon gefahren" : "Noch nicht gefahren")
             .accessibilityIdentifier("map.detail.status")
@@ -64,34 +63,27 @@ struct ElementHeroCard: View {
 
     /// Eckdaten, wenn du noch nie gefahren bist.
     @ViewBuilder
-    private var factPills: some View {
-        HeroStatPill(value: facts.length > 0 ? Format.distance(facts.length) : "–", title: "Länge", systemImage: "ruler")
-        HeroStatPill(value: Format.altitude(facts.drop), title: "Höhenmeter", systemImage: "arrow.up.and.down")
+    private var factFigures: some View {
+        FigureLabel(value: facts.length > 0 ? Format.distance(facts.length) : "–", title: "Länge")
+        FigureLabel(value: Format.altitude(facts.drop), title: "Höhenmeter")
         if isLift {
-            HeroStatPill(value: facts.duration.map(Format.duration) ?? "–", title: "Fahrzeit", systemImage: "clock")
+            FigureLabel(value: facts.duration.map(Format.duration) ?? "–", title: "Fahrzeit")
         } else {
-            HeroStatPill(value: facts.estimatedRunTime.map { "ca. " + Format.duration($0) } ?? "–",
-                         title: "Fahrzeit", systemImage: "clock")
+            FigureLabel(value: facts.estimatedRunTime.map { "ca. " + Format.duration($0) } ?? "–", title: "Fahrzeit")
         }
     }
 
     @ViewBuilder
-    private func pills(_ stats: ElementStats) -> some View {
+    private func figures(_ stats: ElementStats) -> some View {
         if stats.isLift {
-            HeroStatPill(value: stats.averageWait.map(Format.duration) ?? "–", title: "Ø Warten", systemImage: "hourglass")
-            HeroStatPill(value: stats.averageRideTime.map(Format.duration) ?? "–", title: "Ø Fahrt", systemImage: "clock")
-            HeroStatPill(value: Format.altitude(stats.totalAscent), title: "Hm bergauf", systemImage: "arrow.up.right")
+            FigureLabel(value: stats.averageWait.map(Format.duration) ?? "–", title: "Ø Warten")
+            FigureLabel(value: stats.averageRideTime.map(Format.duration) ?? "–", title: "Ø Fahrt")
+            FigureLabel(value: Format.altitude(stats.totalAscent), title: "Bergauf")
         } else {
-            HeroStatPill(value: stats.fastestTime.map { Format.duration($0.duration) } ?? "–",
-                         title: "Bestzeit", systemImage: "stopwatch")
-            HeroStatPill(value: kmh(stats.topSpeed?.maxSpeed), title: "Max km/h", systemImage: "bolt.fill")
-            HeroStatPill(value: facts.length > 0 ? Format.distance(facts.length) : "–", title: "Länge", systemImage: "ruler")
+            FigureLabel(value: stats.fastestTime.map { Format.duration($0.duration) } ?? "–", title: "Bestzeit")
+            FigureLabel(value: Format.speed(stats.topSpeed?.maxSpeed), title: "Max", valueColor: Theme.record)
+            FigureLabel(value: facts.length > 0 ? Format.distance(facts.length) : "–", title: "Länge")
         }
-    }
-
-    private func kmh(_ speed: Double?) -> String {
-        guard let speed, speed > 0 else { return "–" }
-        return (speed * 3.6).formatted(.number.precision(.fractionLength(1)))
     }
 
     private var isLift: Bool { if case .lift = selection { true } else { false } }
@@ -115,30 +107,20 @@ struct ElementHeroCard: View {
             switch selection {
             case .piste(let p):
                 Text(p.ref ?? "–")
-                    .font(.system(.title3, design: .rounded).weight(.heavy))
-                    .foregroundStyle(.white)
+                    .font(.system(.title3, weight: .medium))
+                    .foregroundStyle(Theme.onInk)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .padding(Spacing.xs)
+                    .frame(width: 52, height: 52)
+                    .background(Circle().fill(p.difficulty.mapColor))
             case .lift:
-                Image(systemName: "cablecar.fill")
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(.white)
+                Image(systemName: "cablecar")
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(Theme.lift)
+                    .frame(width: 52, height: 52)
+                    .background(Circle().fill(Theme.lift.opacity(0.12)))
             }
-        }
-        .frame(width: 52, height: 52)
-        .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(.white.opacity(0.4), lineWidth: 1))
-    }
-
-    private var gradient: LinearGradient {
-        switch selection {
-        case .piste(let p):
-            let c = p.difficulty.mapColor
-            return LinearGradient(colors: [c, c.opacity(0.55), Theme.glowViolet.opacity(0.6)],
-                                  startPoint: .topLeading, endPoint: .bottomTrailing)
-        case .lift:
-            return Theme.hotGradient
         }
     }
 }
@@ -154,14 +136,14 @@ struct ElementRideRow: View {
         HStack(spacing: Spacing.m) {
             VStack(spacing: 0) {
                 Text(ride.start.formatted(.dateTime.day()))
-                    .font(.system(.headline, design: .rounded).weight(.heavy))
+                    .font(.system(.title3, weight: .light))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.textPrimary)
                 Text(ride.start.formatted(.dateTime.month(.abbreviated).locale(Locale(identifier: "de_AT"))))
-                    .appText(.eyebrow)
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
             }
-            .foregroundStyle(.white)
-            .frame(width: 44, height: 46)
-            .background(isLift ? Theme.hotGradient : Theme.accentGradient,
-                        in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+            .frame(width: 44)
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 HStack(spacing: Spacing.xs) {
                     Text(ride.start.formatted(date: .omitted, time: .shortened))
@@ -170,7 +152,7 @@ struct ElementRideRow: View {
                     if isBest {
                         Image(systemName: "crown.fill")
                             .font(.caption)
-                            .foregroundStyle(Theme.goldGradient)
+                            .foregroundStyle(Theme.record)
                             .accessibilityLabel("Schnellste Fahrt")
                     }
                 }
@@ -216,5 +198,5 @@ struct CompactLabelStyle: LabelStyle {
             .padding()
     }
     .appScreen()
-    .preferredColorScheme(.dark)
+
 }

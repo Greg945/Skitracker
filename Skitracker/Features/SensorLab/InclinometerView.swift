@@ -17,7 +17,7 @@ struct InclinometerView: View {
                     Label(model.isHeld ? "Weiter messen" : "Wert festhalten",
                           systemImage: model.isHeld ? "play.fill" : "pause.fill")
                 }
-                .buttonStyle(GlowButtonStyle())
+                .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("incline.hold")
                 instructions
             }
@@ -38,10 +38,9 @@ struct InclinometerView: View {
         return VStack(spacing: Spacing.m) {
             ZStack {
                 SlopeShape(degrees: degrees ?? 0)
-                    .fill(Theme.iceGradient)
-                    .opacity(0.25)
+                    .fill(Theme.snowShade)
                 SlopeShape(degrees: degrees ?? 0)
-                    .stroke(Theme.accentGradient, lineWidth: 3)
+                    .stroke(Theme.rock, lineWidth: 3)
             }
             .frame(height: 120)
             .animation(.easeOut(duration: 0.15), value: degrees ?? 0)
@@ -168,5 +167,4 @@ private extension Inclinometer.Rating {
 
 #Preview {
     NavigationStack { InclinometerView() }
-        .preferredColorScheme(.dark)
 }

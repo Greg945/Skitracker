@@ -9,22 +9,19 @@ struct ShareDayView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
+            VStack(spacing: Spacing.l + 4) {
                 if let image {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFit()
-                        .clipShape(RoundedRectangle(cornerRadius: 18))
-                        .shadow(radius: 10, y: 4)
+                        .clipShape(RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
+                        .shadow(color: Theme.shadow, radius: 16, y: 8)
                         .accessibilityIdentifier("share.preview")
                     ShareLink(item: Image(uiImage: image),
                               preview: SharePreview("Mein Skitag", image: Image(uiImage: image))) {
                         Label("Bild teilen", systemImage: "square.and.arrow.up")
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("share.button")
                 } else {
                     ProgressView("Bild wird erstellt …")
@@ -32,6 +29,7 @@ struct ShareDayView: View {
             }
             .padding()
             .frame(maxHeight: .infinity)
+            .appScreen()
             .navigationTitle("Skitag teilen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -85,71 +83,72 @@ struct ShareCard: View {
     let points: [TrackPoint]
     let segments: [Segment]
 
-    private let ink = Color.white
-    private let soft = Color.white.opacity(0.7)
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(day.date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "de_AT"))))
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(soft)
-                Text(day.resortName ?? "Skitag")
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                    .foregroundStyle(ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-            }
-            TrackSketch(points: points, segments: segments)
-                .frame(height: 190)
-                .frame(maxWidth: .infinity)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
-            HStack(spacing: 10) {
-                big(Format.altitude(day.descent), "bergab")
-                big(Format.speed(day.maxSpeed), "Höchsttempo")
-            }
-            HStack(spacing: 10) {
-                small("\(day.runs)", "Abfahrten")
-                small("\(day.lifts)", "Lifte")
-                small(Format.distance(day.distance), "Strecke")
-            }
-            HStack {
-                if let longest = day.longestRun {
-                    Label("Längste Abfahrt \(Format.distance(longest))", systemImage: "ruler")
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .topLeading) {
+                AlpineScene()
+                    .frame(height: 160)
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    Text(day.date.formatted(.dateTime.weekday(.wide).day().month(.wide).year().locale(Locale(identifier: "de_AT"))))
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Theme.textSecondary)
+                    Text(day.resortName ?? "Skitag")
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 }
-                Spacer()
-                Label("Skitracker", systemImage: "figure.skiing.downhill")
-                    .fontWeight(.semibold)
+                .padding(Spacing.l + 4)
             }
-            .font(.system(size: 12))
-            .foregroundStyle(soft)
+            VStack(alignment: .leading, spacing: Spacing.m) {
+                TrackSketch(points: points, segments: segments)
+                    .frame(height: 136)
+                    .frame(maxWidth: .infinity)
+                    .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                HStack(spacing: Spacing.m) {
+                    big(Format.altitude(day.descent), "bergab")
+                    big(Format.speed(day.maxSpeed), "Höchsttempo")
+                }
+                HStack(spacing: Spacing.m) {
+                    small("\(day.runs)", "Abfahrten")
+                    small("\(day.lifts)", "Lifte")
+                    small(Format.distance(day.distance), "Strecke")
+                }
+                HStack {
+                    if let longest = day.longestRun {
+                        Text("Längste Abfahrt \(Format.distance(longest))")
+                    }
+                    Spacer()
+                    Text("Skitracker").fontWeight(.medium)
+                }
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.textTertiary)
+            }
+            .padding(.horizontal, Spacing.l + 4)
+            .padding(.top, -Spacing.l)
         }
-        .padding(22)
-        .frame(width: 360, height: 450)
-        .background(
-            LinearGradient(colors: [Color(red: 0.05, green: 0.16, blue: 0.36), Color(red: 0.13, green: 0.42, blue: 0.68)],
-                           startPoint: .top, endPoint: .bottom)
-        )
-        .environment(\.colorScheme, .dark)
+        .frame(width: 360, height: 450, alignment: .top)
+        .background(Theme.page)
+        .environment(\.colorScheme, .light)
     }
 
     private func big(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(value).font(.system(size: 28, weight: .bold, design: .rounded)).monospacedDigit()
+            Text(value).font(.system(size: 30, weight: .light)).monospacedDigit()
+                .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.system(size: 12)).foregroundStyle(soft)
+            Text(label).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
         }
-        .foregroundStyle(ink)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func small(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(value).font(.system(size: 18, weight: .semibold, design: .rounded)).monospacedDigit()
+            Text(value).font(.system(size: 17, weight: .medium)).monospacedDigit()
+                .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.system(size: 11)).foregroundStyle(soft)
+            Text(label).font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
         }
-        .foregroundStyle(ink)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -180,7 +179,7 @@ struct TrackSketch: View {
                 var path = Path()
                 path.move(to: pt(s.startIndex))
                 for i in s.startIndex + 1...hi { path.addLine(to: pt(i)) }
-                ctx.stroke(path, with: .color(.white.opacity(s.kind == .lift ? 0.55 : 0.3)),
+                ctx.stroke(path, with: .color(s.kind == .lift ? Theme.lift : Theme.textTertiary.opacity(0.6)),
                            style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: s.kind == .lift ? [3, 3] : []))
             }
             for s in segs where s.kind == .run {

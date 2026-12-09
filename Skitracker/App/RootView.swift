@@ -12,8 +12,7 @@ struct RootView: View {
             }
         }
         .tint(Theme.accent)
-
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
     }
 }
 

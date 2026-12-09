@@ -2,43 +2,14 @@ import SwiftUI
 
 // MARK: - Hintergrund
 
-/// Nachthimmel mit Polarlicht-Schimmer. Statisch (kein Dauer-Animieren, Akku hat Vorrang).
+/// Seitenhintergrund: oben ein Hauch Himmel, der in Schnee-Grau übergeht. Statisch.
 struct AppBackground: View {
     var body: some View {
-        ZStack {
-            LinearGradient(colors: [Theme.backgroundTop, Theme.backgroundBottom], startPoint: .top, endPoint: .bottom)
-            glow(Theme.glowCyan.opacity(0.45), size: 700).offset(x: -140, y: -320)
-            glow(Theme.glowViolet.opacity(0.45), size: 720).offset(x: 170, y: -180)
-            glow(Theme.glowPink.opacity(0.18), size: 600).offset(x: 120, y: 420)
-            MountainRidge()
-                .fill(LinearGradient(colors: [Color.white.opacity(0.05), .clear], startPoint: .top, endPoint: .bottom))
-                .frame(height: 220)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .offset(y: 120)
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-    }
-
-    /// Weicher Leuchtfleck als radialer Verlauf (kein Blur: billig zu rendern).
-    private func glow(_ color: Color, size: CGFloat) -> some View {
-        Circle()
-            .fill(RadialGradient(colors: [color, color.opacity(0)], center: .center, startRadius: 0, endRadius: size / 2))
-            .frame(width: size, height: size)
-    }
-}
-
-/// Gebirgssilhouette als Dekoration.
-struct MountainRidge: Shape {
-    func path(in rect: CGRect) -> Path {
-        let peaks: [(CGFloat, CGFloat)] = [(0, 0.75), (0.12, 0.45), (0.22, 0.6), (0.36, 0.15), (0.48, 0.5),
-                                           (0.58, 0.35), (0.70, 0.62), (0.82, 0.25), (0.92, 0.5), (1, 0.4)]
-        var p = Path()
-        p.move(to: CGPoint(x: 0, y: rect.maxY))
-        for (x, y) in peaks { p.addLine(to: CGPoint(x: rect.width * x, y: rect.height * y)) }
-        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-        p.closeSubpath()
-        return p
+        LinearGradient(stops: [.init(color: Theme.skyLow.opacity(0.7), location: 0),
+                               .init(color: Theme.page, location: 0.35)],
+                       startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
     }
 }
 
@@ -62,42 +33,27 @@ extension View {
             .listRowSeparator(.hidden)
     }
 
-    /// Große Karte als Kopf einer Listen-Section (ohne Zeilenhintergrund, volle Breite).
+    /// Großer Kopf als Header einer Listen-Section (ohne Zeilenhintergrund, volle Breite).
     func heroHeader() -> some View {
         textCase(nil)
             .listRowInsets(EdgeInsets(top: Spacing.s, leading: 0, bottom: Spacing.l, trailing: 0))
     }
 
-    /// Glas-artige Karte mit leuchtendem Rand.
+    /// Milchige Tafel mit weißem Rand und weichem Schatten (über Karte, Landschaft oder Seite).
     func card(padding: CGFloat = Spacing.l, radius: CGFloat = Radius.l) -> some View {
         modifier(CardModifier(padding: padding, radius: radius))
     }
 
-    /// Karte mit Farbverlauf als Fläche (Hero-Bereiche).
-    func gradientCard<S: ShapeStyle>(_ fill: S, padding: CGFloat = Spacing.l, radius: CGFloat = Radius.xl) -> some View {
+    /// Weiße Innenfläche in einer Tafel.
+    func insetPanel(padding: CGFloat = Spacing.l, radius: CGFloat = Radius.m) -> some View {
         self
             .padding(padding)
-            .background {
-                ZStack {
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .fill(fill)
-                        .blur(radius: 24)
-                        .opacity(0.45)
-                        .offset(y: 12)
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .fill(fill)
-                }
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.25), lineWidth: 1)
-            }
+            .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
 
-/// Hintergrund einer Karte: Fläche plus heller Rand, der nach unten rechts ausläuft.
-/// Bewusst ein eigener Modifier mit einfachem Typ (kein `strokeBorder` mit Verlauf in einer
-/// generischen Kette): Diese Kombination stürzte im Simulator beim Kopieren der View ab.
+/// Hintergrund einer Tafel. Eigener Modifier mit einfachem Typ: Lange generische Ketten mit
+/// `strokeBorder` stürzten früher beim Kopieren der View ab.
 struct CardModifier: ViewModifier {
     let padding: CGFloat
     let radius: CGFloat
@@ -105,9 +61,7 @@ struct CardModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(padding)
-            .background {
-                CardShape(radius: radius)
-            }
+            .background { CardShape(radius: radius) }
     }
 }
 
@@ -118,25 +72,25 @@ private struct CardShape: View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         shape
             .fill(Theme.surface)
-            .overlay(shape.inset(by: 0.5).stroke(Theme.strokeGradient, lineWidth: 1))
+            .overlay(shape.inset(by: 0.5).stroke(Theme.frostStroke, lineWidth: 1))
+            .shadow(color: Theme.shadow, radius: 16, y: 8)
     }
 }
 
 // MARK: - Bausteine
 
-/// Symbol in einem leuchtenden Kreis.
+/// Symbol in einem zarten Kreis. Farbe nur, wenn sie etwas bedeutet (Abfahrt, Lift, Warnung).
 struct IconBadge: View {
     let systemImage: String
-    var tint: Color = Theme.accent
+    var tint: Color = Theme.textSecondary
     var size: CGFloat = 30
 
     var body: some View {
         Image(systemName: systemImage)
-            .font(.system(size: size * 0.45, weight: .bold))
+            .font(.system(size: size * 0.44, weight: .medium))
             .foregroundStyle(tint)
             .frame(width: size, height: size)
-            .background(tint.opacity(0.18), in: Circle())
-            .overlay(Circle().strokeBorder(tint.opacity(0.35), lineWidth: 1))
+            .background(tint.opacity(0.12), in: Circle())
     }
 }
 
@@ -148,7 +102,10 @@ struct SectionTitle: View {
     var body: some View {
         HStack(spacing: Spacing.s) {
             if let systemImage {
-                Image(systemName: systemImage).foregroundStyle(Theme.accentGradient)
+                Image(systemName: systemImage)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Theme.textTertiary)
+                    .frame(width: 16)
             }
             Text(title).appText(.eyebrow).foregroundStyle(Theme.textSecondary)
             Spacer()
@@ -157,7 +114,7 @@ struct SectionTitle: View {
     }
 }
 
-/// Farbpunkt für Pisten. Mit hellem Rand, damit auch Schwarz auf dunklem Grund sichtbar ist.
+/// Farbpunkt für Pisten. Mit hellem Rand, damit er auch auf Karte und Farbe klar abgesetzt ist.
 struct PisteDot: View {
     let color: Color
     var size: CGFloat = 10
@@ -165,129 +122,242 @@ struct PisteDot: View {
     var body: some View {
         Circle().fill(color)
             .frame(width: size, height: size)
-            .overlay(Circle().strokeBorder(Color.white.opacity(0.7), lineWidth: 1))
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1))
     }
 }
 
-/// Fortschrittsring mit Neon-Verlauf.
+/// Fortschrittsring in einer Farbe.
 struct ProgressRing: View {
     let progress: Double
     var lineWidth: CGFloat = 8
-    var colors: [Color] = Theme.speedColors
+    var color: Color = Theme.accent
 
     var body: some View {
         let p = max(0.001, min(progress, 1))
         ZStack {
-            Circle().stroke(Color.white.opacity(0.08), lineWidth: lineWidth)
+            Circle().stroke(Theme.field, lineWidth: lineWidth)
             Circle().trim(from: 0, to: p)
-                .stroke(AngularGradient(colors: colors + [colors[0]], center: .center,
-                                        startAngle: .degrees(0), endAngle: .degrees(360)),
-                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .shadow(color: colors[colors.count / 2].opacity(0.6), radius: lineWidth)
         }
     }
 }
 
-/// Kleine Kennzahl auf einer Verlaufs-Karte (weiße Schrift auf halbtransparentem Feld).
-struct HeroStatPill: View {
+/// Wert mit kleiner Beschriftung darunter, links ausgerichtet (Tafeln, Köpfe).
+struct FigureLabel: View {
     let value: String
     let title: LocalizedStringKey
+    var valueColor: Color = Theme.textPrimary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xxs) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+            Text(value)
+                .appText(.metricSmall)
+                .foregroundStyle(valueColor)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Kleiner milchiger Hinweis-Chip über Karte oder Landschaft (GPS, Temperatur).
+struct FrostChip: View {
+    let text: String
     let systemImage: String
 
     var body: some View {
-        VStack(spacing: Spacing.xs) {
-            Image(systemName: systemImage).font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.85))
-            Text(value)
-                .appText(.metricSmall)
-                .foregroundStyle(.white)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(title).font(.caption2.weight(.semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, Spacing.s)
-        .background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
-        .accessibilityElement(children: .combine)
+        Label(text, systemImage: systemImage)
+            .font(.footnote.weight(.medium))
+            .monospacedDigit()
+            .foregroundStyle(Theme.textPrimary)
+            .padding(.horizontal, Spacing.m)
+            .frame(height: 32)
+            .background(Theme.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.frostStroke, lineWidth: 1))
+            .shadow(color: Theme.shadow, radius: 8, y: 4)
     }
 }
 
 // MARK: - Knöpfe
 
-/// Großer Leucht-Knopf mit Verlauf (Hauptaktion eines Bildschirms).
-struct GlowButtonStyle: ButtonStyle {
-    var gradient: LinearGradient = Theme.accentGradient
-    var glow: Color = Theme.glowViolet
+/// Runder Knopf mit Symbol: dunkel (Hauptsache daneben) oder milchig (über der Karte).
+struct RoundIconButtonStyle: ButtonStyle {
+    var dark = false
+    var size: CGFloat = 44
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.headline, design: .rounded).weight(.bold))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, Spacing.l + 2)
+            .font(.system(size: size * 0.4, weight: .medium))
+            .foregroundStyle(dark ? Theme.onInk : Theme.textPrimary)
+            .frame(width: size, height: size)
             .background {
-                ZStack {
-                    Capsule().fill(glow)
-                        .blur(radius: configuration.isPressed ? 8 : 20)
-                        .opacity(configuration.isPressed ? 0.3 : 0.6)
-                        .offset(y: 8)
-                    Capsule().fill(gradient)
+                if dark {
+                    Circle().fill(Theme.ink)
+                } else {
+                    Circle().fill(Theme.surface)
+                        .overlay(Circle().strokeBorder(Theme.frostStroke, lineWidth: 1))
+                        .shadow(color: Theme.shadow, radius: 8, y: 4)
                 }
             }
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .animation(Motion.quick, value: configuration.isPressed)
     }
 }
 
-/// Zurückhaltender Knopf mit Glasrand.
-struct GhostButtonStyle: ButtonStyle {
+/// Hauptaktion eines Bildschirms (Rosa → Violett).
+struct PrimaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(Theme.onInk)
+            .frame(maxWidth: .infinity)
+            .frame(height: 56)
+            .background(Theme.cta, in: Capsule())
+            .opacity(configuration.isPressed ? 0.9 : 1)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(Motion.quick, value: configuration.isPressed)
+    }
+}
+
+/// Zweite Aktion: weiße Kapsel mit Haarlinie.
+struct SecondaryButtonStyle: ButtonStyle {
     var tint: Color = Theme.textPrimary
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.headline, design: .rounded).weight(.semibold))
+            .font(.headline)
             .foregroundStyle(tint)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, Spacing.l)
-            .background(Theme.surface, in: Capsule())
-            .overlay(Capsule().strokeBorder(tint.opacity(0.4), lineWidth: 1))
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
+            .frame(height: 56)
+            .background(Theme.surfaceRaised, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1))
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(Motion.quick, value: configuration.isPressed)
     }
 }
 
-/// Kleiner Hinweis-Streifen (Warnung, Info).
+/// Startknopf als Schieber: weißer Knopf links, Verlauf dahinter. Ziehen nach rechts oder Tippen
+/// startet; beim Tippen gleitet der Knopf sichtbar ans Ende, dann folgt die Aktion.
+struct SwipeStartButton: View {
+    let title: LocalizedStringKey
+    var systemImage = "chevron.right"
+    var identifier = ""
+    let action: () -> Void
+    @State private var drag: CGFloat = 0
+    @State private var fired = false
+
+    private let knob: CGFloat = 48
+    private let inset: CGFloat = 4
+
+    var body: some View {
+        GeometryReader { geo in
+            let travel = max(0, geo.size.width - knob - inset * 2)
+            let offset = fired ? travel : min(max(0, drag), travel)
+            Button {
+                fire()
+            } label: {
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.cta)
+                    HStack(spacing: Spacing.s) {
+                        Spacer()
+                        Text(title).font(.headline)
+                        Spacer()
+                        Image(systemName: "chevron.forward.2")
+                            .font(.footnote.weight(.semibold))
+                            .opacity(0.7)
+                            .padding(.trailing, Spacing.l + 2)
+                    }
+                    .foregroundStyle(Theme.onInk)
+                    .padding(.leading, knob)
+                    .opacity(1 - Double(offset / max(travel, 1)) * 0.8)
+                    Image(systemName: systemImage)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: knob, height: knob)
+                        .background(Circle().fill(Theme.snow))
+                        .padding(inset)
+                        .offset(x: offset)
+                        .gesture(DragGesture(minimumDistance: 4)
+                            .onChanged { drag = $0.translation.width }
+                            .onEnded { value in
+                                if value.translation.width > travel * 0.7 { fire() } else {
+                                    withAnimation(Motion.enter) { drag = 0 }
+                                }
+                            })
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(title))
+            .accessibilityIdentifier(identifier)
+        }
+        .frame(height: knob + inset * 2)
+        .sensoryFeedback(.success, trigger: fired) { _, new in new }
+    }
+
+    private func fire() {
+        guard !fired else { return }
+        withAnimation(Motion.enter) { fired = true }
+        Task {
+            try? await Task.sleep(for: .milliseconds(260))
+            action()
+            try? await Task.sleep(for: .milliseconds(400))
+            fired = false
+            drag = 0
+        }
+    }
+}
+
+/// Kleiner Hinweis in einer Zeile (Warnung, Info), ohne eigene Karte.
 struct Banner: View {
     let text: String
     let systemImage: String
     var tint: Color = Theme.warning
 
     var body: some View {
-        HStack(spacing: Spacing.m) {
-            IconBadge(systemImage: systemImage, tint: tint, size: 32)
-            Text(text).font(.subheadline).foregroundStyle(Theme.textPrimary)
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+            Image(systemName: systemImage)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(width: 18)
+            Text(text).font(.footnote).foregroundStyle(Theme.textPrimary)
             Spacer(minLength: 0)
         }
-        .card(padding: Spacing.m, radius: Radius.m)
-        .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(tint.opacity(0.5), lineWidth: 1))
+        .padding(.horizontal, Spacing.m)
+        .padding(.vertical, Spacing.s + 2)
+        .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
     }
 }
 
 #Preview {
     ScrollView {
         VStack(spacing: Spacing.l) {
-            SectionTitle(title: "Heute", systemImage: "sparkles")
+            SectionTitle(title: "Heute", systemImage: "snowflake")
             Banner(text: "Signatur läuft in 2 Tagen ab", systemImage: "clock.badge.exclamationmark")
-            HStack { IconBadge(systemImage: "bolt.fill"); IconBadge(systemImage: "cablecar", tint: Theme.lift); PisteDot(color: .black) }
+            HStack {
+                IconBadge(systemImage: "figure.skiing.downhill", tint: Theme.run)
+                IconBadge(systemImage: "cablecar", tint: Theme.lift)
+                PisteDot(color: .black)
+                FrostChip(text: "−8 °C", systemImage: "thermometer.snowflake")
+            }
             ProgressRing(progress: 0.68, lineWidth: 12).frame(width: 120, height: 120)
-            Button("Skitag starten") {}.buttonStyle(GlowButtonStyle())
-            Button("Beenden") {}.buttonStyle(GhostButtonStyle(tint: Theme.danger))
-            Text("Karte").card()
+            SwipeStartButton(title: "Skitag starten") {}
+            HStack(spacing: Spacing.m) {
+                Button {} label: { Image(systemName: "chevron.up") }.buttonStyle(RoundIconButtonStyle(dark: true, size: 56))
+                Button("Beenden") {}.buttonStyle(SecondaryButtonStyle(tint: Theme.danger))
+            }
+            HStack { FigureLabel(value: "4,9 km", title: "Strecke"); FigureLabel(value: "1523 m", title: "Höhe") }
+                .insetPanel()
+                .card(padding: Spacing.m)
         }
         .padding()
     }
     .appScreen()
-    .preferredColorScheme(.dark)
 }

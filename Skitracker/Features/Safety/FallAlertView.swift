@@ -14,15 +14,15 @@ struct FallAlertView: View {
     var body: some View {
         VStack(spacing: 18) {
             Image(systemName: "figure.fall")
-                .font(.system(size: 56)).foregroundStyle(Theme.hotGradient)
-            Text("Alles in Ordnung?").font(.title.bold())
+                .font(.system(size: 56, weight: .light)).foregroundStyle(Theme.danger)
+            Text("Alles in Ordnung?").appText(.title).foregroundStyle(Theme.textPrimary)
                 .accessibilityIdentifier("fall.sheet")
             Text("Um \(alert.time.formatted(date: .omitted, time: .shortened)) hast du aus \(Format.speed(alert.speedBefore)) abrupt angehalten und dich danach kaum bewegt.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
             Button(action: dismiss) {
-                Label("Mir geht's gut", systemImage: "checkmark").frame(maxWidth: .infinity).padding(.vertical, 6)
+                Label("Mir geht's gut", systemImage: "checkmark")
             }
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .buttonStyle(PrimaryButtonStyle())
             .accessibilityIdentifier("fall.ok")
             VStack(spacing: 8) {
                 ForEach(EmergencyNumbers.all, id: \.number) { entry in

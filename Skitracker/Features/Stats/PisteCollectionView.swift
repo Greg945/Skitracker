@@ -9,19 +9,19 @@ struct PisteCollectionView: View {
         List {
             Group {
                 Section {
-                    VStack(spacing: 14) {
+                    VStack(spacing: Spacing.l) {
                         ZStack {
                             ProgressRing(progress: collection.progress, lineWidth: 16)
                             VStack(spacing: 0) {
-                                Text("\(Int((collection.progress * 100).rounded())) %").appText(.display).monospacedDigit()
-                                    .foregroundStyle(Theme.iceGradient)
+                                Text("\(Int((collection.progress * 100).rounded())) %").appText(.hero).monospacedDigit()
+                                    .foregroundStyle(Theme.textPrimary)
                                 Text("\(collection.drivenCount) von \(collection.items.count)").font(.caption).foregroundStyle(.secondary)
                             }
                         }
                         .frame(width: 170, height: 170)
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("collection.progress")
-                        HStack(spacing: 18) {
+                        HStack(spacing: Spacing.l) {
                             ForEach(PisteCollection.Level.allCases, id: \.self) { level in
                                 let items = collection.items(level)
                                 if !items.isEmpty {
@@ -35,7 +35,7 @@ struct PisteCollectionView: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, Spacing.s)
                 }
                 Section("Abzeichen") {
                     ForEach(collection.badges) { BadgeRow(badge: $0) }
@@ -68,20 +68,18 @@ private struct BadgeRow: View {
     let badge: PisteCollection.Badge
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Spacing.m) {
             Image(systemName: badge.systemImage)
                 .font(.title3)
-                .foregroundStyle(badge.achieved ? AnyShapeStyle(Theme.goldGradient) : AnyShapeStyle(Theme.textTertiary))
+                .foregroundStyle(badge.achieved ? Theme.record : Theme.textTertiary)
                 .frame(width: 40, height: 40)
-                .background(Circle().fill(badge.achieved ? Theme.record.opacity(0.18) : Theme.surface))
-                .overlay(Circle().strokeBorder(badge.achieved ? Theme.record.opacity(0.6) : Theme.stroke, lineWidth: 1))
-                .shadow(color: badge.achieved ? Theme.record.opacity(0.5) : .clear, radius: 8)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(badge.title).font(.subheadline.weight(.semibold))
+                .background(Circle().fill(badge.achieved ? Theme.record.opacity(0.12) : Theme.field))
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text(badge.title).font(.subheadline.weight(.medium))
                     .foregroundStyle(badge.achieved ? .primary : .secondary)
                 Text(badge.detail).font(.caption).foregroundStyle(.secondary)
                 if let p = badge.progress, !badge.achieved {
-                    ProgressView(value: p).tint(Theme.lift)
+                    ProgressView(value: p).tint(Theme.accent)
                 }
             }
             Spacer()
@@ -97,7 +95,7 @@ private struct PisteItemRow: View {
     let best: RecordBook.PisteBest?
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Spacing.m) {
             Image(systemName: item.driven ? "checkmark.circle.fill" : "circle")
                 .foregroundStyle(item.driven ? Theme.success : Theme.textTertiary)
             PisteDot(color: item.difficulty.mapColor)
@@ -134,7 +132,7 @@ extension PisteCollection.Level {
         switch self {
         case .blue: PisteDifficulty.easy.mapColor
         case .red: PisteDifficulty.intermediate.mapColor
-        case .black: .primary   // Schwarz wäre im Dunkelmodus unsichtbar
+        case .black: PisteDifficulty.advanced.mapColor
         case .route: PisteDifficulty.freeride.mapColor
         }
     }

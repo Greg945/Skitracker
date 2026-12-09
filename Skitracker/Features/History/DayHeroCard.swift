@@ -1,54 +1,66 @@
 import SwiftUI
 
-/// Kopf des Tagesdetails: Datum, Skigebiet und die wichtigsten Zahlen auf einer Leuchtkarte.
+/// Kopf des Tagesdetails: Datum, Skigebiet, die Höhenmeter groß und darunter der Tag als
+/// Bergsilhouette (Lift hoch rosa, Piste runter blau). Kennzahlen auf weißer Fläche darunter.
 struct DayHeroCard: View {
     let day: SkiDayRecord
     let summary: DaySummary
     var resortName: String?
+    var relief: [DayRelief.Sample] = []
+
+    private var locale: Locale { Locale(identifier: "de_AT") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.l) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(day.startDate.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "de_AT"))))
-                        .appText(.eyebrow)
-                        .foregroundStyle(.white.opacity(0.8))
-                    Text(day.startDate.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "de_AT"))))
-                        .appText(.title)
-                        .foregroundStyle(.white)
-                    if let resortName {
-                        Label(resortName, systemImage: "mappin.and.ellipse")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-                }
-                Spacer()
-                Image(systemName: "mountain.2.fill")
-                    .font(.system(size: 34))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .shadow(color: .white.opacity(0.5), radius: 10)
-            }
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text(day.startDate.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale)))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
                 Text(Format.altitude(day.descent))
-                    .font(.system(size: 52, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.white)
+                    .appText(.hero)
+                    .foregroundStyle(Theme.textPrimary)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                Text("Höhenmeter bergab").appText(.eyebrow).foregroundStyle(.white.opacity(0.8))
+                Text(resortName.map { String(localized: "bergab in \($0)") } ?? String(localized: "bergab"))
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.textSecondary)
             }
-            HStack(spacing: Spacing.s) {
-                stat("\(summary.runs.count)", "Abfahrten", "figure.skiing.downhill")
+            if relief.count > 1 {
+                VStack(alignment: .leading, spacing: Spacing.s) {
+                    DayRelief(samples: relief, lineWidth: 2.5)
+                        .frame(height: 112)
+                    HStack {
+                        Text(day.startDate.formatted(date: .omitted, time: .shortened))
+                        Spacer()
+                        legend(Theme.lift, "Lift")
+                        legend(Theme.run, "Piste")
+                        Spacer()
+                        Text((day.endDate ?? day.startDate).formatted(date: .omitted, time: .shortened))
+                    }
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.textTertiary)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Höhenrelief des Tages")
+            }
+            HStack(spacing: Spacing.m) {
+                FigureLabel(value: "\(summary.runs.count)", title: "Abfahrten")
                     .accessibilityIdentifier("detail.runCount")
-                stat("\(summary.lifts.count)", "Lifte", "cablecar")
-                stat(Format.distance(day.distance), "Strecke", "point.topleft.down.to.point.bottomright.curvepath")
-                stat(Format.speed(day.maxSpeed).replacingOccurrences(of: " km/h", with: ""), "Max km/h", "bolt.fill")
+                FigureLabel(value: "\(summary.lifts.count)", title: "Lifte")
+                FigureLabel(value: Format.distance(day.distance), title: "Strecke")
+                FigureLabel(value: Format.speed(day.maxSpeed), title: "Max", valueColor: Theme.record)
             }
+            .insetPanel(padding: Spacing.m)
         }
-        .gradientCard(Theme.accentGradient, padding: Spacing.xl)
+        .card(padding: Spacing.l, radius: Radius.xl)
     }
 
-    private func stat(_ value: String, _ title: LocalizedStringKey, _ icon: String) -> some View {
-        HeroStatPill(value: value, title: title, systemImage: icon)
+    private func legend(_ color: Color, _ title: LocalizedStringKey) -> some View {
+        HStack(spacing: Spacing.xs) {
+            Capsule().fill(color).frame(width: 12, height: 3)
+            Text(title)
+        }
     }
 }

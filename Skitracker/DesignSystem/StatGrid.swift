@@ -7,7 +7,7 @@ struct StatCell: View {
     let value: String
     var detail: String?
     var systemImage: String?
-    var tint: Color = Theme.accent
+    var tint: Color = Theme.textTertiary
     /// Wert in der Akzentfarbe hervorheben (z. B. Rekorde in Gold).
     var highlight: Color?
 
@@ -16,11 +16,11 @@ struct StatCell: View {
             HStack(spacing: Spacing.xs) {
                 if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.caption2.weight(.bold))
+                        .font(.caption2.weight(.medium))
                         .foregroundStyle(tint)
                 }
                 Text(title)
-                    .appText(.eyebrow)
+                    .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -42,7 +42,7 @@ struct StatCell: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.m)
         .padding(.vertical, Spacing.s + 2)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+        .background(Theme.field, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -107,5 +107,4 @@ struct GroupPicker<Value: Hashable>: View {
         .themedRow()
     }
     .appScreen()
-    .preferredColorScheme(.dark)
 }

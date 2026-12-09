@@ -16,7 +16,7 @@ struct WaitTimesView: View {
                     if waits.byHour.count >= 2 {
                         let quiet = waits.quietestHours()
                         Label("Am ruhigsten: \(quiet.map { "\($0)–\($0 + 1) Uhr" }.joined(separator: ", "))",
-                              systemImage: "lightbulb")
+                              systemImage: "clock")
                             .font(.subheadline)
                     }
                 }
@@ -34,7 +34,7 @@ struct WaitTimesView: View {
                             LiftWaitDetail(stats: lift, title: resort.title(forGroup: lift.key))
                         } label: {
                             HStack {
-                                IconBadge(systemImage: "cablecar", tint: Theme.lift, size: 30)
+                                IconBadge(systemImage: "cablecar", tint: Theme.lift, size: 32)
                                 VStack(alignment: .leading) {
                                     Text(resort.title(forGroup: lift.key)).lineLimit(1)
                                     Text("\(lift.count)× · längste \(Format.duration(lift.longest))")
@@ -97,8 +97,8 @@ private struct HourChart: View {
     var body: some View {
         Chart(byHour.sorted { $0.key < $1.key }, id: \.key) { hour, wait in
             BarMark(x: .value("Uhrzeit", "\(hour)"), y: .value("Minuten", wait / 60))
-                .foregroundStyle(wait >= WaitTimes.busyThreshold ? Theme.hotGradient : Theme.accentGradient)
-                .cornerRadius(6)
+                .foregroundStyle(wait >= WaitTimes.busyThreshold ? Theme.lift : Theme.rockLight)
+                .cornerRadius(4)
         }
         .chartYAxisLabel("min")
         .chartXAxisLabel("Uhr")

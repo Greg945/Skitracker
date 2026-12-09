@@ -10,7 +10,7 @@ struct SensorLabView: View {
                 Section {
                     NavigationLink { InclinometerView() } label: {
                         LabRow(title: "Hangneigung", subtitle: "iPhone auf den Hang legen: Winkel, Gefälle, Pistenfarbe",
-                               systemImage: "angle", tint: Theme.glowViolet)
+                               systemImage: "angle", tint: Theme.accent)
                     }
                     .accessibilityIdentifier("lab.experiment.incline")
                     NavigationLink { SensorLabDetailView(sensor: .altitudeComparison) } label: {
@@ -127,5 +127,4 @@ private struct SensorStrategyView: View {
 #Preview {
     NavigationStack { SensorLabView() }
         .environment(AppEnvironment.preview)
-        .preferredColorScheme(.dark)
 }

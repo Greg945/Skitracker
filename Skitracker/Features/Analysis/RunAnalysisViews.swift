@@ -65,7 +65,7 @@ struct RunProfileChart: View {
         Chart {
             ForEach(samples) { s in
                 AreaMark(x: .value("Strecke", s.distance), yStart: .value("Basis", lo), yEnd: .value("Höhe", s.altitude))
-                    .foregroundStyle(LinearGradient(colors: [Theme.accent.opacity(0.35), Theme.glowViolet.opacity(0.02)],
+                    .foregroundStyle(LinearGradient(colors: [Theme.snowShade, Theme.snowShade.opacity(0.1)],
                                                     startPoint: .top, endPoint: .bottom))
                 LineMark(x: .value("Strecke", s.distance), y: .value("Höhe", s.altitude))
                     .foregroundStyle(gradient)
@@ -242,7 +242,7 @@ struct TechniqueSection: View {
                 Label {
                     Text("Stil")
                 } icon: {
-                    IconBadge(systemImage: "figure.skiing.downhill", tint: Theme.glowViolet, size: 26)
+                    IconBadge(systemImage: "figure.skiing.downhill", size: 28)
                 }
             }
             .accessibilityElement(children: .combine)

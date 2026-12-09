@@ -1,22 +1,28 @@
 import SwiftUI
 
-/// Leerer Zustand („noch nichts da“) im App-Stil.
+/// Leerer Zustand („noch nichts da“): kleine Berglandschaft, Titel und ein Satz, was als Nächstes kommt.
+/// `systemImage` bleibt für Aufrufer erhalten; die Landschaft ersetzt das Symbol.
 struct PlaceholderView: View {
     let title: LocalizedStringKey
-    let systemImage: String
+    var systemImage: String = ""
     let message: LocalizedStringKey
 
     var body: some View {
-        ContentUnavailableView {
-            Label {
-                Text(title).appText(.title).foregroundStyle(Theme.textPrimary)
-            } icon: {
-                Image(systemName: systemImage)
-                    .foregroundStyle(Theme.accentGradient)
-                    .shadow(color: Theme.glowViolet.opacity(0.6), radius: 16)
+        VStack(spacing: Spacing.xl) {
+            AlpineScene(showRun: false)
+                .frame(height: 220)
+                .clipShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
+                .padding(.horizontal, Spacing.xl)
+            VStack(spacing: Spacing.s) {
+                Text(title)
+                    .appText(.title)
+                    .foregroundStyle(Theme.textPrimary)
+                Text(message)
+                    .font(.body)
+                    .foregroundStyle(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
             }
-        } description: {
-            Text(message).foregroundStyle(Theme.textSecondary)
+            .padding(.horizontal, Spacing.xxl)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { AppBackground() }
@@ -24,6 +30,5 @@ struct PlaceholderView: View {
 }
 
 #Preview {
-    PlaceholderView(title: "Karte", systemImage: "map", message: "Kommt in Phase 3.")
-        .preferredColorScheme(.dark)
+    PlaceholderView(title: "Noch keine Skitage", systemImage: "calendar", message: "Starte unter „Heute“ deinen ersten Skitag.")
 }

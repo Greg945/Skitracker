@@ -4,13 +4,14 @@ import Foundation
 /// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
-    static let number = "1.5"
-    static let build = 7
-    static let date = "8.12.2026"
+    static let number = "2.0"
+    static let build = 8
+    static let date = "9.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
-        "Technik live auf „Heute“: Aufkantwinkel mit Zeiger, Links/Rechts, G-Kraft, dazu max. Winkel, Kurven und Sprünge des Tages",
-        "Kurzes Abzeichen und Vibration bei jedem Sprung",
+        "Neues helles Design: gezeichnete Berglandschaft, ruhige Tafeln, Tagesrelief als Erkennungszeichen",
+        "Drei Tabs: Heute (Karte mit Live-Tafel), Berg (Pistenplan, Wetter, Sammlung, Wartezeiten), Saison (Tage und Rekorde)",
+        "Skitag per Schieber starten, Einstellungen über das Zahnrad",
     ]
 
     static var display: String { "\(number) (Build \(build))" }

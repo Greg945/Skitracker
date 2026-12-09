@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
     @State private var replays: [ReplayCatalog.Item] = []
     @State private var exportDocument: BackupDocument?
     @State private var showExporter = false
@@ -27,7 +28,7 @@ struct SettingsView: View {
                         NavigationLink {
                             SettingsPage(title: "Automatik") { AutomationSettingsSection() }
                         } label: {
-                            SettingsRow(title: "Automatik", systemImage: "wand.and.stars", tint: Theme.glowViolet,
+                            SettingsRow(title: "Automatik", systemImage: "wand.and.stars", tint: Theme.accent,
                                         value: automationSummary)
                         }
                         .accessibilityIdentifier("settings.automation")
@@ -60,7 +61,7 @@ struct SettingsView: View {
 
                     Section {
                         NavigationLink { SensorLabView() } label: {
-                            SettingsRow(title: "Sensor-Labor", systemImage: "chart.xyaxis.line", tint: Theme.glowViolet)
+                            SettingsRow(title: "Sensor-Labor", systemImage: "chart.xyaxis.line", tint: Theme.accent)
                         }
                         .accessibilityIdentifier("settings.lab")
                         NavigationLink { SensorInspectorView() } label: {
@@ -104,7 +105,7 @@ struct SettingsView: View {
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("settings.version")
                             ForEach(AppVersion.changes, id: \.self) { change in
-                                Label(change, systemImage: "sparkle")
+                                Label(change, systemImage: "checkmark")
                                     .font(.footnote)
                                     .foregroundStyle(Theme.textSecondary)
                             }
@@ -118,6 +119,12 @@ struct SettingsView: View {
             }
             .appScreen()
             .navigationTitle("Einstellungen")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig") { dismiss() }
+                        .accessibilityIdentifier("settings.done")
+                }
+            }
             .task { replays = environment.replayCatalog.items() }
             .fileExporter(isPresented: $showExporter, document: exportDocument,
                           contentType: .json, defaultFilename: BackupService.suggestedFileName()) { result in
@@ -206,7 +213,7 @@ struct MotionAnalysisSection: View {
         Section {
             Toggle(isOn: $store.power.motionAnalysis) {
                 SettingsToggleLabel(title: "Technik-Analyse", systemImage: "figure.skiing.crosscountry",
-                                    tint: Theme.glowViolet)
+                                    tint: Theme.accent)
             }
             .disabled(profile == .batterySaver || profile == .precise)
             .accessibilityIdentifier("settings.motionAnalysis")

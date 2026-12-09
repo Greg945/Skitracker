@@ -1,69 +1,83 @@
 import SwiftUI
 
-// MARK: - Design-Tokens „Neon Glacier“
+// MARK: - Design-Tokens „Pulverschnee“
 //
-// Dunkles Nacht-Gletscher-Thema: tiefblauer Hintergrund mit Polarlicht-Schimmer,
-// Eis-Cyan → Violett als Hauptverlauf, Orange → Pink für Lifte und Rekorde.
+// Helles Wintermorgen-Thema: Himmelblau, Schnee-Weiß, Lavendel im Schatten, Tinte für Text.
+// Die Farbe sitzt in der gezeichneten Berglandschaft (`AlpineScene`), im Tagesrelief und auf dem
+// einen Hauptknopf (Rosa → Violett). Flächen, Text und Ränder bleiben ruhig.
 // Alle Farben, Abstände, Radien und Textstile kommen von hier. Views setzen keine eigenen Werte.
 
 enum Theme {
-    // Hintergrund
-    static let backgroundTop = Color(hex: 0x0B1230)
-    static let backgroundBottom = Color(hex: 0x03040C)
-    static let glowCyan = Color(hex: 0x22D3EE)
-    static let glowViolet = Color(hex: 0x8B5CF6)
-    static let glowPink = Color(hex: 0xEC4899)
+    // Landschaft (nur `AlpineScene`, `DayRelief` und Seitenhintergrund)
+    static let skyHigh = Color(hex: 0x98B9EE)
+    static let skyLow = Color(hex: 0xD3DEF8)
+    static let haze = Color(hex: 0xF1DAEA)
+    static let snow = Color.white
+    static let snowShade = Color(hex: 0xDCDEF6)
+    static let rockLight = Color(hex: 0xA9AEEE)
+    static let rock = Color(hex: 0x767CD9)
+    static let rockDark = Color(hex: 0x5157B8)
+    static let farRange = Color(hex: 0xBCC5F2)
+    static let pine = Color(hex: 0x2D4A80)
+    static let pineLight = Color(hex: 0x4569A8)
 
     // Flächen
-    static let surface = Color.white.opacity(0.06)
-    static let surfaceRaised = Color.white.opacity(0.10)
-    static let row = Color(hex: 0x141A33).opacity(0.85)
-    static let stroke = Color.white.opacity(0.10)
+    static let page = Color(hex: 0xF3F4FB)
+    /// Milchige Tafel über Karte und Landschaft.
+    static let surface = Color.white.opacity(0.9)
+    /// Weiße Innenfläche einer Tafel.
+    static let surfaceRaised = Color.white
+    /// Feld innerhalb einer weißen Fläche (Zellen, Eingaben).
+    static let field = Color(hex: 0xEEF0FA)
+    static let row = Color.white
+    static let stroke = Color(hex: 0x1F2347, opacity: 0.08)
+    static let frostStroke = Color.white.opacity(0.9)
+    static let shadow = Color(hex: 0x2A2F6B, opacity: 0.10)
 
     // Text
-    static let textPrimary = Color.white
-    static let textSecondary = Color.white.opacity(0.62)
-    static let textTertiary = Color.white.opacity(0.40)
+    static let textPrimary = Color(hex: 0x1F2347)
+    static let textSecondary = Color(hex: 0x5D6187)
+    static let textTertiary = Color(hex: 0x8F93B3)
+    static let onInk = Color.white
 
     // Rollen
-    static let accent = Color(hex: 0x38BDF8)
-    static let run = Color(hex: 0x38BDF8)
-    static let lift = Color(hex: 0xFB923C)
-    static let pause = Color(hex: 0x94A3B8)
-    static let queue = Color(hex: 0xF43F5E)
-    static let walk = Color(hex: 0x34D399)
-    static let success = Color(hex: 0x34D399)
-    static let warning = Color(hex: 0xFBBF24)
-    static let danger = Color(hex: 0xF43F5E)
-    static let record = Color(hex: 0xFACC15)
+    /// Dunkle runde Knöpfe.
+    static let ink = Color(hex: 0x1F2347)
+    /// Auswahl, Links, Fortschritt.
+    static let accent = Color(hex: 0x6A55D9)
+    static let run = Color(hex: 0x3B6FE0)
+    static let lift = Color(hex: 0xDB4F94)
+    static let pause = Color(hex: 0x9AA0BF)
+    static let queue = Color(hex: 0xD9474F)
+    static let walk = Color(hex: 0x2E9E74)
+    static let success = Color(hex: 0x2E9E74)
+    static let warning = Color(hex: 0xB97511)
+    static let danger = Color(hex: 0xD23F4B)
+    static let record = Color(hex: 0xC27C0E)
 
-    // Verläufe
-    static let accentGradient = LinearGradient(colors: [Color(hex: 0x22D3EE), Color(hex: 0x3B82F6), Color(hex: 0x8B5CF6)],
-                                               startPoint: .topLeading, endPoint: .bottomTrailing)
-    static let hotGradient = LinearGradient(colors: [Color(hex: 0xFB923C), Color(hex: 0xEC4899)],
-                                            startPoint: .topLeading, endPoint: .bottomTrailing)
-    static let goldGradient = LinearGradient(colors: [Color(hex: 0xFDE047), Color(hex: 0xF97316)],
-                                             startPoint: .topLeading, endPoint: .bottomTrailing)
-    static let iceGradient = LinearGradient(colors: [Color(hex: 0xE0F2FE), Color(hex: 0x7DD3FC)],
-                                            startPoint: .top, endPoint: .bottom)
-    static let strokeGradient = LinearGradient(colors: [Color.white.opacity(0.28), Color.white.opacity(0.04)],
-                                               startPoint: .topLeading, endPoint: .bottomTrailing)
-    /// Messkanäle im Sensor-Labor (x, y, z, Betrag, …), gut unterscheidbar auf Dunkel.
-    static let channelColors: [Color] = [Color(hex: 0xF87171), Color(hex: 0x4ADE80), Color(hex: 0x60A5FA),
-                                         Color(hex: 0xFACC15), Color(hex: 0xC084FC), Color(hex: 0x2DD4BF)]
+    /// Hauptknopf (einziger Farbverlauf in der Bedienung).
+    static let cta = LinearGradient(colors: [Color(hex: 0xEE5E9C), Color(hex: 0xA25BE3)],
+                                    startPoint: .leading, endPoint: .trailing)
+
+    /// Messkanäle im Sensor-Labor (x, y, z, Betrag, …), gut unterscheidbar auf Hell.
+    static let channelColors: [Color] = [Color(hex: 0xD9474F), Color(hex: 0x2E9E74), Color(hex: 0x3B6FE0),
+                                         Color(hex: 0xC27C0E), Color(hex: 0x8A55D9), Color(hex: 0x1C93A0)]
     static func channel(_ index: Int) -> Color { channelColors[index % channelColors.count] }
-    /// Ring/Tacho: kalt → heiß
-    static let speedColors: [Color] = [Color(hex: 0x22D3EE), Color(hex: 0x3B82F6), Color(hex: 0x8B5CF6),
-                                       Color(hex: 0xEC4899), Color(hex: 0xFB923C)]
 }
 
 enum Spacing {
     static let xxs: CGFloat = 2, xs: CGFloat = 4, s: CGFloat = 8, m: CGFloat = 12
-    static let l: CGFloat = 16, xl: CGFloat = 24, xxl: CGFloat = 36
+    static let l: CGFloat = 16, xl: CGFloat = 24, xxl: CGFloat = 32
 }
 
 enum Radius {
-    static let s: CGFloat = 10, m: CGFloat = 16, l: CGFloat = 22, xl: CGFloat = 30
+    static let s: CGFloat = 10, m: CGFloat = 14, l: CGFloat = 20, xl: CGFloat = 28
+}
+
+/// Eine Kurve, zwei Dauern: kurz für Rückmeldung, etwas länger für Erscheinen.
+enum Motion {
+    static let quick = Animation.easeOut(duration: 0.18)
+    static let enter = Animation.easeOut(duration: 0.32)
 }
 
 // MARK: - Textstile
@@ -75,19 +89,20 @@ struct AppTextStyle {
 
     var original: AppTextStyle { var s = self; s.textCase = nil; return s }
 
-    /// Riesige Zahl im Tacho
-    static let hero = AppTextStyle(font: .system(size: 64, weight: .heavy, design: .rounded))
-    /// Große Zahl in Hero-Karten
-    static let display = AppTextStyle(font: .system(.largeTitle, design: .rounded).weight(.heavy))
-    /// Kennzahl in Kacheln
-    static let metric = AppTextStyle(font: .system(.title2, design: .rounded).weight(.bold))
-    static let metricSmall = AppTextStyle(font: .system(.headline, design: .rounded).weight(.bold))
-    static let title = AppTextStyle(font: .system(.title2, design: .rounded).weight(.bold))
-    static let headline = AppTextStyle(font: .system(.headline, design: .rounded))
+    /// Live-Tempo auf der Tafel: groß, leicht, schräg wie in Fahrt.
+    static let speed = AppTextStyle(font: .system(size: 84, weight: .light).italic(), tracking: -1)
+    /// Große Zahl in Köpfen (Höhenmeter des Tages, der Saison).
+    static let hero = AppTextStyle(font: .system(size: 56, weight: .light), tracking: -0.5)
+    static let display = AppTextStyle(font: .system(.largeTitle).weight(.regular))
+    /// Kennzahl in Tafeln
+    static let metric = AppTextStyle(font: .system(.title2).weight(.medium))
+    static let metricSmall = AppTextStyle(font: .system(.title3).weight(.medium))
+    static let title = AppTextStyle(font: .system(.title2).weight(.semibold))
+    static let headline = AppTextStyle(font: .headline)
     static let body = AppTextStyle(font: .body)
     static let caption = AppTextStyle(font: .caption)
-    /// Kleine Überschrift in Großbuchstaben
-    static let eyebrow = AppTextStyle(font: .caption2.weight(.bold), tracking: 1.2, textCase: .uppercase)
+    /// Kleine Beschriftung über einem Wert oder Block (Satzanfang groß, keine Versalien).
+    static let eyebrow = AppTextStyle(font: .footnote.weight(.medium))
 }
 
 extension View {

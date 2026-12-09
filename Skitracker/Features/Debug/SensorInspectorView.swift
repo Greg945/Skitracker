@@ -313,5 +313,4 @@ private extension ActivityReading.Confidence {
 #Preview {
     NavigationStack { SensorInspectorView() }
         .environment(AppEnvironment.preview)
-        .preferredColorScheme(.dark)
 }

@@ -19,7 +19,7 @@ struct LiveDayView: View {
                     ProgressView("Fahrten werden ausgewertet …")
                         .frame(maxWidth: .infinity)
                 } else {
-                    Text("Keine laufende Aufnahme.").foregroundStyle(Theme.textSecondary)
+                    Text("Keine laufende Aufnahme").foregroundStyle(Theme.textSecondary)
                 }
             }
             .themedRow()
@@ -61,19 +61,19 @@ struct LiveDayView: View {
         let resort = environment.resort(id: data.resortID) ?? environment.defaultResort
         let m = tracking.metrics
         Section {
-            StatGroup(title: "Bisher", systemImage: "figure.skiing.downhill") {
-                StatCell(title: "Abfahrten", value: "\(summary.runs.count)", tint: Theme.run)
+            StatGroup(title: "Bisher") {
+                StatCell(title: "Abfahrten", value: "\(summary.runs.count)")
                     .accessibilityIdentifier("live.runCount")
-                StatCell(title: "Liftfahrten", value: "\(summary.lifts.count)", tint: Theme.lift)
+                StatCell(title: "Liftfahrten", value: "\(summary.lifts.count)")
                 StatCell(title: "Strecke", value: Format.distance(m.distance))
                 StatCell(title: "Höchsttempo", value: Format.speed(m.maxSpeed), highlight: Theme.record)
-                StatCell(title: "Bergab", value: Format.altitude(m.descent), systemImage: "arrow.down.right", tint: Theme.glowPink)
-                StatCell(title: "Bergauf", value: Format.altitude(m.ascent), systemImage: "arrow.up.right", tint: Theme.lift)
+                StatCell(title: "Bergab", value: Format.altitude(m.descent))
+                StatCell(title: "Bergauf", value: Format.altitude(m.ascent))
             }
             NavigationLink {
                 DayMapView(day: day, data: data)
             } label: {
-                Label("Auf der Karte zeigen", systemImage: "map.fill").foregroundStyle(Theme.accent)
+                Label("Auf der Karte zeigen", systemImage: "map").foregroundStyle(Theme.accent)
             }
         } header: {
             Text("Seit \(day.startDate.formatted(date: .omitted, time: .shortened))")
@@ -105,7 +105,7 @@ struct LiveRunsCard: View {
             LiveDayView()
         } label: {
             HStack(spacing: Spacing.m) {
-                IconBadge(systemImage: "list.bullet.rectangle.portrait", tint: Theme.run, size: 40)
+                IconBadge(systemImage: "list.bullet", size: 36)
                 VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text("Bisherige Fahrten").appText(.headline).foregroundStyle(Theme.textPrimary)
                     if let last = summary.runs.last {
@@ -119,9 +119,9 @@ struct LiveRunsCard: View {
                     }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textTertiary)
             }
-            .card(padding: Spacing.l, radius: Radius.l)
+            .insetPanel(padding: Spacing.m)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("today.liveRuns")
@@ -131,5 +131,4 @@ struct LiveRunsCard: View {
 #Preview {
     NavigationStack { LiveDayView() }
         .environment(AppEnvironment.preview)
-        .preferredColorScheme(.dark)
 }

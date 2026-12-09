@@ -75,7 +75,7 @@ nonisolated enum MapStyle {
     static func makeStyle(basemaps: [Basemap], online: URL?, terrain: URL?, glyphs: URL) -> [String: Any] {
         var sources: [String: Any] = [:]
         var layers: [[String: Any]] = [
-            ["id": "background", "type": "background", "paint": ["background-color": "#f2f4f3"]],
+            ["id": "background", "type": "background", "paint": ["background-color": "#f3f4fa"]],
         ]
         for (i, b) in basemaps.enumerated() {
             var source: [String: Any] = ["type": "vector", "url": "pmtiles://" + b.url.absoluteString]
@@ -115,7 +115,7 @@ nonisolated enum MapStyle {
             return l
         }
         var layers: [[String: Any]] = [
-            fill("earth", "earth", "#f5f6f4"),
+            fill("earth", "earth", "#f6f7fb"),
             fill("landcover-forest", "landcover", "#c9dfc5", filter: ["==", ["get", "kind"], "forest"]),
             fill("landcover-scrub", "landcover", "#dde9d4", filter: ["in", ["get", "kind"], ["literal", ["scrub", "grassland"]]]),
             fill("landcover-glacier", "landcover", "#eef6fb", filter: ["==", ["get", "kind"], "glacier"]),

@@ -79,14 +79,14 @@ struct SensorLabDetailView: View {
                 } label: {
                     Label(model.isRunning ? "Pause" : "Start", systemImage: model.isRunning ? "pause.fill" : "play.fill")
                 }
-                .buttonStyle(GlowButtonStyle())
+                .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("lab.toggle")
                 Button(role: .destructive) {
                     model.reset()
                 } label: {
                     Label("Leeren", systemImage: "trash")
                 }
-                .buttonStyle(GhostButtonStyle(tint: Theme.danger))
+                .buttonStyle(SecondaryButtonStyle(tint: Theme.danger))
                 .accessibilityIdentifier("lab.reset")
             }
             if sensor.supportsRate {
@@ -258,5 +258,4 @@ extension Array {
 #Preview {
     NavigationStack { SensorLabDetailView(sensor: .acceleration) }
         .environment(AppEnvironment.preview)
-        .preferredColorScheme(.dark)
 }

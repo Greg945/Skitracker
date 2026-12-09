@@ -10,12 +10,11 @@ struct LiveTechniqueCard: View {
         let current = t.isCurrent()
         VStack(alignment: .leading, spacing: Spacing.m) {
             HStack(spacing: Spacing.s) {
-                IconBadge(systemImage: "figure.skiing.crosscountry", tint: Theme.glowViolet, size: 26)
-                Text("Technik live").appText(.eyebrow).foregroundStyle(Theme.textSecondary)
+                Text("Technik").appText(.eyebrow).foregroundStyle(Theme.textSecondary)
                 Spacer()
                 if let jump = recentJump(t) {
                     Label("Sprung \(jump.formatted(.number.precision(.fractionLength(1)))) s", systemImage: "arrow.up.forward")
-                        .font(.caption.weight(.bold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(Theme.record)
                         .padding(.horizontal, Spacing.s)
                         .padding(.vertical, Spacing.xs)
@@ -29,7 +28,7 @@ struct LiveTechniqueCard: View {
                     .frame(width: 120, height: 72)
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     Text(leanText(current ? t.currentLean : nil))
-                        .appText(.display)
+                        .appText(.hero)
                         .foregroundStyle(Theme.textPrimary)
                         .monospacedDigit()
                         .contentTransition(.numericText())
@@ -38,8 +37,8 @@ struct LiveTechniqueCard: View {
                         .font(.caption)
                         .foregroundStyle(Theme.textSecondary)
                     Text("G-Kraft \(current ? gText(t.currentG) : "–")")
-                        .appText(.metricSmall)
-                        .foregroundStyle(Theme.glowCyan)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Theme.textPrimary)
                         .monospacedDigit()
                         .contentTransition(.numericText())
                 }
@@ -49,16 +48,16 @@ struct LiveTechniqueCard: View {
                 stat("Max. Winkel", t.hasData ? "\(Int(t.maxLean.rounded()))°" : "–", Theme.record)
                     .accessibilityIdentifier("today.technique.maxLean")
                 divider
-                stat("Kurven", "\(t.turns)", Theme.run)
+                stat("Kurven", "\(t.turns)", Theme.textPrimary)
                     .accessibilityIdentifier("today.technique.turns")
                 divider
                 stat("Sprünge", t.jumps == 0 ? "0"
-                     : "\(t.jumps) · \(t.longestAirtime.formatted(.number.precision(.fractionLength(1)))) s", Theme.glowPink)
+                     : "\(t.jumps) · \(t.longestAirtime.formatted(.number.precision(.fractionLength(1)))) s", Theme.textPrimary)
                     .accessibilityIdentifier("today.technique.jumps")
             }
         }
-        .card(padding: Spacing.l, radius: Radius.l)
-        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: t)
+        .insetPanel(padding: Spacing.m)
+        .animation(Motion.quick, value: t)
         .sensoryFeedback(.impact(weight: .medium), trigger: t.jumps)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today.technique")
@@ -85,20 +84,20 @@ struct LiveTechniqueCard: View {
     }
 
     private var divider: some View {
-        Rectangle().fill(Theme.stroke).frame(width: 1, height: 32)
+        Rectangle().fill(Theme.stroke).frame(width: 1, height: 32).padding(.trailing, Spacing.m)
     }
 
     private func stat(_ title: LocalizedStringKey, _ value: String, _ tint: Color) -> some View {
-        VStack(spacing: Spacing.xs) {
+        VStack(alignment: .leading, spacing: Spacing.xxs) {
+            Text(title).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
             Text(value)
                 .appText(.metricSmall)
                 .foregroundStyle(tint)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            Text(title).appText(.eyebrow).foregroundStyle(Theme.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
@@ -115,9 +114,7 @@ private struct LeanIndicator: View {
             // Skala −60° … +60°
             var arc = Path()
             arc.addArc(center: center, radius: radius, startAngle: .degrees(-150), endAngle: .degrees(-30), clockwise: false)
-            ctx.stroke(arc, with: .linearGradient(Gradient(colors: Theme.speedColors.reversed() + Theme.speedColors),
-                                                  startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: size.width, y: 0)),
-                       style: StrokeStyle(lineWidth: 6, lineCap: .round))
+            ctx.stroke(arc, with: .color(Theme.field), style: StrokeStyle(lineWidth: 6, lineCap: .round))
             for mark in stride(from: -60.0, through: 60.0, by: 30) {
                 let a = Angle.degrees(-90 - mark).radians
                 let p1 = CGPoint(x: center.x + cos(a) * (radius - 10), y: center.y + sin(a) * (radius - 10))
@@ -131,11 +128,11 @@ private struct LeanIndicator: View {
             var needle = Path()
             needle.move(to: center)
             needle.addLine(to: CGPoint(x: center.x + cos(a) * (radius - 4), y: center.y + sin(a) * (radius - 4)))
-            ctx.stroke(needle, with: .color(Theme.textPrimary), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            ctx.stroke(needle, with: .color(Theme.accent), style: StrokeStyle(lineWidth: 3, lineCap: .round))
             ctx.fill(Path(ellipseIn: CGRect(x: center.x - 5, y: center.y - 5, width: 10, height: 10)),
                      with: .color(Theme.textPrimary))
         }
-        .animation(.spring(response: 0.3), value: lean)
+        .animation(Motion.quick, value: lean)
         .accessibilityLabel("Aufkantwinkel")
         .accessibilityValue(lean.map { "\(Int(abs($0).rounded())) Grad" } ?? "keine Messung")
     }
@@ -144,6 +141,6 @@ private struct LeanIndicator: View {
 #Preview {
     LiveTechniqueCard()
         .padding()
+        .background(Theme.page)
         .environment(AppEnvironment.preview)
-        .preferredColorScheme(.dark)
 }
