@@ -384,6 +384,23 @@ Harte Regeln:
   Lokale Klone auf dem Mac: vor `git pull` lokale Änderungen (Team/Bundle-IDs in `project.pbxproj`) mit
   `git stash` sichern, danach `git stash pop`; Xcode-Projekt dann unter `ios/Skitracker.xcodeproj` öffnen.
 
+- 17.12.2026: **Versionen 2.1–2.6 (Build 10–15): Sensorfusion nach `Docs/FUSION_PLAN.md`** (Abweichungen dort in
+  Abschnitt 10, Gerätecheckliste in Abschnitt 11). Profile sind Vorlagen für einen `SensorPlan` (Core/Power): Akku-Sparer,
+  Ausgewogen (Standard), **Technik** (50 Hz, Rohdaten, Fusion), **Maximal** (Rohwert `precise`, 100 Hz, Navigations-GPS,
+  auch im Lift), Benutzerdefiniert mit allen Einzelwerten; „Maximal für heute“ (`PowerSettings.maximumForDay`) auf Heute
+  und in den Einstellungen; „Automatisch sparen“ bei wenig Akku/Stromsparmodus. `LiveMotionSource` liefert mit 25/50/100 Hz
+  `SensorEvent.imu(ImuBatch)` (1 Paket/s, Zeitanker Datum + Laufzeit); `RawSensorRecorder` schreibt sie binär in
+  `<Rohdatei>.skimotion` (`ImuFileCodec`, 44 Byte/Messung). Live-Kurvenlage zeitgleich aus Drehrate und interpoliertem
+  Doppler-Tempo, Radius dazu (`PointMotion.lean/radius`, `TrackPointCodec` v3). `Core/Fusion`: ESKF mit 16 Zuständen,
+  Yaw-Suche, χ²-Gating mit Notausgang, ZUPT/ZARU, Barometer-Bias, RTS-Glättung, Ausgabe 25 Hz (`FusedRun`), Variante
+  „Apple-Lage“ als Standard. `FusionService` rechnet nach jeder Abfahrt/am Tagesende/beim Laden/von Hand, Ergebnis in
+  `FusedRunRecord` (Schema V4), im Backup, Export CSV/GPX (`TrackExporter`). `TurnSegmentation`: Schwünge aus der
+  Krümmung der fusionierten Bahn (nicht der Rumpf-Drehrate), Karte nach Tempo oder Kurvenlage, Hangneigung aus
+  `TerrainTiles` (eigener PMTiles-Leser, ± 1 m). Demo `ischgl_fusion_demo` (Tools/imu_sim.py, mit Wahrheit) →
+  fusioniert 2,1 m RMS, 52/52 Schwünge. Python-Referenz in `Tools/reference_pipeline` (nur zum Lesen).
+  UI-Test-Argument `-powerProfile <rawValue>`. Reine Rechenlogik lässt sich auf dem Mac mit `swiftc` und einem kleinen
+  `main.swift` gegen `Skitracker/Core` vorab prüfen (kein Simulator); Tests trotzdem nur am iPhone.
+
 ## Offene Fragen
 
 Derzeit keine. Gregs Antworten vom 5.12.2026 stehen in `Docs/PLAN.md` Abschnitt 11.

@@ -145,6 +145,16 @@ final class AppEnvironment {
         Task { await fusion.fusePendingWhileCharging(days: days) }
     }
 
+    /// Höhenmodell eines Skigebiets (Mapterhorn-Kacheln im App-Paket), beim ersten Zugriff geladen.
+    func terrain(resortID: String?) -> (any ElevationModel)? {
+        guard let id = resortID ?? defaultResort?.id else { return nil }
+        if let cached = terrainCache[id] { return cached }
+        let model = TerrainTiles.bundled(resortID: id)
+        terrainCache[id] = model
+        return model
+    }
+    @ObservationIgnored private var terrainCache: [String: TerrainTiles?] = [:]
+
     /// Das Skigebiet für Karte und Statistik (vorerst nur Ischgl).
     var defaultResort: Resort? { resorts.first }
 

@@ -253,7 +253,8 @@ struct RunAnalysisSection: View {
 extension RunAnalysisSection {
     fileprivate func loadFused() {
         fused = environment.repository.fusedRun(for: segment, in: day)
-        turns = fused.map { TurnSegmentation.analyze($0, tuning: day.mode.trackingTuning.turns) }
+        let terrain = environment.terrain(resortID: data?.resortID ?? day.resortID)
+        turns = fused.map { TurnSegmentation.analyze($0, tuning: day.mode.trackingTuning.turns, terrain: terrain) }
         if let fused { motion?.refineJumps(with: fused) }
         if fused == nil { coloring = .speed; selectedTurn = nil }
     }

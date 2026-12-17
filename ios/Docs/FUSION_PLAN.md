@@ -428,3 +428,24 @@ Abgleich mit dem Code ab `ef67303` und Entscheidungen während der Umsetzung. Di
 - Thermik-Pause: steckt seit Phase 3 im `FusionService` (`thermalState ≥ .serious` → später; von Hand trotzdem).
 - Speicheranzeige und „Bewegungs-Rohdaten löschen“ seit Phase 1.
 - Die Hinweistexte zeigen gemessene Werte, sobald es welche gibt (Verbrauch je Vorlage in der Profilliste, Rohdaten-MB pro Stunde aus der Rate, Fusion-Rechenzeit). Feste Zahlen aus echten Tagen kommen mit Phase 6 (am Berg).
+
+### Phase 6 (am Berg, offen)
+Kann nur Greg am Gerät prüfen. Checkliste siehe Abschnitt 11.
+
+### Phase 7
+- `Infrastructure/Terrain/TerrainTiles` liest `ischgl.terrain.pmtiles` selbst: PMTiles-v3-Kopf, gzip-Verzeichnisse (gzip-Kopf weg, Rest mit `Compression`/ZLIB), Hilbert-Kachel-IDs, WebP-Kacheln über ImageIO, Terrarium-Kodierung, bilinear auf Zoom 12 (≈ 13 m). Geprüft gegen die Stationshöhen aus OpenSkiMap: ± 1 m. Core sieht nur das Protokoll `ElevationModel` (`Core/Geo`).
+- Genutzt für die **Hangneigung des Geländes** je Schwung im Scheitel (Gradient der Höhe ringsum, ± 15 m) und Ø je Abfahrt. Die Neigung der Bahn (Höhe/Strecke) bleibt daneben stehen; der Unterschied zeigt, wie stark quer zum Hang gefahren wurde.
+- **Nicht umgesetzt: Höhenmodell als weiche Messung im Filter** (`U = DEM + Antennenhöhe + Schneehöhe-Versatz`). Den Versatz müsste der Filter aus der GPS-Höhe lernen (σ 4 m, langsam), die relative Höhe ist durch das Barometer schon auf Dezimeter genau. Der erwartete Gewinn ist klein, das Risiko (Schneehöhe, Bauten, Liftstützen in den Kacheln) nicht. Kann als Zustand 17 nachgerüstet werden, wenn echte Daten einen vertikalen Fehler zeigen.
+- **Nicht umgesetzt: Pisten-Zuordnung als Lagestütze** (laut Plan nur nach Rücksprache).
+
+## 11. Prüfung am Gerät und am Berg (DEVICE-VERIFY)
+
+1. **Probe-Test Vorzeichen/Einheiten** (Phase 0): iPhone flach, Display oben: `gravity + userAcceleration ≈ (0, 0, −1)`, Zeitstempel in Sekunden seit Gerätestart, Quaternion-Richtung (die App erkennt sie selbst; in der fusionierten Bahn sollte „Lage unsicher“ selten sein).
+2. **Spaziergang im Profil „Technik“** (Phase 1 und 3): Einstellungen → Testmodus Gehen an, Profil Technik, 10–15 min gehen mit Stehpausen. Danach: Einstellungen → Genauigkeit & Akku → Speicher zeigt ≈ 8 MB pro Stunde Bewegung; in der Abfahrt „Bahn: GPS + Sensoren, geglättet“, CSV/GPX exportieren und mit der Python-Pipeline vergleichen (Median < 1 m neben dem GPS, sichtbar glatter).
+3. **100 Hz wirklich erreicht** (Profil Maximal): in der Abfahrt „Messrate“ unter Bahn → Qualität.
+4. **Hintergrund**: Bewegungssensoren laufen nur mit aktiver Standort-Hintergrundsitzung. Bildschirm aus, 10 min fahren/gehen: Messrate und Lücken in der Bahn prüfen; auch im Lift mit gedrosseltem GPS.
+5. **Rechenzeit der Fusion** am iPhone 14 (Ziel < 5 s je 10 min bei 100 Hz): steht unter Speicher → „Fusion je Abfahrt“; der Unit-Test `demoRunMeetsAccuracyTargets` druckt die Zeit für 150 s (Debug-Build, langsamer als Release).
+6. **Am Berg mit Video**: Schwunganzahl, Dauer und grobe Kurvenlage gegen das Video; danach `FusionTuning`/`TurnTuning` nachjustieren (Vibration auf Piste, Eis, Buckel).
+7. **Verbrauch je Profil über einen ganzen Tag**: Profilliste zeigt % pro Stunde; Werte in die Hinweistexte übernehmen.
+8. **Automatisch sparen**: Grenze kurz auf 50 % stellen, Hinweis „Gespart wegen Akku“ auf Heute.
+9. **Umstecken**: in einer Abfahrt das iPhone einmal in eine andere Tasche stecken → „Umgesteckt 1×“ unter Bahn → Qualität.

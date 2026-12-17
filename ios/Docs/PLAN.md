@@ -541,6 +541,9 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 | Technik-Analyse (Aufkantwinkel aus v·ω, Sprünge aus freiem Fall) nur geschätzt; iPhone in der Tasche dreht anders als die Ski | Werte als „Schätzung“ beschriftet, Schwellwerte in `MotionTuning`; mit Rohdaten echter Abfahrten (und Video) prüfen, Akkuverbrauch des Gyroskops messen |
 | Online-Weltkarte (OpenFreeMap) braucht Netz und ist ein fremder Dienst | Nur Anzeige, abschaltbar (Einstellungen → Karte); Ischgl, Alpenraum und Welt grob bleiben offline; Tracking nie betroffen |
 | Pistenplan-Position: Panorama-Verzerrung | Thin-Plate-Spline durch 49 Liftstationen (Median-Fehler ~40 px von 5000); Passpunkte in `ischgl.pistenplan.json` nachbessern, falls am Berg daneben |
+| Sensorfusion: Rauschwerte, Quaternion-Richtung, 100 Hz im Hintergrund, Rechenzeit am iPhone 14 (FUSION_PLAN) | Werte in `FusionTuning`, Richtung wird aus den Daten erkannt, Qualitätsmerkmale je Abfahrt, Checkliste `Docs/FUSION_PLAN.md` Abschnitt 11 |
+| Schwunganalyse mit iPhone am Rumpf (Körperlage statt Kantwinkel) | Ehrliche Hinweise in der Ansicht; mit Video am Berg prüfen; Gegenprobe aus der Querkraft markiert unsichere Schwünge |
+| Rohdaten-Speicher (bis 16 MB pro Stunde Fahrt bei „Maximal“) | Nur in Technik/Maximal, Aufräumen nach `keepRawDays`, Löschen von Hand, Anzeige des Platzes |
 | Lizenzen (Pistenplan, Daten) | OSM/ODbL-Daten mit Quellenangabe; offizielles Pistenplan-Bild nur für private Nutzung |
 
 ## 11. Entscheidungen von Greg (5.12.2026)

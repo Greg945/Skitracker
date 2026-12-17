@@ -78,8 +78,10 @@ nonisolated struct Turn: Hashable, Sendable, Identifiable {
     var edgeChange: Double
     /// Kleinste senkrechte Last am Kantenwechsel, g (< 1 = Entlastung)
     var unloading: Double
-    /// Hangneigung aus Höhe und Strecke, Grad
+    /// Neigung der Bahn aus Höhe und Strecke, Grad
     var slope: Double
+    /// Hangneigung des Geländes im Scheitel (Höhenmodell, Phase 7), Grad; nil ohne Modell
+    var terrainSlope: Double? = nil
 
     var id: Int { index }
     var duration: Double { end - start }
@@ -119,6 +121,11 @@ nonisolated struct TurnReport: Hashable, Sendable {
     var averageLean: Double? { turns.isEmpty ? nil : turns.map(\.peakLean).reduce(0, +) / Double(turns.count) }
     var averageRadius: Double? { turns.isEmpty ? nil : Self.median(turns.map(\.radius)) }
     var averageDuration: Double? { turns.isEmpty ? nil : turns.map(\.duration).reduce(0, +) / Double(turns.count) }
+    /// Mittlere Hangneigung des Geländes (Höhenmodell), Grad
+    var averageTerrainSlope: Double? {
+        let v = turns.compactMap(\.terrainSlope)
+        return v.isEmpty ? nil : v.reduce(0, +) / Double(v.count)
+    }
 
     static func median(_ v: [Double]) -> Double {
         let s = v.sorted()
@@ -128,7 +135,7 @@ nonisolated struct TurnReport: Hashable, Sendable {
 }
 
 nonisolated enum TurnSegmentation {
-    static func analyze(_ run: FusedRun, tuning: TurnTuning = .standard) -> TurnReport {
+    static func analyze(_ run: FusedRun, tuning: TurnTuning = .standard, terrain: (any ElevationModel)? = nil) -> TurnReport {
         let s = run.samples
         let empty = TurnReport(turns: [], rhythm: nil, style: .mixed, strongShare: 0, leftCount: 0, rightCount: 0,
                                leanTrack: [Double](repeating: 0, count: s.count))
@@ -232,7 +239,11 @@ nonisolated enum TurnSegmentation {
                 forceLean: forceLean, uncertain: abs(forceLean - peak) > tuning.crossCheckLean,
                 peakG: peakG, speedIn: speed[a], speedOut: speed[b],
                 edgeChange: Double(hi - lo) * dt, unloading: unloading,
-                slope: distance > 1 ? atan(max(loss, 0) / distance) * 180 / .pi : 0))
+                slope: distance > 1 ? atan(max(loss, 0) / distance) * 180 / .pi : 0,
+                terrainSlope: terrain.flatMap { model in
+                    let c = run.coordinate(of: s[peakIdx])
+                    return model.slope(latitude: c.latitude, longitude: c.longitude)?.degrees
+                }))
         }
 
         // 5. je Abfahrt

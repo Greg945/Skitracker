@@ -52,6 +52,9 @@ struct TurnAnalysisSection: View {
                          value: report.strongShare.formatted(.percent.precision(.fractionLength(0))), detail: "ab 35°")
                 StatCell(title: "Ø Radius", value: meters(report.averageRadius))
                 StatCell(title: "Ø Dauer", value: seconds(report.averageDuration))
+                if let slope = report.averageTerrainSlope {
+                    StatCell(title: "Ø Hang", value: degrees(slope), detail: "Gelände")
+                }
             }
             StatGroup(title: "Links / Rechts", systemImage: "arrow.left.and.right", columns: 3) {
                 StatCell(title: "Kurvenlage", value: "\(degrees(report.leftLean)) / \(degrees(report.rightLean))",
@@ -178,7 +181,10 @@ private struct TurnDetail: View {
             StatCell(title: "Last", value: turn.peakG.formatted(.number.precision(.fractionLength(1))) + " g",
                      detail: "Entlastung " + turn.unloading.formatted(.number.precision(.fractionLength(2))) + " g")
             StatCell(title: "Strecke", value: Format.distance(turn.distance),
-                     detail: "\(Int(turn.altitudeLoss.rounded())) m Höhe · \(Int(turn.slope.rounded()))° Hang")
+                     detail: "\(Int(turn.altitudeLoss.rounded())) m Höhe · Bahn \(Int(turn.slope.rounded()))°")
+            if let slope = turn.terrainSlope {
+                StatCell(title: "Hang", value: "\(Int(slope.rounded()))°", detail: "Gelände")
+            }
         }
         .accessibilityIdentifier("turns.detail")
     }
