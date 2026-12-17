@@ -77,6 +77,17 @@ final class TrackingService {
     /// Liefert einen Rohdaten-Schreiber für die Aufzeichnung (nil = nicht mitschreiben).
     @ObservationIgnored var makeRecorder: () -> RawSensorRecorder? = { nil }
     @ObservationIgnored private var recorder: RawSensorRecorder?
+    /// Fusion je Abfahrt (FUSION_PLAN 5.1); nil = keine.
+    @ObservationIgnored var fusion: FusionService?
+    /// GPS und Barometer des laufenden Tages im Speicher (wenige MB), damit die Fusion nach einer
+    /// Abfahrt nicht die ganze Rohdatei lesen muss.
+    @ObservationIgnored private var dayLocations: [LocationReading] = []
+    @ObservationIgnored private var dayAltitudes: [AltitudeReading] = []
+    /// IMU-Pakete im Speicher, nur ohne Rohdatei (Replay), höchstens `memoryImuLimit` Sekunden.
+    @ObservationIgnored private var memoryImu: [ImuBatch] = []
+    static let memoryImuLimit: TimeInterval = 30 * 60
+    /// Abfahrten, für die die Fusion schon angestoßen wurde (Start).
+    @ObservationIgnored private var fusionTriggered: Set<Date> = []
     @ObservationIgnored private var autoStop = AutoStopRule()
     @ObservationIgnored private var lastMovement: Date?
     @ObservationIgnored private var leftResortAt: Date?
@@ -161,6 +172,7 @@ final class TrackingService {
         consumer = nil
         hub?.stop()
         hub = nil
+        let imuFiles = recorder.map { [$0.imuURL] } ?? []
         recorder?.close()
         recorder = nil
         if let day {
@@ -169,7 +181,18 @@ final class TrackingService {
             } catch {
                 errorMessage = error.localizedDescription
             }
+            // Fusion am Tagesende (oder die letzte Abfahrt bei „nach jeder Abfahrt“)
+            let plan = policy.plan
+            if plan.fusionEnabled, plan.fusion == .afterRun || plan.fusion == .dayEnd, let fusion {
+                let source = FusionService.Source.memory(locations: dayLocations, altitudes: dayAltitudes,
+                                                         batches: memoryImu, imuFiles: imuFiles)
+                let restarted = resumedAfterRestart
+                Task { await fusion.fuseDay(day, source: restarted ? nil : source) }
+            }
         }
+        dayLocations = []
+        dayAltitudes = []
+        memoryImu = []
         day = nil
         activeDayID = nil
         dayPoints = []
@@ -211,6 +234,11 @@ final class TrackingService {
         workingSensors = SensorSnapshot()
         recorder?.close()
         recorder = makeRecorder()
+        if let recorder { repository.setRawReplay(recorder.url.lastPathComponent, for: day) }
+        dayLocations = []
+        dayAltitudes = []
+        memoryImu = []
+        fusionTriggered = []
         battery?.begin()
         let hub = SensorHub(sources: sources)
         self.hub = hub
@@ -255,10 +283,22 @@ final class TrackingService {
 
     private func handle(_ event: SensorEvent) {
         workingSensors.record(event)
+        switch event {
+        case .location(let r): dayLocations.append(r)
+        case .altitude(let r): dayAltitudes.append(r)
+        case .imu(let b) where recorder == nil:
+            memoryImu.append(b)
+            if let first = memoryImu.first, b.timestamp.timeIntervalSince(first.timestamp) > Self.memoryImuLimit {
+                memoryImu.removeFirst()
+            }
+        default: break
+        }
         if let c = policy.process(event) { applyConfiguration(c) }
         if powerState != policy.state {
+            let wasMoving = powerState == .moving
             powerState = policy.state
             updateMotionPause()
+            if wasMoving, powerState == .lift { fuseFinishedRun(at: event.timestamp) }
         }
         if let point = engine.process(event) {
             dayPoints.append(point)
@@ -285,6 +325,23 @@ final class TrackingService {
             flush()
         }
         if isUIVisible, now.timeIntervalSince(lastPublish) >= 0.1 { publish() }
+    }
+
+    /// Im Lift: die gerade beendete Abfahrt fusionieren (Plan „nach jeder Abfahrt“).
+    private func fuseFinishedRun(at time: Date) {
+        let plan = policy.plan
+        guard plan.fusionEnabled, plan.fusion == .afterRun, let fusion, let day else { return }
+        let segments = SegmentDetector.detect(dayPoints, tuning: mode.segmentTuning)
+        guard let run = segments.last(where: { $0.kind == .run && $0.end < time }),
+              !fusionTriggered.contains(run.start) else { return }
+        fusionTriggered.insert(run.start)
+        recorder?.flush()
+        let from = run.start.addingTimeInterval(-60)
+        fusion.fuseRun(start: run.start, end: run.end, dayID: day.id, source: .memory(
+            locations: dayLocations.filter { $0.timestamp >= from },
+            altitudes: dayAltitudes.filter { $0.timestamp >= from },
+            batches: memoryImu.filter { $0.timestamp >= from },
+            imuFiles: recorder.map { [$0.imuURL] } ?? []))
     }
 
     /// Höchstens einmal pro Minute (Sensorzeit) prüfen, ob der Tag automatisch enden soll.

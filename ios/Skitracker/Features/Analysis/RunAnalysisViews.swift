@@ -173,6 +173,7 @@ struct RunAnalysisSection: View {
     @State private var selection: ElevationProfile.Sample?
     @State private var technique: TurnAnalysis?
     @State private var motion: MotionTechnique?
+    @State private var fused: FusedRun?
 
     var body: some View {
         Section {
@@ -225,8 +226,18 @@ struct RunAnalysisSection: View {
             motion = segment.kind == .run
                 ? MotionTechnique.analyze(points[range], tuning: mode.trackingTuning.motion) : nil
         }
+        if segment.kind == .run, data == nil {
+            FusionSection(day: day, segment: segment, fused: fused) { loadFused() }
+                .task(id: environment.fusion.revision) { loadFused() }
+        }
         if let m = motion { MotionTechniqueSection(technique: m) }
         if let t = technique { TechniqueSection(analysis: t) }
+    }
+}
+
+extension RunAnalysisSection {
+    fileprivate func loadFused() {
+        fused = environment.repository.fusedRun(for: segment, in: day)
     }
 }
 

@@ -108,6 +108,54 @@ final class DayRepository {
         try context.save()
     }
 
+    // MARK: Fusion
+
+    /// Alle fusionierten Abfahrten eines Tages (aktuelle Verfahrensversion), nach Zeit.
+    func fusedRuns(of day: SkiDayRecord) -> [FusedRun] {
+        day.fusedRuns.filter { $0.algorithmVersion == FusedRun.algorithmVersion }
+            .sorted { $0.startDate < $1.startDate }
+            .compactMap { FusedRunCodec.decode($0.payload) }
+    }
+
+    /// Die fusionierte Bahn zu einer Abfahrt (überlappt mindestens zur Hälfte), nil wenn keine.
+    func fusedRun(for segment: Segment, in day: SkiDayRecord) -> FusedRun? {
+        fusedRecord(for: segment.start, end: segment.end, in: day).flatMap { FusedRunCodec.decode($0.payload) }
+    }
+
+    func hasFusedRun(start: Date, end: Date, in day: SkiDayRecord) -> Bool {
+        fusedRecord(for: start, end: end, in: day) != nil
+    }
+
+    private func fusedRecord(for start: Date, end: Date, in day: SkiDayRecord) -> FusedRunRecord? {
+        let length = max(end.timeIntervalSince(start), 1)
+        return day.fusedRuns
+            .filter { $0.algorithmVersion == FusedRun.algorithmVersion }
+            .max { overlap($0, start, end) < overlap($1, start, end) }
+            .flatMap { overlap($0, start, end) >= 0.5 * length ? $0 : nil }
+    }
+
+    private func overlap(_ r: FusedRunRecord, _ start: Date, _ end: Date) -> Double {
+        max(0, min(r.endDate, end).timeIntervalSince(max(r.startDate, start)))
+    }
+
+    /// Speichert eine fusionierte Abfahrt; ersetzt eine ältere für dieselbe Abfahrt.
+    func store(fused run: FusedRun, from start: Date, to end: Date, in day: SkiDayRecord) throws {
+        for old in day.fusedRuns where overlap(old, start, end) >= 0.5 * max(end.timeIntervalSince(start), 1) {
+            context.delete(old)
+        }
+        let record = FusedRunRecord(startDate: start, endDate: end, algorithmVersion: run.algorithmVersion,
+                                    payload: FusedRunCodec.encode(run))
+        context.insert(record)
+        record.day = day
+        try context.save()
+    }
+
+    func setRawReplay(_ name: String, for day: SkiDayRecord) {
+        guard day.rawReplayName == nil else { return }
+        day.rawReplayName = name
+        try? context.save()
+    }
+
     func delete(_ day: SkiDayRecord) throws {
         context.delete(day)
         try context.save()

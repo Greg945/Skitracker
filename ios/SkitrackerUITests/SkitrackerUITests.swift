@@ -154,6 +154,38 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "7-Abfahrt")
     }
 
+    /// Fusion per Replay (FUSION_PLAN Phase 3): Demo-Abfahrt mit IMU im Profil „Technik“ aufzeichnen,
+    /// am Tagesende rechnet die Fusion; die Abfahrt zeigt „GPS + Sensoren, geglättet“.
+    func testFusionDemoReplay() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES",
+                               "-trackingReplay", "ischgl_fusion_demo.skireplay",
+                               "-trackingReplaySpeed", "0",
+                               "-powerProfile", "technique"]
+        app.launch()
+        let start = app.buttons["today.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.buttons["today.start"])
+        waitForExpectations(timeout: 30)
+
+        app.tabBars.buttons["Saison"].tap()
+        let day = firstDay(app)
+        XCTAssertTrue(day.waitForExistence(timeout: 5))
+        day.tap()
+        let firstRun = app.buttons["detail.run.1"]
+        for _ in 0..<6 where !firstRun.isHittable { app.swipeUp() }
+        firstRun.tap()
+        XCTAssertTrue(app.navigationBars["Abfahrt 1"].waitForExistence(timeout: 5))
+        let status = app.descendants(matching: .any)["fusion.status"].firstMatch
+        for _ in 0..<6 where !status.exists { app.swipeUp() }
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        // Die Fusion läuft nach dem Ende im Hintergrund; die Ansicht lädt neu, sobald sie fertig ist.
+        expectation(for: NSPredicate(format: "label CONTAINS 'GPS + Sensoren'"), evaluatedWith: status)
+        waitForExpectations(timeout: 60)
+        attachScreenshot(app, name: "F1-Fusion-Abfahrt")
+    }
+
     /// Piste bzw. Lift auf der Karte antippen: Detailblatt mit „Schon gefahren“, Zahlen und Fahrten.
     func testMapElementDetailShowsStats() throws {
         for (key, name) in [("piste:11", "29-Piste-Details"), ("lift:B3", "30-Lift-Details")] {

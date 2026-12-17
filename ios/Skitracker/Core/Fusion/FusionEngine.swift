@@ -1,0 +1,474 @@
+import Foundation
+import simd
+
+/// Fusion einer Abfahrt (FUSION_PLAN 5): Yaw-Suche, Vorwärtsfilter mit Knoten, RTS-Glättung rückwärts,
+/// Ausgabe mit 25 Hz. Rein und deterministisch, läuft abseits des Main Actors (`FusionService`).
+nonisolated enum FusionEngine {
+    typealias V = SIMD3<Double>
+
+    /// Fusioniert die Eingabe; teilt beim Umstecken des iPhones und rechnet die Teile getrennt.
+    static func fuse(_ input: FusionInput, tuning: FusionTuning = .standard) -> FusedRun? {
+        let clock = Date()
+        let splits = repositionTimes(input, tuning: tuning)
+        var bounds = [input.imu.first?.t ?? 0] + splits + [input.imu.last?.t ?? 0]
+        bounds = bounds.sorted()
+        var samples: [FusedRun.Sample] = []
+        var quality = FusedRun.Quality()
+        quality.repositions = splits
+        quality.attitudeSource = tuning.attitudeSource
+        var gaps: [Double] = []
+        for (a, b) in zip(bounds, bounds.dropFirst()) where b - a >= tuning.minSegmentDuration {
+            guard let part = fuseSegment(input, from: a, to: b, tuning: tuning) else { continue }
+            samples.append(contentsOf: part.samples)
+            quality.gpsAccepted += part.quality.gpsAccepted
+            quality.gpsRejected += part.quality.gpsRejected
+            quality.velocityAccepted += part.quality.velocityAccepted
+            quality.velocityRejected += part.quality.velocityRejected
+            quality.zuptUpdates += part.quality.zuptUpdates
+            if samples.count == part.samples.count { quality.initialYawDeg = part.quality.initialYawDeg }
+            gaps.append(part.quality.yawScoreGap)
+            quality.imuRate = part.quality.imuRate
+        }
+        guard samples.count > 10 else { return nil }
+        quality.yawScoreGap = gaps.min() ?? 0
+        quality.attitudeUncertain = quality.yawScoreGap < tuning.yawUncertainGap
+        let sig = samples.map { max($0.sigmaEast, $0.sigmaNorth) }.sorted()
+        quality.medianHorizontalSigma = sig[sig.count / 2]
+        quality.computeSeconds = Date().timeIntervalSince(clock)
+        return FusedRun(startDate: input.startDate, frame: input.frame, samples: samples, quality: quality)
+    }
+
+    // MARK: Vorverarbeitung
+
+    /// IMU-Inkremente je Intervall i (Messung i−1 → i), im Gerätesystem zum Zeitpunkt i−1.
+    struct Increment {
+        var dtheta: V, dv: V, dp: V, dt: Double
+    }
+
+    static func increments(_ imu: [FusionInput.Imu], source: FusionTuning.AttitudeSource) -> [Increment] {
+        guard imu.count > 1 else { return [] }
+        var out: [Increment] = []
+        out.reserveCapacity(imu.count - 1)
+        var prevR = SO3.matrix(imu[0].q)
+        for i in 1..<imu.count {
+            let a = imu[i - 1], b = imu[i]
+            let dt = b.t - a.t
+            let R = SO3.matrix(b.q)
+            let dR: simd_double3x3
+            let dtheta: V
+            switch source {
+            case .apple:
+                dR = prevR.transpose * R
+                dtheta = SO3.log(dR)
+            case .gyro:
+                dtheta = (a.w + b.w) * 0.5 * dt
+                dR = SO3.exp(dtheta)
+            }
+            prevR = R
+            let dv = 0.5 * (a.f + dR * b.f) * dt
+            out.append(Increment(dtheta: dtheta, dv: dv, dp: 0.5 * dv * dt, dt: dt))
+        }
+        return out
+    }
+
+    /// Stillstand je IMU-Messung: kleine Streuung von |f| und kleine Drehrate über ein Fenster.
+    static func staticMask(_ imu: [FusionInput.Imu], tuning: FusionTuning) -> [Bool] {
+        let n = imu.count
+        guard n > 2 else { return [Bool](repeating: false, count: n) }
+        let rate = Double(n - 1) / max(imu[n - 1].t - imu[0].t, 1e-3)
+        let half = max(1, Int((tuning.staticWindow * rate / 2).rounded()))
+        let a = imu.map { simd_length($0.f) }
+        let g = imu.map { simd_length($0.w) }
+        // gleitende Summen
+        var sa = [0.0], sa2 = [0.0], sg = [0.0]
+        for i in 0..<n { sa.append(sa[i] + a[i]); sa2.append(sa2[i] + a[i] * a[i]); sg.append(sg[i] + g[i]) }
+        var mask = [Bool](repeating: false, count: n)
+        for i in 0..<n {
+            let lo = max(0, i - half), hi = min(n, i + half + 1)
+            let m = Double(hi - lo)
+            let mean = (sa[hi] - sa[lo]) / m
+            let variance = max(0, (sa2[hi] - sa2[lo]) / m - mean * mean)
+            mask[i] = variance.squareRoot() < tuning.staticAccStd && (sg[hi] - sg[lo]) / m < tuning.staticGyroMax
+        }
+        // zu kurze Stillstände verwerfen
+        let minLen = Int(tuning.staticMinDuration * rate)
+        var i = 0
+        while i < n {
+            guard mask[i] else { i += 1; continue }
+            var j = i
+            while j < n, mask[j] { j += 1 }
+            if j - i < minLen { for k in i..<j { mask[k] = false } }
+            i = j
+        }
+        return mask
+    }
+
+    /// ZUPT nur, wenn GPS nicht dagegen spricht (Sessellift: ruhig, aber in Fahrt).
+    static func zuptAllowed(_ input: FusionInput, staticMask: [Bool], tuning: FusionTuning) -> [Bool] {
+        var out = staticMask
+        var k = 0
+        let g = input.gnss
+        for i in input.imu.indices where out[i] {
+            let t = input.imu[i].t
+            while k + 1 < g.count, abs(g[k + 1].t - t) <= abs(g[k].t - t) { k += 1 }
+            guard !g.isEmpty, abs(g[k].t - t) < 2 else { continue }
+            if let s = g[k].speed, s >= tuning.zuptMaxGpsSpeed { out[i] = false }
+        }
+        return out
+    }
+
+    /// Zeitpunkte, an denen das iPhone dauerhaft anders liegt (Schwerkraftrichtung im Gerät dreht
+    /// sich um mehr als `repositionAngleDeg` für mindestens `repositionDuration`).
+    static func repositionTimes(_ input: FusionInput, tuning: FusionTuning) -> [Double] {
+        guard let first = input.imu.first else { return [] }
+        // Schwerkraftrichtung im Gerät je Sekunde (aus Apples Lage, unabhängig von der Beschleunigung)
+        var seconds: [(t: Double, g: V)] = []
+        var acc = V.zero, count = 0, start = first.t
+        for s in input.imu {
+            let R = SO3.matrix(s.q)
+            acc += R.transpose * V(0, 0, -1)
+            count += 1
+            if s.t - start >= 1 {
+                seconds.append((s.t, simd_normalize(acc / Double(count))))
+                acc = .zero; count = 0; start = s.t
+            }
+        }
+        guard var reference = seconds.first?.g else { return [] }
+        let limit = cos(tuning.repositionAngleDeg * .pi / 180)
+        var since: Double?
+        var out: [Double] = []
+        for s in seconds {
+            if simd_dot(s.g, reference) < limit {
+                if since == nil { since = s.t }
+                if let a = since, s.t - a >= tuning.repositionDuration {
+                    out.append(a)
+                    reference = s.g
+                    since = nil
+                }
+            } else {
+                since = nil
+            }
+        }
+        return out
+    }
+
+    // MARK: Ein Teilstück
+
+    struct Init {
+        var i0: Int
+        var tilt: simd_double3x3   // Apples Lage am Start (Gerät → Referenz)
+        var bg: V
+        var p0: V
+        var sigP0: V
+        var bb0: Double
+    }
+
+    final class Run {
+        var score = 0.0
+        var quality = FusedRun.Quality()
+        // Knoten für die Glättung
+        var nodeT: [Double] = []
+        var nodePm: [Matrix] = []
+        var nodePp: [Matrix] = []
+        var nodePhi: [Matrix] = []
+        var nodeD: [[Double]] = []
+        // dichte Bahn (mit Ausgaberate)
+        var dense: [(t: Double, p: V, v: V, R: simd_double3x3, node: Int, sig: V)] = []
+    }
+
+    static func fuseSegment(_ input: FusionInput, from: Double, to: Double, tuning: FusionTuning) -> FusedRun? {
+        let lo = input.imu.firstIndex { $0.t >= from } ?? 0
+        let hi = (input.imu.lastIndex { $0.t <= to } ?? input.imu.count - 1)
+        guard hi - lo > 50 else { return nil }
+        let imu = Array(input.imu[lo...hi])
+        var part = input
+        part.imu = imu
+        part.gnss = input.gnss.filter { $0.t >= from - 1 && $0.t <= to + 1 }
+        part.baro = input.baro.filter { $0.t >= from - 1 && $0.t <= to + 1 }
+        guard part.gnss.count >= 5 else { return nil }
+
+        let inc = increments(imu, source: tuning.attitudeSource)
+        let stat = staticMask(imu, tuning: tuning)
+        let zupt = zuptAllowed(part, staticMask: stat, tuning: tuning)
+        let g = LocalFrame.normalGravity(latitude: input.frame.latitude, altitude: input.frame.altitude)
+        let ini = initialize(part, staticMask: stat, tuning: tuning)
+
+        // Yaw-Suche: mehrere Startrichtungen kurz durchrechnen, die mit der besten GPS-Übereinstimmung gewinnt
+        var scores: [(yaw: Double, score: Double)] = []
+        if let firstMoving = part.gnss.first(where: { ($0.speed ?? 0) > tuning.yawMotionSpeed && $0.t > imu[ini.i0].t }) {
+            let stop = firstMoving.t + tuning.yawWindowAfterMotion
+            for k in 0..<tuning.yawHypotheses {
+                let yaw = 2 * Double.pi * Double(k) / Double(tuning.yawHypotheses)
+                let r = forward(part, inc: inc, zupt: zupt, ini: ini, yaw: yaw, gravity: g, tuning: tuning, store: false, stop: stop)
+                scores.append((yaw, r.score))
+            }
+        }
+        scores.sort { $0.score < $1.score }
+        var t = tuning
+        let yaw0 = scores.first?.yaw ?? 0
+        if scores.isEmpty { t.initYawDeg = 180 }
+        let run = forward(part, inc: inc, zupt: zupt, ini: ini, yaw: yaw0, gravity: g, tuning: t, store: true, stop: nil)
+        guard run.nodeT.count > 2, !run.dense.isEmpty else { return nil }
+        var quality = run.quality
+        // Abstand zur besten deutlich anderen Richtung (Nachbarn ±30° laufen meist zur selben Lösung)
+        if let best = scores.first,
+           let other = scores.dropFirst().first(where: { abs(remainder($0.yaw - best.yaw, 2 * .pi)) > 1.1 * 2 * .pi / Double(max(tuning.yawHypotheses, 1)) }) {
+            quality.yawScoreGap = other.score - best.score
+        }
+        quality.initialYawDeg = yaw0 * 180 / .pi
+        quality.imuRate = Double(imu.count - 1) / max(imu.last!.t - imu.first!.t, 1e-3)
+
+        let samples = smooth(run, tuning: tuning)
+        return FusedRun(startDate: input.startDate, frame: input.frame, samples: samples, quality: quality)
+    }
+
+    static func initialize(_ input: FusionInput, staticMask: [Bool], tuning: FusionTuning) -> Init {
+        let imu = input.imu
+        let rate = Double(imu.count - 1) / max(imu.last!.t - imu.first!.t, 1e-3)
+        // erster Stillstand von mindestens 1 s, sonst der Anfang
+        var i0 = 0, bg = V.zero
+        var i = 0
+        while i < imu.count {
+            guard staticMask[i] else { i += 1; continue }
+            var j = i
+            while j < imu.count, staticMask[j] { j += 1 }
+            if Double(j - i) >= rate {
+                i0 = i
+                if tuning.attitudeSource == .gyro {
+                    bg = imu[i..<j].reduce(V.zero) { $0 + $1.w } / Double(j - i)
+                }
+                break
+            }
+            i = j
+        }
+        let t0 = imu[i0].t
+        let gnss = input.gnss
+        let k = gnss.firstIndex { $0.t >= t0 - 2 } ?? 0
+        let p0: V, sig: V
+        if abs(gnss[k].t - t0) < 5 {
+            p0 = gnss[k].position; sig = gnss[k].sigma
+        } else {
+            p0 = gnss[k].position; sig = V(1e3, 1e3, 1e3)
+        }
+        let h0 = input.baro.first { $0.t >= t0 - 1 }?.height ?? input.baro.first?.height ?? 0
+        return Init(i0: i0, tilt: SO3.matrix(imu[i0].q), bg: bg, p0: p0, sigP0: sig, bb0: p0.z - h0)
+    }
+
+    /// Ein Durchlauf des Vorwärtsfilters, optional mit Knoten für die Glättung.
+    static func forward(_ input: FusionInput, inc: [Increment], zupt: [Bool], ini: Init, yaw: Double,
+                        gravity: Double, tuning: FusionTuning, store: Bool, stop: Double?) -> Run {
+        let imu = input.imu
+        var f = Eskf(gravity: gravity, tuning: tuning)
+        // Anfangslage: Neigung von Apple, Gier = Hypothese (Apples Referenz hat eine beliebige Nordrichtung)
+        f.R = SO3.rotZ(yaw) * ini.tilt
+        f.p = ini.p0
+        f.bg = ini.bg
+        f.bb = ini.bb0
+        let rp = tuning.initRollPitchDeg * .pi / 180, yw = tuning.initYawDeg * .pi / 180
+        let attNav = simd_double3x3(diagonal: V(rp * rp, rp * rp, yw * yw))
+        let attBody = f.R.transpose * attNav * f.R
+        var P = Matrix(rows: Eskf.n, cols: Eskf.n)
+        for i in 0..<3 {
+            P[i, i] = ini.sigP0[i] * ini.sigP0[i]
+            P[3 + i, 3 + i] = tuning.initVelocity * tuning.initVelocity
+            P[9 + i, 9 + i] = tuning.initAccBias * tuning.initAccBias
+            let gb = tuning.attitudeSource == .apple ? tuning.initGyroBiasApple : tuning.initGyroBiasGyro
+            P[12 + i, 12 + i] = gb * gb
+        }
+        Eskf.set(&P, 6, 6, attBody)
+        P[15, 15] = tuning.initBaroBias * tuning.initBaroBias
+        f.P = P
+
+        let out = Run()
+        var rejP = 0, rejV = 0, rejB = 0
+        var Phi = Matrix.identity(Eskf.n)
+        let zero = [Double](repeating: 0, count: Eskf.n)
+
+        func addNode(_ t: Double, _ Pm: Matrix, _ d: [Double]) {
+            out.nodeT.append(t); out.nodePm.append(Pm); out.nodePp.append(f.P)
+            out.nodePhi.append(Phi); out.nodeD.append(d)
+            Phi = Matrix.identity(Eskf.n)
+        }
+        func addDense(_ t: Double) {
+            let sig = V(f.P[0, 0].squareRoot(), f.P[1, 1].squareRoot(), f.P[2, 2].squareRoot())
+            out.dense.append((t, f.p, f.v, f.R, out.nodeT.count - 1, sig))
+        }
+        func add(_ d: inout [Double], _ dx: [Double]) { for i in 0..<Eskf.n { d[i] += dx[i] } }
+
+        func gnssUpdate(_ m: FusionInput.Gnss) -> [Double] {
+            var d = zero
+            let s = m.sigma * tuning.gpsPositionScale
+            let y = [m.position.x - f.p.x, m.position.y - f.p.y, m.position.z - f.p.z]
+            if rejP >= tuning.maxConsecutiveRejects {
+                // Notausgang: GPS liegt dauerhaft woanders. Positionsunsicherheit auf die Abweichung
+                // aufblähen, damit der Filter neu einrastet statt nur jede sechste Messung zu nehmen.
+                for k in 0..<3 { f.P[k, k] += y[k] * y[k] }
+            }
+            let r = f.update(innovation: y, H: Eskf.hPosition, noise: .diagonal([s.x * s.x, s.y * s.y, s.z * s.z]),
+                             gate: rejP < tuning.maxConsecutiveRejects)
+            out.score += min(r.nis, Eskf.chi2[3]!) + r.logDetS
+            if let dx = r.dx { rejP = 0; out.quality.gpsAccepted += 1; add(&d, dx) } else { rejP += 1; out.quality.gpsRejected += 1 }
+            if tuning.gpsUseVelocity, m.hasVelocity {
+                let c = m.velocityCov
+                let yv = [m.velocity.x - f.v.x, m.velocity.y - f.v.y]
+                let rv = f.update(innovation: yv, H: Eskf.hVelocity2D,
+                                  noise: Matrix(rows: 2, cols: 2, data: [c.x, c.y, c.y, c.z]),
+                                  gate: rejV < tuning.maxConsecutiveRejects)
+                out.score += min(rv.nis, Eskf.chi2[2]!) + rv.logDetS
+                if let dx = rv.dx { rejV = 0; out.quality.velocityAccepted += 1; add(&d, dx) } else { rejV += 1; out.quality.velocityRejected += 1 }
+            }
+            return d
+        }
+
+        func baroUpdate(_ b: FusionInput.Baro) -> [Double] {
+            let y = [b.height - (f.p.z - f.bb)]
+            let r = f.update(innovation: y, H: Eskf.hBaro, noise: .diagonal([tuning.baroSigma * tuning.baroSigma]),
+                             gate: rejB < tuning.maxConsecutiveRejects)
+            if let dx = r.dx { rejB = 0; return dx }
+            rejB += 1
+            return zero
+        }
+
+        // Ereignisse (GPS, Barometer) nach Zeit
+        enum Meas { case gnss(FusionInput.Gnss), baro(FusionInput.Baro) }
+        var meas: [(t: Double, m: Meas)] = input.gnss.map { ($0.t, .gnss($0)) } + input.baro.map { ($0.t, .baro($0)) }
+        meas.sort { $0.t < $1.t }
+        let t0 = imu[ini.i0].t
+        var mi = meas.firstIndex { $0.t > t0 } ?? meas.count
+        if store { addNode(t0, f.P, zero); addDense(t0) }
+        var nextNode = t0 + 1 / tuning.nodeRate
+        var nextDense = t0 + 1 / tuning.outputRate
+        var lastZupt = -Double.infinity
+        let zuptDt = 1 / tuning.zuptRate
+        let zaruNoise = tuning.zaruSigma * tuning.zaruSigma
+
+        // Summen der Drehinkremente für ZARU über ein Fenster (einzelne Inkremente rauschen zu stark)
+        var cumTheta = [V.zero], cumT = [0.0]
+        cumTheta.reserveCapacity(inc.count + 1); cumT.reserveCapacity(inc.count + 1)
+        for s in inc { cumTheta.append(cumTheta.last! + s.dtheta); cumT.append(cumT.last! + s.dt) }
+        let zaruSpan = max(1, Int((tuning.staticWindow * Double(imu.count - 1) / max(imu.last!.t - imu.first!.t, 1e-3)).rounded()))
+
+        var i = ini.i0 + 1
+        while i < imu.count {
+            let ta = imu[i - 1].t, tb = imu[i].t
+            if let stop, ta > stop { break }
+            let step = inc[i - 1]
+            let dt = step.dt
+            var tcur = ta
+            while mi < meas.count, meas[mi].t <= tb {
+                let tm = meas[mi].t
+                if tm > tcur {
+                    let a = (tm - tcur) / dt
+                    Phi = f.predict(dtheta: step.dtheta * a, dv: step.dv * a, dp: step.dp * (a * a), dt: tm - tcur) * Phi
+                    tcur = tm
+                }
+                let Pm = f.P
+                let d: [Double]
+                switch meas[mi].m {
+                case .gnss(let g): d = gnssUpdate(g)
+                case .baro(let b): d = baroUpdate(b)
+                }
+                if store { addNode(tm, Pm, d); addDense(tm) }
+                mi += 1
+            }
+            if tb > tcur {
+                let a = (tb - tcur) / dt
+                Phi = f.predict(dtheta: step.dtheta * a, dv: step.dv * a, dp: step.dp * (a * a), dt: tb - tcur) * Phi
+            }
+            let Pm = f.P
+            var d = zero
+            var node = false
+            if zupt[i], tb - lastZupt >= zuptDt {
+                let rz = f.update(innovation: [-f.v.x, -f.v.y, -f.v.z], H: Eskf.hVelocity3D,
+                                  noise: .diagonal([tuning.zuptSigma * tuning.zuptSigma, tuning.zuptSigma * tuning.zuptSigma,
+                                                    tuning.zuptSigma * tuning.zuptSigma]), gate: false)
+                if let dx = rz.dx { add(&d, dx) }
+                // ZARU: gemessene Drehung (Apple-Lage bzw. Gyro, über das Stillstandsfenster gemittelt) ≈ Bias
+                let j = max(0, i - zaruSpan)
+                let span = cumT[i] - cumT[j]
+                let w = span > 0 ? (cumTheta[i] - cumTheta[j]) / span : .zero
+                let wn = zaruNoise + tuning.gyroNoise * tuning.gyroNoise / max(span, 1e-3)
+                let rw = f.update(innovation: [w.x - f.bg.x, w.y - f.bg.y, w.z - f.bg.z], H: Eskf.hGyroBias,
+                                  noise: .diagonal([wn, wn, wn]), gate: false)
+                if let dx = rw.dx { add(&d, dx) }
+                lastZupt = tb
+                out.quality.zuptUpdates += 1
+                node = true
+            }
+            if tb >= nextNode {
+                node = true
+                nextNode += 1 / tuning.nodeRate
+            }
+            if store {
+                if node { addNode(tb, Pm, d) }
+                if tb >= nextDense {
+                    addDense(tb)
+                    nextDense += 1 / tuning.outputRate
+                }
+            }
+            if (i - ini.i0) % 2000 == 0 { f.R = SO3.orthonormalize(f.R) }
+            i += 1
+        }
+        return out
+    }
+
+    // MARK: Glättung (RTS über die Knoten)
+
+    static func smooth(_ run: Run, tuning: FusionTuning) -> [FusedRun.Sample] {
+        let N = run.nodeT.count
+        var e = [[Double]](repeating: [Double](repeating: 0, count: Eskf.n), count: N)
+        var psDiag = [[Double]](repeating: [Double](repeating: 0, count: Eskf.n), count: N)
+        var Ps = run.nodePp[N - 1]
+        psDiag[N - 1] = Ps.diagonalValues
+        for k in stride(from: N - 2, through: 0, by: -1) {
+            let Pm1 = run.nodePm[k + 1], Phi1 = run.nodePhi[k + 1], Ppk = run.nodePp[k]
+            // C = Ppk Φᵀ Pm1⁻¹ = (Pm1⁻¹ Φ Ppk)ᵀ
+            guard let X = Matrix.solveSPD(Pm1, Phi1 * Ppk) else {
+                e[k] = e[k + 1]; psDiag[k] = Ppk.diagonalValues; Ps = Ppk; continue
+            }
+            let C = X.transposed
+            var next = e[k + 1]
+            for i in 0..<Eskf.n { next[i] += run.nodeD[k + 1][i] }
+            e[k] = C.times(next)
+            Ps = (Ppk + C * (Ps - Pm1) * C.transposed).symmetrized
+            psDiag[k] = Ps.diagonalValues
+        }
+
+        var out: [FusedRun.Sample] = []
+        out.reserveCapacity(run.dense.count)
+        for d in run.dense {
+            let k = max(d.node, 0)
+            var corr = e[k]
+            var pd = psDiag[k]
+            if k + 1 < N {
+                let span = run.nodeT[k + 1] - run.nodeT[k]
+                let a = span > 1e-9 ? min(max((d.t - run.nodeT[k]) / span, 0), 1) : 0
+                for i in 0..<Eskf.n {
+                    corr[i] = (1 - a) * e[k][i] + a * (e[k + 1][i] + run.nodeD[k + 1][i])
+                    pd[i] = (1 - a) * psDiag[k][i] + a * psDiag[k + 1][i]
+                }
+            }
+            let p = d.p + V(corr[0], corr[1], corr[2])
+            let v = d.v + V(corr[3], corr[4], corr[5])
+            let R = d.R * SO3.exp(V(corr[6], corr[7], corr[8]))
+            out.append(FusedRun.Sample(t: d.t, east: p.x, north: p.y, up: p.z, vEast: v.x, vNorth: v.y, vUp: v.z,
+                                       attitude: SO3.quaternion(R),
+                                       sigmaEast: max(pd[0], 0).squareRoot(), sigmaNorth: max(pd[1], 0).squareRoot(),
+                                       sigmaUp: max(pd[2], 0).squareRoot(), bodySpeed: 0))
+        }
+        // Dichte Einträge zur selben Zeit (Messung und IMU-Schritt) zusammenlegen
+        var unique: [FusedRun.Sample] = []
+        for s in out where unique.last.map({ s.t - $0.t > 1e-6 }) ?? true { unique.append(s) }
+        // Körpertempo: Vektor über 2 s mitteln, dann Betrag (Betrag zuerst zählt das Pendeln mit)
+        let half = tuning.bodySpeedWindow / 2
+        var lo = 0, hi = 0, se = 0.0, sn = 0.0
+        for i in unique.indices {
+            let t = unique[i].t
+            while hi < unique.count, unique[hi].t <= t + half { se += unique[hi].vEast; sn += unique[hi].vNorth; hi += 1 }
+            while unique[lo].t < t - half { se -= unique[lo].vEast; sn -= unique[lo].vNorth; lo += 1 }
+            let n = Double(hi - lo)
+            unique[i].bodySpeed = ((se / n) * (se / n) + (sn / n) * (sn / n)).squareRoot()
+        }
+        return unique
+    }
+}

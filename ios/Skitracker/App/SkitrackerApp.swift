@@ -24,6 +24,7 @@ struct SkitrackerApp: App {
             let tracking = environment.tracking!
             tracking.isUIVisible = phase == .active
             if phase == .background { tracking.flush() }   // vor dem Einfrieren sichern
+            if phase == .active { environment.appBecameActive() }
         }
     }
 }

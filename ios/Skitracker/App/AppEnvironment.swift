@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftData
+import UIKit
 
 /// Steckt die Abhängigkeiten der App zusammen. Features bekommen alles über diese Umgebung,
 /// nie über direkte Initialisierung von Infrastruktur. So lassen sich Live, Replay und
@@ -14,6 +15,8 @@ final class AppEnvironment {
     let modelContainer: ModelContainer
     let repository: DayRepository
     let backup: BackupService
+    /// Fusion je Abfahrt (GPS + Bewegungssensoren, geglättet).
+    let fusion: FusionService
     @ObservationIgnored private(set) var tracking: TrackingService!
     let settings: TrackingSourceSettings
     /// Akku-Profil, Auto-Pause, Auto-Start/-Stopp, gemessener Verbrauch.
@@ -63,6 +66,7 @@ final class AppEnvironment {
             return loaded.first { $0.manifest.contains(mid) }
         }
         backup = BackupService(repository: repository)
+        fusion = FusionService(repository: repository, directory: inMemory ? nil : replayCatalog.documentsDirectory)
         signature = SignatureService()
         weather = WeatherService(points: loaded.first.flatMap(WeatherPoints.init(resort:)))
         settings = TrackingSourceSettings(defaults: defaults)
@@ -72,6 +76,12 @@ final class AppEnvironment {
             try await self.makeTrackingSources()
         }
         let power = self.power
+        // UI-Tests: Profil vorgeben (z. B. `-powerProfile technique`)
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-powerProfile"), i + 1 < args.count,
+           let profile = PowerProfile(rawValue: args[i + 1]) {
+            power.power.profile = profile
+        }
         tracking.powerSettings = { power.power }
         tracking.automationSettings = { power.automation }
         let modeSettings = settings
@@ -79,6 +89,7 @@ final class AppEnvironment {
         let region = loaded.first.flatMap { ResortRegion.around($0.manifest) }
         tracking.resortRegion = region
         tracking.battery = BatteryMeter(store: power)
+        tracking.fusion = fusion
         let sourceSettings = settings
         let rawDirectory = inMemory ? nil : replayCatalog.documentsDirectory
         tracking.makeRecorder = {
@@ -114,6 +125,16 @@ final class AppEnvironment {
         await tracking.restoreIfNeeded()
         await autoStart.refresh()
         await signature.scheduleReminder()
+    }
+
+    /// App kommt in den Vordergrund: bei „Fusion nur beim Laden“ fehlende Abfahrten nachrechnen.
+    func appBecameActive() {
+        guard power.power.plan().fusionEnabled, power.power.plan().fusion == .whileCharging else { return }
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        let state = UIDevice.current.batteryState
+        guard state == .charging || state == .full, !tracking.isRecording else { return }
+        let days = Array(((try? repository.allDays()) ?? []).prefix(10))
+        Task { await fusion.fusePendingWhileCharging(days: days) }
     }
 
     /// Das Skigebiet für Karte und Statistik (vorerst nur Ischgl).

@@ -143,7 +143,7 @@ def smoothstep(x):
 
 
 # --- Simulation ----------------------------------------------------------------------------
-def simulate(seed=5, t_static0=20.0, t_run=120.0, t_static1=10.0, vmax=12.0, outage=(70.0, 80.0),
+def simulate(seed=1, t_static0=20.0, t_run=120.0, t_static1=10.0, vmax=12.0, outage=(70.0, 80.0),
              outliers=((40.0, (25.0, 0.0, 0.0)), (95.0, (0.0, -30.0, 5.0))),
              origin=(46.9725, 10.2990, 2720.0), azimuth_deg=20.0, imu_rate=100.0):
     rng = random.Random(seed)
@@ -301,7 +301,7 @@ def truth_turns(t, vel, acc, g):
 
 
 # --- Ausgabe ----------------------------------------------------------------------------------
-def write(sim, replay_path, motion_path, name, start, uptime0=50_000.0, seed=5):
+def write(sim, replay_path, motion_path, name, start, uptime0=50_000.0, seed=1):
     rng = random.Random(seed + 1)
     motion_file = motion_path.rsplit("/", 1)[-1]
     header = {"type": "header", "version": 1, "name": name,

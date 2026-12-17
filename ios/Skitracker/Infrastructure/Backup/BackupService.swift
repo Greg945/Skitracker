@@ -24,6 +24,15 @@ nonisolated struct BackupFile: Codable, Sendable {
         var mode: String? = nil
         /// Alle Punkte, kodiert mit `TrackPointCodec` (im JSON als Base64).
         var points: Data
+        /// Fusionierte Abfahrten (`FusedRunCodec`); fehlt in älteren Backups.
+        var fusedRuns: [FusedRun]? = nil
+    }
+
+    struct FusedRun: Codable, Sendable {
+        var startDate: Date
+        var endDate: Date
+        var algorithmVersion: Int
+        var payload: Data
     }
 
     var version: Int
@@ -48,7 +57,11 @@ final class BackupService {
                 maxSpeed: day.maxSpeed, ascent: day.ascent, descent: day.descent,
                 maxAltitude: day.maxAltitude, minAltitude: day.minAltitude, pointCount: day.pointCount,
                 mode: day.mode == .ski ? nil : day.trackingMode,
-                points: TrackPointCodec.encode(repository.points(of: day)))
+                points: TrackPointCodec.encode(repository.points(of: day)),
+                fusedRuns: day.fusedRuns.isEmpty ? nil : day.fusedRuns.sorted { $0.startDate < $1.startDate }.map {
+                    BackupFile.FusedRun(startDate: $0.startDate, endDate: $0.endDate,
+                                        algorithmVersion: $0.algorithmVersion, payload: $0.payload)
+                })
         }
         let file = BackupFile(version: BackupFile.currentVersion, exportedAt: .now,
                               appVersion: appVersion, days: days)
@@ -84,6 +97,13 @@ final class BackupService {
                                              pointCount: points.count, payload: d.points)
                 context.insert(chunk)
                 chunk.day = day
+            }
+            // Fusionierte Abfahrten mitsichern: Die Rohdaten werden nach einiger Zeit gelöscht.
+            for f in d.fusedRuns ?? [] {
+                let record = FusedRunRecord(startDate: f.startDate, endDate: f.endDate,
+                                            algorithmVersion: f.algorithmVersion, payload: f.payload)
+                context.insert(record)
+                record.day = day
             }
             // Abschnitte werden nicht gesichert, sondern aus den Punkten neu berechnet.
             try repository.store(repository.analyzer(for: day).analyze(points), in: day)
