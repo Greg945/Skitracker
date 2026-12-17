@@ -48,6 +48,23 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     private var stillAltitude: Double?
     /// Bewegungssensor-Werte seit dem letzten Punkt (Technik-Analyse), landen im nächsten Punkt.
     private var pendingMotion: PointMotion?
+    /// Spitzen der Drehrate seit dem letzten Punkt (Zeit, Drehrate, mittlere Drehrate). Die
+    /// Kurvenlage entsteht erst, wenn das Tempo zu diesen Zeitpunkten bekannt ist (FUSION_PLAN 6.1).
+    /// Optional, damit ältere gespeicherte Zustände lesbar bleiben.
+    private var pendingYaw: [YawPeak]?
+    /// Letztes ungeglättetes Tempo (Doppler, sonst Strecke/Zeit) mit Zeit.
+    private var lastRawSpeed: TimedSpeed?
+
+    struct YawPeak: Codable, Hashable, Sendable {
+        var time: Date
+        var yawRate: Double
+        var meanYawRate: Double?
+    }
+
+    struct TimedSpeed: Codable, Hashable, Sendable {
+        var time: Date
+        var speed: Double
+    }
     /// Neue Punkte seit dem letzten `drainPoints()`.
     private var pending: [TrackPoint] = []
 
@@ -78,10 +95,11 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
             updateAltitude()
             return nil
         case .motion(let m):
-            if m.yawRate != nil {
+            if let yaw = m.yawRate {
                 var motion = pendingMotion ?? PointMotion()
                 motion.add(m)
                 pendingMotion = motion
+                pendingYaw = (pendingYaw ?? []) + [YawPeak(time: m.peakYawTime, yawRate: yaw, meanYawRate: m.meanYawRate)]
             }
             return nil
         case .activity, .imu:
@@ -117,11 +135,12 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         metrics.currentSpeed = speed.current
         metrics.maxSpeed = speed.maxSpeed
 
+        let current = TimedSpeed(time: r.timestamp, speed: raw ?? 0)
         let point = TrackPoint(timestamp: r.timestamp, coordinate: r.coordinate,
                                altitude: fusion.altitude ?? r.altitude ?? 0,
                                speed: speed.current, horizontalAccuracy: r.horizontalAccuracy,
-                               motion: pendingMotion)
-        pendingMotion = nil
+                               motion: resolveMotion(until: current))
+        lastRawSpeed = current
 
         // Strecke und Bewegungszeit nur, wenn man sich wirklich bewegt (kein GPS-Zittern im Stand).
         // Mit verlässlicher Doppler-Geschwindigkeit an beiden Enden wird die Geschwindigkeit
@@ -157,14 +176,42 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
               time.timeIntervalSince(last.timestamp) >= Self.heldPointInterval,
               time.timeIntervalSince(since) >= Self.heldPointInterval else { return nil }
         let point = TrackPoint(timestamp: time, coordinate: last.coordinate, altitude: alt, speed: 0,
-                               horizontalAccuracy: last.horizontalAccuracy, motion: pendingMotion)
-        pendingMotion = nil
+                               horizontalAccuracy: last.horizontalAccuracy,
+                               motion: resolveMotion(until: TimedSpeed(time: time, speed: 0)))
+        lastRawSpeed = TimedSpeed(time: time, speed: 0)
         lastPoint = point
         lastDopplerSpeed = nil   // nächste Strecke aus der Position, nicht aus Tempo × Zeit
         metrics.currentSpeed = 0
         pending.append(point)
         metrics.pointCount += 1
         return point
+    }
+
+    /// Bewegungswerte für den neuen Punkt: Kurvenlage je Spitze mit dem Tempo genau zu deren
+    /// Zeitpunkt (linear zwischen vorigem und diesem Punkt), die stärkste zählt.
+    private mutating func resolveMotion(until current: TimedSpeed) -> PointMotion? {
+        defer { pendingMotion = nil; pendingYaw = nil }
+        guard var motion = pendingMotion else { return nil }
+        let previous = lastRawSpeed ?? current
+        var best: (lean: Double, radius: Double?)?
+        var meanSum = 0.0, meanCount = 0
+        for peak in pendingYaw ?? [] {
+            let v = Self.interpolate(previous, current, at: peak.time)
+            if let l = PointMotion.lean(speed: v, yawRate: peak.yawRate, tuning: tuning.motion),
+               abs(l.lean) > abs(best?.lean ?? 0) { best = l }
+            if let m = peak.meanYawRate { meanSum += m; meanCount += 1 }
+        }
+        motion.lean = best?.lean
+        motion.radius = best?.radius
+        motion.meanYawRate = meanCount > 0 ? meanSum / Double(meanCount) : nil
+        return motion
+    }
+
+    static func interpolate(_ a: TimedSpeed, _ b: TimedSpeed, at t: Date) -> Double {
+        let span = b.time.timeIntervalSince(a.time)
+        guard span > 0 else { return b.speed }
+        let f = min(max(t.timeIntervalSince(a.time) / span, 0), 1)
+        return a.speed + (b.speed - a.speed) * f
     }
 
     private func dopplerSpeed(_ r: LocationReading) -> Double? {

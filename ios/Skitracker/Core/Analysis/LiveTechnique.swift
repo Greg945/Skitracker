@@ -7,6 +7,8 @@ nonisolated struct LiveTechnique: Equatable, Sendable {
     var currentLean: Double?
     /// G-Kraft der letzten Sekunde.
     var currentG: Double?
+    /// Kurvenradius des letzten Punkts, m (nil = geradeaus oder zu langsam).
+    var currentRadius: Double?
     /// Zeit des letzten Punkts mit Bewegungsdaten.
     var lastMotion: Date?
     /// Zeit des letzten Punkts überhaupt (Sensorzeit, stimmt auch im Replay).
@@ -39,6 +41,7 @@ nonisolated struct LiveTechnique: Equatable, Sendable {
         guard let m = p.motion else { return }
         lastMotion = p.timestamp
         currentLean = MotionTechnique.lean(of: p, tuning: tuning)
+        currentRadius = m.radius
         currentG = m.maxG
         if let lean = currentLean { maxLean = max(maxLean, abs(lean)) }
         // Kurven nur in Fahrt zählen (wie die Auswertung je Abfahrt)
@@ -52,7 +55,8 @@ nonisolated struct LiveTechnique: Equatable, Sendable {
     }
 
     static func == (a: LiveTechnique, b: LiveTechnique) -> Bool {
-        a.currentLean == b.currentLean && a.currentG == b.currentG && a.lastMotion == b.lastMotion
+        a.currentLean == b.currentLean && a.currentG == b.currentG && a.currentRadius == b.currentRadius
+            && a.lastMotion == b.lastMotion
             && a.lastPoint == b.lastPoint
             && a.maxLean == b.maxLean && a.maxG == b.maxG && a.turns == b.turns && a.jumps == b.jumps
             && a.longestAirtime == b.longestAirtime && a.lastJump?.time == b.lastJump?.time

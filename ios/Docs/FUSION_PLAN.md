@@ -386,3 +386,8 @@ Abgleich mit dem Code ab `ef67303` und Entscheidungen während der Umsetzung. Di
 - Beim Laden eines Replays wird die Begleitdatei laut Header (`imuFile`) oder mit gleichem Namen gesucht. Hat ein Replay keine `motion`-Zeilen (synthetisch), entstehen die Sekunden-Werte aus den Rohdaten mit dem `MotionFeatureExtractor`, wie live.
 - Aufräumen nach `keepRawDays` (beim App-Start) und „Bewegungs-Rohdaten löschen“ betreffen nur `.skimotion`; die `.skireplay` (wenige MB, Diagnose) bleiben. Maßgeblich ist der Plan des aktuellen Profils.
 - Prüfen der reinen Logik ohne iPhone: kleines Kommandozeilen-Programm auf dem Mac (`build/harness`, nicht im Repo), das die Core-Dateien mit `swiftc` übersetzt. Kein Simulator. Die offiziellen Tests laufen weiter nur am iPhone.
+
+### Phase 2
+- Die Kurvenlage entsteht in der `TrackingEngine` beim nächsten Trackpunkt: Jede Sekunden-Zusammenfassung bringt die stärkste Drehrate und deren Zeitpunkt (`peakAge`), das ungeglättete Tempo (Doppler, sonst Strecke/Zeit) wird zwischen vorigem und neuem Punkt auf genau diesen Zeitpunkt interpoliert (außerhalb: nächster Wert). Gespeichert wird die stärkste Kurvenlage mit Vorzeichen, der Radius dazu und die mittlere Drehrate (`PointMotion.lean/radius/meanYawRate`, Codec v3 mit 64 Byte je Punkt).
+- `MotionTechnique.lean(of:)` nimmt den gespeicherten Wert; ältere Punkte (v1/v2) rechnen wie bisher Spitze × Tempo. Die Grenzen des Radius (3–200 m) stehen in `MotionTuning` (dekodiert jetzt tolerant).
+- `DayAnalyzer.version` bleibt, weil sich an gespeicherten Tagen nichts ändert.

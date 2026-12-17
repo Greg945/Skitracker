@@ -57,6 +57,9 @@ nonisolated struct ReplayEncoder: Sendable {
             r.maxG = m.maxG.map { Self.round($0, 3) }
             r.minG = m.minG.map { Self.round($0, 3) }
             r.air = m.airtime.map { Self.round($0, 2) }
+            r.yawMean = m.meanYawRate.map { Self.round($0, 3) }
+            r.yawAngle = m.yawAngle.map { Self.round($0, 3) }
+            r.peakAge = m.peakAge.map { Self.round($0, 2) }
         case .imu(let b):
             // Rohdaten stehen in der Begleitdatei (`.skimotion`); hier nur ein Hinweis, den der Parser überspringt.
             r.type = "imu"
@@ -95,6 +98,7 @@ nonisolated struct ReplayEncoder: Sendable {
         var acc: Double?, prec: Double?
         var peak: Double?, rms: Double?, rot: Double?, n: Int?
         var yaw: Double?, turns: Int?, maxG: Double?, minG: Double?, air: Double?
+        var yawMean: Double?, yawAngle: Double?, peakAge: Double?
     }
 }
 

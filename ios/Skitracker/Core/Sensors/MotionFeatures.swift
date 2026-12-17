@@ -44,8 +44,33 @@ nonisolated struct MotionTuning: Codable, Hashable, Sendable {
     var carvingLean: Double = 35
     /// Kleinster Winkel, der als Kurve zählt, Grad.
     var minTurnLean: Double = 8
+    /// Kurvenradius r = v/|ω| nur in diesem Bereich (m); außerhalb ist er Rauschen oder Geradeausfahrt.
+    var minRadius: Double = 3
+    var maxRadius: Double = 200
 
     static let standard = MotionTuning()
+
+    init() {}
+
+    /// Tolerant: neue Felder fehlen in gespeicherten Engine-Zuständen.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = MotionTuning()
+        func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            ((try? c.decodeIfPresent(T.self, forKey: key)) ?? nil) ?? fallback
+        }
+        yawSmoothing = value(.yawSmoothing, d.yawSmoothing)
+        turnYawRate = value(.turnYawRate, d.turnYawRate)
+        gSmoothing = value(.gSmoothing, d.gSmoothing)
+        freefallG = value(.freefallG, d.freefallG)
+        minAirtime = value(.minAirtime, d.minAirtime)
+        maxAirtime = value(.maxAirtime, d.maxAirtime)
+        minLeanSpeed = value(.minLeanSpeed, d.minLeanSpeed)
+        carvingLean = value(.carvingLean, d.carvingLean)
+        minTurnLean = value(.minTurnLean, d.minTurnLean)
+        minRadius = value(.minRadius, d.minRadius)
+        maxRadius = value(.maxRadius, d.maxRadius)
+    }
 }
 
 /// Verdichtet Bewegungssensor-Messungen (25 Hz) zu einem `MotionReading` pro Sekunde: Stoß,
@@ -61,7 +86,7 @@ nonisolated struct MotionFeatureExtractor: Sendable {
     private var start: TimeInterval?
     private var lastTime: TimeInterval?
     private var peak = 0.0, sumAcc = 0.0, sumRot = 0.0, count = 0
-    private var yaw = 0.0, peakYaw = 0.0
+    private var yaw = 0.0, peakYaw = 0.0, peakYawTime: TimeInterval?, yawAngle = 0.0
     private var side = 0, switches = 0
     private var g: Double?, maxG = 0.0, minG = Double.infinity
     private var freefallStart: TimeInterval?
@@ -87,7 +112,8 @@ nonisolated struct MotionFeatureExtractor: Sendable {
         let gLen = s.gravity.length
         let rawYaw = gLen > 0.5 ? -s.rotationRate.dot(s.gravity) / gLen : 0
         yaw += (rawYaw - yaw) * Self.alpha(dt, tuning.yawSmoothing)
-        if abs(yaw) > abs(peakYaw) { peakYaw = yaw }
+        yawAngle += rawYaw * dt
+        if abs(yaw) > abs(peakYaw) { peakYaw = yaw; peakYawTime = s.time }
         if yaw > tuning.turnYawRate, side != 1 {
             if side == -1 { switches += 1 }
             side = 1
@@ -112,13 +138,15 @@ nonisolated struct MotionFeatureExtractor: Sendable {
 
         guard let st = start, s.time - st >= window else { return nil }
         let n = Double(count)
+        let span = max(s.time - st, 1e-3)
         let out = MotionReading.Features(
             peakAcceleration: peak, vibration: (sumAcc / n).squareRoot(), rotation: (sumRot / n).squareRoot(),
             sampleCount: count, yawRate: peakYaw, turnSwitches: switches, maxG: maxG,
-            minG: minG.isFinite ? minG : 1, airtime: airtime)
+            minG: minG.isFinite ? minG : 1, airtime: airtime,
+            meanYawRate: yawAngle / span, yawAngle: yawAngle, peakAge: s.time - (peakYawTime ?? s.time))
         start = nil
         peak = 0; sumAcc = 0; sumRot = 0; count = 0
-        peakYaw = 0; switches = 0; maxG = 0; minG = .infinity; airtime = 0
+        peakYaw = 0; peakYawTime = nil; yawAngle = 0; switches = 0; maxG = 0; minG = .infinity; airtime = 0
         return out
     }
 
@@ -132,11 +160,19 @@ nonisolated extension MotionReading {
     struct Features: Hashable, Sendable {
         var peakAcceleration: Double, vibration: Double, rotation: Double, sampleCount: Int
         var yawRate: Double, turnSwitches: Int, maxG: Double, minG: Double, airtime: Double
+        /// Mittlere Drehrate um die Senkrechte, rad/s; Winkel in diesem Zeitraum, rad.
+        var meanYawRate: Double = 0, yawAngle: Double = 0
+        /// Wie lange (s) vor dem Ende des Zeitraums die stärkste Drehrate lag.
+        var peakAge: Double = 0
     }
 
     init(timestamp: Date, features f: Features) {
         self.init(timestamp: timestamp, peakAcceleration: f.peakAcceleration, vibration: f.vibration,
                   rotation: f.rotation, sampleCount: f.sampleCount, yawRate: f.yawRate,
-                  turnSwitches: f.turnSwitches, maxG: f.maxG, minG: f.minG, airtime: f.airtime)
+                  turnSwitches: f.turnSwitches, maxG: f.maxG, minG: f.minG, airtime: f.airtime,
+                  meanYawRate: f.meanYawRate, yawAngle: f.yawAngle, peakAge: f.peakAge)
     }
+
+    /// Zeitpunkt der stärksten Drehrate (Ende des Zeitraums, wenn unbekannt).
+    var peakYawTime: Date { timestamp.addingTimeInterval(-(peakAge ?? 0)) }
 }

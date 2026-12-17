@@ -36,11 +36,12 @@ struct LiveTechniqueCard: View {
                     Text(current ? sideText(t.currentLean) : String(localized: "Misst in der Abfahrt"))
                         .font(.caption)
                         .foregroundStyle(Theme.textSecondary)
-                    Text("G-Kraft \(current ? gText(t.currentG) : "–")")
+                    Text("G-Kraft \(current ? gText(t.currentG) : "–") · Radius \(current ? radiusText(t.currentRadius) : "–")")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Theme.textPrimary)
                         .monospacedDigit()
                         .contentTransition(.numericText())
+                        .accessibilityIdentifier("today.technique.radius")
                 }
                 Spacer(minLength: 0)
             }
@@ -67,6 +68,10 @@ struct LiveTechniqueCard: View {
     private func recentJump(_ t: LiveTechnique) -> Double? {
         guard let jump = t.lastJump, let now = t.lastPoint, now.timeIntervalSince(jump.time) <= 10 else { return nil }
         return jump.airtime
+    }
+
+    private func radiusText(_ r: Double?) -> String {
+        r.map { "\(Int($0.rounded())) m" } ?? "–"
     }
 
     private func leanText(_ lean: Double?) -> String {

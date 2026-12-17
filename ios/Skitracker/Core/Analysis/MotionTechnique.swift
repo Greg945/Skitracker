@@ -46,8 +46,11 @@ nonisolated struct MotionTechnique: Hashable, Sendable {
     }
 
     /// Aufkantwinkel eines Punktes in Grad, mit Vorzeichen (positiv = Linkskurve), oder nil.
+    /// Neue Punkte (Codec v3) haben die zeitgleich gerechnete Kurvenlage; ältere nehmen Spitze × Tempo.
     static func lean(of p: TrackPoint, tuning: MotionTuning = .standard) -> Double? {
-        guard let m = p.motion, p.speed >= tuning.minLeanSpeed else { return nil }
+        guard let m = p.motion else { return nil }
+        if m.lean != nil || m.meanYawRate != nil { return m.lean }
+        guard p.speed >= tuning.minLeanSpeed else { return nil }
         let lateral = p.speed * m.yawRate   // m/s²
         let angle = atan(abs(lateral) / 9.81) * 180 / .pi
         return min(angle, 75) * (m.yawRate >= 0 ? 1 : -1)

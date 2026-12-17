@@ -56,6 +56,12 @@ nonisolated struct MotionReading: Hashable, Codable, Sendable {
     var minG: Double? = nil
     /// Flugzeit (s) eines in diesem Zeitraum beendeten Sprungs, 0 = keiner.
     var airtime: Double? = nil
+    /// Mittlere Drehrate um die Senkrechte, rad/s (nil bei älteren Aufzeichnungen).
+    var meanYawRate: Double? = nil
+    /// Drehwinkel um die Senkrechte in diesem Zeitraum, rad.
+    var yawAngle: Double? = nil
+    /// Wie lange (s) vor `timestamp` die stärkste Drehrate (`yawRate`) lag.
+    var peakAge: Double? = nil
 }
 
 /// Ergebnis des Bewegungs-Coprozessors.
