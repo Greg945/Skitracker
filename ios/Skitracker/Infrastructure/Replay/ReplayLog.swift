@@ -14,6 +14,8 @@ nonisolated struct ReplayLog: Sendable {
         var source: String?
         /// Sollwerte bei synthetischen Replays (aus der rauschfreien Bewegung berechnet).
         var expected: Expected?
+        /// Begleitdatei mit IMU-Rohdaten (`.skimotion`), falls vorhanden.
+        var imuFile: String? = nil
     }
 
     struct Expected: Codable, Sendable, Hashable {
@@ -81,7 +83,7 @@ nonisolated enum ReplayParser {
         guard raw.version <= supportedVersion else { throw ReplayError.unsupportedVersion(raw.version) }
         let header = ReplayLog.Header(version: raw.version, name: raw.name,
                                       startDate: raw.startDate, source: raw.source,
-                                      expected: raw.expected)
+                                      expected: raw.expected, imuFile: raw.imuFile)
 
         var entries: [ReplayLog.Entry] = []
         var truth: [ReplayLog.TruthMarker] = []
@@ -134,10 +136,49 @@ nonisolated enum ReplayParser {
         return ReplayLog(header: header, entries: entries, truth: truth)
     }
 
-    /// Lädt und parst eine Datei abseits des Main Actors.
+    /// Lädt und parst eine Datei abseits des Main Actors, mit IMU-Begleitdatei, falls vorhanden.
     @concurrent
     static func load(contentsOf url: URL) async throws -> ReplayLog {
-        try parse(Data(contentsOf: url))
+        var log = try parse(Data(contentsOf: url))
+        if let imu = imuURL(for: url, header: log.header), let data = try? Data(contentsOf: imu) {
+            attachIMU(data, to: &log)
+        }
+        return log
+    }
+
+    /// Begleitdatei laut Header, sonst gleicher Name mit `.skimotion`; nil, wenn es keine gibt.
+    static func imuURL(for replay: URL, header: ReplayLog.Header) -> URL? {
+        let dir = replay.deletingLastPathComponent()
+        let candidates = [header.imuFile.map { dir.appending(path: $0) },
+                          replay.deletingPathExtension().appendingPathExtension(ImuFileCodec.fileExtension)]
+        // Mitgelieferte Replays liegen flach im App-Paket; die Begleitdatei auch.
+        return candidates.compactMap { $0 }.first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// Hängt die IMU-Pakete als `.imu`-Ereignisse an. Hat die Datei keine `motion`-Zeilen (synthetische
+    /// Replays), entstehen die Sekunden-Zusammenfassungen aus den Rohdaten wie live.
+    static func attachIMU(_ data: Data, to log: inout ReplayLog, tuning: MotionTuning = .standard) {
+        guard let (_, batches) = try? ImuFileCodec.decode(data), !batches.isEmpty else { return }
+        let start = log.header.startDate
+        var added = batches.map { ReplayLog.Entry(offset: $0.timestamp.timeIntervalSince(start), event: .imu($0)) }
+        let hasMotion = log.entries.contains { if case .motion = $0.event { true } else { false } }
+        if !hasMotion {
+            let convention = QuaternionConvention.detect(Array(batches.prefix(30).flatMap(\.samples)))
+            var extractor = MotionFeatureExtractor(tuning: tuning)
+            for batch in batches {
+                for s in batch.samples {
+                    let g = convention.gravity(s.q)
+                    let sample = MotionSample(time: s.uptime, userAcceleration: s.f - g, gravity: g, rotationRate: s.w)
+                    if let features = extractor.add(sample) {
+                        let date = batch.date(of: s)
+                        added.append(.init(offset: date.timeIntervalSince(start),
+                                           event: .motion(MotionReading(timestamp: date, features: features))))
+                    }
+                }
+            }
+        }
+        log.entries.append(contentsOf: added)
+        log.entries.sort { $0.offset < $1.offset }
     }
 
     private struct RawHeader: Decodable {
@@ -147,6 +188,7 @@ nonisolated enum ReplayParser {
         var startDate: Date
         var source: String?
         var expected: ReplayLog.Expected?
+        var imuFile: String?
     }
 
     private struct RawRecord: Decodable {

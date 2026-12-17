@@ -9,6 +9,8 @@ import SwiftData
 final class AppEnvironment {
     let permissions: PermissionsService
     let replayCatalog: ReplayCatalog
+    /// Rohdaten (Replays, IMU) in „Dokumente/Replays“: Platz und Aufräumen.
+    let rawData: RawDataStore
     let modelContainer: ModelContainer
     let repository: DayRepository
     let backup: BackupService
@@ -37,6 +39,7 @@ final class AppEnvironment {
          defaults: UserDefaults = .standard) {
         self.permissions = permissions
         self.replayCatalog = replayCatalog
+        rawData = RawDataStore(directory: inMemory ? nil : replayCatalog.documentsDirectory)
         do {
             modelContainer = try PersistenceController.makeContainer(inMemory: inMemory)
             storageError = nil
@@ -79,8 +82,14 @@ final class AppEnvironment {
         let sourceSettings = settings
         let rawDirectory = inMemory ? nil : replayCatalog.documentsDirectory
         tracking.makeRecorder = {
-            guard sourceSettings.replayFileName == nil, sourceSettings.recordRawData, let dir = rawDirectory else { return nil }
+            // Mit gespeicherten IMU-Rohdaten (Technik, Maximal) immer mitschreiben: die Fusion braucht
+            // GPS mit Kurs und Genauigkeiten aus der Rohdatei, nicht nur die Trackpunkte.
+            let raw = sourceSettings.recordRawData || power.power.plan().motion.storesRaw
+            guard sourceSettings.replayFileName == nil, raw, let dir = rawDirectory else { return nil }
             return try? RawSensorRecorder(directory: dir)
+        }
+        tracking.onDayFinished = { [power] in
+            if power.power.maximumForDay != nil { power.power.maximumForDay = nil }
         }
         tracking.fallDetector = FallDetector(resort: loaded.first)
         tracking.onFall = { alert in FallNotifier.notify(alert) }
@@ -101,6 +110,7 @@ final class AppEnvironment {
     /// Beim App-Start (auch im Hintergrund nach einem Standort-Neustart durch iOS): laufenden Tag
     /// fortsetzen und den Auto-Start wieder einrichten.
     func launch() async {
+        if let days = power.power.plan().keepRawDays { rawData.removeIMU(olderThan: days) }
         await tracking.restoreIfNeeded()
         await autoStart.refresh()
         await signature.scheduleReminder()
@@ -114,11 +124,13 @@ final class AppEnvironment {
     }
 
     /// Echte iPhone-Sensoren.
-    /// `motion`: Beschleunigung und Gyroskop dazu (Technik-Analyse, Profil „Präzise“, Diagnose).
-    func makeLiveSources(configuration: LocationConfiguration = .balanced, motion: Bool = false) -> [any SensorSource] {
+    /// `motion`: Stufe der Bewegungssensoren (Beschleunigung, Gyroskop). Bei der Aufzeichnung ist die
+    /// Quelle immer dabei (bei „Aus“ angehalten), damit „Maximal für heute“ sofort wirkt.
+    func makeLiveSources(configuration: LocationConfiguration = .balanced,
+                         motion: SensorPlan.MotionLevel? = nil) -> [any SensorSource] {
         var sources: [any SensorSource] = [LiveLocationSource(configuration: configuration),
                                            LiveAltitudeSource(), LiveActivitySource()]
-        if motion { sources.append(LiveMotionSource()) }
+        if let motion { sources.append(LiveMotionSource(level: motion)) }
         return sources
     }
 
@@ -127,7 +139,7 @@ final class AppEnvironment {
         guard let name = settings.replayFileName,
               let item = replayCatalog.items().first(where: { $0.url.lastPathComponent == name }) else {
             return makeLiveSources(configuration: PowerPolicy.configuration(for: .moving, settings: power.power),
-                                   motion: power.power.usesMotionSensors)
+                                   motion: power.power.plan().motion)
         }
         let log = try await ReplayParser.load(contentsOf: item.url)
         return [ReplaySensorSource(log: log, speed: settings.replaySpeed)]

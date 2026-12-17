@@ -475,13 +475,17 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(powerPage.waitForExistence(timeout: 5))
         attachScreenshot(app, name: "17a-Einstellungen-Gruppen")
         powerPage.tap()
-        let profile = app.buttons["settings.profile"]
+        let profile = app.buttons["settings.profile.batterySaver"]
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["settings.profile.technique"].exists)
+        XCTAssertTrue(app.buttons["settings.profile.precise"].exists)
         profile.tap()
-        app.buttons["Akku-Sparer"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Akku-Sparer"].waitForExistence(timeout: 3)
-                      || profile.label.contains("Akku-Sparer"))
+        XCTAssertTrue(profile.isSelected)
         attachScreenshot(app, name: "17-Akku-Einstellungen")
+        let details = app.descendants(matching: .any)["settings.details"].firstMatch
+        for _ in 0..<3 where !details.isHittable { app.swipeUp() }
+        if details.exists { details.tap() }
+        attachScreenshot(app, name: "17b-Plan-Details")
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["settings.automation"].tap()
         let autoStop = app.switches["settings.autoStop"]

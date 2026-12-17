@@ -1,31 +1,94 @@
 import Foundation
 
-/// Akku-Profil (PLAN 5.4). Bestimmt, wie genau und wie oft GPS in jedem Zustand misst.
+/// Akku-Profil (PLAN 5.4, FUSION_PLAN 3.3): Vorlage für den `SensorPlan`.
+/// Rohwert `precise` bleibt (gespeicherte Einstellungen), heißt in der App aber „Maximal“.
 nonisolated enum PowerProfile: String, Codable, Sendable, CaseIterable, Identifiable {
-    case batterySaver, balanced, precise, custom
+    case batterySaver, balanced, technique, precise, custom
     var id: String { rawValue }
+    /// Die Vorlagen in der Reihenfolge der Einstellungen (ohne „Benutzerdefiniert“).
+    static let templates: [PowerProfile] = [.batterySaver, .balanced, .technique, .precise]
 }
 
 /// Einstellungen, die die `PowerPolicy` braucht. Werte aus den Einstellungen der App.
 nonisolated struct PowerSettings: Codable, Hashable, Sendable {
     var profile: PowerProfile = .balanced
     /// GPS im Lift drosseln (Strecke kommt dort aus der Liftlinie, Höhe vom Barometer).
+    /// Gilt für die Vorlagen; bei „Benutzerdefiniert“ steht es im `customPlan`.
     var throttleInLift = true
-    /// Bei längerem Stillstand GPS auf Minimum (Auto-Pause).
+    /// Bei längerem Stillstand GPS auf Minimum (Auto-Pause). Wie `throttleInLift`.
     var autoPause = true
-    /// Nur für „Benutzerdefiniert“: GPS während der Fahrt.
+    /// Altes „Benutzerdefiniert“ (vor dem `SensorPlan`): GPS während der Fahrt.
     var customAccuracy: LocationConfiguration.Accuracy = .best
     var customDistanceFilter: Double = 5
     /// Technik-Analyse: Bewegungssensoren (Gyroskop, Beschleunigung) während der Abfahrten für
-    /// Aufkantwinkel, Kurven und Sprünge. Im Lift und in Pausen angehalten. Nicht im Akku-Sparer.
+    /// Aufkantwinkel, Kurven und Sprünge. Schaltet sie im Profil „Ausgewogen“ ab.
     var motionAnalysis = true
+    /// Plan für „Benutzerdefiniert“ (nil = aus den alten Feldern und „Ausgewogen“ abgeleitet).
+    var customPlan: SensorPlan?
+    /// „Maximal für heute“: An diesem Tag gilt „Maximal“, danach wieder `profile`.
+    var maximumForDay: Date?
+    /// Automatisch sparen bei wenig Akku oder Stromsparmodus (FUSION_PLAN 3.5).
+    var autoSave = AutoSave()
+
+    /// Automatisch auf ein sparsameres Profil wechseln. Standard aus.
+    struct AutoSave: Codable, Hashable, Sendable {
+        /// Unter diesem Akkustand (%) sparen; nil = nie.
+        var belowBatteryPercent: Int?
+        /// Im Stromsparmodus von iOS sparen.
+        var inLowPowerMode = false
+        var fallbackProfile: PowerProfile = .batterySaver
+
+        var isEnabled: Bool { belowBatteryPercent != nil || inLowPowerMode }
+
+        init(belowBatteryPercent: Int? = nil, inLowPowerMode: Bool = false, fallbackProfile: PowerProfile = .batterySaver) {
+            self.belowBatteryPercent = belowBatteryPercent
+            self.inLowPowerMode = inLowPowerMode
+            self.fallbackProfile = fallbackProfile
+        }
+
+        init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            belowBatteryPercent = (try? c.decodeIfPresent(Int.self, forKey: .belowBatteryPercent)) ?? nil
+            inLowPowerMode = ((try? c.decodeIfPresent(Bool.self, forKey: .inLowPowerMode)) ?? nil) ?? false
+            fallbackProfile = ((try? c.decodeIfPresent(PowerProfile.self, forKey: .fallbackProfile)) ?? nil) ?? .batterySaver
+        }
+    }
 
     static let standard = PowerSettings()
 
-    /// Ob die Bewegungssensoren laufen sollen.
-    var usesMotionSensors: Bool {
-        profile == .precise || (motionAnalysis && profile != .batterySaver)
+    /// Profil, das gerade gilt („Maximal für heute“ hat Vorrang).
+    func activeProfile(at date: Date = .now, calendar: Calendar = .current) -> PowerProfile {
+        if let day = maximumForDay, calendar.isDate(day, inSameDayAs: date) { return .precise }
+        return profile
     }
+
+    /// Ob „Maximal für heute“ gerade gilt.
+    func isMaximumForToday(at date: Date = .now, calendar: Calendar = .current) -> Bool {
+        maximumForDay.map { calendar.isDate($0, inSameDayAs: date) } ?? false
+    }
+
+    /// Der gültige Plan (Vorlage des aktiven Profils oder der eigene Plan).
+    func plan(at date: Date = .now) -> SensorPlan { plan(for: activeProfile(at: date)) }
+
+    /// Plan eines Profils mit den Einstellungen des Nutzers (Lift-Drosselung, Auto-Pause, Technik).
+    func plan(for profile: PowerProfile) -> SensorPlan {
+        if profile == .custom { return customPlan ?? legacyCustomPlan }
+        var p = SensorPlan.template(profile)
+        p.throttleInLift = p.throttleInLift && throttleInLift
+        p.autoPause = p.autoPause && autoPause
+        if profile == .balanced, !motionAnalysis { p.motion = .off }
+        return p
+    }
+
+    /// Altes „Benutzerdefiniert“: Ausgewogen mit eigener GPS-Einstellung während der Fahrt.
+    private var legacyCustomPlan: SensorPlan {
+        var p = plan(for: .balanced)
+        p.runGPS = LocationConfiguration(accuracy: customAccuracy, distanceFilter: customDistanceFilter)
+        return p
+    }
+
+    /// Ob die Bewegungssensoren laufen sollen.
+    var usesMotionSensors: Bool { plan().motion != .off }
 
     init() {}
 
@@ -42,6 +105,9 @@ nonisolated struct PowerSettings: Codable, Hashable, Sendable {
         customAccuracy = value(.customAccuracy, d.customAccuracy)
         customDistanceFilter = value(.customDistanceFilter, d.customDistanceFilter)
         motionAnalysis = value(.motionAnalysis, d.motionAnalysis)
+        customPlan = (try? c.decodeIfPresent(SensorPlan.self, forKey: .customPlan)) ?? nil
+        maximumForDay = (try? c.decodeIfPresent(Date.self, forKey: .maximumForDay)) ?? nil
+        autoSave = value(.autoSave, d.autoSave)
     }
 }
 
@@ -80,8 +146,12 @@ nonisolated struct PowerPolicy: Sendable {
         var minSwitchInterval: TimeInterval = 20
     }
 
-    var settings: PowerSettings
+    var settings: PowerSettings {
+        didSet { plan = settings.plan() }
+    }
     var tuning = Tuning()
+    /// Gültiger Plan (beim Setzen der Einstellungen aufgelöst, nicht bei jedem Ereignis).
+    private(set) var plan: SensorPlan
 
     private(set) var state: State = .moving
     private var lastSwitch: Date?
@@ -94,36 +164,14 @@ nonisolated struct PowerPolicy: Sendable {
     init(settings: PowerSettings = .standard, tuning: Tuning = Tuning()) {
         self.settings = settings
         self.tuning = tuning
+        plan = settings.plan()
     }
 
     /// GPS-Einstellung für den aktuellen Zustand.
-    var configuration: LocationConfiguration { Self.configuration(for: state, settings: settings) }
+    var configuration: LocationConfiguration { plan.configuration(for: state) }
 
     static func configuration(for state: State, settings: PowerSettings) -> LocationConfiguration {
-        let profile = settings.profile
-        switch state {
-        case .moving:
-            switch profile {
-            case .batterySaver: return .batterySaver
-            case .balanced: return .balanced
-            case .precise: return .precise
-            case .custom: return LocationConfiguration(accuracy: settings.customAccuracy,
-                                                       distanceFilter: settings.customDistanceFilter)
-            }
-        case .lift:
-            guard settings.throttleInLift else { return configuration(for: .moving, settings: settings) }
-            switch profile {
-            case .batterySaver: return LocationConfiguration(accuracy: .hundredMeters, distanceFilter: 80)
-            case .precise: return LocationConfiguration(accuracy: .tenMeters, distanceFilter: 10)
-            case .balanced, .custom: return .idle
-            }
-        case .stationary:
-            switch profile {
-            case .batterySaver: return LocationConfiguration(accuracy: .hundredMeters, distanceFilter: 200)
-            case .precise: return .idle
-            case .balanced, .custom: return LocationConfiguration(accuracy: .hundredMeters, distanceFilter: 100)
-            }
-        }
+        settings.plan().configuration(for: state)
     }
 
     /// Verarbeitet ein Ereignis. Gibt die neue GPS-Einstellung zurück, wenn sie sich ändert.
@@ -154,7 +202,7 @@ nonisolated struct PowerPolicy: Sendable {
                [.walking, .running, .automotive, .cycling].contains(r.kind) {
                 wake(at: time)
             }
-        case .absoluteAltitude, .motion:
+        case .absoluteAltitude, .motion, .imu:
             break
         }
         update(at: time)
@@ -169,7 +217,7 @@ nonisolated struct PowerPolicy: Sendable {
     }
 
     private mutating func update(at time: Date) {
-        if settings.autoPause, let since = stillSince, time.timeIntervalSince(since) >= tuning.stationaryAfter,
+        if plan.autoPause, let since = stillSince, time.timeIntervalSince(since) >= tuning.stationaryAfter,
            state != .stationary {
             set(.stationary, at: time)
             return

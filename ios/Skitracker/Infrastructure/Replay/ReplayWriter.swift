@@ -12,9 +12,9 @@ nonisolated struct ReplayEncoder: Sendable {
         return e
     }()
 
-    func headerLine(name: String, source: String) -> String {
+    func headerLine(name: String, source: String, imuFile: String? = nil) -> String {
         let header = Header(type: "header", version: ReplayParser.supportedVersion, name: name,
-                            startDate: startDate, source: source)
+                            startDate: startDate, source: source, imuFile: imuFile)
         return Self.string(header)
     }
 
@@ -57,6 +57,10 @@ nonisolated struct ReplayEncoder: Sendable {
             r.maxG = m.maxG.map { Self.round($0, 3) }
             r.minG = m.minG.map { Self.round($0, 3) }
             r.air = m.airtime.map { Self.round($0, 2) }
+        case .imu(let b):
+            // Rohdaten stehen in der Begleitdatei (`.skimotion`); hier nur ein Hinweis, den der Parser überspringt.
+            r.type = "imu"
+            r.n = b.samples.count
         }
         return Self.string(r)
     }
@@ -76,6 +80,7 @@ nonisolated struct ReplayEncoder: Sendable {
         var name: String
         var startDate: Date
         var source: String
+        var imuFile: String?
     }
 
     /// Gleiche Schlüssel wie `ReplayParser.RawRecord`; nil-Werte fallen weg.
@@ -96,33 +101,51 @@ nonisolated struct ReplayEncoder: Sendable {
 /// Schreibt während einer echten Aufzeichnung alle Rohdaten der Sensoren mit, als Replay-Datei in
 /// „Dokumente/Replays“. So lässt sich ein echter Skitag später im Simulator nachspielen und die
 /// Erkennung daran nachjustieren. Gepuffert: geschrieben wird höchstens alle 30 s (Akku).
+/// IMU-Rohdaten (`.imu`) landen in der binären Begleitdatei `<name>.skimotion` (FUSION_PLAN 4.3),
+/// die erst beim ersten Paket entsteht.
 final class RawSensorRecorder {
     let url: URL
+    /// Begleitdatei für IMU-Rohdaten (existiert erst, wenn Pakete kamen).
+    let imuURL: URL
     private let encoder: ReplayEncoder
+    private let startDate: Date
     private var buffer: [String] = []
     private var lastFlush = Date.now
     private var handle: FileHandle?
+    private var imuWriter: ImuFileWriter?
     private(set) var lineCount = 0
+    private(set) var imuSampleCount = 0
 
     static let flushInterval: TimeInterval = 30
     static let flushLineLimit = 300
 
-    init(directory: URL, startDate: Date = .now, source: String = "iPhone") throws {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    /// Dateiname ohne Endung für einen Startzeitpunkt (auch zum Wiederfinden der Datei eines Tages).
+    static func baseName(for startDate: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-        let fileName = "Rohdaten_" + formatter.string(from: startDate)
+        return "Rohdaten_" + formatter.string(from: startDate)
+    }
+
+    init(directory: URL, startDate: Date = .now, source: String = "iPhone") throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let fileName = Self.baseName(for: startDate)
         let name = fileName.replacingOccurrences(of: "_", with: " ")
         url = directory.appending(path: fileName + "." + ReplayCatalog.fileExtension)
+        imuURL = directory.appending(path: fileName + "." + ImuFileCodec.fileExtension)
+        self.startDate = startDate
         encoder = ReplayEncoder(startDate: startDate)
-        let header = encoder.headerLine(name: name, source: source) + "\n"
+        let header = encoder.headerLine(name: name, source: source, imuFile: imuURL.lastPathComponent) + "\n"
         try Data(header.utf8).write(to: url)
         handle = try FileHandle(forWritingTo: url)
         _ = try handle?.seekToEnd()
     }
 
     func record(_ event: SensorEvent) {
+        if case .imu(let batch) = event {
+            recordIMU(batch)
+            return
+        }
         buffer.append(encoder.line(for: event))
         lineCount += 1
         if buffer.count >= Self.flushLineLimit || Date.now.timeIntervalSince(lastFlush) >= Self.flushInterval {
@@ -130,12 +153,65 @@ final class RawSensorRecorder {
         }
     }
 
+    private func recordIMU(_ batch: ImuBatch) {
+        if imuWriter == nil {
+            let rate = batch.samples.count > 1
+                ? Double(batch.samples.count - 1) / max(batch.samples.last!.uptime - batch.samples.first!.uptime, 1e-3)
+                : 0
+            imuWriter = try? ImuFileWriter(url: imuURL, header: .init(sampleRate: rate.rounded(), startDate: startDate))
+        }
+        imuWriter?.append(batch)
+        imuSampleCount += batch.samples.count
+    }
+
     func flush() {
         lastFlush = .now
+        imuWriter?.flush()
         guard !buffer.isEmpty, let handle else { return }
         let data = Data((buffer.joined(separator: "\n") + "\n").utf8)
         buffer.removeAll(keepingCapacity: true)
         try? handle.write(contentsOf: data)
+    }
+
+    func close() {
+        flush()
+        imuWriter?.close()
+        imuWriter = nil
+        try? handle?.close()
+        handle = nil
+    }
+
+    deinit { try? handle?.close() }
+}
+
+/// Schreibt `.skimotion` blockweise, gepuffert (höchstens alle 30 s auf die Platte).
+final class ImuFileWriter {
+    let url: URL
+    private var handle: FileHandle?
+    private var pending = Data()
+    private var lastFlush = Date.now
+    static let flushInterval: TimeInterval = 30
+    static let flushBytes = 512 * 1024
+
+    init(url: URL, header: ImuFileCodec.Header) throws {
+        self.url = url
+        if !FileManager.default.fileExists(atPath: url.path) {
+            try ImuFileCodec.encodeHeader(header).write(to: url)
+        }
+        handle = try FileHandle(forWritingTo: url)
+        _ = try handle?.seekToEnd()
+    }
+
+    func append(_ batch: ImuBatch) {
+        pending.append(ImuFileCodec.encodeBlock(batch))
+        if pending.count >= Self.flushBytes || Date.now.timeIntervalSince(lastFlush) >= Self.flushInterval { flush() }
+    }
+
+    func flush() {
+        lastFlush = .now
+        guard !pending.isEmpty, let handle else { return }
+        try? handle.write(contentsOf: pending)
+        pending.removeAll(keepingCapacity: true)
     }
 
     func close() {

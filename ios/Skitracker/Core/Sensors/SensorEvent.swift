@@ -80,6 +80,8 @@ nonisolated enum SensorEvent: Hashable, Sendable {
     case activity(ActivityReading)
     case absoluteAltitude(AbsoluteAltitudeReading)
     case motion(MotionReading)
+    /// IMU-Rohdaten (etwa 1 Paket pro Sekunde), nur wenn der Plan sie speichert (Fusion).
+    case imu(ImuBatch)
 
     var timestamp: Date {
         switch self {
@@ -88,6 +90,7 @@ nonisolated enum SensorEvent: Hashable, Sendable {
         case .activity(let r): r.timestamp
         case .absoluteAltitude(let r): r.timestamp
         case .motion(let r): r.timestamp
+        case .imu(let b): b.timestamp
         }
     }
 }

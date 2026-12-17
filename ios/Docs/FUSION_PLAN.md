@@ -1,0 +1,388 @@
+# Umbauplan: Sensorfusion, Technikanalyse und Genauigkeitsprofile
+
+Für: Claude-Agent mit Xcode im Repo `Skitracker` (iPhone). Stand des Repos bei Erstellung: Commit `ef67303` (9.12.2026).
+Bitte als `Docs/FUSION_PLAN.md` ins Repo legen und vor jeder Phase lesen. `CLAUDE.md` und `Docs/PLAN.md` gelten weiter und haben bei Konflikten Vorrang (iOS ≤ 26 APIs, Tests nur am iPhone, `Core/` ohne Apple-UI-Frameworks, Schwellwerte in `TrackingTuning`, Schema nur über `VersionedSchema`, Versionsnummer bei jedem Commit erhöhen, Apple-Skills laden).
+
+---
+
+## 0. Ziel in einem Satz
+
+Die Bahn einer Abfahrt soll nicht mehr nur aus den 1-Hz-GPS-Punkten bestehen, sondern aus GPS **plus** Beschleunigung/Gyroskop/Barometer fusioniert und nachträglich geglättet werden (25 Hz, Schwungform sichtbar), und die Technikanalyse soll **pro Schwung** rechnen (Dauer, Radius, Kurvenlage, Tempo, Symmetrie). Wie viel davon läuft, entscheidet ein fein einstellbares **Genauigkeitsprofil** – vom Akku-Sparer bis „Maximal“.
+
+Leitlinie aus `CLAUDE.md`: **Akku hat Vorrang, Genauigkeit direkt danach.** Deshalb: Standardprofil bleibt sparsam; alles Teure ist opt-in, aber „Maximal“ muss wirklich das Maximum liefern.
+
+---
+
+## 1. Ausgangslage (Code gelesen, Stand `ef67303`)
+
+### Was gut ist und bleibt
+
+| Teil | Datei | Bewertung |
+|---|---|---|
+| GPS-Plausibilitätsfilter (Genauigkeit, Sprünge, Zeitfehler) | `Core/Tracking/Filters.swift` → `LocationFilter` | gut, bleibt für die Live-Spur |
+| Höhe: Barometer + absolute Höhe (`CMAltimeter`) + GPS, Komplementärfilter | `AltitudeFusion` | sehr gut, bleibt; liefert zusätzlich die Barometer-Messung für die Fusion |
+| Strecke aus integriertem Doppler-Tempo | `TrackingEngine.processLocation` | gut, bleibt |
+| Höchstgeschwindigkeit nur bei 3 Punkten in Folge | `SpeedEstimator` | gut, bleibt |
+| Zustände Fahrt/Lift/Stillstand + GPS-Drosselung | `Core/Power/PowerPolicy.swift` | gut, wird erweitert (Abschnitt 3) |
+| Pisten-Zuordnung (HMM/Viterbi) | `Core/Matching/MapMatcher.swift` | gut, bleibt |
+| Replay-System, Rohdaten-Aufzeichnung | `Infrastructure/Replay/*` | gut, wird um IMU-Rohdaten erweitert |
+| Akku-Messung je Profil | `Services/BatteryMeter.swift` misst, `BatteryStats` (in `Core/Power/AutomationRules.swift`) speichert je `PowerProfile` | gut, wird je Profil/Plan genutzt |
+| Sprungerkennung über freien Fall | `MotionFeatureExtractor` | Prinzip gut, bleibt |
+| Kurvenlage-Formel `atan(v·ω/g)`, ω = Drehrate um die Senkrechte (`−rotationRate·gravity`) | `MotionTechnique.lean` | Physik richtig und unabhängig davon, wie das iPhone in der Tasche liegt; bleibt als Grundformel |
+
+### Was fehlt bzw. falsch ist
+
+1. **Keine IMU-Rohdaten.** `LiveMotionSource` (25 Hz) verdichtet in `MotionFeatureExtractor` sofort auf 1 Wert/Sekunde; auch `RawSensorRecorder` schreibt nur diese Zusammenfassung. Nachträgliche Auswertung, Fusion und Nachjustieren sind damit unmöglich. **Größter Engpass.**
+2. **Position = rohe CoreLocation-Punkte.** Kein Kalman, keine Glättung, keine IMU-Stütze (in `PLAN.md` 5.2 geplant, nicht gebaut). Schwungform bei 1 Hz und 2–5 m GPS-Rauschen nicht sichtbar.
+3. **Kurvenlage nicht zeitgleich:** `MotionTechnique.lean` multipliziert die **Spitze** der Drehrate einer Sekunde (`PointMotion.yawRate` = max |ω|) mit dem **EMA-geglätteten** Tempo (`TrackPoint.speed`, `speedSmoothing 0.5`). Beide stammen aus verschiedenen Zeitpunkten; Ergebnis tendenziell zu hoch, bei Tempowechseln falsch. Mehrere Sekunden zwischen zwei Trackpunkten (Distanzfilter) werden per `max` zusammengefasst.
+4. **Schwünge aus GPS** (`TurnAnalysis`, 4 m Raster, 2 m Hysterese) liegen in der Größenordnung des GPS-Rauschens; nur als Notlösung brauchbar.
+5. **Keine Analyse pro Schwung** (Radius, Dauer, Tempo rein/raus, Kantenwechsel, Symmetrie). Radius `r = v/ω` fiele praktisch gratis ab.
+6. **Profile koppeln alles grob:** `PowerSettings.usesMotionSensors` kennt nur an/aus bei 25 Hz; es gibt kein Profil, das wirklich alles auf Maximum stellt (Rohdaten, höhere IMU-Rate, Fusion).
+7. **Zeitbasis:** `Date(coreMotion:)` rechnet jeden CoreMotion-Zeitstempel mit dem *aktuellen* `systemUptime` um → Jitter. Für Fusion braucht es eine saubere, gemeinsame Zeitbasis.
+8. **iOS-Grenze (nicht änderbar):** iOS liefert keine GNSS-Rohdaten (Pseudoranges). Eng gekoppelte Fusion ist auf dem iPhone unmöglich; es bleibt lose Kopplung mit Apples Position (1 Hz) – genau dafür ist dieser Plan gemacht.
+
+---
+
+## 2. Referenz: was sich in der Python-Pipeline bewährt hat
+
+Greg hat parallel (Android, Xiaomi) eine Offline-Pipeline gebaut und getestet. Die Algorithmen unten sind dort mit Simulation (bekannte Wahrheit) und echten Aufnahmen geprüft. **Falls Greg den Ordner `pipeline/skitrack/` mitgibt, als Referenz nach `Tools/reference_pipeline/` legen** (nicht unter `Skitracker/`) – vor allem `eskf.py`, `imu.py`, `gnss.py`, `sim.py`.
+
+Gemessene Ergebnisse (zur Erwartung und als Testschwellen):
+
+| Fall | nur GPS (geglättet) | GPS + Sensoren, Vorwärtsfilter (live) | GPS + Sensoren, **geglättet** |
+|---|---|---|---|
+| Simulation, volle GPS-Abdeckung | – | – | 1,8–2,4 m RMS, max 3–4 m; Lage ≈ 1°; Tempo 0,12 m/s RMS |
+| Echte Aufnahme, gutes GPS | Referenz | – | im Median 0,5 m vom reinen GPS entfernt |
+| 10 s GPS entfernt (max. Fehler) | 1,7–5,4 m | 5,9–11,5 m | **0,5–1,3 m** |
+| 30 s GPS entfernt | 11–34 m | 25–66 m | **1,3–4,4 m** |
+
+Lehren daraus (wichtig für die Architektur):
+- **Glättung (vorwärts + RTS rückwärts) ist der entscheidende Schritt.** Der reine Vorwärtsfilter driftet schnell. → Die Fusion läuft **offline je Abfahrt**, die Live-Anzeige bleibt GPS-basiert.
+- **IMU-Rate/Integration:** Ohne Vorintegration entstanden bei 100 Hz in Kurven 39 m Drift in 2 min (Coning/Sculling), mit Vorintegration 4 m. Auf dem iPhone daher die Rotation **aus Apples Lage-Quaternion** ableiten (Abschnitt 5.3), nicht naiv aus dem Gyro bei 50–100 Hz.
+- **Stillstand (ZUPT) nur, wenn GPS < 1 m/s** – im Sessellift ist das Handy ruhig, fährt aber.
+- **Yaw (wie das Handy in der Tasche steckt) ist anfangs unbekannt** → mehrere Hypothesen durchrechnen. Bei der echten Aufnahme lagen zwei Hypothesen fast gleich auf → Qualitätsmerkmal „Lage unsicher“ ausgeben.
+- **χ²-Gating** mit Notausgang (nach 5 abgelehnten Messungen in Folge trotzdem annehmen), sonst kann sich der Filter festlaufen.
+- **Körpertempo:** erst den horizontalen Geschwindigkeits*vektor* über 2 s mitteln, dann den Betrag nehmen (Betrag zuerst mitteln gab +0,4 km/h Fehler).
+- **Sprünge:** freier Fall < 0,35 g; beim Laufen gab es 80–130 ms Flugphasen → für Ski die bestehende Schwelle 0,25 s beibehalten.
+
+---
+
+## 3. Genauigkeitsprofile und Einstellungen (Kernwunsch von Greg)
+
+### 3.1 Idee
+
+Statt eines groben Profils mit wenigen Schaltern gibt es einen aufgelösten **`SensorPlan`**: eine vollständige Beschreibung, was in welchem Zustand (Fahrt/Lift/Stillstand) läuft. Profile sind **Vorlagen** für diesen Plan. „Benutzerdefiniert“ zeigt alle Felder einzeln und startet mit den Werten der zuletzt gewählten Vorlage. „Maximal“ stellt alles auf das Höchstmögliche.
+
+### 3.2 Neues Modell (Core, `nonisolated`, `Codable`, tolerant dekodieren wie `PowerSettings`)
+
+```swift
+// Core/Power/SensorPlan.swift
+nonisolated struct SensorPlan: Codable, Hashable, Sendable {
+    enum MotionLevel: String, Codable, CaseIterable, Sendable {
+        case off        // keine Bewegungssensoren
+        case basic      // 25 Hz, nur Kennzahlen je Sekunde (heutiges Verhalten)
+        case technique  // 50 Hz, Rohdaten gespeichert, Fusion + Schwunganalyse
+        case maximum    // 100 Hz (höchste DeviceMotion-Rate), Rohdaten, Fusion
+        var sampleRate: Double { … }      // 0 / 25 / 50 / 100
+        var storesRaw: Bool { self == .technique || self == .maximum }
+    }
+    enum FusionTiming: String, Codable, CaseIterable, Sendable {
+        case off, afterRun /* im Lift nach jeder Abfahrt */, dayEnd, whileCharging, manual
+    }
+    var runGPS: LocationConfiguration      // während der Fahrt
+    var liftGPS: LocationConfiguration     // im Lift (nur wenn throttleInLift)
+    var pauseGPS: LocationConfiguration    // Auto-Pause
+    var throttleInLift: Bool
+    var autoPause: Bool
+    var motion: MotionLevel
+    var motionInLift: Bool                 // für Sturz-Hinweis/Liftanalyse; sonst im Lift pausiert
+    var fusion: FusionTiming
+    var keepRawDays: Int?                  // nil = behalten bis manuell gelöscht
+}
+```
+
+`LocationConfiguration` braucht `Codable` (heute nur `Hashable`).
+
+`PowerSettings` bekommt zusätzlich `customPlan: SensorPlan?` und `autoSave` (3.5). `PowerProfile` bekommt einen neuen Fall `technique`. **Rohwert `precise` bleibt** (gespeicherte Einstellungen), wird in der App aber „Maximal“ genannt. Neue Methode `PowerSettings.plan: SensorPlan` (Vorlage oder `customPlan`). `usesMotionSensors` → aus dem Plan ableiten. `PowerPolicy.configuration(for:settings:)` liest künftig aus dem Plan.
+
+### 3.3 Vorlagen
+
+| | Akku-Sparer | Ausgewogen (Standard) | **Technik** (neu) | **Maximal** (Rohwert `precise`) |
+|---|---|---|---|---|
+| GPS Fahrt | ≈10 m, Punkt alle 12 m | Beste, alle 5 m | Beste, **jede Messung** | **Navigation, jede Messung** |
+| GPS Lift | 100 m / 80 m | `.idle` | `.idle` | wie Fahrt (Drosselung aus) |
+| GPS Pause | 100 m / 200 m | 100 m / 100 m | 100 m / 100 m | `.idle` (Auto-Pause an, abschaltbar) |
+| Bewegungssensoren | aus | `basic` 25 Hz | `technique` 50 Hz | `maximum` 100 Hz |
+| Sensoren im Lift | – | pausiert | pausiert | an (Sturz-Hinweis, Liftanalyse) |
+| Rohdaten IMU | – | – | ja, 14 Tage | ja, bis manuell gelöscht |
+| Fusion + Glättung | – | – | nach jeder Abfahrt (im Lift) | nach jeder Abfahrt |
+| Schwunganalyse | GPS-Notlösung | Live-Werte je Sekunde (korrigiert, Phase 2) | pro Schwung aus Fusion | pro Schwung aus Fusion |
+| Erwartete Position | ± 5–10 m | ± 3–5 m | ± 2–3 m, Schwungform sichtbar | ± 2–3 m, Schwungform + Sprünge feiner |
+
+GPS-Werte für Akku-Sparer/Ausgewogen = heutige Werte (keine Verhaltensänderung für bestehende Nutzer). Warum „jede Messung“ ab Technik: Die Fusion braucht jeden 1-Hz-Fix; bei langsamer Fahrt schluckt ein Distanzfilter Punkte.
+
+### 3.4 Einstellungs-UI (`Features/Settings/PowerSettingsSections.swift` umbauen)
+
+Abschnitt **„Genauigkeit & Akku“**:
+1. Liste der Vorlagen (nicht nur ein Picker): je Zeile Name, ein Satz Beschreibung, **gemessener Verbrauch** (`BatteryStats.perHour(_:)` über `PowerSettingsStore.battery`, sonst „noch keine Daten“), Häkchen. Darunter „Benutzerdefiniert“.
+2. **„Details“** (`DisclosureGroup`): zeigt den aufgelösten Plan. Bei Vorlagen schreibgeschützt; Knopf „Anpassen …“ kopiert die Vorlage nach `customPlan` und wechselt auf Benutzerdefiniert. Dort alle Felder einzeln:
+   - GPS Fahrt: Genauigkeit (Picker), Punkt alle x m (Stepper 0–50, 0 = jede Messung)
+   - GPS im Lift drosseln (Toggle) + Genauigkeit im Lift
+   - Auto-Pause (Toggle)
+   - Bewegungssensoren: Aus / Basis 25 Hz / Technik 50 Hz / Maximal 100 Hz
+   - Sensoren auch im Lift (Toggle)
+   - Fusion: Aus / nach jeder Abfahrt / am Tagesende / nur beim Laden / nur von Hand
+   - Rohdaten behalten: 3 / 7 / 14 / 30 Tage / immer
+3. Hinweistexte (Footer) erklären die Folgen in Klartext, z. B. „Technik: Schwünge, Radius und Kurvenlage pro Schwung. Braucht mehr Akku und ca. X MB pro Stunde Fahrt.“ X aus 7.2 berechnen.
+4. **Speicher**: belegter Platz der Rohdaten, Knopf „Rohdaten löschen“ (mit Bestätigung).
+5. **„Höchste Genauigkeit für heute“**: Schnellschalter in „Heute“ (oder Kontextmenü am Start-Knopf), der für den laufenden Tag auf „Maximal“ stellt und am Tagesende auf das vorherige Profil zurückfällt. Kein Umweg über die Einstellungen.
+
+### 3.5 Automatisch sparen (optional, Standard aus)
+
+In `PowerSettings`: `autoSave: AutoSave { var belowBatteryPercent: Int?; var inLowPowerMode: Bool; var fallbackProfile: PowerProfile }`. `TrackingService` prüft Akkustand (`UIDevice.batteryLevel` im Service, nicht in Core) und `ProcessInfo.isLowPowerModeEnabled`; Umschalten wie `settingsChanged()`. Anzeige in „Heute“: „Gespart wegen Akku < 20 %“.
+
+### 3.6 Akku messen
+
+`BatteryStats.entries` ist heute nach `PowerProfile` geschlüsselt. Für Benutzerdefiniert zusätzlich je Plan-Fingerabdruck (stabiler Hash des `SensorPlan`, z. B. aus seinem sortierten JSON) messen: Schlüssel auf `String` umstellen, alte Einträge beim Dekodieren übernehmen (tolerant). Fusion-Rechenzeit getrennt protokollieren (Sekunden je Abfahrt), damit sichtbar ist, was die Auswertung kostet.
+
+---
+
+## 4. IMU-Rohdaten: Quelle, Ereignis, Speicherung
+
+### 4.1 Quelle (`Infrastructure/LiveSensors/LiveMotionSources.swift`)
+
+- `LiveMotionSource(sampleRate:)` statt fester 25 Hz; Rate aus dem Plan; Wechsel zur Laufzeit wie `isPaused`.
+- Referenzsystem **`.xArbitraryZVertical` beibehalten** (ohne Magnetometer: ruhiger, stromsparender, keine Störung durch Liftstützen/Stahl; Nordrichtung kommt aus GPS).
+- Je Messung speichern: `timestamp` (Uptime, roh!), `rotationRate` (rad/s, von Apple bias-korrigiert), `gravity + userAcceleration` (= gesamte Beschleunigung, in g), `attitude.quaternion`.
+- **Gebündelt** liefern: Messungen auf der eigenen `OperationQueue` sammeln und **einmal pro Sekunde** als Paket weitergeben. Niemals 50–100 Ereignisse/s über den `MainActor` schicken (`CLAUDE.md`, Regel 3).
+- Die bestehende `MotionFeatureExtractor`-Zusammenfassung (`.motion`) bleibt für Live-Anzeige, Sturz-Hinweis und Rückwärtskompatibilität.
+
+### 4.2 Neues Ereignis (Core)
+
+```swift
+// Core/Sensors/ImuBatch.swift
+nonisolated struct ImuSample: Hashable, Codable, Sendable {
+    var uptime: Double          // CoreMotion-Zeitstempel, Sekunden seit Gerätestart (roh)
+    var f: Vector3              // gesamte Beschleunigung (gravity+userAcceleration), g, Gerätesystem
+    var w: Vector3              // rotationRate, rad/s
+    var q: Quaternion           // attitude (x,y,z,w), Referenz xArbitraryZVertical
+}
+nonisolated struct ImuBatch: Hashable, Sendable {
+    var timestamp: Date         // Zeitanker: Date.now beim Bündeln …
+    var anchorUptime: Double    // … und ProcessInfo.systemUptime im selben Moment
+    var samples: [ImuSample]
+}
+// SensorEvent: neuer Fall  case imu(ImuBatch)
+```
+
+Zeitbasis: Für die Fusion wird **nicht** `Date(coreMotion:)` je Messung benutzt, sondern `t = timestamp + (uptime − anchorUptime)` mit dem Anker des Pakets. Offline werden die Anker über die Abfahrt geglättet (lineare Regression), damit GPS (`CLLocation.timestamp`) und IMU auf einer Zeitachse liegen.
+
+**Vorzeichen prüfen (Test am iPhone, Probe-Test nach `CLAUDE.md`):** Liegt das iPhone flach mit Display nach oben, ist `gravity + userAcceleration ≈ (0, 0, −1) g`. Die Fusion braucht die **spezifische Kraft** `f_b = −(gravity + userAcceleration) · 9.80665 m/s²` (zeigt im Stand nach oben, |f| ≈ 9,81). Das per Test absichern, bevor Phase 3 beginnt.
+
+`TrackingEngine.process` ignoriert `.imu` (gibt `nil` zurück), `TrackingService` reicht es an den Rekorder weiter. `PowerPolicy.process` ignoriert es ebenfalls.
+
+### 4.3 Speicherung
+
+JSON Lines ist für 100 Hz zu groß und zu langsam. Deshalb **binäre Begleitdatei** zum Replay:
+- `Rohdaten_<datum>.skireplay` (wie heute) + `Rohdaten_<datum>.skimotion` (binär).
+- Header des Replays bekommt `"imuFile": "<name>.skimotion"`; ältere Parser ignorieren unbekannte Felder (prüfen!). `ReplayParser.supportedVersion` bleibt 1, solange die Zeilen gleich bleiben.
+- Format `.skimotion`: Kopf (Magic `SKIM`, Version, Rate, Referenzsystem, Startdatum), danach Blöcke: `Date`-Anker (Float64), `anchorUptime` (Float64), Anzahl, dann je Messung `uptime` als Float32-Versatz zum Anker + 3+3+4 Float32 → **44 Byte/Messung**. Blockweise mit `NSData.compressed(using: .lzfse)` (Foundation, iOS 13+) optional komprimieren; schreiben gepuffert wie `RawSensorRecorder` (höchstens alle 30 s).
+- Größe unkomprimiert: 50 Hz ≈ 2,2 KB/s ≈ **8 MB je Stunde Fahrt**; 100 Hz ≈ **16 MB je Stunde Fahrt** (im Lift pausiert). Ein Skitag mit 2–3 h reiner Fahrzeit: 16–48 MB.
+- Rohdaten werden **zusätzlich** zur bisherigen Diagnose-Option `recordRawData` geschrieben, wenn `plan.motion.storesRaw` (Fusion braucht sie). Löschen nach `keepRawDays` beim App-Start.
+- `ReplaySensorSource` spielt `.imu` aus der Begleitdatei mit ab (für Replays in Tests).
+- Export (Teilen der Replay-Datei) muss beide Dateien mitnehmen: **beide Dateien zusammen teilen** (`ShareLink` mit zwei URLs), kein ZIP, keine Fremdbibliothek. Import (`.skireplay` öffnen) sucht die Begleitdatei im selben Ordner; fehlt sie, läuft das Replay ohne IMU.
+
+---
+
+## 5. Fusion je Abfahrt (offline, Core)
+
+### 5.1 Ort und Ablauf
+
+- Neues Modul `Core/Fusion/` (reines Swift, `nonisolated`, kein CoreMotion/CoreLocation): `FusionInput`, `Eskf`, `RtsSmoother`, `YawSearch`, `FusionResult`, `FusionTuning` (in `TrackingTuning` einhängen, Regel 6).
+- Ausführung in einem eigenen `actor FusionService` (Services/), Priorität `.utility`. Auslöser je `FusionTiming`: `afterRun` → sobald `PowerPolicy` live von `.moving` nach `.lift` wechselt (in `TrackingService.handle`), die gerade beendete Abfahrt rechnen; die genauen Grenzen der Abfahrt danach aus `SegmentDetector` (Enum mit statischen Funktionen, offline) bestimmen; `dayEnd` → beim Stoppen; `whileCharging` → wenn `UIDevice.batteryState == .charging` und App aktiv; `manual` → Knopf in der Abfahrtsansicht.
+- Nicht rechnen bei `ProcessInfo.thermalState >= .serious`; dann später.
+- **Je Abfahrt**, nicht ganzer Tag (Speicher). Eingabe: Abfahrt ± 20 s Rand (für Stillstand/Initialisierung).
+- Ergebnis gehört nicht ins Live-Tracking; die Live-Spur bleibt unverändert.
+
+### 5.2 Eingaben und Messmodelle
+
+Lokales ENU-System (Ursprung = erster GPS-Punkt der Abfahrt, WGS84 → ECEF → ENU; `GeoMath` erweitern).
+
+| Messung | Modell | Rauschen (Start, in `FusionTuning`) |
+|---|---|---|
+| GPS-Position | `p_EN`, `p_U` | σ_h = `horizontalAccuracy` × `gpsPosScale` (1,0), σ_v = `verticalAccuracy` |
+| GPS-Geschwindigkeit | aus `speed` + `course` als 2D-Vektor; Kovarianz längs/quer | σ_längs = `speedAccuracy`, σ_quer = max(v · `courseAccuracy`[rad], 0,3 m/s) |
+| GPS langsam (< 1 m/s) | horizontale Geschwindigkeit ≈ 0 | σ = speed + speedAccuracy |
+| Barometer | `U = h_baro_rel + b_baro` | σ = 0,25 m, b_baro Random Walk 0,02 m/√s (GPS-Höhe hält b_baro fest) |
+| ZUPT | v = 0 | σ = 0,03 m/s, mit 5 Hz, **nur wenn Stillstand UND GPS < 1 m/s** |
+| ZARU | ω = 0 | σ = 0,003 rad/s, gleiche Bedingung |
+
+Stillstandserkennung: Fenster 0,5 s, Std(|f|) < 0,2 m/s², max |ω| < 0,12 rad/s, mindestens 0,5 s.
+
+### 5.3 Filter
+
+Error-State-Kalman-Filter, **16 Fehlerzustände**: δp(3), δv(3), δθ(3, lokal im Gerätesystem), δb_a(3), δb_g(3), δb_baro(1). Nominal: p, v (ENU), R (Gerät → ENU), b_a, b_g, b_baro. Schwere: Normalschwere (Somigliana) an der Höhe/Breite der Abfahrt.
+
+**Prädiktion je IMU-Intervall (50/100 Hz):**
+- Rotationsinkrement **aus Apples Lage**: `dR_k = R_apple,k−1ᵀ · R_apple,k` (Apple integriert intern mit hoher Rate → kein Coning-Fehler). Gyro-Bias-Zustand b_g modelliert dann die langsame Drift der Apple-Lage (klein: σ_init 0,002 rad/s). Variante B zum Vergleich in Tests: `dθ = (ω_k−1 + ω_k)/2 · dt`.
+- Geschwindigkeits-/Positionsinkrement trapezförmig: `dv = ½ (f_k−1 + dR_k f_k) dt`, `dp = ½ dv dt` (im Gerätesystem zum Zeitpunkt k−1), dann wie in der Referenz:
+  ```
+  dvb = dv − b_a·dt;   dpb = dp − ½ b_a dt²
+  p ← p + v dt + R dpb + ½ g_n dt²
+  v ← v + R dvb + g_n dt
+  R ← R · dR
+  F: Fpv = I dt; Fpθ = −R [dpb]×; Fpba = −½ R dt²; Fvθ = −R [dvb]×; Fvba = −R dt;
+     Fθθ = dRᵀ; Fθbg = −I dt; Fbaro = 1
+  Q: v: σ_a² dt; θ: σ_g² dt; b_a: σ_ba² dt; b_g: σ_bg² dt; b_baro: σ_bb² dt
+  ```
+- Startwerte: σ_a = 0,1 m/s²/√Hz, σ_g = 0,005 rad/s/√Hz, σ_ba = 1e−3 m/s²/√s, σ_bg = 2e−5 rad/s/√s (am Gerät nachjustieren, Vibration beim Skifahren ist groß).
+
+**Update:** Joseph-Form `P = (I−KH) P (I−KH)ᵀ + K R Kᵀ`; Fehler injizieren (`R ← R·Exp(δθ)`), dann Fehlerzustand null. **χ²-Gating 99,9 %** (1D 10,83; 2D 13,82; 3D 16,27); nach 5 abgelehnten Messungen gleicher Art in Folge trotzdem annehmen.
+
+**Initialisierung:**
+- Roll/Pitch aus Apples `gravity` (kein Stillstand nötig), σ 2°.
+- Position = erster GPS-Fix, σ aus Genauigkeit.
+- **Yaw-Suche:** 12 Hypothesen (0°, 30°, …). Je Hypothese den Vorwärtsfilter über die ersten 45 s ab Bewegungsbeginn laufen lassen; Score = Σ min(NIS, χ²-Grenze) + log det S über alle GPS-Updates; beste gewinnt, dann vollständiger Lauf mit Speicherung. **Abstand bester/zweitbester Score** speichern → Qualitätsmerkmal „Lage unsicher“, wenn klein.
+- **Umstecken erkennen:** Ändert sich die Schwerkraftrichtung im Gerätesystem dauerhaft (> 30° für > 3 s bei Stillstand/geringer Dynamik), Abfahrt dort teilen und neu initialisieren.
+
+### 5.4 Glättung (RTS)
+
+Wie Referenz `eskf.py`: Vorwärtsfilter speichert **Knoten** mit 5 Hz und zusätzlich zu jedem Messzeitpunkt: `P⁻`, `P⁺`, aufmultipliziertes Φ seit dem vorigen Knoten, Fehlerkorrektur. Rückwärts RTS über die Knoten (`C = P⁺_k Φᵀ (P⁻_k+1)⁻¹`), die geglättete Korrektur auf die dichte Vorwärtsbahn linear interpolieren. Speicher je Knoten ≈ 3 × 16² Double ≈ 6 KB → 10 min Abfahrt ≈ 3000 Knoten ≈ 18 MB, vertretbar; nur während der Rechnung im Speicher.
+
+Matrizen: kleine feste Größen – eigenes `Matrix16`/`simd` oder `Accelerate` (Teil von iOS, keine Fremdabhängigkeit). Ziel-Rechenzeit am iPhone 14: < 5 s je 10 min Abfahrt bei 100 Hz (im Test messen).
+
+### 5.5 Ergebnis und Speicherung
+
+- `FusedRun`: Abfahrt-ID (Tag + Startzeit), Algorithmus-Version, Profil/Rate, Qualität (GPS angenommen/abgelehnt, Yaw-Score-Abstand, Median σ_h, „Lage unsicher“, Umsteck-Stellen) und Bahn mit **25 Hz**: t, lat, lon, alt, v_E, v_N, v_U, Quaternion, σ_E, σ_N, σ_U, Körpertempo (2-s-Vektormittel).
+- SwiftData: neues `@Model FusedRunRecord` (Payload binär, `.externalStorage`, eigener Codec wie `TrackPointCodec`) → **neue `VersionedSchema` + Migrationsplan** (Regel 5). Zuordnung zum Tag über Beziehung wie `TrackChunkRecord`.
+- `DayAnalyzer.version` erhöhen, wenn Analyse-Ergebnisse sich ändern.
+- Export: CSV/GPX der fusionierten Bahn, damit Greg sie am PC mit der Python-Pipeline vergleichen kann. `TrackExporter` steht nur als Konzept in `CLAUDE.md` und existiert noch nicht → neu anlegen (Protokoll + CSV- und GPX-Implementierung).
+- Backup (`BackupService`): `FusedRunRecord` mitsichern, weil die Rohdaten nach `keepRawDays` gelöscht werden und das Ergebnis dann nicht mehr neu berechenbar ist. Rohdaten selbst nicht ins Backup (zu groß), nur über den Replay-Export.
+
+---
+
+## 6. Technikanalyse
+
+### 6.1 Sofort (Phase 2, ohne Fusion, für alle Profile mit Sensoren)
+
+- `MotionFeatureExtractor` liefert je Sekunde zusätzlich: **Mittelwert** der Drehrate um die Senkrechte, Zeitpunkt der Spitze (Versatz in s), Drehrate-Integral (Winkel in der Sekunde).
+- Kurvenlage live: `atan(v(t)·ω(t)/g)` mit **ungeglättetem Doppler-Tempo, auf den Zeitpunkt interpoliert** (Engine kennt die letzten `LocationReading`s), statt Spitze × EMA-Tempo. Neue Felder in `PointMotion` → `TrackPointCodec` Version 3 (alte Versionen weiter lesbar).
+- Radius live: `r = v/|ω|` (nur ab `minLeanSpeed`, begrenzt auf 3–200 m).
+- `LiveTechniqueCard`: aktueller Radius dazu.
+
+### 6.2 Pro Schwung (Phase 4, aus fusionierter Bahn + Rohdaten)
+
+Neues `Core/Analysis/TurnSegmentation.swift`:
+1. ω_v(t) = Drehrate um die Senkrechte (aus R und ω), **nullphasig** tiefpassgefiltert (Butterworth 2. Ordnung, 1,5 Hz, vor- und rückwärts).
+2. Tempo v(t) aus der fusionierten horizontalen Geschwindigkeit (0,5-s-Vektormittel).
+3. Schwunggrenzen = Nulldurchgänge von ω_v (= Kantenwechsel) mit Hysterese ±0,15 rad/s; Schwünge < 0,4 s mit Nachbarn verschmelzen.
+4. Je Schwung (`Turn`): Richtung, Start/Ende, Dauer, Strecke, Höhenverlust; **Radius** (Median von v/|ω_v| im mittleren Drittel) und kleinster Radius; **Kurvenlage** Spitze und Mittel (`atan(v·ω_v/g)`); **Gegenprobe** Kurvenlage aus der seitlichen spezifischen Kraft (f in ENU, Anteil quer zur Fahrtrichtung) – weichen beide stark ab, Schwung als unsicher markieren; Spitzen-g; Tempo rein/raus und Tempoverlust; **Kantenwechsel-Dauer** (Zeit mit |ω_v| < Schwelle um den Nulldurchgang); **Entlastung** (kleinste vertikale spezifische Kraft am Kantenwechsel); Hangneigung (aus fusionierter Höhe/Strecke, später DEM).
+5. Je Abfahrt: Anzahl, Rhythmus (Variationskoeffizient der Dauern → 0–100 %), **Symmetrie links/rechts** (Lage, Radius, Dauer), Stil (Kurz/Mittel/Weit nach Radius **und** Dauer), Anteil „stark aufgekantet“ (≥ 35°, als Schätzung beschriftet).
+6. Sprünge: Erkennung wie bisher (freier Fall), aber Höhe aus der fusionierten vertikalen Bahn statt `g·t²/8`, dazu Lande-g.
+
+Ehrliche Grenzen in der UI benennen (Footer/Info): Das iPhone am Rumpf misst **Körperlage**, nicht den Kantwinkel der Ski; Hüftknick, Kniewinkel und Belastung Innen-/Außenski sind mit einem Gerät nicht messbar. Werte gelten nur, wenn das iPhone fest am Körper sitzt (enge Brust-/Hüfttasche) und in der Abfahrt nicht umgesteckt wird.
+
+Rückfall: Ohne Fusion (Profile Aus/Basis oder Fusion fehlgeschlagen) bleiben `MotionTechnique` (korrigiert) und `TurnAnalysis` (GPS) wie heute, mit Quelle „nur GPS / Schätzung“.
+
+### 6.3 UI (Phase 4)
+
+- Abfahrtsansicht (`Features/Analysis/RunAnalysisViews.swift`): Kennzeichen der Datenquelle („GPS + Sensoren, geglättet“ / „nur GPS“), Qualitätshinweis; Karte mit fusionierter Linie, Einfärbung umschaltbar **Tempo / Kurvenlage**; Diagramm je Schwung (Balken nach links/rechts = Kurvenlage, Breite = Dauer); Tabelle Kennzahlen; Symmetrie-Anzeige; Antippen eines Schwungs hebt ihn auf der Karte hervor.
+- „Neu berechnen“-Knopf (für `manual` und nach Algorithmus-Updates).
+- Jede neue View mit `#Preview` (`AppEnvironment.preview`), Werte für Vorschau aus einem synthetischen Replay.
+
+---
+
+## 7. Phasen
+
+Jede Phase: Build grün, Tests **am iPhone** grün, per Replay geprüft, Commit mit erhöhter Version (`App/AppVersion.swift`).
+
+### Phase 0 – Vorbereitung
+- Referenz-Pipeline (falls von Greg mitgegeben) nach `Tools/reference_pipeline/`.
+- `Tools/make_replay.py` (nur Standardbibliothek!) um synthetische **IMU-Daten mit Wahrheit** erweitern, nach dem Vorbild `sim.py`: iPhone aufrecht in der Brusttasche, 20 s Stand, 120 s Abfahrt mit Schwüngen (Wellenlänge 50 m, Ausladung 5 m, Hang 17°), 10 s Stand; IMU 100 Hz mit Bias (b_a ≈ [0,06; −0,09; 0,12] m/s², b_g ≈ [0,012; −0,007; 0,009] rad/s) und Vibration; GPS 1 Hz mit Gauss-Markov-Fehler (τ 20 s), Ausfall 70–80 s, Ausreißer bei 40 s und 95 s; Barometer 1 Hz. Wahrheit (Position, Lage, Tempo, Schwünge) als Truth-Datei.
+- Probe-Test am iPhone: Vorzeichen/Einheiten von `gravity`, `userAcceleration`, Quaternion, Zeitstempel (nicht committen).
+
+### Phase 1 – Einstellungsmodell und IMU-Rohdaten
+- `SensorPlan`, Vorlagen, `PowerSettings`-Erweiterung (tolerant dekodierbar), `PowerPolicy` liest aus dem Plan, `LocationConfiguration: Codable`.
+- `LiveMotionSource(sampleRate:)`, `ImuBatch`, `SensorEvent.imu`, `.skimotion`-Schreiber/-Leser, Replay-Abspielen, Aufräumen nach `keepRawDays`.
+- Einstellungs-UI 3.4 (ohne Fusion-Optionen, die kommen in Phase 3 aktiv dazu) und Schnellschalter „Maximal für heute“.
+- Tests: alte `PowerSettings`-JSONs (mit `precise`) dekodieren; Plan je Vorlage und Zustand; Codec-Rundweg `.skimotion` inkl. Zeitanker; Batch-Größe/Rate; Replay mit IMU.
+- Fertig, wenn: Profil „Technik“ am iPhone einen Spaziergang mit 50 Hz Rohdaten aufzeichnet, Dateigröße im erwarteten Bereich, Akku-Messung läuft.
+
+### Phase 2 – Live-Technik korrigieren
+- 6.1 umsetzen, `TrackPointCodec` v3, `LiveTechnique`/`MotionTechnique` anpassen.
+- Tests: synthetische Kreisfahrt v = 15 m/s, r = 20 m → Kurvenlage atan(11,25/9,81) ≈ 48,9° ± 2°, Radius 20 m ± 10 %; alte Trackpunkte (v1/v2) lesbar; Golden-Tests unverändert grün oder bewusst aktualisiert.
+
+### Phase 3 – Fusion
+- `Core/Fusion` (5.2–5.5), `FusionService`, `FusedRunRecord` + Schema-Migration, Auslöser je `FusionTiming`, Export CSV/GPX.
+- Tests (synthetisches Replay aus Phase 0), Schwellen aus Abschnitt 2:
+  - horizontal RMS ≤ 3 m, max ≤ 5 m bei voller GPS-Abdeckung
+  - im 10-s-Ausfall max ≤ 3 m; Ausreißer werden abgelehnt
+  - Tempo RMS ≤ 0,2 m/s; Lage (Roll/Pitch) ≤ 2°, Yaw ≤ 5°
+  - Yaw-Suche findet die richtige Hypothese (± 30°)
+  - Variante A (Apple-Lage) vs. B (Gyro-Trapez) bei 50 und 100 Hz vergleichen, bessere als Standard
+  - Unit-Tests: Rotationen/Quaternionen, Prädiktion im Stand (Drift klein), ein GPS-Update, RTS an einem 1D-Spielzeugbeispiel gegen geschlossene Lösung, χ²-Notausgang
+  - Laufzeit 10 min @ 100 Hz am iPhone messen (Ziel < 5 s)
+- Fertig, wenn: echter Spaziergang im Profil „Technik“ → fusionierte Bahn liegt im Median < 1 m neben den GPS-Punkten und ist sichtbar glatter; Qualitätsmerkmale gefüllt.
+
+### Phase 4 – Schwunganalyse und Ansicht
+- 6.2 und 6.3.
+- Tests: synthetische Abfahrt → Schwunganzahl exakt, Dauer ± 0,1 s, Radius ± 15 %, Kurvenlage ± 3°; Links/Rechts-Symmetrie bei symmetrischer Fahrt ≈ 0.
+
+### Phase 5 – Akku, Automatik, Feinschliff
+- Akku je Plan-Fingerabdruck, Fusion-Rechenzeit protokollieren, „Automatisch sparen“ (3.5), Thermik-Pause, Speicheranzeige.
+- Footer-Texte mit gemessenen Werten aktualisieren.
+
+### Phase 6 – Prüfung am Berg (DEVICE-VERIFY)
+- Abfahrten mit Video (Handy/GoPro) aufnehmen; Schwunganzahl, -dauer und grobe Kurvenlage gegen Video prüfen.
+- Rauschwerte (`FusionTuning`) mit echten Daten nachjustieren (Vibration auf Piste/Eis/Buckel).
+- Verbrauch je Profil über einen ganzen Tag messen und in die Einstellungstexte übernehmen.
+
+### Phase 7 – Optional: Geländemodell
+- `terrain.pmtiles` (Mapterhorn, liegt schon im Paket) dekodieren → Höhe an (E, N) als weiche Messung `U = DEM + Antennenhöhe + Schneehöhe-Versatz` (Versatz als Zustand, σ 2–5 m). Hangneigung je Schwung aus dem DEM.
+- Nur nach Rücksprache mit Greg: Pisten-Zuordnung als schwache Lagestütze.
+
+---
+
+## 8. Stolperfallen
+
+- **CoreMotion-Einheiten:** `gravity` und `userAcceleration` in g, Vorzeichen siehe 4.2; `rotationRate` in rad/s.
+- **Zeitbasis:** CoreMotion = Uptime, CoreLocation = Datum. Immer über die Zeitanker der Pakete umrechnen, nie per `Date(coreMotion:)` je Messung.
+- **MainActor:** Projekt ist standardmäßig `@MainActor`. IMU-Verarbeitung, Codec und Fusion `nonisolated` bzw. in eigenen Actors; UI-Werte gedrosselt veröffentlichen.
+- **Hintergrund:** Bewegungssensoren laufen im Hintergrund nur, solange die Standort-Hintergrundsitzung aktiv ist (`CLBackgroundActivitySession`). Am Gerät prüfen, auch bei gedrosseltem GPS im Lift (`.idle`). Falls iOS die App dort schlafen legt: Sensoren werden im Lift ohnehin pausiert; beim Wiederaufwachen sauber neu starten (neuer Zeitanker).
+- **Speicher:** Fusion streamt die Rohdaten der Abfahrt aus der Datei; nie einen ganzen Tag 100-Hz-Daten im Speicher halten.
+- **`CMBatchedSensorManager`:** Nur nach Prüfung am iPhone 14 verwenden (`isSupported`); nach meinem Kenntnisstand ist die Hochraten-Variante vor allem für die Apple Watch gedacht. Nicht darauf bauen; 100 Hz DeviceMotion ist das Ziel.
+- **Navigation-Genauigkeit** (`kCLLocationAccuracyBestForNavigation`) kostet mehr Strom; nur in „Maximal“.
+- **Abwärtskompatibilität:** Alle `Codable`-Typen tolerant dekodieren (Muster `PowerSettings.init(from:)`), alte Trackpunkte/Replays bleiben lesbar.
+- **Keine neuen Abhängigkeiten:** Accelerate/simd/Compression sind Teil von iOS und erlaubt; Fremdbibliotheken nicht.
+
+---
+
+## 9. Kurzfassung für den Start
+
+1. `Docs/FUSION_PLAN.md` anlegen (diese Datei), `CLAUDE.md`/`PLAN.md` lesen, Apple-Skills laden (`swift`, `swiftdata`, `swiftui`, `performance`, `testing`).
+2. Phase 0 → 1 → 2 sind unabhängig vom schweren Teil und bringen sofort Nutzen (Rohdaten + korrigierte Live-Werte + bessere Einstellungen).
+3. Phase 3 (Fusion) ist das Herzstück; strikt gegen das synthetische Replay mit Wahrheit entwickeln, Schwellen aus Abschnitt 7.
+4. Nach jeder Phase Greg kurz auf Deutsch berichten: was geht, was am Gerät noch zu prüfen ist.
+
+---
+
+## 10. Änderungen bei der Umsetzung (Claude, ab 17.12.2026)
+
+Abgleich mit dem Code ab `ef67303` und Entscheidungen während der Umsetzung. Diese Einträge gehen dem Text oben vor.
+
+### Phase 0
+- Synthetische Abfahrt mit IMU in eigenem Skript `Tools/imu_sim.py` (nur Standardbibliothek), aufgerufen über `python3 Tools/make_replay.py --fusion`. Ohne `--fusion` erzeugt `make_replay.py` die bisherigen Tage unverändert. Ergebnis: `Resources/Replays/ischgl_fusion_demo.skireplay` + `.skimotion` (100 Hz, 648 KB). Start am Palinkopf-Gebiet (46,9725/10,2990, 2720 m), Falllinie 20°.
+- Die Wahrheit steht als zusätzliche Zeilen im Replay (`truthPose` 10 Hz: ENU, lat/lon/alt, Geschwindigkeit, Lage; `truthTurn` je Schwung: Zeit, Richtung, Kurvenlage, Radius, Tempo rein/raus). Der Parser überspringt unbekannte Typen; Schlüssel dürfen nicht mit vorhandenen kollidieren (`n` ist bei `motion` eine Anzahl, deshalb `east/north/up`).
+- Quaternion-Richtung (Gerät → Referenz oder umgekehrt) wird nicht fest angenommen, sondern aus den Daten bestimmt (`QuaternionConvention.detect`: Drehinkremente gegen das Gyroskop, sonst Schwerkraft). Der Probe-Test am iPhone bleibt sinnvoll, ist aber keine Voraussetzung mehr für Phase 3.
+- Der Probe-Test am iPhone konnte noch nicht laufen (iPhone beim Start nicht verbunden).
+
+### Phase 1
+- `PowerProfile` hat jetzt `technique`; `precise` heißt in der App „Maximal“. Die Vorlagen übernehmen die globalen Schalter „GPS im Lift drosseln“ und „Auto-Pause“ (UND-Verknüpfung); der bisherige Schalter „Technik-Analyse“ wirkt nur noch auf „Ausgewogen“ (Basis 25 Hz ↔ aus). Altes „Benutzerdefiniert“ ohne `customPlan` = „Ausgewogen“ mit den alten Feldern `customAccuracy`/`customDistanceFilter`.
+- „Maximal für heute“ = `PowerSettings.maximumForDay` (Datum). Gilt nur am selben Kalendertag; `TrackingService.onDayFinished` setzt es beim Beenden zurück. Schalter in der Heute-Tafel (vor dem Start und unter „Mehr“) und in den Einstellungen.
+- `PowerSettings.autoSave` schon jetzt im Modell (tolerant dekodiert), die Logik kommt in Phase 5.
+- Die Live-Aufzeichnung hat immer eine `LiveMotionSource` (bei „Aus“ angehalten, kostet dann nichts). So wirkt ein Profilwechsel (z. B. „Maximal für heute“) sofort, auch mitten im Tag. Neues Protokoll `MotionConfigurable` (Rate/Rohdaten zur Laufzeit).
+- **Fusion braucht die Rohdatei**: Trackpunkte haben weder Kurs noch Tempo- oder Höhengenauigkeit. Deshalb schreibt die App die `.skireplay` immer mit, sobald der Plan IMU-Rohdaten speichert, auch wenn „Rohdaten mitschreiben“ aus ist.
+- `.skimotion` genau wie in 4.3, Blöcke werden **unkomprimiert** geschrieben (Rauschdaten lassen sich kaum packen, LZFSE kostet Rechenzeit); der Leser kann komprimierte Blöcke trotzdem lesen. Ein abgeschnittener letzter Block (Absturz) wird übersprungen.
+- Beim Laden eines Replays wird die Begleitdatei laut Header (`imuFile`) oder mit gleichem Namen gesucht. Hat ein Replay keine `motion`-Zeilen (synthetisch), entstehen die Sekunden-Werte aus den Rohdaten mit dem `MotionFeatureExtractor`, wie live.
+- Aufräumen nach `keepRawDays` (beim App-Start) und „Bewegungs-Rohdaten löschen“ betreffen nur `.skimotion`; die `.skireplay` (wenige MB, Diagnose) bleiben. Maßgeblich ist der Plan des aktuellen Profils.
+- Prüfen der reinen Logik ohne iPhone: kleines Kommandozeilen-Programm auf dem Mac (`build/harness`, nicht im Repo), das die Core-Dateien mit `swiftc` übersetzt. Kein Simulator. Die offiziellen Tests laufen weiter nur am iPhone.

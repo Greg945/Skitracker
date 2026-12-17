@@ -1,38 +1,179 @@
 import SwiftUI
 
-/// Akku-Profil, GPS im Lift, Auto-Pause und gemessener Verbrauch.
+/// Genauigkeit & Akku (FUSION_PLAN 3.4): Vorlagen mit gemessenem Verbrauch, aufgelöster Plan
+/// („Details“), eigener Plan, „Maximal für heute“ und Speicher der Rohdaten.
 struct PowerSettingsSection: View {
     @Environment(AppEnvironment.self) private var environment
+    @State private var showsDetails = false
+    @State private var usage = RawDataStore.Usage()
+    @State private var confirmDelete = false
 
     var body: some View {
         @Bindable var store = environment.power
+        let active = store.power.activeProfile()
         Section {
-            Picker("Akku-Profil", selection: $store.power.profile) {
-                ForEach(PowerProfile.allCases) { Text($0.title).tag($0) }
-            }
-            .accessibilityIdentifier("settings.profile")
-            if store.power.profile == .custom {
-                Picker("GPS-Genauigkeit", selection: $store.power.customAccuracy) {
-                    ForEach(LocationConfiguration.Accuracy.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                Stepper(value: $store.power.customDistanceFilter, in: 0...50, step: 1) {
-                    LabeledContent("Punkt alle", value: store.power.customDistanceFilter == 0
-                                   ? "jede Messung" : "\(Int(store.power.customDistanceFilter)) m")
+            ForEach(PowerProfile.templates + [.custom]) { profile in
+                ProfileRow(profile: profile, selected: store.power.profile == profile,
+                           perHour: store.battery.perHour(profile)) {
+                    if profile == .custom, store.power.customPlan == nil {
+                        store.power.customPlan = store.power.plan(for: store.power.profile)
+                    }
+                    store.power.profile = profile
                 }
             }
-            Toggle("GPS im Lift drosseln", isOn: $store.power.throttleInLift)
-            Toggle("Auto-Pause", isOn: $store.power.autoPause)
-                .accessibilityIdentifier("settings.autoPause")
-            LabeledContent("Verbrauch gemessen", value: store.battery.perHour(store.power.profile)
-                .map { "≈ \($0.formatted(.number.precision(.fractionLength(1)))) % pro Stunde" } ?? "noch keine Daten")
         } header: {
-            Text("Akku")
+            Text("Genauigkeit & Akku")
         } footer: {
-            Text(store.power.profile.explanation
-                 + " Auto-Pause: steht man länger als 2 Minuten (Hütte, Anstehen), misst GPS nur noch grob; Barometer und Bewegungssensor wecken es sofort wieder.")
+            Text(active.explanation + " " + rawHint(store.power.plan()))
+        }
+
+        Section {
+            Toggle(isOn: Binding(get: { store.power.isMaximumForToday() },
+                                 set: { store.power.maximumForDay = $0 ? .now : nil })) {
+                SettingsToggleLabel(title: "Maximal für heute", systemImage: "scope", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.maximumToday")
+        } footer: {
+            Text("Stellt nur für heute auf „Maximal“ und fällt nach dem Skitag auf „\(store.power.profile.title)“ zurück.")
+        }
+
+        Section {
+            if store.power.profile == .custom {
+                CustomPlanEditor(plan: Binding(get: { store.power.plan(for: .custom) },
+                                               set: { store.power.customPlan = $0 }))
+            } else {
+                Toggle("GPS im Lift drosseln", isOn: $store.power.throttleInLift)
+                Toggle("Auto-Pause", isOn: $store.power.autoPause)
+                    .accessibilityIdentifier("settings.autoPause")
+                DisclosureGroup("Details", isExpanded: $showsDetails) {
+                    PlanSummary(plan: store.power.plan(for: store.power.profile))
+                    Button("Anpassen …") {
+                        store.power.customPlan = store.power.plan(for: store.power.profile)
+                        store.power.profile = .custom
+                    }
+                    .accessibilityIdentifier("settings.customize")
+                }
+                .accessibilityIdentifier("settings.details")
+            }
+        } header: {
+            Text(store.power.profile == .custom ? "Eigener Plan" : "Plan „\(store.power.profile.title)“")
+        } footer: {
+            Text("Auto-Pause: steht man länger als 2 Minuten (Hütte, Anstehen), misst GPS nur noch grob; Barometer und Bewegungssensor wecken es sofort wieder. Fusion: GPS, Beschleunigung, Gyroskop und Barometer werden je Abfahrt zusammengerechnet und geglättet; die Bahn zeigt dann die Schwungform.")
+        }
+
+        Section {
+            LabeledContent("Bewegungs-Rohdaten", value: usage.imuBytes.formatted(.byteCount(style: .file)))
+                .accessibilityIdentifier("settings.rawUsage")
+            LabeledContent("Replays (GPS, Barometer)", value: usage.replayBytes.formatted(.byteCount(style: .file)))
+            Button("Bewegungs-Rohdaten löschen", role: .destructive) { confirmDelete = true }
+                .disabled(usage.imuFiles == 0)
+        } header: {
+            Text("Speicher")
+        } footer: {
+            Text("Ohne Rohdaten lässt sich eine Abfahrt nicht neu berechnen; fertige Ergebnisse bleiben erhalten.")
+        }
+        .task { usage = environment.rawData.usage() }
+        .confirmationDialog("Alle Bewegungs-Rohdaten löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Löschen", role: .destructive) {
+                environment.rawData.removeAllIMU(keeping: environment.tracking.currentRawFiles)
+                usage = environment.rawData.usage()
+            }
         }
         .onChange(of: store.power) { environment.tracking.settingsChanged() }
     }
+
+    private func rawHint(_ plan: SensorPlan) -> String {
+        guard plan.motion.storesRaw else { return "" }
+        let mb = plan.rawMegabytesPerHour.formatted(.number.precision(.fractionLength(0)))
+        return String(localized: "Speichert etwa \(mb) MB Rohdaten pro Stunde Fahrt (im Lift pausiert).")
+    }
+}
+
+/// Eine Vorlage in der Liste: Name, ein Satz, gemessener Verbrauch, Häkchen.
+private struct ProfileRow: View {
+    let profile: PowerProfile
+    let selected: Bool
+    let perHour: Double?
+    let select: () -> Void
+
+    var body: some View {
+        Button(action: select) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.m) {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    Text(profile.title).foregroundStyle(Theme.textPrimary)
+                    Text(profile.summary).font(.footnote).foregroundStyle(Theme.textSecondary)
+                    Text(perHour.map { "≈ \($0.formatted(.number.precision(.fractionLength(1)))) % pro Stunde gemessen" }
+                         ?? String(localized: "Verbrauch: noch keine Daten"))
+                        .font(.caption).foregroundStyle(Theme.textTertiary)
+                }
+                Spacer(minLength: 0)
+                if selected {
+                    Image(systemName: "checkmark").foregroundStyle(Theme.accent).fontWeight(.semibold)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("settings.profile.\(profile.rawValue)")
+    }
+}
+
+/// Der aufgelöste Plan einer Vorlage, schreibgeschützt.
+private struct PlanSummary: View {
+    let plan: SensorPlan
+
+    var body: some View {
+        LabeledContent("GPS Fahrt", value: plan.runGPS.title)
+        LabeledContent("GPS Lift", value: plan.throttleInLift ? plan.liftGPS.title : String(localized: "wie Fahrt"))
+        LabeledContent("GPS Pause", value: plan.autoPause ? plan.pauseGPS.title : String(localized: "aus (keine Auto-Pause)"))
+        LabeledContent("Bewegungssensoren", value: plan.motion.title)
+        LabeledContent("Sensoren im Lift", value: plan.motion == .off ? "–" : (plan.motionInLift ? "an" : "pausiert"))
+        LabeledContent("Fusion", value: plan.fusionEnabled ? plan.fusion.title : String(localized: "aus"))
+        LabeledContent("Rohdaten behalten", value: plan.motion.storesRaw ? keepTitle(plan.keepRawDays) : "–")
+    }
+}
+
+/// Alle Felder des eigenen Plans.
+private struct CustomPlanEditor: View {
+    @Binding var plan: SensorPlan
+
+    var body: some View {
+        Picker("GPS Fahrt", selection: $plan.runGPS.accuracy) {
+            ForEach(LocationConfiguration.Accuracy.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        .accessibilityIdentifier("settings.custom.runAccuracy")
+        Stepper(value: $plan.runGPS.distanceFilter, in: 0...50, step: 1) {
+            LabeledContent("Punkt alle", value: plan.runGPS.distanceFilter == 0
+                           ? String(localized: "jede Messung") : "\(Int(plan.runGPS.distanceFilter)) m")
+        }
+        Toggle("GPS im Lift drosseln", isOn: $plan.throttleInLift)
+        if plan.throttleInLift {
+            Picker("GPS im Lift", selection: $plan.liftGPS.accuracy) {
+                ForEach(LocationConfiguration.Accuracy.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+        }
+        Toggle("Auto-Pause", isOn: $plan.autoPause)
+            .accessibilityIdentifier("settings.autoPause")
+        Picker("Bewegungssensoren", selection: $plan.motion) {
+            ForEach(SensorPlan.MotionLevel.allCases) { Text($0.title).tag($0) }
+        }
+        .accessibilityIdentifier("settings.custom.motion")
+        Toggle("Sensoren auch im Lift", isOn: $plan.motionInLift)
+            .disabled(plan.motion == .off)
+        Picker("Fusion", selection: $plan.fusion) {
+            ForEach(SensorPlan.FusionTiming.allCases) { Text($0.title).tag($0) }
+        }
+        .disabled(!plan.motion.storesRaw)
+        Picker("Rohdaten behalten", selection: $plan.keepRawDays) {
+            ForEach([3, 7, 14, 30] as [Int?] + [nil], id: \.self) { Text(keepTitle($0)).tag($0) }
+        }
+        .disabled(!plan.motion.storesRaw)
+    }
+}
+
+private func keepTitle(_ days: Int?) -> String {
+    days.map { String(localized: "\($0) Tage") } ?? String(localized: "immer")
 }
 
 /// Auto-Start beim Betreten des Skigebiets und Auto-Stopp.
@@ -83,18 +224,60 @@ extension PowerProfile {
         switch self {
         case .batterySaver: "Akku-Sparer"
         case .balanced: "Ausgewogen"
-        case .precise: "Präzise"
+        case .technique: "Technik"
+        case .precise: "Maximal"
         case .custom: "Benutzerdefiniert"
+        }
+    }
+
+    /// Ein Satz für die Liste.
+    var summary: String {
+        switch self {
+        case .batterySaver: "GPS grob, keine Bewegungssensoren. Für lange, kalte Tage."
+        case .balanced: "Genaues GPS, Kurven und Sprünge je Sekunde. Für normale Skitage."
+        case .technique: "Jede GPS-Messung, Sensoren mit 50 Hz, Fusion und Schwunganalyse."
+        case .precise: "Alles auf Höchststufe: Navigations-GPS, 100 Hz, auch im Lift."
+        case .custom: "Jeden Wert selbst einstellen."
         }
     }
 
     var explanation: String {
         switch self {
-        case .batterySaver: "Akku-Sparer: GPS auf etwa 10 m genau, ein Punkt alle 12 m, im Lift und in Pausen stark gedrosselt. Für lange, kalte Tage."
-        case .balanced: "Ausgewogen: beste Genauigkeit, ein Punkt alle 5 m, im Lift und in Pausen gedrosselt. Für normale Skitage."
-        case .precise: "Präzise: jede GPS-Messung im Navigationsmodus (GPS plus Bewegungssensoren), dazu Beschleunigung und Gyroskop für den Sturz-Hinweis, auch im Lift genauer. Für detaillierte Heatmaps, braucht am meisten Akku."
-        case .custom: "Benutzerdefiniert: Genauigkeit und Abstand während der Fahrt selbst wählen."
+        case .batterySaver: "Akku-Sparer: GPS auf etwa 10 m genau, ein Punkt alle 12 m, im Lift und in Pausen stark gedrosselt, keine Bewegungssensoren."
+        case .balanced: "Ausgewogen: beste Genauigkeit, ein Punkt alle 5 m, im Lift und in Pausen gedrosselt; Gyroskop und Beschleunigung mit 25 Hz für Aufkantwinkel, Kurven und Sprünge."
+        case .technique: "Technik: jede GPS-Messung, Bewegungssensoren mit 50 Hz als Rohdaten; nach jeder Abfahrt rechnet die Fusion die Bahn und die Schwünge (Radius, Kurvenlage, Dauer). Braucht mehr Akku."
+        case .precise: "Maximal: jede GPS-Messung im Navigationsmodus, Bewegungssensoren mit 100 Hz, auch im Lift (Sturz-Hinweis), Rohdaten bleiben, bis du sie löschst. Höchste Genauigkeit, braucht am meisten Akku."
+        case .custom: "Benutzerdefiniert: jeden Teil des Plans selbst wählen."
         }
+    }
+}
+
+extension SensorPlan.MotionLevel {
+    var title: String {
+        switch self {
+        case .off: "Aus"
+        case .basic: "Basis 25 Hz"
+        case .technique: "Technik 50 Hz"
+        case .maximum: "Maximal 100 Hz"
+        }
+    }
+}
+
+extension SensorPlan.FusionTiming {
+    var title: String {
+        switch self {
+        case .off: "Aus"
+        case .afterRun: "Nach jeder Abfahrt"
+        case .dayEnd: "Am Tagesende"
+        case .whileCharging: "Nur beim Laden"
+        case .manual: "Nur von Hand"
+        }
+    }
+}
+
+extension LocationConfiguration {
+    var title: String {
+        distanceFilter == 0 ? "\(accuracy.title), jede Messung" : "\(accuracy.title), alle \(Int(distanceFilter)) m"
     }
 }
 
@@ -125,4 +308,11 @@ extension PowerPolicy.State {
         case .stationary: "pause.circle"
         }
     }
+}
+
+#Preview {
+    NavigationStack {
+        List { PowerSettingsSection() }
+    }
+    .environment(AppEnvironment.preview)
 }

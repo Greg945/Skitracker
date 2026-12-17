@@ -310,6 +310,7 @@ struct TodayView: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             if environment.weather.isAvailable { WeatherStrip() }
+            MaximumTodayToggle()
         }
     }
 
@@ -371,8 +372,9 @@ struct TodayView: View {
             LiveTechniqueCard()
         }
         LiveRunsCard()
+        MaximumTodayToggle()
         VStack(alignment: .leading, spacing: Spacing.xxs) {
-            Label("\(tracking.powerState.title) · \(environment.power.power.profile.title)",
+            Label("\(tracking.powerState.title) · \(environment.power.power.activeProfile().title)",
                   systemImage: tracking.powerState.systemImage)
                 .accessibilityIdentifier("today.power")
             Text("Quelle: \(tracking.sourceName)")
@@ -415,6 +417,41 @@ struct TodayView: View {
                 .accessibilityIdentifier("today.stop")
             }
         }
+    }
+}
+
+/// Schnellschalter „Maximal für heute“ (FUSION_PLAN 3.4): höchste Genauigkeit nur für diesen Tag,
+/// danach gilt wieder das gewählte Profil. Wirkt sofort, auch während der Aufnahme.
+struct MaximumTodayToggle: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        let store = environment.power
+        let on = store.power.isMaximumForToday()
+        Button {
+            store.power.maximumForDay = on ? nil : .now
+            environment.tracking.settingsChanged()
+        } label: {
+            HStack(spacing: Spacing.s) {
+                Image(systemName: on ? "scope" : "circle.dashed")
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Maximal für heute").font(.subheadline.weight(.medium))
+                    Text(on ? String(localized: "Höchste Genauigkeit, braucht mehr Akku")
+                            : String(localized: "Sonst: \(store.power.profile.title)"))
+                        .font(.caption)
+                        .foregroundStyle(on ? Theme.accent : Theme.textTertiary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(on ? Theme.accent : Theme.textTertiary)
+            }
+            .foregroundStyle(Theme.textPrimary)
+            .insetPanel(padding: Spacing.m)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("today.maximumToday")
     }
 }
 

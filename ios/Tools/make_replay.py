@@ -18,6 +18,7 @@ Format (siehe Skitracker/Infrastructure/Replay/ReplayRecord.swift):
 
 Aufruf:
   python3 Tools/make_replay.py            (schreibt beide Tage nach Skitracker/Resources/Replays/)
+  python3 Tools/make_replay.py --fusion   (Fusion-Demo mit IMU-Rohdaten und Wahrheit, siehe imu_sim.py)
 """
 import argparse
 import json
@@ -331,7 +332,13 @@ def write(d, out, name, seed, start):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default="Skitracker/Resources/Replays")
+    ap.add_argument("--fusion", action="store_true",
+                    help="nur die Fusion-Demo (Abfahrt mit IMU-Rohdaten und Wahrheit, Tools/imu_sim.py)")
     args = ap.parse_args()
+    if args.fusion:
+        import imu_sim
+        imu_sim.make_fusion_demo(args.dir)
+        return
     write(build(7), f"{args.dir}/ischgl_synthetic_day.skireplay",
           "Ischgl – synthetischer Skitag", 7, datetime(2026, 1, 15, 8, 45, tzinfo=timezone.utc))
     write(build_hard(11), f"{args.dir}/ischgl_hard_day.skireplay",

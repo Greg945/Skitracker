@@ -215,7 +215,7 @@ struct MotionAnalysisSection: View {
                 SettingsToggleLabel(title: "Technik-Analyse", systemImage: "figure.skiing.crosscountry",
                                     tint: Theme.accent)
             }
-            .disabled(profile == .batterySaver || profile == .precise)
+            .disabled(profile != .balanced)
             .accessibilityIdentifier("settings.motionAnalysis")
         } header: {
             Text("Aufkantwinkel & Sprünge")
@@ -229,8 +229,9 @@ struct MotionAnalysisSection: View {
         let base = String(localized: "Misst während der Abfahrten mit Gyroskop und Beschleunigungssensor Aufkantwinkel, Kurven, G-Kraft und Sprünge. Im Lift und in Pausen aus. Kostet etwas Akku (geschätzt 1–3 % pro Skitag); ausschalten spart ihn. Gilt ab der nächsten Aufzeichnung.")
         switch profile {
         case .batterySaver: return base + " " + String(localized: "Im Akku-Sparer immer aus.")
-        case .precise: return base + " " + String(localized: "Im Profil „Präzise“ immer an.")
-        default: return base
+        case .technique, .precise: return base + " " + String(localized: "In „Technik“ und „Maximal“ immer an.")
+        case .custom: return base + " " + String(localized: "Bei „Benutzerdefiniert“ im eigenen Plan einstellbar.")
+        case .balanced: return base
         }
     }
 }

@@ -58,7 +58,7 @@ final class SensorDebugModel {
         let sources: [any SensorSource]
         switch mode {
         case .live:
-            sources = environment.makeLiveSources(configuration: .precise, motion: true)
+            sources = environment.makeLiveSources(configuration: .precise, motion: .basic)
             replay = nil
         case .replay(let item):
             do {
@@ -137,7 +137,7 @@ final class SensorDebugModel {
         case .activity(let r):
             s.activityCount += 1
             s.lastActivity = r
-        case .absoluteAltitude, .motion:
+        case .absoluteAltitude, .motion, .imu:
             break
         }
     }

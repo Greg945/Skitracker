@@ -23,8 +23,13 @@ protocol MotionPausable: AnyObject {
     var isPaused: Bool { get set }
 }
 
+/// Eine Quelle der Bewegungssensoren, deren Rate und Rohdaten-Ausgabe der `SensorPlan` bestimmt.
+protocol MotionConfigurable: MotionPausable {
+    var motionLevel: SensorPlan.MotionLevel { get set }
+}
+
 /// Wie genau und wie oft GPS messen soll. Wird von der `PowerPolicy` gesetzt.
-nonisolated struct LocationConfiguration: Hashable, Sendable {
+nonisolated struct LocationConfiguration: Hashable, Codable, Sendable {
     enum Accuracy: String, Codable, Sendable, CaseIterable {
         /// Beste Genauigkeit plus Bewegungssensoren (Apple: „BestForNavigation“). Glattere
         /// Geschwindigkeit und Kurs, braucht etwas mehr Strom.

@@ -60,6 +60,9 @@ final class TrackingService {
     @ObservationIgnored private var policy = PowerPolicy()
     @ObservationIgnored private var configurables: [any LocationConfigurable] = []
     @ObservationIgnored private var pausables: [any MotionPausable] = []
+    @ObservationIgnored private var motionSources: [any MotionConfigurable] = []
+    /// Wird nach dem Beenden eines Tages gerufen (z. B. „Maximal für heute“ zurücksetzen).
+    @ObservationIgnored var onDayFinished: (() -> Void)?
     /// Liefert die aktuellen Einstellungen (aus `PowerSettingsStore`).
     @ObservationIgnored var powerSettings: () -> PowerSettings = { .standard }
     @ObservationIgnored var automationSettings: () -> AutomationSettings = { .standard }
@@ -92,6 +95,12 @@ final class TrackingService {
     }
 
     var isRecording: Bool { state == .recording }
+
+    /// Rohdaten-Dateien der laufenden Aufnahme (dürfen nicht gelöscht werden).
+    var currentRawFiles: Set<URL> {
+        guard let recorder else { return [] }
+        return [recorder.url.standardizedFileURL, recorder.imuURL.standardizedFileURL]
+    }
 
     /// Der Tag, der gerade aufgezeichnet wird.
     var activeDay: SkiDayRecord? { state == .recording ? day : nil }
@@ -147,7 +156,7 @@ final class TrackingService {
 
     func stop() {
         guard state != .idle else { return }
-        battery?.end(profile: policy.settings.profile)
+        battery?.end(profile: policy.settings.activeProfile())
         consumer?.cancel()
         consumer = nil
         hub?.stop()
@@ -168,6 +177,7 @@ final class TrackingService {
         workingTechnique = LiveTechnique()
         state = .idle
         publish()
+        onDayFinished?()
     }
 
     /// Speichert sofort (z. B. wenn die App in den Hintergrund geht).
@@ -193,6 +203,7 @@ final class TrackingService {
         policy = PowerPolicy(settings: powerSettings(), tuning: mode.powerTuning)
         configurables = sources.compactMap { $0 as? any LocationConfigurable }
         pausables = sources.compactMap { $0 as? any MotionPausable }
+        motionSources = sources.compactMap { $0 as? any MotionConfigurable }
         applyConfiguration(policy.configuration)
         powerState = policy.state
         lastMovement = nil
@@ -221,7 +232,8 @@ final class TrackingService {
     func settingsChanged() {
         guard state == .recording else { return }
         let new = powerSettings()
-        if new.profile != policy.settings.profile { battery?.split(profile: policy.settings.profile) }
+        let oldProfile = policy.settings.activeProfile()
+        if new.activeProfile() != oldProfile { battery?.split(profile: oldProfile) }
         policy.settings = new
         applyConfiguration(policy.configuration)
     }
@@ -232,10 +244,12 @@ final class TrackingService {
         updateMotionPause()
     }
 
-    /// Bewegungssensoren nur in Bewegung (Abfahrt): im Lift und in Pausen braucht sie niemand.
-    /// Im Profil „Präzise“ laufen sie immer (Sturz-Hinweis).
+    /// Bewegungssensoren laut Plan: Rate und Rohdaten, und nur in Bewegung (Abfahrt), außer der Plan
+    /// will sie auch im Lift und in Pausen (Sturz-Hinweis, „Maximal“).
     private func updateMotionPause() {
-        let paused = policy.state != .moving && policy.settings.profile != .precise
+        let plan = policy.plan
+        for source in motionSources where source.motionLevel != plan.motion { source.motionLevel = plan.motion }
+        let paused = !plan.motionActive(in: policy.state)
         for source in pausables where source.isPaused != paused { source.isPaused = paused }
     }
 

@@ -84,7 +84,7 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
                 pendingMotion = motion
             }
             return nil
-        case .activity:
+        case .activity, .imu:
             return nil
         case .location(let r):
             return processLocation(r)

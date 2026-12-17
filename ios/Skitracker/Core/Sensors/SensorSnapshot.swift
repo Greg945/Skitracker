@@ -14,6 +14,8 @@ nonisolated struct SensorSnapshot: Hashable, Sendable {
     var activityCount = 0
     var absoluteAltitudeCount = 0
     var motionCount = 0
+    /// IMU-Rohmessungen (nur wenn der Plan sie speichert).
+    var imuSampleCount = 0
     /// Stärkster Stoß seit Beginn, g.
     var maxPeakAcceleration = 0.0
 
@@ -87,6 +89,8 @@ nonisolated struct SensorSnapshot: Hashable, Sendable {
             motionCount += 1
             maxPeakAcceleration = max(maxPeakAcceleration, r.peakAcceleration)
             motion = r
+        case .imu(let b):
+            imuSampleCount += b.samples.count
         }
     }
 
