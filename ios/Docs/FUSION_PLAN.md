@@ -408,3 +408,15 @@ Abgleich mit dem Code ab `ef67303` und Entscheidungen während der Umsetzung. Di
 - Auslöser: `afterRun` beim Wechsel Fahrt → Lift der `PowerPolicy` (letzte beendete Abfahrt laut `SegmentDetector`); beim Beenden des Tages werden fehlende Abfahrten nachgeholt (auch die letzte, nach der kein Lift kommt). `whileCharging` beim Öffnen der App, wenn das iPhone lädt (letzte 10 Tage). Nie bei `thermalState ≥ .serious` (außer von Hand).
 - UI: In der Abfahrt neuer Abschnitt „Bahn“ mit Quelle („GPS + Sensoren, geglättet“ / „Nur GPS“), Qualität, „Neu berechnen“ und Export CSV/GPX (`TrackExporter` mit CSV- und GPX-Implementierung). Karte mit fusionierter Linie kommt mit Phase 4.
 - UI-Test-Argument `-powerProfile <rawValue>`; UI-Test `testFusionDemoReplay`.
+
+### Phase 4
+- **Schwunggrenzen, Radius und Kurvenlage aus der Krümmung der Bahn** (Drehrate des geglätteten horizontalen Geschwindigkeitsvektors, ω = (v × a)/v²), nicht aus der Drehrate des iPhones wie in 6.2.1 vorgesehen. Grund: Der Oberkörper dreht beim Skifahren nur teilweise mit (Simulation 35 %, wie in der Referenz `sim.py`); r = v/ω mit der Rumpf-Drehrate wäre etwa dreimal zu groß und die Kurvenlage viel zu klein. Die Live-Werte (Phase 2) bleiben bei der Gyro-Drehrate, weil es dort keine geglättete Bahn gibt.
+- Geschwindigkeitsvektor über 0,3 s gemittelt (0,5 s dämpfte die Spitzen etwas), dann Butterworth 1,5 Hz vor- und rückwärts. Grenzen = Nulldurchgänge mit Hysterese ±0,15 rad/s; Schwünge < 0,4 s verschmolzen; nur Schwünge ≥ 10° Kurvenlage und ≥ 3 m/s.
+- Radius im **Scheitel** (Median v/|ω| über ±0,1 s um die stärkste Kurvenlage) statt im mittleren Drittel: das mittlere Drittel lag 13 % über dem geometrischen Scheitelradius.
+- **Gegenprobe**: Kurvenlage aus der Querkraft der fusionierten Bahn, atan(a_quer / (g + a_oben)); weicht sie > 10° ab, ist der Schwung „unsicher“. (Die Rohdaten-Querkraft aus der IMU wäre ebenfalls möglich, braucht aber die Rohdaten beim Anzeigen; die Bahn hat dieselbe Information.)
+- Ergebnis auf der Demo: 52 von 52 Schwüngen, Dauer ± 0,07 s, Radius −4 … +13 %, Kurvenlage ± 2,9°, Symmetrie links/rechts 1,4° / 0,07 m / 0,003 s.
+- Der letzte, auslaufende Bogen der Demo zählt in der Wahrheit nicht (kein abschließender Kantenwechsel); der Test vergleicht deshalb nur Schwünge im Bereich der Soll-Schwünge.
+- Stil: Kurz (Radius < 12 m oder < 1,6 s), Weit (> 25 m und > 3 s), sonst Mittel/Gemischt (`TurnTuning`). Rhythmus = 100 % · (1 − Variationskoeffizient der Dauern).
+- Karte: fusionierte Bahn mit 5 Punkten pro Sekunde, Umschalter Tempo / Kurvenlage (Kurvenlage 0–60° auf der Farbskala des Tempos, eigene Legende, Beschriftung in Grad). Gewählter Schwung (Diagramm oder Tabelle) wird hervorgehoben, der Rest gedimmt.
+- Sprünge: Höhe aus der fusionierten senkrechten Bahn (höchster Punkt über dem Absprung), Lande-G aus der G-Kraft der Landesekunde.
+- `TurnTuning` und `FusionTuning` hängen jetzt in `TrackingTuning` (tolerant dekodiert).

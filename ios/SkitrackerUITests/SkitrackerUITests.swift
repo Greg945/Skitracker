@@ -184,6 +184,16 @@ final class SkitrackerUITests: XCTestCase {
         expectation(for: NSPredicate(format: "label CONTAINS 'GPS + Sensoren'"), evaluatedWith: status)
         waitForExpectations(timeout: 60)
         attachScreenshot(app, name: "F1-Fusion-Abfahrt")
+        // Schwünge (Phase 4) und Einfärbung nach Kurvenlage
+        let count = app.descendants(matching: .any)["turns.count"].firstMatch
+        for _ in 0..<6 where !count.exists { app.swipeUp() }
+        XCTAssertTrue(count.waitForExistence(timeout: 10))
+        XCTAssertTrue(count.label.contains("5"), "Schwünge: \(count.label)")
+        attachScreenshot(app, name: "F2-Schwuenge")
+        for _ in 0..<8 where !app.segmentedControls["run.coloring"].isHittable { app.swipeDown() }
+        let lean = app.segmentedControls["run.coloring"].buttons["Kurvenlage"]
+        if lean.exists { lean.tap() }
+        attachScreenshot(app, name: "F3-Karte-Kurvenlage")
     }
 
     /// Piste bzw. Lift auf der Karte antippen: Detailblatt mit „Schon gefahren“, Zahlen und Fahrten.

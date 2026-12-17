@@ -12,10 +12,57 @@ struct MapTrack: Equatable {
     /// Den hervorgehobenen Bereich nach Geschwindigkeit einfärben (Heatmap) und den schnellsten
     /// Punkt markieren.
     var heatmap = false
+    /// Was die Farbe der Heatmap zeigt. Bei `.lean` steht im Tempo-Feld der Punkte die Kurvenlage,
+    /// umgerechnet auf die Tempo-Skala (0–60° ↔ 0–80 km/h), siehe `MapTrack.fused`.
+    var coloring: Coloring = .speed
+
+    enum Coloring: Equatable { case speed, lean }
 
     static func == (a: MapTrack, b: MapTrack) -> Bool {
         a.revision == b.revision && a.points.count == b.points.count && a.highlight == b.highlight
-            && a.heatmap == b.heatmap && a.points.first?.timestamp == b.points.first?.timestamp
+            && a.heatmap == b.heatmap && a.coloring == b.coloring && a.points.first?.timestamp == b.points.first?.timestamp
+    }
+
+    /// Kurvenlage in Grad, die auf den Höchstwert der Tempo-Skala fällt.
+    static let leanScaleMax = 60.0
+
+    /// Beschriftung des markierten Punkts (schnellster bzw. stärkste Kurvenlage).
+    func label(of p: TrackPoint) -> String {
+        switch coloring {
+        case .speed: Format.speed(p.speed)
+        case .lean: "\(Int((p.speed / (SpeedScale.maxKmh / 3.6) * Self.leanScaleMax).rounded()))°"
+        }
+    }
+
+    /// Fusionierte Bahn als Track (5 Punkte pro Sekunde), eingefärbt nach Tempo oder Kurvenlage.
+    static func fused(_ run: FusedRun, lean: [Double]?, coloring: Coloring, highlight: ClosedRange<Int>? = nil) -> MapTrack {
+        let step = max(1, Int((0.2 / max((run.samples.last?.t ?? 1) / Double(max(run.samples.count, 1)), 0.01)).rounded()))
+        var points: [TrackPoint] = []
+        var index: [Int] = []
+        for i in Swift.stride(from: 0, to: run.samples.count, by: step) {
+            let s = run.samples[i]
+            let c = run.coordinate(of: s)
+            let value: Double
+            switch coloring {
+            case .speed: value = s.bodySpeed
+            case .lean: value = min(abs(lean?[i] ?? 0), leanScaleMax) / leanScaleMax * (SpeedScale.maxKmh / 3.6)
+            }
+            points.append(TrackPoint(timestamp: run.date(of: s), coordinate: GeoPoint(latitude: c.latitude, longitude: c.longitude),
+                                     altitude: c.altitude, speed: value, horizontalAccuracy: max(s.sigmaEast, s.sigmaNorth)))
+            index.append(i)
+        }
+        guard points.count >= 2 else { return MapTrack(points: [], segments: [], revision: 0) }
+        let segment = Segment(kind: .run, start: points[0].timestamp, end: points[points.count - 1].timestamp,
+                              startIndex: 0, endIndex: points.count - 1)
+        // Hervorhebung in Abtastungen → Punkte
+        let mapped = highlight.map { h in
+            let lo = index.firstIndex { $0 >= h.lowerBound } ?? 0
+            let hi = index.lastIndex { $0 <= h.upperBound } ?? points.count - 1
+            return lo...max(lo, hi)
+        }
+        return MapTrack(points: points, segments: [segment],
+                        revision: points.count &+ (coloring == .lean ? 1_000_000 : 0) &+ (mapped?.lowerBound ?? -1) * 7,
+                        highlight: mapped ?? 0...(points.count - 1), heatmap: true, coloring: coloring)
     }
 
     /// Stücke, die als Abschnitt (Abfahrt/Lift/Rest) gezeichnet werden, und die Heatmap-Stücke.
@@ -404,7 +451,7 @@ struct ResortMapView: UIViewRepresentable {
             trackPointFeatures = parts.fastest.map { i in
                 let f = MLNPointFeature()
                 f.coordinate = track.points[i].coordinate.clLocation
-                f.attributes = ["role": "fastest", "label": Format.speed(track.points[i].speed)]
+                f.attributes = ["role": "fastest", "label": track.label(of: track.points[i])]
                 return [f]
             } ?? []
             trackPointFeatures += parts.jumps.map { i in

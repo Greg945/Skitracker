@@ -19,6 +19,20 @@ nonisolated struct MotionTechnique: Hashable, Sendable {
         var height: Double
         /// Geschätzte Weite (m): Tempo × Flugzeit.
         var distance: Double
+        /// Höchste G-Kraft in der Sekunde der Landung.
+        var landingG: Double? = nil
+        /// Höhe aus der fusionierten Bahn statt aus der Flugzeit (FUSION_PLAN 6.2).
+        var fromFusion = false
+    }
+
+    /// Sprunghöhen aus der fusionierten senkrechten Bahn übernehmen (wo sie sich bestimmen lassen).
+    mutating func refineJumps(with run: FusedRun) {
+        for i in jumps.indices {
+            if let h = TurnSegmentation.jumpHeight(run, landing: jumps[i].time, airtime: jumps[i].airtime) {
+                jumps[i].height = h
+                jumps[i].fromFusion = true
+            }
+        }
     }
 
     /// Anteil der Punkte mit Bewegungsdaten (0…1).
@@ -92,7 +106,8 @@ nonisolated struct MotionTechnique: Hashable, Sendable {
         for i in points.indices {
             guard let air = points[i].motion?.airtime, air > 0 else { continue }
             jumps.append(Jump(index: i, time: points[i].timestamp, airtime: air,
-                              height: 9.81 * air * air / 8, distance: points[i].speed * air))
+                              height: 9.81 * air * air / 8, distance: points[i].speed * air,
+                              landingG: points[i].motion?.maxG))
         }
 
         return MotionTechnique(

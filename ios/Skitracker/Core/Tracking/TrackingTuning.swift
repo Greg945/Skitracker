@@ -39,6 +39,10 @@ nonisolated struct TrackingTuning: Codable, Hashable, Sendable {
     var maxLocationAgeAtStart: TimeInterval = 10
     /// Technik-Erkennung aus den Bewegungssensoren (Kurven, Aufkanten, Sprünge).
     var motion = MotionTuning()
+    /// Sensorfusion je Abfahrt (FUSION_PLAN 5).
+    var fusion = FusionTuning()
+    /// Schwunganalyse aus der fusionierten Bahn (FUSION_PLAN 6.2).
+    var turns = TurnTuning()
 
     static let standard = TrackingTuning()
 
@@ -65,5 +69,7 @@ nonisolated struct TrackingTuning: Codable, Hashable, Sendable {
         absoluteAltitudeHold = value(.absoluteAltitudeHold, d.absoluteAltitudeHold)
         maxLocationAgeAtStart = value(.maxLocationAgeAtStart, d.maxLocationAgeAtStart)
         motion = value(.motion, d.motion)
+        fusion = value(.fusion, d.fusion)
+        turns = value(.turns, d.turns)
     }
 }

@@ -174,15 +174,16 @@ struct RunAnalysisSection: View {
     @State private var technique: TurnAnalysis?
     @State private var motion: MotionTechnique?
     @State private var fused: FusedRun?
+    @State private var turns: TurnReport?
+    @State private var coloring: MapTrack.Coloring = .speed
+    @State private var selectedTurn: Int?
 
     var body: some View {
         Section {
             if let resort = environment.resort(id: data?.resortID ?? day.resortID) ?? environment.defaultResort,
                points.indices.contains(segment.endIndex) {
                 ResortMap(resort: resort,
-                          track: MapTrack(points: points, segments: daySegments,
-                                          revision: points.count, highlight: segment.startIndex...segment.endIndex,
-                                          heatmap: segment.kind == .run),
+                          track: mapTrack,
                           fitToTrack: true,
                           marker: selection.map { points[$0.index].coordinate },
                           embedded: true)
@@ -190,8 +191,18 @@ struct RunAnalysisSection: View {
                     .listRowInsets(EdgeInsets())
                     .accessibilityIdentifier("run.heatmap")
             }
+            if fused != nil {
+                Picker("Farbe", selection: $coloring) {
+                    Text("Tempo").tag(MapTrack.Coloring.speed)
+                    Text("Kurvenlage").tag(MapTrack.Coloring.lean)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("run.coloring")
+            }
             if segment.kind == .run {
-                SpeedLegend()
+                Group {
+                    if coloring == .lean, fused != nil { LeanLegend() } else { SpeedLegend() }
+                }
                     .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
                 if let fastest, points.indices.contains(fastest) {
                     LabeledContent {
@@ -225,10 +236,14 @@ struct RunAnalysisSection: View {
             let mode = day.mode
             motion = segment.kind == .run
                 ? MotionTechnique.analyze(points[range], tuning: mode.trackingTuning.motion) : nil
+            if let fused { motion?.refineJumps(with: fused) }
         }
         if segment.kind == .run, data == nil {
             FusionSection(day: day, segment: segment, fused: fused) { loadFused() }
                 .task(id: environment.fusion.revision) { loadFused() }
+            if let turns, !turns.turns.isEmpty {
+                TurnAnalysisSection(report: turns, selection: $selectedTurn)
+            }
         }
         if let m = motion { MotionTechniqueSection(technique: m) }
         if let t = technique { TechniqueSection(analysis: t) }
@@ -238,6 +253,21 @@ struct RunAnalysisSection: View {
 extension RunAnalysisSection {
     fileprivate func loadFused() {
         fused = environment.repository.fusedRun(for: segment, in: day)
+        turns = fused.map { TurnSegmentation.analyze($0, tuning: day.mode.trackingTuning.turns) }
+        if let fused { motion?.refineJumps(with: fused) }
+        if fused == nil { coloring = .speed; selectedTurn = nil }
+    }
+
+    /// Karte: fusionierte Bahn (eingefärbt nach Tempo oder Kurvenlage, gewählter Schwung hervorgehoben),
+    /// sonst die GPS-Punkte des Tages mit der Abfahrt als Heatmap.
+    fileprivate var mapTrack: MapTrack {
+        if let fused {
+            let turn = selectedTurn.flatMap { i in turns?.turns.first { $0.index == i } }
+            return MapTrack.fused(fused, lean: turns?.leanTrack, coloring: coloring,
+                                  highlight: turn.map { $0.startSample...$0.endSample })
+        }
+        return MapTrack(points: points, segments: daySegments, revision: points.count,
+                        highlight: segment.startIndex...segment.endIndex, heatmap: segment.kind == .run)
     }
 }
 
@@ -325,7 +355,11 @@ struct MotionTechniqueSection: View {
                     StatCell(title: "Längste Flugzeit",
                              value: j.airtime.formatted(.number.precision(.fractionLength(2))) + " s",
                              highlight: Theme.record)
-                    StatCell(title: "Höhe ca.", value: j.height.formatted(.number.precision(.fractionLength(1))) + " m")
+                    StatCell(title: "Höhe ca.", value: j.height.formatted(.number.precision(.fractionLength(1))) + " m",
+                             detail: j.fromFusion ? "aus der Bahn" : "aus der Flugzeit")
+                    if let g = j.landingG {
+                        StatCell(title: "Landung", value: g.formatted(.number.precision(.fractionLength(1))) + " g")
+                    }
                     StatCell(title: "Weite ca.", value: Format.distance(j.distance))
                 }
             }
