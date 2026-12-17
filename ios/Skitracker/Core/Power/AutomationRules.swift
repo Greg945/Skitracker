@@ -75,7 +75,9 @@ nonisolated struct AutoStopRule: Sendable {
     }
 }
 
-/// Gemessener Akkuverbrauch je Profil (Prozentpunkte pro Stunde), aus echten Tagen gemittelt.
+/// Gemessener Akkuverbrauch (Prozentpunkte pro Stunde), aus echten Tagen gemittelt.
+/// Schlüssel: Rohwert des Profils, bei „Benutzerdefiniert“ zusätzlich je Plan („custom:<Fingerabdruck>“),
+/// damit jeder eigene Plan seinen eigenen Wert hat (FUSION_PLAN 3.6). Dazu die Rechenzeit der Fusion.
 nonisolated struct BatteryStats: Codable, Hashable, Sendable {
     struct Entry: Codable, Hashable, Sendable {
         var hours = 0.0
@@ -83,14 +85,52 @@ nonisolated struct BatteryStats: Codable, Hashable, Sendable {
         var perHour: Double? { hours >= 0.25 ? percent / hours : nil }
     }
 
-    var entries: [PowerProfile: Entry] = [:]
+    var entries: [String: Entry] = [:]
+    /// Rechenzeit der Fusion (s) und Anzahl Rechnungen
+    var fusionSeconds = 0.0
+    var fusionRuns = 0
 
-    /// Ein Messabschnitt: Akkustand vorher/nachher (0…1), Dauer in s. Laden (Anstieg) wird ignoriert.
-    mutating func record(profile: PowerProfile, from start: Double, to end: Double, duration: TimeInterval) {
-        guard start >= 0, end >= 0, end <= start, duration > 60 else { return }
-        entries[profile, default: Entry()].hours += duration / 3600
-        entries[profile, default: Entry()].percent += (start - end) * 100
+    init() {}
+
+    /// Schlüssel für ein Profil bzw. einen eigenen Plan.
+    static func key(profile: PowerProfile, plan: SensorPlan? = nil) -> String {
+        if profile == .custom, let plan { return "custom:" + plan.fingerprint }
+        return profile.rawValue
     }
 
-    func perHour(_ profile: PowerProfile) -> Double? { entries[profile]?.perHour }
+    /// Ein Messabschnitt: Akkustand vorher/nachher (0…1), Dauer in s. Laden (Anstieg) wird ignoriert.
+    mutating func record(key: String, from start: Double, to end: Double, duration: TimeInterval) {
+        guard start >= 0, end >= 0, end <= start, duration > 60 else { return }
+        entries[key, default: Entry()].hours += duration / 3600
+        entries[key, default: Entry()].percent += (start - end) * 100
+    }
+
+    mutating func record(profile: PowerProfile, from start: Double, to end: Double, duration: TimeInterval) {
+        record(key: profile.rawValue, from: start, to: end, duration: duration)
+    }
+
+    func perHour(_ profile: PowerProfile, plan: SensorPlan? = nil) -> Double? {
+        entries[Self.key(profile: profile, plan: plan)]?.perHour
+    }
+
+    mutating func recordFusion(seconds: Double) {
+        guard seconds > 0 else { return }
+        fusionSeconds += seconds
+        fusionRuns += 1
+    }
+
+    /// Mittlere Rechenzeit einer Fusion (s).
+    var averageFusionSeconds: Double? { fusionRuns > 0 ? fusionSeconds / Double(fusionRuns) : nil }
+
+    /// Tolerant: ältere Daten hatten `entries` nach `PowerProfile` (als Liste Schlüssel, Wert, …).
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        if let dict = try? c.decode([String: Entry].self, forKey: .entries) {
+            entries = dict
+        } else if let old = try? c.decode([PowerProfile: Entry].self, forKey: .entries) {
+            entries = Dictionary(uniqueKeysWithValues: old.map { ($0.key.rawValue, $0.value) })
+        }
+        fusionSeconds = ((try? c.decodeIfPresent(Double.self, forKey: .fusionSeconds)) ?? nil) ?? 0
+        fusionRuns = ((try? c.decodeIfPresent(Int.self, forKey: .fusionRuns)) ?? nil) ?? 0
+    }
 }

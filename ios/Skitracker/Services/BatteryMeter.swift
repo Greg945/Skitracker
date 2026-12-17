@@ -25,14 +25,15 @@ final class BatteryMeter {
     }
 
     /// Abschnitt abschließen (z. B. beim Profilwechsel) und neu beginnen.
-    func split(profile: PowerProfile) {
-        end(profile: profile)
+    func split(key: String) {
+        end(key: key)
         begin()
     }
 
-    func end(profile: PowerProfile) {
+    /// `key`: `BatteryStats.key(profile:plan:)` des Abschnitts.
+    func end(key: String) {
         defer { startLevel = nil; startTime = nil }
         guard let s = startLevel, let t = startTime, let e = level else { return }
-        store.battery.record(profile: profile, from: s, to: e, duration: Date.now.timeIntervalSince(t))
+        store.battery.record(key: key, from: s, to: e, duration: Date.now.timeIntervalSince(t))
     }
 }

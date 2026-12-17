@@ -90,6 +90,14 @@ final class AppEnvironment {
         tracking.resortRegion = region
         tracking.battery = BatteryMeter(store: power)
         tracking.fusion = fusion
+        fusion.onComputed = { [power] seconds in power.battery.recordFusion(seconds: seconds) }
+        fusion.tuning = { modeSettings.walkingTest ? TrackingMode.walkingTest.trackingTuning.fusion : TrackingMode.ski.trackingTuning.fusion }
+        tracking.deviceState = {
+            UIDevice.current.isBatteryMonitoringEnabled = true
+            let level = Double(UIDevice.current.batteryLevel)
+            let unplugged = UIDevice.current.batteryState == .unplugged
+            return (level >= 0 && unplugged ? level : nil, ProcessInfo.processInfo.isLowPowerModeEnabled)
+        }
         let sourceSettings = settings
         let rawDirectory = inMemory ? nil : replayCatalog.documentsDirectory
         tracking.makeRecorder = {

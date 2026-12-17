@@ -281,6 +281,10 @@ struct TodayView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("today.walkingTest")
         }
+        if let reason = tracking.savingReason {
+            Banner(text: reason.text, systemImage: "battery.25percent", tint: Theme.warning)
+                .accessibilityIdentifier("today.autoSave")
+        }
         if tracking.resumedAfterRestart && tracking.isRecording {
             Banner(text: String(localized: "Aufzeichnung nach Neustart fortgesetzt"),
                    systemImage: "arrow.clockwise", tint: Theme.accent)
@@ -452,6 +456,15 @@ struct MaximumTodayToggle: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("today.maximumToday")
+    }
+}
+
+extension PowerSettings.AutoSave.Reason {
+    var text: String {
+        switch self {
+        case .lowBattery(let p): String(localized: "Gespart wegen Akku unter \(p) %")
+        case .lowPowerMode: String(localized: "Gespart wegen Stromsparmodus")
+        }
     }
 }
 

@@ -40,6 +40,18 @@ nonisolated struct PowerSettings: Codable, Hashable, Sendable {
 
         var isEnabled: Bool { belowBatteryPercent != nil || inLowPowerMode }
 
+        enum Reason: Hashable, Sendable {
+            case lowBattery(percent: Int)
+            case lowPowerMode
+        }
+
+        /// Ob jetzt gespart werden soll. `battery`: Akkustand 0…1 (nil = unbekannt, z. B. beim Laden).
+        func reason(battery: Double?, lowPowerMode: Bool) -> Reason? {
+            if let limit = belowBatteryPercent, let b = battery, b * 100 < Double(limit) { return .lowBattery(percent: limit) }
+            if inLowPowerMode, lowPowerMode { return .lowPowerMode }
+            return nil
+        }
+
         init(belowBatteryPercent: Int? = nil, inLowPowerMode: Bool = false, fallbackProfile: PowerProfile = .batterySaver) {
             self.belowBatteryPercent = belowBatteryPercent
             self.inLowPowerMode = inLowPowerMode
@@ -85,6 +97,20 @@ nonisolated struct PowerSettings: Codable, Hashable, Sendable {
         var p = plan(for: .balanced)
         p.runGPS = LocationConfiguration(accuracy: customAccuracy, distanceFilter: customDistanceFilter)
         return p
+    }
+
+    /// Einstellungen beim automatischen Sparen: Ersatzprofil, „Maximal für heute“ ruht.
+    func saving() -> PowerSettings {
+        var s = self
+        s.profile = autoSave.fallbackProfile
+        s.maximumForDay = nil
+        return s
+    }
+
+    /// Schlüssel für die Akku-Messung des gerade gültigen Plans.
+    func batteryKey(at date: Date = .now) -> String {
+        let p = activeProfile(at: date)
+        return BatteryStats.key(profile: p, plan: plan(for: p))
     }
 
     /// Ob die Bewegungssensoren laufen sollen.

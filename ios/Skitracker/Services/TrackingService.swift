@@ -61,6 +61,12 @@ final class TrackingService {
     @ObservationIgnored private var configurables: [any LocationConfigurable] = []
     @ObservationIgnored private var pausables: [any MotionPausable] = []
     @ObservationIgnored private var motionSources: [any MotionConfigurable] = []
+    /// Akkustand (0…1, nil beim Laden/unbekannt) und Stromsparmodus, für „Automatisch sparen“.
+    @ObservationIgnored var deviceState: () -> (battery: Double?, lowPowerMode: Bool) = { (nil, false) }
+    /// Warum gerade gespart wird (nil = gar nicht).
+    private(set) var savingReason: PowerSettings.AutoSave.Reason?
+    @ObservationIgnored private var lastAutoSaveCheck = Date.distantPast
+    static let autoSaveInterval: TimeInterval = 60
     /// Wird nach dem Beenden eines Tages gerufen (z. B. „Maximal für heute“ zurücksetzen).
     @ObservationIgnored var onDayFinished: (() -> Void)?
     /// Liefert die aktuellen Einstellungen (aus `PowerSettingsStore`).
@@ -167,7 +173,7 @@ final class TrackingService {
 
     func stop() {
         guard state != .idle else { return }
-        battery?.end(profile: policy.settings.activeProfile())
+        battery?.end(key: policy.settings.batteryKey())
         consumer?.cancel()
         consumer = nil
         hub?.stop()
@@ -223,7 +229,10 @@ final class TrackingService {
         activeDayID = day.id
         sourceName = sources.map(\.name).joined(separator: ", ")
         // Akku-Steuerung: beginnt mit „in Bewegung“, damit der erste Punkt genau ist.
-        policy = PowerPolicy(settings: powerSettings(), tuning: mode.powerTuning)
+        savingReason = nil
+        lastAutoSaveCheck = .distantPast
+        checkAutoSave(force: true)
+        policy = PowerPolicy(settings: effectiveSettings(), tuning: mode.powerTuning)
         configurables = sources.compactMap { $0 as? any LocationConfigurable }
         pausables = sources.compactMap { $0 as? any MotionPausable }
         motionSources = sources.compactMap { $0 as? any MotionConfigurable }
@@ -259,9 +268,9 @@ final class TrackingService {
     /// Neue Einstellungen (z. B. anderes Akku-Profil) sofort übernehmen.
     func settingsChanged() {
         guard state == .recording else { return }
-        let new = powerSettings()
-        let oldProfile = policy.settings.activeProfile()
-        if new.activeProfile() != oldProfile { battery?.split(profile: oldProfile) }
+        let new = effectiveSettings()
+        let oldKey = policy.settings.batteryKey()
+        if new.batteryKey() != oldKey { battery?.split(key: oldKey) }
         policy.settings = new
         applyConfiguration(policy.configuration)
     }
@@ -310,6 +319,7 @@ final class TrackingService {
             }
         }
         checkAutoStop(at: event.timestamp)
+        checkAutoSave()
         recorder?.record(event)
         if case .motion(let m) = event { fallDetector.noteMotion(m) }
         if case .location(let r) = event {
@@ -325,6 +335,31 @@ final class TrackingService {
             flush()
         }
         if isUIVisible, now.timeIntervalSince(lastPublish) >= 0.1 { publish() }
+    }
+
+    /// Einstellungen mit „Automatisch sparen“ (FUSION_PLAN 3.5).
+    private func effectiveSettings() -> PowerSettings {
+        let s = powerSettings()
+        return savingReason != nil ? s.saving() : s
+    }
+
+    /// Höchstens einmal pro Minute Akku und Stromsparmodus prüfen. Wegen wenig Akku bleibt es bis
+    /// zum Ende des Tages beim Sparen; der Stromsparmodus gilt, solange er an ist.
+    private func checkAutoSave(force: Bool = false) {
+        let settings = powerSettings()
+        guard settings.autoSave.isEnabled else {
+            if savingReason != nil { savingReason = nil; if state == .recording { settingsChanged() } }
+            return
+        }
+        let now = Date.now
+        guard force || now.timeIntervalSince(lastAutoSaveCheck) >= Self.autoSaveInterval else { return }
+        lastAutoSaveCheck = now
+        let device = deviceState()
+        var reason = settings.autoSave.reason(battery: device.battery, lowPowerMode: device.lowPowerMode)
+        if case .lowBattery = savingReason, reason == nil { reason = savingReason }
+        guard reason != savingReason else { return }
+        savingReason = reason
+        if state == .recording { settingsChanged() }
     }
 
     /// Im Lift: die gerade beendete Abfahrt fusionieren (Plan „nach jeder Abfahrt“).

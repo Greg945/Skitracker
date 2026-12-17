@@ -25,7 +25,7 @@ final class FusionService {
     @ObservationIgnored private let repository: DayRepository
     @ObservationIgnored private let directory: URL?
     @ObservationIgnored var tuning: () -> FusionTuning = { .standard }
-    /// Wird nach jeder Rechnung mit der Rechenzeit (s) gerufen (Akku-Statistik).
+    /// Wird je gerechneter Abfahrt mit der Rechenzeit (s) gerufen (Akku-Statistik).
     @ObservationIgnored var onComputed: ((Double) -> Void)?
     @ObservationIgnored private var pending: [() async -> Void] = []
     @ObservationIgnored private var draining = false
@@ -114,7 +114,9 @@ final class FusionService {
                 lastMessage = error.localizedDescription
             }
         }
-        onComputed?(Date().timeIntervalSince(started))
+        // Rechenzeit je Abfahrt für die Statistik
+        let perRun = Date().timeIntervalSince(started) / Double(max(results.count, 1))
+        for _ in results { onComputed?(perRun) }
         if stored > 0 {
             revision += 1
             lastMessage = String(localized: "\(stored) Abfahrten fusioniert")

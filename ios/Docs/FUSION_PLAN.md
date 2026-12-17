@@ -420,3 +420,11 @@ Abgleich mit dem Code ab `ef67303` und Entscheidungen während der Umsetzung. Di
 - Karte: fusionierte Bahn mit 5 Punkten pro Sekunde, Umschalter Tempo / Kurvenlage (Kurvenlage 0–60° auf der Farbskala des Tempos, eigene Legende, Beschriftung in Grad). Gewählter Schwung (Diagramm oder Tabelle) wird hervorgehoben, der Rest gedimmt.
 - Sprünge: Höhe aus der fusionierten senkrechten Bahn (höchster Punkt über dem Absprung), Lande-G aus der G-Kraft der Landesekunde.
 - `TurnTuning` und `FusionTuning` hängen jetzt in `TrackingTuning` (tolerant dekodiert).
+
+### Phase 5
+- `BatteryStats.entries` jetzt nach `String`: Rohwert des Profils, bei „Benutzerdefiniert“ `custom:<Fingerabdruck des Plans>` (FNV-1a über das sortierte JSON). Alte Daten (Liste nach `PowerProfile`) werden beim Lesen übernommen. „Maximal für heute“ zählt unter `precise`.
+- Fusion-Rechenzeit: Summe und Anzahl in `BatteryStats` (`averageFusionSeconds`), Anzeige unter Einstellungen → Genauigkeit & Akku → Speicher.
+- „Automatisch sparen“: `PowerSettings.AutoSave.reason(battery:lowPowerMode:)` ist rein (Core); Akkustand und Stromsparmodus liest `AppEnvironment` (UIKit) und reicht sie als Closure an den `TrackingService`. Geprüft wird höchstens einmal pro Minute. Wegen wenig Akku bleibt es bis zum Ende des Tages beim Sparen (kein Hin und Her bei 19/20 %), der Stromsparmodus gilt, solange er an ist. Beim Sparen ruht „Maximal für heute“. Hinweis „Gespart wegen …“ oben auf der Heute-Tafel.
+- Thermik-Pause: steckt seit Phase 3 im `FusionService` (`thermalState ≥ .serious` → später; von Hand trotzdem).
+- Speicheranzeige und „Bewegungs-Rohdaten löschen“ seit Phase 1.
+- Die Hinweistexte zeigen gemessene Werte, sobald es welche gibt (Verbrauch je Vorlage in der Profilliste, Rohdaten-MB pro Stunde aus der Rate, Fusion-Rechenzeit). Feste Zahlen aus echten Tagen kommen mit Phase 6 (am Berg).

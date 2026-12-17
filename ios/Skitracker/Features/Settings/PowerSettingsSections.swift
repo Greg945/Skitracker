@@ -14,7 +14,7 @@ struct PowerSettingsSection: View {
         Section {
             ForEach(PowerProfile.templates + [.custom]) { profile in
                 ProfileRow(profile: profile, selected: store.power.profile == profile,
-                           perHour: store.battery.perHour(profile)) {
+                           perHour: store.battery.perHour(profile, plan: store.power.plan(for: profile))) {
                     if profile == .custom, store.power.customPlan == nil {
                         store.power.customPlan = store.power.plan(for: store.power.profile)
                     }
@@ -61,10 +61,15 @@ struct PowerSettingsSection: View {
             Text("Auto-Pause: steht man länger als 2 Minuten (Hütte, Anstehen), misst GPS nur noch grob; Barometer und Bewegungssensor wecken es sofort wieder. Fusion: GPS, Beschleunigung, Gyroskop und Barometer werden je Abfahrt zusammengerechnet und geglättet; die Bahn zeigt dann die Schwungform.")
         }
 
+        AutoSaveSection()
+
         Section {
             LabeledContent("Bewegungs-Rohdaten", value: usage.imuBytes.formatted(.byteCount(style: .file)))
                 .accessibilityIdentifier("settings.rawUsage")
             LabeledContent("Replays (GPS, Barometer)", value: usage.replayBytes.formatted(.byteCount(style: .file)))
+            if let seconds = store.battery.averageFusionSeconds {
+                LabeledContent("Fusion je Abfahrt", value: "≈ " + seconds.formatted(.number.precision(.fractionLength(1))) + " s Rechenzeit")
+            }
             Button("Bewegungs-Rohdaten löschen", role: .destructive) { confirmDelete = true }
                 .disabled(usage.imuFiles == 0)
         } header: {
@@ -86,6 +91,40 @@ struct PowerSettingsSection: View {
         guard plan.motion.storesRaw else { return "" }
         let mb = plan.rawMegabytesPerHour.formatted(.number.precision(.fractionLength(0)))
         return String(localized: "Speichert etwa \(mb) MB Rohdaten pro Stunde Fahrt (im Lift pausiert).")
+    }
+}
+
+/// „Automatisch sparen“ (FUSION_PLAN 3.5): bei wenig Akku oder im Stromsparmodus auf ein
+/// sparsameres Profil wechseln. Standard aus.
+private struct AutoSaveSection: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        @Bindable var store = environment.power
+        let auto = store.power.autoSave
+        Section {
+            Toggle("Bei wenig Akku", isOn: Binding(
+                get: { auto.belowBatteryPercent != nil },
+                set: { store.power.autoSave.belowBatteryPercent = $0 ? 20 : nil }))
+                .accessibilityIdentifier("settings.autoSave.battery")
+            if let limit = auto.belowBatteryPercent {
+                Stepper(value: Binding(get: { limit }, set: { store.power.autoSave.belowBatteryPercent = $0 }),
+                        in: 10...50, step: 5) {
+                    LabeledContent("Unter", value: "\(limit) %")
+                }
+            }
+            Toggle("Im Stromsparmodus", isOn: $store.power.autoSave.inLowPowerMode)
+            if auto.isEnabled {
+                Picker("Dann", selection: $store.power.autoSave.fallbackProfile) {
+                    Text(PowerProfile.batterySaver.title).tag(PowerProfile.batterySaver)
+                    Text(PowerProfile.balanced.title).tag(PowerProfile.balanced)
+                }
+            }
+        } header: {
+            Text("Automatisch sparen")
+        } footer: {
+            Text("Wechselt während der Aufnahme auf das gewählte Profil, wenn der Akku unter die Grenze fällt (bis zum Ende des Skitags) oder solange der Stromsparmodus von iOS an ist. Auf „Heute“ steht dann der Grund.")
+        }
     }
 }
 
