@@ -1,378 +1,73 @@
-# CLAUDE.md – Skitracker
+# CLAUDE.md – Skitracker (iOS + Android)
 
-Ski-Tracking-App fürs iPhone. Zeichnet Skitage im Hintergrund auf, erkennt jede Abfahrt und
-Liftfahrt, ordnet sie den Pisten und Liften zu und zeigt alles auf einer interaktiven Karte
-(erstes Skigebiet: Silvretta Arena Ischgl–Samnaun).
-
-**Der ausführliche Plan steht in [`Docs/PLAN.md`](Docs/PLAN.md). Vor größeren Änderungen lesen.**
+Ein Repo, zwei native Apps, die **getrennt weiterentwickelt** und **von Zeit zu Zeit abgeglichen** werden.
+Eine Funktion entsteht zuerst auf einer Plattform. Wann sie auf die andere kommt, entscheidet Greg („bring
+Android auf den iOS-Stand“). Nichts wird automatisch auf beiden Seiten gleichzeitig gebaut.
 
 Sprache: Mit Greg auf Deutsch sprechen. Code, Bezeichner und Commit-Messages auf Englisch.
-Texte in der App auf Deutsch über `Localizable.xcstrings`.
 
-## Rahmenbedingungen (nicht verhandelbar)
+## Aufbau
 
-- Zielgerät: **iPhone 14 (kein Pro) mit iOS 27.2.1**. Entwicklung mit **Xcode 26.6** (iOS-26-SDK),
-  Xcode kann nicht aktualisiert werden.
-- **Tests NUR auf Gregs iPhone, nie im Simulator** (Gregs Anweisung vom 8.12.2026: „der Simulator ist
-  scheiße“). Alle Unit- und UI-Tests laufen per `xcodebuild test` auf dem iPhone (Befehl unten unter
-  „Tests am iPhone“). **Vor jedem Testlauf** prüfen, ob das iPhone verbunden ist
-  (`xcrun devicectl list devices`, Zeile „Raphael … connected“). **Ist keine Verbindung möglich, das
-  Greg sofort sagen** und nicht auf den Simulator ausweichen. Bauen ohne Tests (`BuildProject`,
-  `xcodebuild build`) ist weiter erlaubt.
-  - Nur APIs bis iOS 26 verwenden. Keine iOS-27-APIs, keine Beta-Features.
-  - Deployment Target bleibt 26.5.
-  - Jede Logik muss trotzdem ohne echte Bewegung testbar sein (Unit-Tests + Replay-Modus). Für
-    realistische Abläufe die eigenen **Replay-Quellen** (`Infrastructure/Replay`, `*.skireplay`) nutzen.
-  - Echte Sensorwerte am iPhone lesen: kleiner, App-gehosteter Test (`@Suite` nur ohne
-    `SIMULATOR_DEVICE_NAME`), der die Werte mit `print` ausgibt. Solche Probe-Tests nicht committen.
-- **Installation ohne bezahltes Entwicklerkonto**: `Tools/build_ipa.sh` baut ein unsigniertes
-  IPA (`generic/platform=iOS`, `CODE_SIGNING_ALLOWED=NO`), Greg signiert es unter Windows
-  (Sideloadly, kostenlose Apple-ID). Folgen: Signatur hält 7 Tage, Bundle-ID
-  `com.greg.Skitracker` nie ändern, **keine App-Erweiterungen** ohne Rückfrage (Widgets,
-  Live-Aktivitäten), keine Berechtigungen außer Info.plist-Einträgen (kein HealthKit, iCloud,
-  Push, WeatherKit). Details: `Docs/PLAN.md` Abschnitt 2.1.
-- Akku hat Vorrang, Genauigkeit direkt danach.
-- **Komplett offline**: Tracking, Karte (Basiskarte, Gelände, Pisten, Lifte) und Pistenplan
-  funktionieren ohne Netz (Samnaun = Roaming). Netz ist nur optional für Aktualisierungen.
-- Tracking startet **von Hand**; Auto-Start ist eine Option in den Einstellungen (Standard aus).
-- Daten **nur lokal** (SwiftData), kein Apple Health, keine Cloud. Export/Backup-Funktion Pflicht.
+| Ordner | Inhalt | Regeln |
+|---|---|---|
+| `ios/` | iOS-App (Swift, SwiftUI, Xcode-Projekt, Tools, Plan) | **[`ios/CLAUDE.md`](ios/CLAUDE.md) vor jeder iOS-Arbeit lesen** |
+| `android/` | Android-App (Kotlin, Compose, Gradle) | **[`android/CLAUDE.md`](android/CLAUDE.md) vor jeder Android-Arbeit lesen** |
+| `docs/features/` | Eine Datei pro Funktion: was sie tut, wie sie aussieht, Stand je Plattform | gilt für beide |
+| `docs/formats.md` | Gemeinsame Dateiformate (Backup, Replay, Trackpunkte, Skigebiets-Pakete) | gilt für beide |
+| `SYNC.md` | Sync-Punkte je Richtung, Verlauf, bewusst Ausgelassenes | nur beim Sync ändern |
+| `scripts/sync-status.sh` | Zeigt, was seit dem letzten Sync fehlt | |
 
-## Projekt-Fakten
+Die Plattform-CLAUDE.md enthalten alle Regeln, Befehle und den Projektstand der jeweiligen App. Ihre Pfade sind
+relativ zum jeweiligen Ordner (z. B. `Tools/build_ipa.sh` heißt vom Hauptordner aus `ios/Tools/build_ipa.sh`).
 
-- `Skitracker.xcodeproj` nutzt **ordnersynchronisierte Gruppen**: Jede Datei unter
-  `Skitracker/` ist automatisch im App-Target. Keine `project.pbxproj`-Änderungen für neue
-  Dateien nötig. Nicht-App-Dateien (Doku, Skripte) gehören **nicht** in `Skitracker/`.
-- Build-Settings: Swift 5 Sprachmodus, `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`,
-  Approachable Concurrency. Alles ist standardmäßig `@MainActor`. Rechenarbeit im
-  Hintergrund (Tracking-Engine, Map-Matching, Import) explizit in eigene `actor`s bzw.
-  `nonisolated` Funktionen legen.
-- Bundle-ID `com.greg.Skitracker`, nur iPhone, nur Hochformat. Persistenz: SwiftData (ab Phase 1).
-- Info.plist: generiert aus Build-Settings (`INFOPLIST_KEY_*`, u. a. Berechtigungstexte) plus
-  `Config/Info.plist` (Background Mode `location`, Dateifreigabe, Dateityp `.skireplay`).
-  `Config/` liegt bewusst außerhalb von `Skitracker/`.
-- Tests: Swift Testing (`import Testing`, `@Test`, `#expect`) in `SkitrackerTests/`.
+## Regeln für jede Änderung
 
-## Architektur in Kürze
+1. **Direkt auf `main` committen und pushen**, keine Nebenbranches (Gregs Projektregel).
+2. **Eine Aufgabe = eine Plattform.** Nur die Plattform anfassen, an der Greg gerade arbeiten lässt. Die andere
+   wird erst beim Sync nachgezogen, außer Greg sagt ausdrücklich „auf beiden“.
+3. **Commit-Präfix** zeigt die Plattform: `[ios] …`, `[android] …`, `[sync] …`, `[docs] …`, `[repo] …`.
+   Ein Commit ändert möglichst nur `ios/` **oder** `android/` (plus `docs/`), damit der Sync sauber trennen kann.
+4. **Feature-Beschreibung pflegen:** Wer eine Funktion neu baut oder ihr Verhalten ändert, legt im selben Commit
+   `docs/features/<name>.md` an bzw. passt sie an und setzt den Stand in `docs/features/README.md`
+   (z. B. iOS ✅, Android ⏳). Beschrieben wird das **Verhalten** (was der Nutzer sieht, Regeln, Schwellwerte,
+   Sonderfälle), nicht der Code. Vorlage: `docs/features/_TEMPLATE.md`. Kleine Fehlerbehebungen ohne
+   Verhaltensänderung brauchen keine Doku, sind aber trotzdem Sync-Kandidaten.
+5. **Formate gemeinsam halten:** Backup, Replay und Trackpunkte müssen auf beiden Plattformen gleich sein
+   (`docs/formats.md`). Eine Formatänderung dort eintragen.
+6. **Plattform-Eigenheiten** (z. B. Siri nur iOS, Signatur-Ablauf nur bei kostenloser Apple-ID) in der
+   Feature-Datei unter „Plattform-Unterschiede“ festhalten, damit beim Sync niemand versucht, sie 1:1 zu kopieren.
 
-```
-Features/        SwiftUI-Bildschirme, kennen sich gegenseitig nicht
-Services/        @Observable Stores (TrackingService, HistoryStore, ResortStore, SettingsStore)
-Core/            UI-freie Logik: Domain, Geo, Sensors (Protokolle), Tracking, Analysis, ResortData
-Infrastructure/  Frameworks: LiveSensors, Replay, Persistence (SwiftData), MapRendering (MapLibre), System, Backup
-App/             Einstieg, AppEnvironment (Live/Replay/Preview), AppRouter, Tab-Register
-DesignSystem/    Farben (Pisten, Speed-Skala), Komponenten, Formatierer
-Resources/       Resorts/<id>/ (GeoJSON-Pakete), Replays/, Localizable.xcstrings
-```
+## Sync: eine Plattform auf den Stand der anderen bringen
 
-Harte Regeln:
-1. `Core/` importiert **kein** SwiftUI, SwiftData, MapLibre, MapKit oder UIKit. Eigene Typen
-   (`GeoPoint`, `TrackSample`, `Segment` …) statt `CLLocation` u. Ä.
-2. Sensoren nur über das Protokoll `SensorSource` (liefert `AsyncStream<SensorEvent>`) und den
-   `SensorHub`, der alle Quellen zusammenführt. Live: `LiveLocationSource`,
-   `LiveAltitudeSource`, `LiveActivitySource`. Replay: `ReplaySensorSource` liefert alle
-   Ereignisarten aus einer Datei. Neue Sensorart = neuer Fall in `SensorEvent`.
-3. Die `TrackingEngine` läuft unabhängig von der UI. Im Hintergrund keine UI-Updates,
-   keine Kartenberechnung, kein Netzwerk.
-   **UI-Werte gedrosselt veröffentlichen** (höchstens ~10× pro Sekunde, Muster siehe
-   `SensorDebugModel` und `ReplaySensorSource`): Ein `@Observable`-Wert, der sich bei jedem
-   Sensorereignis ändert, lässt SwiftUI bei schnellen Replays dauernd neu rendern und die
-   Verarbeitung hinkt dann Minuten hinterher.
-4. Views schreiben nie direkt in SwiftData, nur über Repositories/Services.
-5. Trackpunkte werden als binäre Chunks gespeichert (`TrackChunkRecord`, externalStorage),
-   nicht als einzelne SwiftData-Objekte. Schema immer über `VersionedSchema` +
-   Migrationsplan ändern.
-6. Alle Schwellwerte für Erkennung und Filter gehören in `TrackingTuning`, nicht verstreut
-   in den Code.
-7. Skigebiets-Daten sind Daten, kein Code: `Resources/Resorts/<id>/manifest.json`,
-   `runs.geojson`, `lifts.geojson`, optional `pois.geojson`, `overrides.json`, `LICENSE.txt`.
+Auslöser: Greg sagt z. B. „bring Android auf den iOS-Stand“ (Quelle iOS, Ziel Android) oder umgekehrt.
 
-## So kommen neue Dinge dazu
+1. **Stand ermitteln:** `scripts/sync-status.sh android` (bzw. `ios`). Das Skript holt bei einem flachen Klon die
+   Historie nach, liest den Sync-Punkt aus `SYNC.md` und listet alle Commits unter `ios/` (bzw. `android/`) seit
+   diesem Punkt plus die geänderten Feature-Beschreibungen.
+2. **Verstehen:** Für jeden Commit `git show <commit> -- ios/` und die passende Datei in `docs/features/` lesen.
+   Die Quellplattform ist die Referenz für Verhalten, Schwellwerte und Algorithmen.
+3. **Einordnen**, je Commit bzw. Funktion eins davon:
+   - *übernehmen* → in der Zielplattform umsetzen, idiomatisch (Compose statt SwiftUI usw.), nicht Zeile für Zeile;
+   - *plattformspezifisch* → nicht übernehmen, in `SYNC.md` unter „Bewusst nicht übernommen“ mit Grund;
+   - *unklar oder groß* → Greg fragen, bevor gebaut wird.
+4. **Umsetzen** in kleinen Commits, je Funktion einer: `[sync] android: <was> (from ios <kurz-sha>)`.
+   Tests der Zielplattform müssen grün sein; Replays aus `ios/Skitracker/Resources/Replays/` müssen auf beiden
+   Plattformen dieselben Ergebnisse liefern.
+5. **Abschließen** (eigener Commit `[sync] Update SYNC.md (ios -> android up to <kurz-sha>)`):
+   - Sync-Punkt in `SYNC.md` auf den **letzten Commit der Quelle setzen, der vollständig erledigt ist**
+     (übernommen oder bewusst ausgelassen). Ein Teil-Sync ist erlaubt: dann steht der Punkt vor dem ersten
+     offenen Commit, und das Offene steht unter „Offen“.
+   - Zeile im Verlauf ergänzen (Datum, Bereich, Versionen beider Apps).
+   - Stand in `docs/features/README.md` aktualisieren.
+   - Versionsnummer der Zielplattform erhöhen (siehe Plattform-CLAUDE.md).
+6. Greg kurz sagen, was übernommen, was ausgelassen und was offen ist.
 
-| Was | Wie |
-|---|---|
-| Skigebiet | Ordner unter `Resources/Resorts/` per `Tools/fetch_resort.py` erzeugen |
-| Kennzahl | Typ, der `MetricCalculator` erfüllt, in `MetricRegistry` eintragen |
-| Sensor | Protokoll-Implementierung (live + replay) im `SensorHub` registrieren |
-| Bildschirm | Ordner in `Features/`, Eintrag in `AppTab` bzw. `AppRoute` |
-| Kartenebene | Neuer `MapLayer` |
-| Kartenanbieter | Neue `MapRenderer`-Implementierung (MapLibre ist Standard) |
-| Export | Neuer `TrackExporter` |
+Der Sync-Punkt ist immer ein Commit auf `main`. Weil beide Apps im selben Repo liegen, reicht
+`git log <punkt>..HEAD -- ios/`, um genau zu sehen, was seither auf iOS passiert ist.
 
-## Daten und Lizenzen
+## Auf welchem Rechner was geht
 
-- Pisten/Lifte: **OpenStreetMap über OpenSkiMap** (ODbL). Downloads:
-  `https://tiles.openskimap.org/geojson/{ski_areas,runs,lifts}.geojson` (täglich aktualisiert).
-  Pflicht-Hinweis in der App: „Kartendaten © OpenStreetMap-Mitwirkende, aufbereitet von OpenSkiMap“.
-- Karte: **MapLibre Native iOS** (Swift Package, einzige erlaubte externe Abhängigkeit),
-  eigener SwiftUI-Wrapper. Offline-Basiskarte als `basemap.pmtiles` (Protomaps/OSM-Ausschnitt),
-  Gelände als `terrain.pmtiles` (Mapterhorn), Glyphen/Sprites im App-Paket. Pisten, Lifte und
-  Tracks als GeoJSON-Ebenen. Offline-Weltkarte grob (`world.basemap.pmtiles` z0–5, `alps.basemap.pmtiles`
-  z6–7). Einzige Ausnahme vom Offline-Prinzip (Gregs Wunsch 8.12.2026): optionale Online-Details außerhalb
-  davon (OpenFreeMap, Einstellungen → Karte). Kein Netzabruf für Stile oder Schriften.
-- Pistenplan: offizielles Ischgl-Bild, per `Tools/fetch_pistenplan.sh` geladen und eingebaut.
-  **Nur private Nutzung**, vor einer Veröffentlichung entfernen.
-- Wetter (später): Open-Meteo (CC BY 4.0).
-- Zur Laufzeit beim Tracking keine Netzabfragen.
-
-## Arbeitsablauf für Claude
-
-- **Apple-Skills immer nutzen (Plugin `apple-skills`).** Bei jeder Arbeit an der App vor dem
-  Schreiben von Code den passenden Skill per Skill-Tool laden, auch ohne ausdrückliche Aufforderung:
-  - Allgemeine iOS-Arbeit, Code-Review, HIG/Barrierefreiheit: `apple-skills:ios`
-  - SwiftUI-Views, State, Layout, Listen-Performance: `apple-skills:swiftui`
-  - UI-Design, Animationen, Haptik, SF Symbols, Typografie, Liquid Glass: `apple-skills:design`
-  - Swift-Sprache, Concurrency, Architektur: `apple-skills:swift`
-  - Persistenz mit SwiftData: `apple-skills:swiftdata`
-  - Karten, Orte, Geocoding: `apple-skills:mapkit`
-  - Langsam, Ruckeln, Speicher, Akkuverbrauch: `apple-skills:performance`
-  - Tests und TDD: `apple-skills:testing`
-  - App Intents, Foundation Models: `apple-skills:apple-intelligence`
-  - Fertige Bausteine (Onboarding, Einstellungen, Widgets, Benachrichtigungen …): `apple-skills:generators`
-  - Vor einem Release: `apple-skills:release-review`
-  - Bei Aufgaben, die mehrere Bereiche berühren, alle passenden Skills laden. Die Rahmenbedingungen
-    oben (nur APIs bis iOS 26, keine externen Abhängigkeiten ohne Rückfrage) haben Vorrang vor den Skills.
-- Xcode-MCP (`mcp__xcode__*`): `BuildProject` nach jeder Änderung, `XcodeListNavigatorIssues` für
-  Fehler. **Keine** `RunAllTests`/`RunSomeTests`/`RenderPreview` (laufen im Simulator).
-- Für UI-Prüfungen den UI-Test **am iPhone** laufen lassen, Screenshots exportieren und ansehen:
-  ```bash
-  xcodebuild test -project Skitracker.xcodeproj -scheme Skitracker \
-    -destination 'id=00008110-000E1C4E2663A01E' -allowProvisioningUpdates \
-    -parallel-testing-enabled NO -derivedDataPath build/DDdev \
-    -only-testing:SkitrackerUITests -resultBundlePath build/uitest.xcresult
-  xcrun xcresulttool export attachments --path build/uitest.xcresult --output-path build/shots
-  ```
-  Tracking-Abläufe über Einstellungen → Diagnose mit einem Replay prüfen (Tempo bis 300× oder „Sofort“).
-- IPA fürs iPhone: `Tools/build_ipa.sh` → `build/Skitracker.ipa` (unsigniert). Das Skript setzt die
-  Bundle-ID fest auf `com.greg.Skitracker` und übernimmt Version/Build aus `App/AppVersion.swift`.
-- **Versionsnummer bei jedem Commit erhöhen** (Gregs Wunsch vom 7.12.2026): `App/AppVersion.swift`
-  (`build` +1, `number` bei neuen Funktionen, `date`, kurze `changes`). Steht unten in den Einstellungen.
-- **Tests am iPhone** (seit 7.12.2026 möglich, iPhone „Raphael“ per Kabel/WLAN, Xcode mit eigener
-  kostenloser Apple-ID): Lokal in `project.pbxproj` Team `FCC3GG62ZX` und Bundle-IDs
-  `com.raphaelwinderl.Skitracker{,Tests,UITests}` – diese Änderung **nie committen**.
-  `xcodebuild test … -destination 'id=00008110-000E1C4E2663A01E' -allowProvisioningUpdates
-  -parallel-testing-enabled NO -derivedDataPath build/DDdev`. UI-Tests beenden und starten die App
-  dabei mehrfach (wirkt wie Abstürze). Absturzberichte: `xcrun devicectl device info files --device
-  <id> --domain-type systemCrashLogs`. Echte MapLibre-Karte nur so testbar.
-- Synthetische Replays: `python3 Tools/make_replay.py` (nur Standardbibliothek, Seed fest).
-- Phasenweise vorgehen (siehe `Docs/PLAN.md`, Abschnitt 7). Eine Phase ist fertig, wenn Build
-  und Tests grün sind und das Ergebnis am iPhone per Replay geprüft wurde.
-- Neue Logik in `Core/` immer mit Tests. Für Erkennungslogik Golden-Tests mit Replay-Fixtures.
-- Jede SwiftUI-Ansicht bekommt eine `#Preview` mit `AppEnvironment.preview`.
-- Außer MapLibre keine externen Abhängigkeiten (Swift Packages) ohne Rückfrage bei Greg.
-- Kleine, thematische Commits. Repo: github.com/Greg945/Skitracker (privat), Branch `main`.
-  **Automatisch committen und auf `main` pushen** (Gregs Wunsch vom 6.12.2026): sobald ein
-  Feature oder eine Änderung fertig ist und Build + Tests grün sind, ohne nachzufragen. Nie mit
-  roten Tests pushen. Danach **automatisch das IPA bauen** (`Tools/build_ipa.sh` →
-  `build/Skitracker.ipa`) und Greg den Pfad nennen.
-- Annahmen, die nur am echten Gerät prüfbar sind (Akku, Hintergrundverhalten, Sensorrauschen),
-  im Code mit `// DEVICE-VERIFY:` markieren und in `Docs/PLAN.md` unter Risiken ergänzen.
-
-## Aktueller Stand
-
-- 5.12.2026: Projekt aus der Xcode-Vorlage (SwiftUI + SwiftData, `Item`-Beispiel noch drin).
-  Plan und Architektur festgelegt und an Gregs Antworten angepasst (Entscheidungen in
-  `Docs/PLAN.md` Abschnitt 11).
-- 5.12.2026: **Phase 0 fertig.** Ordnerstruktur, Tab-Gerüst (Platzhalter), Info.plist mit
-  Hintergrund-Standort, Domain-/Geo-Typen, Sensor-Schnittstellen mit Live- und Replay-Quellen,
-  Diagnose-Bildschirm (Einstellungen → Sensoren & Replay), synthetischer Skitag (6 Abfahrten,
-  6 Liftfahrten, ~2 h), 16 Unit-Tests + 2 UI-Tests grün, unsigniertes IPA baut (arm64, ~250 KB).
-  Die Geometrie des synthetischen Tages ist noch eine grobe Näherung; echte Pisten ab Phase 3.
-  Bekannt: Rohdistanz ist durch GPS-Rauschen in Pausen zu hoch → Filter in Phase 1.
-- 5.12.2026: **Phase 1 fertig (Tracking MVP).** `TrackingEngine` mit Filtern (Ausreißer,
-  Genauigkeit, Sprünge), Baro/GPS-Höhenfusion, Höhen-Hysterese, Höchstgeschw. nur bei 3 Messungen
-  in Folge, Distanz per Doppler-Integration. Speicherung in SwiftData (Schema V1, Trackpunkte als
-  Binärblöcke), Wiederaufnahme nach App-Neustart, Backup-Export/-Import (JSON), Tabs Heute
-  (Start/Stopp, Live-Werte) und Verlauf (Liste + Tagesdetail), Testmodus-Replay in den
-  Einstellungen. Goldener Test: Distanz/Höhe/Max im Toleranzbereich. 30 Unit-Tests + 4 UI-Tests
-  grün, IPA ~370 KB.
-  Lehre: `DayRepository` muss den `ModelContainer` festhalten (sonst Absturz in SwiftData).
-  UI-Tests: `-uiTesting YES` (Speicher im RAM), `-trackingReplay <datei>`, `-trackingReplaySpeed <n>` (0 = sofort).
-- 5.12.2026: **Phase 2 fertig (Abfahrten/Liftfahrten).** `SegmentDetector` (rein, deterministisch,
-  `SegmentTuning`): Rohart je Punkt aus Tempo und Steigrate, dann Nachbearbeitung (Kleinstabschnitte,
-  Stopps/Ziehwege < 2 min überbrücken, Phantom-Abfahrten und Mini-Lifte umdeuten, Pause vor Lift =
-  Anstehen, außer > 20 min). Abschnitte liegen als JSON-Cache am Tag (Schema V2, leichte Migration
-  von V1) und werden bei neuer `SegmentDetector.version` aus den Punkten neu berechnet; Backups
-  enthalten sie nicht. Live-Zähler und „Im Lift / Auf der Piste“ auf Heute, Tagesablauf-Band,
-  Abfahrts- und Liftlisten mit Detail im Verlauf. Zweites Replay `ischgl_hard_day` (Stopp, langer
-  Ziehweg, Schlepplift, Funkloch, Ausreißer, Rutscher beim Gehen). Erkennung trifft beide Tage exakt
-  (5/6 und 4/5), Grenzen < 30 s. 44 Unit-Tests + 5 UI-Tests grün.
-  Hinweis: Replay-Sollwerte fassen gleiche Abschnitte hintereinander zusammen (eine Abfahrt Gipfel → Tal).
-  Tests mit eigenem `-derivedDataPath build/DD`, falls Xcode gleichzeitig offen ist.
-- 5.12.2026: **Phase 3 fertig (Ischgl-Daten und Karte).** Datenpaket Ischgl per
-  `Tools/fetch_resort.py` (OpenSkiMap-GeoJSON: 526 Pisten, 47 Lifte; Protomaps-Basiskarte z0–15 und
-  Mapterhorn-Gelände z0–12 als PMTiles, ausgeschnitten mit eigenem `Tools/pmtiles_extract.py`,
-  da fremde Binaries nicht ausgeführt werden dürfen). MapLibre Native 7.1 (SPM) mit lokalem Stil
-  (`MapStyle`, nur `pmtiles://file://` und `file://`-Glyphen). Pistenplan Silvretta Arena als
-  zoombares Bild (`Tools/fetch_pistenplan.sh`, nur private Nutzung). `MapMatcher` (HMM/Viterbi,
-  `SpatialIndex`) ordnet Abfahrten Pisten und Liftfahrten Liften zu, Schlüssel = `groupKey`
-  (`piste:<ref>`, `lift:<ref>`; Sektionen wie Silvrettabahn I/II teilen den Schlüssel).
-  `DayAnalyzer` (Version 2) = Erkennung + Zuordnung; Cache wird bei neuer Version neu berechnet.
-  Verlauf/Statistik zeigen Pisten und Lifte mit Anzahl, Karte mit Track und Detailblättern.
-  Drittes Replay `ischgl_real_day` fährt die echten Pisten (Dijkstra durchs Pistennetz).
-  53 Unit-Tests + 8 UI-Tests grün, IPA ~18 MB.
-  Lehren: Dieser Mac ist eine VM ohne Metal → MapLibre stürzt im Simulator ab; `MetalSupport`
-  schaltet dort auf die vereinfachte `SchematicMapView` um. Die echte Karte nur am iPhone prüfbar.
-  Ressourcen landen flach im Bundle → eindeutige Namen (`ischgl.runs.geojson`, `glyph~Font~0-255.pbf`).
-- 5.12.2026: **Phase 4 fertig (Heatmap und Analyse).** `Core/Analysis`: `SpeedScale` (feste Skala
-  0–80 km/h, Hex-Farben für Karte und SwiftUI), `SpeedHeatmap` (Stücke ähnlicher Geschwindigkeit,
-  schnellster Punkt über 3 Punkte gehalten), `ElevationProfile` (nach Strecke ausgedünnt),
-  `RecordBook` (Rekorde, Bestwerte je Piste aus `ElementMatch.duration/maxSpeed`),
-  `PisteCollection` (nummerierte Pisten je Farbe, Abzeichen; Teilgebiete wie Samnaun über
-  `regions` im resort.json, erkannt am Buchstaben der Liftnummer). `DayAnalyzer.version` = 3.
-  Abfahrtsdetail: Heatmap-Karte (feste Vorschau, „Große Karte“ zum Zoomen), Legende, schnellster
-  Punkt, Höhenprofil (Swift Charts, Tippen markiert die Stelle auf der Karte). Tagesdetail:
-  Höhenverlauf. Statistik: Rekorde (führen zum Tag) und Pisten-Sammlung. 54 Unit-Tests + UI-Tests grün.
-  Lehre: Karten in Listen ohne Gesten (`interactive: false`), sonst schluckt die Karte das Scrollen;
-  `GeometryReader` in Listen hat beim ersten Erscheinen oft Größe 0 → erst bei echter Größe einpassen.
-- 6.12.2026: **Phase 5 fertig (Akku und Automatik).** `Core/Power/PowerPolicy`: Zustände
-  Bewegung/Lift/Stillstand live aus Tempo, Barometer-Steigrate und Bewegungs-Coprozessor; je Profil
-  (Akku-Sparer, Ausgewogen, Präzise, Benutzerdefiniert) eine `LocationConfiguration`. Raus aus dem
-  Lift nach 8 s ohne Steigen, Auto-Pause nach 2 min Stillstand, Aufwachen per Tempo, Höhenänderung
-  ≥ 4 m oder Aktivität. `TrackingService` setzt die Raten an allen `LocationConfigurable`-Quellen
-  (Replay protokolliert sie nur). Auto-Start per `CLMonitor` um das Skigebiet (Mitteilung oder
-  direkt, Standard aus, „Immer“ wird erst beim Einschalten gefragt), Auto-Stopp (`AutoStopRule`:
-  20 min außerhalb oder ab 15 Uhr 45 min Ruhe). Akkuverbrauch je Profil gemessen (`BatteryMeter`,
-  Einstellungen). Start/Wiederaufnahme schon in `SkitrackerApp.init` (Hintergrund-Neustart).
-  Damit die Erkennung auch mit gedrosseltem GPS stimmt: `TrackingEngine` setzt Stand-Punkte, wenn
-  GPS 20 s schweigt und das Barometer ruhig ist; `SegmentDetector` (Version 2) nimmt für die
-  Steigrate mindestens die Nachbarpunkte, misst Kleinstabschnitte bis zum nächsten Abschnitt und
-  überbrückt Unterbrechungen aus mehreren Teilen. `DayAnalyzer.version` = 4. Test bildet den
-  `distanceFilter` nach: alle drei Replays ergeben mit Akku-Sparer dieselben Zahlen.
-  63 Unit-Tests + 7 UI-Tests grün. DEVICE-VERIFY: echter Verbrauch, Region-Ereignisse, direkter
-  Start aus dem Hintergrund.
-- 6.12.2026: **Phase 6 fertig (Komfort).** GPX-Export auf Gregs Wunsch weggelassen.
-  Teilen-Bild (`Features/Share`: `ShareCard` 360×450 per `ImageRenderer` ×3, Track ohne Karte nach
-  Tempo eingefärbt, `ShareLink`; Knopf „Teilen“ im Tagesdetail). Tag abspielen
-  (`Features/Replay/DayReplayView`, `Core/Analysis/DayTimeline`): Marker auf der Karte, Uhrzeit,
-  Tempo, Höhe, Piste/Lift, Schieberegler, 60–900× Zeitraffer. App Intents ohne Erweiterung
-  (`App/Intents`: Skitag starten/beenden/Stand, deutsche Siri-Phrasen). Signatur-Ablauf
-  (`ProvisioningProfile` schneidet die Plist aus `embedded.mobileprovision`, `SignatureService`):
-  Banner auf Heute ab 2 Tagen vorher, Mitteilung am Vortag 18 Uhr, Datum in Einstellungen → Info.
-  UI-Test-Argument `-signatureDaysLeft <n>` täuscht ein Profil vor. 68 Unit-Tests + 8 UI-Tests grün.
-  DEVICE-VERIFY: Sideloadly legt das Profil ins Paket, Siri-Phrasen auf Deutsch.
-- 6.12.2026: **Phase 7 fertig (Erweiterungen).** Weitere Skigebiete auf Gregs Wunsch vorerst nicht,
-  nur Ischgl. `Core/Analysis/WaitTimes`: Wartezeiten aus eigenen Daten (`.queue` vor einer Liftfahrt,
-  sonst 0), je Lift und Uhrzeit, Ansicht unter Statistik → Wartezeiten (keine öffentlichen
-  Live-Daten für Ischgl). `Core/Analysis/TurnAnalysis`: Schwünge aus dem GPS (alle 4 m abgetastet,
-  Falllinie über 80 m geglättet, Seitenwechsel mit 2 m Hysterese), Stil, Rhythmus, Spurbreite im
-  Abfahrtsdetail; nur Schätzung bei 1 Hz. `Core/Safety/FallDetector`: ≥ 30 km/h → < 1 m/s in 3 s,
-  dann 45 s innerhalb 15 m, nicht an einer Talstation (120 m) → Blatt „Alles in Ordnung?“ mit
-  112/140/1414 und Standort teilen, Mitteilung im Hintergrund; Schalter „Sturz-Hinweis“ (Standard an,
-  `AutomationSettings` dekodiert alte Daten tolerant). Kein Fehlalarm in den drei Replays.
-  Wetter: Open-Meteo (ohne Schlüssel) für tiefste Talstation und höchste Bergstation, 3 Tage,
-  stündlich neu, Cache in Caches/weather.json, Karte auf Heute. UI-Test-Argumente `-weatherSample`,
-  `-simulateFall`. 82 Unit-Tests + 9 UI-Tests grün. Widgets/Live-Aktivität nicht gebaut
-  (bräuchten eine App-Erweiterung, mit kostenloser Signatur unsicher).
-  DEVICE-VERIFY: Sturz-Hinweis im echten Gelände (Fehlalarme?), Technik-Werte mit echtem GPS.
-  Nächster Schritt: offen, Greg fragen (Gerätetest am Berg, Feinschliff).
-
-- 6.12.2026: **Redesign „Neon Glacier“** (am 9.12. durch „Pulverschnee“ ersetzt, Lehren gelten weiter). App immer im Dunkelmodus (`RootView`), Nachthimmel-Hintergrund
-  mit Polarlicht-Schimmer und Bergsilhouette, Eis-Cyan → Violett als Hauptverlauf, Orange → Pink für
-  Lifte, Gold für Rekorde. Alles über `DesignSystem/Theme.swift` (Farben, `Spacing`, `Radius`,
-  `AppTextStyle` + `.appText`) und `DesignSystem/Components.swift` (`AppBackground`, `.appScreen()`,
-  `.card()`, `.gradientCard()`, `.themedRow()`/`.bareRow()` für Listen, `IconBadge`, `SectionTitle`,
-  `PisteDot`, `ProgressRing`, `HeroStatPill`, `GlowButtonStyle`, `GhostButtonStyle`, `Banner`).
-  Heute: Tacho (`SpeedGauge`) mit Live-Punkt, Leuchtknopf, Kacheln. Verlauf: Datums-Kacheln, Hero-Karte
-  im Tagesdetail (`DayHeroCard`). Statistik: Saison-Hero, Rekorde in Gold.
-  Regeln: keine festen Farben/Größen in Views, nur Tokens. Listen: Inhalt in `Group { … }.themedRow()`,
-  Liste mit `.appScreen()`. Schwarze Pisten immer mit `PisteDot` (heller Rand), sonst unsichtbar.
-  Lehren: `strokeBorder(LinearGradient)` in einer langen generischen Modifier-Kette stürzte im
-  Simulator ab (`swift_retain` in `StrokeBorderShapeView`) → Karte als eigener `CardModifier`.
-  Keine großen `blur`/`.shadow` auf zusammengesetzten Views und kein Material im Hintergrund:
-  blockiert den Software-Renderer der VM (UI-Tests verlieren Taps) und kostet Akku; Leuchten als
-  `RadialGradient` bzw. eigene Ebene dahinter. Verlaufsflächen wirken im Simulator blasser als
-  erwartet (Ringe/Tacho stimmen) → Farben am iPhone prüfen. 82 Unit-Tests + 9 UI-Tests grün.
-- 6.12.2026: **Pisten und Lifte auf der Karte antippen → Detailblatt mit Statistik.**
-  `Core/Analysis/ElementStats.swift`: deine Fahrten je `groupKey` über alle Tage (Anzahl, Tage,
-  Bestzeit, Ø-Zeit, Höchsttempo, bestes Ø-Tempo, Strecke; Lifte: Ø/längste Wartezeit, Ø Fahrzeit,
-  Höhenmeter). Bestzeit/Ø zählen nur Fahrten ab der halben üblichen Strecke (kein Fantasie-Rekord
-  aus gestreiften Stücken). `Core/Domain/ElementFacts.swift`: Daten der ganzen Piste/Bahn über alle
-  OSM-Wege (Länge ohne Pistenflächen, Start/Ziel, Gefälle, geschätzte Fahrzeit bei 25 km/h; Lifte:
-  Fahrzeit laut Plan, Tempo, Kapazität). `ElementDetailSheet` zeigt Hero mit „Schon gefahren“ /
-  „Noch nicht gefahren“, „Die Piste“/„Der Lift“, „Deine Zeiten“ und „Deine Fahrten“ (führen zum Tag).
-  UI-Test-Argument `-mapSelect <groupKey>` öffnet das Blatt direkt (Simulator kann MapLibre nicht
-  antippen). 88 Unit-Tests + 10 UI-Tests.
-- 7.12.2026: **Fix: Antippen auf der echten Karte ging am iPhone nicht.** Der eigene Tipp-Erkenner
-  wurde vom eingebauten Einfach-Tipp von `MLNMapView` blockiert (am iPhone bestätigt, 7.12.). Jetzt: Erkenner mit Delegate
-  (`shouldRecognizeSimultaneouslyWith` = true), wartet nur auf Doppeltipp und Tippen-und-Ziehen.
-  Treffer kommt nicht mehr aus `visibleFeatures`, sondern aus `Core/Matching/ElementPicker`
-  (Abstand zu Pisten-/Liftlinien, Radius 22 pt in Metern, Lift gewinnt bei ähnlichem Abstand);
-  die vereinfachte Karte nutzt dieselbe Logik. `MapSelection` liegt jetzt in Core. 91 Unit-Tests + 10 UI-Tests.
-- 7.12.2026: **Sensoren live und Gruppen statt langer Listen.** `Core/Sensors/SensorSnapshot`: letzte
-  Rohwerte aller Sensoren mit Zählern, gleitender Rate, Alter und Barometer-Steigrate; `TrackingService.sensors`
-  (gedrosselt) und `SensorDebugModel.stats.sensors`. Einstellungen → Entwickler → **Sensoren live**
-  (`SensorInspectorView`): GPS (Position, Tempo, Qualität), Barometer, Bewegungs-Coprozessor, bei laufender
-  Aufzeichnung Auswertung und Akku-Steuerung, dazu Gerät/Berechtigungen; ohne Aufzeichnung misst die Ansicht
-  selbst. Einstellungen gruppiert mit Unterseiten (Akku & GPS, Automatik, Testmodus, Replay-Diagnose).
-  Neue Bausteine `StatCell`/`StatGrid`/`StatGroup`/`GroupPicker` (`DesignSystem/StatGrid.swift`): Technik
-  (Stil, Schwünge, Linie), Tages- und Abfahrtsdetail (Kennzahlen als Gruppen, Abfahrten/Liftfahrten/Pisten/
-  Lifte per Umschalter), Pisten-/Lift-Blatt. Regel: zusammengehörige Werte als `StatGroup`, nicht als lange
-  `LabeledContent`-Liste. Tests nur seriell (VM lahmt sonst); seit 8.12. nur noch am iPhone.
-- 7.12.2026: **Version 1.1 (Build 2): Fahrten während der Aufnahme, bewegliche Karten.** „Heute“ zeigt
-  während der Aufnahme die Karte „Bisherige Fahrten“ → `LiveDayView`: `TrackingService.analyzeLiveDay()`
-  wertet die Punkte im Speicher auf Abruf aus (DayAnalyzer, abseits des Main Actors, speichert nichts),
-  Anzeige wie im Verlauf über `DayRunsSection` und `SegmentDetailView`/`RunAnalysisSection`/`DayMapView`
-  mit `TrackData` (Core) statt Speicher. Alle Karten sind verschieb- und zoombar, auch die Heatmap in der
-  Liste (Gregs Wunsch; Liste scrollt außerhalb der Karte). Versionsanzeige unten in den Einstellungen.
-  Absturz-Analyse am iPhone: einziger Bericht vom 6.12. 20:31 (`setLineDashPattern`, in `47a637e`
-  behoben); „Abstürze“ am 7.12. waren die UI-Tests, die die App neu starten.
-- 8.12.2026: **Version 1.2 (Build 3): Sensoren überarbeitet, Sensor-Labor.** Am iPhone gemessen (Gerätetest per
-  `xcodebuild test` mit App-gehostetem Test): `CMMotionActivity.startDate` lag Sekunden bis Stunden zurück und
-  verfälschte Startzeit/Laufzeit → `ActivityReading.timestamp` = Eingang, `since` = Beginn. Erster GPS-Punkt war
-  55 s alt (Cache) → `LiveLocationSource` verwirft bis zum ersten frischen Punkt alles älter als
-  `TrackingTuning.maxLocationAgeAtStart`. Neu: `SensorEvent.absoluteAltitude` (`CMAltimeter` absolute Höhe,
-  ±10 m; Zeitstempel kommt dort in Sekunden seit 2001, siehe `Date(coreMotion:)`) korrigiert in `AltitudeFusion`
-  den Barometer-Versatz statt der GPS-Höhe. `SensorEvent.motion` (`LiveMotionSource`, 25 Hz → 1 Hz verdichtet:
-  Stoß, Vibration, Drehrate) nur im Profil „Präzise“; `FallDetector` verlangt dann einen Stoß ≥ 1,5 g.
-  „Präzise“ nutzt `kCLLocationAccuracyBestForNavigation` (`Accuracy.navigation`). `TrackingTuning` dekodiert
-  tolerant (neue Felder in gespeicherten Engine-Zuständen). Rohdaten echter Aufzeichnungen landen als
-  `.skireplay` in Dokumente/Replays (`RawSensorRecorder`/`ReplayEncoder`, Schalter im Testmodus, Standard an).
-  **Sensor-Labor** (Einstellungen → Entwickler, `Features/SensorLab`, wie phyphox): 10 Sensoren mit Live-Kurven
-  (`SensorSeries` dünnt min/max-erhaltend aus, `SensorLabModel` veröffentlicht 10×/s), CSV-Export nach Pause,
-  Experimente Hangneigung (`Inclinometer`) und Höhen-Vergleich; im Simulator künstliche Werte
-  (`LabSensorReader`). UI-Test `testSensorLab`.
-
-- 8.12.2026: **Version 1.3 (Build 4): Technik-Analyse, Weltkarte, Standort im Pistenplan, Testmodus Gehen.**
-  `Core/Sensors/MotionFeatures` (`MotionFeatureExtractor`, 25 Hz → 1 Hz): Drehrate um die Senkrechte (lageunabhängig
-  aus Gyroskop · Schwerkraft), Links/Rechts-Wechsel, G-Kraft, Flugzeit (freier Fall < 0,35 g). Werte landen über die
-  Engine in `TrackPoint.motion` (Codec v2, 52 Byte; v1 bleibt ohne Bewegungsdaten). `Core/Analysis/MotionTechnique`:
-  Aufkantwinkel tan φ = v·ω/g, Kurven, Carving-Anteil, Sprünge → Abfahrtsdetail. Schalter „Technik-Analyse“
-  (`PowerSettings.motionAnalysis`, tolerant dekodiert); `LiveMotionSource` pausiert außerhalb von Abfahrten
-  (`MotionPausable`). Karte: Standort mit Blickrichtung (MapLibre-Puck), Knopf aus/folgen/drehen, Weltzoom, Stil mit
-  Quellen world/alps/online/basemap (`MapStyle`). Pistenplan: `PlanProjection` (Thin-Plate-Spline, Passpunkte
-  `ischgl.pistenplan.json`) + `LiveCompass`. `TrackingMode` (ski/walkingTest) mit eigenen Schwellwerten, am Tag
-  gespeichert (Schema V3, leichte Migration), Gehen-Tage nicht in Statistik. UI-Test-Argumente `-planLocation
-  lat,lon,heading`, `-mapZoom <n>`. 132 Unit-Tests + 12 UI-Tests am iPhone grün.
-  Lehre: Gesten auf `MLNMapView` gehen im UI-Test nicht (kein Element) → Zustand per Startargument setzen.
-- 8.12.2026: **Version 1.4 (Build 6): Technik-Schalter, Sprünge auf der Karte, Tage löschen.** Schalter
-  „Technik-Analyse“ als eigener Abschnitt auf der Einstellungen-Startseite (`MotionAnalysisSection`; Schalterzeilen
-  mit `SettingsToggleLabel`, `SettingsRow` bricht in `Toggle` um). `MapTrack.Parts.jumps` → violette Punkte
-  „Sprung x s“ auf der Heatmap (MapLibre und vereinfachte Karte). Verlauf: Wischen, Kontextmenü, „Bearbeiten“ und
-  Menü im Tagesdetail löschen mit Rückfrage (Detail: erst zurück, dann löschen). Replay `ischgl_technique_demo`
-  (`Tools/add_motion_demo.py`). 134 Unit-Tests + 14 UI-Tests am iPhone grün.
-- 8.12.2026: **Version 1.5 (Build 7): Technik live auf Heute.** `Core/Analysis/LiveTechnique` (fortgeschrieben je
-  Punkt, „aktuell“ nach Sensorzeit, nach Neustart aus den Punkten neu aufgebaut), `TrackingService.technique`
-  (gedrosselt), `LiveTechniqueCard` (Neigungszeiger, G-Kraft, Tageswerte, Sprung-Abzeichen + Haptik), nur wenn
-  Bewegungssensoren aktiv sind oder Daten vorliegen. UI-Test `testLiveTechniqueOnToday` (Demo-Replay 40×).
-  138 Unit-Tests + 15 UI-Tests am iPhone grün. Lehre: Container-`accessibilityIdentifier` überdeckt die IDs der
-  Kinder → vorher `.accessibilityElement(children: .contain)`.
-
-- 9.12.2026: **Version 2.0 (Build 8): Redesign „Pulverschnee“ (helles Thema, 3 Tabs).** Nach Gregs Vorlage
-  (helle Ski-App mit gezeichneter Berglandschaft). App immer hell (`RootView`). Tokens in `DesignSystem/Theme.swift`
-  (Himmel/Schnee/Lavendel für die Landschaft, Tinte `#1F2347` für Text, Akzent Violett, Rosa → Violett nur auf dem
-  Hauptknopf, Pisten blau, Lifte rosa). Neue Bausteine: `AlpineScene` (gezeichnete Landschaft in einem `Canvas`,
-  statisch), `DayRelief` (Tag als Sägezahn-Silhouette, Lift hoch rosa, Piste runter blau; Erkennungszeichen der App),
-  `SpeedReadout`, `FigureLabel`, `FrostChip`, `.card()` (milchige Tafel), `.insetPanel()` (weiße Innenfläche),
-  `PrimaryButtonStyle`/`SecondaryButtonStyle`/`RoundIconButtonStyle`, `SwipeStartButton`. Keine Versalien, keine
-  Leuchteffekte, Gewichte bis Semibold. Tabs: **Heute** (`TodayView`: Karte bildschirmfüllend, Live-Tafel mit „Mehr“
-  für alle Werte, Technik, bisherige Fahrten), **Berg** (`Features/Mountain`: Landschaft mit Wetter, Pistenplan,
-  Pisten-Sammlung, Wartezeiten, deine Pisten/Lifte), **Saison** (`Features/Season`: Saison-Gebirge aus den
-  Tagesreliefs, Umschalter Skitage | Rekorde als Lifttickets; `SeasonTotals` rechnet für Berg und Saison).
-  Einstellungen als Blatt über `SettingsButton` (Zahnrad, `open.settings`, „Fertig“ = `settings.done`).
-  `MapScreen` und `StatsView` entfallen, `HistoryView.swift` heißt jetzt `DayDetailView.swift`. Teilen-Bild ebenfalls hell.
-  UI-Test-Hilfen `openSettings`/`closeSettings`/`firstDay`; `-mapSelect` öffnet das Blatt erst, wenn ein Tag gespeichert ist.
-
-## Offene Fragen
-
-Derzeit keine. Gregs Antworten vom 5.12.2026 stehen in `Docs/PLAN.md` Abschnitt 11.
-Neue Fragen hier sammeln.
+- **iOS** bauen und testen nur auf Gregs Mac (Xcode, iPhone per Kabel/WLAN). Details in `ios/CLAUDE.md`.
+- **Android**: `:core`-Tests laufen überall mit JDK 17+ (`cd android && ./gradlew :core:test`). Die App selbst
+  braucht das Android-SDK (Android Studio). Details in `android/CLAUDE.md`.
+- Ein Agent in der Cloud kann Doku, Kotlin-Logik und Sync-Vorbereitung machen; Xcode-Builds brauchen den Mac.

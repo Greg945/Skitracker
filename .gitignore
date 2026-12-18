@@ -24,10 +24,24 @@ Packages/.build/
 __pycache__/
 *.pyc
 .venv/
-Tools/.cache/
+ios/Tools/.cache/
 
 # Secrets (never commit)
 .env
 *.p12
 *.mobileprovision
 *.cer
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/*/build/
+android/local.properties
+android/.idea/
+android/.kotlin/
+android/captures/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.iml

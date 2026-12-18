@@ -1,0 +1,14 @@
+# Teilen-Bild
+
+**Stand:** iOS ✅ seit 1.0 · Android ⏳
+
+## Was es tut
+Erzeugt ein Bild des Skitags (Track nach Tempo eingefärbt, Kennzahlen) zum Teilen.
+
+## Verhalten
+- Knopf „Teilen“ im Tagesdetail; Bild 360×450 pt in dreifacher Auflösung, helles Design, Track ohne Karte.
+- GPX-Export bewusst weggelassen (Gregs Wunsch).
+
+## Referenz-Code
+- iOS: `Features/Share/ShareDayView.swift`
+- Android: –

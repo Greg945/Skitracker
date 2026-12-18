@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Skitracker</string>
+    <string name="tab_today">Heute</string>
+    <string name="tab_mountain">Berg</string>
+    <string name="tab_season">Saison</string>
+    <string name="placeholder_title">Noch im Aufbau</string>
+    <string name="placeholder_today">Hier kommt die Karte mit der Live-Tafel hin (siehe docs/features).</string>
+    <string name="placeholder_mountain">Hier kommen Pistenplan, Wetter, Pisten-Sammlung und Wartezeiten hin.</string>
+    <string name="placeholder_season">Hier kommen die Skitage und Rekorde der Saison hin.</string>
+    <string name="version_label">Version %1$s</string>
+</resources>

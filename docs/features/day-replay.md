@@ -1,0 +1,13 @@
+# Tag abspielen
+
+**Stand:** iOS ✅ seit 1.0 · Android ⏳
+
+## Was es tut
+Spielt einen gespeicherten Skitag im Zeitraffer auf der Karte ab.
+
+## Verhalten
+- Marker auf der Karte, Uhrzeit, Tempo, Höhe, aktuelle Piste/Lift, Schieberegler, Tempo 60–900×.
+
+## Referenz-Code
+- iOS: `Features/Replay/DayReplayView.swift`, `Core/Analysis/DayTimeline.swift`
+- Android: –

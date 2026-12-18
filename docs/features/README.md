@@ -1,0 +1,32 @@
+# Funktionen und Stand je Plattform
+
+Jede Funktion hat eine eigene Datei, die beschreibt, **was** sie tut (für beide Plattformen gleich).
+Wie sie umgesetzt ist, steht im Code der jeweiligen Plattform; der Abschnitt „Referenz-Code“ zeigt wohin.
+Neue Funktion → Datei nach [`_TEMPLATE.md`](_TEMPLATE.md) anlegen und hier eintragen (siehe `../../CLAUDE.md`).
+
+Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattform nicht nötig
+
+| Funktion | iOS | Android |
+|---|---|---|
+| [Skitag aufzeichnen](tracking.md) | ✅ | ⏳ |
+| [Abfahrten und Liftfahrten erkennen](segments.md) | ✅ | ⏳ |
+| [Skigebiets-Daten (Ischgl)](resort-data.md) | ✅ | ⏳ |
+| [Pisten und Lifte zuordnen](map-matching.md) | ✅ | ⏳ |
+| [Karte und Pistenplan](map.md) | ✅ | ⏳ |
+| [Pisten- und Lift-Detail](element-detail.md) | ✅ | ⏳ |
+| [Abfahrts-Analyse, Rekorde, Pisten-Sammlung](run-analysis.md) | ✅ | ⏳ |
+| [Technik-Analyse](technique.md) | ✅ | ⏳ |
+| [Akku-Profile und Automatik](power-automation.md) | ✅ | ⏳ |
+| [Skitage, Tagesdetail und Saison](history.md) | ✅ | ⏳ |
+| [Backup](backup.md) | ✅ | ⏳ |
+| [Teilen-Bild](share-image.md) | ✅ | ⏳ |
+| [Tag abspielen](day-replay.md) | ✅ | ⏳ |
+| [Sprach- und Kurzbefehle](voice-shortcuts.md) | ✅ | ⏳ |
+| [Signatur-Ablauf](signature-expiry.md) | ✅ | ➖ |
+| [Wartezeiten](wait-times.md) | ✅ | ⏳ |
+| [Sturz-Hinweis](fall-detection.md) | ✅ | ⏳ |
+| [Wetter](weather.md) | ✅ | ⏳ |
+| [Entwickler-Werkzeuge](developer-tools.md) | ✅ | ⏳ |
+| [Design „Pulverschnee“](design-pulverschnee.md) | ✅ | 🟡 |
+
+Gemeinsame Dateiformate: [`../formats.md`](../formats.md).
