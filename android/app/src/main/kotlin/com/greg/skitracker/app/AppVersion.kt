@@ -7,14 +7,18 @@ package com.greg.skitracker.app
  * Welcher iOS-Stand portiert ist, steht in SYNC.md im Hauptordner.
  */
 object AppVersion {
-    const val NUMBER = "0.1"
-    const val BUILD = 3
+    const val NUMBER = "0.2"
+    const val BUILD = 4
     const val DATE = "18.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
-        "Intern: Logik von iOS portiert (Tracking, Abschnitte, Pisten-Zuordnung, Analyse, Speicher, Backup, Kartenstil)",
-        "Grundgerüst: drei Tabs (Heute, Berg, Saison) als Platzhalter",
+        "Erste vollständige Android-Version, portiert vom iPhone-Stand 2.0 (Build 9)",
+        "Heute: Skitag aufzeichnen mit Karte, Live-Tempo, Abschnitten, Technik-Analyse, Wetter und Sturz-Hinweis",
+        "Saison, Skitage, Abfahrts-Analyse mit Heatmap und Höhenprofil, Rekorde, Pisten-Sammlung, Wartezeiten",
+        "Berg: Karte, Pistenplan, Pisten- und Lift-Details",
+        "Tag abspielen, Teilen-Bild, Backup (gleiches Format wie iPhone)",
+        "Einstellungen: Akku-Profile, Auto-Start per Mitteilung, Auto-Stopp, Testmodus, Sensoren live",
     )
 
     val display: String get() = "$NUMBER (Build $BUILD)"

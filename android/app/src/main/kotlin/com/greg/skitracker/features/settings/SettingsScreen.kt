@@ -1,7 +1,423 @@
 package com.greg.skitracker.features.settings
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BatteryStd
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DownhillSkiing
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.greg.skitracker.app.AppVersion
+import com.greg.skitracker.app.MainActivity
+import com.greg.skitracker.app.Screen
+import com.greg.skitracker.app.container
+import com.greg.skitracker.app.navigator
+import com.greg.skitracker.core.backup.BackupFile
+import com.greg.skitracker.core.power.AutomationSettings
+import com.greg.skitracker.core.power.PowerProfile
+import com.greg.skitracker.core.sensors.LocationConfiguration
+import com.greg.skitracker.designsystem.AppCard
+import com.greg.skitracker.designsystem.AppColors
+import com.greg.skitracker.designsystem.Format
+import com.greg.skitracker.designsystem.Radius
+import com.greg.skitracker.designsystem.ScreenHeader
+import com.greg.skitracker.designsystem.Spacing
+import com.greg.skitracker.designsystem.explanation
+import com.greg.skitracker.designsystem.title
+import com.greg.skitracker.services.AutoStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+private enum class Page(val title: String) { MAIN("Einstellungen"), POWER("Akku & GPS"), AUTOMATION("Automatik"), TEST("Testmodus") }
+
+/** Einstellungen (wie `SettingsView.swift`), Unterseiten ohne eigene Navigation. */
+@Composable
+fun SettingsScreen() {
+    val nav = navigator
+    var page by remember { mutableStateOf(Page.MAIN) }
+    BackHandler(page != Page.MAIN) { page = Page.MAIN }
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(page.title, onBack = { if (page == Page.MAIN) nav.pop() else page = Page.MAIN })
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s),
+            verticalArrangement = Arrangement.spacedBy(Spacing.l),
+        ) {
+            when (page) {
+                Page.MAIN -> MainPage { page = it }
+                Page.POWER -> PowerPage()
+                Page.AUTOMATION -> AutomationPage()
+                Page.TEST -> TestModePage()
+            }
+            Spacer(Modifier.size(Spacing.xl))
+        }
+    }
+}
 
 @Composable
-fun SettingsScreen() { Text("TODO") }
+private fun MainPage(open: (Page) -> Unit) {
+    val context = LocalContext.current
+    val c = context.container
+    val nav = navigator
+    val scope = rememberCoroutineScope()
+    val power by c.settings.power.collectAsState()
+    val automation by c.settings.automation.collectAsState()
+    val source by c.settings.source.collectAsState()
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            backupMessage = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = c.store.exportBackup(AppVersion.display, System.currentTimeMillis() / 1000.0).encode()
+                    context.contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) }
+                    "Backup gespeichert."
+                }.getOrElse { "Export fehlgeschlagen: ${it.message}" }
+            }
+        }
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            backupMessage = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
+                    val count = c.store.importBackup(BackupFile.decode(text))
+                    "$count Skitag(e) importiert."
+                }.getOrElse { "Import fehlgeschlagen: ${it.message}" }
+            }
+        }
+    }
+
+    Group("Aufzeichnung") {
+        NavRow("Akku & GPS", Icons.Filled.BatteryStd, AppColors.success, power.profile.title) { open(Page.POWER) }
+        NavRow("Automatik", Icons.Filled.AutoAwesome, AppColors.accent, automationSummary(automation)) { open(Page.AUTOMATION) }
+    }
+
+    val motionLocked = power.profile == PowerProfile.BATTERY_SAVER || power.profile == PowerProfile.PRECISE
+    Group(
+        "Aufkantwinkel & Sprünge",
+        footer = "Misst während der Abfahrten mit Gyroskop und Beschleunigungssensor Aufkantwinkel, Kurven, G-Kraft und Sprünge. " +
+            "Im Lift und in Pausen aus. Kostet etwas Akku (geschätzt 1–3 % pro Skitag); ausschalten spart ihn. Gilt ab der nächsten Aufzeichnung." +
+            when (power.profile) {
+                PowerProfile.BATTERY_SAVER -> " Im Akku-Sparer immer aus."
+                PowerProfile.PRECISE -> " Im Profil „Präzise“ immer an."
+                else -> ""
+            },
+    ) {
+        ToggleRow("Technik-Analyse", power.motionAnalysis, icon = Icons.Filled.DownhillSkiing, enabled = !motionLocked) { on ->
+            c.settings.updatePower { it.copy(motionAnalysis = on) }; c.tracking.settingsChanged()
+        }
+    }
+
+    Group(
+        "Karte",
+        footer = "Offline an Bord: Ischgl im Detail, Alpenraum und die ganze Welt grob. Mit „Weltkarte online“ lädt die Karte außerhalb davon " +
+            "Straßen und Orte aus dem Netz (OpenFreeMap). Die Aufzeichnung braucht nie Netz.",
+    ) {
+        ToggleRow("Weltkarte online", source.mapOnlineDetail, icon = Icons.Filled.Public) { on -> c.settings.updateSource { it.copy(mapOnlineDetail = on) } }
+    }
+
+    Group("Daten", footer = "Sichere deine Skitage, bevor du die App neu installierst. Das Backup-Format ist dasselbe wie auf dem iPhone.") {
+        ActionRow("Backup exportieren", Icons.Filled.Upload) {
+            exporter.launch("Skitracker-Backup-${LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)}.json")
+        }
+        ActionRow("Backup importieren", Icons.Filled.Download) { importer.launch(arrayOf("application/json", "application/octet-stream", "*/*")) }
+        backupMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary) }
+    }
+
+    Group("Entwickler", footer = "Sensoren live: was die Aufzeichnung bekommt. Testmodus: Replays statt echter Sensoren und Test beim Gehen.") {
+        NavRow("Sensoren live", Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.SensorDebug) }
+        NavRow(
+            "Testmodus", Icons.Filled.Science, AppColors.warning,
+            when { source.replayFileName != null -> "Replay"; source.walkingTest -> "Gehen"; else -> "Aus" },
+        ) { open(Page.TEST) }
+    }
+
+    Group("Info") {
+        Text("Kartendaten © OpenStreetMap-Mitwirkende, aufbereitet von OpenSkiMap (ODbL).", style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
+    }
+
+    Group("Diese Version") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Version ${AppVersion.display}", style = MaterialTheme.typography.titleSmall, color = AppColors.textPrimary)
+            Spacer(Modifier.weight(1f))
+            Text(AppVersion.DATE, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
+        }
+        for (change in AppVersion.changes) {
+            Row {
+                Icon(Icons.Filled.Check, null, tint = AppColors.textSecondary, modifier = Modifier.size(16.dp).padding(top = 2.dp))
+                Spacer(Modifier.width(Spacing.xs))
+                Text(change, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
+            }
+        }
+    }
+}
+
+private fun automationSummary(a: AutomationSettings): String {
+    val on = listOfNotNull(if (a.autoStart) "Auto-Start" else null, if (a.autoStop) "Auto-Stopp" else null, if (a.fallHint) "Sturz-Hinweis" else null)
+    return when (on.size) { 0 -> "Aus"; 1 -> on[0]; else -> "${on.size} an" }
+}
+
+@Composable
+private fun PowerPage() {
+    val c = LocalContext.current.container
+    val power by c.settings.power.collectAsState()
+    val battery by c.settings.battery.collectAsState()
+    fun update(f: (com.greg.skitracker.core.power.PowerSettings) -> com.greg.skitracker.core.power.PowerSettings) {
+        c.settings.updatePower(f); c.tracking.settingsChanged()
+    }
+    Group(
+        "Akku",
+        footer = power.profile.explanation + " Auto-Pause: steht man länger als 2 Minuten (Hütte, Anstehen), misst GPS nur noch grob; " +
+            "Barometer und Bewegung wecken es sofort wieder.",
+    ) {
+        PickerRow("Akku-Profil", PowerProfile.entries, power.profile, { it.title }) { p -> update { it.copy(profile = p) } }
+        if (power.profile == PowerProfile.CUSTOM) {
+            PickerRow("GPS-Genauigkeit", LocationConfiguration.Accuracy.entries, power.customAccuracy, { it.title }) { a -> update { it.copy(customAccuracy = a) } }
+            StepperRow(
+                "Punkt alle",
+                if (power.customDistanceFilter == 0.0) "jede Messung" else "${power.customDistanceFilter.toInt()} m",
+                onMinus = { update { it.copy(customDistanceFilter = (it.customDistanceFilter - 1).coerceAtLeast(0.0)) } },
+                onPlus = { update { it.copy(customDistanceFilter = (it.customDistanceFilter + 1).coerceAtMost(50.0)) } },
+            )
+        }
+        ToggleRow("GPS im Lift drosseln", power.throttleInLift) { on -> update { it.copy(throttleInLift = on) } }
+        ToggleRow("Auto-Pause", power.autoPause) { on -> update { it.copy(autoPause = on) } }
+        ValueLine(
+            "Verbrauch gemessen",
+            battery.perHour(power.profile)?.let { "≈ ${Format.decimal(it, 1)} % pro Stunde" } ?: "noch keine Daten",
+        )
+    }
+}
+
+@Composable
+private fun AutomationPage() {
+    val context = LocalContext.current
+    val c = context.container
+    val automation by c.settings.automation.collectAsState()
+    var resumed by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumed++ }
+    val background = remember(resumed, automation) { granted(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
+    val monitoring = remember(resumed, automation) { AutoStart.refresh(context) }
+
+    Group(
+        "Automatik",
+        footer = "Standard ist der Start von Hand. Beim Betreten des Skigebiets fragt Skitracker per Mitteilung, ob der Tag starten soll " +
+            "(direkt starten erlaubt Android aus dem Hintergrund nicht). Auto-Stopp beendet den Tag, wenn du das Skigebiet 20 Minuten verlassen hast " +
+            "oder ab 15 Uhr 45 Minuten keine Bewegung war. Der Sturz-Hinweis fragt nach einem abrupten Halt aus schneller Fahrt, ob alles in Ordnung ist; " +
+            "er ruft nie selbst Hilfe.",
+    ) {
+        ToggleRow("Auto-Start im Skigebiet", automation.autoStart) { on ->
+            c.settings.updateAutomation { it.copy(autoStart = on) }
+            if (on) (context as? MainActivity)?.requestBackgroundLocation()
+            resumed++
+        }
+        if (automation.autoStart) {
+            ValueLine("Standort", if (background) "Immer erlaubt" else "Nur bei Nutzung")
+            if (!background) {
+                Text(
+                    "Für den Auto-Start braucht Skitracker den Standort „Immer zulassen“. Falls die Abfrage nicht erscheint: " +
+                        "Einstellungen → Apps → Skitracker → Berechtigungen → Standort → Immer zulassen.",
+                    style = MaterialTheme.typography.bodySmall, color = AppColors.warning,
+                    modifier = Modifier.clickable { (context as? MainActivity)?.requestBackgroundLocation() },
+                )
+            }
+            ValueLine("Überwachung", if (monitoring) "aktiv" else "aus")
+        }
+        ToggleRow("Auto-Stopp", automation.autoStop) { on -> c.settings.updateAutomation { it.copy(autoStop = on) } }
+        ToggleRow("Sturz-Hinweis", automation.fallHint) { on -> c.settings.updateAutomation { it.copy(fallHint = on) } }
+    }
+}
+
+private val speeds = listOf("1×" to 1.0, "60×" to 60.0, "300×" to 300.0, "Sofort" to 0.0)
+
+@Composable
+private fun TestModePage() {
+    val c = LocalContext.current.container
+    val source by c.settings.source.collectAsState()
+    val live by c.tracking.live.collectAsState()
+    val idle = live.state == com.greg.skitracker.core.session.TrackingSession.State.IDLE
+    var replays by remember { mutableStateOf(emptyList<com.greg.skitracker.infrastructure.AppAssets.ReplayItem>()) }
+    LaunchedEffect(Unit) { replays = withContext(Dispatchers.IO) { c.assets.replays() } }
+
+    Group(
+        footer = "Zum Ausprobieren ohne Piste: Die Aufzeichnung nutzt Schwellwerte für Gehtempo. Gehen in der Ebene oder bergab zählt als „Abfahrt“, " +
+            "bergauf (ab etwa 5 % Steigung) als „Liftfahrt“, Stehen als Pause. Sturz-Hinweis und „Skigebiet verlassen“ sind aus. " +
+            "Solche Tage sind im Verlauf markiert und zählen nicht in Statistik und Rekorden.",
+    ) {
+        ToggleRow("Test beim Gehen", source.walkingTest, enabled = idle) { on -> c.settings.updateSource { it.copy(walkingTest = on) } }
+    }
+    Group(footer = "Mit einem Replay zeichnet „Heute“ einen gespeicherten Skitag auf statt der echten Sensoren. Praktisch zum Ausprobieren ohne Piste.") {
+        val options = listOf<String?>(null) + replays.map { it.name }
+        PickerRow("Datenquelle", options, source.replayFileName, { name ->
+            if (name == null) "Echte Sensoren" else "Replay: " + (replays.firstOrNull { it.name == name }?.displayName ?: name)
+        }, enabled = idle) { name -> c.settings.updateSource { it.copy(replayFileName = name) } }
+        if (source.replayFileName != null) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                speeds.forEachIndexed { i, (label, value) ->
+                    SegmentedButton(
+                        selected = source.replaySpeed == value, onClick = { c.settings.updateSource { it.copy(replaySpeed = value) } },
+                        shape = SegmentedButtonDefaults.itemShape(i, speeds.size),
+                    ) { Text(label, style = MaterialTheme.typography.labelMedium) }
+                }
+            }
+        }
+    }
+    Group(
+        footer = "Speichert bei echten Aufzeichnungen alle Sensorwerte als Replay (etwa 10 MB pro Skitag) im App-Speicher unter „Replays“. " +
+            "Damit lässt sich ein echter Tag später nachspielen und die Erkennung verbessern. Die Dateien erscheinen auch hier als Datenquelle.",
+    ) {
+        ToggleRow("Rohdaten mitschreiben", source.recordRawData) { on -> c.settings.updateSource { it.copy(recordRawData = on) } }
+    }
+}
+
+private fun granted(context: Context, permission: String) =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+// MARK: Bausteine
+
+@Composable
+private fun Group(title: String? = null, footer: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        title?.let { Text(it.uppercase(), style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary, modifier = Modifier.padding(start = Spacing.s)) }
+        AppCard(content = content)
+        footer?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.textTertiary, modifier = Modifier.padding(horizontal = Spacing.s)) }
+    }
+}
+
+@Composable
+private fun IconBadge(icon: ImageVector, tint: Color) {
+    Box(Modifier.size(28.dp).background(tint, RoundedCornerShape(Radius.s - 2.dp)), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun NavRow(title: String, icon: ImageVector, tint: Color, value: String? = null, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        IconBadge(icon, tint)
+        Spacer(Modifier.width(Spacing.m))
+        Text(title, color = AppColors.textPrimary, modifier = Modifier.weight(1f))
+        value?.let { Text(it, color = AppColors.textSecondary, style = MaterialTheme.typography.bodyMedium) }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = AppColors.textTertiary)
+    }
+}
+
+@Composable
+private fun ActionRow(title: String, icon: ImageVector, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = AppColors.accent)
+        Spacer(Modifier.width(Spacing.m))
+        Text(title, color = AppColors.accent)
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, checked: Boolean, icon: ImageVector? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) { IconBadge(icon, AppColors.accent); Spacer(Modifier.width(Spacing.m)) }
+        Text(title, color = if (enabled) AppColors.textPrimary else AppColors.textTertiary, modifier = Modifier.weight(1f))
+        Switch(checked, onChange, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.accent))
+    }
+}
+
+@Composable
+private fun ValueLine(title: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
+        Text(title, color = AppColors.textPrimary, modifier = Modifier.weight(1f))
+        Text(value, color = AppColors.textSecondary)
+    }
+}
+
+@Composable
+private fun <T> PickerRow(title: String, options: List<T>, selected: T, label: (T) -> String, enabled: Boolean = true, onSelect: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().clickable(enabled = enabled) { open = true }.padding(vertical = Spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, color = if (enabled) AppColors.textPrimary else AppColors.textTertiary, modifier = Modifier.weight(1f))
+            Text(label(selected), color = AppColors.accent, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+        }
+        DropdownMenu(open, { open = false }) {
+            for (o in options) {
+                DropdownMenuItem(
+                    text = { Text(label(o)) }, onClick = { open = false; onSelect(o) },
+                    trailingIcon = { if (o == selected) Icon(Icons.Filled.Check, null, tint = AppColors.accent) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepperRow(title: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = AppColors.textPrimary)
+        Spacer(Modifier.width(Spacing.s))
+        Text(value, color = AppColors.textSecondary, modifier = Modifier.weight(1f))
+        IconButton(onClick = onMinus) { Text("−", style = MaterialTheme.typography.titleLarge, color = AppColors.accent) }
+        IconButton(onClick = onPlus) { Text("+", style = MaterialTheme.typography.titleLarge, color = AppColors.accent) }
+    }
+}

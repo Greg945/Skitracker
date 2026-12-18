@@ -12,6 +12,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.greg.skitracker.core.domain.PisteDifficulty
 import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.domain.Time
+import com.greg.skitracker.core.power.PowerPolicy
+import com.greg.skitracker.core.power.PowerProfile
+import com.greg.skitracker.core.sensors.LocationConfiguration
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -114,4 +117,36 @@ val PisteDifficulty.color: Color
         PisteDifficulty.ADVANCED, PisteDifficulty.EXPERT -> Color(0xFF1B1B1B)
         PisteDifficulty.FREERIDE, PisteDifficulty.EXTREME -> Color(0xFFE8890C)
         PisteDifficulty.UNKNOWN -> Color(0xFF7D7D7D)
+    }
+
+/** Akku-Profile und GPS-Zustände (wie `PowerSettingsSections.swift`). */
+val PowerProfile.title: String
+    get() = when (this) {
+        PowerProfile.BATTERY_SAVER -> "Akku-Sparer"
+        PowerProfile.BALANCED -> "Ausgewogen"
+        PowerProfile.PRECISE -> "Präzise"
+        PowerProfile.CUSTOM -> "Benutzerdefiniert"
+    }
+
+val PowerProfile.explanation: String
+    get() = when (this) {
+        PowerProfile.BATTERY_SAVER -> "Akku-Sparer: GPS auf etwa 10 m genau, ein Punkt alle 12 m, im Lift und in Pausen stark gedrosselt. Für lange, kalte Tage."
+        PowerProfile.BALANCED -> "Ausgewogen: beste Genauigkeit, ein Punkt alle 5 m, im Lift und in Pausen gedrosselt. Für normale Skitage."
+        PowerProfile.PRECISE -> "Präzise: jede GPS-Messung mit höchster Genauigkeit, dazu Beschleunigung und Gyroskop für den Sturz-Hinweis, auch im Lift genauer. Für detaillierte Heatmaps, braucht am meisten Akku."
+        PowerProfile.CUSTOM -> "Benutzerdefiniert: Genauigkeit und Abstand während der Fahrt selbst wählen."
+    }
+
+val LocationConfiguration.Accuracy.title: String
+    get() = when (this) {
+        LocationConfiguration.Accuracy.NAVIGATION -> "Navigation"
+        LocationConfiguration.Accuracy.BEST -> "Beste"
+        LocationConfiguration.Accuracy.TEN_METERS -> "≈ 10 m"
+        LocationConfiguration.Accuracy.HUNDRED_METERS -> "≈ 100 m"
+    }
+
+val PowerPolicy.State.title: String
+    get() = when (this) {
+        PowerPolicy.State.MOVING -> "GPS genau"
+        PowerPolicy.State.LIFT -> "GPS gedrosselt (Lift)"
+        PowerPolicy.State.STATIONARY -> "Auto-Pause"
     }
