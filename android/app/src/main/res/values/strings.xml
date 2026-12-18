@@ -4,9 +4,13 @@
     <string name="tab_today">Heute</string>
     <string name="tab_mountain">Berg</string>
     <string name="tab_season">Saison</string>
-    <string name="placeholder_title">Noch im Aufbau</string>
-    <string name="placeholder_today">Hier kommt die Karte mit der Live-Tafel hin (siehe docs/features).</string>
-    <string name="placeholder_mountain">Hier kommen Pistenplan, Wetter, Pisten-Sammlung und Wartezeiten hin.</string>
-    <string name="placeholder_season">Hier kommen die Skitage und Rekorde der Saison hin.</string>
     <string name="version_label">Version %1$s</string>
+    <string name="shortcut_start">Skitag starten</string>
+    <string name="shortcut_start_long">Skitag starten</string>
+    <string name="shortcut_stop">Skitag beenden</string>
+    <string name="shortcut_stop_long">Skitag beenden und speichern</string>
+    <string name="shortcut_status">Wie läuft mein Tag?</string>
+    <string name="shortcut_status_long">Wie läuft mein Skitag?</string>
+    <string name="channel_tracking">Aufzeichnung</string>
+    <string name="channel_alerts">Hinweise</string>
 </resources>

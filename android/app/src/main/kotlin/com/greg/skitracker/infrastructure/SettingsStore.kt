@@ -1,0 +1,76 @@
+package com.greg.skitracker.infrastructure
+
+import android.content.Context
+import com.greg.skitracker.core.power.AutomationSettings
+import com.greg.skitracker.core.power.BatteryStats
+import com.greg.skitracker.core.power.PowerSettings
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** Quelle und Modus der Aufzeichnung (wie `TrackingSourceSettings` auf iOS). */
+@Serializable
+data class SourceSettings(
+    /** Dateiname eines Replays oder null für Live-Sensoren. */
+    val replayFileName: String? = null,
+    /** Abspieltempo; 0 = sofort. */
+    val replaySpeed: Double = 60.0,
+    /** Rohdaten echter Aufzeichnungen als Replay mitschreiben. */
+    val recordRawData: Boolean = true,
+    /** Testmodus Gehen: Schwellwerte für Gehtempo. */
+    val walkingTest: Boolean = false,
+    /** Karte: Online-Details außerhalb der Offline-Daten. */
+    val mapOnlineDetail: Boolean = true,
+)
+
+/**
+ * Alle Einstellungen (SharedPreferences, je Gruppe ein JSON wie die UserDefaults-Schlüssel auf iOS)
+ * als StateFlow, damit Compose Änderungen sofort sieht.
+ */
+class SettingsStore(context: Context) {
+    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    private fun <T> load(key: String, serializer: KSerializer<T>, default: T): T =
+        prefs.getString(key, null)?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() } ?: default
+
+    private fun <T> save(key: String, serializer: KSerializer<T>, value: T) {
+        prefs.edit().putString(key, json.encodeToString(serializer, value)).apply()
+    }
+
+    private val _power = MutableStateFlow(load(POWER, PowerSettings.serializer(), PowerSettings.standard))
+    private val _automation = MutableStateFlow(load(AUTOMATION, AutomationSettings.serializer(), AutomationSettings.standard))
+    private val _battery = MutableStateFlow(load(BATTERY, BatteryStats.serializer(), BatteryStats()))
+    private val _source = MutableStateFlow(load(SOURCE, SourceSettings.serializer(), SourceSettings()))
+
+    val power: StateFlow<PowerSettings> = _power.asStateFlow()
+    val automation: StateFlow<AutomationSettings> = _automation.asStateFlow()
+    val battery: StateFlow<BatteryStats> = _battery.asStateFlow()
+    val source: StateFlow<SourceSettings> = _source.asStateFlow()
+
+    fun updatePower(f: (PowerSettings) -> PowerSettings) {
+        _power.value = f(_power.value); save(POWER, PowerSettings.serializer(), _power.value)
+    }
+
+    fun updateAutomation(f: (AutomationSettings) -> AutomationSettings) {
+        _automation.value = f(_automation.value); save(AUTOMATION, AutomationSettings.serializer(), _automation.value)
+    }
+
+    fun updateBattery(f: (BatteryStats) -> BatteryStats) {
+        _battery.value = f(_battery.value); save(BATTERY, BatteryStats.serializer(), _battery.value)
+    }
+
+    fun updateSource(f: (SourceSettings) -> SourceSettings) {
+        _source.value = f(_source.value); save(SOURCE, SourceSettings.serializer(), _source.value)
+    }
+
+    companion object {
+        private const val POWER = "powerSettings"
+        private const val AUTOMATION = "automationSettings"
+        private const val BATTERY = "batteryStats"
+        private const val SOURCE = "sourceSettings"
+    }
+}

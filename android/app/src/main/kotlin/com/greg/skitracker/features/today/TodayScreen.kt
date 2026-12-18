@@ -1,20 +1,374 @@
 package com.greg.skitracker.features.today
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.LocationSearching
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
-import com.greg.skitracker.R
-import com.greg.skitracker.designsystem.PlaceholderScreen
-import com.greg.skitracker.designsystem.SkitrackerTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.greg.skitracker.app.MainActivity
+import com.greg.skitracker.app.Screen
+import com.greg.skitracker.app.container
+import com.greg.skitracker.app.navigator
+import com.greg.skitracker.core.map.MapStyle
+import com.greg.skitracker.core.map.MapTrack
+import com.greg.skitracker.core.matching.MapSelection
+import com.greg.skitracker.core.power.AutoStopRule
+import com.greg.skitracker.core.session.TrackingSession
+import com.greg.skitracker.core.tracking.TrackingMode
+import com.greg.skitracker.designsystem.AppColors
+import com.greg.skitracker.designsystem.Banner
+import com.greg.skitracker.designsystem.Format
+import com.greg.skitracker.designsystem.FrostChip
+import com.greg.skitracker.designsystem.PrimaryButton
+import com.greg.skitracker.designsystem.Radius
+import com.greg.skitracker.designsystem.RoundIconButton
+import com.greg.skitracker.designsystem.SecondaryButton
+import com.greg.skitracker.designsystem.Spacing
+import com.greg.skitracker.designsystem.Stat
+import com.greg.skitracker.designsystem.activityTitle
+import com.greg.skitracker.designsystem.color
+import com.greg.skitracker.features.map.FollowMode
+import com.greg.skitracker.features.map.ResortMap
+import com.greg.skitracker.features.weather.WeatherStrip
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
-/** Tab „Heute“. Gegenstück auf iOS: `Features/Today/`. Noch Platzhalter. */
+/**
+ * Heute: die Karte des Skigebiets mit deinem Track, darüber die Live-Tafel (wie `TodayView.swift`).
+ * Vor dem Start zeigt die Tafel Wetter und den Start-Knopf, während der Aufnahme Tempo und Tageswerte.
+ * „Mehr“ klappt alle Werte, Technik und die bisherigen Fahrten auf.
+ */
 @Composable
 fun TodayScreen() {
-    PlaceholderScreen(stringResource(R.string.tab_today), stringResource(R.string.placeholder_today))
+    val context = LocalContext.current
+    val c = context.container
+    val nav = navigator
+    val live by c.tracking.live.collectAsState()
+    val days by c.store.days.collectAsState()
+    val source by c.settings.source.collectAsState()
+    val power by c.settings.power.collectAsState()
+    val weather by c.weather.weather.collectAsState()
+    val finished = days.filter { !it.isActive }
+
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var minimized by rememberSaveable { mutableStateOf(false) }
+    var confirmStop by remember { mutableStateOf(false) }
+    var follow by remember { mutableStateOf(FollowMode.OFF) }
+    var hideTrack by rememberSaveable { mutableStateOf(false) }
+    var selectedDayID by rememberSaveable { mutableStateOf<String?>(null) }
+    var trackMenu by remember { mutableStateOf(false) }
+    if (!live.isRecording && expanded) expanded = false
+
+    // Track auf der Karte: live, ein gewählter Tag oder der letzte Tag.
+    val showLive = live.isRecording && selectedDayID == null
+    val selectedDay = when {
+        hideTrack || showLive -> null
+        selectedDayID != null -> finished.firstOrNull { it.id == selectedDayID }
+        else -> finished.firstOrNull()
+    }
+    val dayTrack by produceState<MapTrack?>(null, selectedDay?.id, selectedDay?.pointCount) {
+        value = selectedDay?.let { d ->
+            withContext(Dispatchers.IO) { MapTrack(c.store.points(d), c.store.segments(d), d.pointCount) }
+        }
+    }
+    val track = when {
+        hideTrack -> null
+        showLive -> MapTrack(c.tracking.livePoints(), live.segments, live.trackRevision)
+        else -> dayTrack
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        val resort = c.defaultResort
+        if (resort != null) {
+            ResortMap(
+                resort, Modifier.fillMaxSize(), track = track, follow = follow,
+                onFollowChange = { follow = it },
+                onSelect = { sel -> nav.push(Screen.Element(selectionKey(sel))) },
+            )
+        } else {
+            Box(Modifier.fillMaxSize().background(AppColors.skyLow))
+        }
+
+        // Obere Leiste
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Spacing.l, vertical = Spacing.s)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                if (live.isRecording) live.lastAccuracy?.let { FrostChip("GPS ±${Format.distance(it)}", Icons.Filled.GpsFixed) }
+                weather?.let { FrostChip("${it.summit.current.temperature.roundToInt()}° am Berg", Icons.Filled.Thermostat) }
+            }
+            Spacer(Modifier.weight(1f))
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), horizontalAlignment = Alignment.End) {
+                RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) })
+                if (resort != null) {
+                    RoundIconButton(
+                        if (follow == FollowMode.FOLLOW) Icons.Filled.MyLocation else Icons.Filled.LocationSearching, "Standort",
+                        { follow = if (follow == FollowMode.FOLLOW) FollowMode.OFF else FollowMode.FOLLOW },
+                        tint = if (follow == FollowMode.FOLLOW) AppColors.accent else AppColors.textPrimary,
+                    )
+                    Box {
+                        RoundIconButton(Icons.Filled.Route, "Track", { trackMenu = true })
+                        DropdownMenu(expanded = trackMenu, onDismissRequest = { trackMenu = false }) {
+                            DropdownMenuItem(text = { Text("Kein Track") }, onClick = { hideTrack = true; trackMenu = false })
+                            if (live.isRecording) {
+                                DropdownMenuItem(text = { Text("Heute (live)") }, onClick = { hideTrack = false; selectedDayID = null; trackMenu = false })
+                            }
+                            for (d in finished.take(15)) {
+                                DropdownMenuItem(text = { Text(Format.shortDay(d.startDate)) }, onClick = { hideTrack = false; selectedDayID = d.id; trackMenu = false })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Tafel
+        Surface(
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s)
+                .pointerInput(Unit) {
+                    var total = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { total = 0f },
+                        onDragEnd = {
+                            if (total > 40) minimized = true
+                            if (total < -40) minimized = false
+                        },
+                    ) { _, dy -> total += dy }
+                },
+            shape = RoundedCornerShape(Radius.xl),
+            color = AppColors.surfaceRaised.copy(alpha = 0.96f),
+            shadowElevation = 6.dp,
+        ) {
+            Column(Modifier.padding(Spacing.m).animateContentSize(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                // Griff: Tippen klappt die Tafel ein.
+                Box(Modifier.fillMaxWidth().height(14.dp).clickable { minimized = !minimized }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(width = 36.dp, height = 5.dp).clip(RoundedCornerShape(50)).background(AppColors.textTertiary.copy(alpha = 0.5f)))
+                }
+                if (minimized) {
+                    if (live.isRecording) CompactLive(live) { minimized = false } else Controls(live, expanded, { expanded = !expanded }, { confirmStop = true })
+                } else {
+                    val content: @Composable () -> Unit = {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                            Notes(live, source.walkingTest, c.resortError)
+                            when (live.state) {
+                                TrackingSession.State.RECORDING -> {
+                                    LiveContent(live)
+                                    if (expanded) ExpandedContent(live, power.usesMotionSensors, c.defaultResort, onRun = null)
+                                }
+                                else -> IdleContent(source.replayFileName, c.defaultResort?.manifest?.name, c.weather.isAvailable)
+                            }
+                        }
+                    }
+                    if (expanded) {
+                        Box(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) { content() }
+                    } else content()
+                    Controls(live, expanded, { expanded = !expanded }, { confirmStop = true })
+                }
+                resort?.let {
+                    Text(
+                        if (source.mapOnlineDetail) it.manifest.attribution + " · " + MapStyle.ONLINE_ATTRIBUTION else it.manifest.attribution,
+                        style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary, maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+
+    if (confirmStop) {
+        AlertDialog(
+            onDismissRequest = { confirmStop = false },
+            title = { Text("Skitag beenden?") },
+            text = { Text("Die Aufzeichnung wird gestoppt und unter „Saison“ gespeichert.") },
+            confirmButton = {
+                TextButton(onClick = { confirmStop = false; c.stopDay() }) { Text("Beenden und speichern", color = AppColors.danger) }
+            },
+            dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Abbrechen") } },
+        )
+    }
 }
 
-@Preview(showBackground = true)
+fun selectionKey(sel: MapSelection): String = when (sel) {
+    is MapSelection.PisteSelection -> sel.piste.groupKey
+    is MapSelection.LiftSelection -> sel.lift.groupKey
+}
+
 @Composable
-private fun TodayScreenPreview() {
-    SkitrackerTheme { TodayScreen() }
+private fun Notes(live: TrackingSession.Live, walkingSetting: Boolean, resortError: String?) {
+    val walking = if (live.isRecording) live.mode == TrackingMode.WALKING_TEST else walkingSetting
+    if (walking) Banner("Testmodus Gehen: Gehen zählt als Abfahrt, bergauf als Lift", AppColors.accent, Icons.Filled.DirectionsWalk)
+    if (live.resumedAfterRestart && live.isRecording) Banner("Aufzeichnung nach Neustart fortgesetzt", AppColors.accent, Icons.Filled.Refresh)
+    live.errorMessage?.let { Banner(it, AppColors.danger, Icons.Filled.Warning) }
+    resortError?.let { Banner("Skigebiet konnte nicht geladen werden: $it", AppColors.danger, Icons.Filled.Warning) }
+    val reason = live.autoStopReason
+    if (reason != null && !live.isRecording) {
+        Banner(
+            if (reason == AutoStopRule.Reason.LEFT_RESORT) "Skitag automatisch beendet: Skigebiet verlassen"
+            else "Skitag automatisch beendet: lange keine Bewegung",
+            AppColors.textSecondary, Icons.Filled.Stop,
+        )
+    }
+}
+
+@Composable
+private fun IdleContent(replay: String?, resortName: String?, weatherAvailable: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        Text("Bereit für die Piste", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+        Text(
+            if (replay != null) "Testmodus: Replay „$replay“ statt echter Sensoren"
+            else "${resortName ?: "Skigebiet"} · läuft im Hintergrund weiter, auch gesperrt",
+            style = MaterialTheme.typography.bodyMedium, color = AppColors.textSecondary,
+        )
+    }
+    if (weatherAvailable) WeatherStrip()
+}
+
+@Composable
+private fun LiveContent(live: TrackingSession.Live) {
+    val m = live.metrics
+    val summary = live.summary
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(live.currentActivity?.color ?: AppColors.danger))
+            Text(live.currentActivity?.activityTitle ?: "Aufzeichnung läuft", fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
+            Spacer(Modifier.weight(1f))
+            Text(Format.duration(m.elapsed), color = AppColors.textSecondary)
+        }
+        SpeedReadout(m.currentSpeed, m.maxSpeed)
+        InsetPanel {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                Row {
+                    Stat("Abfahrten", "${summary.runs.size}", Modifier.weight(1f))
+                    Stat("Lifte", "${summary.lifts.size}", Modifier.weight(1f))
+                    Stat("Strecke", Format.distance(m.distance), Modifier.weight(1f))
+                }
+                Row {
+                    Stat("Bergab", Format.altitude(m.descent), Modifier.weight(1f))
+                    Stat("Bergauf", Format.altitude(m.ascent), Modifier.weight(1f))
+                    Stat("Höhe", Format.altitude(m.currentAltitude), Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpandedContent(live: TrackingSession.Live, motion: Boolean, resort: com.greg.skitracker.core.domain.Resort?, onRun: ((Int) -> Unit)?) {
+    val m = live.metrics
+    InsetPanel {
+        Row {
+            Stat("Ø in Bewegung", Format.speed(m.averageMovingSpeed), Modifier.weight(1f))
+            Stat("In Bewegung", Format.duration(m.movingTime), Modifier.weight(1f))
+        }
+    }
+    if (live.technique.hasData || motion) {
+        var now by remember { mutableStateOf(System.currentTimeMillis() / 1000.0) }
+        LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() / 1000.0 } }
+        LiveTechniqueCard(live.technique, live.technique.lastPoint ?: now)
+    }
+    if (live.segments.isNotEmpty()) {
+        InsetPanel {
+            Text("BISHERIGE FAHRTEN", style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary)
+            Spacer(Modifier.height(Spacing.s))
+            SegmentRows(live.segments, resort, onRun, limit = 30)
+        }
+    }
+    Text(
+        "${powerTitle(live)} · Quelle: ${live.sourceName}",
+        style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary,
+    )
+}
+
+private fun powerTitle(live: TrackingSession.Live): String = when (live.powerState) {
+    com.greg.skitracker.core.power.PowerPolicy.State.MOVING -> "In Bewegung: GPS genau"
+    com.greg.skitracker.core.power.PowerPolicy.State.LIFT -> "Im Lift: GPS gedrosselt"
+    com.greg.skitracker.core.power.PowerPolicy.State.STATIONARY -> "Pause: GPS minimal"
+}
+
+@Composable
+private fun CompactLive(live: TrackingSession.Live, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(live.currentActivity?.color ?: AppColors.danger))
+        Text("${(live.metrics.currentSpeed * 3.6).roundToInt()}", style = MaterialTheme.typography.headlineMedium, color = AppColors.textPrimary)
+        Text("km/h", color = AppColors.textSecondary)
+        Spacer(Modifier.weight(1f))
+        Text("${live.summary.runs.size} Abfahrten · ${Format.altitude(live.metrics.descent)}", color = AppColors.textSecondary, maxLines = 1)
+    }
+}
+
+@Composable
+private fun Controls(live: TrackingSession.Live, expanded: Boolean, toggleExpanded: () -> Unit, stop: () -> Unit) {
+    val context = LocalContext.current
+    when (live.state) {
+        TrackingSession.State.IDLE -> PrimaryButton("Skitag starten", icon = Icons.Filled.PlayArrow) {
+            (context as? MainActivity)?.requestStart() ?: context.container.startDay()
+        }
+        TrackingSession.State.STARTING -> Row(
+            Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator(Modifier.size(22.dp), color = AppColors.accent, strokeWidth = 2.dp)
+            Spacer(Modifier.width(Spacing.s))
+            Text("Starte …", color = AppColors.textSecondary)
+        }
+        TrackingSession.State.RECORDING -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), verticalAlignment = Alignment.CenterVertically) {
+            RoundIconButton(if (expanded) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess, if (expanded) "Weniger anzeigen" else "Mehr anzeigen", toggleExpanded)
+            SecondaryButton("Skitag beenden", Modifier.weight(1f), icon = Icons.Filled.Stop, tint = AppColors.danger, onClick = stop)
+        }
+    }
 }

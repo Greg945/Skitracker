@@ -1,0 +1,33 @@
+package com.greg.skitracker.app
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.staticCompositionLocalOf
+
+/** Unterbildschirme über den Tabs (einfacher Stapel, ohne Navigations-Bibliothek). */
+sealed interface Screen {
+    data class DayDetail(val dayID: String) : Screen
+    data class DayReplay(val dayID: String) : Screen
+    data class ShareDay(val dayID: String) : Screen
+    data class RunDetail(val dayID: String, val segmentIndex: Int) : Screen
+    data class Element(val groupKey: String) : Screen
+    data object Settings : Screen
+    data object PisteCollection : Screen
+    data object WaitTimes : Screen
+    data object PistePlan : Screen
+    data object SensorDebug : Screen
+}
+
+class Navigator {
+    val stack = mutableStateListOf<Screen>()
+    fun push(screen: Screen) { stack.add(screen) }
+    fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+    fun popTo(predicate: (Screen) -> Boolean) {
+        while (stack.isNotEmpty() && !predicate(stack.last())) stack.removeAt(stack.lastIndex)
+    }
+}
+
+val LocalNavigator = staticCompositionLocalOf<Navigator> { error("Kein Navigator") }
+
+/** Kurzweg für Compose. */
+val navigator: Navigator @Composable get() = LocalNavigator.current

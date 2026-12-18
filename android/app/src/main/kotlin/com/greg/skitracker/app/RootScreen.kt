@@ -1,49 +1,82 @@
 package com.greg.skitracker.app
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
-import com.greg.skitracker.designsystem.SkitrackerTheme
+import com.greg.skitracker.designsystem.AppColors
+import com.greg.skitracker.features.debug.SensorDebugScreen
+import com.greg.skitracker.features.element.ElementDetailScreen
+import com.greg.skitracker.features.history.DayDetailScreen
+import com.greg.skitracker.features.history.RunDetailScreen
+import com.greg.skitracker.features.mountain.PisteCollectionScreen
+import com.greg.skitracker.features.mountain.PistePlanScreen
+import com.greg.skitracker.features.mountain.WaitTimesScreen
+import com.greg.skitracker.features.replay.DayReplayScreen
+import com.greg.skitracker.features.safety.FallAlertHost
+import com.greg.skitracker.features.settings.SettingsScreen
+import com.greg.skitracker.features.share.ShareDayScreen
 
-/** Hauptgerüst mit den drei Tabs (wie `RootView` auf iOS). */
+/** Hauptgerüst mit den drei Tabs und dem Stapel der Unterbildschirme (wie `RootView` auf iOS). */
 @Composable
-fun RootScreen() {
+fun RootScreen(navigator: Navigator = remember { Navigator() }) {
     var selected by rememberSaveable { mutableStateOf(AppTab.Today) }
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                AppTab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        selected = tab == selected,
-                        onClick = { selected = tab },
-                        icon = { Icon(tab.icon, contentDescription = null) },
-                        label = { Text(stringResource(tab.title)) },
-                    )
+    CompositionLocalProvider(LocalNavigator provides navigator) {
+        val top = navigator.stack.lastOrNull()
+        BackHandler(enabled = top != null) { navigator.pop() }
+        if (top != null) {
+            Box(Modifier.fillMaxSize().background(AppColors.page).systemBarsPadding()) {
+                when (top) {
+                    is Screen.DayDetail -> DayDetailScreen(top.dayID)
+                    is Screen.DayReplay -> DayReplayScreen(top.dayID)
+                    is Screen.ShareDay -> ShareDayScreen(top.dayID)
+                    is Screen.RunDetail -> RunDetailScreen(top.dayID, top.segmentIndex)
+                    is Screen.Element -> ElementDetailScreen(top.groupKey)
+                    Screen.Settings -> SettingsScreen()
+                    Screen.PisteCollection -> PisteCollectionScreen()
+                    Screen.WaitTimes -> WaitTimesScreen()
+                    Screen.PistePlan -> PistePlanScreen()
+                    Screen.SensorDebug -> SensorDebugScreen()
                 }
             }
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            selected.Content()
+        } else {
+            Scaffold(
+                containerColor = AppColors.page,
+                bottomBar = {
+                    NavigationBar(containerColor = AppColors.surfaceRaised) {
+                        AppTab.entries.forEach { tab ->
+                            NavigationBarItem(
+                                selected = tab == selected,
+                                onClick = { selected = tab },
+                                icon = { Icon(tab.icon, contentDescription = null) },
+                                label = { Text(stringResource(tab.title)) },
+                            )
+                        }
+                    }
+                },
+            ) { padding ->
+                Box(Modifier.fillMaxSize().padding(padding)) {
+                    selected.Content()
+                }
+            }
         }
+        // „Alles in Ordnung?“ liegt über allem.
+        FallAlertHost()
     }
-}
-
-@Preview
-@Composable
-private fun RootScreenPreview() {
-    SkitrackerTheme { RootScreen() }
 }

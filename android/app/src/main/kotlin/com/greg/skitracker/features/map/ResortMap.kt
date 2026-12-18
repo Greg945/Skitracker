@@ -1,0 +1,275 @@
+package com.greg.skitracker.features.map
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Bundle
+import android.os.Looper
+import android.view.MotionEvent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.greg.skitracker.app.container
+import com.greg.skitracker.core.domain.GeoPoint
+import com.greg.skitracker.core.domain.Resort
+import com.greg.skitracker.core.map.MapStyle
+import com.greg.skitracker.core.map.MapTrack
+import com.greg.skitracker.core.matching.ElementPicker
+import com.greg.skitracker.core.matching.MapSelection
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.sources.GeoJsonSource
+
+/** Eigener Standort auf der Karte: aus, anzeigen und folgen. */
+enum class FollowMode { OFF, FOLLOW }
+
+/**
+ * Offline-Karte eines Skigebiets (MapLibre) mit Pisten, Liften und optional einem Track, wie `ResortMapView.swift`.
+ * Einzige Stelle, die MapLibre kennt. Der Stil kommt fertig aus `:core` ([MapStyle]); hier werden nur die
+ * Track-Quellen befüllt, die Kamera gesetzt und Tipps auf Pisten und Lifte erkannt.
+ *
+ * `embedded`: Karte in einer scrollbaren Liste; Gesten auf der Karte sperren dann das Scrollen der Liste.
+ */
+@SuppressLint("ClickableViewAccessibility")
+@Composable
+fun ResortMap(
+    resort: Resort,
+    modifier: Modifier = Modifier,
+    track: MapTrack? = null,
+    fitToTrack: Boolean = false,
+    marker: GeoPoint? = null,
+    embedded: Boolean = false,
+    follow: FollowMode? = null,
+    onFollowChange: (FollowMode) -> Unit = {},
+    onSelect: (MapSelection) -> Unit = {},
+) {
+    val context = LocalContext.current
+    val c = context.container
+    val online by produceState(c.settings.source.value.mapOnlineDetail, c) {
+        c.settings.source.collect { value = it.mapOnlineDetail }
+    }
+    val styleJson by produceState<String?>(null, resort.id, online) {
+        value = withContext(Dispatchers.IO) { runCatching { c.assets.mapStyle(resort, online) }.getOrNull() }
+    }
+    val holder = remember { MapHolder(resort) }
+    holder.onSelect = onSelect
+    holder.onFollowChange = onFollowChange
+
+    val me = if (follow != null) rememberMyLocation(context) else null
+    holder.me = me
+    holder.follow = follow ?: FollowMode.OFF
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, holder) {
+        val observer = LifecycleEventObserver { _, event ->
+            val v = holder.view ?: return@LifecycleEventObserver
+            when (event) {
+                Lifecycle.Event.ON_START -> v.onStart()
+                Lifecycle.Event.ON_RESUME -> v.onResume()
+                Lifecycle.Event.ON_PAUSE -> v.onPause()
+                Lifecycle.Event.ON_STOP -> v.onStop()
+                else -> {}
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            holder.view?.let { it.onPause(); it.onStop(); it.onDestroy() }
+            holder.view = null
+        }
+    }
+
+    Box(modifier) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                MapLibre.getInstance(ctx)
+                MapView(ctx).also { view ->
+                    holder.view = view
+                    view.onCreate(Bundle())
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) view.onStart()
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.onResume()
+                    if (embedded) {
+                        // Während die Karte bewegt wird, darf die Liste nicht mitscrollen.
+                        view.setOnTouchListener { v, e ->
+                            when (e.actionMasked) {
+                                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> v.parent?.requestDisallowInterceptTouchEvent(true)
+                                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.parent?.requestDisallowInterceptTouchEvent(false)
+                            }
+                            false
+                        }
+                    }
+                    view.getMapAsync { map -> holder.attach(map) }
+                }
+            },
+            update = {
+                holder.track = track
+                holder.fitToTrack = fitToTrack
+                holder.marker = marker
+                holder.setStyle(styleJson)
+                holder.refresh()
+            },
+        )
+    }
+}
+
+/** Hält MapLibre-Objekte zwischen Neuzeichnungen von Compose. */
+private class MapHolder(val resort: Resort) {
+    var view: MapView? = null
+    var map: MapLibreMap? = null
+    var style: Style? = null
+    private var appliedStyle: String? = null
+    var track: MapTrack? = null
+    var fitToTrack = false
+    var marker: GeoPoint? = null
+    var me: GeoPoint? = null
+    var follow = FollowMode.OFF
+    var onSelect: (MapSelection) -> Unit = {}
+    var onFollowChange: (FollowMode) -> Unit = {}
+    private var shownTrack: MapTrack? = null
+    private var shownMarker: GeoPoint? = null
+    private var shownMe: GeoPoint? = null
+    private var didFit = false
+    private val picker by lazy { ElementPicker(resort) }
+
+    fun attach(m: MapLibreMap) {
+        map = m
+        m.uiSettings.isLogoEnabled = false
+        m.uiSettings.isAttributionEnabled = false
+        m.uiSettings.isCompassEnabled = true
+        m.setMinZoomPreference(1.0)
+        m.setMaxZoomPreference(17.5)
+        m.cameraPosition = CameraPosition.Builder()
+            .target(LatLng(resort.manifest.center[1], resort.manifest.center[0]))
+            .zoom(resort.manifest.zoom)
+            .build()
+        m.addOnMapClickListener { latLng ->
+            // 22 dp Fangradius wie auf dem iPhone (Finger, dünne Linien).
+            val density = view?.resources?.displayMetrics?.density ?: 2f
+            val radius = 22 * density * m.projection.getMetersPerPixelAtLatitude(latLng.latitude)
+            picker.pick(GeoPoint(latLng.latitude, latLng.longitude), radius)?.let { onSelect(it); true } ?: false
+        }
+        // Verschieben mit dem Finger beendet das Folgen.
+        m.addOnMoveListener(object : MapLibreMap.OnMoveListener {
+            override fun onMoveBegin(detector: org.maplibre.android.gestures.MoveGestureDetector) {
+                if (follow != FollowMode.OFF) onFollowChange(FollowMode.OFF)
+            }
+            override fun onMove(detector: org.maplibre.android.gestures.MoveGestureDetector) {}
+            override fun onMoveEnd(detector: org.maplibre.android.gestures.MoveGestureDetector) {}
+        })
+        val pending = appliedStyle
+        appliedStyle = null
+        setStyle(pending)
+    }
+
+    fun setStyle(json: String?) {
+        val m = map
+        if (json == null) return
+        if (m == null) { appliedStyle = json; return }
+        if (json == appliedStyle) return
+        appliedStyle = json
+        style = null
+        m.setStyle(Style.Builder().fromJson(json)) { s ->
+            style = s
+            shownTrack = null
+            shownKey = null
+            shownMarker = null
+            shownMe = null
+            refresh()
+        }
+    }
+
+    /** Wie auf iOS: Ein Track gilt als gleich, wenn Revision, Länge, Hervorhebung und Start gleich sind. */
+    private fun key(t: MapTrack?) = t?.let { listOf(it.revision, it.points.size, it.highlight, it.heatmap, it.points.firstOrNull()?.timestamp) }
+    private var shownKey: Any? = null
+
+    fun refresh() {
+        val s = style ?: return
+        val m = map ?: return
+        val t = track
+        val k = key(t)
+        val trackChanged = k != shownKey || (t == null) != (shownTrack == null)
+        var parts: MapTrack.Parts? = null
+        if (trackChanged) {
+            shownKey = k
+            shownTrack = t
+            parts = t?.parts()
+            s.getSourceAs<GeoJsonSource>(MapStyle.TRACK_SOURCE)?.setGeoJson(
+                if (t != null && parts != null) t.lineGeoJson(parts) else EMPTY,
+            )
+            if (t != null && fitToTrack && !didFit && t.points.size >= 2) {
+                didFit = true
+                val range = t.highlight ?: (0 until t.points.size)
+                val b = LatLngBounds.Builder()
+                for (i in range) if (i in t.points.indices) t.points[i].coordinate.let { b.include(LatLng(it.latitude, it.longitude)) }
+                runCatching { m.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 80)) }
+            }
+        }
+        if (trackChanged || shownMarker != marker) {
+            shownMarker = marker
+            val json = if (t != null) t.pointsGeoJson(parts ?: t.parts(), marker)
+            else MapTrack(emptyList(), emptyList()).pointsGeoJson(MapTrack.Parts(), marker)
+            s.getSourceAs<GeoJsonSource>(MapStyle.TRACK_POINTS_SOURCE)?.setGeoJson(json)
+        }
+        val p = me
+        if (p != shownMe) {
+            shownMe = p
+            s.getSourceAs<GeoJsonSource>(MapStyle.ME_SOURCE)?.setGeoJson(MapTrack.meGeoJson(p))
+            if (p != null && follow == FollowMode.FOLLOW) {
+                val zoom = maxOf(m.cameraPosition.zoom, 14.0)
+                m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.latitude, p.longitude), zoom))
+            }
+        }
+    }
+
+    companion object {
+        const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
+    }
+}
+
+/** Eigener Standort, solange die Karte sichtbar ist (GPS alle 2 s, wie die Karte auf iOS). */
+@SuppressLint("MissingPermission")
+@Composable
+fun rememberMyLocation(context: Context): GeoPoint? {
+    var point by remember { mutableStateOf<GeoPoint?>(null) }
+    val c = context.container
+    // Während der Aufzeichnung kommt der Standort von dort (kein zweiter GPS-Abruf).
+    val live by produceState(c.tracking.live.value, c) { c.tracking.live.collect { value = it } }
+    val recording = live.isRecording
+    LaunchedEffect(live.sensors.location, recording) {
+        if (recording) live.sensors.location?.coordinate?.let { point = it }
+    }
+    DisposableEffect(recording) {
+        if (recording) return@DisposableEffect onDispose {}
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val listener = LocationListener { loc -> point = GeoPoint(loc.latitude, loc.longitude) }
+        runCatching {
+            lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { point = GeoPoint(it.latitude, it.longitude) }
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2_000L, 2f, listener, Looper.getMainLooper())
+        }
+        onDispose { lm.removeUpdates(listener) }
+    }
+    return point
+}

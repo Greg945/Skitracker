@@ -1,12 +1,26 @@
 package com.greg.skitracker.app
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.greg.skitracker.designsystem.Format
 import com.greg.skitracker.designsystem.SkitrackerTheme
 
 class MainActivity : ComponentActivity() {
+    private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (pendingStart && result[Manifest.permission.ACCESS_FINE_LOCATION] == true) container.startDay()
+        pendingStart = false
+    }
+    private var pendingStart = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -15,5 +29,85 @@ class MainActivity : ComponentActivity() {
                 RootScreen()
             }
         }
+        handle(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        container.tracking.isUIVisible = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Im Hintergrund keine UI-Updates (Akku), aber sofort speichern.
+        container.tracking.isUIVisible = false
+        container.tracking.flush()
+    }
+
+    /** Kurzbefehle (lange auf das App-Symbol drücken) und Mitteilungen. */
+    private fun handle(intent: Intent?) {
+        when (intent?.action) {
+            ACTION_START_DAY -> requestStart()
+            ACTION_STOP_DAY -> {
+                if (container.tracking.isRecording) {
+                    container.stopDay()
+                    Toast.makeText(this, "Skitag gespeichert", Toast.LENGTH_SHORT).show()
+                }
+            }
+            ACTION_DAY_STATUS -> {
+                val live = container.tracking.live.value
+                val text = if (live.isRecording) {
+                    "${live.summary.runs.size} Abfahrten, ${Format.altitude(live.metrics.descent)} Tiefenmeter, " +
+                        "schnellste ${Format.speed(live.metrics.maxSpeed)}"
+                } else "Gerade läuft kein Skitag."
+                Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+            }
+        }
+        intent?.action = null
+    }
+
+    private fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    /** Skitag starten; fragt vorher nach Standort und Mitteilungen, wenn nötig. */
+    fun requestStart() {
+        if (container.tracking.isRecording) return
+        val missing = buildList {
+            if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                add(Manifest.permission.ACCESS_FINE_LOCATION)
+                add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
+            if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        // Replays brauchen keinen Standort.
+        val usesReplay = container.settings.source.value.replayFileName != null
+        if (usesReplay || granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            container.startDay()
+            if (missing.isNotEmpty()) permissionRequest.launch(missing.toTypedArray())   // nur Mitteilungen
+        } else {
+            pendingStart = true
+            permissionRequest.launch(missing.toTypedArray())
+        }
+    }
+
+    /** Hintergrund-Standort (für den Auto-Start); Android fragt das getrennt und erst nach dem normalen Standort. */
+    fun requestBackgroundLocation() {
+        if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            permissionRequest.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        } else if (!granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) {
+            permissionRequest.launch(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+        }
+    }
+
+    companion object {
+        const val ACTION_START_DAY = "com.greg.skitracker.START_DAY"
+        const val ACTION_STOP_DAY = "com.greg.skitracker.STOP_DAY"
+        const val ACTION_DAY_STATUS = "com.greg.skitracker.DAY_STATUS"
     }
 }

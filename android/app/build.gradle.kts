@@ -2,11 +2,15 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
     namespace = "com.greg.skitracker"
-    compileSdk = 36
+    // Compose 1.13 braucht mindestens Android 37.1 zum Kompilieren (Ziel bleibt 36).
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         // Wie auf iOS die Bundle-ID: NIE ändern, sonst gilt die App als neue App und die Daten sind weg.
@@ -14,8 +18,10 @@ android {
         minSdk = 29
         targetSdk = 36
         // Version steht in AppVersion.kt (eine Quelle für Anzeige und Paket), siehe android/CLAUDE.md.
-        versionCode = 2
+        versionCode = 3
         versionName = "0.1"
+        // Nur 64-Bit-Handys und der Emulator (MapLibre bringt sonst ~50 MB Bibliotheken mit).
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
     buildTypes {
@@ -32,12 +38,27 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Gemeinsame Daten aus der iOS-App (Karten, Skigebiet, Replays) direkt als Assets, nicht kopiert:
+    // Map/…, Resorts/ischgl/…, Replays/…
+    sourceSets {
+        getByName("main") {
+            assets.srcDirs(rootProject.file("../ios/Skitracker/Resources"))
+        }
+    }
+
+    androidResources {
+        // PMTiles und JPG nicht komprimieren (werden beim ersten Start in den App-Speicher kopiert).
+        noCompress += listOf("pmtiles", "pbf", "jpg")
+    }
 }
 
 dependencies {
     implementation(project(":core"))
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.maplibre.android)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

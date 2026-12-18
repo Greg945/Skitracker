@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gegenstück zu den Siri-Kurzbefehlen (SkiDayIntents.swift): lange auf das App-Symbol drücken. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="start_day"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_start"
+        android:shortcutLongLabel="@string/shortcut_start_long">
+        <intent
+            android:action="com.greg.skitracker.START_DAY"
+            android:targetPackage="com.greg.skitracker"
+            android:targetClass="com.greg.skitracker.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="stop_day"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_stop"
+        android:shortcutLongLabel="@string/shortcut_stop_long">
+        <intent
+            android:action="com.greg.skitracker.STOP_DAY"
+            android:targetPackage="com.greg.skitracker"
+            android:targetClass="com.greg.skitracker.app.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="day_status"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_status"
+        android:shortcutLongLabel="@string/shortcut_status_long">
+        <intent
+            android:action="com.greg.skitracker.DAY_STATUS"
+            android:targetPackage="com.greg.skitracker"
+            android:targetClass="com.greg.skitracker.app.MainActivity" />
+    </shortcut>
+</shortcuts>

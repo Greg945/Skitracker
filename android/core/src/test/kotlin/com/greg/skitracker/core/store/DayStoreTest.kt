@@ -104,3 +104,19 @@ class DayStoreTest {
         assertEquals(TrackingSession.State.IDLE, session.live.value.state)
     }
 }
+
+class SeasonTotalsTest {
+    @Test
+    fun totalsSkipWalkingDays() {
+        val store = DayStore(java.nio.file.Files.createTempDirectory("season").toFile(), DayAnalyzer(resortFor = { Fixtures.ischgl }))
+        val (engine, points) = Fixtures.track("ischgl_real_day.skireplay")
+        store.finish(store.startDay(points.first().timestamp), engine, points, points.last().timestamp)
+        val (e2, p2) = Fixtures.track("ischgl_synthetic_day.skireplay")
+        store.finish(store.startDay(p2.first().timestamp, mode = TrackingMode.WALKING_TEST), e2, p2, p2.last().timestamp)
+        val t = SeasonTotals.compute(store, Fixtures.ischgl)
+        assertEquals(1, t.days)
+        assertTrue(t.runs > 0)
+        assertTrue(t.collection!!.drivenCount > 0)
+        assertNotNull(t.records.entry(com.greg.skitracker.core.analysis.RecordBook.Entry.Kind.TOP_SPEED))
+    }
+}
