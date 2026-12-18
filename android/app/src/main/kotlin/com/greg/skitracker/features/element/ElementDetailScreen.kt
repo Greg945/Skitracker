@@ -1,7 +1,156 @@
 package com.greg.skitracker.features.element
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.greg.skitracker.app.Screen
+import com.greg.skitracker.app.container
+import com.greg.skitracker.app.navigator
+import com.greg.skitracker.core.analysis.ElementStats
+import com.greg.skitracker.core.map.MapTrack
+import com.greg.skitracker.designsystem.AppCard
+import com.greg.skitracker.designsystem.AppColors
+import com.greg.skitracker.designsystem.Dot
+import com.greg.skitracker.designsystem.Format
+import com.greg.skitracker.designsystem.Radius
+import com.greg.skitracker.designsystem.ScreenHeader
+import com.greg.skitracker.designsystem.SectionTitle
+import com.greg.skitracker.designsystem.Spacing
+import com.greg.skitracker.designsystem.StatGrid
+import com.greg.skitracker.designsystem.color
+import com.greg.skitracker.features.map.ResortMap
+import com.greg.skitracker.features.season.rememberSeasonTotals
+import com.greg.skitracker.features.today.selectionKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
+/** Piste oder Lift: Daten aus dem Skigebiets-Paket und deine Fahrten darauf (wie `ElementDetailSheet.swift`). */
 @Composable
-fun ElementDetailScreen(groupKey: String) { Text("TODO") }
+fun ElementDetailScreen(groupKey: String) {
+    val c = LocalContext.current.container
+    val nav = navigator
+    val resort = c.defaultResort ?: return
+    val isLift = groupKey.startsWith("lift:")
+    val piste = if (isLift) null else resort.pisteForGroup(groupKey)
+    val lift = if (isLift) resort.liftForGroup(groupKey) else null
+    val facts = if (isLift) resort.factsForLiftGroup(groupKey) else resort.factsForPisteGroup(groupKey)
+    val totals = rememberSeasonTotals()
+    val stats by produceState<ElementStats?>(null, totals) {
+        value = totals?.let { t -> withContext(Dispatchers.Default) { ElementStats(groupKey, t.inputs) } }
+    }
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(resort.titleForGroup(groupKey), onBack = { nav.pop() })
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s),
+            verticalArrangement = Arrangement.spacedBy(Spacing.m),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                Dot(piste?.difficulty?.color ?: AppColors.lift)
+                Text(piste?.difficulty?.title ?: lift?.kind?.title ?: "", color = AppColors.textSecondary)
+            }
+            // Karte mit der Linie hervorgehoben
+            val line = (piste?.let { p -> resort.pistes.filter { it.groupKey == p.groupKey }.flatMap { it.line } } ?: lift?.line).orEmpty()
+            if (line.size >= 2) {
+                Box(Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(Radius.l))) {
+                    val pts = line.mapIndexed { i, g -> com.greg.skitracker.core.tracking.TrackPoint(i.toDouble(), g, 0.0, 0.0, 5.0) }
+                    ResortMap(
+                        resort, Modifier.fillMaxSize(), embedded = true, fitToTrack = true,
+                        track = MapTrack(pts, emptyList(), revision = groupKey.hashCode()),
+                        onSelect = { sel -> if (selectionKey(sel) != groupKey) nav.push(Screen.Element(selectionKey(sel))) },
+                    )
+                }
+            }
+            AppCard {
+                SectionTitle(if (isLift) "Lift" else "Piste")
+                StatGrid(
+                    if (isLift) listOfNotNull(
+                        "Länge" to Format.distance(facts.length),
+                        facts.bottom?.let { "Tal" to Format.altitude(it) },
+                        facts.top?.let { "Berg" to Format.altitude(it) },
+                        facts.drop?.let { "Höhenunterschied" to Format.altitude(it) },
+                        facts.gradient?.let { "Ø Steigung" to "${it.roundToInt()} %" },
+                        facts.duration?.let { "Fahrzeit" to Format.duration(it) },
+                        facts.speed?.let { "Tempo" to Format.speed(it) },
+                        facts.capacity?.let { "Kapazität" to "${it.toInt()} P./h" },
+                        if (facts.sections > 1) "Sektionen" to "${facts.sections}" else null,
+                    ) else listOfNotNull(
+                        "Länge" to Format.distance(facts.length),
+                        facts.estimatedRunTime?.let { "Fahrzeit" to "ca. ${Format.duration(it)}" },
+                        facts.top?.let { "Start" to Format.altitude(it) },
+                        facts.bottom?.let { "Ziel" to Format.altitude(it) },
+                        facts.drop?.let { "Höhenunterschied" to Format.altitude(it) },
+                        facts.gradient?.let { "Ø Gefälle" to "${it.roundToInt()} %" },
+                        if (facts.sections > 1) "Abschnitte" to "${facts.sections}" else null,
+                    ),
+                    columns = 3,
+                )
+            }
+            val s = stats
+            if (s != null && s.count > 0) {
+                AppCard {
+                    SectionTitle("Deine Fahrten") { Text("${s.count}× an ${s.dayCount} Tagen", color = AppColors.textSecondary) }
+                    StatGrid(
+                        if (isLift) listOfNotNull(
+                            s.averageWait?.let { "Ø Wartezeit" to Format.duration(it) },
+                            s.longestWait?.takeIf { it > 0 }?.let { "Längste Wartezeit" to Format.duration(it) },
+                            s.averageRideTime?.let { "Ø Fahrzeit" to Format.duration(it) },
+                            "Bergauf" to Format.altitude(s.totalAscent),
+                        ) else listOfNotNull(
+                            s.topSpeed?.let { "Höchsttempo" to Format.speed(it.maxSpeed) },
+                            s.fastestAverage?.let { "Bestes Ø" to Format.speed(it.averageSpeed) },
+                            s.fastestTime?.let { "Bestzeit" to Format.duration(it.duration) },
+                            s.averageTime?.let { "Ø Zeit" to Format.duration(it) },
+                            "Strecke" to Format.distance(s.totalDistance),
+                        ),
+                        columns = 2,
+                    )
+                    for (ride in s.rides.take(RIDE_LIMIT)) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { nav.push(Screen.DayDetail(ride.dayID)) }.padding(vertical = Spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("${Format.shortDay(ride.start)}, ${Format.time(ride.start)}", color = AppColors.textPrimary)
+                                Text(
+                                    Format.duration(ride.duration) + (ride.wait?.let { " · ${Format.duration(it)} gewartet" } ?: ""),
+                                    style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary,
+                                )
+                            }
+                            if (!isLift) Text(Format.speed(ride.maxSpeed), fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
+                            Spacer(Modifier.width(Spacing.xs))
+                        }
+                    }
+                    if (s.count > RIDE_LIMIT) Text("Die letzten $RIDE_LIMIT von ${s.count} Fahrten.", style = MaterialTheme.typography.bodySmall, color = AppColors.textTertiary)
+                }
+            } else if (s != null) {
+                Text(if (isLift) "Mit diesem Lift bist du noch nicht gefahren." else "Diese Piste bist du noch nicht gefahren.", color = AppColors.textSecondary)
+            }
+            Spacer(Modifier.height(Spacing.xl))
+        }
+    }
+}
+
+private const val RIDE_LIMIT = 20
