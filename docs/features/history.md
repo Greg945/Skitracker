@@ -15,4 +15,4 @@ Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lif
 
 ## Referenz-Code
 - iOS: `Features/Season/`, `Features/History/`, `Features/Mountain/`, `Features/Today/LiveDayView.swift`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/store/`, `app/.../features/history/DayDetailScreen.kt`, `app/.../features/season/SeasonScreen.kt`

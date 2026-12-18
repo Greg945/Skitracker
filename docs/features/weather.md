@@ -12,4 +12,4 @@ Zeigt das Wetter an tiefster Talstation und höchster Bergstation.
 
 ## Referenz-Code
 - iOS: `Core/Weather/Weather.swift`, `Infrastructure/Weather/`, `Features/Weather/WeatherCard.swift`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/weather/`, `app/.../infrastructure/WeatherService.kt`, `app/.../features/weather/WeatherViews.kt`

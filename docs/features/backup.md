@@ -13,4 +13,8 @@ Sichert alle Skitage in eine Datei und liest sie wieder ein (Pflicht, weil Daten
 
 ## Referenz-Code
 - iOS: `Infrastructure/Backup/BackupService.swift`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/backup/BackupFile.kt`, `core/.../core/store/DayStore.kt`, `app/.../features/settings/SettingsScreen.kt`
+
+## Plattform-Unterschiede
+Android: Export und Import über die System-Dateiauswahl (`CreateDocument`/`OpenDocument`). Gleiches JSON-Format,
+ein Backup vom iPhone lässt sich auf Android einlesen und umgekehrt (Test `backupRoundTripBetweenStores`).

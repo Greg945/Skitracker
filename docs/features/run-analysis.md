@@ -15,4 +15,4 @@ Zeigt je Abfahrt Heatmap und Höhenprofil, sammelt Rekorde und gefahrene Pisten.
 ## Referenz-Code
 - iOS: `Core/Analysis/RunAnalysis.swift`, `Records.swift`, `PisteCollection.swift`, `Features/Analysis/`,
   `Features/Stats/PisteCollectionView.swift`, `Features/Season/`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/analysis/`, `app/.../features/history/DayDetailScreen.kt` (RunDetailScreen)

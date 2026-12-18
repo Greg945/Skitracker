@@ -10,37 +10,33 @@ ausgelassen). Alles danach unter `ios/` bzw. `android/` ist noch offen.
 
 | Richtung | Sync-Punkt | Stand Quelle | Stand Ziel | Bemerkung |
 |---|---|---|---|---|
-| iOS → Android | `none` | iOS 2.0 (Build 9) | Android 0.1 (Build 1) | Noch nichts portiert. Erster Sync = komplette Portierung anhand `docs/features/`, Reihenfolge siehe unten. |
+| iOS → Android | `facb3f9` | iOS 2.0 (Build 9) | Android 0.2 (Build 4) | Erster Sync: komplette Portierung. Zwei Entwickler-Werkzeuge offen (siehe unten). |
 | Android → iOS | `facb3f9` | – | – | Startpunkt: Android-Grundgerüst, nichts zu übernehmen. |
 
 <!-- Maschinenlesbar für scripts/sync-status.sh. Beim Sync hier den vollen Commit eintragen. -->
-<!-- sync-point ios->android: none -->
+<!-- sync-point ios->android: facb3f9467824d96f0f3f60b00cd5ebaf8fa3533 -->
 <!-- sync-point android->ios: facb3f9467824d96f0f3f60b00cd5ebaf8fa3533 -->
 
 ## Offen (bei einem Teil-Sync bekannt, aber noch nicht übernommen)
 
-_Nichts._
+| Funktion | Richtung | Stand |
+|---|---|---|
+| Sensor-Labor (`ios/Skitracker/Features/SensorLab/`) | iOS → Android | Einzelsensoren mit Kurven und CSV-Export, reines Entwickler-Werkzeug. Bei Bedarf nachziehen. |
+| Replay-Diagnose (`ios/Skitracker/Features/Debug/SensorDebugView.swift`) | iOS → Android | Replays lassen sich über den Testmodus abspielen; die eigene Diagnose-Ansicht fehlt. |
 
 ## Bewusst nicht übernommen
 
 | Funktion / Commit | Von → Nach | Grund |
 |---|---|---|
 | Signatur-Ablauf (`docs/features/signature-expiry.md`) | iOS → Android | Gibt es auf Android nicht, APKs laufen unbegrenzt. |
-
-## Erster Sync iOS → Android: vorgeschlagene Reihenfolge
-
-Jeder Schritt ist für sich nutzbar und ein eigener Commit. Nach jedem Schritt den Stand in
-`docs/features/README.md` setzen. Der Sync-Punkt springt erst am Ende auf den iOS-Stand, mit dem begonnen wurde
-(den Commit zu Beginn notieren: `git log -1 --format=%H -- ios/`).
-
-1. `:core`: Domain, Geo, Sensor-Ereignisse, Replay-Parser, TrackPoint-Codec (Tests mit den iOS-Replays).
-2. `:core`: TrackingEngine, SegmentDetector, DayAnalyzer, MapMatcher (Golden-Tests: gleiche Zahlen wie iOS).
-3. App: Speicher (Room), Backup (iPhone-Backup muss lesbar sein), Tracking als Vordergrunddienst, Heute-Tab.
-4. App: Karte (MapLibre, gleiche PMTiles), Saison und Tagesdetail, Pisten/Lift-Detail.
-5. Rest: Analyse, Technik, Akku/Automatik, Wetter, Sturz-Hinweis, Teilen, Tag abspielen, Kurzbefehle, Entwickler-Werkzeuge.
+| Bewegungs-Coprozessor (`CMMotionActivity`) | iOS → Android | Kein Gegenstück ohne Play-Dienste; Erkennung kommt ohne Aktivitäts-Ereignisse aus. |
+| Absolute Höhe (`CMAltimeter` absolut) | iOS → Android | Gibt es auf Android nicht; Höhe aus GPS (Geoid-korrigiert) und Barometer. |
+| Siri / App Intents | iOS → Android | Ersetzt durch App Shortcuts (`shortcuts.xml`). |
+| Auto-Start „Direkt starten“ | iOS → Android | Android erlaubt keinen Start eines Standort-Dienstes aus dem Hintergrund; es kommt immer die Mitteilung. |
 
 ## Verlauf
 
 | Datum | Richtung | Bis Commit | Versionen danach | Inhalt |
 |---|---|---|---|---|
 | 18.12.2026 | – | `facb3f9` | iOS 2.0 (9), Android 0.1 (1) | Repo aufgeteilt in `ios/` und `android/`, Sync-System eingerichtet. |
+| 18.12.2026 | iOS → Android | `facb3f9` | iOS 2.0 (9), Android 0.2 (4) | Erster Sync: komplette Portierung (Kernlogik mit Tests, alle Bildschirme). Offen: Sensor-Labor, Replay-Diagnose. Noch nicht auf dem Gerät getestet. |

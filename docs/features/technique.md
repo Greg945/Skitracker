@@ -16,7 +16,11 @@ Schätzt Fahrstil aus GPS und (optional) Bewegungssensoren, auch live auf Heute.
 ## Referenz-Code
 - iOS: `Core/Analysis/TurnAnalysis.swift`, `MotionTechnique.swift`, `LiveTechnique.swift`,
   `Core/Sensors/MotionFeatures.swift`, `Features/Today/LiveTechniqueCard.swift`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/analysis/Technique.kt`, `core/.../core/sensors/MotionFeatures.kt`, `app/.../features/today/LiveCards.kt`
+
+## Plattform-Unterschiede
+Android: Beschleunigung (`TYPE_LINEAR_ACCELERATION`, `TYPE_GRAVITY`) und Gyroskop über `SensorManager`, umgerechnet auf
+die iOS-Konvention (g, Vorzeichen), damit Schwellwerte und Replays gleich bleiben. Braucht `HIGH_SAMPLING_RATE_SENSORS`.
 
 ## Tests
 Replay `ischgl_technique_demo` (mit Bewegungsdaten).

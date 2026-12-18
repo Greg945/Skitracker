@@ -16,7 +16,8 @@ Liefert Pisten, Lifte, Basiskarte, Gelände und Pistenplan der Silvretta Arena o
 ## Referenz-Code
 - iOS: `ios/Tools/fetch_resort.py`, `ios/Tools/fetch_pistenplan.sh`, `Infrastructure/ResortData/ResortLoader.swift`,
   `Core/Domain/Resort.swift`, `ResortElements.swift`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/resort/`, `app/.../infrastructure/AppAssets.kt`
 
 ## Plattform-Unterschiede
-Keine. Beim ersten Sync entscheiden, ob Android die Dateien aus `ios/` einbindet oder ob sie nach `shared/` ziehen.
+Keine. Android bindet die Dateien direkt aus `ios/Skitracker/Resources` als Assets ein (`assets.srcDirs`), es gibt
+also nur eine Kopie im Repo.

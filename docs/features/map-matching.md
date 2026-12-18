@@ -12,7 +12,7 @@ Ordnet jede Abfahrt den gefahrenen Pisten und jede Liftfahrt dem Lift zu.
 
 ## Referenz-Code
 - iOS: `Core/Matching/MapMatcher.swift`, `Core/Tracking/DayAnalyzer.swift`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/matching/`
 
 ## Tests
 `ischgl_real_day` fährt echte Pisten: Zuordnung muss die gefahrenen Pisten/Lifte treffen.

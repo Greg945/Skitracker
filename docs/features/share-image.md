@@ -11,4 +11,7 @@ Erzeugt ein Bild des Skitags (Track nach Tempo eingefärbt, Kennzahlen) zum Teil
 
 ## Referenz-Code
 - iOS: `Features/Share/ShareDayView.swift`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `app/.../features/share/ShareCard.kt`, `ShareDayScreen.kt`
+
+## Plattform-Unterschiede
+Android: Bild (1080 × 1350) wird mit `Canvas` gezeichnet und über das Android-Teilen-Menü verschickt.

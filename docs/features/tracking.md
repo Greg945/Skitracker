@@ -20,11 +20,20 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 ## Referenz-Code
 - iOS: `Core/Tracking/TrackingEngine.swift`, `Filters.swift`, `TrackingTuning.swift`, `TrackingMode.swift`,
   `Services/TrackingService.swift`, `Infrastructure/LiveSensors/`, `Infrastructure/Persistence/`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/tracking/`, `core/.../core/session/TrackingSession.kt`, `app/.../services/TrackingForegroundService.kt`, `app/.../infrastructure/LiveSensors.kt`
 
 ## Plattform-Unterschiede
-- Android: Aufzeichnung als Vordergrunddienst mit dauerhafter Mitteilung (Pflicht für Hintergrund-Standort).
-- Android-Geräte ohne Barometer: nur GPS-Höhe, Hysterese entsprechend größer.
+- Android: Aufzeichnung als Vordergrunddienst (`foregroundServiceType="location"`) mit dauerhafter Mitteilung und
+  „Beenden“-Knopf; nach einem Neustart der App läuft ein offener Tag weiter.
+- Android hat keinen Bewegungs-Coprozessor wie `CMMotionActivity`: Es gibt keine Aktivitäts-Ereignisse. Die Erkennung
+  kommt ohne aus (Stillstand und Lift über Tempo und Barometer).
+- GPS-Höhe: Android liefert Höhe über dem Ellipsoid. Ab Android 14 wird die Meereshöhe des Systems genommen, davor
+  eine feste Geoid-Korrektur für die Alpen (47,5 m).
+- Barometer: Luftdruck in hPa wird in kPa umgerechnet, relative Höhe über die Standard-Atmosphäre. Geräte ohne
+  Barometer: nur GPS-Höhe.
+- Beschleunigung/Gyroskop werden auf die iOS-Konvention umgerechnet (Einheit g, Vorzeichen wie Core Motion), damit
+  Replays und Schwellwerte gleich bleiben.
+- Speicher: Dateien je Tag (`day.json`, Trackpunkt-Blöcke im selben Binärformat) statt SwiftData.
 
 ## Tests
 Golden-Test mit den drei Ischgl-Replays: Distanz, Höhe, Höchsttempo im Toleranzbereich.

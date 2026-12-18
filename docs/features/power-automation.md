@@ -17,8 +17,10 @@ Spart Akku durch angepasste GPS-Raten und startet/stoppt optional automatisch.
 ## Referenz-Code
 - iOS: `Core/Power/PowerPolicy.swift`, `AutomationRules.swift`, `Services/AutoStartService.swift`, `BatteryMeter.swift`,
   `Features/Settings/PowerSettingsSections.swift`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/power/PowerPolicy.kt`, `app/.../features/settings/SettingsScreen.kt`, `AutoStart` in `app/.../services/Notifications.kt`
 
 ## Plattform-Unterschiede
-Android: Gebietsüberwachung per Geofencing (Play-Dienste, Rückfrage) oder eigener Standort-Check; Hintergrundstart
-eines Vordergrunddienstes ist eingeschränkt → eher Mitteilung statt Direktstart.
+- Auto-Start: Android erlaubt nicht, aus dem Hintergrund einen Standort-Vordergrunddienst zu starten. Beim Betreten
+  des Gebiets kommt deshalb immer die Mitteilung „Skitag starten?“, auch wenn „Direkt starten“ gewählt ist.
+  Gebietsüberwachung mit `LocationManager.addProximityAlert` (ohne Play-Dienste), braucht Standort „Immer zulassen“.
+- Akkuverbrauch wird über den Akkustand des Systems gemessen; beim Laden wird nicht gemessen (wie iOS).

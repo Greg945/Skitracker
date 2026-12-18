@@ -15,7 +15,7 @@ Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
 
 ## Referenz-Code
 - iOS: `Core/Tracking/SegmentDetector.swift`, `Segment.swift`, `DayAnalyzer.swift`, `Core/Domain/SegmentKind.swift`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/tracking/`
 
 ## Tests
 Alle Replays: Anzahl Abfahrten/Liftfahrten exakt, Grenzen < 30 s Abweichung, auch mit gedrosseltem GPS.

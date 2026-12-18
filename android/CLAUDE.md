@@ -13,9 +13,17 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
 
 ## Stand
 
-- 18.12.2026: **Grundgerüst** (Version 0.1, Build 1). Gradle-Projekt mit `:core` (reines Kotlin, JVM-Tests) und
-  `:app` (Compose, drei Tabs Heute/Berg/Saison als Platzhalter, Farben „Pulverschnee“ aus iOS übernommen).
-  Noch keine Funktion portiert. Nächster Schritt: erster großer Sync iOS → Android (siehe `../SYNC.md`).
+- 18.12.2026: **Erster Sync iOS → Android** (Version 0.2, Build 4), Stand iOS 2.0 (Build 9). Alle Funktionen aus
+  `../docs/features/` portiert: Aufzeichnung als Vordergrunddienst, Abschnitte, Pisten-Zuordnung, Analyse, Technik,
+  Karte (MapLibre, gleiche PMTiles), Saison, Tag- und Fahrt-Detail, Berg, Pisten-/Lift-Detail, Wartezeiten, Wetter,
+  Sturz-Hinweis, Akku-Profile, Auto-Start/-Stopp, Backup, Teilen-Bild, Tag abspielen, App Shortcuts, Testmodus,
+  „Sensoren live“. `:core`-Tests grün (37), `:app:assembleDebug` baut.
+- **Noch nicht auf dem Handy getestet** (in der Cloud gibt es keinen Emulator). Als Erstes prüfen: Karte
+  (PMTiles über `pmtiles://file://`), GPS-Höhe (Geoid-Korrektur), Barometer, Vordergrunddienst bei gesperrtem
+  Bildschirm, Auto-Start-Mitteilung.
+- Fehlt noch: Sensor-Labor, eigene Replay-Diagnose (siehe `../SYNC.md` → „Offen“).
+- Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
+  bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 
 ## Technik
 
@@ -23,7 +31,9 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
 |---|---|
 | Sprache / UI | Kotlin, Jetpack Compose (Material 3, Farben aus `designsystem/Theme.kt`) |
 | Build | Gradle 9.9 (Wrapper), Android Gradle Plugin 9.5 (eingebautes Kotlin), Kotlin 2.5, Versionen in `gradle/libs.versions.toml` |
-| SDK | `minSdk` 29 (Android 10), `compileSdk`/`targetSdk` 36 |
+| SDK | `minSdk` 29 (Android 10), `targetSdk` 36, `compileSdk` 37.2 (Compose BOM 2026.12 verlangt das) |
+| Bibliotheken | AndroidX/Compose, MapLibre Native Android, kotlinx-serialization, Coroutines |
+| ABIs | arm64-v8a (Handy) und x86_64 (Emulator), hält die APK kleiner |
 | Paket-ID | `com.greg.skitracker` – **nie ändern** (sonst neue App, Daten weg) |
 | Module | `:core` = Logik ohne Android (Gegenstück zu `ios/Skitracker/Core`), `:app` = alles mit Android |
 
@@ -32,46 +42,50 @@ Bauen und testen (aus `android/`):
 ./gradlew :core:test          # Logik-Tests, laufen überall ohne Android-SDK
 ./gradlew :app:assembleDebug  # APK -> app/build/outputs/apk/debug/app-debug.apk (braucht Android-SDK)
 ```
-Android Studio: Ordner `android/` öffnen (nicht den Hauptordner).
+Android-SDK in der Cloud: `sdkmanager "platforms;android-37.2" "build-tools;36.0.0" platform-tools` nach
+`/opt/android-sdk`, dann `ANDROID_HOME=/opt/android-sdk` oder `sdk.dir` in `local.properties` (nicht eingecheckt).
+Braucht Netzzugriff auf `dl.google.com`.
+
+Android Studio: Ordner `android/` öffnen (nicht den Hauptordner). Handy per USB mit Entwickleroptionen und
+USB-Debugging (bei Xiaomi zusätzlich „Über USB installieren“ einschalten), dann ▶ Run.
+
+Bilder, Skigebiets-Daten, Karten (PMTiles), Schriften und Replays kommen direkt aus `../ios/Skitracker/Resources`
+(`assets.srcDirs` in `app/build.gradle.kts`). Nicht kopieren.
 
 ## Architektur (spiegelt iOS)
 
 ```
-core/   com.greg.skitracker.core.*   domain, geo, sensors (Schnittstellen), tracking, analysis, matching, power, safety
-app/    com.greg.skitracker.app            Einstieg, AppTab, AppVersion
-        com.greg.skitracker.features.*     Compose-Bildschirme (today, mountain, season, …), kennen sich nicht
-        com.greg.skitracker.services       Zustand für die UI (StateFlow), TrackingService
-        com.greg.skitracker.infrastructure live Sensoren, Replay, Room, MapLibre, Backup
-        com.greg.skitracker.designsystem   Farben, Abstände, Bausteine
+core/   com.greg.skitracker.core.*   domain, geo, sensors (Schnittstellen), tracking, analysis, matching, power,
+                                     safety, weather, resort, replay, backup, store (DayStore), session
+                                     (TrackingSession), map (MapStyle)
+app/    com.greg.skitracker.app            Einstieg (SkitrackerApp/AppContainer), MainActivity, Navigation, AppVersion
+        com.greg.skitracker.features.*     Compose-Bildschirme (today, mountain, season, history, …), kennen sich nicht
+        com.greg.skitracker.services       Vordergrunddienst, Mitteilungen, Auto-Start
+        com.greg.skitracker.infrastructure live Sensoren, Assets, Einstellungen, Wetter
+        com.greg.skitracker.designsystem   Farben, Abstände, Bausteine, Format
 ```
 
-Harte Regeln (wie auf iOS):
-1. `:core` hängt von **nichts** aus Android ab (das erzwingt das Modul). Eigene Typen (`GeoPoint`, `TrackSample` …)
-   statt `android.location.Location`.
-2. Sensoren nur über eine `SensorSource`-Schnittstelle (`Flow<SensorEvent>`) und einen `SensorHub`; Live- und
-   Replay-Quellen liefern dieselben Ereignisse. Replays (`.skireplay`) aus `ios/Skitracker/Resources/Replays/`
-   sind die gemeinsamen Test-Daten: Ergebnisse müssen auf beiden Plattformen gleich sein.
-3. Tracking läuft unabhängig von der UI in einem **Vordergrunddienst** (`foregroundServiceType="location"`),
-   UI-Werte gedrosselt (höchstens ~10×/s).
-4. Alle Schwellwerte in `TrackingTuning` (Werte aus iOS übernehmen).
-5. Datei-Formate (Backup, Replay) bitgenau wie iOS, siehe `../docs/formats.md`. Ein Backup vom iPhone muss sich
-   auf Android einlesen lassen und umgekehrt.
-6. Neue Logik in `:core` immer mit Tests.
+- `AppContainer` (in `SkitrackerApp.kt`) steckt alles zusammen; Bildschirme holen es mit `context.container`.
+- `TrackingSession` in `:core` enthält die ganze Aufzeichnungs-Logik (testbar mit Replays); der
+  `TrackingForegroundService` hält nur den Prozess am Leben und zeigt die Mitteilung.
+- Speicher: `DayStore` mit Dateien je Tag (`store/days/<ID>/day.json`, `chunk-*.bin` im iOS-Trackpunkt-Format,
+  `segments.json`, `engine.json`). Kein Room.
+- Einstellungen: `SettingsStore` (SharedPreferences, je Gruppe ein JSON wie die UserDefaults-Schlüssel auf iOS).
 
-## Entsprechungen iOS → Android (Vorschlag für die Portierung)
+## Entsprechungen iOS → Android
 
 | iOS | Android |
 |---|---|
-| SwiftUI, `@Observable` | Compose, `ViewModel` + `StateFlow` |
-| SwiftData | Room (Trackpunkte als Binärblöcke wie auf iOS) |
+| SwiftUI, `@Observable` | Compose, `StateFlow` (`collectAsState`) |
+| SwiftData | `DayStore` (Dateien, Trackpunkte als Binärblöcke wie auf iOS) |
 | CoreLocation, Hintergrund-Standort | `LocationManager` (GPS-Provider) im Vordergrunddienst |
 | `CMAltimeter` (Barometer) | `Sensor.TYPE_PRESSURE` (nicht jedes Gerät hat eins → Fallback GPS-Höhe) |
-| `CMMotionActivity` | Activity Recognition (braucht Google Play-Dienste, erst nach Rückfrage) oder eigene Erkennung aus Beschleunigung |
+| `CMMotionActivity` | entfällt (keine Aktivitäts-Ereignisse; Erkennung kommt ohne aus) |
 | `CMMotionManager` | `SensorManager` (Beschleunigung, Gyroskop, Schwerkraft) |
 | MapLibre Native iOS | MapLibre Native Android (gleicher Kartenstil, gleiche PMTiles) |
 | Swift Charts | Compose `Canvas` |
-| App Intents / Siri | App Shortcuts (`shortcuts.xml`) und Schnellstart-Kachel |
-| `CLMonitor` (Auto-Start) | Geofencing (Play-Dienste) oder eigener Check per Standort-Abfrage |
+| App Intents / Siri | App Shortcuts (`shortcuts.xml`) |
+| `CLMonitor` (Auto-Start) | `LocationManager.addProximityAlert` → Mitteilung „Skitag starten?“ |
 | Signatur-Ablauf (7 Tage) | entfällt (APK läuft unbegrenzt) |
 
 ## Rahmenbedingungen
@@ -87,6 +101,5 @@ Harte Regeln (wie auf iOS):
 
 ## Offene Fragen an Greg
 
-- Welches Android-Handy (Modell, Android-Version)? Hat es ein Barometer?
-- Wo wird gebaut und installiert (Android Studio auf dem Mac oder Windows, APK per Kabel)?
-- Dürfen Google Play-Dienste genutzt werden (bessere Aktivitäts-Erkennung, Geofencing)?
+- Signaturschlüssel: Wo wird die APK für den Alltag gebaut (Android Studio auf Windows oder Mac)? Dort einen
+  Release-Schlüssel anlegen und sicher aufbewahren; ein Debug-Build reicht zum Ausprobieren.

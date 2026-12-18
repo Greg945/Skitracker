@@ -11,8 +11,8 @@ Skitag starten, beenden und Stand abfragen ohne die App zu öffnen.
 
 ## Referenz-Code
 - iOS: `App/Intents/SkiDayIntents.swift` (App Intents, Siri)
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `app/src/main/res/xml/shortcuts.xml`, `app/.../app/MainActivity.kt`
 
 ## Plattform-Unterschiede
-Android: App Shortcuts (`shortcuts.xml`, lange auf das Symbol drücken) und eine Schnellstart-Kachel;
-Google-Assistant-Anbindung nicht nötig.
+Android: App Shortcuts (`shortcuts.xml`, lange auf das Symbol drücken): „Skitag starten“, „Skitag beenden“,
+„Wie läuft's?“. Kein Siri; Google-Assistant-Anbindung und Schnellstart-Kachel gibt es (noch) nicht.

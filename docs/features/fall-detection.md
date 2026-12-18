@@ -13,7 +13,11 @@ Fragt nach einem möglichen Sturz „Alles in Ordnung?“ und bietet Notrufnumme
 
 ## Referenz-Code
 - iOS: `Core/Safety/FallDetector.swift`, `Features/Safety/FallAlertView.swift`, `Services/FallNotifier.swift`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/safety/`, `app/.../features/safety/FallAlert.kt`, `app/.../services/Notifications.kt`
+
+## Plattform-Unterschiede
+Android: Hinweis als Mitteilung mit hoher Priorität und als Dialog in der App. „Standort teilen“ schickt einen
+OpenStreetMap-Link statt eines Apple-Karten-Links.
 
 ## Tests
 Kein Fehlalarm in den Replays; UI-Test mit `-simulateFall`.

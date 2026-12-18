@@ -13,7 +13,9 @@ Hilft beim Prüfen ohne echten Skitag.
 
 ## Referenz-Code
 - iOS: `Features/Debug/`, `Features/SensorLab/`, `Infrastructure/Replay/`, `Core/Sensors/SensorSnapshot.swift`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `app/.../features/debug/SensorDebugScreen.kt`, Testmodus in `app/.../features/settings/SettingsScreen.kt`, `core/.../core/replay/`
 
 ## Plattform-Unterschiede
-Android: Sensorliste über `SensorManager`, verfügbare Sensoren je Gerät verschieden.
+Android: „Sensoren live“ und der Testmodus (Gehen, Replay als Datenquelle, Rohdaten mitschreiben) sind portiert.
+Sensor-Labor (Einzelsensoren mit Kurven, CSV) und die eigene Replay-Diagnose fehlen noch; ein Replay lässt sich über
+den Testmodus abspielen. Aktivitäts-Werte gibt es auf Android nicht. Rohdaten liegen im App-Speicher unter `Replays/`.

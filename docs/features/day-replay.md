@@ -10,4 +10,4 @@ Spielt einen gespeicherten Skitag im Zeitraffer auf der Karte ab.
 
 ## Referenz-Code
 - iOS: `Features/Replay/DayReplayView.swift`, `Core/Analysis/DayTimeline.swift`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `app/.../features/replay/DayReplayScreen.kt`, `DayTimeline` in `core/.../core/analysis/Technique.kt`

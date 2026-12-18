@@ -8,25 +8,28 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 
 | Funktion | iOS | Android |
 |---|---|---|
-| [Skitag aufzeichnen](tracking.md) | ✅ | ⏳ |
-| [Abfahrten und Liftfahrten erkennen](segments.md) | ✅ | ⏳ |
-| [Skigebiets-Daten (Ischgl)](resort-data.md) | ✅ | ⏳ |
-| [Pisten und Lifte zuordnen](map-matching.md) | ✅ | ⏳ |
-| [Karte und Pistenplan](map.md) | ✅ | ⏳ |
-| [Pisten- und Lift-Detail](element-detail.md) | ✅ | ⏳ |
-| [Abfahrts-Analyse, Rekorde, Pisten-Sammlung](run-analysis.md) | ✅ | ⏳ |
-| [Technik-Analyse](technique.md) | ✅ | ⏳ |
-| [Akku-Profile und Automatik](power-automation.md) | ✅ | ⏳ |
-| [Skitage, Tagesdetail und Saison](history.md) | ✅ | ⏳ |
-| [Backup](backup.md) | ✅ | ⏳ |
-| [Teilen-Bild](share-image.md) | ✅ | ⏳ |
-| [Tag abspielen](day-replay.md) | ✅ | ⏳ |
-| [Sprach- und Kurzbefehle](voice-shortcuts.md) | ✅ | ⏳ |
+| [Skitag aufzeichnen](tracking.md) | ✅ | ✅ |
+| [Abfahrten und Liftfahrten erkennen](segments.md) | ✅ | ✅ |
+| [Skigebiets-Daten (Ischgl)](resort-data.md) | ✅ | ✅ |
+| [Pisten und Lifte zuordnen](map-matching.md) | ✅ | ✅ |
+| [Karte und Pistenplan](map.md) | ✅ | ✅ |
+| [Pisten- und Lift-Detail](element-detail.md) | ✅ | ✅ |
+| [Abfahrts-Analyse, Rekorde, Pisten-Sammlung](run-analysis.md) | ✅ | ✅ |
+| [Technik-Analyse](technique.md) | ✅ | ✅ |
+| [Akku-Profile und Automatik](power-automation.md) | ✅ | ✅ |
+| [Skitage, Tagesdetail und Saison](history.md) | ✅ | ✅ |
+| [Backup](backup.md) | ✅ | ✅ |
+| [Teilen-Bild](share-image.md) | ✅ | ✅ |
+| [Tag abspielen](day-replay.md) | ✅ | ✅ |
+| [Sprach- und Kurzbefehle](voice-shortcuts.md) | ✅ | ✅ |
 | [Signatur-Ablauf](signature-expiry.md) | ✅ | ➖ |
-| [Wartezeiten](wait-times.md) | ✅ | ⏳ |
-| [Sturz-Hinweis](fall-detection.md) | ✅ | ⏳ |
-| [Wetter](weather.md) | ✅ | ⏳ |
-| [Entwickler-Werkzeuge](developer-tools.md) | ✅ | ⏳ |
-| [Design „Pulverschnee“](design-pulverschnee.md) | ✅ | 🟡 |
+| [Wartezeiten](wait-times.md) | ✅ | ✅ |
+| [Sturz-Hinweis](fall-detection.md) | ✅ | ✅ |
+| [Wetter](weather.md) | ✅ | ✅ |
+| [Entwickler-Werkzeuge](developer-tools.md) | ✅ | 🟡 |
+| [Design „Pulverschnee“](design-pulverschnee.md) | ✅ | ✅ |
+
+Android-Stand 0.2 (Build 4): alles gebaut und kompiliert, auf dem Handy aber noch nicht ausprobiert.
+Was fehlt oder anders ist, steht in der jeweiligen Datei unter „Plattform-Unterschiede“ und in [`../../SYNC.md`](../../SYNC.md).
 
 Gemeinsame Dateiformate: [`../formats.md`](../formats.md).

@@ -11,4 +11,4 @@ Zeigt eigene Wartezeiten je Lift und Uhrzeit.
 
 ## Referenz-Code
 - iOS: `Core/Analysis/WaitTimes.swift`, `Features/Stats/WaitTimesView.swift`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/analysis/`, `app/.../features/mountain/MountainScreen.kt` (WaitTimesScreen)

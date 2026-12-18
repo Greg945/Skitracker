@@ -19,7 +19,8 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
 ## Referenz-Code
 - iOS: `Features/Map/`, `Infrastructure/Map/MapStyle.swift`, `Core/Matching/ElementPicker.swift`,
   `Core/Geo/PlanProjection.swift`, `Infrastructure/LiveSensors/LiveCompass.swift`
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/map/MapStyle.kt`, `app/.../features/map/ResortMap.kt`, `app/.../features/mountain/MountainScreen.kt`
 
 ## Plattform-Unterschiede
-Android nutzt MapLibre Native Android mit demselben Stil und denselben PMTiles.
+Android nutzt MapLibre Native Android mit demselben Stil und denselben PMTiles (`pmtiles://file://…`, beim ersten
+Start aus den App-Daten kopiert). Der Pistenplan ist ein zoombares Bild mit Standort-Punkt.
