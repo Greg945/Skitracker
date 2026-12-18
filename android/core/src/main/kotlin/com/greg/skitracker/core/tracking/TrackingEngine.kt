@@ -172,7 +172,8 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
 
     private fun updateAltitude() {
         val alt = fusion.altitude ?: return
-        elevation.add(alt, tuning.altitudeHysteresis)
+        val hysteresis = if (fusion.hasBarometer) tuning.altitudeHysteresis else tuning.gpsOnlyAltitudeHysteresis
+        elevation.add(alt, hysteresis)
         metrics.ascent = elevation.ascent
         metrics.descent = elevation.descent
         metrics.currentAltitude = alt

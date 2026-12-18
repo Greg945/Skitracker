@@ -18,9 +18,15 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   Karte (MapLibre, gleiche PMTiles), Saison, Tag- und Fahrt-Detail, Berg, Pisten-/Lift-Detail, Wartezeiten, Wetter,
   Sturz-Hinweis, Akku-Profile, Auto-Start/-Stopp, Backup, Teilen-Bild, Tag abspielen, App Shortcuts, Testmodus,
   „Sensoren live“. `:core`-Tests grün (37), `:app:assembleDebug` baut.
-- **Noch nicht auf dem Handy getestet** (in der Cloud gibt es keinen Emulator). Als Erstes prüfen: Karte
-  (PMTiles über `pmtiles://file://`), GPS-Höhe (Geoid-Korrektur), Barometer, Vordergrunddienst bei gesperrtem
-  Bildschirm, Auto-Start-Mitteilung.
+- 18.12.2026: **Erster Test auf dem Redmi** per USB/adb vom Windows-PC (Build 5). Karte mit PMTiles, Live-Sensoren,
+  Replay-Tag und Vordergrunddienst laufen. Das Redmi hat **kein Barometer**: Höhe nur aus GPS, deshalb eigene
+  Hysterese `gpsOnlyAltitudeHysteresis` (8 m), getestet mit `GpsOnlyAltitudeTest`. Noch offen: echter Tag am Berg,
+  Auto-Start-Mitteilung, MIUI-Akkusparmodus bei langer Aufzeichnung.
+- Debuggen am Handy: Android-SDK auf Gregs Windows-PC unter `%LOCALAPPDATA%\Android\Sdk` (adb in `platform-tools`),
+  Repo in `C:\Users\winde\Projekte\Skitracker`, JDK 21 (`C:\Program Files\Eclipse Adoptium\jdk-21.0.9.10-hotspot`).
+  Bauen: `gradlew.bat :app:assembleDebug`, installieren: `adb install -r app\build\outputs\apk\debug\app-debug.apk`
+  (Xiaomi fragt beim Installieren über USB am Handy nach). Debug-APKs aus der Cloud haben einen anderen Schlüssel
+  als die vom PC; Wechsel nur mit Deinstallieren (Daten weg, vorher Backup).
 - Fehlt noch: Sensor-Labor, eigene Replay-Diagnose (siehe `../SYNC.md` → „Offen“).
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).

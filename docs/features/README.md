@@ -29,7 +29,8 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Entwickler-Werkzeuge](developer-tools.md) | ✅ | 🟡 |
 | [Design „Pulverschnee“](design-pulverschnee.md) | ✅ | ✅ |
 
-Android-Stand 0.2 (Build 4): alles gebaut und kompiliert, auf dem Handy aber noch nicht ausprobiert.
+Android-Stand 0.2 (Build 5): alles gebaut; am 18.12.2026 erstmals auf dem Redmi Note 10 Pro getestet (Karte,
+Live-Sensoren, Replay-Tag, Aufzeichnung als Vordergrunddienst laufen). Noch offen: ein echter Tag am Berg.
 Was fehlt oder anders ist, steht in der jeweiligen Datei unter „Plattform-Unterschiede“ und in [`../../SYNC.md`](../../SYNC.md).
 
 Gemeinsame Dateiformate: [`../formats.md`](../formats.md).

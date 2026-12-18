@@ -25,6 +25,11 @@ data class TrackingTuning(
     val speedSmoothing: Double = 0.5,
     /** Höhenmeter erst zählen, wenn sich die Höhe so weit (m) in eine Richtung bewegt hat. */
     val altitudeHysteresis: Double = 2.0,
+    /**
+     * Wie [altitudeHysteresis], aber für Geräte ohne Barometer (Höhe nur aus GPS). GPS-Höhe rauscht um
+     * mehrere Meter; mit 2 m würden die Tages-Höhenmeter um bis zu 16 % zu hoch (Replays ohne Barometer).
+     */
+    val gpsOnlyAltitudeHysteresis: Double = 8.0,
     /** Wie stark GPS-Höhe die Barometer-Drift pro Messung korrigiert (0…1). */
     val altitudeGPSCorrectionGain: Double = 0.02,
     /** GPS-Höhe nur zur Korrektur nutzen, wenn ihre Genauigkeit besser ist (m). */
