@@ -1,0 +1,308 @@
+package com.greg.skitracker.core.tracking
+
+import com.greg.skitracker.core.domain.Resort
+import com.greg.skitracker.core.domain.SegmentKind
+import com.greg.skitracker.core.domain.Time
+import com.greg.skitracker.core.geo.GeoMath
+import com.greg.skitracker.core.matching.ElementMatch
+import com.greg.skitracker.core.matching.MapMatcher
+import kotlinx.serialization.Serializable
+import kotlin.math.max
+import kotlin.math.min
+
+/** Ein Abschnitt des Skitags (Abfahrt, Liftfahrt, Pause, …) mit eigener Statistik. */
+@Serializable
+data class Segment(
+    val kind: SegmentKind,
+    val start: Time,
+    val end: Time,
+    /** Index des ersten und letzten Punkts (inklusive). */
+    val startIndex: Int,
+    val endIndex: Int,
+    /** Strecke in m. */
+    val distance: Double = 0.0,
+    val ascent: Double = 0.0,
+    val descent: Double = 0.0,
+    /** Höchstgeschwindigkeit in m/s (über 3 Punkte gehalten). */
+    val maxSpeed: Double = 0.0,
+    val startAltitude: Double = 0.0,
+    val endAltitude: Double = 0.0,
+    /** Pisten bzw. Lift in zeitlicher Reihenfolge; null ohne Skigebietsdaten. */
+    val matches: List<ElementMatch>? = null,
+) {
+    /** Hauptpiste bzw. Lift: der längste zugeordnete Teil. */
+    val primaryKey: String? get() = matches?.filter { it.key != null }?.maxByOrNull { it.distance }?.key
+    val duration: Double get() = end - start
+    val averageSpeed: Double get() = if (duration > 0) distance / duration else 0.0
+    val pointCount: Int get() = endIndex - startIndex + 1
+}
+
+/** Kennzahlen eines Tages, abgeleitet aus seinen Abschnitten. */
+class DaySummary(segments: List<Segment>) {
+    val runs = mutableListOf<Segment>()
+    val lifts = mutableListOf<Segment>()
+    private val timeByKind = mutableMapOf<SegmentKind, Double>()
+    var runDistance = 0.0
+        private set
+
+    init {
+        for (s in segments) {
+            timeByKind[s.kind] = (timeByKind[s.kind] ?: 0.0) + s.duration
+            when (s.kind) {
+                SegmentKind.RUN -> { runs.add(s); runDistance += s.distance }
+                SegmentKind.LIFT -> lifts.add(s)
+                else -> Unit
+            }
+        }
+    }
+
+    fun time(kind: SegmentKind): Double = timeByKind[kind] ?: 0.0
+
+    /** Wie oft jede Piste gefahren wurde (eine Abfahrt zählt je Piste höchstens einmal). */
+    val pisteCounts: Map<String, Int>
+        get() {
+            val counts = mutableMapOf<String, Int>()
+            for (run in runs) for (key in (run.matches ?: emptyList()).mapNotNull { it.key }.toSet()) {
+                counts[key] = (counts[key] ?: 0) + 1
+            }
+            return counts
+        }
+
+    /** Wie oft jeder Lift genommen wurde. */
+    val liftCounts: Map<String, Int>
+        get() {
+            val counts = mutableMapOf<String, Int>()
+            for (lift in lifts) lift.primaryKey?.let { counts[it] = (counts[it] ?: 0) + 1 }
+            return counts
+        }
+
+    val longestRun: Segment? get() = runs.maxByOrNull { it.distance }
+    val fastestRun: Segment? get() = runs.maxByOrNull { it.maxSpeed }
+
+    companion object {
+        /** Wartezeit (Anstehen) direkt vor einer Liftfahrt. */
+        fun waitBefore(lift: Segment, segments: List<Segment>): Double? {
+            val i = segments.indexOf(lift)
+            if (i <= 0 || segments[i - 1].kind != SegmentKind.QUEUE) return null
+            return segments[i - 1].duration
+        }
+    }
+}
+
+/** Einstellungen der Abschnitts-Erkennung. Werte wie iOS (`SegmentTuning`). */
+@Serializable
+data class SegmentTuning(
+    val verticalWindow: Double = 10.0,
+    val stationarySpeed: Double = 1.0,
+    val liftClimbRate: Double = 0.3,
+    val runSinkRate: Double = 0.3,
+    val flatRunSpeed: Double = 3.0,
+    val minSegmentDuration: Double = 15.0,
+    val maxRunInterruption: Double = 120.0,
+    val minLiftAscent: Double = 50.0,
+    val minLiftDuration: Double = 60.0,
+    val minRunDescent: Double = 30.0,
+    val minRunMaxSpeed: Double = 4.0,
+    val maxQueueDuration: Double = 20 * 60.0,
+    val altitudeHysteresis: Double = 2.0,
+    val maxGapForDistance: Double = 120.0,
+) {
+    companion object {
+        val standard = SegmentTuning()
+    }
+}
+
+/**
+ * Teilt die Punkte eines Tages in Abfahrten, Liftfahrten, Pausen, Anstehen und Gehen.
+ * Rein und deterministisch. Gegenstück zu `Core/Tracking/SegmentDetector.swift`.
+ */
+object SegmentDetector {
+    /** Bei Änderungen am Verfahren erhöhen (wie iOS). */
+    const val VERSION = 2
+
+    fun detect(points: List<TrackPoint>, tuning: SegmentTuning = SegmentTuning.standard): List<Segment> {
+        if (points.size < 2) return emptyList()
+        val labels = rawLabels(points, tuning)
+
+        var segs = mutableListOf<Segment>()
+        var start = 0
+        for (i in 1..points.size) {
+            if (i == points.size || labels[i] != labels[start]) {
+                segs.add(makeSegment(labels[start], points, start, i - 1, tuning))
+                start = i
+            }
+        }
+
+        segs = absorbTiny(segs, points, tuning)
+        segs = relabelImplausible(segs, tuning)
+        segs = merge(segs, points, tuning)
+        segs = bridgeRunInterruptions(segs, points, tuning)
+        segs = relabelImplausible(segs, tuning)
+        segs = merge(segs, points, tuning)
+        for (i in 0 until segs.size - 1) {
+            if (segs[i].kind == SegmentKind.PAUSE && segs[i + 1].kind == SegmentKind.LIFT &&
+                segs[i].duration <= tuning.maxQueueDuration
+            ) {
+                segs[i] = segs[i].copy(kind = SegmentKind.QUEUE)
+            }
+        }
+        return segs
+    }
+
+    private fun rawLabels(p: List<TrackPoint>, tuning: SegmentTuning): Array<SegmentKind> {
+        val labels = Array(p.size) { SegmentKind.OTHER }
+        var lo = 0
+        var hi = 0
+        for (i in p.indices) {
+            val t = p[i].timestamp
+            while (p[lo].timestamp < t - tuning.verticalWindow) lo += 1
+            while (hi + 1 < p.size && p[hi + 1].timestamp <= t + tuning.verticalWindow) hi += 1
+            val a = min(lo, max(i - 1, 0))
+            val b = max(hi, min(i + 1, p.size - 1))
+            val dt = p[b].timestamp - p[a].timestamp
+            val vz = if (dt > 0) (p[b].altitude - p[a].altitude) / dt else 0.0
+            val v = p[i].speed
+            labels[i] = when {
+                vz > tuning.liftClimbRate && v >= tuning.stationarySpeed -> SegmentKind.LIFT
+                v < tuning.stationarySpeed -> SegmentKind.PAUSE
+                vz < -tuning.runSinkRate || v >= tuning.flatRunSpeed -> SegmentKind.RUN
+                else -> SegmentKind.WALK
+            }
+        }
+        return labels
+    }
+
+    private fun absorbTiny(input: List<Segment>, p: List<TrackPoint>, tuning: SegmentTuning): MutableList<Segment> {
+        var segs = input.toMutableList()
+        fun span(i: Int): Double =
+            if (i + 1 < segs.size) segs[i + 1].start - segs[i].start else segs[i].duration
+        while (segs.size > 1) {
+            val i = segs.indices.filter { span(it) < tuning.minSegmentDuration }.minByOrNull { span(it) } ?: break
+            val prev = if (i > 0) segs[i - 1] else null
+            val next = if (i + 1 < segs.size) segs[i + 1] else null
+            val kind = if (prev != null && next != null) {
+                if (prev.kind == next.kind || prev.duration >= next.duration) prev.kind else next.kind
+            } else {
+                (prev ?: next)!!.kind
+            }
+            segs[i] = segs[i].copy(kind = kind)
+            segs = merge(segs, p, tuning)
+        }
+        return segs
+    }
+
+    private fun bridgeRunInterruptions(
+        input: List<Segment>, p: List<TrackPoint>, tuning: SegmentTuning,
+    ): MutableList<Segment> {
+        var segs = input.toMutableList()
+        var i = 1
+        while (i + 1 < segs.size) {
+            val next = (i until segs.size).firstOrNull { segs[it].kind == SegmentKind.RUN }
+            val ok = segs[i - 1].kind == SegmentKind.RUN && segs[i].kind != SegmentKind.RUN && next != null &&
+                segs[next].start - segs[i].start <= tuning.maxRunInterruption &&
+                (i until next).all { segs[it].kind != SegmentKind.LIFT || segs[it].ascent < tuning.minLiftAscent }
+            if (!ok) {
+                i += 1
+                continue
+            }
+            for (k in i until next!!) segs[k] = segs[k].copy(kind = SegmentKind.RUN)
+            segs = merge(segs, p, tuning)
+            i = max(1, i - 1)
+        }
+        return segs
+    }
+
+    private fun relabelImplausible(input: List<Segment>, tuning: SegmentTuning): MutableList<Segment> =
+        input.map { s ->
+            when {
+                s.kind == SegmentKind.LIFT && (s.ascent < tuning.minLiftAscent || s.duration < tuning.minLiftDuration) ->
+                    s.copy(kind = SegmentKind.WALK)
+                s.kind == SegmentKind.RUN && (s.descent < tuning.minRunDescent || s.maxSpeed < tuning.minRunMaxSpeed) ->
+                    s.copy(kind = if (s.maxSpeed < tuning.stationarySpeed) SegmentKind.PAUSE else SegmentKind.WALK)
+                else -> s
+            }
+        }.toMutableList()
+
+    private fun merge(segs: List<Segment>, p: List<TrackPoint>, tuning: SegmentTuning): MutableList<Segment> {
+        val out = mutableListOf<Segment>()
+        for (s in segs) {
+            val last = out.lastOrNull()
+            if (last != null && last.kind == s.kind) {
+                out[out.size - 1] = makeSegment(s.kind, p, last.startIndex, s.endIndex, tuning)
+            } else {
+                out.add(s)
+            }
+        }
+        return out
+    }
+
+    fun makeSegment(kind: SegmentKind, p: List<TrackPoint>, a: Int, b: Int, tuning: SegmentTuning): Segment {
+        var distance = 0.0
+        var maxSpeed = 0.0
+        val elevation = ElevationCounter()
+        val window = ArrayList<Double>(4)
+        for (i in a..b) {
+            elevation.add(p[i].altitude, tuning.altitudeHysteresis)
+            window.add(p[i].speed)
+            if (window.size > 3) window.removeAt(0)
+            if (window.size == 3) maxSpeed = max(maxSpeed, window.min())
+            if (i == a) continue
+            val dt = p[i].timestamp - p[i - 1].timestamp
+            val v0 = p[i - 1].speed
+            val v1 = p[i].speed
+            if (dt <= 0 || (v1 < tuning.stationarySpeed && v0 < tuning.stationarySpeed)) continue
+            distance += if (dt <= tuning.maxGapForDistance) (v0 + v1) / 2 * dt
+            else GeoMath.distance(p[i - 1].coordinate, p[i].coordinate)
+        }
+        if (b - a + 1 < 3) maxSpeed = (a..b).minOfOrNull { p[it].speed } ?: 0.0
+        return Segment(
+            kind = kind, start = p[a].timestamp, end = p[b].timestamp, startIndex = a, endIndex = b,
+            distance = distance, ascent = elevation.ascent, descent = elevation.descent, maxSpeed = maxSpeed,
+            startAltitude = p[a].altitude, endAltitude = p[b].altitude,
+        )
+    }
+}
+
+/** Wertet die Punkte eines Tages aus: Abschnitte erkennen, dann Pisten und Lifte zuordnen. */
+class DayAnalyzer(
+    val tuning: SegmentTuning = SegmentTuning.standard,
+    /** Liefert das Skigebiet zu den Punkten (oder null, dann ohne Zuordnung). */
+    val resortFor: (List<TrackPoint>) -> Resort? = { null },
+) {
+    data class Result(val segments: List<Segment>, val resortID: String? = null)
+
+    fun analyze(points: List<TrackPoint>): Result {
+        val segments = SegmentDetector.detect(points, tuning).toMutableList()
+        val resort = resortFor(points) ?: return Result(segments)
+        val pistes = MapMatcher.pistes(resort)
+        val lifts = MapMatcher.lifts(resort)
+        for (i in segments.indices) {
+            val range = segments[i].startIndex..segments[i].endIndex
+            val matches = when (segments[i].kind) {
+                SegmentKind.RUN -> pistes.match(points, range)
+                SegmentKind.LIFT -> lifts.match(points, range)
+                else -> null
+            } ?: continue
+            segments[i] = segments[i].copy(matches = matches.map { m -> withTiming(m, points) })
+        }
+        return Result(segments, resort.id)
+    }
+
+    /** Zeit und Tempo je Teil, für Bestwerte pro Piste. */
+    private fun withTiming(m: ElementMatch, points: List<TrackPoint>): ElementMatch {
+        val lo = max(m.startIndex, 0)
+        val hi = min(m.endIndex, points.size - 1)
+        if (hi < lo) return m
+        val maxSpeed = if (hi - lo >= 2) {
+            (lo + 1..hi - 1).maxOf { minOf(points[it - 1].speed, points[it].speed, points[it + 1].speed) }
+        } else {
+            (lo..hi).maxOf { points[it].speed }
+        }
+        return m.copy(duration = points[hi].timestamp - points[lo].timestamp, maxSpeed = maxSpeed)
+    }
+
+    companion object {
+        /** Bei Änderungen an Erkennung, Zuordnung oder Skigebietsdaten erhöhen (wie iOS). */
+        const val VERSION = 4
+    }
+}

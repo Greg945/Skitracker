@@ -13,7 +13,14 @@ class GeoMathTest {
 
     @Test
     fun oneDegreeLatitudeIsAbout111Km() {
-        val d = GeoMath.distance(GeoPoint(46.0, 10.0), GeoPoint(47.0, 10.0))
-        assertEquals(111_195.0, d, 50.0)
+        assertEquals(111_195.0, GeoMath.distance(GeoPoint(46.0, 10.0), GeoPoint(47.0, 10.0)), 50.0)
+    }
+
+    @Test
+    fun bearingAndDestinationAgree() {
+        val a = GeoPoint(46.98, 10.31)
+        val b = GeoMath.destination(a, 90.0, 1000.0)
+        assertEquals(1000.0, GeoMath.distance(a, b), 2.0)
+        assertEquals(90.0, GeoMath.bearing(a, b), 0.5)
     }
 }

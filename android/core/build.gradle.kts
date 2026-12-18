@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 // Harte Regel: hier KEINE Android-, Compose- oder sonstigen Framework-Abhängigkeiten.
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 java {
@@ -18,6 +19,16 @@ kotlin {
 }
 
 dependencies {
+    api(libs.kotlinx.serialization.json)
+    api(libs.kotlinx.coroutines.core)
+
     testImplementation(libs.kotlin.test)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+}
+
+// Die Replays der iOS-App sind die gemeinsamen Test-Daten beider Plattformen.
+tasks.test {
+    systemProperty("replayDir", rootProject.file("../ios/Skitracker/Resources/Replays").absolutePath)
+    systemProperty("resortDir", rootProject.file("../ios/Skitracker/Resources/Resorts").absolutePath)
 }

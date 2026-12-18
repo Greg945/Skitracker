@@ -1,0 +1,89 @@
+package com.greg.skitracker.core.safety
+
+import com.greg.skitracker.core.domain.GeoPoint
+import com.greg.skitracker.core.domain.Resort
+import com.greg.skitracker.core.domain.Time
+import com.greg.skitracker.core.geo.GeoMath
+import com.greg.skitracker.core.sensors.LocationReading
+import com.greg.skitracker.core.sensors.MotionReading
+
+/**
+ * Sturz-Hinweis: abruptes Anhalten aus schneller Fahrt, danach Liegenbleiben, nicht an einer Talstation.
+ * Mit Bewegungssensoren muss zusätzlich ein Stoß messbar sein. Gegenstück zu `Core/Safety/FallDetector.swift`.
+ */
+class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> = emptyList()) {
+    constructor(resort: Resort?, tuning: Tuning = Tuning()) :
+        this(tuning, resort?.lifts?.mapNotNull { it.line.firstOrNull() } ?: emptyList())
+
+    data class Tuning(
+        val fastSpeed: Double = 8.3,
+        val stopWithin: Double = 3.0,
+        val stillSpeed: Double = 1.0,
+        val stillFor: Double = 45.0,
+        val stillRadius: Double = 15.0,
+        val liftBaseRadius: Double = 120.0,
+        val cooldown: Double = 600.0,
+        val minImpact: Double = 1.5,
+        val impactWindow: Double = 5.0,
+    )
+
+    data class Alert(val time: Time, val coordinate: GeoPoint, val speedBefore: Double)
+
+    private data class Candidate(val time: Time, val at: GeoPoint, val speed: Double)
+
+    private val recent = mutableListOf<Pair<Time, Double>>()
+    private var candidate: Candidate? = null
+    private var lastAlert: Time? = null
+    private val impacts = mutableListOf<Pair<Time, Double>>()
+
+    /** Merkt sich die Stöße der Bewegungssensoren. */
+    fun noteMotion(m: MotionReading) {
+        impacts.add(m.timestamp to m.peakAcceleration)
+        impacts.removeAll { m.timestamp - it.first > tuning.stillFor + tuning.impactWindow * 4 }
+    }
+
+    private fun impactConfirms(time: Time): Boolean {
+        val from = time - tuning.stopWithin - tuning.impactWindow
+        val to = time + tuning.impactWindow
+        val window = impacts.filter { it.first in from..to }
+        if (window.isEmpty()) return true
+        return window.any { it.second >= tuning.minImpact }
+    }
+
+    /** Verarbeitet eine GPS-Messung; gibt einen Hinweis zurück, wenn ein Sturz wahrscheinlich ist. */
+    fun process(r: LocationReading): Alert? {
+        val v = r.speed
+        if (r.horizontalAccuracy > 30 || v == null || v < 0) return null
+        val t = r.timestamp
+        recent.add(t to v)
+        recent.removeAll { t - it.first > tuning.stopWithin + 1 }
+
+        candidate?.let { c ->
+            if (GeoMath.distance(c.at, r.coordinate) > tuning.stillRadius || v > tuning.stillSpeed * 2) {
+                candidate = null
+            } else if (t - c.time >= tuning.stillFor) {
+                candidate = null
+                if (!impactConfirms(c.time)) return null
+                lastAlert = t
+                return Alert(c.time, c.at, c.speed)
+            }
+            return null
+        }
+        lastAlert?.let { if (t - it < tuning.cooldown) return null }
+        if (v > tuning.stillSpeed) return null
+        val fast = recent.filter { t - it.first <= tuning.stopWithin }.maxOfOrNull { it.second } ?: return null
+        if (fast < tuning.fastSpeed) return null
+        if (liftBases.any { GeoMath.distance(it, r.coordinate) < tuning.liftBaseRadius }) return null
+        candidate = Candidate(t, r.coordinate, fast)
+        return null
+    }
+}
+
+/** Notrufnummern (Ischgl in Österreich, Samnaun in der Schweiz). */
+object EmergencyNumbers {
+    val all = listOf(
+        "Euronotruf" to "112",
+        "Bergrettung Österreich" to "140",
+        "Rega Schweiz" to "1414",
+    )
+}
