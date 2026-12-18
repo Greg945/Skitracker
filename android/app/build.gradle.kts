@@ -14,7 +14,7 @@ android {
         minSdk = 29
         targetSdk = 36
         // Version steht in AppVersion.kt (eine Quelle für Anzeige und Paket), siehe android/CLAUDE.md.
-        versionCode = 1
+        versionCode = 2
         versionName = "0.1"
     }
 

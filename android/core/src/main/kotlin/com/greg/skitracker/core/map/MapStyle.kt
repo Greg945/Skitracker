@@ -1,0 +1,519 @@
+package com.greg.skitracker.core.map
+
+import com.greg.skitracker.core.analysis.SpeedHeatmap
+import com.greg.skitracker.core.analysis.SpeedScale
+import com.greg.skitracker.core.domain.GeoPoint
+import com.greg.skitracker.core.domain.PisteDifficulty
+import com.greg.skitracker.core.domain.Resort
+import com.greg.skitracker.core.domain.SegmentKind
+import com.greg.skitracker.core.tracking.Segment
+import com.greg.skitracker.core.tracking.TrackPoint
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.util.Locale
+
+/** Wandelt Map/List/Zahl/Text in JSON (damit sich Kartenstile wie auf iOS als Wörterbuch schreiben lassen). */
+fun json(value: Any?): JsonElement = when (value) {
+    null -> JsonNull
+    is JsonElement -> value
+    is String -> JsonPrimitive(value)
+    is Number -> JsonPrimitive(value)
+    is Boolean -> JsonPrimitive(value)
+    is Map<*, *> -> JsonObject(value.entries.associate { (k, v) -> k.toString() to json(v) })
+    is List<*> -> JsonArray(value.map { json(it) })
+    else -> error("Nicht als JSON darstellbar: $value")
+}
+
+/**
+ * Kartenstil wie `MapStyle.swift`: Weltkarte, Alpenraum und Skigebiet (Basiskarte, Gelände) als PMTiles,
+ * dazu Pisten, Lifte und Ebenen für einen Track. Pisten und Lifte stecken hier direkt als GeoJSON-Quellen im
+ * Stil (iOS fügt sie zur Laufzeit hinzu; das Ergebnis ist dasselbe). Ohne `online` kein Netzzugriff.
+ */
+object MapStyle {
+    val fonts = listOf("NotoSansRegular", "NotoSansMedium", "NotoSansItalic")
+    const val ONLINE_TILE_JSON = "https://tiles.openfreemap.org/planet"
+    const val ONLINE_ATTRIBUTION = "Online-Karte: OpenFreeMap © OpenMapTiles, Daten © OpenStreetMap-Mitwirkende"
+
+    /** Quellen, die zur Laufzeit befüllt werden. */
+    const val TRACK_SOURCE = "track"
+    const val TRACK_POINTS_SOURCE = "track-points"
+    const val ME_SOURCE = "me"
+
+    /** Eine Offline-Basiskarte (Protomaps-Schema). `url` z. B. `file:///…/ischgl.basemap.pmtiles`. */
+    data class Basemap(val id: String, val url: String, val minzoom: Double, val detailMaxzoom: Double?)
+
+    /**
+     * Vollständiger Stil. `world`, `alps`, `terrain` dürfen fehlen. `glyphs`: Ordner-URL ohne Schrägstrich am Ende,
+     * darin `<Schrift>/<Bereich>.pbf`.
+     */
+    fun build(
+        resort: Resort?,
+        resortBasemap: String?,
+        world: String?,
+        alps: String?,
+        terrain: String?,
+        glyphs: String,
+        online: Boolean,
+    ): String {
+        val basemaps = mutableListOf<Basemap>()
+        if (world != null) basemaps += Basemap("world", world, 0.0, if (online) 7.0 else null)
+        if (alps != null) basemaps += Basemap("alps", alps, 5.5, if (online) 9.0 else null)
+        if (resortBasemap != null) basemaps += Basemap("basemap", resortBasemap, if (basemaps.isEmpty()) 0.0 else 8.0, null)
+        val style = makeStyle(basemaps, if (online) ONLINE_TILE_JSON else null, terrain, glyphs)
+        @Suppress("UNCHECKED_CAST")
+        val sources = style["sources"] as MutableMap<String, Any?>
+        @Suppress("UNCHECKED_CAST")
+        val layers = style["layers"] as MutableList<Any?>
+        if (resort != null) addResort(resort, sources, layers)
+        addTrack(sources, layers)
+        return json(style).toString()
+    }
+
+    fun makeStyle(basemaps: List<Basemap>, online: String?, terrain: String?, glyphs: String): MutableMap<String, Any?> {
+        val sources = mutableMapOf<String, Any?>()
+        val layers = mutableListOf<Any?>(
+            mapOf("id" to "background", "type" to "background", "paint" to mapOf("background-color" to "#f3f4fa")),
+        )
+        basemaps.forEachIndexed { i, b ->
+            val source = mutableMapOf<String, Any?>("type" to "vector", "url" to "pmtiles://" + b.url)
+            if (i == 0) source["attribution"] = "© OpenStreetMap, Protomaps"
+            sources[b.id] = source
+            if (b.id == "basemap" && online != null) {
+                sources["online"] = mapOf("type" to "vector", "url" to online)
+                layers.addAll(onlineLayers("online"))
+            }
+            layers.addAll(protomapsLayers(b, if (b.id == "basemap") terrain else null))
+        }
+        if (terrain != null) {
+            sources["terrain"] = mapOf(
+                "type" to "raster-dem", "url" to "pmtiles://$terrain", "encoding" to "terrarium",
+                "tileSize" to 512, "attribution" to "© Mapterhorn",
+            )
+        }
+        return mutableMapOf(
+            "version" to 8, "name" to "Skitracker", "glyphs" to "$glyphs/{fontstack}/{range}.pbf",
+            "sources" to sources, "layers" to layers,
+        )
+    }
+
+    private fun protomapsLayers(b: Basemap, terrain: String?): List<Any?> {
+        val src = b.id
+        fun scoped(layer: Map<String, Any?>, detail: Boolean = false): Map<String, Any?> {
+            val l = layer.toMutableMap()
+            l["id"] = "$src-${layer["id"]}"
+            l["source"] = src
+            l["minzoom"] = maxOf(b.minzoom, (layer["minzoom"] as? Number)?.toDouble() ?: 0.0)
+            if (detail && b.detailMaxzoom != null) {
+                val own = (layer["maxzoom"] as? Number)?.toDouble()
+                l["maxzoom"] = if (own != null) minOf(own, b.detailMaxzoom) else b.detailMaxzoom
+            }
+            return l
+        }
+        val layers = mutableListOf<Any?>()
+        layers.addAll(listOf(
+            fill("earth", "earth", "#f6f7fb"),
+            fill("landcover-forest", "landcover", "#c9dfc5", filter = listOf("==", listOf("get", "kind"), "forest")),
+            fill("landcover-scrub", "landcover", "#dde9d4",
+                filter = listOf("in", listOf("get", "kind"), listOf("literal", listOf("scrub", "grassland")))),
+            fill("landcover-glacier", "landcover", "#eef6fb", filter = listOf("==", listOf("get", "kind"), "glacier")),
+            fill("landcover-barren", "landcover", "#ebe8e3", filter = listOf("==", listOf("get", "kind"), "barren")),
+            fill("landuse", "landuse", "#ece9e4", opacity = 0.6),
+            fill("water", "water", "#a7cbe8"),
+        ).map { scoped(it) })
+        if (terrain != null) {
+            layers += mapOf(
+                "id" to "hillshade", "type" to "hillshade", "source" to "terrain",
+                "paint" to mapOf(
+                    "hillshade-exaggeration" to 0.55, "hillshade-shadow-color" to "#5b6573",
+                    "hillshade-highlight-color" to "#ffffff", "hillshade-accent-color" to "#8a96a3",
+                ),
+            )
+        }
+        layers += scoped(fill("buildings", "buildings", "#d6d2cc", minzoom = 14.0))
+        val halo = { color: String, width: Double ->
+            mapOf("text-color" to color, "text-halo-color" to "#ffffff", "text-halo-width" to width)
+        }
+        val details = listOf(
+            line("roads-minor", filter = listOf("in", listOf("get", "kind"), listOf("literal", listOf("minor_road", "other", "path"))),
+                color = "#ffffff", width = listOf("interpolate", listOf("linear"), listOf("zoom"), 12, 0.5, 16, 3), minzoom = 12.0),
+            line("roads-major", filter = listOf("in", listOf("get", "kind"), listOf("literal", listOf("highway", "major_road"))),
+                color = "#f7e7b5", width = listOf("interpolate", listOf("linear"), listOf("zoom"), 5, 0.5, 9, 1, 16, 6)),
+            line("boundaries", source = "boundaries", filter = listOf("<=", listOf("get", "kind_detail"), 2),
+                color = "#9a8fb3", width = 1.2, dash = listOf(3, 2)),
+            mapOf(
+                "id" to "peaks", "type" to "symbol", "source-layer" to "pois", "minzoom" to 11,
+                "filter" to listOf("==", listOf("get", "kind"), "peak"),
+                "layout" to mapOf(
+                    "text-field" to listOf(
+                        "case", listOf("has", "elevation"),
+                        listOf("concat", "▲ ", listOf("get", "name"), "\n",
+                            listOf("to-string", listOf("round", listOf("get", "elevation"))), " m"),
+                        listOf("concat", "▲ ", listOf("get", "name")),
+                    ),
+                    "text-font" to listOf("literal", listOf("NotoSansItalic")), "text-size" to 11,
+                ),
+                "paint" to halo("#4b4f57", 1.2),
+            ),
+            mapOf(
+                "id" to "places", "type" to "symbol", "source-layer" to "places",
+                "filter" to listOf("in", listOf("get", "kind"), listOf("literal", listOf("locality", "neighbourhood", "macrohood"))),
+                "layout" to mapOf(
+                    "text-field" to listOf("coalesce", listOf("get", "name:de"), listOf("get", "name")),
+                    "text-font" to listOf("literal", listOf("NotoSansMedium")), "text-size" to 13,
+                ),
+                "paint" to halo("#30343b", 1.5),
+            ),
+            mapOf(
+                "id" to "countries", "type" to "symbol", "source-layer" to "places", "maxzoom" to 7,
+                "filter" to listOf("in", listOf("get", "kind"), listOf("literal", listOf("country", "region"))),
+                "layout" to mapOf(
+                    "text-field" to listOf("coalesce", listOf("get", "name:de"), listOf("get", "name")),
+                    "text-font" to listOf("literal", listOf("NotoSansMedium")),
+                    "text-size" to listOf("match", listOf("get", "kind"), "country", 13, 10),
+                ),
+                "paint" to halo("#5f6470", 1.5),
+            ),
+        )
+        layers.addAll(details.map { scoped(it, detail = true) })
+        return layers
+    }
+
+    private fun onlineLayers(source: String): List<Any?> {
+        fun layer(
+            id: String, type: String, sourceLayer: String, minzoom: Double = 6.0, filter: Any? = null,
+            paint: Map<String, Any?>, layout: Map<String, Any?>? = null,
+        ): Map<String, Any?> {
+            val l = mutableMapOf<String, Any?>(
+                "id" to "online-$id", "type" to type, "source" to source, "source-layer" to sourceLayer,
+                "minzoom" to minzoom, "paint" to paint,
+            )
+            if (filter != null) l["filter"] = filter
+            if (layout != null) l["layout"] = layout
+            return l
+        }
+        val name = listOf("coalesce", listOf("get", "name:de"), listOf("get", "name"))
+        val roundLine = mapOf("line-cap" to "round", "line-join" to "round")
+        fun cls(vararg v: String) = listOf("in", listOf("get", "class"), listOf("literal", v.toList()))
+        return listOf(
+            layer("wood", "fill", "landcover", filter = listOf("==", listOf("get", "class"), "wood"), paint = mapOf("fill-color" to "#c9dfc5")),
+            layer("grass", "fill", "landcover", filter = cls("grass", "farmland"), paint = mapOf("fill-color" to "#dde9d4", "fill-opacity" to 0.6)),
+            layer("ice", "fill", "landcover", filter = listOf("==", listOf("get", "class"), "ice"), paint = mapOf("fill-color" to "#eef6fb")),
+            layer("rock", "fill", "landcover", filter = cls("rock", "sand"), paint = mapOf("fill-color" to "#ebe8e3")),
+            layer("landuse", "fill", "landuse", minzoom = 10.0, paint = mapOf("fill-color" to "#ece9e4", "fill-opacity" to 0.6)),
+            layer("water", "fill", "water", paint = mapOf("fill-color" to "#a7cbe8")),
+            layer("waterway", "line", "waterway", minzoom = 10.0,
+                paint = mapOf("line-color" to "#a7cbe8", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 10, 0.5, 16, 3))),
+            layer("buildings", "fill", "building", minzoom = 14.0, paint = mapOf("fill-color" to "#d6d2cc")),
+            layer("roads-minor", "line", "transportation", minzoom = 12.0, filter = cls("minor", "service", "track", "path", "tertiary"),
+                paint = mapOf("line-color" to "#ffffff", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 12, 0.5, 16, 3)),
+                layout = roundLine),
+            layer("roads-major", "line", "transportation", filter = cls("motorway", "trunk", "primary", "secondary"),
+                paint = mapOf("line-color" to "#f7e7b5", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 6, 0.5, 9, 1, 16, 6)),
+                layout = roundLine),
+            layer("rail", "line", "transportation", minzoom = 9.0, filter = listOf("==", listOf("get", "class"), "rail"),
+                paint = mapOf("line-color" to "#b9b4ad", "line-width" to 1, "line-dasharray" to listOf(3, 2))),
+            layer("boundaries", "line", "boundary", filter = listOf("<=", listOf("get", "admin_level"), 2),
+                paint = mapOf("line-color" to "#9a8fb3", "line-width" to 1.2, "line-dasharray" to listOf(3, 2))),
+            layer("peaks", "symbol", "mountain_peak", minzoom = 11.0,
+                paint = mapOf("text-color" to "#4b4f57", "text-halo-color" to "#ffffff", "text-halo-width" to 1.2),
+                layout = mapOf(
+                    "text-field" to listOf("case", listOf("has", "ele"),
+                        listOf("concat", "▲ ", listOf("get", "name"), "\n", listOf("to-string", listOf("get", "ele")), " m"),
+                        listOf("concat", "▲ ", listOf("get", "name"))),
+                    "text-font" to listOf("literal", listOf("NotoSansItalic")), "text-size" to 11,
+                )),
+            layer("streets", "symbol", "transportation_name", minzoom = 14.0,
+                paint = mapOf("text-color" to "#5f6470", "text-halo-color" to "#ffffff", "text-halo-width" to 1.2),
+                layout = mapOf("text-field" to name, "symbol-placement" to "line",
+                    "text-font" to listOf("literal", listOf("NotoSansRegular")), "text-size" to 11)),
+            layer("places", "symbol", "place", filter = cls("city", "town", "village", "hamlet", "suburb"),
+                paint = mapOf("text-color" to "#30343b", "text-halo-color" to "#ffffff", "text-halo-width" to 1.5),
+                layout = mapOf("text-field" to name, "text-font" to listOf("literal", listOf("NotoSansMedium")),
+                    "text-size" to listOf("match", listOf("get", "class"), "city", 15, "town", 13, 12))),
+        )
+    }
+
+    private fun fill(id: String, layer: String, color: String, filter: Any? = null, opacity: Double = 1.0, minzoom: Double = 0.0): Map<String, Any?> {
+        val l = mutableMapOf<String, Any?>(
+            "id" to id, "type" to "fill", "source" to "basemap", "source-layer" to layer, "minzoom" to minzoom,
+            "paint" to mapOf("fill-color" to color, "fill-opacity" to opacity),
+        )
+        if (filter != null) l["filter"] = filter
+        return l
+    }
+
+    private fun line(id: String, source: String = "roads", filter: Any, color: String, width: Any, dash: List<Number>? = null, minzoom: Double = 0.0): Map<String, Any?> {
+        val paint = mutableMapOf<String, Any?>("line-color" to color, "line-width" to width)
+        if (dash != null) paint["line-dasharray"] = dash
+        return mapOf(
+            "id" to id, "type" to "line", "source" to "basemap", "source-layer" to source, "minzoom" to minzoom,
+            "filter" to filter, "paint" to paint, "layout" to mapOf("line-cap" to "round", "line-join" to "round"),
+        )
+    }
+
+    // Pisten und Lifte
+
+    fun pisteColor(d: PisteDifficulty): String = when (d) {
+        PisteDifficulty.NOVICE, PisteDifficulty.EASY -> "#2a6fdb"
+        PisteDifficulty.INTERMEDIATE -> "#d92a2a"
+        PisteDifficulty.ADVANCED, PisteDifficulty.EXPERT -> "#1b1b1b"
+        PisteDifficulty.FREERIDE, PisteDifficulty.EXTREME -> "#e8890c"
+        PisteDifficulty.UNKNOWN -> "#7d7d7d"
+    }
+
+    private fun colorGroup(d: PisteDifficulty): String = when (d) {
+        PisteDifficulty.NOVICE, PisteDifficulty.EASY -> "blue"
+        PisteDifficulty.INTERMEDIATE -> "red"
+        PisteDifficulty.ADVANCED, PisteDifficulty.EXPERT -> "black"
+        PisteDifficulty.FREERIDE, PisteDifficulty.EXTREME -> "freeride"
+        PisteDifficulty.UNKNOWN -> "other"
+    }
+
+    private fun coords(line: List<GeoPoint>) = line.map { listOf(it.longitude, it.latitude) }
+
+    private fun featureCollection(features: List<Any?>) = mapOf("type" to "FeatureCollection", "features" to features)
+
+    private fun lineFeature(line: List<GeoPoint>, props: Map<String, Any?>) = mapOf(
+        "type" to "Feature", "properties" to props,
+        "geometry" to mapOf("type" to "LineString", "coordinates" to coords(line)),
+    )
+
+    private fun addResort(resort: Resort, sources: MutableMap<String, Any?>, layers: MutableList<Any?>) {
+        // Pisten nach Farbe und Strichart auf eigene Quellen verteilen: jede Ebene hat nur konstante Werte
+        // (datengetriebenes line-dasharray lässt MapLibre nicht zu).
+        data class Bucket(val color: String, val lines: MutableList<Any?> = mutableListOf(), val areas: MutableList<Any?> = mutableListOf())
+        val buckets = linkedMapOf<String, Bucket>()
+        for (p in resort.pistes) {
+            if (p.line.size < 2) continue
+            val props = mapOf("id" to p.id, "ref" to (p.ref ?: ""))
+            val dash = when {
+                p.isArea -> "solid"
+                p.difficulty == PisteDifficulty.FREERIDE || p.difficulty == PisteDifficulty.EXTREME -> "freeride"
+                p.isConnection -> "connection"
+                else -> "solid"
+            }
+            val key = colorGroup(p.difficulty) + "-" + dash
+            val bucket = buckets.getOrPut(key) { Bucket(pisteColor(p.difficulty)) }
+            if (p.isArea) {
+                if (p.line.size < 3) continue
+                val ring = if (p.line.first() == p.line.last()) p.line else p.line + p.line.first()
+                bucket.areas += mapOf(
+                    "type" to "Feature", "properties" to props,
+                    "geometry" to mapOf("type" to "Polygon", "coordinates" to listOf(coords(ring))),
+                )
+            } else {
+                bucket.lines += lineFeature(p.line, props)
+            }
+        }
+        sources["lifts"] = mapOf("type" to "geojson", "data" to featureCollection(resort.lifts.filter { it.line.size >= 2 }.map { l ->
+            lineFeature(l.line, mapOf("id" to l.id, "name" to (l.name ?: ""), "ref" to (l.ref ?: ""), "kind" to l.kind.raw))
+        }))
+        val runWidth = listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 1.2, 15, 3.5, 17, 6)
+        val areaLayers = mutableListOf<Any?>()
+        val lineLayers = mutableListOf<Any?>()
+        val labelLayers = mutableListOf<Any?>()
+        for ((key, bucket) in buckets) {
+            if (bucket.areas.isNotEmpty()) {
+                sources["run-areas-$key"] = mapOf("type" to "geojson", "data" to featureCollection(bucket.areas))
+                areaLayers += mapOf(
+                    "id" to "run-areas-$key", "type" to "fill", "source" to "run-areas-$key",
+                    "paint" to mapOf("fill-color" to bucket.color, "fill-opacity" to 0.12),
+                )
+            }
+            if (bucket.lines.isEmpty()) continue
+            sources["runs-$key"] = mapOf("type" to "geojson", "data" to featureCollection(bucket.lines))
+            val paint = mutableMapOf<String, Any?>("line-color" to bucket.color, "line-width" to runWidth)
+            val layout = mutableMapOf<String, Any?>("line-join" to "round")
+            when {
+                key.endsWith("freeride") -> paint["line-dasharray"] = listOf(2, 1.5)
+                key.endsWith("connection") -> paint["line-dasharray"] = listOf(1, 1)
+                else -> layout["line-cap"] = "round"
+            }
+            lineLayers += mapOf("id" to "runs-line-$key", "type" to "line", "source" to "runs-$key", "paint" to paint, "layout" to layout)
+            labelLayers += mapOf(
+                "id" to "runs-label-$key", "type" to "symbol", "source" to "runs-$key", "minzoom" to 12.5,
+                "layout" to mapOf(
+                    "text-field" to listOf("get", "ref"), "text-font" to listOf("NotoSansMedium"), "text-size" to 11,
+                    "symbol-placement" to "line", "symbol-spacing" to 250,
+                ),
+                "paint" to mapOf("text-color" to "#ffffff", "text-halo-color" to bucket.color, "text-halo-width" to 2.5),
+            )
+        }
+        layers.addAll(areaLayers)
+        layers.addAll(lineLayers)
+        layers += mapOf(
+            "id" to "lifts-casing", "type" to "line", "source" to "lifts",
+            "paint" to mapOf("line-color" to "#ffffff", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 3, 16, 6)),
+        )
+        layers += mapOf(
+            "id" to "lifts-line", "type" to "line", "source" to "lifts",
+            "paint" to mapOf("line-color" to "#1a1a1a", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 1.2, 16, 2.5)),
+        )
+        layers.addAll(labelLayers)
+        layers += mapOf(
+            "id" to "lifts-label", "type" to "symbol", "source" to "lifts", "minzoom" to 12,
+            "layout" to mapOf(
+                "text-field" to listOf("concat", listOf("get", "ref"), " ", listOf("get", "name")),
+                "text-font" to listOf("NotoSansRegular"), "text-size" to 11, "symbol-placement" to "line-center",
+                "text-offset" to listOf(0, -0.8),
+            ),
+            "paint" to mapOf("text-color" to "#1a1a1a", "text-halo-color" to "#ffffff", "text-halo-width" to 1.5),
+        )
+    }
+
+    // Track
+
+    private val emptyCollection = featureCollection(emptyList())
+
+    private fun addTrack(sources: MutableMap<String, Any?>, layers: MutableList<Any?>) {
+        sources[TRACK_SOURCE] = mapOf("type" to "geojson", "data" to emptyCollection)
+        sources[TRACK_POINTS_SOURCE] = mapOf("type" to "geojson", "data" to emptyCollection)
+        sources[ME_SOURCE] = mapOf("type" to "geojson", "data" to emptyCollection)
+        val dimOpacity = listOf("case", listOf("get", "dim"), 0.3, 1)
+        layers += mapOf(
+            "id" to "track-casing", "type" to "line", "source" to TRACK_SOURCE,
+            "filter" to listOf("in", listOf("get", "kind"), listOf("literal", listOf("run", "heat"))),
+            "paint" to mapOf(
+                "line-color" to "#ffffff", "line-opacity" to dimOpacity,
+                "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 3.5, 16, 8),
+            ),
+        )
+        val heat = mutableListOf<Any?>("interpolate", listOf("linear"), listOf("get", "kmh"))
+        for (s in SpeedScale.stops) { heat += s.kmh; heat += s.hex }
+        val color = listOf("match", listOf("get", "kind"), "heat", heat, "run", "#8e2de2", "lift", "#555555", "#2f9e44")
+        val width = listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 2, 16, 5)
+        for ((id, isLift) in listOf("track-line" to false, "track-line-lift" to true)) {
+            val paint = mutableMapOf<String, Any?>("line-color" to color, "line-width" to width, "line-opacity" to dimOpacity)
+            if (isLift) paint["line-dasharray"] = listOf(1, 1.5)
+            layers += mapOf(
+                "id" to id, "type" to "line", "source" to TRACK_SOURCE,
+                "filter" to if (isLift) listOf("==", listOf("get", "kind"), "lift") else listOf("!=", listOf("get", "kind"), "lift"),
+                "paint" to paint,
+                "layout" to mapOf("line-cap" to if (isLift) "butt" else "round", "line-join" to "round"),
+            )
+        }
+        layers += mapOf(
+            "id" to "track-points-circle", "type" to "circle", "source" to TRACK_POINTS_SOURCE,
+            "paint" to mapOf(
+                "circle-radius" to listOf("match", listOf("get", "role"), "cursor", 7, "jump", 7, 6),
+                "circle-color" to listOf("match", listOf("get", "role"), "cursor", "#1c7ed6", "jump", "#9b5cff", "#e03131"),
+                "circle-stroke-color" to "#ffffff", "circle-stroke-width" to 2.5,
+            ),
+        )
+        layers += mapOf(
+            "id" to "track-points-label", "type" to "symbol", "source" to TRACK_POINTS_SOURCE,
+            "layout" to mapOf(
+                "text-field" to listOf("get", "label"), "text-font" to listOf("NotoSansMedium"), "text-size" to 12,
+                "text-offset" to listOf(0, -1.4), "text-allow-overlap" to true,
+            ),
+            "paint" to mapOf("text-halo-color" to "#ffffff", "text-halo-width" to 2),
+        )
+        // Eigener Standort (blauer Punkt mit Genauigkeitskreis); Android zeichnet ihn selbst, ohne LocationComponent.
+        layers += mapOf(
+            "id" to "me-accuracy", "type" to "circle", "source" to ME_SOURCE,
+            "paint" to mapOf(
+                "circle-radius" to listOf("interpolate", listOf("exponential", 2), listOf("zoom"), 10, 2, 18, 160),
+                "circle-color" to "#1c7ed6", "circle-opacity" to 0.12,
+            ),
+        )
+        layers += mapOf(
+            "id" to "me-dot", "type" to "circle", "source" to ME_SOURCE,
+            "paint" to mapOf(
+                "circle-radius" to 7, "circle-color" to "#1c7ed6",
+                "circle-stroke-color" to "#ffffff", "circle-stroke-width" to 3,
+            ),
+        )
+    }
+}
+
+/** Ein Track für die Karte (wie `MapTrack` in `ResortMapView.swift`): Punkte, Abschnitte, Hervorhebung, Heatmap. */
+data class MapTrack(
+    val points: List<TrackPoint>,
+    val segments: List<Segment>,
+    val revision: Int = 0,
+    val highlight: IntRange? = null,
+    val heatmap: Boolean = false,
+) {
+    data class Part(val range: IntRange, val kind: SegmentKind, val dim: Boolean)
+    data class Parts(
+        val segments: List<Part> = emptyList(),
+        val heat: List<SpeedHeatmap.Piece> = emptyList(),
+        val fastest: Int? = null,
+        val jumps: List<Int> = emptyList(),
+    )
+
+    fun parts(): Parts {
+        if (points.size < 2) return Parts()
+        val segs = segments.ifEmpty { listOf(Segment(SegmentKind.OTHER, 0.0, 0.0, 0, points.size - 1)) }
+        val heatRange = if (heatmap) highlight else null
+        val out = mutableListOf<Part>()
+        for (s in segs) {
+            val lo = s.startIndex
+            val hi = minOf(s.endIndex + 1, points.size - 1)
+            if (hi <= lo) continue
+            if (heatRange != null && s.startIndex in heatRange && s.endIndex in heatRange) continue
+            val dim = highlight?.let { h -> h.last < lo || h.first > hi } ?: false
+            out += Part(lo..hi, s.kind, dim)
+        }
+        if (heatRange == null) return Parts(out)
+        val r = heatRange.first..minOf(heatRange.last + 1, points.size - 1)
+        return Parts(
+            segments = out,
+            heat = SpeedHeatmap.pieces(points, r),
+            fastest = SpeedHeatmap.fastestIndex(points, heatRange),
+            jumps = heatRange.filter { it in points.indices && (points[it].motion?.airtime ?: 0.0) > 0 },
+        )
+    }
+
+    /** GeoJSON für die Quelle [MapStyle.TRACK_SOURCE]. */
+    fun lineGeoJson(parts: Parts = parts()): String {
+        fun line(r: IntRange) = mapOf(
+            "type" to "LineString",
+            "coordinates" to points.subList(r.first, r.last + 1).map { listOf(it.coordinate.longitude, it.coordinate.latitude) },
+        )
+        val features = parts.segments.map { p ->
+            mapOf(
+                "type" to "Feature", "geometry" to line(p.range),
+                "properties" to mapOf(
+                    "kind" to if (p.kind == SegmentKind.RUN || p.kind == SegmentKind.LIFT) p.kind.raw else "other",
+                    "dim" to p.dim,
+                ),
+            )
+        } + parts.heat.map { p ->
+            mapOf("type" to "Feature", "geometry" to line(p.range), "properties" to mapOf("kind" to "heat", "kmh" to p.speed * 3.6, "dim" to false))
+        }
+        return json(mapOf("type" to "FeatureCollection", "features" to features)).toString()
+    }
+
+    /** GeoJSON für [MapStyle.TRACK_POINTS_SOURCE]: schnellster Punkt, Sprünge und eine Markierung. */
+    fun pointsGeoJson(parts: Parts = parts(), marker: GeoPoint? = null): String {
+        val features = mutableListOf<Any?>()
+        fun point(p: GeoPoint, role: String, label: String) = mapOf(
+            "type" to "Feature", "properties" to mapOf("role" to role, "label" to label),
+            "geometry" to mapOf("type" to "Point", "coordinates" to listOf(p.longitude, p.latitude)),
+        )
+        parts.fastest?.let { features += point(points[it].coordinate, "fastest", speedLabel(points[it].speed)) }
+        for (i in parts.jumps) features += point(points[i].coordinate, "jump", jumpLabel(points[i].motion?.airtime ?: 0.0))
+        if (marker != null) features += point(marker, "cursor", "")
+        return json(mapOf("type" to "FeatureCollection", "features" to features)).toString()
+    }
+
+    companion object {
+        fun speedLabel(v: Double) = String.format(Locale.GERMANY, "%.1f km/h", v * 3.6)
+        fun jumpLabel(air: Double) = String.format(Locale.GERMANY, "Sprung %.1f s", air)
+
+        /** GeoJSON für den eigenen Standort. */
+        fun meGeoJson(p: GeoPoint?): String = json(
+            mapOf(
+                "type" to "FeatureCollection",
+                "features" to listOfNotNull(p?.let {
+                    mapOf("type" to "Feature", "properties" to emptyMap<String, Any?>(),
+                        "geometry" to mapOf("type" to "Point", "coordinates" to listOf(it.longitude, it.latitude)))
+                }),
+            ),
+        ).toString()
+    }
+}
