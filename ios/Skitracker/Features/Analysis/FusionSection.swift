@@ -24,6 +24,7 @@ struct FusionSection: View {
                 } label: {
                     Label("GPS + Sensoren, geglättet", systemImage: "point.3.filled.connected.trianglepath.dotted")
                 }
+                .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("fusion.status")
                 StatGroup(title: "Qualität") {
                     StatCell(title: "GPS angenommen", value: "\(q.gpsAccepted)", detail: q.gpsRejected > 0 ? "\(q.gpsRejected) abgelehnt" : nil)
@@ -46,6 +47,7 @@ struct FusionSection: View {
                 } label: {
                     Label("Nur GPS", systemImage: "location")
                 }
+                .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("fusion.status")
             }
             if environment.fusion.hasRawData(for: day) {

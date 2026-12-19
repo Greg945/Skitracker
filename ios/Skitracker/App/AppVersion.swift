@@ -5,12 +5,12 @@ import Foundation
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
     static let number = "2.6"
-    static let build = 15
-    static let date = "17.12.2026"
+    static let build = 16
+    static let date = "19.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
-        "Hangneigung des Geländes je Schwung aus dem eingebauten Höhenmodell (offline)",
-        "Sensorfusion, Schwunganalyse, Genauigkeitsprofile und Automatisch sparen (Versionen 2.1–2.5) zusammen geprüft",
+        "Karte nach Kurvenlage zeigt die ganze Bahn (kurze Stücke wurden verschluckt)",
+        "Status der Fusion für VoiceOver als eine Zeile, Tests am iPhone stabiler",
     ]
 
     static var display: String { "\(number) (Build \(build))" }

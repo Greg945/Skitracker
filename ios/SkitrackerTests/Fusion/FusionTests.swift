@@ -131,24 +131,32 @@ struct FusionTests {
         #expect(d <= 30, "Startrichtung \(run.quality.initialYawDeg)°")
     }
 
-    /// Variante A (Apple-Lage) gegen B (Gyroskop trapezförmig) bei 100 und 50 Hz.
+    /// Variante A (Apple-Lage) gegen B (Gyroskop trapezförmig) bei 100 Hz. Je Test höchstens zwei
+    /// Fusionen, damit kein Test am iPhone lange rechnet.
     @Test func appleAttitudeIsAtLeastAsGoodAsGyro() async throws {
         let demo = try await Self.loadDemo()
-        var results: [String: Errors] = [:]
-        for (name, source, k) in [("A100", FusionTuning.AttitudeSource.apple, 1), ("B100", .gyro, 1),
-                                  ("A50", .apple, 2), ("B50", .gyro, 2)] {
-            var t = FusionTuning()
-            t.attitudeSource = source
-            let input = try #require(demo.input(tuning: t, every: k))
-            let run = try #require(FusionEngine.fuse(input, tuning: t))
-            results[name] = Self.errors(run, demo: demo, input: input)
-        }
-        print("Varianten:", results)
-        let a = try #require(results["A100"]), b = try #require(results["B100"])
+        let a = try Self.variant(.apple, every: 1, demo: demo)
+        let b = try Self.variant(.gyro, every: 1, demo: demo)
+        print("Varianten A100:", a, "B100:", b)
         #expect(a.horizontalRMS <= b.horizontalRMS + 0.3)
         #expect(a.tiltMax <= b.tiltMax + 0.5)
-        #expect(try #require(results["A50"]).horizontalRMS <= 3)
         #expect(FusionTuning.standard.attitudeSource == .apple)
+    }
+
+    /// Apple-Lage reicht auch mit 50 Hz.
+    @Test func appleAttitudeAt50HzMeetsTarget() async throws {
+        let demo = try await Self.loadDemo()
+        let a50 = try Self.variant(.apple, every: 2, demo: demo)
+        print("Variante A50:", a50)
+        #expect(a50.horizontalRMS <= 3)
+    }
+
+    static func variant(_ source: FusionTuning.AttitudeSource, every k: Int, demo: Demo) throws -> Errors {
+        var t = FusionTuning()
+        t.attitudeSource = source
+        let input = try #require(demo.input(tuning: t, every: k))
+        let run = try #require(FusionEngine.fuse(input, tuning: t))
+        return errors(run, demo: demo, input: input)
     }
 
     /// Notausgang: Springt das GPS dauerhaft weg, nimmt der Filter es nach 5 Ablehnungen trotzdem an.

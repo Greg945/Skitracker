@@ -19,10 +19,10 @@ final class SkitrackerUITests: XCTestCase {
         for _ in 0..<4 where !diagnostics.isHittable { app.swipeUp() }
         diagnostics.tap()
 
-        // Erstes mitgeliefertes Replay wählen (echte Rohdaten-Aufzeichnungen haben keine Sollwerte)
+        // Synthetischen Skitag wählen (echte Rohdaten-Aufzeichnungen und die Fusions-Demo haben keine Soll-Abschnitte)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quelle'")).firstMatch.tap()
         let replayOption = app.buttons.matching(NSPredicate(
-            format: "label BEGINSWITH 'Replay:' AND NOT (label CONTAINS 'Rohdaten')")).firstMatch
+            format: "label BEGINSWITH 'Replay:' AND label CONTAINS 'synthetic'")).firstMatch
         XCTAssertTrue(replayOption.waitForExistence(timeout: 5))
         replayOption.tap()
 
@@ -191,9 +191,12 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(count.label.contains("5"), "Schwünge: \(count.label)")
         attachScreenshot(app, name: "F2-Schwuenge")
         for _ in 0..<8 where !app.segmentedControls["run.coloring"].isHittable { app.swipeDown() }
+        sleep(2)   // Karte fertig zeichnen lassen
+        attachScreenshot(app, name: "F3-Karte-Tempo")
         let lean = app.segmentedControls["run.coloring"].buttons["Kurvenlage"]
         if lean.exists { lean.tap() }
-        attachScreenshot(app, name: "F3-Karte-Kurvenlage")
+        sleep(2)
+        attachScreenshot(app, name: "F4-Karte-Kurvenlage")
     }
 
     /// Piste bzw. Lift auf der Karte antippen: Detailblatt mit „Schon gefahren“, Zahlen und Fahrten.

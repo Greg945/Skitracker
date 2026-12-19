@@ -376,7 +376,9 @@ struct ResortMapView: UIViewRepresentable {
         // MARK: Track
 
         private func addTrackLayers(to style: MLNStyle) {
-            let source = MLNShapeSource(identifier: "track", shape: nil)
+            // Ohne Vereinfachung: Bei der Kurvenlage besteht die Bahn aus vielen Stücken von wenigen
+            // Metern, die MapLibre sonst (Toleranz 0,375 px) als zu kurz verwirft.
+            let source = MLNShapeSource(identifier: "track", shape: nil, options: [.simplificationTolerance: 0])
             style.addSource(source)
             trackSource = source
             let casing = MLNLineStyleLayer(identifier: "track-casing", source: source)

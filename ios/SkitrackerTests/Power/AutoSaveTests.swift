@@ -40,8 +40,8 @@ struct AutoSaveTests {
         planB.motion = .maximum
         s.record(key: BatteryStats.key(profile: .custom, plan: planA), from: 0.9, to: 0.8, duration: 3600)
         s.record(key: BatteryStats.key(profile: .custom, plan: planB), from: 0.9, to: 0.7, duration: 3600)
-        #expect(s.perHour(.custom, plan: planA) == 10)
-        #expect(s.perHour(.custom, plan: planB) == 20)
+        #expect(abs((s.perHour(.custom, plan: planA) ?? 0) - 10) < 1e-9)
+        #expect(abs((s.perHour(.custom, plan: planB) ?? 0) - 20) < 1e-9)
         #expect(s.perHour(.technique, plan: planA) == nil)         // Vorlagen nach Name
         s.recordFusion(seconds: 2)
         s.recordFusion(seconds: 4)
