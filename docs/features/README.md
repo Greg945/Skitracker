@@ -15,8 +15,9 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Karte und Pistenplan](map.md) | ✅ | ✅ |
 | [Pisten- und Lift-Detail](element-detail.md) | ✅ | ✅ |
 | [Abfahrts-Analyse, Rekorde, Pisten-Sammlung](run-analysis.md) | ✅ | ✅ |
-| [Technik-Analyse](technique.md) | ✅ | ✅ |
-| [Akku-Profile und Automatik](power-automation.md) | ✅ | ✅ |
+| [Technik-Analyse](technique.md) | ✅ | 🟡 |
+| [Sensorfusion und Schwung-Analyse](sensor-fusion.md) | ✅ | ⏳ |
+| [Akku-Profile und Automatik](power-automation.md) | ✅ | 🟡 |
 | [Skitage, Tagesdetail und Saison](history.md) | ✅ | ✅ |
 | [Backup](backup.md) | ✅ | ✅ |
 | [Teilen-Bild](share-image.md) | ✅ | ✅ |

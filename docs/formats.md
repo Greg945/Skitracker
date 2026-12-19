@@ -13,7 +13,9 @@ Beispiele: `ios/Skitracker/Resources/Replays/*.skireplay`.
 
 JSON Lines (eine JSON-Zeile pro Ereignis, UTF-8, Schlüssel sortiert).
 
-- Zeile 1, Kopf: `{"name":…,"source":…,"startDate":"<ISO 8601>","type":"header","version":<n>}`
+- Zeile 1, Kopf: `{"name":…,"source":…,"startDate":"<ISO 8601>","type":"header","version":<n>}`, optional
+  `"imuFile":"<name>.skimotion"` (Begleitdatei mit Bewegungs-Rohdaten, siehe unten; fehlt der Eintrag, wird
+  `<gleicher Name>.skimotion` daneben gesucht).
 - Danach Ereignisse mit `t` = Sekunden seit `startDate` (3 Nachkommastellen) und `type`:
 
 | `type` | Felder |
@@ -22,18 +24,44 @@ JSON Lines (eine JSON-Zeile pro Ereignis, UTF-8, Schlüssel sortiert).
 | `altitude` | `rel` (relative Höhe in m seit Start, Barometer), `pressure` (kPa) |
 | `absAltitude` | `alt`, `acc`, `prec` (absolute Höhe aus dem Barometer, m) |
 | `activity` | `activity` (Art, z. B. `stationary`, `walking`, `automotive` …), `confidence`, `since` (s seit `startDate`) |
-| `motion` | 1-Hz-Zusammenfassung der 25-Hz-Bewegungssensoren: `peak`, `rms`, `rot`, `n`, optional `yaw`, `turns`, `maxG`, `minG`, `air` |
+| `motion` | 1-Hz-Zusammenfassung der 25-Hz-Bewegungssensoren: `peak`, `rms`, `rot`, `n`, optional `yaw`, `turns`, `maxG`, `minG`, `air`; seit iOS 2.2 auch `yawMean` (mittlere Drehrate, rad/s), `yawAngle` (Drehwinkel der Sekunde, rad), `peakAge` (s vom Höchstwert bis Sekundenende) |
+| `imu` | Nur Hinweis `n` (Anzahl Messungen im Paket); die Rohdaten selbst stehen in der `.skimotion`-Datei. Beim Lesen überspringen. |
+| `truthPose`, `truthTurn` | Nur in synthetischen Test-Replays (`ischgl_fusion_demo`): Sollwerte für Tests (`lat`, `lon`, `alt`, `vE`, `vN`, `roll`, `pitch`, `yaw` bzw. Schwung-Daten). Die App ignoriert sie. |
+
+## Bewegungs-Rohdaten `.skimotion` (Version 1, seit iOS 2.1)
+
+Referenz: `ios/Skitracker/Core/Sensors/ImuFileCodec.swift`. Beispiel: `ios/Skitracker/Resources/Replays/ischgl_fusion_demo.skimotion`.
+
+Binär, **Little Endian**, Begleitdatei zur `.skireplay` (Profile Technik/Maximal, 50 bzw. 100 Hz).
+
+- Kopf, 20 Byte: `"SKIM"` (4 Byte ASCII), `UInt16 Version` (1), `UInt16 Referenzsystem` (0 = Lage mit beliebiger
+  x-Achse, z senkrecht), `Float32 Rate (Hz)`, `Float64 Startdatum` (Sekunden seit 1.1.2001 UTC).
+- Danach Blöcke (einer pro Sekunde): `UInt8 Flags` (Bit 0 = Nutzdaten LZFSE-komprimiert, Standard aus),
+  `UInt32 Länge der Nutzdaten`, Nutzdaten:
+  `Float64 Anker-Datum` (Sekunden seit 2001), `Float64 Anker-Laufzeit` (Sekunden seit Gerätestart), `UInt32 Anzahl`,
+  dann je Messung 44 Byte: `Float32 Laufzeit-Versatz zum Anker` (s), gesamte Beschleunigung `f xyz`
+  (Schwerkraft + Nutzerbeschleunigung im Gerätesystem, g; flach mit Display nach oben ≈ (0, 0, −1)),
+  Drehrate `ω xyz` (rad/s), Lage-Quaternion `q xyzw` (Referenz: z senkrecht, Nord beliebig), je `Float32`.
+  Die Drehrichtung der Quaternion prüft der Leser selbst (`FusionInput.convention`).
+- Zeit einer Messung = Anker-Datum + Versatz. Ein abgeschnittener letzter Block (Absturz beim Schreiben) wird
+  übersprungen.
+- Achsen und Vorzeichen wie iOS `CMDeviceMotion` (`gravity + userAcceleration` in g, `rotationRate`, `attitude.quaternion`).
+  Android muss seine Sensorwerte vor dem Schreiben in diese Konvention umrechnen.
 
 ## Trackpunkte (binär, in Speicher und Backup)
 
 Referenz: `ios/Skitracker/Core/Tracking/TrackPoint.swift` (`TrackPointCodec`).
 
-- 1 Byte Version: `1` = ohne Bewegungsdaten (36 Byte je Punkt), `2` = mit Bewegungsdaten (52 Byte je Punkt).
+- 1 Byte Version: `1` = ohne Bewegungsdaten (36 Byte je Punkt), `2` = mit Bewegungsdaten (52 Byte je Punkt),
+  `3` = mit Bewegungsdaten und Kurvenlage (64 Byte je Punkt, seit iOS 2.2; wird beim Schreiben verwendet, sobald ein
+  Punkt Bewegungsdaten hat). Lesen muss alle drei Versionen können.
 - Je Punkt, **Little Endian**, ohne Füllbytes:
   `Float64 Zeit` (Sekunden seit **1.1.2001 00:00 UTC**, Apple-Referenzdatum), `Float64 lat`, `Float64 lon`,
   `Float32 Höhe (m)`, `Float32 Tempo (m/s)`, `Float32 horizontale Genauigkeit (m)`;
   bei Version 2 zusätzlich `Float32 yawRate`, `Float32 turnSwitches`, `Float32 maxG`, `Float32 airtime`
-  (alle `NaN`, wenn der Punkt keine Bewegungsdaten hat).
+  (alle `NaN`, wenn der Punkt keine Bewegungsdaten hat);
+  bei Version 3 zusätzlich `Float32 lean` (Kurvenlage, Grad, Vorzeichen = Richtung), `Float32 radius` (m),
+  `Float32 meanYawRate` (rad/s), jeweils `NaN` = kein Wert.
 - Android: Zeit = `epochSeconds - 978307200`.
 
 ## Backup (JSON, `BackupFile.currentVersion` = 1)
@@ -44,20 +72,36 @@ Referenz: `ios/Skitracker/Infrastructure/Backup/BackupService.swift`.
 {
   "version": 1,
   "exportedAt": "<ISO 8601>",
-  "appVersion": "2.0 (Build 9)",
+  "appVersion": "2.6 (Build 16)",
   "days": [
     {
       "id": "<UUID>", "startDate": "<ISO 8601>", "endDate": "<ISO 8601>", "resortID": "ischgl", "note": null,
       "distance": 0, "movingTime": 0, "maxSpeed": 0, "ascent": 0, "descent": 0,
       "maxAltitude": 0, "minAltitude": 0, "pointCount": 0, "mode": "ski",
-      "points": "<Base64 der Trackpunkte, Format oben>"
+      "points": "<Base64 der Trackpunkte, Format oben>",
+      "fusedRuns": [
+        { "startDate": "<ISO 8601>", "endDate": "<ISO 8601>", "algorithmVersion": 1,
+          "payload": "<Base64, Format „Fusionierte Abfahrt“ unten>" }
+      ]
     }
   ]
 }
 ```
 
-Daten ISO 8601, Schlüssel sortiert. Erkannte Abfahrten/Liftfahrten sind **nicht** im Backup, sie werden nach dem
+Daten ISO 8601, Schlüssel sortiert. `fusedRuns` (seit iOS 2.3) fehlt, wenn ein Tag keine fusionierte Abfahrt hat.
+Erkannte Abfahrten/Liftfahrten sind **nicht** im Backup, sie werden nach dem
 Einlesen aus den Punkten neu berechnet. Unbekannte Felder beim Lesen ignorieren, fehlende tolerant behandeln.
+
+## Fusionierte Abfahrt (binär, Version 1, seit iOS 2.3)
+
+Referenz: `ios/Skitracker/Core/Fusion/FusedRunCodec.swift`. Gespeichert je Abfahrt und im Backup (`fusedRuns.payload`).
+
+**Little Endian**: `UInt8 Version` (1), `UInt32 Länge` + JSON-Kopf (`startDate` als Sekunden seit 2001 wie
+Swifts `JSONEncoder`-Standard, `frame` = Ursprung `latitude`/`longitude`/`altitude`, `quality`, `algorithmVersion`),
+`UInt32 Anzahl`, dann je Messung 15 × `Float32` = 60 Byte: `t` (s seit `startDate`), Position `east`, `north`, `up`
+(m relativ zum Ursprung), Tempo `vEast`, `vNorth`, `vUp` (m/s), Lage `q xyzw`, `σ east/north/up` (m),
+Körpertempo (m/s, über 2 s gemittelt). 25 Messungen pro Sekunde. Ergebnisse mit anderer `algorithmVersion` als
+der der App werden nicht angezeigt; liegen Rohdaten vor, wird die Abfahrt neu gerechnet.
 
 ## Skigebiets-Pakete
 
