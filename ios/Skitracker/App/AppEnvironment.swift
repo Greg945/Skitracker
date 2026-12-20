@@ -30,6 +30,12 @@ final class AppEnvironment {
     let signature: SignatureService
     /// Wetter am Skigebiet (Tal und Berg), zwischengespeichert.
     let weather: WeatherService
+    /// Freunde (Crew-Karten) und der Beispielfreund.
+    let crew: CrewStore
+    /// Navigation auf der Piste.
+    let navigation: NavigationService
+    /// Aktueller Tab und Unter-Seiten.
+    let router = AppRouter()
     /// Gesetzt, wenn die Datenbank nicht geöffnet werden konnte.
     let storageError: String?
     /// Mitgelieferte Skigebiete (Pisten, Lifte, Karte).
@@ -70,6 +76,8 @@ final class AppEnvironment {
         signature = SignatureService()
         weather = WeatherService(points: loaded.first.flatMap(WeatherPoints.init(resort:)))
         settings = TrackingSourceSettings(defaults: defaults, isolated: inMemory)
+        crew = CrewStore(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
+        navigation = NavigationService(defaults: inMemory ? Self.testDefaults() : defaults)
         mapSettings = MapSettings(defaults: inMemory ? Self.testDefaults() : defaults)
         power = PowerSettingsStore(defaults: inMemory ? Self.testDefaults() : defaults)
         tracking = TrackingService(repository: repository) { [unowned self] in
@@ -137,6 +145,11 @@ final class AppEnvironment {
         await tracking.restoreIfNeeded()
         await autoStart.refresh()
         await signature.scheduleReminder()
+        // Navigationsnetz und Beispielfreund im Hintergrund vorbereiten (offline, ein paar ms).
+        if let resort = defaultResort {
+            let network = await navigation.prepare(resort: resort)
+            await crew.prepareDemo(network: network, resort: resort)
+        }
     }
 
     /// App kommt in den Vordergrund: bei „Fusion nur beim Laden“ fehlende Abfahrten nachrechnen.

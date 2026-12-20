@@ -2,11 +2,11 @@ import SwiftUI
 
 // MARK: - Hintergrund
 
-/// Seitenhintergrund: oben ein Hauch Himmel, der in Schnee-Grau übergeht. Statisch.
+/// Seitenhintergrund: warmes Weiß, oben ein Hauch Kobalt. Statisch.
 struct AppBackground: View {
     var body: some View {
-        LinearGradient(stops: [.init(color: Theme.skyLow.opacity(0.7), location: 0),
-                               .init(color: Theme.page, location: 0.35)],
+        LinearGradient(stops: [.init(color: Theme.cobaltSoft.opacity(0.8), location: 0),
+                               .init(color: Theme.page, location: 0.3)],
                        startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea()
             .accessibilityHidden(true)
@@ -39,9 +39,9 @@ extension View {
             .listRowInsets(EdgeInsets(top: Spacing.s, leading: 0, bottom: Spacing.l, trailing: 0))
     }
 
-    /// Milchige Tafel mit weißem Rand und weichem Schatten (über Karte, Landschaft oder Seite).
-    func card(padding: CGFloat = Spacing.l, radius: CGFloat = Radius.l) -> some View {
-        modifier(CardModifier(padding: padding, radius: radius))
+    /// Sticker-Tafel: weiß, Tinte-Rand, harter Versatz-Schatten (über Karte, Landschaft oder Seite).
+    func card(padding: CGFloat = Spacing.l, radius: CGFloat = Radius.l, fill: Color = Theme.surface) -> some View {
+        modifier(CardModifier(padding: padding, radius: radius, fill: fill))
     }
 
     /// Weiße Innenfläche in einer Tafel.
@@ -57,23 +57,31 @@ extension View {
 struct CardModifier: ViewModifier {
     let padding: CGFloat
     let radius: CGFloat
+    var fill: Color = Theme.surface
 
     func body(content: Content) -> some View {
         content
             .padding(padding)
-            .background { CardShape(radius: radius) }
+            .background { StickerShape(radius: radius, fill: fill) }
     }
 }
 
-private struct CardShape: View {
-    let radius: CGFloat
+/// Fläche eines Stickers: Füllung, Tinte-Rand und dahinter eine versetzte Tinte-Kopie als harter Schatten.
+/// Kein Blur: billig zu zeichnen, auch über der Karte.
+struct StickerShape: View {
+    var radius: CGFloat = Radius.l
+    var fill: Color = Theme.surface
+    var offset: CGFloat = Sticker.offset
+    var pressed = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        shape
-            .fill(Theme.surface)
-            .overlay(shape.inset(by: 0.5).stroke(Theme.frostStroke, lineWidth: 1))
-            .shadow(color: Theme.shadow, radius: 16, y: 8)
+        ZStack {
+            shape.fill(Theme.hardShadow)
+                .offset(x: pressed ? 1 : offset, y: pressed ? 1 : offset)
+            shape.fill(fill)
+                .overlay(shape.strokeBorder(Theme.outline, lineWidth: Sticker.border))
+        }
     }
 }
 
@@ -87,10 +95,10 @@ struct IconBadge: View {
 
     var body: some View {
         Image(systemName: systemImage)
-            .font(.system(size: size * 0.44, weight: .medium))
+            .font(.system(size: size * 0.44, weight: .bold))
             .foregroundStyle(tint)
             .frame(width: size, height: size)
-            .background(tint.opacity(0.12), in: Circle())
+            .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
     }
 }
 
@@ -103,11 +111,11 @@ struct SectionTitle: View {
         HStack(spacing: Spacing.s) {
             if let systemImage {
                 Image(systemName: systemImage)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(Theme.textTertiary)
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(Theme.accentText)
                     .frame(width: 16)
             }
-            Text(title).appText(.eyebrow).foregroundStyle(Theme.textSecondary)
+            Text(title).appText(.eyebrow).foregroundStyle(Theme.textPrimary)
             Spacer()
         }
         .accessibilityAddTraits(.isHeader)
@@ -122,7 +130,7 @@ struct PisteDot: View {
     var body: some View {
         Circle().fill(color)
             .frame(width: size, height: size)
-            .overlay(Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1))
+            .overlay(Circle().strokeBorder(Color.white, lineWidth: 1.5))
     }
 }
 
@@ -135,7 +143,7 @@ struct ProgressRing: View {
     var body: some View {
         let p = max(0.001, min(progress, 1))
         ZStack {
-            Circle().stroke(Theme.field, lineWidth: lineWidth)
+            Circle().stroke(Theme.cobaltSoft, lineWidth: lineWidth)
             Circle().trim(from: 0, to: p)
                 .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
@@ -152,16 +160,10 @@ struct FigureLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xxs) {
             Text(title)
-                .font(.caption)
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)
-            Text(value)
-                .appText(.metricSmall)
-                .foregroundStyle(valueColor)
-                .monospacedDigit()
-                .contentTransition(.numericText())
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+            BigNumber(formatted: value, style: .metricSmall, color: valueColor)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -175,14 +177,14 @@ struct FrostChip: View {
 
     var body: some View {
         Label(text, systemImage: systemImage)
-            .font(.footnote.weight(.medium))
+            .font(.footnote.weight(.bold))
             .monospacedDigit()
             .foregroundStyle(Theme.textPrimary)
             .padding(.horizontal, Spacing.m)
             .frame(height: 32)
             .background(Theme.surface, in: Capsule())
-            .overlay(Capsule().strokeBorder(Theme.frostStroke, lineWidth: 1))
-            .shadow(color: Theme.shadow, radius: 8, y: 4)
+            .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: Sticker.border))
+            .background(Capsule().fill(Theme.hardShadow).offset(x: 2, y: 2))
     }
 }
 
@@ -195,52 +197,65 @@ struct RoundIconButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: size * 0.4, weight: .medium))
-            .foregroundStyle(dark ? Theme.onInk : Theme.textPrimary)
+            .font(.system(size: size * 0.4, weight: .bold))
+            .foregroundStyle(dark ? Theme.marker : Theme.textPrimary)
             .frame(width: size, height: size)
             .background {
-                if dark {
-                    Circle().fill(Theme.ink)
-                } else {
-                    Circle().fill(Theme.surface)
-                        .overlay(Circle().strokeBorder(Theme.frostStroke, lineWidth: 1))
-                        .shadow(color: Theme.shadow, radius: 8, y: 4)
+                ZStack {
+                    Circle().fill(Theme.hardShadow).offset(x: configuration.isPressed ? 1 : 3, y: configuration.isPressed ? 1 : 3)
+                    Circle().fill(dark ? Theme.ink : Theme.surface)
+                        .overlay(Circle().strokeBorder(Theme.outline, lineWidth: Sticker.border))
                 }
             }
-            .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .animation(Motion.quick, value: configuration.isPressed)
+            .offset(x: configuration.isPressed ? 2 : 0, y: configuration.isPressed ? 2 : 0)
+            .animation(Motion.press, value: configuration.isPressed)
     }
 }
 
-/// Hauptaktion eines Bildschirms (Rosa → Violett).
+/// Hauptaktion eines Bildschirms: Kobalt-Sticker, drückt sich beim Antippen in den Schatten.
 struct PrimaryButtonStyle: ButtonStyle {
+    var fill: Color = Theme.cobalt
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
-            .foregroundStyle(Theme.onInk)
+            .font(.system(.headline, weight: .heavy).width(.expanded))
+            .foregroundStyle(Theme.onFill(fill))
             .frame(maxWidth: .infinity)
             .frame(height: 56)
-            .background(Theme.cta, in: Capsule())
-            .opacity(configuration.isPressed ? 0.9 : 1)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(Motion.quick, value: configuration.isPressed)
+            .background { CapsuleSticker(fill: fill, pressed: configuration.isPressed) }
+            .offset(x: configuration.isPressed ? 3 : 0, y: configuration.isPressed ? 3 : 0)
+            .animation(Motion.press, value: configuration.isPressed)
+            .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, new in new }
     }
 }
 
-/// Zweite Aktion: weiße Kapsel mit Haarlinie.
+/// Zweite Aktion: weiße Sticker-Kapsel.
 struct SecondaryButtonStyle: ButtonStyle {
     var tint: Color = Theme.textPrimary
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.headline)
+            .font(.system(.headline, weight: .bold))
             .foregroundStyle(tint)
             .frame(maxWidth: .infinity)
             .frame(height: 56)
-            .background(Theme.surfaceRaised, in: Capsule())
-            .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1))
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(Motion.quick, value: configuration.isPressed)
+            .background { CapsuleSticker(fill: Theme.surfaceRaised, pressed: configuration.isPressed) }
+            .offset(x: configuration.isPressed ? 3 : 0, y: configuration.isPressed ? 3 : 0)
+            .animation(Motion.press, value: configuration.isPressed)
+    }
+}
+
+/// Kapsel als Sticker (Füllung, Rand, harter Schatten).
+struct CapsuleSticker: View {
+    var fill: Color
+    var pressed = false
+    var offset: CGFloat = Sticker.offset
+
+    var body: some View {
+        ZStack {
+            Capsule().fill(Theme.hardShadow).offset(x: pressed ? 1 : offset, y: pressed ? 1 : offset)
+            Capsule().fill(fill).overlay(Capsule().strokeBorder(Theme.outline, lineWidth: Sticker.border))
+        }
     }
 }
 
@@ -265,24 +280,24 @@ struct SwipeStartButton: View {
                 fire()
             } label: {
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.cta)
+                    CapsuleSticker(fill: Theme.cobalt)
                     HStack(spacing: Spacing.s) {
                         Spacer()
-                        Text(title).font(.headline)
+                        Text(title).font(.system(.headline, weight: .heavy).width(.expanded))
                         Spacer()
                         Image(systemName: "chevron.forward.2")
-                            .font(.footnote.weight(.semibold))
+                            .font(.footnote.weight(.heavy))
                             .opacity(0.7)
                             .padding(.trailing, Spacing.l + 2)
                     }
-                    .foregroundStyle(Theme.onInk)
+                    .foregroundStyle(Theme.onAccent)
                     .padding(.leading, knob)
                     .opacity(1 - Double(offset / max(travel, 1)) * 0.8)
                     Image(systemName: systemImage)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.system(size: 18, weight: .heavy))
                         .foregroundStyle(Theme.ink)
                         .frame(width: knob, height: knob)
-                        .background(Circle().fill(Theme.snow))
+                        .background(Circle().fill(Theme.marker).overlay(Circle().strokeBorder(Theme.outline, lineWidth: Sticker.border)))
                         .padding(inset)
                         .offset(x: offset)
                         .gesture(DragGesture(minimumDistance: 4)
@@ -324,15 +339,16 @@ struct Banner: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
             Image(systemName: systemImage)
-                .font(.footnote.weight(.semibold))
+                .font(.footnote.weight(.heavy))
                 .foregroundStyle(tint)
                 .frame(width: 18)
-            Text(text).font(.footnote).foregroundStyle(Theme.textPrimary)
+            Text(text).font(.footnote.weight(.medium)).foregroundStyle(Theme.textPrimary)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Spacing.m)
         .padding(.vertical, Spacing.s + 2)
-        .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(tint.opacity(0.5), lineWidth: 1.5))
     }
 }
 

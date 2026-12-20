@@ -414,6 +414,26 @@ Harte Regeln:
   --domain-identifier <Bundle-ID> --source Documents/Replays --destination …` (geht für die per Xcode installierte App);
   SwiftData lagert große Bahnen nach `Library/Application Support/.Skitracker_SUPPORT/_EXTERNAL_DATA` aus.
 
+- 20.12.2026: **Version 3.0 (Build 19): Redesign „Kobalt & Violett“ und Funktionen nach Nieve** (Gregs Auswahl aus
+  dem Vergleich mit der App Nieve: Pisten-Prozent, Freunde, Navigation, Rekordkarten, Fahrten-Balken, große Zahlen,
+  Mini-Grafiken, Tagesdetail mit Karte und Blatt, Sprung-Punkte). Tokens in `Theme.swift`: zwei Hauptfarben Kobalt
+  `#3A5BF0` (Auswahl, Knöpfe) und Violett `#7B4DFF` (Abfahrten, zweite Tafelfarbe), Kontrast Mint `marker` `#3EE0A8`
+  (nur Füllung mit Tinte darauf, Schrift `markerInk`), Papier `#F7F6FF`, Tinte Navy `#14182E`; `Theme.fills`/`onFill`
+  für abwechselnde Tafeln, auf Kobalt/Violett weiße Schrift (`onAccent`). Kein Orange/Gelb (Gregs Wunsch). Skizzen in
+  `DesignSystem/Doodles.swift` (`Doodle`, `MarkerStroke`, `DoodleEmptyState`), Doodle je Unterseite im `TabHeader`
+  (`AppRouter.*Page.doodle`). Verworfen: dunkles Glas-Design und Tangerine/Gelb. Sticker-Stil (`StickerShape`,
+  `CapsuleSticker`: Tinte-Rand + harter Versatz-Schatten ohne Blur), neue Bausteine in `DesignSystem/Bold.swift` und
+  `DayCharts.swift`. Vier Tabs (`AppTab`: Heute, Berg, Verlauf, Profil) mit Unter-Tabs (`TabHeader`/`SegmentTabs`),
+  Auswahl in `AppRouter` (in `AppEnvironment.router`). `Core/Routing/SkiRouter.swift` (Pistengraph bergab aus den
+  Höhen in `runs.geojson`, Lifte Tal → Berg, Dijkstra, Schritte), `NavigationService`, `Core/Crew` (`CrewCard`
+  `.skicrew`, `HeadToHead`, `DemoFriend` „Alex“ fährt eine Runde über echte Pisten), `CrewStore`, Karten-Ebenen für
+  Route und Freunde (`MapOverlays`), Freunde auf dem Pistenplan. `Features/Season` heißt `Features/HistoryTab`
+  (`HistoryView`). Einstellungen zusätzlich im Profil (`SettingsView(embedded: true)`).
+  Lehren: Container-`accessibilityIdentifier` ohne `.accessibilityElement(children: .contain)` versteckt die IDs der
+  Kinder (Knopf „navigate.start“ war im UI-Test nicht zu finden). Im Tagesdetail im Blatt scrollen
+  (`detail.panel`), nicht auf der Karte. Unter-Tab-Knöpfe haben das Etikett ihres Titels (z. B. `app.buttons["Crew"]`)
+  und die ID `<bereich>.tabs.<index>`.
+
 ## Offene Fragen
 
 Derzeit keine. Gregs Antworten vom 5.12.2026 stehen in `Docs/PLAN.md` Abschnitt 11.

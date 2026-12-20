@@ -11,11 +11,28 @@ struct SettingsView: View {
     @State private var backupMessage: String?
 
     private static let speeds: [(String, Double)] = [("1×", 1), ("60×", 60), ("300×", 300), ("Sofort", 0)]
+    /// Im Profil-Tab eingebettet: ohne eigenen Navigationsstapel und ohne „Fertig“.
+    var embedded = false
 
     var body: some View {
+        if embedded {
+            form
+        } else {
+            NavigationStack {
+                form
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Fertig") { dismiss() }
+                                .accessibilityIdentifier("settings.done")
+                        }
+                    }
+            }
+        }
+    }
+
+    private var form: some View {
         @Bindable var settings = environment.settings
-        NavigationStack {
-            Form {
+        return Form {
                 Group {
                     Section("Aufzeichnung") {
                         NavigationLink {
@@ -123,12 +140,6 @@ struct SettingsView: View {
             }
             .appScreen()
             .navigationTitle("Einstellungen")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
-                        .accessibilityIdentifier("settings.done")
-                }
-            }
             .task { replays = environment.replayCatalog.items() }
             .fileExporter(isPresented: $showExporter, document: exportDocument,
                           contentType: .json, defaultFilename: BackupService.suggestedFileName()) { result in
@@ -138,7 +149,6 @@ struct SettingsView: View {
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
                 importBackup(result)
             }
-        }
     }
 
     /// Replay statt echter Sensoren für „Heute“, Rohdaten mitschreiben.

@@ -9,6 +9,16 @@ struct PlanMarker: Equatable {
     var angle: Double?
 }
 
+/// Ein Freund auf dem Pistenplan (Bildpunkt in Originalpixeln).
+struct PlanFriendMarker: Equatable, Identifiable {
+    var id: String
+    var x: Double
+    var y: Double
+    var initial: String
+    var name: String
+    var color: String
+}
+
 /// Der offizielle Pistenplan als zoombares Bild (offline), mit eigenem Standort und Blickrichtung.
 /// Die Position kommt über Passpunkte (`<id>.pistenplan.json`, `PlanProjection`) aufs Bild.
 struct PistePlanView: View {
@@ -23,7 +33,7 @@ struct PistePlanView: View {
             if let image {
                 VStack(spacing: 0) {
                     ZStack(alignment: .bottomTrailing) {
-                        ZoomableImage(image: image, marker: marker, centerRequest: centerRequest)
+                        ZoomableImage(image: image, marker: marker, friends: friendMarkers, centerRequest: centerRequest)
                             .accessibilityIdentifier("map.plan")
                         VStack(alignment: .trailing, spacing: 8) {
                             if let hint { Banner(text: hint, systemImage: "location.slash") }
@@ -32,12 +42,8 @@ struct PistePlanView: View {
                                     centerRequest += 1
                                 } label: {
                                     Image(systemName: "location.fill")
-                                        .font(.system(size: 18, weight: .semibold))
-                                        .frame(width: 44, height: 44)
-                                        .background(.regularMaterial, in: Circle())
                                 }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(Color.accentColor)
+                                .buttonStyle(RoundIconButtonStyle(dark: true))
                                 .accessibilityLabel("Zu meinem Standort")
                                 .accessibilityIdentifier("plan.locate")
                             }
@@ -55,8 +61,19 @@ struct PistePlanView: View {
             }
         }
         .task(id: resortID) { load() }
-        .onAppear { environment.compass.start() }
-        .onDisappear { environment.compass.stop() }
+        .onAppear { environment.compass.start(); environment.crew.startLive() }
+        .onDisappear { environment.compass.stop(); environment.crew.stopLive() }
+    }
+
+    /// Freunde mit Position auf dem Plan.
+    private var friendMarkers: [PlanFriendMarker] {
+        guard let projection, let image else { return [] }
+        let scale = Double(image.size.width) / projection.georeference.width
+        return environment.friendPins.compactMap { pin in
+            guard projection.covers(pin.point) else { return nil }
+            let p = projection.imagePoint(pin.point)
+            return PlanFriendMarker(id: pin.id, x: p.x * scale, y: p.y * scale, initial: pin.initial, name: pin.name, color: pin.color)
+        }
     }
 
     private func load() {
@@ -105,6 +122,7 @@ struct PistePlanView: View {
 struct ZoomableImage: UIViewRepresentable {
     let image: UIImage
     var marker: PlanMarker?
+    var friends: [PlanFriendMarker] = []
     /// Zählt hoch, wenn auf die Markierung gezoomt werden soll.
     var centerRequest = 0
 
@@ -135,8 +153,10 @@ struct ZoomableImage: UIViewRepresentable {
     func updateUIView(_ scroll: UIScrollView, context: Context) {
         let c = context.coordinator
         c.marker = marker
+        c.friends = friends
         c.layout(scroll)
         c.placeMarker(in: scroll)
+        c.placeFriends(in: scroll)
         if centerRequest != c.handledCenterRequest {
             c.handledCenterRequest = centerRequest
             c.zoomToMarker(in: scroll)
@@ -149,6 +169,8 @@ struct ZoomableImage: UIViewRepresentable {
         var imageView: UIImageView?
         var markerView: PlanMarkerView?
         var marker: PlanMarker?
+        var friends: [PlanFriendMarker] = []
+        private var friendViews: [String: UIView] = [:]
         var handledCenterRequest = 0
         private var laidOutSize: CGSize = .zero
 
@@ -180,6 +202,51 @@ struct ZoomableImage: UIViewRepresentable {
             scroll.bringSubviewToFront(markerView)
         }
 
+        /// Freunde als runde Sticker mit Anfangsbuchstabe und Name darunter.
+        func placeFriends(in scroll: UIScrollView) {
+            for (id, view) in friendViews where !friends.contains(where: { $0.id == id }) {
+                view.removeFromSuperview(); friendViews[id] = nil
+            }
+            for f in friends {
+                let view = friendViews[f.id] ?? makeFriendView(f, in: scroll)
+                view.center = CGPoint(x: f.x * scroll.zoomScale, y: f.y * scroll.zoomScale + 10)
+                scroll.bringSubviewToFront(view)
+            }
+        }
+
+        private func makeFriendView(_ f: PlanFriendMarker, in scroll: UIScrollView) -> UIView {
+            let container = UIView(frame: CGRect(x: 0, y: 0, width: 80, height: 54))
+            container.isUserInteractionEnabled = false
+            let dot = UILabel(frame: CGRect(x: 25, y: 0, width: 30, height: 30))
+            dot.text = f.initial
+            dot.textAlignment = .center
+            dot.font = .systemFont(ofSize: 15, weight: .black)
+            dot.textColor = .white
+            dot.backgroundColor = UIColor(Color(hexString: f.color))
+            dot.layer.cornerRadius = 15
+            dot.layer.borderColor = UIColor.white.cgColor
+            dot.layer.borderWidth = 3
+            dot.clipsToBounds = true
+            let name = UILabel(frame: CGRect(x: 0, y: 32, width: 80, height: 20))
+            name.text = f.name
+            name.textAlignment = .center
+            name.font = .systemFont(ofSize: 12, weight: .heavy)
+            name.textColor = UIColor(Theme.ink)
+            name.backgroundColor = UIColor(Theme.marker)
+            name.layer.cornerRadius = 10
+            name.clipsToBounds = true
+            name.sizeToFit()
+            name.frame = CGRect(x: (80 - name.bounds.width - 12) / 2, y: 32, width: name.bounds.width + 12, height: 20)
+            container.addSubview(dot)
+            container.addSubview(name)
+            container.accessibilityIdentifier = "plan.friend.\(f.id)"
+            container.isAccessibilityElement = true
+            container.accessibilityLabel = f.name
+            scroll.addSubview(container)
+            friendViews[f.id] = container
+            return container
+        }
+
         func zoomToMarker(in scroll: UIScrollView) {
             guard let m = marker else { return }
             let zoom = max(scroll.zoomScale, 0.6)
@@ -190,7 +257,7 @@ struct ZoomableImage: UIViewRepresentable {
 
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
 
-        func scrollViewDidZoom(_ scrollView: UIScrollView) { placeMarker(in: scrollView) }
+        func scrollViewDidZoom(_ scrollView: UIScrollView) { placeMarker(in: scrollView); placeFriends(in: scrollView) }
 
         @objc func doubleTapped(_ g: UITapGestureRecognizer) {
             guard let scroll = g.view as? UIScrollView else { return }

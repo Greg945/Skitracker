@@ -20,16 +20,19 @@ struct SpeedReadout: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text("km/h")
-                .font(.title3.italic())
+                .font(.title3.weight(.heavy))
                 .foregroundStyle(Theme.textSecondary)
             Spacer(minLength: Spacing.s)
             VStack(alignment: .trailing, spacing: Spacing.xxs) {
-                Text("Höchsttempo").font(.caption).foregroundStyle(Theme.textSecondary)
+                Text("Höchsttempo").appText(.eyebrow).foregroundStyle(Theme.textSecondary)
                 Text(Format.speed(maxSpeed))
                     .appText(.metricSmall)
-                    .foregroundStyle(Theme.record)
+                    .foregroundStyle(Theme.ink)
                     .monospacedDigit()
                     .contentTransition(.numericText())
+                    .padding(.horizontal, Spacing.s)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Theme.marker))
             }
         }
         .accessibilityElement(children: .ignore)

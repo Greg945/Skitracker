@@ -12,17 +12,19 @@ struct ResortMap: View {
     var embedded = false
     /// Eigener Standort mit Blickrichtung und Folgen-Modus (nur die große Karte).
     var follow: Binding<UserFollowMode>?
+    /// Route und Freunde über der Karte.
+    var overlays: MapOverlays = .none
     var onSelect: (MapSelection) -> Void = { _ in }
 
     var body: some View {
         if MetalSupport.isUsable,
            let style = try? MapStyle.prepare(resortID: resort.id, online: environment.mapSettings.onlineDetail) {
             ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, marker: marker,
-                          embedded: embedded, follow: follow, onSelect: onSelect)
+                          embedded: embedded, follow: follow, overlays: overlays, onSelect: onSelect)
                 .ignoresSafeArea(edges: .bottom)
         } else {
             SchematicMapView(resort: resort, track: track, fitToTrack: fitToTrack, marker: marker,
-                             embedded: embedded, onSelect: onSelect)
+                             embedded: embedded, overlays: overlays, onSelect: onSelect)
         }
     }
 }

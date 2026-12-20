@@ -1,18 +1,20 @@
 import SwiftUI
 
 struct RootView: View {
-    @State private var selection: AppTab = .today
+    @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
-        TabView(selection: $selection) {
+        @Bindable var router = environment.router
+        TabView(selection: $router.tab) {
             ForEach(AppTab.allCases) { tab in
                 Tab(tab.title, systemImage: tab.systemImage, value: tab) {
                     tab.content
                 }
             }
         }
-        .tint(Theme.accent)
+        .tint(Theme.cobalt)
         .preferredColorScheme(.light)
+        .sensoryFeedback(.selection, trigger: router.tab)
     }
 }
 

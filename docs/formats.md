@@ -114,3 +114,30 @@ Referenz: `ios/Skitracker/Resources/Resorts/<id>/` (erzeugt mit `ios/Tools/fetch
 `<id>.basemap.pmtiles`, `<id>.terrain.pmtiles`, `<id>.pistenplan.jpg` + `.json` (Passpunkte).
 Die Dateien sind plattformneutral. Android nutzt dieselben Dateien (beim ersten Sync entscheiden: aus
 `ios/` mit einbinden oder nach `shared/` verschieben).
+Seit iOS 3.0 liest die App aus `runs.geojson` auch die **Höhe je Punkt** (dritte Koordinate) für die Navigation
+(Richtung bergab). Lift-Linien laufen von der Tal- zur Bergstation.
+
+## Crew-Karte `.skicrew` (JSON, Format 1, seit iOS 3.0)
+
+Visitenkarte eines Fahrers zum Tauschen ohne Server (AirDrop, Nachricht, Dateien). Referenz: `ios/Skitracker/Core/Crew/Crew.swift`.
+Datumswerte ISO-8601 (ganze Sekunden), Einheiten SI wie im Backup.
+
+```json
+{
+  "format": 1,
+  "id": "UUID (bleibt je Gerät gleich)",
+  "name": "Greg",
+  "color": "#3A5BF0",
+  "updated": "2026-12-20T14:00:00Z",
+  "resortID": "ischgl",
+  "days": 4, "runs": 42,
+  "descent": 18400.0, "distance": 96000.0, "topSpeed": 21.4,
+  "longestAirtime": 1.2, "maxLean": 48.0, "maxG": 1.31,
+  "pistes": ["piste:1", "piste:14"], "pisteTotal": 77,
+  "isDemo": false
+}
+```
+
+`topSpeed` in m/s, `descent`/`distance` in m, `longestAirtime` in s, `maxLean` in Grad, `maxG` in g (optional).
+`pistes` sind `Piste.groupKey`. Leser sind tolerant: nur `id` und `name` sind Pflicht, fehlende Felder bekommen
+Standardwerte. Eine Karte mit höherem `format` wird abgelehnt. Gleiche `id` ersetzt den alten Stand.

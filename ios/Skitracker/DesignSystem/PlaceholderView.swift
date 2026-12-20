@@ -13,6 +13,10 @@ struct PlaceholderView: View {
                 .frame(height: 220)
                 .clipShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
                 .padding(.horizontal, Spacing.xl)
+                .overlay(alignment: .bottomTrailing) {
+                    Doodle(kind: .snowman, size: 76, blob: Theme.marker, tilt: 6)
+                        .offset(x: -Spacing.xl, y: Spacing.xl)
+                }
             VStack(spacing: Spacing.s) {
                 Text(title)
                     .appText(.title)

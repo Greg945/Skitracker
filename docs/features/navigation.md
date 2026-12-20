@@ -1,0 +1,36 @@
+# Navigation auf der Piste
+
+**Stand:** iOS ✅ seit 3.0 · Android ⏳
+
+## Was es tut
+Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Nieve) und führt unterwegs auf Heute:
+„in 320 m · Links auf Piste 14“, „Nimm den Lift Idjochbahn“.
+
+## Verhalten
+- Berg → **Navi**: Können wählen (**Nur blau** / **Bis rot** / **Alle**, Standard „Bis rot“, gespeichert), Ziel aus
+  allen Liften und nummerierten Pisten wählen oder suchen. Lift = Talstation, Piste = ihr oberster Punkt.
+- Start: eigener Standort, wenn er im Skigebiet liegt; sonst die Bergstation der Silvrettabahn (Idalp) mit Hinweis.
+- Vorschau: Karte mit der Route (Mint mit Tinte-Rand), Zeit, Strecke, Lifte, Schritte mit Richtung (links/rechts/
+  geradeaus aus dem Kurs, Schwelle 30°), „Los geht's“ springt zu Heute.
+- Routenplanung offline: Graph aus allen Pisten (alle 20 m ein Knoten, **nur bergab**, Richtung aus den Höhen im
+  Paket) und Liften (**nur Tal → Berg**). Übergänge zwischen Pisten bis 25 m (höchstens 3 m bergauf), Piste ↔
+  Lift-Station bis 60 m (Gehen 1,2 m/s + 20 s). Kosten = Fahrzeit: Piste 25 km/h, Lift laut Plan (sonst 5 m/s).
+  **Wartezeiten zählen nicht** (Gregs Entscheidung vom 20.12.2026). Kürzester Weg per Dijkstra.
+- Schritte: gleiche Piste/gleicher Lift hintereinander = ein Schritt; Gehen unter 80 m und namenlose Verbindungen
+  unter 250 m werden dem Schritt davor zugeschlagen.
+- Unterwegs (nur im Vordergrund): Standort aus der Aufnahme, sonst vom Kompass. Leiste oben auf Heute mit nächstem
+  Schritt, Restweg und aufklappbarer Schrittliste. Haptik bei jedem neuen Schritt und 100 m davor; mehr als 40 m
+  neben der Route → Neuplanung (Warn-Vibration). Unter 40 m Restweg: „Angekommen!“.
+- Kein Weg (z. B. nur blau ins Tal): Hinweis „Kein Weg gefunden. Probier ein anderes Können.“
+
+## Referenz-Code
+- iOS: `Core/Routing/SkiRouter.swift` (`SkiNetwork`, `SkiRoute`), `Services/NavigationService.swift`,
+  `Features/Mountain/MountainView.swift` (`NavigatePage`, `RoutePreview`), `Features/Today/NavigationBanner.swift`
+- Android: ⏳
+
+## Plattform-Unterschiede
+Keine geplant. Braucht die Höhen je Punkt aus dem Skigebiets-Paket (`runs.geojson` hat sie als dritte Koordinate).
+
+## Tests
+`RoutingAndCrewTests`: Ischgl → Greitspitzlift nur blau, Pisten nur bergab, Fortschritt und Abweichung.
+UI-Test `testNewTabsCrewAndNavigation` (Route planen, starten, Leiste auf Heute).

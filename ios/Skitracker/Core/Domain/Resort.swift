@@ -45,6 +45,8 @@ nonisolated struct Piste: Hashable, Sendable, Identifiable {
     var length: Double
     var minElevation: Double?
     var maxElevation: Double?
+    /// Höhe je Punkt von `line` (aus dem Paket), für Richtung bergab und Navigation.
+    var elevations: [Double]? = nil
 
     /// Gruppiert Wege zu „einer Piste“: Nummer, sonst Name, sonst der Weg selbst.
     var groupKey: String {

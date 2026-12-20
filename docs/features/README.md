@@ -14,11 +14,11 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Pisten und Lifte zuordnen](map-matching.md) | ✅ | ✅ |
 | [Karte und Pistenplan](map.md) | ✅ | ✅ |
 | [Pisten- und Lift-Detail](element-detail.md) | ✅ | ✅ |
-| [Abfahrts-Analyse, Rekorde, Pisten-Sammlung](run-analysis.md) | ✅ | ✅ |
+| [Abfahrts-Analyse, Rekorde, Pisten-Fortschritt](run-analysis.md) | ✅ | 🟡 |
 | [Technik-Analyse](technique.md) | ✅ | 🟡 |
 | [Sensorfusion und Schwung-Analyse](sensor-fusion.md) | ✅ | ⏳ |
 | [Akku-Profile und Automatik](power-automation.md) | ✅ | 🟡 |
-| [Skitage, Tagesdetail und Saison](history.md) | ✅ | ✅ |
+| [Skitage, Tagesdetail, Verlauf und Profil](history.md) | ✅ | 🟡 |
 | [Backup](backup.md) | ✅ | ✅ |
 | [Teilen-Bild](share-image.md) | ✅ | ✅ |
 | [Tag abspielen](day-replay.md) | ✅ | ✅ |
@@ -28,7 +28,9 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Sturz-Hinweis](fall-detection.md) | ✅ | ✅ |
 | [Wetter](weather.md) | ✅ | ✅ |
 | [Entwickler-Werkzeuge](developer-tools.md) | ✅ | 🟡 |
-| [Design „Pulverschnee“](design-pulverschnee.md) | ✅ | ✅ |
+| [Design „Kobalt & Violett“](design-kobalt-violett.md) | ✅ | ⏳ |
+| [Navigation auf der Piste](navigation.md) | ✅ | ⏳ |
+| [Crew (Freunde) und Beispielfreund](crew.md) | ✅ | ⏳ |
 
 Android-Stand 0.2 (Build 5): alles gebaut; am 18.12.2026 erstmals auf dem Redmi Note 10 Pro getestet (Karte,
 Live-Sensoren, Replay-Tag, Aufzeichnung als Vordergrunddienst laufen). Noch offen: ein echter Tag am Berg.

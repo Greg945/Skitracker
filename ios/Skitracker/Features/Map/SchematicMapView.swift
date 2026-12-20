@@ -12,6 +12,7 @@ struct SchematicMapView: View {
     /// In einer Liste: nur Zoomen mit zwei Fingern (SwiftUI kennt kein Zwei-Finger-Ziehen),
     /// ein Finger scrollt die Liste. Sonst verschieben und zoomen.
     var embedded = false
+    var overlays: MapOverlays = .none
     var onSelect: (MapSelection) -> Void = { _ in }
 
     @State private var scale: Double = 1
@@ -76,6 +77,19 @@ struct SchematicMapView: View {
                         ctx.draw(Text(Format.jump(track.points[i].motion?.airtime ?? 0)).font(.caption.bold()).foregroundStyle(.black),
                                  at: CGPoint(x: c.x, y: c.y - 16))
                     }
+                }
+                if overlays.route.count >= 2 {
+                    let path = polyline(overlays.route, toScreen)
+                    ctx.stroke(path, with: .color(Theme.ink), style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+                    ctx.stroke(path, with: .color(Theme.marker), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                }
+                for f in overlays.friends {
+                    let c = toScreen(f.point)
+                    let r = CGRect(x: c.x - 13, y: c.y - 13, width: 26, height: 26)
+                    ctx.fill(Path(ellipseIn: r), with: .color(Color(hexString: f.color)))
+                    ctx.stroke(Path(ellipseIn: r), with: .color(.white), lineWidth: 2.5)
+                    ctx.draw(Text(f.initial).font(.caption.weight(.black)).foregroundStyle(.white), at: c)
+                    ctx.draw(Text(f.name).font(.caption2.weight(.heavy)).foregroundStyle(Theme.ink), at: CGPoint(x: c.x, y: c.y + 22))
                 }
                 if let marker { dot(ctx, toScreen(marker), .blue) }
                 // Liftnamen ab mittlerem Zoom

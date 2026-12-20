@@ -31,7 +31,7 @@ struct DayRelief: View {
                 for s in samples { area.addLine(to: pt(s)) }
                 area.addLine(to: CGPoint(x: pt(samples[samples.count - 1]).x, y: size.height))
                 area.closeSubpath()
-                ctx.fill(area, with: .linearGradient(Gradient(colors: [Theme.snowShade, Theme.snowShade.opacity(0.15)]),
+                ctx.fill(area, with: .linearGradient(Gradient(colors: [Theme.cobaltSoft, Theme.cobaltSoft.opacity(0.2)]),
                                                      startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
             }
             // Linie stückweise nach Abschnitt gefärbt

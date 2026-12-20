@@ -1,68 +1,108 @@
 import SwiftUI
 
-// MARK: - Design-Tokens „Pulverschnee“
+// MARK: - Design-Tokens „Kobalt & Violett“
 //
-// Helles Wintermorgen-Thema: Himmelblau, Schnee-Weiß, Lavendel im Schatten, Tinte für Text.
-// Die Farbe sitzt in der gezeichneten Berglandschaft (`AlpineScene`), im Tagesrelief und auf dem
-// einen Hauptknopf (Rosa → Violett). Flächen, Text und Ränder bleiben ruhig.
-// Alle Farben, Abstände, Radien und Textstile kommen von hier. Views setzen keine eigenen Werte.
+// Skizzenbuch am Berg: zwei Hauptfarben, eine Kontrastfarbe, Papier und Tinte.
+// - Kobalt (Blau): Hauptknopf, Auswahl, gewählter Unter-Tab, Fortschritt.
+// - Violett: Abfahrten, zweite Tafelfarbe, Abwechslung.
+// - Marker (Gletscher-Mint): Kontrast für Markierungen, Bestwerte, Sticker. Nur als Füllung mit Tinte darauf,
+//   nie als Schrift auf Papier; als Schrift `markerInk`.
+// Tinte ist ein dunkles Navy für Text, Ränder, Lifte und dunkle Flächen. Auf Kobalt und Violett steht Weiß.
+// Pistenfarben bleiben echt (blau, rot, schwarz). Alle Farben, Abstände, Radien, Textstile kommen von hier.
 
 enum Theme {
-    // Landschaft (nur `AlpineScene`, `DayRelief` und Seitenhintergrund)
-    static let skyHigh = Color(hex: 0x98B9EE)
-    static let skyLow = Color(hex: 0xD3DEF8)
-    static let haze = Color(hex: 0xF1DAEA)
+    // Hauptfarben
+    static let cobalt = Color(hex: 0x3A5BF0)
+    static let cobaltDeep = Color(hex: 0x2540C8)
+    static let cobaltSoft = Color(hex: 0xDDE3FF)
+    static let violet = Color(hex: 0x7B4DFF)
+    static let violetDeep = Color(hex: 0x5A2FD6)
+    static let violetSoft = Color(hex: 0xEAE1FF)
+    // Kontrast
+    static let marker = Color(hex: 0x3EE0A8)
+    static let markerSoft = Color(hex: 0xC9F7E6)
+    /// Marker dunkel genug für Linien und Text auf Papier.
+    static let markerInk = Color(hex: 0x0E7A57)
+
+    // Landschaft (nur `AlpineScene`, `DayRelief`, Skizzen und Köpfe): violetter Himmel, Kobalt-Berge, Mint-Sonne.
+    static let skyHigh = Color(hex: 0x8A6BFF)
+    static let skyLow = Color(hex: 0xC8B9FF)
+    static let haze = Color(hex: 0xEFEAFF)
     static let snow = Color.white
-    static let snowShade = Color(hex: 0xDCDEF6)
-    static let rockLight = Color(hex: 0xA9AEEE)
-    static let rock = Color(hex: 0x767CD9)
-    static let rockDark = Color(hex: 0x5157B8)
-    static let farRange = Color(hex: 0xBCC5F2)
-    static let pine = Color(hex: 0x2D4A80)
-    static let pineLight = Color(hex: 0x4569A8)
+    static let snowShade = Color(hex: 0xD6DDFF)
+    static let rockLight = Color(hex: 0x5F7BFF)
+    static let rock = Color(hex: 0x3A5BF0)
+    static let rockDark = Color(hex: 0x2238B0)
+    static let farRange = Color(hex: 0xA996FF)
+    static let pine = Color(hex: 0x14182E)
+    static let pineLight = Color(hex: 0x323A5E)
+    static let sun = marker
 
     // Flächen
-    static let page = Color(hex: 0xF3F4FB)
-    /// Milchige Tafel über Karte und Landschaft.
-    static let surface = Color.white.opacity(0.9)
+    static let page = Color(hex: 0xF7F6FF)
+    /// Tafel (Sticker): weiß mit Tinte-Rand.
+    static let surface = Color.white
     /// Weiße Innenfläche einer Tafel.
     static let surfaceRaised = Color.white
     /// Feld innerhalb einer weißen Fläche (Zellen, Eingaben).
-    static let field = Color(hex: 0xEEF0FA)
+    static let field = Color(hex: 0xEFEDFF)
     static let row = Color.white
-    static let stroke = Color(hex: 0x1F2347, opacity: 0.08)
-    static let frostStroke = Color.white.opacity(0.9)
-    static let shadow = Color(hex: 0x2A2F6B, opacity: 0.10)
+    static let stroke = Color(hex: 0x14182E, opacity: 0.10)
+    /// Kräftiger Sticker-Rand.
+    static let outline = Color(hex: 0x14182E)
+    static let frostStroke = Color(hex: 0x14182E, opacity: 0.85)
+    static let shadow = Color(hex: 0x14182E, opacity: 0.12)
+    /// Harter Versatz-Schatten der Sticker.
+    static let hardShadow = Color(hex: 0x14182E)
 
     // Text
-    static let textPrimary = Color(hex: 0x1F2347)
-    static let textSecondary = Color(hex: 0x5D6187)
-    static let textTertiary = Color(hex: 0x8F93B3)
+    static let textPrimary = Color(hex: 0x14182E)
+    static let textSecondary = Color(hex: 0x555A72)
+    static let textTertiary = Color(hex: 0x9398AD)
     static let onInk = Color.white
+    static let onAccent = Color.white
 
     // Rollen
-    /// Dunkle runde Knöpfe.
-    static let ink = Color(hex: 0x1F2347)
-    /// Auswahl, Links, Fortschritt.
-    static let accent = Color(hex: 0x6A55D9)
-    static let run = Color(hex: 0x3B6FE0)
-    static let lift = Color(hex: 0xDB4F94)
-    static let pause = Color(hex: 0x9AA0BF)
-    static let queue = Color(hex: 0xD9474F)
-    static let walk = Color(hex: 0x2E9E74)
-    static let success = Color(hex: 0x2E9E74)
-    static let warning = Color(hex: 0xB97511)
-    static let danger = Color(hex: 0xD23F4B)
-    static let record = Color(hex: 0xC27C0E)
+    /// Dunkle Knöpfe und Flächen.
+    static let ink = Color(hex: 0x14182E)
+    /// Auswahl, Fortschritt, Hauptfarbe (Füllungen und große Schrift).
+    static let accent = cobalt
+    /// Akzent als kleine Schrift auf Weiß (Links, Werte).
+    static let accentText = Color(hex: 0x2B45D6)
+    static let run = violet
+    static let lift = Color(hex: 0x14182E)
+    static let pause = Color(hex: 0xB3B7C7)
+    static let queue = Color(hex: 0xD9363E)
+    static let walk = Color(hex: 0x2E8A57)
+    static let success = Color(hex: 0x2E8A57)
+    static let warning = Color(hex: 0xB86A00)
+    static let danger = Color(hex: 0xD9363E)
+    /// Bestwerte als Schrift (dunkler Marker); als Fläche `marker`.
+    static let record = markerInk
 
-    /// Hauptknopf (einziger Farbverlauf in der Bedienung).
-    static let cta = LinearGradient(colors: [Color(hex: 0xEE5E9C), Color(hex: 0xA25BE3)],
-                                    startPoint: .leading, endPoint: .trailing)
+    /// Pistenfarben (echt, wie auf dem Pistenplan).
+    static let pisteBlue = Color(hex: 0x2A6FDB)
+    static let pisteRed = Color(hex: 0xD92A2A)
+    static let pisteBlack = Color(hex: 0x1B1B1B)
+    static let pisteOrange = Color(hex: 0xE8890C)
+    static let pisteGrey = Color(hex: 0x7D7D7D)
+
+    /// Hauptknopf: Kobalt, leicht nach Tief verlaufend.
+    static let cta = LinearGradient(colors: [cobalt, cobaltDeep], startPoint: .leading, endPoint: .trailing)
 
     /// Messkanäle im Sensor-Labor (x, y, z, Betrag, …), gut unterscheidbar auf Hell.
-    static let channelColors: [Color] = [Color(hex: 0xD9474F), Color(hex: 0x2E9E74), Color(hex: 0x3B6FE0),
-                                         Color(hex: 0xC27C0E), Color(hex: 0x8A55D9), Color(hex: 0x1C93A0)]
+    static let channelColors: [Color] = [Color(hex: 0xD9363E), Color(hex: 0x3F8A00), Color(hex: 0x2A6FDB),
+                                         Color(hex: 0xE35D00), Color(hex: 0x8A55D9), Color(hex: 0x1C93A0)]
     static func channel(_ index: Int) -> Color { channelColors[index % channelColors.count] }
+
+    /// Tafelfarben im Wechsel, damit Listen aus Karten abwechslungsreich wirken (Papier, Kobalt, Violett, Mint).
+    /// Schrift darauf: `onFill(_:)`.
+    static let fills: [Color] = [surface, cobaltSoft, violetSoft, markerSoft]
+    static func fill(_ index: Int) -> Color { fills[index % fills.count] }
+    /// Lesbare Schrift auf einer Füllung: weiß auf Kobalt, Violett und Tinte, sonst Tinte.
+    static func onFill(_ fill: Color) -> Color {
+        [cobalt, cobaltDeep, violet, violetDeep, ink].contains(fill) ? .white : textPrimary
+    }
 }
 
 enum Spacing {
@@ -71,13 +111,21 @@ enum Spacing {
 }
 
 enum Radius {
-    static let s: CGFloat = 10, m: CGFloat = 14, l: CGFloat = 20, xl: CGFloat = 28
+    static let s: CGFloat = 12, m: CGFloat = 16, l: CGFloat = 22, xl: CGFloat = 30
 }
 
-/// Eine Kurve, zwei Dauern: kurz für Rückmeldung, etwas länger für Erscheinen.
+/// Bewegung: kurz für Rückmeldung, Feder für Erscheinen und Antippen (verspielt, mit leichtem Nachfedern).
 enum Motion {
     static let quick = Animation.easeOut(duration: 0.18)
-    static let enter = Animation.easeOut(duration: 0.32)
+    static let enter = Animation.spring(response: 0.38, dampingFraction: 0.78)
+    static let press = Animation.spring(response: 0.22, dampingFraction: 0.6)
+    static let bouncy = Animation.spring(response: 0.45, dampingFraction: 0.62)
+}
+
+/// Sticker-Maße: Randstärke und Versatz des harten Schattens.
+enum Sticker {
+    static let border: CGFloat = 2
+    static let offset: CGFloat = 4
 }
 
 // MARK: - Textstile
@@ -89,20 +137,22 @@ struct AppTextStyle {
 
     var original: AppTextStyle { var s = self; s.textCase = nil; return s }
 
-    /// Live-Tempo auf der Tafel: groß, leicht, schräg wie in Fahrt.
-    static let speed = AppTextStyle(font: .system(size: 84, weight: .light).italic(), tracking: -1)
+    /// Live-Tempo: riesig, schwarz, breit.
+    static let speed = AppTextStyle(font: .system(size: 88, weight: .black).width(.expanded), tracking: -2)
     /// Große Zahl in Köpfen (Höhenmeter des Tages, der Saison).
-    static let hero = AppTextStyle(font: .system(size: 56, weight: .light), tracking: -0.5)
-    static let display = AppTextStyle(font: .system(.largeTitle).weight(.regular))
+    static let hero = AppTextStyle(font: .system(size: 60, weight: .black).width(.expanded), tracking: -1.5)
+    static let display = AppTextStyle(font: .system(.largeTitle, weight: .black).width(.expanded), tracking: -0.5)
     /// Kennzahl in Tafeln
-    static let metric = AppTextStyle(font: .system(.title2).weight(.medium))
-    static let metricSmall = AppTextStyle(font: .system(.title3).weight(.medium))
-    static let title = AppTextStyle(font: .system(.title2).weight(.semibold))
-    static let headline = AppTextStyle(font: .headline)
+    static let metric = AppTextStyle(font: .system(.title, weight: .heavy).width(.expanded), tracking: -0.5)
+    static let metricSmall = AppTextStyle(font: .system(.title3, weight: .heavy).width(.expanded))
+    static let title = AppTextStyle(font: .system(.title2, weight: .black).width(.expanded), tracking: -0.3)
+    static let headline = AppTextStyle(font: .system(.headline, weight: .bold))
     static let body = AppTextStyle(font: .body)
     static let caption = AppTextStyle(font: .caption)
-    /// Kleine Beschriftung über einem Wert oder Block (Satzanfang groß, keine Versalien).
-    static let eyebrow = AppTextStyle(font: .footnote.weight(.medium))
+    /// Kleines Etikett über einem Wert oder Block: Versalien, fett, gesperrt.
+    static let eyebrow = AppTextStyle(font: .system(.caption, weight: .heavy), tracking: 1.1, textCase: .uppercase)
+    /// Einheit neben einer großen Zahl.
+    static let unit = AppTextStyle(font: .system(.subheadline, weight: .bold))
 }
 
 extension View {

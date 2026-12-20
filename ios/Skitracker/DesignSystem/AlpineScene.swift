@@ -30,6 +30,19 @@ struct AlpineScene: View {
                                                             .init(color: Theme.haze, location: 0.72)]),
                                            startPoint: .zero, endPoint: p(0, 1)))
 
+            // Sonne in Mint mit Tinte-Rand
+            let sun = CGRect(x: w * 0.74, y: h * 0.06, width: w * 0.16, height: w * 0.16)
+            ctx.fill(Path(ellipseIn: sun), with: .color(Theme.sun))
+            ctx.stroke(Path(ellipseIn: sun), with: .color(Theme.ink), lineWidth: 2)
+            for k in 0..<8 {
+                let a = Double(k) * .pi / 4
+                let c = CGPoint(x: sun.midX, y: sun.midY), r0 = sun.width * 0.62, r1 = sun.width * 0.8
+                var ray = Path()
+                ray.move(to: CGPoint(x: c.x + cos(a) * r0, y: c.y + sin(a) * r0))
+                ray.addLine(to: CGPoint(x: c.x + cos(a) * r1, y: c.y + sin(a) * r1))
+                ctx.stroke(ray, with: .color(Theme.ink), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            }
+
             // Wolken
             for (cx, cy, s) in [(0.16, 0.16, 1.0), (0.82, 0.10, 0.8), (0.66, 0.30, 0.55)] {
                 let unit = w * 0.07 * s
@@ -38,7 +51,7 @@ struct AlpineScene: View {
                                      cornerSize: CGSize(width: unit * 0.4, height: unit * 0.4))
                 cloud.addEllipse(in: CGRect(x: w * cx - unit * 1.0, y: h * cy - unit * 0.55, width: unit * 1.3, height: unit * 1.3))
                 cloud.addEllipse(in: CGRect(x: w * cx - unit * 0.1, y: h * cy - unit * 0.85, width: unit * 1.5, height: unit * 1.5))
-                ctx.fill(cloud, with: .color(.white.opacity(0.85)))
+                ctx.fill(cloud, with: .color(.white))
             }
 
             // Ferne Kette
@@ -61,6 +74,8 @@ struct AlpineScene: View {
                 ctx.fill(poly([top, (right, base), (mid, base)]),
                          with: .linearGradient(Gradient(colors: [Theme.rockLight, Theme.rock, Theme.rockDark]),
                                                startPoint: p(top.0, top.1), endPoint: p(right, base)))
+                ctx.stroke(poly([(left, base), top, (right, base)]), with: .color(Theme.ink),
+                           style: StrokeStyle(lineWidth: 2, lineJoin: .round))
                 // Schneefelder auf der Schattenseite
                 let span = right - top.0, height = base - top.1
                 ctx.fill(poly([top, (top.0 + span * 0.22, top.1 + height * 0.30), (top.0 + span * 0.12, top.1 + height * 0.27),
@@ -83,25 +98,25 @@ struct AlpineScene: View {
                 run.addCurve(to: p(0.50, 0.45), control1: p(0.58, 0.32), control2: p(0.44, 0.38))
                 run.addCurve(to: p(0.60, 0.62), control1: p(0.56, 0.52), control2: p(0.66, 0.55))
                 run.addCurve(to: p(0.48, 0.90), control1: p(0.54, 0.70), control2: p(0.42, 0.80))
-                ctx.stroke(run, with: .color(.white), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                ctx.stroke(run, with: .color(Theme.run), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                ctx.stroke(run, with: .color(Theme.ink), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                ctx.stroke(run, with: .color(Theme.marker), style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 var alt = Path()
                 alt.move(to: p(0.66, 0.36))
                 alt.addCurve(to: p(0.72, 0.62), control1: p(0.74, 0.44), control2: p(0.64, 0.54))
                 alt.addCurve(to: p(0.66, 0.88), control1: p(0.78, 0.70), control2: p(0.70, 0.80))
-                ctx.stroke(alt, with: .color(Theme.run.opacity(0.7)), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [3, 5]))
+                ctx.stroke(alt, with: .color(Theme.ink), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [3, 6]))
                 // Lift mit Stützen
                 let a = p(0.30, 0.86), b = p(0.57, 0.30)
                 var cable = Path(); cable.move(to: a); cable.addLine(to: b)
-                ctx.stroke(cable, with: .color(Theme.lift), lineWidth: 1.5)
+                ctx.stroke(cable, with: .color(Theme.lift), lineWidth: 2)
                 for t in stride(from: 0.15, through: 0.85, by: 0.23) {
                     let x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t
                     var pole = Path(); pole.move(to: CGPoint(x: x, y: y)); pole.addLine(to: CGPoint(x: x, y: y + h * 0.05))
                     ctx.stroke(pole, with: .color(Theme.textSecondary), lineWidth: 1.5)
                 }
-                for (pt, color) in [(a, Theme.lift), (b, Theme.lift), (p(0.60, 0.24), Theme.run)] {
-                    ctx.fill(Path(ellipseIn: CGRect(x: pt.x - 4, y: pt.y - 4, width: 8, height: 8)), with: .color(color))
-                    ctx.stroke(Path(ellipseIn: CGRect(x: pt.x - 4, y: pt.y - 4, width: 8, height: 8)), with: .color(.white), lineWidth: 1.5)
+                for (pt, color) in [(a, Theme.marker), (b, Theme.marker), (p(0.60, 0.24), Theme.cobalt)] {
+                    ctx.fill(Path(ellipseIn: CGRect(x: pt.x - 5, y: pt.y - 5, width: 10, height: 10)), with: .color(color))
+                    ctx.stroke(Path(ellipseIn: CGRect(x: pt.x - 5, y: pt.y - 5, width: 10, height: 10)), with: .color(Theme.ink), lineWidth: 2)
                 }
             }
 
@@ -114,6 +129,7 @@ struct AlpineScene: View {
             shade.addQuadCurve(to: p(1, 0.78), control: p(0.80, 0.70))
             shade.addLine(to: p(1, 1)); shade.addLine(to: p(0, 1)); shade.closeSubpath()
             ctx.fill(shade, with: .color(Theme.snowShade))
+            ctx.stroke(shade, with: .color(Theme.ink), lineWidth: 2)
             var hill = Path()
             hill.move(to: p(0, 0.80))
             hill.addQuadCurve(to: p(0.55, 0.78), control: p(0.25, 0.70))

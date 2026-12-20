@@ -22,6 +22,12 @@ struct TodayView: View {
     @State private var dayTrack: MapTrack?
     /// UI-Test: `-mapSelect <groupKey>` öffnet beim ersten Anzeigen das Detailblatt.
     @State private var didApplyTestSelection = false
+    /// Unter-Tab der Tafel während der Aufnahme.
+    @State private var boardPage: BoardPage = .live
+    @State private var selectedRun: Int?
+    @State private var showLiveDay = false
+
+    enum BoardPage: Hashable { case live, runs, technique }
 
     private var tracking: TrackingService { environment.tracking }
 
@@ -33,6 +39,12 @@ struct TodayView: View {
                         .ignoresSafeArea()
                     VStack(spacing: 0) {
                         topBar
+                        if environment.navigation.isActive {
+                            NavigationBanner()
+                                .padding(.horizontal, Spacing.m)
+                                .padding(.top, Spacing.s)
+                                .transition(.move(edge: .top).combined(with: .opacity))
+                        }
                         Spacer(minLength: Spacing.l)
                         board(maxHeight: geo.size.height * 0.68)
                             .padding(.horizontal, Spacing.m)
@@ -41,6 +53,9 @@ struct TodayView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $showLiveDay) { LiveDayView() }
+            .animation(Motion.enter, value: environment.navigation.isActive)
+            .animation(Motion.enter, value: boardPage)
             .animation(Motion.enter, value: tracking.state)
             .animation(Motion.enter, value: expanded)
             .animation(Motion.enter, value: minimized)
@@ -63,7 +78,7 @@ struct TodayView: View {
                 Button("Beenden und speichern", role: .destructive) { tracking.stop() }
                     .accessibilityIdentifier("today.confirmStop")
             } message: {
-                Text("Die Aufzeichnung wird gestoppt und unter „Saison“ gespeichert.")
+                Text("Die Aufzeichnung wird gestoppt und unter „Verlauf“ gespeichert.")
             }
             .onChange(of: tracking.state) { _, new in if new != .recording { expanded = false } }
         }
@@ -74,8 +89,17 @@ struct TodayView: View {
     @ViewBuilder
     private var mapLayer: some View {
         if let resort = environment.defaultResort {
-            ResortMap(resort: resort, track: currentTrack, follow: $follow) { selection = $0 }
+            ResortMap(resort: resort, track: currentTrack, follow: $follow,
+                      overlays: MapOverlays(route: environment.navigation.route?.line ?? [], friends: environment.friendPins)) { selection = $0 }
                 .task(id: selectedDay?.id) { loadDayTrack() }
+                .onAppear { environment.crew.startLive() }
+                .onDisappear { environment.crew.stopLive() }
+                .onChange(of: tracking.trackRevision) { feedNavigation() }
+                .onChange(of: environment.compass.location) { feedNavigation() }
+                .onChange(of: environment.navigation.isActive) { _, active in
+                    // Ohne Aufnahme liefert der Kompass den Standort für die Führung.
+                    if active { environment.compass.start() } else { environment.compass.stop() }
+                }
                 .onAppear { applyTestSelection(resort) }
                 .onChange(of: days.count) { applyTestSelection(resort) }
                 .sheet(item: $selection) { item in
@@ -108,6 +132,16 @@ struct TodayView: View {
         }
         .padding(.horizontal, Spacing.l)
         .padding(.top, Spacing.s)
+    }
+
+    /// Neuer Standort für die Navigation: aus der Aufnahme, sonst vom Kompass.
+    private func feedNavigation() {
+        guard environment.navigation.isActive else { return }
+        if tracking.isRecording, let last = tracking.livePoints.last {
+            environment.navigation.update(location: last.coordinate)
+        } else if let l = environment.compass.location {
+            environment.navigation.update(location: l)
+        }
     }
 
     private func applyTestSelection(_ resort: Resort) {
@@ -194,6 +228,7 @@ struct TodayView: View {
         }
         .padding(.top, -Spacing.s)
         .card(padding: Spacing.m, radius: Radius.xl)
+        .sensoryFeedback(.selection, trigger: boardPage)
         .gesture(DragGesture(minimumDistance: 12).onEnded { value in
             if value.translation.height > 40 { withAnimation(Motion.enter) { minimized = true } }
             if value.translation.height < -40 { withAnimation(Motion.enter) { minimized = false } }
@@ -208,8 +243,8 @@ struct TodayView: View {
             withAnimation(Motion.enter) { minimized.toggle() }
         } label: {
             Capsule()
-                .fill(Theme.textTertiary.opacity(0.5))
-                .frame(width: 36, height: 5)
+                .fill(Theme.ink)
+                .frame(width: 40, height: 5)
                 .frame(maxWidth: .infinity)
                 .frame(height: 20)
                 .contentShape(Rectangle())
@@ -226,13 +261,13 @@ struct TodayView: View {
             withAnimation(Motion.enter) { minimized = false }
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
-                Circle().fill(tracking.currentActivity?.color ?? Theme.danger).frame(width: 8, height: 8)
+                Circle().fill(tracking.currentActivity?.color ?? Theme.danger).frame(width: 10, height: 10)
                 Text("\(kmh)")
-                    .font(.system(.title, weight: .light).italic())
+                    .font(.system(.title, weight: .black).width(.expanded))
                     .monospacedDigit()
                     .foregroundStyle(Theme.textPrimary)
                     .contentTransition(.numericText(value: Double(kmh)))
-                Text("km/h").font(.subheadline.italic()).foregroundStyle(Theme.textSecondary)
+                Text("km/h").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textSecondary)
                 Spacer()
                 Text("\(tracking.summary.runs.count) Abfahrten · \(Format.altitude(tracking.metrics.descent))")
                     .font(.subheadline)
@@ -260,8 +295,19 @@ struct TodayView: View {
             case .idle, .starting:
                 idleContent
             case .recording:
-                liveContent
-                if expanded { expandedContent }
+                activityRow
+                GroupPicker(selection: $boardPage, options: [(.live, String(localized: "Live")), (.runs, String(localized: "Fahrten")),
+                                                             (.technique, String(localized: "Technik"))])
+                    .accessibilityIdentifier("today.page")
+                switch boardPage {
+                case .live:
+                    liveContent
+                    if expanded { expandedContent }
+                case .runs:
+                    runsContent
+                case .technique:
+                    techniqueContent
+                }
             }
         }
         .padding(Spacing.xs)
@@ -309,6 +355,7 @@ struct TodayView: View {
                 Text("Bereit für die Piste")
                     .appText(.title)
                     .foregroundStyle(Theme.textPrimary)
+                    .markerMark()
                 Text(idleSubtitle)
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
@@ -326,25 +373,62 @@ struct TodayView: View {
         return String(localized: "\(name) · läuft im Hintergrund weiter, auch gesperrt")
     }
 
+    /// Was gerade passiert (Piste, Lift …) und wie lange der Tag schon läuft.
+    private var activityRow: some View {
+        HStack(spacing: Spacing.s) {
+            Circle().fill(tracking.currentActivity?.color ?? Theme.danger)
+                .frame(width: 10, height: 10)
+                .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1.5))
+            Text(tracking.currentActivity?.activityTitle ?? String(localized: "Aufzeichnung läuft"))
+                .font(.subheadline.weight(.heavy))
+                .foregroundStyle(Theme.textPrimary)
+                .contentTransition(.opacity)
+                .accessibilityIdentifier("today.activity")
+            Spacer()
+            Text(Format.duration(tracking.metrics.elapsed))
+                .font(.subheadline.weight(.bold))
+                .monospacedDigit()
+                .foregroundStyle(Theme.textSecondary)
+                .contentTransition(.numericText())
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    /// Fahrten-Seite der Tafel: Balken je Abfahrt (Farbe der Piste) und die Liste.
+    private var runsContent: some View {
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            if tracking.summary.runs.isEmpty {
+                HStack(spacing: Spacing.m) {
+                    Doodle(kind: .skis, size: 48, blob: Theme.cobaltSoft)
+                    Text("Noch keine Abfahrt erkannt. Die erste erscheint hier als Balken.")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            } else {
+                RunsBarChart(runs: tracking.summary.runs, resort: environment.defaultResort, selected: $selectedRun) { _ in
+                    showLiveDay = true
+                }
+                .insetPanel(padding: Spacing.m)
+            }
+            LiveRunsCard()
+        }
+    }
+
+    /// Technik-Seite der Tafel.
+    @ViewBuilder
+    private var techniqueContent: some View {
+        if tracking.technique.hasData || environment.power.power.usesMotionSensors {
+            LiveTechniqueCard()
+        } else {
+            Banner(text: String(localized: "Technik live braucht die Bewegungssensoren (Einstellungen → Technik-Analyse)."),
+                   systemImage: "waveform.path.ecg", tint: Theme.accentText)
+        }
+    }
+
     private var liveContent: some View {
         let m = tracking.metrics
         let summary = tracking.summary
         return VStack(alignment: .leading, spacing: Spacing.s) {
-            HStack(spacing: Spacing.s) {
-                Circle().fill(tracking.currentActivity?.color ?? Theme.danger).frame(width: 8, height: 8)
-                Text(tracking.currentActivity?.activityTitle ?? String(localized: "Aufzeichnung läuft"))
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Theme.textPrimary)
-                    .contentTransition(.opacity)
-                    .accessibilityIdentifier("today.activity")
-                Spacer()
-                Text(Format.duration(m.elapsed))
-                    .font(.subheadline)
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.textSecondary)
-                    .contentTransition(.numericText())
-            }
-            .accessibilityElement(children: .contain)
             SpeedReadout(speed: m.currentSpeed, maxSpeed: m.maxSpeed)
             Grid(alignment: .leading, horizontalSpacing: Spacing.m, verticalSpacing: Spacing.m) {
                 GridRow {
@@ -372,10 +456,6 @@ struct TodayView: View {
             FigureLabel(value: Format.duration(m.movingTime), title: "In Bewegung")
         }
         .insetPanel(padding: Spacing.m)
-        if tracking.technique.hasData || environment.power.power.usesMotionSensors {
-            LiveTechniqueCard()
-        }
-        LiveRunsCard()
         MaximumTodayToggle()
         VStack(alignment: .leading, spacing: Spacing.xxs) {
             Label("\(tracking.powerState.title) · \(environment.power.power.activeProfile().title)",

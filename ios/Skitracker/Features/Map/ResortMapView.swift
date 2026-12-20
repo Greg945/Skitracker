@@ -115,6 +115,8 @@ struct ResortMapView: UIViewRepresentable {
     var embedded = false
     /// Eigener Standort (Punkt mit Blickrichtung) und Folgen-Modus; nil = kein Standort.
     var follow: Binding<UserFollowMode>?
+    /// Route (Navigation) und Freunde.
+    var overlays: MapOverlays = .none
     var onSelect: (MapSelection) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -135,6 +137,10 @@ struct ResortMapView: UIViewRepresentable {
             map.setZoomLevel(UserDefaults.standard.double(forKey: "mapZoom"), animated: false)
         }
         context.coordinator.installTapRecognizer(on: map)
+        if follow != nil {
+            // Maßstab unter die Chips oben links (Temperatur, GPS)
+            map.scaleBarMargins = CGPoint(x: 20, y: 150)
+        }
         if follow != nil {
             // MapLibre zeichnet Punkt, Genauigkeitskreis und Blickrichtung (Kompass) selbst und
             // misst nur, solange die Karte sichtbar ist.
@@ -164,6 +170,7 @@ struct ResortMapView: UIViewRepresentable {
         context.coordinator.applyFollow(on: map)
         context.coordinator.updateTrack(on: map)
         context.coordinator.updateMarker()
+        context.coordinator.updateOverlays()
     }
 
     @MainActor
@@ -202,8 +209,11 @@ struct ResortMapView: UIViewRepresentable {
                 shownMarker = nil
                 addResortLayers(to: style)
                 addTrackLayers(to: style)
+                addOverlayLayers(to: style)
+                shownOverlays = nil
                 updateTrack(on: mapView)
                 updateMarker()
+                updateOverlays()
             }
         }
 
@@ -389,7 +399,7 @@ struct ResortMapView: UIViewRepresentable {
             style.addLayer(casing)
             let heat: [Any] = ["interpolate", ["linear"], ["get", "kmh"]] + SpeedScale.stops.flatMap { [$0.kmh as Any, $0.hex as Any] }
             let trackColor = NSExpression(mglJSONObject: ["match", ["get", "kind"], "heat", heat,
-                                                          "run", "#8e2de2", "lift", "#555555", "#2f9e44"])
+                                                          "run", "#7B4DFF", "lift", "#14182E", "#2E8A57"])
             let trackWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 2, 16, 5])
             let trackOpacity = NSExpression(mglJSONObject: ["case", ["get", "dim"], 0.3, 1])
             // Liftfahrten gestrichelt: eigene Ebene, da line-dasharray nicht datengetrieben sein darf.
@@ -411,7 +421,7 @@ struct ResortMapView: UIViewRepresentable {
             pointSource = points
             let dots = MLNCircleStyleLayer(identifier: "track-points-circle", source: points)
             dots.circleRadius = NSExpression(mglJSONObject: ["match", ["get", "role"], "cursor", 7, "jump", 7, 6])
-            dots.circleColor = NSExpression(mglJSONObject: ["match", ["get", "role"], "cursor", "#1c7ed6", "jump", "#9b5cff", "#e03131"])
+            dots.circleColor = NSExpression(mglJSONObject: ["match", ["get", "role"], "cursor", "#7B4DFF", "jump", "#3EE0A8", "#14182E"])
             dots.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
             dots.circleStrokeWidth = NSExpression(forConstantValue: 2.5)
             style.addLayer(dots)
@@ -495,6 +505,78 @@ struct ResortMapView: UIViewRepresentable {
                 return f
             }
             return segments + heat   // Heatmap zuletzt, also obenauf
+        }
+
+        // MARK: Route und Freunde
+
+        private var routeSource: MLNShapeSource?
+        private var friendSource: MLNShapeSource?
+        private var shownOverlays: MapOverlays?
+
+        private func addOverlayLayers(to style: MLNStyle) {
+            let route = MLNShapeSource(identifier: "route", shape: nil, options: nil)
+            style.addSource(route)
+            routeSource = route
+            let casing = MLNLineStyleLayer(identifier: "route-casing", source: route)
+            casing.lineColor = NSExpression(forConstantValue: UIColor(Theme.ink))
+            casing.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 6, 16, 12])
+            casing.lineCap = NSExpression(forConstantValue: "round")
+            casing.lineJoin = NSExpression(forConstantValue: "round")
+            style.addLayer(casing)
+            let line = MLNLineStyleLayer(identifier: "route-line", source: route)
+            line.lineColor = NSExpression(forConstantValue: UIColor(Theme.marker))
+            line.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 3.5, 16, 8])
+            line.lineCap = NSExpression(forConstantValue: "round")
+            line.lineJoin = NSExpression(forConstantValue: "round")
+            style.addLayer(line)
+
+            let friends = MLNShapeSource(identifier: "friends", shape: nil, options: nil)
+            style.addSource(friends)
+            friendSource = friends
+            let halo = MLNCircleStyleLayer(identifier: "friends-circle", source: friends)
+            halo.circleRadius = NSExpression(forConstantValue: 13)
+            halo.circleColor = NSExpression(mglJSONObject: ["get", "color"])
+            halo.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
+            halo.circleStrokeWidth = NSExpression(forConstantValue: 3)
+            style.addLayer(halo)
+            let initial = MLNSymbolStyleLayer(identifier: "friends-initial", source: friends)
+            initial.text = NSExpression(mglJSONObject: ["get", "initial"])
+            initial.textFontNames = NSExpression(forConstantValue: ["NotoSansMedium"])
+            initial.textFontSize = NSExpression(forConstantValue: 14)
+            initial.textColor = NSExpression(forConstantValue: UIColor.white)
+            initial.textAllowsOverlap = NSExpression(forConstantValue: true)
+            initial.textIgnoresPlacement = NSExpression(forConstantValue: true)
+            style.addLayer(initial)
+            let label = MLNSymbolStyleLayer(identifier: "friends-label", source: friends)
+            label.text = NSExpression(mglJSONObject: ["get", "label"])
+            label.textFontNames = NSExpression(forConstantValue: ["NotoSansMedium"])
+            label.textFontSize = NSExpression(forConstantValue: 12)
+            label.textOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: 1.9)))
+            label.textAnchor = NSExpression(forConstantValue: "top")
+            label.textColor = NSExpression(forConstantValue: UIColor(Theme.ink))
+            label.textHaloColor = NSExpression(forConstantValue: UIColor.white)
+            label.textHaloWidth = NSExpression(forConstantValue: 2)
+            label.textAllowsOverlap = NSExpression(forConstantValue: true)
+            style.addLayer(label)
+        }
+
+        func updateOverlays() {
+            guard routeSource != nil, parent.overlays != shownOverlays else { return }
+            shownOverlays = parent.overlays
+            let o = parent.overlays
+            if o.route.count >= 2 {
+                var coords = o.route.map(\.clLocation)
+                routeSource?.shape = MLNPolylineFeature(coordinates: &coords, count: UInt(coords.count))
+            } else {
+                routeSource?.shape = nil
+            }
+            let pins = o.friends.map { f -> MLNPointFeature in
+                let p = MLNPointFeature()
+                p.coordinate = f.point.clLocation
+                p.attributes = ["initial": f.initial, "label": "\(f.name)\n\(f.detail)", "color": f.color]
+                return p
+            }
+            friendSource?.shape = pins.isEmpty ? nil : MLNShapeCollectionFeature(shapes: pins)
         }
 
         // MARK: Antippen

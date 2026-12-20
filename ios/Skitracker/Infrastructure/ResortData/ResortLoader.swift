@@ -40,7 +40,7 @@ nonisolated struct ResortLoader: Sendable {
             return Piste(id: p.id, ref: p.ref, name: p.name, difficulty: PisteDifficulty(osmValue: p.difficulty),
                          isArea: p.area ?? false, isConnection: p.connection ?? false, line: line,
                          length: p.length ?? GeoMath.length(of: line),
-                         minElevation: p.minEle, maxElevation: p.maxEle)
+                         minElevation: p.minEle, maxElevation: p.maxEle, elevations: f.geometry.mainElevations)
         }
         let liftList = lifts.features.compactMap { f -> Lift? in
             let line = f.geometry.mainLine
@@ -83,7 +83,7 @@ nonisolated struct Feature<P: Decodable & Sendable>: Decodable, Sendable {
 }
 
 nonisolated enum Geometry: Decodable, Sendable {
-    case lineString([GeoPoint])
+    case lineString([GeoPoint], elevations: [Double]?)
     case polygon([[GeoPoint]])
     case other
 
@@ -94,7 +94,9 @@ nonisolated enum Geometry: Decodable, Sendable {
         func point(_ v: [Double]) -> GeoPoint { GeoPoint(latitude: v[1], longitude: v[0]) }
         switch try c.decode(String.self, forKey: .type) {
         case "LineString":
-            self = .lineString(try c.decode([[Double]].self, forKey: .coordinates).map(point))
+            let raw = try c.decode([[Double]].self, forKey: .coordinates)
+            let elevations = raw.allSatisfy { $0.count > 2 } ? raw.map { $0[2] } : nil
+            self = .lineString(raw.map(point), elevations: elevations)
         case "Polygon":
             self = .polygon(try c.decode([[[Double]]].self, forKey: .coordinates).map { $0.map(point) })
         default:
@@ -104,10 +106,16 @@ nonisolated enum Geometry: Decodable, Sendable {
 
     var mainLine: [GeoPoint] {
         switch self {
-        case .lineString(let l): l
+        case .lineString(let l, _): l
         case .polygon(let rings): rings.first ?? []
         case .other: []
         }
+    }
+
+    /// Höhe je Punkt der Linie (nur bei Linien mit dritter Koordinate).
+    var mainElevations: [Double]? {
+        if case .lineString(_, let e) = self { return e }
+        return nil
     }
 }
 

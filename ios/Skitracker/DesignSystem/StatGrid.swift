@@ -20,17 +20,12 @@ struct StatCell: View {
                         .foregroundStyle(tint)
                 }
                 Text(title)
-                    .font(.caption)
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            Text(value)
-                .appText(.metricSmall)
-                .foregroundStyle(highlight ?? Theme.textPrimary)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.55)
+            BigNumber(formatted: value, style: .metricSmall, color: highlight ?? Theme.textPrimary)
             if let detail {
                 Text(detail)
                     .font(.caption2)
@@ -42,7 +37,12 @@ struct StatCell: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.m)
         .padding(.vertical, Spacing.s + 2)
-        .background(Theme.field, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+        .background(highlight == nil ? Theme.field : Theme.markerSoft, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+        .overlay {
+            if highlight != nil {
+                RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5)
+            }
+        }
         .accessibilityElement(children: .combine)
     }
 }
@@ -82,12 +82,38 @@ struct GroupPicker<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(value: Value, title: String)]
 
+    @Namespace private var ns
+
     var body: some View {
-        Picker("Anzeige", selection: $selection) {
-            ForEach(options, id: \.value) { Text($0.title).tag($0.value) }
+        HStack(spacing: 4) {
+            ForEach(options, id: \.value) { option in
+                let selected = option.value == selection
+                Button {
+                    withAnimation(Motion.bouncy) { selection = option.value }
+                } label: {
+                    Text(option.title)
+                        .font(.system(.footnote, weight: .heavy))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .foregroundStyle(selected ? Theme.ink : Theme.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 34)
+                        .background {
+                            if selected {
+                                Capsule().fill(Theme.marker)
+                                    .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1.5))
+                                    .matchedGeometryEffect(id: "sel", in: ns)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        .padding(4)
+        .background(Theme.field, in: Capsule())
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
