@@ -10,7 +10,8 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - Läuft im Hintergrund weiter, auch nach App-Neustart oder Absturz (Zustand wird wiederhergestellt).
 - Filter für GPS-Punkte: Ausreißer, schlechte Genauigkeit, Sprünge; beim Start werden zu alte (gecachte) Punkte
   verworfen (`TrackingTuning.maxLocationAgeAtStart`).
-- Höhe: Barometer-Höhe, Versatz über absolute Barometerhöhe bzw. GPS korrigiert; Höhenmeter mit Hysterese.
+- Höhe: Barometer-Höhe mit Versatz aus dem GPS, solange das Barometer zum GPS passt, sonst GPS-Höhe; Höhenmeter mit
+  Hysterese 2 m (GPS-Modus 4 m). Details: [Höhe und Barometer-Prüfung](altitude.md).
 - Höchsttempo zählt erst nach 3 Messungen in Folge; Distanz über Doppler-Tempo integriert.
 - Steht das GPS 20 s still und das Barometer ist ruhig, werden Stand-Punkte gesetzt (für gedrosseltes GPS).
 - Modus **Skifahren** oder **Testmodus Gehen** (eigene Schwellwerte, Gehen-Tage zählen nicht in die Statistik).

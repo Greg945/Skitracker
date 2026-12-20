@@ -15,6 +15,9 @@ nonisolated struct TrackingMetrics: Codable, Hashable, Sendable {
     var currentAltitude: Double?
     var maxAltitude: Double?
     var minAltitude: Double?
+    /// Woher die Höhe gerade kommt und die letzte Steigung k Barometer/GPS (KORREKTUR2 1.4).
+    var altitudeSource: AltitudeSource?
+    var barometerSlope: Double?
     var pointCount = 0
     var rejectedCount = 0
 
@@ -37,7 +40,11 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     private(set) var metrics = TrackingMetrics()
 
     private var filter = LocationFilter()
-    private var fusion = AltitudeFusion()
+    /// Höhe (KORREKTUR2 1.1). Optional, damit ältere gespeicherte Zustände (mit `AltitudeFusion`) lesbar
+    /// bleiben; dann beginnt die Höhenschätzung neu.
+    private var vertical: VerticalEstimator?
+    /// Stand von `vertical.modeChanges`, für den der Höhenmeter-Zähler gilt.
+    private var elevationModeChanges: Int?
     private var elevation = ElevationCounter()
     private var speed = SpeedEstimator()
     private var lastPoint: TrackPoint?
@@ -105,12 +112,12 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
 
         switch event {
         case .altitude(let r):
-            fusion.addBarometer(r.relativeAltitude)
-            updateAltitude()
+            let t = tuning.vertical
+            updateVertical { $0.addBarometer(r.relativeAltitude, at: r.timestamp, tuning: t) }
             return holdPointIfStill(at: r.timestamp)
         case .absoluteAltitude(let r):
-            fusion.addAbsolute(r, tuning: tuning)
-            updateAltitude()
+            let limit = tuning.maxAbsoluteAltitudeAccuracy
+            updateVertical { $0.addAbsolute(altitude: r.altitude, accuracy: r.accuracy, at: r.timestamp, maxAccuracy: limit) }
             return nil
         case .motion(let m):
             if let yaw = m.yawRate {
@@ -140,8 +147,9 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
             metrics.rejectedCount = filter.rejectedCount
             return nil
         }
-        fusion.addGPS(altitude: r.altitude, verticalAccuracy: r.verticalAccuracy, at: r.timestamp, tuning: tuning)
-        if !fusion.hasBarometer { updateAltitude() }
+        let vt = tuning.vertical
+        updateVertical { $0.addGPS(altitude: r.altitude, verticalAccuracy: r.verticalAccuracy, speed: r.speed.flatMap { $0 >= 0 ? $0 : nil }, at: r.timestamp, tuning: vt) }
+        let estimator = vertical ?? VerticalEstimator()
 
         // Geschwindigkeit: Doppler, wenn verlässlich; sonst aus Strecke/Zeit.
         var raw = dopplerSpeed(r)
@@ -155,9 +163,12 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
 
         let current = TimedSpeed(time: r.timestamp, speed: raw ?? 0)
         let point = TrackPoint(timestamp: r.timestamp, coordinate: r.coordinate,
-                               altitude: fusion.altitude ?? r.altitude ?? 0,
+                               altitude: estimator.altitude ?? r.altitude ?? 0,
                                speed: speed.current, horizontalAccuracy: r.horizontalAccuracy,
-                               motion: resolveMotion(until: current))
+                               motion: resolveMotion(until: current),
+                               altitudeSource: estimator.mode,
+                               gpsAltitude: r.altitude,
+                               gpsVerticalAccuracy: r.altitude == nil ? nil : r.verticalAccuracy)
         lastRawSpeed = current
 
         // Strecke und Bewegungszeit nur, wenn man sich wirklich bewegt (kein GPS-Zittern im Stand).
@@ -183,7 +194,7 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     }
 
     private mutating func holdPointIfStill(at time: Date) -> TrackPoint? {
-        guard let alt = fusion.altitude else { return nil }
+        guard let alt = vertical?.altitude else { return nil }
         if let ref = stillAltitude, abs(alt - ref) <= Self.heldPointMaxAltitudeChange {
             // ruhig
         } else {
@@ -195,7 +206,8 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
               time.timeIntervalSince(since) >= Self.heldPointInterval else { return nil }
         let point = TrackPoint(timestamp: time, coordinate: last.coordinate, altitude: alt, speed: 0,
                                horizontalAccuracy: last.horizontalAccuracy,
-                               motion: resolveMotion(until: TimedSpeed(time: time, speed: 0)))
+                               motion: resolveMotion(until: TimedSpeed(time: time, speed: 0)),
+                               altitudeSource: vertical?.mode)
         lastRawSpeed = TimedSpeed(time: time, speed: 0)
         lastPoint = point
         lastDopplerSpeed = nil   // nächste Strecke aus der Position, nicht aus Tempo × Zeit
@@ -238,9 +250,30 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         return v
     }
 
+    /// Aktueller Stand der Höhenschätzung (für Diagnose und Tests).
+    var verticalEstimator: VerticalEstimator { vertical ?? VerticalEstimator() }
+
+    private mutating func updateVertical(_ change: (inout VerticalEstimator) -> Void) {
+        var v = vertical ?? VerticalEstimator()
+        change(&v)
+        vertical = v
+        updateAltitude()
+    }
+
     private mutating func updateAltitude() {
-        guard let alt = fusion.altitude else { return }
-        elevation.add(alt, hysteresis: tuning.altitudeHysteresis)
+        guard let v = vertical, let alt = v.altitude else { return }
+        metrics.altitudeSource = v.mode
+        metrics.barometerSlope = v.lastCheck?.slope
+        // Höhenmeter aus dem Verlauf des aktiven Modus (Barometer ohne Versatz bzw. GPS-Filter): Versatz-
+        // korrekturen, Apples Neukalibrierung und der weiche Übergang beim Wechsel zählen so nicht mit.
+        if v.modeChanges != (elevationModeChanges ?? 0) {
+            elevation.rebase()
+            elevationModeChanges = v.modeChanges
+        }
+        if let trend = v.trendHeight(at: v.lastTime ?? 0) {
+            let hysteresis = v.mode == .gps ? max(tuning.vertical.gpsHysteresis, tuning.altitudeHysteresis) : tuning.altitudeHysteresis
+            elevation.add(trend, hysteresis: hysteresis)
+        }
         metrics.ascent = elevation.ascent
         metrics.descent = elevation.descent
         metrics.currentAltitude = alt

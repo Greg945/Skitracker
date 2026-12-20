@@ -57,7 +57,7 @@ final class BackupService {
                 maxSpeed: day.maxSpeed, ascent: day.ascent, descent: day.descent,
                 maxAltitude: day.maxAltitude, minAltitude: day.minAltitude, pointCount: day.pointCount,
                 mode: day.mode == .ski ? nil : day.trackingMode,
-                points: TrackPointCodec.encode(repository.points(of: day)),
+                points: TrackPointCodec.encode(repository.storedPoints(of: day)),
                 fusedRuns: day.fusedRuns.isEmpty ? nil : day.fusedRuns.sorted { $0.startDate < $1.startDate }.map {
                     BackupFile.FusedRun(startDate: $0.startDate, endDate: $0.endDate,
                                         algorithmVersion: $0.algorithmVersion, payload: $0.payload)

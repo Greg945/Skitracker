@@ -536,7 +536,9 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 | Kälte reduziert Akku | Akku-Sparer-Profil, Hinweis bei niedrigem Akku, Tracking hat Vorrang vor Karte |
 | Roaming in Samnaun | Keine Netzwerkpflicht beim Tracking, Datenpaket eingebaut |
 | Antippen auf der MapLibre-Karte nur am iPhone prüfbar (Simulator ohne Metal) | Treffer rechnet `ElementPicker` selbst aus der Geometrie (getestet), eigener Tipp-Erkenner läuft parallel zu MapLibres Gesten; Fangradius 22 pt am Gerät prüfen |
-| Absolute Höhe (`CMAltimeter`) im Hintergrund und bei Wetterumschwung unbekannt | Nur mit Genauigkeit ≤ 20 m, zieht den Barometer-Versatz langsam; ohne sie GPS-Höhe wie bisher. Rohdaten eines echten Tages prüfen |
+| Absolute Höhe (`CMAltimeter`) springt beim Neukalibrieren | Seit 3.1 nur Startwert, bis 10 GPS-Fixes da sind; danach folgt der Barometer-Versatz dem GPS (0,3 %/s) |
+| Barometer reagiert in der Tasche nicht (Spaziergang 20.12.: k ≈ 0) | `VerticalEstimator` prüft k gegen das GPS und schaltet auf GPS-Höhe; nachträgliche Prüfung des Tages. Schwellen nur synthetisch geprüft: Treppentest und Skitag (FUSION_PLAN Abschnitt 11, Punkte 10–13) |
+| Lift-Erkennung ohne Barometer langsamer | GPS-Modus mit längeren Fenstern; Sensorstart nach dem Lift ~10–14 s später; am Berg messen |
 | Stoß-Schwelle 1,5 g für den Sturz-Hinweis geschätzt | Nur im Profil „Präzise“, Rohdaten (`motion`) echter Tage auswerten, Wert im Sensor-Labor prüfen |
 | Technik-Analyse (Aufkantwinkel aus v·ω, Sprünge aus freiem Fall) nur geschätzt; iPhone in der Tasche dreht anders als die Ski | Werte als „Schätzung“ beschriftet, Schwellwerte in `MotionTuning`; mit Rohdaten echter Abfahrten (und Video) prüfen, Akkuverbrauch des Gyroskops messen |
 | Online-Weltkarte (OpenFreeMap) braucht Netz und ist ein fremder Dienst | Nur Anzeige, abschaltbar (Einstellungen → Karte); Ischgl, Alpenraum und Welt grob bleiben offline; Tracking nie betroffen |

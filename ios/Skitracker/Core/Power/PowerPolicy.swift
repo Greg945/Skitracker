@@ -174,6 +174,18 @@ nonisolated struct PowerPolicy: Sendable {
         var wakeAltitudeChange = 4.0
         /// Mindestabstand (s) zwischen Wechseln moving ↔ lift, damit es nicht flattert.
         var minSwitchInterval: TimeInterval = 20
+        /// Höhe kommt aus dem GPS (Barometer fehlt oder reagiert nicht, KORREKTUR2 1.3): längere Fenster,
+        /// sonst täuscht das GPS-Rauschen einen Lift vor oder beendet ihn.
+        // DEVICE-VERIFY: Sensorstart nach dem Lift kommt so etwa 10–14 s nach Beginn der Abfahrt (mit Barometer ≤ 4 s).
+        var gpsLiftWindow: TimeInterval = 60
+        var gpsLiftEndingWindow: TimeInterval = 15
+        var gpsLiftExitWindow: TimeInterval = 20
+        var gpsWakeAltitudeChange = 10.0
+        /// Höhenschätzung (Barometer-Prüfung), wie in der Engine.
+        var vertical = VerticalTuning()
+        var maxAbsoluteAltitudeAccuracy = 20.0
+
+        var keepAltitudes: TimeInterval { max(liftWindow, gpsLiftWindow) }
     }
 
     var settings: PowerSettings {
@@ -187,8 +199,10 @@ nonisolated struct PowerPolicy: Sendable {
     private var lastSwitch: Date?
     private var stillSince: Date?
     private var stillAltitude: Double?
-    /// (Zeit, Barometer-Höhe) der letzten `liftWindow` Sekunden
+    /// (Zeit, Höhe) der letzten Sekunden, im Verlauf des aktiven Höhen-Modus (`VerticalEstimator.trendHeight`)
     private var altitudes: [(Date, Double)] = []
+    private(set) var vertical = VerticalEstimator()
+    private var seenModeChanges = 0
     private var lastSpeed: Double?
 
     init(settings: PowerSettings = .standard, tuning: Tuning = Tuning()) {
@@ -202,12 +216,16 @@ nonisolated struct PowerPolicy: Sendable {
 
     /// Im Lift, aber das Steigen hat aufgehört (Bergstation): gleich beginnt vermutlich die Abfahrt.
     var liftEnding: Bool {
-        guard state == .lift, let recent = climbRate(over: tuning.liftEndingWindow) else { return false }
+        guard state == .lift, let recent = climbRate(over: gpsMode ? tuning.gpsLiftEndingWindow : tuning.liftEndingWindow)
+        else { return false }
         return recent < tuning.liftExitClimbRate
     }
 
     /// Ob die Bewegungssensoren jetzt laufen sollen (Plan, Zustand, Ende der Liftfahrt).
     var motionActive: Bool { plan.motionActive(in: state, liftEnding: liftEnding) }
+
+    /// Höhe kommt gerade aus dem GPS (längere Fenster).
+    var gpsMode: Bool { vertical.mode == .gps }
 
     static func configuration(for state: State, settings: PowerSettings) -> LocationConfiguration {
         settings.plan().configuration(for: state)
@@ -219,6 +237,8 @@ nonisolated struct PowerPolicy: Sendable {
         let time = event.timestamp
         switch event {
         case .location(let r):
+            vertical.addGPS(altitude: r.altitude, verticalAccuracy: r.verticalAccuracy, speed: r.speed.flatMap { $0 >= 0 ? $0 : nil }, at: time, tuning: tuning.vertical)
+            if gpsMode { recordAltitude(at: time) }
             if let v = r.speed { lastSpeed = v }
             let v = r.speed ?? lastSpeed ?? 0
             if v >= tuning.wakeSpeed, state == .stationary { wake(at: time) }
@@ -228,25 +248,40 @@ nonisolated struct PowerPolicy: Sendable {
                 stillSince = nil
             }
         case .altitude(let r):
-            altitudes.append((time, r.relativeAltitude))
-            altitudes.removeAll { time.timeIntervalSince($0.0) > tuning.liftWindow }
-            if state == .stationary, let base = stillAltitude,
-               abs(r.relativeAltitude - base) >= tuning.wakeAltitudeChange {
-                wake(at: time)
-            }
-            if stillSince != nil, stillAltitude == nil { stillAltitude = r.relativeAltitude }
+            vertical.addBarometer(r.relativeAltitude, at: time, tuning: tuning.vertical)
+            recordAltitude(at: time)
+        case .absoluteAltitude(let r):
+            vertical.addAbsolute(altitude: r.altitude, accuracy: r.accuracy, at: time,
+                                 maxAccuracy: tuning.maxAbsoluteAltitudeAccuracy)
         case .activity(let r):
             // Der Bewegungs-Coprozessor merkt Gehen sofort, auch ohne GPS-Punkte.
             if state == .stationary, r.confidence != .low,
                [.walking, .running, .automotive, .cycling].contains(r.kind) {
                 wake(at: time)
             }
-        case .absoluteAltitude, .motion, .imu:
+        case .motion, .imu:
             break
         }
         update(at: time)
         let after = configuration
         return after != before ? after : nil
+    }
+
+    /// Höhe für Steigrate und Aufwachen merken. Nach einem Wechsel Barometer ↔ GPS beginnt der Verlauf neu.
+    private mutating func recordAltitude(at time: Date) {
+        if vertical.modeChanges != seenModeChanges {
+            seenModeChanges = vertical.modeChanges
+            altitudes.removeAll()
+            if stillSince != nil { stillAltitude = nil }
+        }
+        guard let h = vertical.trendHeight(at: time.timeIntervalSinceReferenceDate) else { return }
+        altitudes.append((time, h))
+        altitudes.removeAll { time.timeIntervalSince($0.0) > tuning.keepAltitudes }
+        let wakeChange = gpsMode ? tuning.gpsWakeAltitudeChange : tuning.wakeAltitudeChange
+        if state == .stationary, let base = stillAltitude, abs(h - base) >= wakeChange {
+            wake(at: time)
+        }
+        if stillSince != nil, stillAltitude == nil { stillAltitude = h }
     }
 
     private mutating func wake(at time: Date) {
@@ -262,11 +297,12 @@ nonisolated struct PowerPolicy: Sendable {
             return
         }
         guard state != .stationary else { return }
-        if state == .lift, let recent = climbRate(over: tuning.liftExitWindow), recent < tuning.liftExitClimbRate {
+        if state == .lift, let recent = climbRate(over: gpsMode ? tuning.gpsLiftExitWindow : tuning.liftExitWindow),
+           recent < tuning.liftExitClimbRate {
             set(.moving, at: time)
             return
         }
-        let climbing = climbRate(over: tuning.liftWindow).map { $0 >= tuning.liftClimbRate } ?? false
+        let climbing = climbRate(over: gpsMode ? tuning.gpsLiftWindow : tuning.liftWindow).map { $0 >= tuning.liftClimbRate } ?? false
         let target: State = climbing ? .lift : .moving
         if target != state, time.timeIntervalSince(lastSwitch ?? .distantPast) >= tuning.minSwitchInterval {
             set(target, at: time)

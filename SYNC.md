@@ -23,6 +23,7 @@ ausgelassen). Alles danach unter `ios/` bzw. `android/` ist noch offen.
 |---|---|---|
 | Sensor-Labor (`ios/Skitracker/Features/SensorLab/`) | iOS → Android | Einzelsensoren mit Kurven und CSV-Export, reines Entwickler-Werkzeug. Bei Bedarf nachziehen. |
 | Replay-Diagnose (`ios/Skitracker/Features/Debug/SensorDebugView.swift`) | iOS → Android | Replays lassen sich über den Testmodus abspielen; die eigene Diagnose-Ansicht fehlt. |
+| **Formatänderung** Trackpunkte v4/v5 (iOS 3.1, `docs/formats.md`) | iOS → Android | Höhenquelle und GPS-Höhe je Punkt. Android muss v4/v5 lesen, sonst lassen sich iOS-Backups ab 3.1 nicht importieren. Zusammen mit [Höhe und Barometer-Prüfung](docs/features/altitude.md) übernehmen. |
 
 ## Bewusst nicht übernommen
 

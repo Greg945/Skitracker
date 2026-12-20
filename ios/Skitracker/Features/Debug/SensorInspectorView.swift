@@ -111,6 +111,16 @@ struct SensorInspectorView: View {
                 StatCell(title: "Alter", value: Self.seconds(snap.altitudeAge))
                 StatCell(title: "Messungen", value: "\(snap.altitudeCount)")
             }
+            let v = snap.vertical
+            StatGroup(title: "Höhe für die Auswertung", systemImage: "checkmark.shield") {
+                StatCell(title: "Quelle", value: v.mode.map(Self.sourceName) ?? "–",
+                         highlight: v.mode == .gps ? Theme.lift : nil)
+                StatCell(title: "k Barometer/GPS", value: v.lastCheck.map {
+                    $0.slope.formatted(.number.precision(.fractionLength(2)))
+                } ?? "–")
+                StatCell(title: "Restfehler", value: v.lastCheck.map { Self.meters($0.residualRMS) } ?? "–")
+                StatCell(title: "Höhe", value: Format.altitude(v.altitude))
+            }
             let abs = snap.absoluteAltitude
             StatGroup(title: "Höhe absolut (iPhone)", systemImage: "mountain.2") {
                 StatCell(title: "Höhe", value: Format.altitude(abs?.altitude))
@@ -122,7 +132,18 @@ struct SensorInspectorView: View {
         } header: {
             Text("Barometer")
         } footer: {
-            if snap.altitudeCount == 0 { Text("Keine Werte. Im Simulator gibt es kein Barometer.") }
+            if snap.altitudeCount == 0 {
+                Text("Keine Werte. Im Simulator gibt es kein Barometer.")
+            } else {
+                Text("k ≈ 1: Das Barometer folgt dem GPS. Unter 0,4 reagiert es nicht (z. B. dichte Tasche), dann kommt die Höhe aus dem GPS. Geprüft wird erst ab 8 m Höhenänderung.")
+            }
+        }
+    }
+
+    static func sourceName(_ s: AltitudeSource) -> String {
+        switch s {
+        case .barometer: String(localized: "Barometer")
+        case .gps: String(localized: "GPS")
         }
     }
 

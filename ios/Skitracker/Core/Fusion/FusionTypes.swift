@@ -78,6 +78,18 @@ nonisolated struct FusionTuning: Codable, Hashable, Sendable {
     var repositionDuration = 3.0    // s
     /// Kürzere Teilstücke werden nicht fusioniert, s
     var minSegmentDuration = 20.0
+    /// Teilstück nach dem Umstecken: Höhe und Barometer-Versatz aus dem Ende des vorigen, mit diesen σ (m)
+    /// (KORREKTUR2 2.2), Geschwindigkeit mit diesem σ (m/s).
+    var carrySigmaHeight = 0.5
+    var carrySigmaBaroBias = 0.5
+    var carrySigmaVelocity = 0.5
+    /// Erstes Teilstück: Starthöhe aus dem Median der GPS-Höhen der ersten so vielen Sekunden.
+    var initHeightWindow = 10.0
+    /// Geländemodell auf der Abfahrt (KORREKTUR2 1.5): Handy so hoch über dem Boden (m), σ = Basis + Faktor · tan(Neigung)
+    // DEVICE-VERIFY: Höhenmodell gegen Barometer an echten Abfahrten (< 3 m RMS erwartet), Abstand Handy–Boden 1 m.
+    var groundClearance = 1.0
+    var groundSigma = 3.0
+    var groundSigmaSlope = 3.0
 
     static let standard = FusionTuning()
 
@@ -117,12 +129,24 @@ nonisolated struct FusionInput: Sendable {
         var velocityCov: SIMD3<Double>
         var hasVelocity: Bool
         var speed: Double?
+        /// vertikale Genauigkeit laut iOS (m), nil = unbekannt
+        var verticalAccuracy: Double? = nil
     }
 
     struct Baro: Sendable {
         var t: Double
         /// relative Barometer-Höhe, m
         var height: Double
+        /// Barometer passt hier zum GPS (Prüfung über die Abfahrt, KORREKTUR2 2.1); sonst kein Update.
+        var usable = true
+    }
+
+    /// Geländehöhe unter dem Fix plus Abstand zum Boden (KORREKTUR2 1.5), nur auf der Abfahrt selbst.
+    struct Ground: Sendable {
+        var t: Double
+        /// Höhe im ENU-System (U), m
+        var up: Double
+        var sigma: Double
     }
 
     struct Imu: Sendable {
@@ -142,6 +166,12 @@ nonisolated struct FusionInput: Sendable {
     var imu: [Imu]
     /// Erkannte Richtung der Apple-Quaternion.
     var convention: QuaternionConvention
+    var ground: [Ground] = []
+
+    /// Anteil der Barometer-Messungen, die zum GPS passen (1 ohne Barometer-Ausfall).
+    var baroUsableShare: Double? {
+        baro.isEmpty ? nil : Double(baro.count { $0.usable }) / Double(baro.count)
+    }
 
     static let standardGravity = 9.80665
 
@@ -150,7 +180,8 @@ nonisolated struct FusionInput: Sendable {
     /// Baut die Eingabe aus Sensordaten im Zeitraum `from…to` (plus `tuning.margin`).
     /// nil, wenn zu wenig GPS oder IMU vorhanden ist.
     static func make(locations: [LocationReading], altitudes: [AltitudeReading], batches: [ImuBatch],
-                     from: Date, to: Date, tuning: FusionTuning = .standard) -> FusionInput? {
+                     from: Date, to: Date, tuning: FusionTuning = .standard,
+                     terrain: (any ElevationModel)? = nil, vertical: VerticalTuning = .standard) -> FusionInput? {
         let start = from.addingTimeInterval(-tuning.margin)
         let end = to.addingTimeInterval(tuning.margin)
         let fixes = locations.filter { $0.timestamp >= start && $0.timestamp <= end && $0.horizontalAccuracy > 0 }
@@ -189,10 +220,14 @@ nonisolated struct FusionInput: Sendable {
                                 altitude: r.altitude ?? frame.altitude)
             let h = max(r.horizontalAccuracy, 1)
             let vAcc = r.verticalAccuracy.flatMap { $0 > 0 ? $0 : nil }
-            let sigma = V(h, h, r.altitude == nil ? 1e3 : max(vAcc ?? 2.5 * h, 1.5))
+            // senkrecht σ = max(vAcc, 3 m) · √2 wie im VerticalEstimator (KORREKTUR2 2.3)
+            let sigmaUp = r.altitude == nil ? 1e3
+                : max(vAcc ?? 2.5 * h, vertical.minGPSSigma) * vertical.gpsSigmaFactor
+            let sigma = V(h, h, sigmaUp)
             var g = Gnss(t: r.timestamp.timeIntervalSinceReferenceDate - t0, position: V(enu.e, enu.n, enu.u),
                          sigma: sigma, velocity: .zero, velocityCov: SIMD3(1, 0, 1), hasVelocity: false,
-                         speed: r.speed.flatMap { $0 >= 0 ? $0 : nil })
+                         speed: r.speed.flatMap { $0 >= 0 ? $0 : nil },
+                         verticalAccuracy: r.altitude == nil ? nil : vAcc)
             if let s = g.speed {
                 let sacc = max(r.speedAccuracy.flatMap { $0 > 0 ? $0 : nil } ?? tuning.defaultSpeedAccuracy, 0.1)
                 if s >= tuning.slowSpeed, let course = r.course, course >= 0 {
@@ -214,10 +249,61 @@ nonisolated struct FusionInput: Sendable {
             }
             gnss.append(g)
         }
-        let baro = altitudes.filter { $0.timestamp >= start && $0.timestamp <= end }
+        var baro = altitudes.filter { $0.timestamp >= start && $0.timestamp <= end }
             .sorted { $0.timestamp < $1.timestamp }
             .map { Baro(t: $0.timestamp.timeIntervalSinceReferenceDate - t0, height: $0.relativeAltitude) }
-        return FusionInput(frame: frame, startDate: start, gnss: gnss, baro: baro, imu: imu, convention: convention)
+        markUsableBarometer(&baro, gnss: gnss, tuning: vertical)
+
+        // Geländemodell nur auf der Abfahrt selbst (im Rand davor kann man noch im Lift sitzen)
+        var ground: [Ground] = []
+        if let terrain {
+            let a = from.timeIntervalSinceReferenceDate - t0, b = to.timeIntervalSinceReferenceDate - t0
+            for (r, g) in zip(fixes, gnss) where g.t >= a && g.t <= b {
+                let lat = r.coordinate.latitude, lon = r.coordinate.longitude
+                guard let dem = terrain.elevation(latitude: lat, longitude: lon) else { continue }
+                let slope = terrain.slope(latitude: lat, longitude: lon)?.degrees ?? 0
+                let up = frame.enu(latitude: lat, longitude: lon, altitude: dem + tuning.groundClearance).u
+                ground.append(Ground(t: g.t, up: up,
+                                     sigma: tuning.groundSigma + tuning.groundSigmaSlope * tan(min(slope, 60) * .pi / 180)))
+            }
+        }
+        return FusionInput(frame: frame, startDate: start, gnss: gnss, baro: baro, imu: imu, convention: convention,
+                           ground: ground)
+    }
+
+    /// Prüft das Barometer nicht-kausal gegen die GPS-Höhe (zentrierter Median über 15 Fixes, Fenster ±90 s,
+    /// wie der `VerticalEstimator`) und markiert unplausible Messungen (KORREKTUR2 2.1).
+    static func markUsableBarometer(_ baro: inout [Baro], gnss: [Gnss], tuning: VerticalTuning) {
+        let fixes = gnss.filter { tuning.isReliable(verticalAccuracy: $0.verticalAccuracy) }
+        guard fixes.count >= tuning.referenceFixes, baro.count > 1 else { return }
+        let (values, counts) = VerticalReanalysis.medianReference(fixes.map(\.position.z), times: fixes.map(\.t), tuning: tuning)
+        let ref: [(t: Double, h: Double)] = fixes.indices.map { (fixes[$0].t, values[$0]) }
+        func baroAt(_ t: Double) -> Double? {
+            guard let j = baro.firstIndex(where: { $0.t >= t }) else { return t - baro[baro.count - 1].t < 2 ? baro.last?.height : nil }
+            if j == 0 { return baro[0].t - t < 2 ? baro[0].height : nil }
+            let a = baro[j - 1], b = baro[j]
+            return a.height + (b.height - a.height) * (t - a.t) / max(b.t - a.t, 1e-6)
+        }
+        let pairs = ref.indices.compactMap { k -> (t: Double, ref: Double, baro: Double)? in
+            guard tuning.isMoving(speed: fixes[k].speed), counts[k] >= tuning.minReferenceFixes,
+                  let b = baroAt(ref[k].t) else { return nil }
+            return (ref[k].t, ref[k].h, b)
+        }
+        let noise = tuning.referenceNoise(verticalAccuracies: fixes.compactMap(\.verticalAccuracy))
+        var verdict: [(t: Double, bad: Bool)] = []
+        let w = tuning.checkWindow / 2
+        for p in pairs {
+            let win = pairs.filter { abs($0.t - p.t) <= w }
+            guard let c = BaroCheck.evaluate(times: win.map(\.t), reference: win.map(\.ref), barometer: win.map(\.baro),
+                                             tuning: tuning, referenceNoise: noise) else { continue }
+            verdict.append((p.t, c.isImplausible(tuning)))
+        }
+        guard !verdict.isEmpty else { return }
+        var k = 0
+        for i in baro.indices {
+            while k + 1 < verdict.count, abs(verdict[k + 1].t - baro[i].t) <= abs(verdict[k].t - baro[i].t) { k += 1 }
+            baro[i].usable = !verdict[k].bad
+        }
     }
 }
 
@@ -264,12 +350,22 @@ nonisolated struct FusedRun: Hashable, Sendable {
         var computeSeconds = 0.0
         /// Drehrate der Bahn / Drehrate des iPhones um die Senkrechte (`TurnSegmentation.bodyTurnRatio`)
         var bodyTurnRatio: Double?
+        /// Alle erkannten Lagewechsel (s ab Start), auch die zusammengelegten; `repositions` sind nur die
+        /// tatsächlich getrennt gerechneten Grenzen (KORREKTUR2 3). nil = ältere Ergebnisse.
+        var detectedRepositions: [Double]?
+        /// Anteil der Zeit, in der das Barometer zum GPS passte und genutzt wurde (KORREKTUR2 2.1).
+        var baroUsable: Double?
+        /// Wie oft der Notausgang (Messung trotz χ²-Ablehnung) griff, Position + Geschwindigkeit (KORREKTUR2 4.3).
+        var gateEscapes: Int?
+        /// Updates aus dem Geländemodell (KORREKTUR2 1.5).
+        var groundUpdates: Int?
     }
 
     /// Version des Verfahrens; neue Version = Ergebnisse neu berechnen.
     /// 2: Start in Fahrt aus dem GPS, IMU-Querkraft je Messung, Verhältnis der Drehraten.
     /// 3: Kurze Teilstücke beim Umstecken werden dem Nachbarn zugeschlagen statt weggelassen.
-    static let algorithmVersion = 3
+    /// 4: Barometer nur, wenn es zum GPS passt; Höhe über Teilstücke weitergeführt; Geländemodell (KORREKTUR2).
+    static let algorithmVersion = 4
 
     var startDate: Date
     var frame: LocalFrame

@@ -54,7 +54,9 @@ Referenz: `ios/Skitracker/Core/Tracking/TrackPoint.swift` (`TrackPointCodec`).
 
 - 1 Byte Version: `1` = ohne Bewegungsdaten (36 Byte je Punkt), `2` = mit Bewegungsdaten (52 Byte je Punkt),
   `3` = mit Bewegungsdaten und Kurvenlage (64 Byte je Punkt, seit iOS 2.2; wird beim Schreiben verwendet, sobald ein
-  Punkt Bewegungsdaten hat). Lesen muss alle drei Versionen können.
+  Punkt Bewegungsdaten hat), `4` = ohne Bewegungsdaten mit Höhenquelle (45 Byte je Punkt, seit iOS 3.1),
+  `5` = mit Bewegungsdaten, Kurvenlage und Höhenquelle (73 Byte je Punkt, seit iOS 3.1). Geschrieben werden seit iOS 3.1
+  nur 4 und 5. Lesen muss alle fünf Versionen können.
 - Je Punkt, **Little Endian**, ohne Füllbytes:
   `Float64 Zeit` (Sekunden seit **1.1.2001 00:00 UTC**, Apple-Referenzdatum), `Float64 lat`, `Float64 lon`,
   `Float32 Höhe (m)`, `Float32 Tempo (m/s)`, `Float32 horizontale Genauigkeit (m)`;
@@ -62,6 +64,10 @@ Referenz: `ios/Skitracker/Core/Tracking/TrackPoint.swift` (`TrackPointCodec`).
   (alle `NaN`, wenn der Punkt keine Bewegungsdaten hat);
   bei Version 3 zusätzlich `Float32 lean` (Kurvenlage, Grad, Vorzeichen = Richtung), `Float32 radius` (m),
   `Float32 meanYawRate` (rad/s), jeweils `NaN` = kein Wert.
+  Version 4 = Felder von Version 1, Version 5 = Felder von Version 3, jeweils zusätzlich am Ende:
+  `Float32 gpsAltitude` (rohe GPS-Höhe des Fixes in m, `NaN` = Punkt ohne Fix), `Float32 gpsVerticalAccuracy` (m, `NaN`),
+  `UInt8 altitudeSource` (`0` = unbekannt, `1` = Barometer, `2` = GPS). Die gespeicherte Höhe ist die Live-Höhe; die
+  nachträgliche Prüfung (siehe `features/altitude.md`) rechnet sie beim Lesen neu und ändert die Datei nicht.
 - Android: Zeit = `epochSeconds - 978307200`.
 
 ## Backup (JSON, `BackupFile.currentVersion` = 1)

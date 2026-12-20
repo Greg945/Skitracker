@@ -534,6 +534,64 @@ die Nachrechnung auf dem Mac (gleicher Core) trifft die gespeicherten Bahnen der
   Ob der Faktor stimmt, zeigt erst das Skifahren.
 - Schwünge beim Joggen in der Brusttasche: 33 erkannt, Kurvenlage Median 14°, Radius 5 m.
 
+### Höhe und Barometer-Prüfung (20.12.2026, KORREKTUR2, Version 3.1 Build 21)
+
+Anlass: Beim Spaziergang reagierte das Barometer nicht (k ≈ 0), die Höhe blieb flach. Umgesetzt nach KORREKTUR2,
+Verhalten in `../../docs/features/altitude.md`. `AltitudeFusion` ist durch `VerticalEstimator` ersetzt,
+`DayAnalyzer.version` 5, Trackpunkte v4/v5, `FusedRun.algorithmVersion` 4.
+
+Abweichungen und Entscheidungen (alle mit synthetischen Tagen und den Replays auf dem Mac geprüft):
+- **Nur Paare in Bewegung** (≥ 1 m/s) gehen in die Prüfung. Im Stand wandert die GPS-Höhe um ±8 m und das Barometer
+  nicht, sonst ergäbe jede Pause k ≈ 0.
+- **Restfehler-Grenze = max(4 m, 3 × Rauschen der Referenz)** statt fest 4 m. Das Rauschen ist
+  1,25 · Median(max(vAcc, 3)) / √(Anzahl Fixes). Die Replays haben GPS-Rauschen σ ≈ 8 m, dort lag der Restfehler
+  gesunder Tage bei 5–7 m. Mit fest 4 m schalteten gesunde Tage um und zählten bis zu 13 % zu viele Höhenmeter.
+- **Signal/Rauschen ≥ 1,5**: Ein Fenster wird nur geprüft, wenn die Referenz mindestens 1,5 × so stark schwankt wie
+  ihr Rauschen (2,0 war für einen Spaziergang zu streng).
+- **Bestätigung 20 s**: Ein Urteil muss 20 s bestehen, bevor der Modus wechselt.
+- **k > 2,5** gilt ebenfalls als unplausibel (Barometer springt).
+- **Referenz höchstens aus 30 s** (mindestens 5 Fixes): Mit gedrosseltem GPS (Akku-Sparer, 1 Fix je 50 m) zog der
+  Median sonst Minuten zusammen. Der Knick an der Bergstation verschmierte, und gesunde Tage zeigten 8 statt 6 Lifte.
+- **Nach dem Tag** ersetzt die Nachrechnung unplausible Strecken ab 60 s und auch die live schon aus dem GPS
+  gerechneten Strecken. Dafür nimmt sie die nicht-kausal geglättete GPS-Höhe. Damit verschwindet der Übergang nach
+  dem Live-Wechsel, und das Rauschen der Live-Höhenmeter fällt weg. Passt k (0,7–1,4), muss der Restfehler dort über
+  1,5 × der Grenze liegen, damit verrauschtes GPS allein keinen gesunden Tag umschreibt.
+- **PowerPolicy** im GPS-Modus zusätzlich mit 20 s „raus aus dem Lift“ (`gpsLiftExitWindow`).
+- **Fusion:** `baroBiasWalk` = 0 nur in Teilstücken ganz ohne brauchbares Barometer. Das Geländemodell ist kein
+  zweiter Prüfstein für das Barometer und fließt nicht in die Nachrechnung des Tages ein, nur in die Fusion der
+  Abfahrt.
+- **Lift-Fallback über die Liftlinien** (1.3) nicht gebaut: Dafür müsste die PowerPolicy live das Skigebiet kennen
+  und den Abstand zu Liftlinien rechnen. Der GPS-Modus erkennt Lifte auch so (Tests), nur später.
+
+Ergebnisse (Mac, gleicher Core; Hm = Höhenmeter auf/ab):
+
+| Fall | Wechsel | Hm live | Hm nach dem Tag | Wahrheit |
+|---|---|---|---|---|
+| Ski synthetisch, Barometer blockiert | nach 89–95 s | 1153–1188 / 1203–1229 | 1161 / 1161 | 1200 / 1200 |
+| Ski, gesund mit +8 m/h Drift | keiner | 1196–1203 / 1186–1193 | unverändert | 1200 / 1200 |
+| Ski, hängt 600–1200 s | GPS bei 655 s, zurück bei 1358 s | 1203 / 1162 | 1184 / 1180 | 1200 / 1200 |
+| Replay synthetischer Tag, blockiert | 402 s | 3414 / 3499 | 2852 / 2927 | 2887 / 2888 |
+| Replay schwerer Tag, blockiert | 394 s | 2598 / 2758 | 2256 / 2255 | 2284 / 2284 |
+| Replay echte Pisten, blockiert | 350 s | 3075 / 3166 | 2854 / 2851 | 2892 / 2892 |
+| drei Tagesreplays gesund | keiner | wie bisher (± 0,3 %) | unverändert | |
+
+Abfahrten und Lifte stimmen in allen Fällen. Live liegen die Höhenmeter im GPS-Modus um 6–21 % zu hoch, weil das
+Replay-GPS mit σ ≈ 8 m rauscht. Nachträglich liegen sie innerhalb von 3 %. Spaziergang synthetisch (blockiert,
+Wahrheit 12/10 Hm): ohne GPS-Ausreißer 4–14 Hm, nachträglich 8–12. Mit 2 % Ausreißern von +25 m (sie kommen durch
+den 4σ-Test) live bis 46 Hm, nachträglich wieder 8–12.
+
+Fusion (Demo-Abfahrt): Barometer blockiert → „Barometer genutzt“ 0 %, Höhe 3,1 m RMS (max 7 m), horizontal
+unverändert. Mit Geländemodell 0,97 m RMS (max 2,1 m). Zwei Umsteck-Grenzen: Höhensprung < 0,5 m (gemessen 0,22 m,
+blockiert 0,29 m).
+
+Bekannt, noch nicht korrigiert:
+- **Schwungradius** liegt durch die Glättung etwa 10 % zu hoch (Demo, Kreisfahrt). Er wird erst mit echten Skidaten
+  korrigiert (KORREKTUR2 4.2).
+- **Gegenprobe der Kurvenlage** (`forceLean`) rechnet jetzt wie die Hauptrechnung gegen die Hangneigung (4.1). Die
+  Notausgänge zählen je Abfahrt (`Quality.gateEscapes`) und stehen in Fusion A/B (4.3).
+- Im GPS-Modus starten die Bewegungssensoren nach dem Lift 10–14 s nach Beginn der Abfahrt (mit Barometer ≤ 4 s).
+  Der Anfang der Abfahrt hat dann keine Fusion.
+
 ## 11. Prüfung am Gerät und am Berg (DEVICE-VERIFY)
 
 1. **Probe-Test Vorzeichen/Einheiten** (Phase 0): iPhone flach, Display oben: `gravity + userAcceleration ≈ (0, 0, −1)`, Zeitstempel in Sekunden seit Gerätestart, Quaternion-Richtung (die App erkennt sie selbst; in der fusionierten Bahn sollte „Lage unsicher“ selten sein).
@@ -545,3 +603,17 @@ die Nachrechnung auf dem Mac (gleicher Core) trifft die gespeicherten Bahnen der
 7. **Verbrauch je Profil über einen ganzen Tag**: Profilliste zeigt % pro Stunde; Werte in die Hinweistexte übernehmen.
 8. **Automatisch sparen**: Grenze kurz auf 50 % stellen, Hinweis „Gespart wegen Akku“ auf Heute.
 9. **Umstecken**: in einer Abfahrt das iPhone einmal in eine andere Tasche stecken → „Umgesteckt 1×“ unter Bahn → Qualität.
+10. **Treppentest Barometer** (KORREKTUR2): Sensoren live öffnen oder eine Aufnahme starten und 3 Stockwerke hoch und
+    wieder runter gehen (etwa 9 m). Das dreimal machen:
+    - iPhone in der Hand,
+    - in der geschlossenen Jackentasche,
+    - in der Tasche, in der es beim Skifahren steckt.
+
+    Das Barometer sollte jedes Mal etwa 9 m zeigen. Zeigt es auch in der Hand nichts, ist es selbst gestört
+    (Feuchtigkeit oder Defekt). Ergebnis hier eintragen.
+11. **Höhe am Berg:** Anteil Barometer-Modus (Sensoren live → „Höhe für die Auswertung“, Hinweis im Tagesdetail),
+    k je Lift und Abfahrt, Höhenmeter gegen Tal- und Bergstationen der Lifte.
+12. **Geländemodell gegen Barometer** auf echten Abfahrten: unter 3 m RMS erwartet. Dazu „Barometer genutzt“ und die
+    Höhe der fusionierten Bahn ansehen.
+13. **Sensorstart im GPS-Modus:** Wie lange nach Beginn der Abfahrt starten die Bewegungssensoren, wenn das
+    Barometer nicht reagiert? Erwartet sind 10–14 s.

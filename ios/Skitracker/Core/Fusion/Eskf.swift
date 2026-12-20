@@ -125,6 +125,13 @@ nonisolated struct Eskf: Sendable {
         return h
     }()
 
+    /// Höhe allein (Geländemodell): U
+    static let hHeight: Matrix = {
+        var h = Matrix(rows: 1, cols: n)
+        h[0, 2] = 1
+        return h
+    }()
+
     /// Barometer: h_rel = U − b_baro
     static let hBaro: Matrix = {
         var h = Matrix(rows: 1, cols: n)

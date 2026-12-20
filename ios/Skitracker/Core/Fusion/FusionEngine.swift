@@ -14,12 +14,24 @@ nonisolated enum FusionEngine {
         bounds = mergeShortPieces(bounds.sorted(), minimum: tuning.minSegmentDuration)
         var samples: [FusedRun.Sample] = []
         var quality = FusedRun.Quality()
-        quality.repositions = splits
+        // Anzeige „Umgesteckt“: nur die Grenzen, an denen wirklich getrennt gerechnet wird (KORREKTUR2 3)
+        quality.repositions = Array(bounds.dropFirst().dropLast())
+        quality.detectedRepositions = splits
         quality.attitudeSource = tuning.attitudeSource
+        quality.baroUsable = input.baroUsableShare
+        quality.gateEscapes = 0
+        quality.groundUpdates = 0
         var gaps: [Double] = []
+        var carry: PieceEnd?
         for (a, b) in zip(bounds, bounds.dropFirst()) {
-            guard let part = fuseSegment(input, from: a, to: b, tuning: tuning) else { continue }
+            guard let (part, end) = fuseSegment(input, from: a, to: b, tuning: tuning, carry: carry) else {
+                carry = nil
+                continue
+            }
+            carry = end
             samples.append(contentsOf: part.samples)
+            quality.gateEscapes = (quality.gateEscapes ?? 0) + (part.quality.gateEscapes ?? 0)
+            quality.groundUpdates = (quality.groundUpdates ?? 0) + (part.quality.groundUpdates ?? 0)
             quality.gpsAccepted += part.quality.gpsAccepted
             quality.gpsRejected += part.quality.gpsRejected
             quality.velocityAccepted += part.quality.velocityAccepted
@@ -183,6 +195,18 @@ nonisolated enum FusionEngine {
         var covV0 = simd_double3x3(diagonal: V(repeating: 0))
         /// true: Start im Stillstand (v = 0), false: Start in Fahrt
         var standstill = true
+        /// Unsicherheit des Barometer-Versatzes am Start, m (nil = `tuning.initBaroBias`)
+        var sigBaroBias: Double?
+    }
+
+    /// Geglätteter Endzustand eines Teilstücks: Startwerte für das nächste (KORREKTUR2 2.2).
+    struct PieceEnd {
+        var t: Double
+        var p: V
+        var v: V
+        var bb: Double
+        /// horizontale 1σ der Position am Ende, m
+        var sigmaEast: Double, sigmaNorth: Double
     }
 
     final class Run {
@@ -195,10 +219,13 @@ nonisolated enum FusionEngine {
         var nodePhi: [Matrix] = []
         var nodeD: [[Double]] = []
         // dichte Bahn (mit Ausgaberate)
-        var dense: [(t: Double, p: V, v: V, R: simd_double3x3, node: Int, sig: V)] = []
+        var dense: [(t: Double, p: V, v: V, R: simd_double3x3, node: Int, sig: V, bb: Double)] = []
+        /// geglätteter Barometer-Versatz am Ende (aus `smooth`)
+        var endBaroBias: Double?
     }
 
-    static func fuseSegment(_ input: FusionInput, from: Double, to: Double, tuning: FusionTuning) -> FusedRun? {
+    static func fuseSegment(_ input: FusionInput, from: Double, to: Double, tuning: FusionTuning,
+                            carry: PieceEnd? = nil) -> (FusedRun, PieceEnd)? {
         let lo = input.imu.firstIndex { $0.t >= from } ?? 0
         let hi = (input.imu.lastIndex { $0.t <= to } ?? input.imu.count - 1)
         guard hi - lo > 50 else { return nil }
@@ -207,13 +234,18 @@ nonisolated enum FusionEngine {
         part.imu = imu
         part.gnss = input.gnss.filter { $0.t >= from - 1 && $0.t <= to + 1 }
         part.baro = input.baro.filter { $0.t >= from - 1 && $0.t <= to + 1 }
+        part.ground = input.ground.filter { $0.t >= from - 1 && $0.t <= to + 1 }
         guard part.gnss.count >= 5 else { return nil }
 
         let inc = increments(imu, source: tuning.attitudeSource)
         let stat = staticMask(imu, tuning: tuning)
         let zupt = zuptAllowed(part, staticMask: stat, tuning: tuning)
         let g = LocalFrame.normalGravity(latitude: input.frame.latitude, altitude: input.frame.altitude)
-        let ini = initialize(part, zuptMask: zupt, tuning: tuning)
+        var ini = initialize(part, zuptMask: zupt, tuning: tuning)
+        if let carry { continuePiece(&ini, from: carry, start: imu[ini.i0].t, tuning: tuning) }
+        var t = tuning
+        // Ohne brauchbares Barometer im Teilstück wandert sein Versatz nicht (KORREKTUR2 2.3)
+        if !part.baro.contains(where: \.usable) { t.baroBiasWalk = 0 }
 
         // Yaw-Suche: mehrere Startrichtungen kurz durchrechnen, die mit der besten GPS-Übereinstimmung gewinnt
         var scores: [(yaw: Double, score: Double)] = []
@@ -221,12 +253,11 @@ nonisolated enum FusionEngine {
             let stop = firstMoving.t + tuning.yawWindowAfterMotion
             for k in 0..<tuning.yawHypotheses {
                 let yaw = 2 * Double.pi * Double(k) / Double(tuning.yawHypotheses)
-                let r = forward(part, inc: inc, zupt: zupt, ini: ini, yaw: yaw, gravity: g, tuning: tuning, store: false, stop: stop)
+                let r = forward(part, inc: inc, zupt: zupt, ini: ini, yaw: yaw, gravity: g, tuning: t, store: false, stop: stop)
                 scores.append((yaw, r.score))
             }
         }
         scores.sort { $0.score < $1.score }
-        var t = tuning
         let yaw0 = scores.first?.yaw ?? 0
         if scores.isEmpty { t.initYawDeg = 180 }
         let run = forward(part, inc: inc, zupt: zupt, ini: ini, yaw: yaw0, gravity: g, tuning: t, store: true, stop: nil)
@@ -242,7 +273,40 @@ nonisolated enum FusionEngine {
 
         var samples = smooth(run, tuning: tuning)
         addImuForces(&samples, imu: imu)
-        return FusedRun(startDate: input.startDate, frame: input.frame, samples: samples, quality: quality)
+        guard let last = samples.last else { return nil }
+        let end = PieceEnd(t: last.t, p: V(last.east, last.north, last.up), v: V(last.vEast, last.vNorth, last.vUp),
+                           bb: run.endBaroBias ?? ini.bb0, sigmaEast: last.sigmaEast, sigmaNorth: last.sigmaNorth)
+        return (FusedRun(startDate: input.startDate, frame: input.frame, samples: samples, quality: quality), end)
+    }
+
+    /// Teilstück nach dem Umstecken: Position (vor allem Höhe), Geschwindigkeit und Barometer-Versatz aus dem
+    /// geglätteten Ende des vorigen statt aus einem einzelnen GPS-Fix; sonst entsteht eine Höhentreppe.
+    /// Die Yaw-Suche bleibt (die Lage im Gerät hat sich geändert, die Bahn nicht).
+    static func continuePiece(_ ini: inout Init, from end: PieceEnd, start t0: Double, tuning: FusionTuning) {
+        let dt = t0 - end.t
+        guard abs(dt) < 5 else { return }
+        ini.p0 = end.p + end.v * dt
+        let grow = tuning.initSpeedChange * abs(dt)
+        ini.sigP0 = V((end.sigmaEast * end.sigmaEast + grow * grow).squareRoot(),
+                      (end.sigmaNorth * end.sigmaNorth + grow * grow).squareRoot(),
+                      tuning.carrySigmaHeight)
+        ini.bb0 = end.bb
+        ini.sigBaroBias = tuning.carrySigmaBaroBias
+        if !ini.standstill {
+            ini.v0 = end.v
+            let sv = tuning.carrySigmaVelocity * tuning.carrySigmaVelocity
+            ini.covV0 = simd_double3x3(diagonal: V(sv, sv, sv))
+        }
+    }
+
+    /// Starthöhe des ersten Teilstücks: Median der GPS-Höhen der ersten Sekunden (vAcc ≤ 8 m) statt eines Fixes.
+    static func startHeight(_ gnss: [FusionInput.Gnss], at t0: Double, tuning: FusionTuning) -> (up: Double, sigma: Double)? {
+        let v = VerticalTuning.standard
+        let near = gnss.filter { $0.t >= t0 - 1 && $0.t <= t0 + tuning.initHeightWindow
+            && v.isReliable(verticalAccuracy: $0.verticalAccuracy) }
+        guard near.count >= 3 else { return nil }
+        let sigma = near.map(\.sigma.z).reduce(0, +) / Double(near.count)
+        return (VerticalEstimator.median(near.map(\.position.z)), max(1, 1.25 * sigma / Double(near.count).squareRoot()))
     }
 
     /// Startzustand. Im Stillstand (nur einer, den auch GPS bestätigt: `zuptAllowed`, ab
@@ -273,8 +337,9 @@ nonisolated enum FusionEngine {
         if let r = still, imu[r.lowerBound].t - start <= tuning.initStandstillWithin {
             let i0 = r.lowerBound, t0 = imu[i0].t
             let k = gnss.firstIndex { $0.t >= t0 - 2 } ?? 0
-            let p0 = gnss[k].position
-            let sig = abs(gnss[k].t - t0) < 5 ? gnss[k].sigma : V(1e3, 1e3, 1e3)
+            var p0 = gnss[k].position
+            var sig = abs(gnss[k].t - t0) < 5 ? gnss[k].sigma : V(1e3, 1e3, 1e3)
+            if let h = startHeight(gnss, at: t0, tuning: tuning) { p0.z = h.up; sig.z = h.sigma }
             let v = tuning.initVelocity * tuning.initVelocity
             return Init(i0: i0, tilt: SO3.matrix(imu[i0].q), bg: bg, p0: p0, sigP0: sig, bb0: p0.z - h0(t0),
                         v0: .zero, covV0: simd_double3x3(diagonal: V(v, v, v)), standstill: true)
@@ -296,13 +361,14 @@ nonisolated enum FusionEngine {
         }
         let near = gnss.min { abs($0.t - t0) < abs($1.t - t0) }!
         let dt = t0 - near.t
-        let p0 = near.position + V(v0.x, v0.y, 0) * dt
+        var p0 = near.position + V(v0.x, v0.y, 0) * dt
         let sv = V(cov[0, 0], cov[1, 1], cov[2, 2])
-        let sig = abs(dt) < 5
+        var sig = abs(dt) < 5
             ? V((near.sigma.x * near.sigma.x + sv.x * dt * dt).squareRoot(),
                 (near.sigma.y * near.sigma.y + sv.y * dt * dt).squareRoot(),
                 (near.sigma.z * near.sigma.z + sv.z * dt * dt).squareRoot())
             : V(1e3, 1e3, 1e3)
+        if let h = startHeight(gnss, at: t0, tuning: tuning) { p0.z = h.up; sig.z = h.sigma }
         return Init(i0: 0, tilt: SO3.matrix(imu[0].q), bg: bg, p0: p0, sigP0: sig, bb0: p0.z - h0(t0),
                     v0: v0, covV0: cov, standstill: false)
     }
@@ -330,7 +396,8 @@ nonisolated enum FusionEngine {
         }
         Eskf.set(&P, 3, 3, ini.covV0)
         Eskf.set(&P, 6, 6, attBody)
-        P[15, 15] = tuning.initBaroBias * tuning.initBaroBias
+        let sb = ini.sigBaroBias ?? tuning.initBaroBias
+        P[15, 15] = sb * sb
         f.P = P
 
         let out = Run()
@@ -345,7 +412,7 @@ nonisolated enum FusionEngine {
         }
         func addDense(_ t: Double) {
             let sig = V(f.P[0, 0].squareRoot(), f.P[1, 1].squareRoot(), f.P[2, 2].squareRoot())
-            out.dense.append((t, f.p, f.v, f.R, out.nodeT.count - 1, sig))
+            out.dense.append((t, f.p, f.v, f.R, out.nodeT.count - 1, sig, f.bb))
         }
         func add(_ d: inout [Double], _ dx: [Double]) { for i in 0..<Eskf.n { d[i] += dx[i] } }
 
@@ -354,6 +421,7 @@ nonisolated enum FusionEngine {
             let s = m.sigma * tuning.gpsPositionScale
             let y = [m.position.x - f.p.x, m.position.y - f.p.y, m.position.z - f.p.z]
             if rejP >= tuning.maxConsecutiveRejects {
+                out.quality.gateEscapes = (out.quality.gateEscapes ?? 0) + 1
                 // Notausgang: GPS liegt dauerhaft woanders. Positionsunsicherheit auf die Abweichung
                 // aufblähen, damit der Filter neu einrastet statt nur jede sechste Messung zu nehmen.
                 for k in 0..<3 { f.P[k, k] += y[k] * y[k] }
@@ -366,6 +434,7 @@ nonisolated enum FusionEngine {
                 let c = m.velocityCov
                 let yv = [m.velocity.x - f.v.x, m.velocity.y - f.v.y]
                 if rejV >= tuning.maxConsecutiveRejects {
+                    out.quality.gateEscapes = (out.quality.gateEscapes ?? 0) + 1
                     // Notausgang wie bei der Position: Unsicherheit der Geschwindigkeit aufblähen
                     for k in 0..<2 { f.P[3 + k, 3 + k] += yv[k] * yv[k] }
                 }
@@ -387,9 +456,18 @@ nonisolated enum FusionEngine {
             return zero
         }
 
-        // Ereignisse (GPS, Barometer) nach Zeit
-        enum Meas { case gnss(FusionInput.Gnss), baro(FusionInput.Baro) }
-        var meas: [(t: Double, m: Meas)] = input.gnss.map { ($0.t, .gnss($0)) } + input.baro.map { ($0.t, .baro($0)) }
+        func groundUpdate(_ m: FusionInput.Ground) -> [Double] {
+            let r = f.update(innovation: [m.up - f.p.z], H: Eskf.hHeight, noise: .diagonal([m.sigma * m.sigma]), gate: true)
+            guard let dx = r.dx else { return zero }
+            out.quality.groundUpdates = (out.quality.groundUpdates ?? 0) + 1
+            return dx
+        }
+
+        // Ereignisse (GPS, Barometer nur wo es zum GPS passt, Gelände) nach Zeit
+        enum Meas { case gnss(FusionInput.Gnss), baro(FusionInput.Baro), ground(FusionInput.Ground) }
+        var meas: [(t: Double, m: Meas)] = input.gnss.map { ($0.t, .gnss($0)) }
+            + input.baro.filter(\.usable).map { ($0.t, .baro($0)) }
+            + input.ground.map { ($0.t, .ground($0)) }
         meas.sort { $0.t < $1.t }
         let t0 = imu[ini.i0].t
         var mi = meas.firstIndex { $0.t > t0 } ?? meas.count
@@ -425,6 +503,7 @@ nonisolated enum FusionEngine {
                 switch meas[mi].m {
                 case .gnss(let g): d = gnssUpdate(g)
                 case .baro(let b): d = baroUpdate(b)
+                case .ground(let g): d = groundUpdate(g)
                 }
                 if store { addNode(tm, Pm, d); addDense(tm) }
                 mi += 1
@@ -529,6 +608,7 @@ nonisolated enum FusionEngine {
             let p = d.p + V(corr[0], corr[1], corr[2])
             let v = d.v + V(corr[3], corr[4], corr[5])
             let R = d.R * SO3.exp(V(corr[6], corr[7], corr[8]))
+            run.endBaroBias = d.bb + corr[15]
             out.append(FusedRun.Sample(t: d.t, east: p.x, north: p.y, up: p.z, vEast: v.x, vNorth: v.y, vUp: v.z,
                                        attitude: SO3.quaternion(R),
                                        sigmaEast: max(pd[0], 0).squareRoot(), sigmaNorth: max(pd[1], 0).squareRoot(),

@@ -9,6 +9,8 @@ struct DayDetailView: View {
     let day: SkiDayRecord
     @State private var segments: [Segment]?
     @State private var points: [TrackPoint] = []
+    /// Zeiträume mit Höhe aus dem GPS (Barometer reagierte nicht, KORREKTUR2 1.4)
+    @State private var altitudeSpans: [VerticalReanalysis.Span] = []
     @State private var sharing = false
     @State private var confirmDelete = false
     @State private var page: Page = .overview
@@ -95,7 +97,9 @@ struct DayDetailView: View {
         .sensoryFeedback(.impact(weight: .light), trigger: detent)
         .task(id: day.id) {
             segments = environment.repository.segments(of: day)
-            points = environment.repository.points(of: day)
+            let vertical = VerticalReanalysis.analyze(environment.repository.storedPoints(of: day))
+            points = vertical.points
+            altitudeSpans = vertical.spans
         }
     }
 
@@ -290,6 +294,10 @@ struct DayDetailView: View {
                 VStack(alignment: .leading, spacing: Spacing.s) {
                     Text("Höhenverlauf").appText(.eyebrow).foregroundStyle(Theme.textPrimary)
                     DayProfileChart(points: points, segments: segments)
+                    if let note = AltitudeSourceNote.text(altitudeSpans) {
+                        Banner(text: note, systemImage: "barometer")
+                            .accessibilityIdentifier("detail.altitudeSource")
+                    }
                 }
                 .card()
             }
@@ -1010,4 +1018,21 @@ struct ElementCountRow: View {
         PlaceholderView(title: "Tagesdetail", systemImage: "calendar", message: "Vorschau über „Saison“")
     }
     .environment(AppEnvironment.preview)
+}
+
+/// Hinweis, wenn die Höhe zeitweise aus dem GPS kam (KORREKTUR2 1.4).
+enum AltitudeSourceNote {
+    static func text(_ spans: [VerticalReanalysis.Span]) -> String? {
+        guard !spans.isEmpty else { return nil }
+        if spans.allSatisfy(\.noBarometer) { return String(localized: "Höhe aus GPS: kein Barometer.") }
+        let times = spans.prefix(3).map { s in
+            "\(s.start.formatted(date: .omitted, time: .shortened))–\(s.end.formatted(date: .omitted, time: .shortened))"
+        }.joined(separator: ", ")
+        let more = spans.count > 3 ? " …" : ""
+        if let k = spans.compactMap(\.slope).first {
+            let value = (abs(k) < 0.05 ? 0 : k).formatted(.number.precision(.fractionLength(1)))
+            return String(localized: "Höhe aus GPS (\(times)\(more)), Barometer reagierte nicht (k = \(value)).")
+        }
+        return String(localized: "Höhe aus GPS (\(times)\(more)), Barometer reagierte nicht.")
+    }
 }

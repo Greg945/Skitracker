@@ -1,6 +1,6 @@
 # Sensorfusion und Schwung-Analyse
 
-**Stand:** iOS ✅ seit 2.3 (Build 12), Schwünge seit 2.4, Hangneigung seit 2.6, Start in Fahrt und IMU-Gegenprobe seit 2.7 · Android ⏳
+**Stand:** iOS ✅ seit 2.3 (Build 12), Schwünge seit 2.4, Hangneigung seit 2.6, Start in Fahrt und IMU-Gegenprobe seit 2.7, Barometer-Prüfung und Geländemodell seit 3.1 · Android ⏳
 
 ## Was es tut
 Rechnet nach einer Abfahrt GPS, Beschleunigung, Gyroskop und Barometer zu einer genauen, geglätteten Bahn
@@ -22,18 +22,27 @@ zusammen (25 Werte pro Sekunde). Daraus kommen die Schwünge mit Kurvenlage, Rad
   beim Losfahren; Teilstück nach dem Umstecken): Starttempo aus dem nächsten GPS-Fix mit Tempo (höchstens 3 s
   entfernt, senkrecht 0 ± 1 m/s), Startposition aus dem nächsten Fix, fortgeschrieben. Auch die GPS-Geschwindigkeit
   hat den Notausgang nach 5 Ablehnungen.
+- Höhe (seit 3.1, [Höhe und Barometer-Prüfung](altitude.md)): Das Barometer geht nur in die Rechnung ein, wo es
+  zum GPS passt (dieselbe Prüfung wie nach dem Tag, nur Fixes in Bewegung). Ohne brauchbares Barometer in einem
+  Teilstück wandert der Barometer-Bias nicht. GPS senkrecht mit σ = max(vAcc, 3 m) · √2. Auf der Abfahrt stützt
+  das Geländemodell die Höhe: Gelände + 1 m, σ = 3 m + 3 m · tan(Neigung), mit χ²-Test, nur innerhalb der Abfahrt.
+  Teilstücke nach dem Umstecken übernehmen Höhe, Tempo und Barometer-Bias des vorigen Stücks (σ 0,5): kein
+  Höhensprung an der Grenze. Das erste Stück startet in der Höhe beim Median der GPS-Höhen der ersten 10 s.
 - Je Abfahrt entsteht das Verhältnis Drehrate der Bahn / Drehrate des Handys (wie stark der Oberkörper mitdreht);
   es gleicht die Live-Kurvenlage für den Rest des Tages an (siehe [Technik-Analyse](technique.md)).
 - Entwickler: Einstellungen → Entwickler → **Fusion A/B** rechnet eine echte Abfahrt mit Apple-Lage (A) und
   Gyroskop (B) und zeigt den Unterschied (Abstand der Bahnen in m, Neigung und Gier in °), beide als CSV.
 - Ergebnis je Abfahrt gespeichert (auch im Backup), Export als CSV oder GPX im Abfahrtsdetail.
 - Abfahrtsdetail, Abschnitt „Bahn“: Quelle („GPS + Sensoren, geglättet“ bzw. „Nur GPS“), Qualität
-  (GPS angenommen/abgelehnt, Genauigkeit 1 σ, Messrate, Umstecken).
+  (GPS angenommen/abgelehnt, Genauigkeit 1 σ, Messrate, Umstecken, Barometer genutzt in %, rot unter 50 %).
+  „Umgesteckt“ zählt nur die Grenzen, die nach dem Zusammenlegen kurzer Stücke übrig bleiben; die erkannten
+  Lagewechsel stehen getrennt (`detectedRepositions`). Fusion A/B zeigt zusätzlich die Notausgänge (A | B).
 - Karte der Abfahrt: Umschalter **Tempo | Kurvenlage**; Kurvenlage-Skala 0–60°, markiert die stärkste Kurvenlage.
 - Schwünge aus der Krümmung der fusionierten Bahn (nicht aus der Drehrate des Rumpfs): Tempo-Vektor über 0,3 s
   gemittelt, Tiefpass 1,5 Hz vorwärts/rückwärts, Seitenwechsel mit Hysterese 0,15. Ein Schwung zählt ab 0,4 s
   Dauer, 3 m/s Tempo und 10° Kurvenlage. Kurvenlage und Radius am Scheitel (± 0,1 s), „stark aufgekantet“ ab 35°,
-  Gegenprobe der Kurvenlage aus der Querkraft der Bewegungssensoren (seit 2.7, sonst aus der Bahn); weicht sie
+  Gegenprobe der Kurvenlage aus der Querkraft der Bewegungssensoren (seit 2.7, sonst aus der Bahn; seit 3.1 wie die
+  Hauptrechnung gegen die Hangneigung); weicht sie
   > 10° ab, ist der Schwung „unsicher“. Mit Höhenmodell Kurvenlage gegen die Hangneigung: atan(v·ω / (g·cos θ)).
   Nach einem Halt beginnt der erste Schwung frühestens beim Losfahren (≥ 3 m/s). Kurz/lang: Radius < 12 m und Dauer < 1,6 s bzw. > 25 m oder > 3 s.
   Anzeige: Anzahl (links/rechts), Stil, Rhythmus, Anteil stark aufgekantet, Ø Radius, Ø Dauer, Ø Hang (Gelände),

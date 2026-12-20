@@ -434,6 +434,18 @@ Harte Regeln:
   (`detail.panel`), nicht auf der Karte. Unter-Tab-Knöpfe haben das Etikett ihres Titels (z. B. `app.buttons["Crew"]`)
   und die ID `<bereich>.tabs.<index>`.
 
+- 20.12.2026: **Version 3.1 (Build 21): Höhe mit Barometer-Prüfung (KORREKTUR2).** `Core/Tracking/VerticalEstimator`
+  ersetzt `AltitudeFusion`: GPS-Kalman für die Höhe, laufende Prüfung k (Barometer/GPS) nur in Bewegung. Reagiert das
+  Barometer nicht, kommt die Höhe aus dem GPS; die Wechsel sind ohne Sprung. Apples absolute Höhe ist nur noch ein
+  Startwert. Hysterese 2 m bzw. 4 m. PowerPolicy mit eigenem Schätzer und längeren Fenstern im GPS-Modus.
+  `VerticalReanalysis` prüft den Tag nachträglich (beim Laden in `DayRepository.points(of:)`; `storedPoints(of:)`
+  liefert die Rohpunkte, z. B. fürs Backup). `DayAnalyzer.version` 5, Trackpunkte v4/v5 mit Quelle und roher
+  GPS-Höhe (`../docs/formats.md`). Fusion: Barometer nur, wo plausibel; Teilstücke übernehmen Höhe und Bias;
+  Geländemodell auf der Abfahrt (`FusionService.terrainFor`); `FusedRun.algorithmVersion` 4. Verhalten:
+  `../docs/features/altitude.md`, Abweichungen und Zahlen in `Docs/FUSION_PLAN.md` Abschnitt 10, Gerätetests in
+  Abschnitt 11 (Treppentest). Mac-Prüfstände für Höhe liegen nur im Scratchpad. Gregs Spaziergang kommt nie ins
+  Repo, Tests sind synthetisch.
+
 ## Offene Fragen
 
 Derzeit keine. Gregs Antworten vom 5.12.2026 stehen in `Docs/PLAN.md` Abschnitt 11.

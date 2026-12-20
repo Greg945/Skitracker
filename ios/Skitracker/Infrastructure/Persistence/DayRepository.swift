@@ -34,8 +34,13 @@ final class DayRepository {
         return try context.fetch(descriptor).first
     }
 
-    /// Alle Punkte eines Tages in zeitlicher Reihenfolge.
+    /// Alle Punkte eines Tages in zeitlicher Reihenfolge, Höhe nachträglich geprüft (`VerticalReanalysis`).
     func points(of day: SkiDayRecord) -> [TrackPoint] {
+        VerticalReanalysis.analyze(storedPoints(of: day)).points
+    }
+
+    /// Punkte so, wie sie gespeichert sind (Backup).
+    func storedPoints(of day: SkiDayRecord) -> [TrackPoint] {
         day.chunks.sorted { $0.index < $1.index }.flatMap { TrackPointCodec.decode($0.payload) }
     }
 
@@ -103,6 +108,10 @@ final class DayRepository {
         if let id = result.resortID { day.resortID = id }
         day.segmentsData = try JSONEncoder().encode(segments)
         day.segmentsVersion = DayAnalyzer.version
+        if let e = result.correctedElevation, !day.isActive {
+            day.ascent = e.ascent
+            day.descent = e.descent
+        }
         day.runCount = segments.count { $0.kind == .run }
         day.liftCount = segments.count { $0.kind == .lift }
         try context.save()

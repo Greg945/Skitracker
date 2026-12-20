@@ -161,7 +161,7 @@ struct LiveLeanTests {
         #expect(abs(straight?.lean ?? 99) < 1)
     }
 
-    @Test func version3RoundTripAndOlderVersionsReadable() throws {
+    @Test func motionRoundTripAndOlderVersionsReadable() throws {
         var m = PointMotion(yawRate: 0.6, turnSwitches: 1, maxG: 1.5, airtime: 0)
         m.lean = 42.5
         m.radius = 18
@@ -169,7 +169,7 @@ struct LiveLeanTests {
         let p = TrackPoint(timestamp: t0, coordinate: GeoPoint(latitude: 47, longitude: 10.3), altitude: 2000,
                            speed: 12, horizontalAccuracy: 4, motion: m)
         let data = TrackPointCodec.encode([p])
-        #expect(data.first == 3)
+        #expect(data.first == TrackPointCodec.motionVersion)
         #expect(data.count == 1 + TrackPointCodec.bytesPerMotionPoint)
         let back = try #require(TrackPointCodec.decode(data).first?.motion)
         #expect(abs((back.lean ?? 0) - 42.5) < 1e-4 && abs((back.radius ?? 0) - 18) < 1e-4)

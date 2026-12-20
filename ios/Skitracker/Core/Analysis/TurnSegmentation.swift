@@ -72,7 +72,8 @@ nonisolated struct Turn: Hashable, Sendable, Identifiable {
     /// atan(v·ω/g)
     var peakLean: Double
     var meanLean: Double
-    /// Gegenprobe aus der Querkraft atan(f_quer / f_oben), Spitze, Grad: aus den IMU-Rohdaten, wenn die
+    /// Gegenprobe aus der Querkraft atan(f_quer / (f_oben · cos Hangneigung)), Spitze, Grad (gleiche Bezugsebene
+    /// wie `peakLean`): aus den IMU-Rohdaten, wenn die
     /// Fusion sie gespeichert hat (`forceFromImu`), sonst aus der Bahn (dann nicht unabhängig)
     var forceLean: Double
     var forceFromImu = false
@@ -221,7 +222,9 @@ nonisolated enum TurnSegmentation {
             }
             var distance = 0.0
             for i in (a + 1)...b { distance += speed[i] * dt }
-            let forceLean = seg.map { abs(atan2(fLat[$0], fUp[$0])) * 180 / .pi }.max() ?? 0
+            // Gegenprobe auf derselben Bezugsebene wie die Hauptrechnung (Hangnormale, KORREKTUR2 4.1):
+            // tan = f_quer / (f_oben · cos θ), sonst weichen beide in 30°-Gelände um rund 4° ab.
+            let forceLean = onSlope(seg.map { abs(atan2(fLat[$0], fUp[$0])) * 180 / .pi }.max() ?? 0)
             let peakG = seg.map { i in
                 ((aLat[i] * aLat[i]) + (g + aUp[i]) * (g + aUp[i])).squareRoot() / g
             }.max() ?? 1

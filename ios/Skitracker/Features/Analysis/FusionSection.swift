@@ -34,6 +34,11 @@ struct FusionSection: View {
                     if !q.repositions.isEmpty {
                         StatCell(title: "Umgesteckt", value: "\(q.repositions.count)×", tint: Theme.warning)
                     }
+                    if let baro = q.baroUsable {
+                        StatCell(title: "Barometer genutzt", value: (baro * 100).formatted(.number.precision(.fractionLength(0))) + " %",
+                                 detail: baro < 0.5 ? String(localized: "Höhe aus GPS") : nil,
+                                 highlight: baro < 0.5 ? Theme.warning : nil)
+                    }
                 }
                 ForEach(exports, id: \.self) { url in
                     ShareLink(item: url) {

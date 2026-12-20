@@ -319,7 +319,9 @@ struct FusionTests {
             input.imu[i].w = rot.transpose * input.imu[i].w + (u < 1 ? SIMD3(.pi / 2, 0, 0) : .zero)
         }
         let run = try #require(FusionEngine.fuse(input))
-        #expect(run.quality.repositions.count == 1)
+        // erkannt, aber dem Nachbarn zugeschlagen: keine getrennt gerechnete Grenze (KORREKTUR2 3)
+        #expect(run.quality.detectedRepositions?.count == 1)
+        #expect(run.quality.repositions.isEmpty)
         let first = try #require(run.samples.first), imuStart = try #require(input.imu.first)
         #expect(first.t - imuStart.t < 0.5, "Bahn beginnt \(first.t - imuStart.t) s nach der IMU")
         let gaps = zip(run.samples, run.samples.dropFirst()).map { $1.t - $0.t }
@@ -415,7 +417,7 @@ struct FusionTests {
         var d1 = [Double](repeating: 0, count: n)
         d1[0] = 0.5 * z
         run.nodeD = [[Double](repeating: 0, count: n), d1]
-        run.dense = [(0, .zero, .zero, SO3.identity, 0, .zero)]
+        run.dense = [(0, .zero, .zero, SO3.identity, 0, .zero, 0)]
         let s = FusionEngine.smooth(run, tuning: .standard)
         #expect(abs(s[0].east - z / 4) < 1e-12)
         #expect(abs(s[0].sigmaEast - (0.75).squareRoot()) < 1e-12)

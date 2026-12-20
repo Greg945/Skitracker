@@ -30,6 +30,8 @@ final class FusionService {
     /// Je gespeicherter Abfahrt (Tag, Ergebnis): z. B. das Verhältnis der Drehraten für die Live-Kurvenlage.
     @ObservationIgnored var onFused: ((UUID, FusedRun) -> Void)?
     @ObservationIgnored var turnTuning: () -> TurnTuning = { .standard }
+    /// Höhenmodell zum Skigebiet eines Tages (Geländehöhe auf der Abfahrt, KORREKTUR2 1.5), nil = keins.
+    @ObservationIgnored var terrainFor: (String?) -> (any ElevationModel)? = { _ in nil }
     @ObservationIgnored private var pending: [() async -> Void] = []
     @ObservationIgnored private var draining = false
 
@@ -76,9 +78,10 @@ final class FusionService {
         b.attitudeSource = .gyro
         let turns = turnTuning(), source = Source.files(rawFiles(for: day))
         let runs = [(segment.start, segment.end)]
+        let terrain = terrainFor(day.resortID)
         let result = await Task.detached(priority: .userInitiated) {
-            (Self.fuse(runs: runs, source: source, tuning: a, turns: turns).first?.2,
-             Self.fuse(runs: runs, source: source, tuning: b, turns: turns).first?.2)
+            (Self.fuse(runs: runs, source: source, tuning: a, turns: turns, terrain: terrain).first?.2,
+             Self.fuse(runs: runs, source: source, tuning: b, turns: turns, terrain: terrain).first?.2)
         }.value
         guard let apple = result.0, let gyro = result.1 else { return nil }
         return (apple, gyro)
@@ -120,10 +123,10 @@ final class FusionService {
         }
         isRunning = true
         defer { isRunning = false }
-        let tuning = tuning(), turns = turnTuning()
+        let tuning = tuning(), turns = turnTuning(), terrain = terrainFor(day.resortID)
         let started = Date()
         let results = await Task.detached(priority: .utility) {
-            Self.fuse(runs: runs, source: source, tuning: tuning, turns: turns)
+            Self.fuse(runs: runs, source: source, tuning: tuning, turns: turns, terrain: terrain)
         }.value
         var stored = 0
         for (start, end, run) in results {
@@ -150,7 +153,7 @@ final class FusionService {
 
     /// Reine Rechnung, ohne Main Actor: Rohdaten laden, je Abfahrt fusionieren, auf die Abfahrt kürzen.
     nonisolated static func fuse(runs: [(Date, Date)], source: Source, tuning: FusionTuning,
-                                 turns: TurnTuning = .standard) -> [(Date, Date, FusedRun?)] {
+                                 turns: TurnTuning = .standard, terrain: (any ElevationModel)? = nil) -> [(Date, Date, FusedRun?)] {
         var locations: [LocationReading] = [], altitudes: [AltitudeReading] = []
         var memoryBatches: [ImuBatch] = [], imuFiles: [URL] = []
         switch source {
@@ -176,7 +179,7 @@ final class FusionService {
             var batches = memoryBatches.filter { $0.timestamp >= from.addingTimeInterval(-2) && $0.timestamp <= to.addingTimeInterval(2) }
             for data in mapped { batches += ImuFileCodec.batches(in: data, from: from, to: to) }
             guard let input = FusionInput.make(locations: locations, altitudes: altitudes, batches: batches,
-                                               from: start, to: end, tuning: tuning),
+                                               from: start, to: end, tuning: tuning, terrain: terrain),
                   let run = FusionEngine.fuse(input, tuning: tuning, turns: turns) else { return (start, end, nil) }
             let trimmed = run.trimmed(from: start, to: end)
             return (start, end, trimmed.samples.count > 10 ? trimmed : nil)

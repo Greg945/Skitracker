@@ -23,49 +23,52 @@ struct SensorAccuracyTests {
 
     // MARK: Höhe
 
-    @Test func absoluteAltitudeSetsBarometerOffsetImmediately() {
+    /// Apples absolute Höhe beruht auf demselben Barometer und springt beim Neukalibrieren: Sie ist nur
+    /// Startwert, solange kein GPS da ist (KORREKTUR2 1).
+    @Test func absoluteAltitudeIsOnlyAStartValueWithoutGPS() {
         var engine = TrackingEngine()
         engine.process(baro(0, 0))
         engine.process(absolute(0.5, 1820))
         #expect(abs((engine.metrics.currentAltitude ?? 0) - 1820) < 0.01)
         engine.process(baro(1, 3))
         #expect(abs((engine.metrics.currentAltitude ?? 0) - 1823) < 0.01)
+        // Mit GPS zählt die absolute Höhe nicht mehr; der Versatz kommt aus dem Median der ersten Fixes.
+        for s in 2...12 { engine.process(gps(Double(s), alt: 1850 + (s.isMultiple(of: 2) ? 2 : -2), vAcc: 5)) }
+        engine.process(absolute(12.5, 1700))
+        engine.process(baro(13, 3))
+        #expect(abs((engine.metrics.currentAltitude ?? 0) - 1850) < 2.5)
     }
 
-    @Test func absoluteAltitudeReplacesGPSOffsetAndIgnoresNoisyGPS() {
+    @Test func singleGPSFixDoesNotSetTheOffset() {
         var engine = TrackingEngine()
         engine.process(baro(0, 0))
-        engine.process(gps(0.2, alt: 1850))          // GPS-Höhe 30 m daneben
-        engine.process(baro(0.3, 0))
-        #expect(abs((engine.metrics.currentAltitude ?? 0) - 1850) < 0.01)
-        engine.process(absolute(0.5, 1820))         // erster absoluter Wert ersetzt den GPS-Bezug sofort
-        #expect(abs((engine.metrics.currentAltitude ?? 0) - 1820) < 0.01)
-        for s in 1...20 { engine.process(gps(Double(s), alt: s.isMultiple(of: 2) ? 1860 : 1780)) }
-        #expect(abs((engine.metrics.currentAltitude ?? 0) - 1820) < 0.01, "GPS-Zacken dürfen nicht durchschlagen")
-        #expect(engine.metrics.ascent == 0)
+        engine.process(gps(0.2, alt: 1880, vAcc: 5))   // ein Ausreißer zu Beginn
+        for s in 1...10 { engine.process(gps(Double(s), alt: 1850, vAcc: 5)) }
+        engine.process(baro(11, 0))
+        #expect(abs((engine.metrics.currentAltitude ?? 0) - 1850) < 0.5)
     }
 
     @Test func inaccurateAbsoluteAltitudeIsIgnored() {
         var engine = TrackingEngine()
         engine.process(baro(0, 0))
-        engine.process(gps(0.2, alt: 1850))
         engine.process(absolute(0.5, 1700, accuracy: 80))
-        engine.process(baro(0.6, 0))
+        engine.process(gps(0.6, alt: 1850, vAcc: 5))
+        engine.process(baro(0.7, 0))
         #expect(abs((engine.metrics.currentAltitude ?? 0) - 1850) < 0.01)
     }
 
-    @Test func absoluteAltitudeSlowlyCorrectsBarometerDrift() {
+    @Test func barometerOffsetSlowlyFollowsGPS() {
         var engine = TrackingEngine()
         engine.process(baro(0, 0))
-        engine.process(absolute(0, 2000))
-        // Barometer driftet 10 m nach oben (Wetter), absolute Höhe bleibt.
-        for s in 1...120 {
-            engine.process(baro(Double(s), Double(s) / 12))
-            engine.process(absolute(Double(s) + 0.5, 2000))
+        for s in 1...10 { engine.process(gps(Double(s), alt: 2000, vAcc: 5)) }
+        // Barometer driftet 10 m nach oben (Wetter), GPS bleibt (τ ≈ 5 min).
+        for s in 11...1200 {
+            engine.process(baro(Double(s), Double(s - 10) / 119))
+            engine.process(gps(Double(s) + 0.5, alt: 2000, vAcc: 5))
         }
         let alt = engine.metrics.currentAltitude ?? 0
-        #expect(alt < 2002, "Drift wird nachgezogen, ist \(alt)")
-        #expect(engine.metrics.ascent <= 6, "Drift zählt nicht voll als Aufstieg")
+        #expect(alt < 2004, "Drift wird nachgezogen, ist \(alt)")
+        #expect(engine.metrics.ascent <= 10.5, "Drift zählt höchstens so viel, wie das Barometer steigt")
     }
 
     @Test func absoluteAltitudeWithoutBarometerIsUsedDirectly() {

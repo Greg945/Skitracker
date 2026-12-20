@@ -1,0 +1,459 @@
+import Foundation
+
+/// Woher die Höhe eines Punkts stammt (KORREKTUR2 1.1).
+nonisolated enum AltitudeSource: UInt8, Codable, Hashable, Sendable {
+    /// Barometer-Verlauf plus langsam nachgezogener GPS-Versatz
+    case barometer = 1
+    /// geglättete GPS-Höhe (Barometer fehlt oder reagiert nicht)
+    case gps = 2
+}
+
+/// Schwellwerte des `VerticalEstimator` (KORREKTUR2 1.1, 1.2). Teil von `TrackingTuning`.
+/// DEVICE-VERIFY: Schwellen mit echten Skitagen prüfen (Anteil Barometer-Modus, k je Lift/Abfahrt).
+nonisolated struct VerticalTuning: Codable, Hashable, Sendable {
+    /// Prozessrauschen des GPS-Höhenfilters [h, vz]: m²/s und (m/s)²/s.
+    var processNoiseHeight = 0.05
+    var processNoiseClimb = 0.02
+    /// GPS-Höhe nur mit dieser vertikalen Genauigkeit (m) oder besser.
+    var maxVerticalAccuracy = 8.0
+    /// Messrauschen σ = max(vAcc, minGPSSigma) · gpsSigmaFactor.
+    var minGPSSigma = 3.0
+    var gpsSigmaFactor = 2.0.squareRoot()
+    /// χ²-Schwelle für Ausreißer (4σ).
+    var outlierChi2 = 16.0
+    /// Nach so vielen abgelehnten GPS-Höhen in Folge setzt sich der Filter neu (Notausgang).
+    var maxConsecutiveOutliers = 10
+    /// Referenz der Prüfung: gleitender Median über so viele Fixes, aber nur aus höchstens `maxReferenceSpan` s
+    /// (gedrosseltes GPS im Lift: sonst verzerrt der Median über Minuten den Knick an der Bergstation) und mit
+    /// mindestens `minReferenceFixes` Fixes.
+    var referenceFixes = 15
+    var maxReferenceSpan: TimeInterval = 30
+    var minReferenceFixes = 5
+    /// Prüffenster (s) und dafür nötige Mindestdauer (s).
+    var checkWindow: TimeInterval = 180
+    var minCheckSpan: TimeInterval = 60
+    /// Geprüft wird nur, wenn die Referenz im Fenster mindestens so weit (m) schwankt.
+    var minReferenceSwing = 8.0
+    /// Steigung k Barometer/GPS: darunter unplausibel; zurück zum Barometer nur zwischen den Grenzen.
+    var implausibleSlope = 0.4
+    var plausibleSlopeLow = 0.7
+    var plausibleSlopeHigh = 1.4
+    /// Über dieser Steigung ist das Barometer ebenfalls unplausibel (reagiert viel zu stark).
+    var implausibleSlopeHigh = 2.5
+    /// Restfehler-RMS (m) über das Fenster, darüber springt oder hängt das Barometer. Bei verrauschtem GPS
+    /// gilt mindestens `residualNoiseFactor` × erwartetes Rauschen der Referenz (1,25 · vAcc / √15), sonst
+    /// meldet schon das Rauschen des Medians einen Fehler.
+    var maxResidualRMS = 4.0
+    var residualNoiseFactor = 3.0
+    /// Paare nur in Bewegung (m/s): Im Stand ändert sich die Höhe nicht, schwankt die GPS-Höhe dort um 8 m,
+    /// ist das Rauschen (sonst „reagiert nicht“ in jeder Pause).
+    var minCheckSpeed = 1.0
+    /// Streuung der Referenz mindestens so viel × ihr erwartetes Rauschen: Sonst ist die Schwankung vor allem
+    /// Rauschen und k wird zur 0 hin verdünnt (flacher Ziehweg sähe aus wie ein blockiertes Barometer).
+    var minSignalToNoise = 1.5
+    /// Ein Wechsel gilt erst, wenn das Urteil so lange (s) anhält (kein Flattern bei einem einzelnen Fenster).
+    var confirmTime: TimeInterval = 20
+    /// Nachträglich: kürzere unplausible Strecken (s) werden nicht ersetzt.
+    var minImplausibleDuration: TimeInterval = 60
+    /// Im Barometer-Modus folgt der Versatz der GPS-Höhe mit dieser Verstärkung je Sekunde (τ ≈ 5 min).
+    var offsetGainPerSecond = 0.003
+    /// Startversatz aus dem Median so vieler GPS-Fixes.
+    var startFixes = 10
+    /// Beim Wechsel auf GPS klingt der Unterschied mit dieser Zeitkonstante (s) ab, statt zu springen.
+    var transitionTime: TimeInterval = 60
+    /// Höhenmeter-Hysterese im GPS-Modus (m); im Barometer-Modus gilt `TrackingTuning.altitudeHysteresis`.
+    var gpsHysteresis = 4.0
+
+    static let standard = VerticalTuning()
+
+    init() {}
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        var t = VerticalTuning()
+        func value<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T {
+            ((try? c.decodeIfPresent(T.self, forKey: key)) ?? nil) ?? fallback
+        }
+        t.processNoiseHeight = value(.processNoiseHeight, t.processNoiseHeight)
+        t.processNoiseClimb = value(.processNoiseClimb, t.processNoiseClimb)
+        t.maxVerticalAccuracy = value(.maxVerticalAccuracy, t.maxVerticalAccuracy)
+        t.minGPSSigma = value(.minGPSSigma, t.minGPSSigma)
+        t.gpsSigmaFactor = value(.gpsSigmaFactor, t.gpsSigmaFactor)
+        t.outlierChi2 = value(.outlierChi2, t.outlierChi2)
+        t.maxConsecutiveOutliers = value(.maxConsecutiveOutliers, t.maxConsecutiveOutliers)
+        t.referenceFixes = value(.referenceFixes, t.referenceFixes)
+        t.maxReferenceSpan = value(.maxReferenceSpan, t.maxReferenceSpan)
+        t.minReferenceFixes = value(.minReferenceFixes, t.minReferenceFixes)
+        t.checkWindow = value(.checkWindow, t.checkWindow)
+        t.minCheckSpan = value(.minCheckSpan, t.minCheckSpan)
+        t.minReferenceSwing = value(.minReferenceSwing, t.minReferenceSwing)
+        t.implausibleSlope = value(.implausibleSlope, t.implausibleSlope)
+        t.plausibleSlopeLow = value(.plausibleSlopeLow, t.plausibleSlopeLow)
+        t.plausibleSlopeHigh = value(.plausibleSlopeHigh, t.plausibleSlopeHigh)
+        t.implausibleSlopeHigh = value(.implausibleSlopeHigh, t.implausibleSlopeHigh)
+        t.maxResidualRMS = value(.maxResidualRMS, t.maxResidualRMS)
+        t.residualNoiseFactor = value(.residualNoiseFactor, t.residualNoiseFactor)
+        t.minCheckSpeed = value(.minCheckSpeed, t.minCheckSpeed)
+        t.minSignalToNoise = value(.minSignalToNoise, t.minSignalToNoise)
+        t.confirmTime = value(.confirmTime, t.confirmTime)
+        t.minImplausibleDuration = value(.minImplausibleDuration, t.minImplausibleDuration)
+        t.offsetGainPerSecond = value(.offsetGainPerSecond, t.offsetGainPerSecond)
+        t.startFixes = value(.startFixes, t.startFixes)
+        t.transitionTime = value(.transitionTime, t.transitionTime)
+        t.gpsHysteresis = value(.gpsHysteresis, t.gpsHysteresis)
+        self = t
+    }
+
+    /// Messrauschen (Varianz) einer GPS-Höhe.
+    func gpsVariance(verticalAccuracy: Double) -> Double {
+        let s = max(verticalAccuracy, minGPSSigma) * gpsSigmaFactor
+        return s * s
+    }
+
+    func isReliable(verticalAccuracy: Double?) -> Bool {
+        guard let v = verticalAccuracy else { return false }
+        return v > 0 && v <= maxVerticalAccuracy
+    }
+
+    /// Ob ein Fix in die Prüfung eingeht (Tempo unbekannt zählt als Bewegung).
+    func isMoving(speed: Double?) -> Bool { (speed ?? .infinity) >= minCheckSpeed }
+
+    /// Erwartetes Rauschen (1σ) des Medians über `count` Fixes (Standard: `referenceFixes`) mit diesen
+    /// Genauigkeiten, m.
+    func referenceNoise(verticalAccuracies v: [Double], count: Int? = nil) -> Double {
+        guard !v.isEmpty else { return 0 }
+        let typical = VerticalEstimator.median(v.map { max($0, minGPSSigma) })
+        return 1.25 * typical / Double(max(count ?? referenceFixes, 1)).squareRoot()
+    }
+}
+
+/// Ergebnis einer Prüfung Barometer gegen GPS-Referenz über ein Fenster.
+nonisolated struct BaroCheck: Codable, Hashable, Sendable {
+    /// Steigung k (Barometer gegen Referenz, beide ohne Mittelwert); 1 = Barometer folgt dem GPS.
+    var slope: Double
+    /// Restfehler-RMS nach Abzug von k · Referenz, m.
+    var residualRMS: Double
+    /// Grenze für den Restfehler (aus dem Rauschen der Referenz), m.
+    var residualLimit: Double = 4
+
+    /// Kleinste Quadrate über Paare (Referenz, Barometer). nil, wenn die Referenz zu wenig schwankt
+    /// oder das Fenster zu kurz ist.
+    static func evaluate(times: [Double], reference: [Double], barometer: [Double], tuning: VerticalTuning,
+                         referenceNoise: Double = 0) -> BaroCheck? {
+        guard reference.count >= 3, reference.count == barometer.count, let t0 = times.first, let t1 = times.last,
+              t1 - t0 >= tuning.minCheckSpan,
+              let lo = reference.min(), let hi = reference.max(), hi - lo >= tuning.minReferenceSwing else { return nil }
+        let n = Double(reference.count)
+        let mr = reference.reduce(0, +) / n, mb = barometer.reduce(0, +) / n
+        var srr = 0.0, srb = 0.0
+        for i in reference.indices {
+            srr += (reference[i] - mr) * (reference[i] - mr)
+            srb += (reference[i] - mr) * (barometer[i] - mb)
+        }
+        guard srr > 0, (srr / n).squareRoot() >= tuning.minSignalToNoise * referenceNoise else { return nil }
+        let k = srb / srr
+        var ss = 0.0
+        for i in reference.indices {
+            let r = (barometer[i] - mb) - k * (reference[i] - mr)
+            ss += r * r
+        }
+        return BaroCheck(slope: k, residualRMS: (ss / n).squareRoot(),
+                         residualLimit: max(tuning.maxResidualRMS, tuning.residualNoiseFactor * referenceNoise))
+    }
+
+    /// Barometer unplausibel (Wechsel auf GPS)?
+    /// Barometer unplausibel? `residualMargin`: Faktor auf die Restfehler-Grenze, wenn k selbst passt
+    /// (die nachträgliche Prüfung ist strenger, damit verrauschtes GPS allein keinen gesunden Tag umschreibt).
+    func isImplausible(_ t: VerticalTuning, residualMargin: Double = 1) -> Bool {
+        if slope < t.implausibleSlope || slope > t.implausibleSlopeHigh { return true }
+        let slopeFine = slope > t.plausibleSlopeLow && slope < t.plausibleSlopeHigh
+        return residualRMS > residualLimit * (slopeFine ? residualMargin : 1)
+    }
+
+    /// Barometer wieder plausibel (Wechsel zurück)?
+    func isPlausible(_ t: VerticalTuning) -> Bool {
+        slope > t.plausibleSlopeLow && slope < t.plausibleSlopeHigh && residualRMS <= residualLimit
+    }
+}
+
+/// Höhe für alle Nutzer (TrackingEngine, PowerPolicy, Fusion-Vorbereitung): Barometer für den Verlauf,
+/// solange es zum GPS passt, sonst geglättete GPS-Höhe (KORREKTUR2 1.1).
+///
+/// Live und kausal; rein und als Ganzes speicherbar (Teil des Engine-Zustands).
+/// - GPS-Höhenfilter (Kalman [h, vz]) mit χ²-Test, immer aktiv.
+/// - Prüfung: gleitender Median von 15 GPS-Fixes gegen das Barometer zur Mittelzeit dieser Fixes (sonst
+///   hinkt die Referenz bei GPS alle 2 s rund 15 s nach), Fenster 180 s, Steigung k mit Hysterese.
+/// - Ausgabe: Barometer + Versatz (folgt langsam dem GPS) oder GPS; beim Wechsel stetig.
+/// Apples absolute Höhe ist nur Startwert, solange kein GPS da ist.
+nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
+    struct Sample: Codable, Hashable, Sendable {
+        var t: Double
+        var h: Double
+    }
+
+    /// Paar für die Prüfung: Zeit, GPS-Referenz (Median), Barometer relativ zur selben Zeit.
+    struct Pair: Codable, Hashable, Sendable {
+        var t: Double
+        var reference: Double
+        var barometer: Double
+        /// erwartetes Rauschen der Referenz, m
+        var noise: Double?
+    }
+
+    struct Fix: Codable, Hashable, Sendable {
+        var t: Double
+        var h: Double
+        var accuracy: Double
+        var moving: Bool
+    }
+
+    // Modus und Prüfung
+    private(set) var mode: AltitudeSource?
+    private(set) var lastCheck: BaroCheck?
+    /// Zählt Moduswechsel (Nutzer mit eigenem Fenster setzen es dann zurück).
+    private(set) var modeChanges = 0
+    private(set) var lastTime: Double?
+
+    // GPS-Höhenfilter
+    private var kfH: Double?
+    private var kfV = 0.0
+    private var p00 = 0.0, p01 = 0.0, p11 = 0.0
+    private var kfTime: Double?
+    private var outliers = 0
+    /// Letzte (auch ungenaue) GPS-Höhe, falls der Filter noch nichts hat.
+    private var lastRawGPS: Double?
+
+    // Barometer
+    private(set) var hasBarometer = false
+    private var rel: Double?
+    private var offset: Double?
+    private var offsetFinal = false
+    private var lastOffsetUpdate: Double?
+    private var startFixes: [Double] = []
+    private var absoluteStart: Double?
+
+    // Prüfung
+    private var recentFixes: [Fix] = []
+    private var baroHistory: [Sample] = []
+    private var pairs: [Pair] = []
+    /// Seit wann das Urteil für einen Wechsel spricht
+    private var pendingSince: Double?
+
+    // weicher Übergang beim Wechsel auf GPS
+    private var transitionOffset = 0.0
+    private var transitionStart: Double?
+    private var transitionTau = 60.0
+
+    init() {}
+
+    // MARK: Ausgabe
+
+    /// Beste Höhe jetzt (m über Meer), nil ohne jede Höhenquelle.
+    var altitude: Double? {
+        switch mode {
+        case .barometer?:
+            if let rel, let offset { return rel + offset }
+            return gpsHeight ?? absoluteStart
+        case .gps?:
+            return (gpsHeight ?? absoluteStart).map { $0 + currentTransition }
+        case nil:
+            return absoluteStart
+        }
+    }
+
+    /// Ob der Startversatz feststeht (vorher kann die Höhe noch um einige Meter springen).
+    var isSettled: Bool {
+        switch mode {
+        case .barometer?: offsetFinal
+        case .gps?: kfH != nil
+        case nil: false
+        }
+    }
+
+    /// Höhe für Steigraten (PowerPolicy): im Barometer-Modus das Barometer selbst (ohne Versatzsprünge),
+    /// sonst die GPS-Höhe des Filters, auf `time` fortgeschrieben. Nur innerhalb eines Modus vergleichbar.
+    func trendHeight(at time: Double) -> Double? {
+        switch mode {
+        case .barometer?: return rel
+        case .gps?:
+            guard let h = kfH, let t = kfTime else { return absoluteStart }
+            return h + kfV * max(0, min(time - t, 30))
+        case nil: return nil
+        }
+    }
+
+    /// GPS-Höhe des Filters, nil vor der ersten brauchbaren Messung.
+    var gpsHeight: Double? { kfH ?? lastRawGPS }
+
+    /// Steigrate des GPS-Filters, m/s.
+    var gpsClimbRate: Double? { kfH == nil ? nil : kfV }
+
+    private var currentTransition: Double {
+        guard let start = transitionStart, let now = lastTime, transitionOffset != 0 else { return 0 }
+        return transitionOffset * exp(-max(0, now - start) / max(transitionTau, 1))
+    }
+
+    // MARK: Eingaben
+
+    mutating func addBarometer(_ relative: Double, at date: Date, tuning: VerticalTuning) {
+        let t = date.timeIntervalSinceReferenceDate
+        tick(t)
+        if !hasBarometer {
+            hasBarometer = true
+            // Erstes Barometer: Modus Barometer (Startzustand plausibel). Versatz so, dass es stetig weitergeht;
+            // der Startversatz kommt danach aus dem Median der nächsten GPS-Fixes.
+            if let h = altitude { offset = h - relative }
+            startFixes = []
+            offsetFinal = false
+            setMode(.barometer, at: t, from: nil, tuning: tuning)
+        }
+        rel = relative
+        if offset == nil, let h = gpsHeight ?? absoluteStart { offset = h - relative }
+        baroHistory.append(Sample(t: t, h: relative))
+        let keep = tuning.checkWindow + 240
+        if let first = baroHistory.first, t - first.t > keep + 30 {
+            baroHistory.removeAll { t - $0.t > keep }
+        }
+    }
+
+    mutating func addAbsolute(altitude: Double, accuracy: Double, at date: Date, maxAccuracy: Double) {
+        guard accuracy >= 0, accuracy <= maxAccuracy, altitude.isFinite else { return }
+        tick(date.timeIntervalSinceReferenceDate)
+        // Nur Startwert, solange kein GPS da ist: beruht auf demselben Barometer und springt beim Neukalibrieren.
+        guard kfH == nil else { return }
+        absoluteStart = altitude
+        if mode == nil { mode = hasBarometer ? .barometer : nil }
+        if hasBarometer, !offsetFinal, let rel { offset = altitude - rel }
+    }
+
+    mutating func addGPS(altitude: Double?, verticalAccuracy: Double?, speed: Double? = nil, at date: Date,
+                         tuning: VerticalTuning) {
+        guard let z = altitude, z.isFinite else { return }
+        let t = date.timeIntervalSinceReferenceDate
+        tick(t)
+        if kfH == nil { lastRawGPS = z }
+        if mode == nil { setMode(hasBarometer ? .barometer : .gps, at: t, from: nil, tuning: tuning) }
+        guard tuning.isReliable(verticalAccuracy: verticalAccuracy), let vAcc = verticalAccuracy else { return }
+        filterGPS(z, variance: tuning.gpsVariance(verticalAccuracy: vAcc), at: t, tuning: tuning)
+
+        // Startversatz aus dem Median der ersten Fixes, nicht aus einem einzelnen
+        if hasBarometer, !offsetFinal, let rel {
+            startFixes.append(z - rel)
+            offset = Self.median(startFixes)
+            if startFixes.count >= tuning.startFixes { offsetFinal = true; lastOffsetUpdate = t }
+        }
+
+        // Versatz folgt langsam der GPS-Höhe (Drift, Wetter)
+        if mode == .barometer, offsetFinal, let rel, let h = kfH, let current = offset {
+            let dt = min(max(t - (lastOffsetUpdate ?? t), 0), 10)
+            let gain = min(1, tuning.offsetGainPerSecond * max(dt, 1))
+            offset = current + gain * ((h - rel) - current)
+            lastOffsetUpdate = t
+        }
+
+        // Prüfung des Barometers
+        recentFixes.append(Fix(t: t, h: z, accuracy: vAcc, moving: tuning.isMoving(speed: speed)))
+        if recentFixes.count > tuning.referenceFixes { recentFixes.removeFirst(recentFixes.count - tuning.referenceFixes) }
+        guard hasBarometer else { return }
+        let window = recentFixes.filter { t - $0.t <= tuning.maxReferenceSpan }
+        guard window.count >= tuning.minReferenceFixes else { return }
+        let center = window[window.count / 2]
+        pairs.removeAll { center.t - $0.t > tuning.checkWindow }
+        guard center.moving, let b = baroValue(at: center.t) else { return }
+        pairs.append(Pair(t: center.t, reference: Self.median(window.map(\.h)), barometer: b,
+                          noise: tuning.referenceNoise(verticalAccuracies: window.map(\.accuracy), count: window.count)))
+        check(at: t, tuning: tuning)
+    }
+
+    // MARK: Intern
+
+    private mutating func tick(_ t: Double) {
+        lastTime = max(lastTime ?? t, t)
+    }
+
+    private mutating func filterGPS(_ z: Double, variance r: Double, at t: Double, tuning: VerticalTuning) {
+        guard let h = kfH, let t0 = kfTime else {
+            kfH = z; kfV = 0; p00 = r; p01 = 0; p11 = 1; kfTime = t
+            return
+        }
+        // Vorhersage
+        let dt = max(0, t - t0)
+        let hp = h + kfV * dt
+        let a00 = p00 + 2 * dt * p01 + dt * dt * p11 + tuning.processNoiseHeight * dt
+        let a01 = p01 + dt * p11
+        let a11 = p11 + tuning.processNoiseClimb * dt
+        kfTime = t
+        let y = z - hp, s = a00 + r
+        if y * y / s > tuning.outlierChi2, outliers < tuning.maxConsecutiveOutliers {
+            outliers += 1
+            kfH = hp; p00 = a00; p01 = a01; p11 = a11
+            return
+        }
+        if outliers >= tuning.maxConsecutiveOutliers {
+            // GPS liegt dauerhaft woanders: neu einrasten
+            kfH = z; kfV = 0; p00 = r; p01 = 0; p11 = 1; outliers = 0
+            return
+        }
+        outliers = 0
+        let k0 = a00 / s, k1 = a01 / s
+        kfH = hp + k0 * y
+        kfV += k1 * y
+        p00 = (1 - k0) * a00
+        p01 = (1 - k0) * a01
+        p11 = a11 - k1 * a01
+    }
+
+    private func baroValue(at t: Double) -> Double? {
+        guard let first = baroHistory.first, let last = baroHistory.last, t >= first.t - 1, t <= last.t + 1 else { return nil }
+        guard let j = baroHistory.firstIndex(where: { $0.t >= t }) else { return last.h }
+        if j == 0 { return first.h }
+        let a = baroHistory[j - 1], b = baroHistory[j]
+        let f = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0
+        return a.h + (b.h - a.h) * f
+    }
+
+    private mutating func check(at t: Double, tuning: VerticalTuning) {
+        guard let result = BaroCheck.evaluate(times: pairs.map(\.t), reference: pairs.map(\.reference),
+                                              barometer: pairs.map(\.barometer), tuning: tuning,
+                                              referenceNoise: Self.median(pairs.compactMap(\.noise))) else { return }
+        lastCheck = result
+        let target: AltitudeSource?
+        switch mode {
+        case .barometer? where result.isImplausible(tuning): target = .gps
+        case .gps? where result.isPlausible(tuning): target = .barometer
+        default: target = nil
+        }
+        guard let target else { pendingSince = nil; return }
+        let since = pendingSince ?? t
+        pendingSince = since
+        if t - since >= tuning.confirmTime {
+            pendingSince = nil
+            setMode(target, at: t, from: altitude, tuning: tuning)
+        }
+    }
+
+    /// Wechselt den Modus, ohne dass die Höhe springt.
+    private mutating func setMode(_ new: AltitudeSource, at t: Double, from previous: Double?, tuning: VerticalTuning) {
+        guard mode != new else { return }
+        let old = mode
+        mode = new
+        guard old != nil else { return }
+        modeChanges += 1
+        switch new {
+        case .gps:
+            // Unterschied zur GPS-Höhe klingt langsam ab
+            if let previous, let g = gpsHeight {
+                transitionOffset = previous - g; transitionStart = t; transitionTau = tuning.transitionTime
+            }
+        case .barometer:
+            if let previous, let rel { offset = previous - rel; offsetFinal = true; lastOffsetUpdate = t }
+            transitionOffset = 0; transitionStart = nil
+        }
+    }
+
+    static func median(_ v: [Double]) -> Double {
+        guard !v.isEmpty else { return 0 }
+        let s = v.sorted()
+        return s.count % 2 == 1 ? s[s.count / 2] : (s[s.count / 2 - 1] + s[s.count / 2]) / 2
+    }
+}

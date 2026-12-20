@@ -4,13 +4,19 @@ import Foundation
 nonisolated struct TrackPoint: Hashable, Codable, Sendable {
     var timestamp: Date
     var coordinate: GeoPoint
-    /// Fusionierte Höhe (Barometer + GPS), m über Meer.
+    /// Höhe aus dem `VerticalEstimator` (Barometer-Verlauf oder geglättete GPS-Höhe), m über Meer.
     var altitude: Double
     /// Geglättete Geschwindigkeit, m/s.
     var speed: Double
     var horizontalAccuracy: Double
     /// Bewegungssensoren seit dem vorigen Punkt (nur mit Technik-Analyse), sonst nil.
     var motion: PointMotion? = nil
+    /// Woher `altitude` stammt (nil = ältere Daten ohne Angabe).
+    var altitudeSource: AltitudeSource? = nil
+    /// Rohe GPS-Höhe dieses Fixes und ihre Genauigkeit (nil = keine, z. B. Stand-Punkt oder ältere Daten).
+    /// Damit lässt sich das Barometer nachträglich über den ganzen Tag prüfen (`VerticalReanalysis`).
+    var gpsAltitude: Double? = nil
+    var gpsVerticalAccuracy: Double? = nil
 }
 
 /// Technik-Werte der Bewegungssensoren zwischen zwei Trackpunkten (siehe `MotionFeatureExtractor`).
@@ -55,15 +61,30 @@ nonisolated struct PointMotion: Hashable, Codable, Sendable {
 /// - Version 1: 36 Byte pro Punkt.
 /// - Version 2: dazu 16 Byte Bewegungswerte (`PointMotion`, NaN = keine). Nur wenn mindestens ein
 ///   Punkt des Blocks Bewegungswerte hat, sonst bleibt es bei Version 1.
-/// - Version 3: dazu 12 Byte Kurvenlage, Radius, mittlere Drehrate (NaN = keine). Schreiben immer
-///   v3, sobald Bewegungswerte da sind; v1 und v2 bleiben lesbar.
+/// - Version 3: dazu 12 Byte Kurvenlage, Radius, mittlere Drehrate (NaN = keine).
+/// - Version 4 (ohne Bewegung, 45 Byte) und 5 (mit Bewegung, 73 Byte): wie 1 bzw. 3, dahinter
+///   9 Byte Höhe: GPS-Höhe Float32, vertikale Genauigkeit Float32 (NaN = keine), Höhenquelle UInt8
+///   (0 = unbekannt, 1 = Barometer, 2 = GPS). Geschrieben wird nur noch 4 oder 5; 1–3 bleiben lesbar.
 nonisolated enum TrackPointCodec {
-    static let version: UInt8 = 1
+    static let version: UInt8 = 4
+    static let motionVersion: UInt8 = 5
+    static let legacyVersion: UInt8 = 1
     static let motionVersionV2: UInt8 = 2
-    static let motionVersion: UInt8 = 3
-    static let bytesPerPoint = 36
-    static let bytesPerMotionPointV2 = 52
-    static let bytesPerMotionPoint = 64
+    static let motionVersionV3: UInt8 = 3
+    static let bytesPerPoint = 45
+    static let bytesPerMotionPoint = 73
+    static let altitudeBytes = 9
+
+    static func stride(version: UInt8) -> Int? {
+        switch version {
+        case 1: 36
+        case 2: 52
+        case 3: 64
+        case 4: bytesPerPoint
+        case 5: bytesPerMotionPoint
+        default: nil
+        }
+    }
 
     static func encode(_ points: [TrackPoint]) -> Data {
         let withMotion = points.contains { $0.motion != nil }
@@ -76,7 +97,7 @@ nonisolated enum TrackPointCodec {
             append(Float(p.altitude), to: &data)
             append(Float(p.speed), to: &data)
             append(Float(p.horizontalAccuracy), to: &data)
-            guard withMotion else { continue }
+            guard withMotion else { appendAltitude(p, to: &data); continue }
             let m = p.motion
             append(m.map { Float($0.yawRate) } ?? .nan, to: &data)
             append(m.map { Float($0.turnSwitches) } ?? .nan, to: &data)
@@ -85,15 +106,22 @@ nonisolated enum TrackPointCodec {
             append(m?.lean.map(Float.init) ?? .nan, to: &data)
             append(m?.radius.map(Float.init) ?? .nan, to: &data)
             append(m?.meanYawRate.map(Float.init) ?? .nan, to: &data)
+            appendAltitude(p, to: &data)
         }
         return data
     }
 
+    private static func appendAltitude(_ p: TrackPoint, to data: inout Data) {
+        append(p.gpsAltitude.map(Float.init) ?? .nan, to: &data)
+        append(p.gpsVerticalAccuracy.map(Float.init) ?? .nan, to: &data)
+        data.append(p.altitudeSource?.rawValue ?? 0)
+    }
+
     static func decode(_ data: Data) -> [TrackPoint] {
-        guard let first = data.first, [version, motionVersionV2, motionVersion].contains(first) else { return [] }
-        let withMotion = first != version
-        let v3 = first == motionVersion
-        let stride = v3 ? bytesPerMotionPoint : withMotion ? bytesPerMotionPointV2 : bytesPerPoint
+        guard let first = data.first, let stride = stride(version: first) else { return [] }
+        let withMotion = [motionVersionV2, motionVersionV3, motionVersion].contains(first)
+        let v3 = first == motionVersionV3 || first == motionVersion
+        let withAltitude = first == version || first == motionVersion
         let bytes = [UInt8](data.dropFirst())
         let count = bytes.count / stride
         var points: [TrackPoint] = []
@@ -129,6 +157,14 @@ nonisolated enum TrackPointCodec {
                         point.motion?.meanYawRate = mean.isNaN ? nil : Double(mean)
                     }
                 }
+            }
+            if withAltitude {
+                let gps: Float = read(bytes, &o)
+                let vAcc: Float = read(bytes, &o)
+                let source: UInt8 = read(bytes, &o)
+                point.gpsAltitude = gps.isNaN ? nil : Double(gps)
+                point.gpsVerticalAccuracy = vAcc.isNaN ? nil : Double(vAcc)
+                point.altitudeSource = AltitudeSource(rawValue: source)
             }
             points.append(point)
         }

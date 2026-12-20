@@ -71,6 +71,7 @@ struct FusionCompareDetail: View {
                         }
                         StatGroup(title: "Qualität A | B", systemImage: "checkmark.seal") {
                             StatCell(title: "GPS abgelehnt", value: "\(result.apple.quality.gpsRejected) | \(result.gyro.quality.gpsRejected)")
+                            StatCell(title: "Notausgänge", value: "\(result.apple.quality.gateEscapes ?? 0) | \(result.gyro.quality.gateEscapes ?? 0)")
                             StatCell(title: "Genauigkeit",
                                      value: meters(result.apple.quality.medianHorizontalSigma) + " | " + meters(result.gyro.quality.medianHorizontalSigma),
                                      detail: "Median, 1 σ")

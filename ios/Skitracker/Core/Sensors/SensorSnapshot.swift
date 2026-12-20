@@ -32,6 +32,8 @@ nonisolated struct SensorSnapshot: Hashable, Sendable {
 
     /// Seit wann die aktuelle Bewegungsart gilt.
     var activitySince: Date?
+    /// Höhenschätzung mit Barometer-Prüfung (Modus, Steigung k), wie in der Engine (KORREKTUR2 1.4).
+    var vertical = VerticalEstimator()
 
     /// Gewicht des neuesten Werts in den gleitenden Mitteln.
     static let smoothing = 0.25
@@ -68,7 +70,9 @@ nonisolated struct SensorSnapshot: Hashable, Sendable {
                 if dt > 0 { locationInterval = Self.blend(locationInterval, dt) }
             }
             location = r
+            vertical.addGPS(altitude: r.altitude, verticalAccuracy: r.verticalAccuracy, speed: r.speed.flatMap { $0 >= 0 ? $0 : nil }, at: r.timestamp, tuning: .standard)
         case .altitude(let r):
+            vertical.addBarometer(r.relativeAltitude, at: r.timestamp, tuning: .standard)
             altitudeCount += 1
             if let prev = altitude {
                 let dt = r.timestamp.timeIntervalSince(prev.timestamp)

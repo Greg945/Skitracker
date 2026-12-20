@@ -5,7 +5,8 @@ import Foundation
 nonisolated struct DayAnalyzer: Sendable {
     /// Bei Änderungen an Erkennung, Zuordnung oder Skigebietsdaten erhöhen: alle Tage werden neu
     /// ausgewertet (die Punkte bleiben unverändert).
-    static let version = 4
+    /// 5: Höhe nachträglich geprüft (`VerticalReanalysis`, KORREKTUR2 1.3).
+    static let version = 5
 
     var tuning: SegmentTuning = .standard
     /// Liefert das Skigebiet zu den Punkten (oder nil, dann ohne Zuordnung).
@@ -14,11 +15,31 @@ nonisolated struct DayAnalyzer: Sendable {
     struct Result: Sendable {
         var segments: [Segment]
         var resortID: String?
+        /// Zeiträume mit Höhe aus dem GPS (Barometer unplausibel oder fehlend)
+        var altitudeSpans: [VerticalReanalysis.Span] = []
+        /// Höhenmeter des Tages neu, wenn nachträglich Höhen ersetzt wurden (sonst gelten die Live-Werte)
+        var correctedElevation: (ascent: Double, descent: Double)?
     }
 
-    func analyze(_ points: [TrackPoint]) -> Result {
+    /// Höhenmeter aus den Punkten, mit der Hysterese der jeweiligen Höhenquelle.
+    static func elevation(of points: [TrackPoint], tuning: SegmentTuning, vertical: VerticalTuning = .standard)
+        -> (ascent: Double, descent: Double) {
+        var counter = ElevationCounter()
+        for p in points {
+            let h = p.altitudeSource == .gps ? max(vertical.gpsHysteresis, tuning.altitudeHysteresis) : tuning.altitudeHysteresis
+            counter.add(p.altitude, hysteresis: h)
+        }
+        return (counter.ascent, counter.descent)
+    }
+
+    func analyze(_ input: [TrackPoint]) -> Result {
+        let vertical = VerticalReanalysis.analyze(input)
+        let points = vertical.points
         var segments = SegmentDetector.detect(points, tuning: tuning)
-        guard let resort = resortFor(points) else { return Result(segments: segments) }
+        let elevation = vertical.corrected ? Self.elevation(of: points, tuning: tuning) : nil
+        guard let resort = resortFor(points) else {
+            return Result(segments: segments, altitudeSpans: vertical.spans, correctedElevation: elevation)
+        }
         let pistes = MapMatcher.pistes(of: resort)
         let lifts = MapMatcher.lifts(of: resort)
         for i in segments.indices {
@@ -40,6 +61,6 @@ nonisolated struct DayAnalyzer: Sendable {
                 return m
             }
         }
-        return Result(segments: segments, resortID: resort.id)
+        return Result(segments: segments, resortID: resort.id, altitudeSpans: vertical.spans, correctedElevation: elevation)
     }
 }
