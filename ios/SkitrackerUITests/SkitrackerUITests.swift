@@ -299,7 +299,7 @@ final class SkitrackerUITests: XCTestCase {
         app.tabBars.buttons["Heute"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["today.walkingTest"].waitForExistence(timeout: 5))
         attachScreenshot(app, name: "W5-Heute-Gehen")
-        // Wieder aus (die Einstellung bleibt sonst für spätere Tests gespeichert).
+        // Wieder aus (im UI-Test wird der Schalter nicht gespeichert, das Gerät behält seine Einstellung).
         openSettings(app)
         for _ in 0..<5 where !testMode.isHittable { app.swipeUp() }
         testMode.tap()

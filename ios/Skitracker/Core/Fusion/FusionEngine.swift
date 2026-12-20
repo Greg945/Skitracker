@@ -11,13 +11,13 @@ nonisolated enum FusionEngine {
         let clock = Date()
         let splits = repositionTimes(input, tuning: tuning)
         var bounds = [input.imu.first?.t ?? 0] + splits + [input.imu.last?.t ?? 0]
-        bounds = bounds.sorted()
+        bounds = mergeShortPieces(bounds.sorted(), minimum: tuning.minSegmentDuration)
         var samples: [FusedRun.Sample] = []
         var quality = FusedRun.Quality()
         quality.repositions = splits
         quality.attitudeSource = tuning.attitudeSource
         var gaps: [Double] = []
-        for (a, b) in zip(bounds, bounds.dropFirst()) where b - a >= tuning.minSegmentDuration {
+        for (a, b) in zip(bounds, bounds.dropFirst()) {
             guard let part = fuseSegment(input, from: a, to: b, tuning: tuning) else { continue }
             samples.append(contentsOf: part.samples)
             quality.gpsAccepted += part.quality.gpsAccepted
@@ -38,6 +38,21 @@ nonisolated enum FusionEngine {
         run.quality.bodyTurnRatio = TurnSegmentation.bodyTurnRatio(run, imu: input.imu, tuning: turns)
         run.quality.computeSeconds = Date().timeIntervalSince(clock)
         return run
+    }
+
+    /// Teilstücke unter `minimum` (z. B. kurz in der Hand, dann in die Tasche) nicht weglassen, sondern
+    /// dem Nachbarn zuschlagen: dem kürzeren, damit die langen Teile ihre eigene Yaw-Suche behalten.
+    /// Sonst fehlt dort die Bahn (Spaziergang 20.12.2026: die ersten 19 s und 27 s in der Mitte).
+    static func mergeShortPieces(_ bounds: [Double], minimum: Double) -> [Double] {
+        var b = bounds
+        while b.count > 2 {
+            let lengths = zip(b, b.dropFirst()).map { $1 - $0 }
+            guard let i = lengths.indices.filter({ lengths[$0] < minimum }).min(by: { lengths[$0] < lengths[$1] }) else { break }
+            if i == 0 { b.remove(at: 1) }
+            else if i == lengths.count - 1 { b.remove(at: i) }
+            else { b.remove(at: lengths[i - 1] <= lengths[i + 1] ? i : i + 1) }
+        }
+        return b
     }
 
     // MARK: Vorverarbeitung

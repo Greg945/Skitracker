@@ -304,6 +304,42 @@ struct FusionTests {
         Self.expectTargets(e, "Umgesteckt", outage: false, attitude: false)
     }
 
+    /// Kurz nach dem Start umgesteckt (Hand → Tasche): Das kurze Stück davor fehlt nicht, es gehört zum
+    /// nächsten Teil (Spaziergang 20.12.2026: vorher fehlten die ersten 19 s).
+    @Test func shortPieceBeforeRepositionIsKept() async throws {
+        let demo = try await Self.loadDemo()
+        var input = try #require(demo.input())
+        let offset = input.startDate.timeIntervalSince(demo.start)
+        // ab 12 s in 1 s um 90° gekippt, wie beim Einstecken (das Gyroskop misst die Drehung mit)
+        for i in input.imu.indices where input.imu[i].t + offset > 12 {
+            let u = min(1, input.imu[i].t + offset - 12)
+            let rot = SO3.exp(SIMD3(.pi / 2 * u, 0, 0))
+            input.imu[i].q = input.imu[i].q * SO3.quaternion(rot)
+            input.imu[i].f = rot.transpose * input.imu[i].f
+            input.imu[i].w = rot.transpose * input.imu[i].w + (u < 1 ? SIMD3(.pi / 2, 0, 0) : .zero)
+        }
+        let run = try #require(FusionEngine.fuse(input))
+        #expect(run.quality.repositions.count == 1)
+        let first = try #require(run.samples.first), imuStart = try #require(input.imu.first)
+        #expect(first.t - imuStart.t < 0.5, "Bahn beginnt \(first.t - imuStart.t) s nach der IMU")
+        let gaps = zip(run.samples, run.samples.dropFirst()).map { $1.t - $0.t }
+        #expect((gaps.max() ?? 0) < 0.1, "Lücke \(gaps.max() ?? 0) s")
+        let e = Self.errors(run, demo: demo, input: input, attitude: false)
+        print("Kurz nach dem Start umgesteckt:", e)
+        Self.expectTargets(e, "Früh umgesteckt", attitude: false)
+    }
+
+    @Test func shortPiecesJoinTheShorterNeighbour() {
+        // wie am 20.12.2026: Teile 18, 34, 66, 18, 9, 71, 8 s
+        let bounds = [0.0, 18, 52, 118, 136, 145, 216, 224]
+        let merged = FusionEngine.mergeShortPieces(bounds, minimum: 20)
+        #expect(merged.first == 0 && merged.last == 224)
+        let lengths = zip(merged, merged.dropFirst()).map { $1 - $0 }
+        #expect(lengths.allSatisfy { $0 >= 20 }, "\(lengths)")
+        #expect(merged.contains(118) || merged.contains(136), "die langen Teile bleiben getrennt: \(merged)")
+        #expect(FusionEngine.mergeShortPieces([0, 12], minimum: 20) == [0, 12])
+    }
+
     /// Notausgang: Springt das GPS dauerhaft weg, nimmt der Filter es nach 5 Ablehnungen trotzdem an.
     @Test func persistentGpsJumpIsEventuallyAccepted() async throws {
         let demo = try await Self.loadDemo()

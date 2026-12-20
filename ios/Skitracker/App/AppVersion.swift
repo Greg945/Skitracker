@@ -5,10 +5,11 @@ import Foundation
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
     static let number = "2.7"
-    static let build = 17
-    static let date = "19.12.2026"
+    static let build = 18
+    static let date = "20.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "Fusion: kurze Stücke beim Umstecken (Hand → Tasche) fehlen nicht mehr in der Bahn",
         "Fusion startet auch in Fahrt (Sessellift, Sensoren erst beim Losfahren, nach dem Umstecken)",
         "Technik: Sensoren starten schon an der Bergstation",
         "Live-Kurvenlage wird nach der ersten fusionierten Abfahrt angeglichen (Oberkörper dreht nur teilweise mit)",

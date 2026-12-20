@@ -399,7 +399,7 @@ Abgleich mit dem Code ab `ef67303` und Entscheidungen während der Umsetzung. Di
 - **ZARU** mittelt die gemessene Drehung über das Stillstandsfenster (0,5 s); einzelne Inkremente rauschen zu stark.
 - **Yaw-Qualität**: Abstand zur besten *deutlich anderen* Richtung (Nachbarn ±30° laufen fast immer zur selben Lösung und hätten den Abstand ≈ 0 gemacht). „Lage unsicher“ unter 4 (Score-Einheiten ≈ Log-Likelihood × 2).
 - **χ²-Notausgang** erweitert: Wird nach 5 Ablehnungen angenommen, wird die Positionsunsicherheit auf die Abweichung aufgebläht. Sonst nahm der Filter bei dauerhaft versetztem GPS nur jede sechste Messung (nach 30 s noch 30 m daneben, jetzt 0,2 m).
-- **Umstecken**: Schwerkraftrichtung im Gerät je Sekunde aus Apples Lage; Teile ≥ 20 s werden getrennt fusioniert (eigene Yaw-Suche), kürzere ausgelassen.
+- **Umstecken**: Schwerkraftrichtung im Gerät je Sekunde aus Apples Lage; Teile ≥ 20 s werden getrennt fusioniert (eigene Yaw-Suche); kürzere werden seit 2.7 (Build 18) dem kürzeren Nachbarn zugeschlagen statt ausgelassen (siehe „Erster Spaziergang“).
 - **Variante A (Apple-Lage) ist Standard**: Auf der Demo bei 100 Hz horizontal 2,07 m RMS, Roll/Pitch max 1,0°, Tempo 0,12 m/s; Variante B (Gyroskop) 2,15 m, 2,6°, 0,21 m/s und im Ausfall 3,5 m statt 1,0 m. Bei 50 Hz ist A praktisch gleich gut (2,08 m).
 - **Genauigkeit hängt vom GPS-Fehler der Simulation ab**: Mit fünf Seeds lag der horizontale RMS bei 1,6–3,8 m, je nachdem wie groß der zufällige, langsame Gauss-Markov-Fehler (σ 2 m, τ 20 s) ausfällt; den kann keine Fusion entfernen. Die mitgelieferte Demo nutzt Seed 1 (rohes GPS ohne Ausreißer 2,9 m RMS → fusioniert 2,07 m RMS, max 3,3 m, Ausfall max 1,0 m).
 - Rechenzeit am Mac (x86-VM, optimiert): 0,9 s für 150 s mit 100 Hz inkl. 12 Hypothesen ≈ 3,6 s für 10 min. Am iPhone noch zu messen (Test druckt die Zeit).
@@ -503,6 +503,36 @@ Kann nur Greg am Gerät prüfen. Checkliste siehe Abschnitt 11.
   - Demo: 53 Schwünge, Querkraft-Lage höchstens 3,6° neben der Bahn-Lage, keiner „unsicher“.
   - Auch im CSV (`f_lat`, `f_up`).
 - Kurvenlage gegen die Hangneigung: atan(v·ω / (g·cos θ)) mit θ = Hangneigung des Geländes im Scheitel, wenn ein Höhenmodell da ist (Spitze und Mittel je Schwung). Die Kurvenlage-Spur der Karte bleibt ohne Hangneigung.
+
+### Erster Spaziergang (20.12.2026, Profil Technik, Version 2.7 Build 17)
+
+Gregs Gang: 8,5 min, erst iPhone in der Hand bzw. Hosentasche, dann Brusttasche; gegangen und gejoggt, auch in Kurven.
+IMU 50,3 Hz ohne Lücken, GPS 509 Fixes, keiner abgelehnt. Die App erkannte im Testmodus Gehen drei Abschnitte;
+die Nachrechnung auf dem Mac (gleicher Core) trifft die gespeicherten Bahnen der App bis auf Rundung.
+
+- **Befund:** Die Bahn begann erst 19 s nach dem Start, im ersten Abschnitt fehlten außerdem 27 s in der Mitte.
+  Ursache war nicht der Filterstart, sondern das Umstecken: In der Hand wurden 6 Lagewechsel erkannt, und
+  Teilstücke unter 20 s wurden ausgelassen. Ohne jede Teilung fehlt nichts, aber die Bahn liegt schlechter
+  (max 10 m statt 4,7 m neben den GPS-Fixes, A und B im Median 77° verschieden).
+- **Änderung:** Kurze Teilstücke werden dem kürzeren Nachbarn zugeschlagen (`FusionEngine.mergeShortPieces`),
+  `FusedRun.algorithmVersion` 3. Synthetische Fälle unverändert (Demo 2,08 m RMS, in Fahrt 2,02, Lift 2,50, Umstecken 2,45).
+  Neuer Test: Umstecken 12 s nach dem Start (90° in 1 s, im Stand) → ein gemeinsamer Teil, 2,10 m RMS; 5 s → 2,31 m.
+  Grenze: Springt die Lage in einer einzigen Messung, ohne dass das Gyroskop die Drehung zeigt, läuft ein
+  zusammengelegter Teil weg (km). Das kommt real nicht vor (die Drehung ist immer im Gyroskop), der erste Test-Entwurf
+  hatte genau diesen Fehler.
+
+  | Abschnitt | Bahn vorher | Bahn nachher | Abstand zu GPS-Fixes (Median / 95 % / max) | A − B (Abstand Median / max, Gier Median) |
+  |---|---|---|---|---|
+  | 1: Hand/Hosentasche, 225 s | ab 19 s, Lücke 119–146 s | ab 0,7 s, keine Lücke | 0,67 / 2,8 / 4,7 m | 0,19 / 4,8 m, 10° |
+  | 2: Brusttasche, gejoggt mit Kurven, 151 s | vollständig | vollständig | 1,11 / 2,2 / 2,9 m | 0,37 / 0,74 m, 4° |
+  | 3: kurz am Ende, 11 s | nur 3,3 s | 11 s | 1,53 / 2,5 / 2,5 m | 0,18 / 0,27 m, 3° |
+
+- Abschnitt 1 bleibt „Lage unsicher“ (Yaw-Suche ohne klaren Sieger, iPhone schwingt in der Hand); die Position
+  hält das GPS trotzdem. In der Brusttasche ist die Lage sicher (Yaw-Abstand 7,3).
+- **Verhältnis Bahn/iPhone-Drehrate** beim Gehen 0,3–0,4: Das iPhone dreht sich durch den Schritt (Hand, Bein,
+  Rumpf) mehr als die Bahn. Live wird es auf mindestens 1 begrenzt, die Live-Kurvenlage ändert sich also nicht.
+  Ob der Faktor stimmt, zeigt erst das Skifahren.
+- Schwünge beim Joggen in der Brusttasche: 33 erkannt, Kurvenlage Median 14°, Radius 5 m.
 
 ## 11. Prüfung am Gerät und am Berg (DEVICE-VERIFY)
 

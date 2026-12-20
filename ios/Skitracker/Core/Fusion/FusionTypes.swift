@@ -268,7 +268,8 @@ nonisolated struct FusedRun: Hashable, Sendable {
 
     /// Version des Verfahrens; neue Version = Ergebnisse neu berechnen.
     /// 2: Start in Fahrt aus dem GPS, IMU-Querkraft je Messung, Verhältnis der Drehraten.
-    static let algorithmVersion = 2
+    /// 3: Kurze Teilstücke beim Umstecken werden dem Nachbarn zugeschlagen statt weggelassen.
+    static let algorithmVersion = 3
 
     var startDate: Date
     var frame: LocalFrame

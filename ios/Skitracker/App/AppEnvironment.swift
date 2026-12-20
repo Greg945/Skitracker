@@ -69,7 +69,7 @@ final class AppEnvironment {
         fusion = FusionService(repository: repository, directory: inMemory ? nil : replayCatalog.documentsDirectory)
         signature = SignatureService()
         weather = WeatherService(points: loaded.first.flatMap(WeatherPoints.init(resort:)))
-        settings = TrackingSourceSettings(defaults: defaults)
+        settings = TrackingSourceSettings(defaults: defaults, isolated: inMemory)
         mapSettings = MapSettings(defaults: inMemory ? Self.testDefaults() : defaults)
         power = PowerSettingsStore(defaults: inMemory ? Self.testDefaults() : defaults)
         tracking = TrackingService(repository: repository) { [unowned self] in
@@ -220,12 +220,18 @@ final class TrackingSourceSettings {
 
     /// Testmodus Gehen: neue Aufzeichnungen nutzen Schwellwerte für Gehtempo (`TrackingMode`).
     var walkingTest: Bool {
-        didSet { defaults.set(walkingTest, forKey: Self.walkingTestKey) }
+        didSet { if !isolated { defaults.set(walkingTest, forKey: Self.walkingTestKey) } }
     }
+    @ObservationIgnored private let isolated: Bool
 
-    init(defaults: UserDefaults) {
+    /// `isolated` (UI-Tests): Testmodus Gehen nur per Startargument `-walkingTest YES`, nie vom Gerät übernommen
+    /// (sonst erkennen die Replays nach einem Spaziergang andere Abschnitte).
+    init(defaults: UserDefaults, isolated: Bool = false) {
         self.defaults = defaults
-        walkingTest = defaults.bool(forKey: Self.walkingTestKey)
+        self.isolated = isolated
+        walkingTest = isolated
+            ? ProcessInfo.processInfo.arguments.contains("-walkingTest") && defaults.bool(forKey: Self.walkingTestKey)
+            : defaults.bool(forKey: Self.walkingTestKey)
         replayFileName = defaults.string(forKey: Self.replayKey).flatMap { $0.isEmpty ? nil : $0 }
         replaySpeed = defaults.object(forKey: Self.speedKey) != nil ? defaults.double(forKey: Self.speedKey) : 60
         recordRawData = defaults.object(forKey: Self.recordRawKey) as? Bool ?? true

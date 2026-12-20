@@ -16,7 +16,7 @@ zusammen (25 Werte pro Sekunde). Daraus kommen die Schwünge mit Kurvenlage, Rad
   Tasche steckt, wird aus 12 Hypothesen gesucht; ist sie nicht eindeutig (Abstand < 4), heißt es „Lage unsicher“.
   GPS-Ausreißer werden per χ²-Test abgelehnt; nach 5 Ablehnungen in Folge wird ein dauerhafter Sprung trotzdem
   angenommen. Stillstand (ZUPT/ZARU) stützt Tempo und Drehrate. Danach vorwärts wie rückwärts geglättet (RTS).
-  Umstecken des Handys mitten in der Fahrt wird erkannt und getrennt gerechnet. Schwellwerte: `FusionTuning`.
+  Umstecken des Handys mitten in der Fahrt wird erkannt und getrennt gerechnet; ein Stück unter 20 s (z. B. kurz in der Hand, dann in die Tasche) wird mit dem Nachbarstück gerechnet, es fehlt also keine Bahn. Schwellwerte: `FusionTuning`.
 - Start (seit 2.7): im Stillstand nur, wenn auch GPS steht (< 1 m/s) und der Stillstand höchstens 2 s nach Beginn
   der Daten liegt; dann v = 0. Sonst beginnen die Daten in Fahrt (Sessellift: Handy ruhig, aber 3 m/s; Sensoren erst
   beim Losfahren; Teilstück nach dem Umstecken): Starttempo aus dem nächsten GPS-Fix mit Tempo (höchstens 3 s

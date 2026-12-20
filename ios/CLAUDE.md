@@ -408,6 +408,11 @@ Harte Regeln:
   als Gegenprobe, Kurvenlage gegen Hangneigung, Schwunggrenzen nach einem Halt. `imu_sim.py` mit Kippfehler der
   Apple-Lage und neuem Replay `ischgl_fusion_lift`. Entwickler → „Fusion A/B“. Mac-Prüfstand jetzt unter
   `build/harness` (in `ios/`, nicht im Repo).
+- 20.12.2026: **Build 18: erster Spaziergang ausgewertet** (`Docs/FUSION_PLAN.md` Abschnitt 10 „Erster Spaziergang“).
+  Kurze Teilstücke beim Umstecken werden dem Nachbarn zugeschlagen statt ausgelassen (vorher fehlten die ersten 19 s).
+  Daten vom iPhone ohne Export holen: `xcrun devicectl device copy from --device <id> --domain-type appDataContainer
+  --domain-identifier <Bundle-ID> --source Documents/Replays --destination …` (geht für die per Xcode installierte App);
+  SwiftData lagert große Bahnen nach `Library/Application Support/.Skitracker_SUPPORT/_EXTERNAL_DATA` aus.
 
 ## Offene Fragen
 
