@@ -14,7 +14,7 @@ nonisolated struct FusedRunCSVExporter: TrackExporter {
     var title: String { "CSV" }
 
     func export(_ run: FusedRun, name: String) -> Data {
-        var lines = ["t,time,E,N,U,lat,lon,alt,vE,vN,vU,speed_kmh,speed_body_kmh,roll_deg,pitch_deg,yaw_deg,qx,qy,qz,qw,sig_E,sig_N,sig_U"]
+        var lines = ["t,time,E,N,U,lat,lon,alt,vE,vN,vU,speed_kmh,speed_body_kmh,roll_deg,pitch_deg,yaw_deg,qx,qy,qz,qw,sig_E,sig_N,sig_U,f_lat,f_up"]
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         for s in run.samples {
@@ -28,6 +28,7 @@ nonisolated struct FusedRunCSVExporter: TrackExporter {
                 f(e.roll * 180 / .pi, 2), f(e.pitch * 180 / .pi, 2), f(e.yaw * 180 / .pi, 2),
                 f(s.attitude.x, 5), f(s.attitude.y, 5), f(s.attitude.z, 5), f(s.attitude.w, 5),
                 f(s.sigmaEast, 2), f(s.sigmaNorth, 2), f(s.sigmaUp, 2),
+                s.imuForceLateral.map { f($0, 3) } ?? "", s.imuForceUp.map { f($0, 3) } ?? "",
             ]
             lines.append(values.joined(separator: ","))
         }

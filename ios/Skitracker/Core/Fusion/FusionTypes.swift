@@ -23,6 +23,16 @@ nonisolated struct FusionTuning: Codable, Hashable, Sendable {
     var initRollPitchDeg = 2.0
     var initYawDeg = 20.0
     var initVelocity = 0.1
+    /// Start im Stillstand nur, wenn der (von GPS bestätigte) Stillstand so bald nach dem Anfang beginnt, s
+    var initStandstillWithin = 2.0
+    /// Start in Fahrt: GPS-Geschwindigkeit höchstens so weit vom Start entfernt, s
+    var initGpsMaxGap = 3.0
+    /// … plus Unsicherheit für Tempoänderung bis zum Start, m/s je s
+    var initSpeedChange = 2.0
+    /// … senkrecht 0 mit dieser Unsicherheit, m/s
+    var initVerticalVelocity = 1.0
+    /// … ohne passenden GPS-Fix: v = 0 mit dieser Unsicherheit, m/s
+    var initVelocityUnknown = 10.0
     var initAccBias = 0.15
     /// Bei Apple-Lage modelliert der Gyro-Bias nur deren langsame Drift: klein.
     var initGyroBiasApple = 0.002
@@ -225,6 +235,11 @@ nonisolated struct FusedRun: Hashable, Sendable {
         var sigmaEast: Double, sigmaNorth: Double, sigmaUp: Double
         /// Körpertempo: horizontaler Geschwindigkeitsvektor über 2 s gemittelt, dann Betrag (m/s)
         var bodySpeed: Double
+        /// Spezifische Kraft aus der IMU (gemittelt über den Ausgabeschritt, mit der geglätteten Lage nach
+        /// ENU gedreht): quer zur Fahrtrichtung (positiv = links) und nach oben, m/s². Unabhängige Gegenprobe
+        /// der Kurvenlage; nil ohne Rohdaten oder unter 0,5 m/s.
+        var imuForceLateral: Double? = nil
+        var imuForceUp: Double? = nil
 
         var horizontalSpeed: Double { (vEast * vEast + vNorth * vNorth).squareRoot() }
     }
@@ -247,10 +262,13 @@ nonisolated struct FusedRun: Hashable, Sendable {
         var imuRate = 0.0
         /// Rechenzeit, s
         var computeSeconds = 0.0
+        /// Drehrate der Bahn / Drehrate des iPhones um die Senkrechte (`TurnSegmentation.bodyTurnRatio`)
+        var bodyTurnRatio: Double?
     }
 
     /// Version des Verfahrens; neue Version = Ergebnisse neu berechnen.
-    static let algorithmVersion = 1
+    /// 2: Start in Fahrt aus dem GPS, IMU-Querkraft je Messung, Verhältnis der Drehraten.
+    static let algorithmVersion = 2
 
     var startDate: Date
     var frame: LocalFrame

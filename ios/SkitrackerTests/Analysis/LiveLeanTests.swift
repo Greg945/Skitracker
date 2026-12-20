@@ -1,4 +1,5 @@
 import Foundation
+import simd
 import Testing
 @testable import Skitracker
 
@@ -50,6 +51,83 @@ struct LiveLeanTests {
         for p in points { live.add(p) }
         #expect(abs((live.currentLean ?? 0) - expected) < 2)
         #expect(abs((live.currentRadius ?? 0) - r) < 2)
+    }
+
+    /// Kreis wie oben, aber der Oberkörper (das iPhone) dreht nur 35 % mit (FUSION_PLAN 10, Nacharbeit 2):
+    /// Das Verhältnis aus einer fusionierten Bahn (`TurnSegmentation.bodyTurnRatio`) gleicht die Live-Kurvenlage
+    /// aus, danach liegt sie ± 5° an der Wahrheit; ohne Ausgleich ist sie viel zu klein.
+    @Test func partialBodyRotationIsCorrectedByTheFusedRatio() throws {
+        let v = 15.0, r = 20.0, w = v / r, share = 0.35
+        let expected = atan(v * v / (r * 9.81)) * 180 / .pi
+
+        // 1. Verhältnis aus einer „fusionierten“ Kreisfahrt (25 Hz) und den IMU-Daten (100 Hz)
+        var samples: [FusedRun.Sample] = []
+        for i in 0...(30 * 25) {
+            let t = Double(i) / 25, a = w * t
+            samples.append(FusedRun.Sample(t: t, east: r * (1 - cos(a)), north: r * sin(a), up: 0,
+                                           vEast: v * sin(a), vNorth: v * cos(a), vUp: 0,
+                                           attitude: Quaternion(x: 0, y: 0, z: 0, w: 1),
+                                           sigmaEast: 1, sigmaNorth: 1, sigmaUp: 1, bodySpeed: v))
+        }
+        let run = FusedRun(startDate: t0, frame: LocalFrame(latitude: 47, longitude: 10.3, altitude: 2000),
+                           samples: samples, quality: FusedRun.Quality())
+        let imu = (0...(30 * 100)).map { i -> FusionInput.Imu in
+            let t = Double(i) / 100
+            return FusionInput.Imu(t: t, f: SIMD3(0, 0, 9.81), w: SIMD3(0, 0, share * w),
+                                   q: SO3.quaternion(SO3.rotZ(share * w * t)))
+        }
+        let ratio = try #require(TurnSegmentation.bodyTurnRatio(run, imu: imu))
+        #expect(abs(ratio - 1 / share) < 0.15, "Verhältnis \(ratio)")
+
+        // 2. Live: Gyroskop misst nur 35 % der Drehung
+        func liveLeans(ratio: Double?) -> [Double] {
+            var engine = TrackingEngine()
+            if let ratio { engine.addBodyTurnRatio(ratio) }
+            var extractor = MotionFeatureExtractor()
+            let center = GeoPoint(latitude: 47, longitude: 10.3)
+            var leans: [Double] = []
+            var nextFix = 0.0
+            for i in 0...Int(30 * 50.0) {
+                let t = Double(i) / 50
+                let sample = MotionSample(time: t, userAcceleration: Vector3(x: 0, y: v * w / 9.81, z: 0),
+                                          gravity: Vector3(x: 0, y: 0, z: -1), rotationRate: Vector3(x: 0, y: 0, z: share * w))
+                if let f = extractor.add(sample) {
+                    engine.process(.motion(MotionReading(timestamp: t0 + t, features: f)))
+                }
+                if t >= nextFix {
+                    nextFix += 1
+                    let angle = w * t
+                    let coordinate = GeoPoint(latitude: center.latitude + r * sin(angle) / 111_195,
+                                              longitude: center.longitude + r * (1 - cos(angle)) / (111_195 * cos(center.latitude * .pi / 180)))
+                    if let p = engine.process(.location(LocationReading(
+                        timestamp: t0 + t, coordinate: coordinate, altitude: 2000, horizontalAccuracy: 4,
+                        verticalAccuracy: 4, speed: v, speedAccuracy: 0.3, course: (90 - angle * 180 / .pi)))),
+                       let lean = p.motion?.lean, t > 3 { leans.append(lean) }
+                }
+            }
+            return leans
+        }
+        let corrected = liveLeans(ratio: ratio)
+        #expect(corrected.count >= 20)
+        for lean in corrected { #expect(abs(lean - expected) <= 5, "Kurvenlage \(lean)° statt \(expected)°") }
+        let raw = liveLeans(ratio: nil)
+        #expect(raw.allSatisfy { expected - $0 > 15 }, "ohne Ausgleich zu klein")
+    }
+
+    @Test func bodyTurnRatioIsLimitedAndStartsAtOne() {
+        var engine = TrackingEngine()
+        #expect(engine.bodyTurnRatio == 1)
+        engine.addBodyTurnRatio(9)
+        #expect(engine.bodyTurnRatio == 4)
+        engine.addBodyTurnRatio(0.5)
+        engine.addBodyTurnRatio(0.4)
+        #expect(engine.bodyTurnRatio == 1)          // Median 0,5 → Untergrenze
+        // gespeicherter Zustand ohne das Feld (alte Version) bleibt lesbar
+        let data = try! JSONEncoder().encode(TrackingEngine())
+        var json = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
+        json.removeValue(forKey: "bodyTurnRatios")
+        let old = try! JSONDecoder().decode(TrackingEngine.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(old.bodyTurnRatio == 1)
     }
 
     /// Das Tempo zählt zum Zeitpunkt der Drehung, nicht das geglättete Tempo des Punktes.

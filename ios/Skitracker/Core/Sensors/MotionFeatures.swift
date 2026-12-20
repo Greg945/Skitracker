@@ -47,6 +47,11 @@ nonisolated struct MotionTuning: Codable, Hashable, Sendable {
     /// Kurvenradius r = v/|ω| nur in diesem Bereich (m); außerhalb ist er Rauschen oder Geradeausfahrt.
     var minRadius: Double = 3
     var maxRadius: Double = 200
+    /// Live-Kurvenlage: Drehrate des iPhones × Verhältnis Bahn/iPhone (aus fusionierten Abfahrten des Tages,
+    /// `TurnSegmentation.bodyTurnRatio`), weil der Oberkörper die Kurven nur teilweise mitdreht.
+    /// Startwert 1 (ohne Fusion), begrenzt auf diesen Bereich.
+    var minBodyTurnRatio: Double = 1
+    var maxBodyTurnRatio: Double = 4
 
     static let standard = MotionTuning()
 
@@ -70,6 +75,8 @@ nonisolated struct MotionTuning: Codable, Hashable, Sendable {
         minTurnLean = value(.minTurnLean, d.minTurnLean)
         minRadius = value(.minRadius, d.minRadius)
         maxRadius = value(.maxRadius, d.maxRadius)
+        minBodyTurnRatio = value(.minBodyTurnRatio, d.minBodyTurnRatio)
+        maxBodyTurnRatio = value(.maxBodyTurnRatio, d.maxBodyTurnRatio)
     }
 }
 

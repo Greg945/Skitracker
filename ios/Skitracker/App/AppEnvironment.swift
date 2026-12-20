@@ -92,6 +92,10 @@ final class AppEnvironment {
         tracking.fusion = fusion
         fusion.onComputed = { [power] seconds in power.battery.recordFusion(seconds: seconds) }
         fusion.tuning = { modeSettings.walkingTest ? TrackingMode.walkingTest.trackingTuning.fusion : TrackingMode.ski.trackingTuning.fusion }
+        fusion.turnTuning = { modeSettings.walkingTest ? TrackingMode.walkingTest.trackingTuning.turns : TrackingMode.ski.trackingTuning.turns }
+        fusion.onFused = { [weak tracking] dayID, run in
+            if let ratio = run.quality.bodyTurnRatio { tracking?.addBodyTurnRatio(ratio, dayID: dayID) }
+        }
         tracking.deviceState = {
             UIDevice.current.isBatteryMonitoringEnabled = true
             let level = Double(UIDevice.current.batteryLevel)

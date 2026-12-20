@@ -84,9 +84,9 @@ struct TurnAnalysisSection: View {
             }
             .accessibilityIdentifier("turns.list")
         } header: {
-            Text("Schwünge (GPS + Sensoren)")
+            Text("Schwünge (GPS + Sensoren, maßgeblich)")
         } footer: {
-            Text("Aus der geglätteten Bahn: Kantenwechsel, wo die Kurve die Seite wechselt; Radius im Scheitel; Kurvenlage tan φ = v · ω / g, Gegenprobe aus der Querkraft. Das iPhone am Rumpf misst die Lage des Körpers, nicht den Kantwinkel der Ski; Hüftknick, Knie und die Verteilung auf Innen- und Außenski sind mit einem Gerät nicht messbar. Werte gelten nur, wenn das iPhone fest am Körper sitzt (enge Brust- oder Hüfttasche) und in der Abfahrt nicht umgesteckt wird.")
+            Text("Aus der geglätteten Bahn: Kantenwechsel, wo die Kurve die Seite wechselt; Radius im Scheitel; Kurvenlage tan φ = v · ω / g (mit Höhenmodell gegen die Hangneigung), Gegenprobe aus der Querkraft der Bewegungssensoren. Diese Werte gelten; die Live-Werte auf „Heute“ sind eine Schätzung. Das iPhone am Rumpf misst die Lage des Körpers, nicht den Kantwinkel der Ski; Hüftknick, Knie und die Verteilung auf Innen- und Außenski sind mit einem Gerät nicht messbar. Werte gelten nur, wenn das iPhone fest am Körper sitzt (enge Brust- oder Hüfttasche) und in der Abfahrt nicht umgesteckt wird.")
         }
     }
 
@@ -172,7 +172,7 @@ private struct TurnDetail: View {
     var body: some View {
         StatGroup(title: "Schwung \(turn.index) · \(turn.direction == .left ? "links" : "rechts")", systemImage: "scope") {
             StatCell(title: "Kurvenlage", value: "\(Int(turn.peakLean.rounded()))°",
-                     detail: "Ø \(Int(turn.meanLean.rounded()))° · Querkraft \(Int(turn.forceLean.rounded()))°",
+                     detail: "Ø \(Int(turn.meanLean.rounded()))° · Querkraft\(turn.forceFromImu ? " (IMU)" : "") \(Int(turn.forceLean.rounded()))°",
                      highlight: turn.peakLean >= 35 ? Theme.record : nil)
             StatCell(title: "Radius", value: "\(Int(turn.radius.rounded())) m", detail: "kleinster \(Int(turn.minRadius.rounded())) m")
             StatCell(title: "Dauer", value: turn.duration.formatted(.number.precision(.fractionLength(2))) + " s",

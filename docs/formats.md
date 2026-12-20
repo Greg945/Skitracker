@@ -92,15 +92,19 @@ Daten ISO 8601, Schlüssel sortiert. `fusedRuns` (seit iOS 2.3) fehlt, wenn ein 
 Erkannte Abfahrten/Liftfahrten sind **nicht** im Backup, sie werden nach dem
 Einlesen aus den Punkten neu berechnet. Unbekannte Felder beim Lesen ignorieren, fehlende tolerant behandeln.
 
-## Fusionierte Abfahrt (binär, Version 1, seit iOS 2.3)
+## Fusionierte Abfahrt (binär, Version 2 seit iOS 2.7, Version 1 seit iOS 2.3)
 
 Referenz: `ios/Skitracker/Core/Fusion/FusedRunCodec.swift`. Gespeichert je Abfahrt und im Backup (`fusedRuns.payload`).
 
-**Little Endian**: `UInt8 Version` (1), `UInt32 Länge` + JSON-Kopf (`startDate` als Sekunden seit 2001 wie
+**Little Endian**: `UInt8 Version` (2, alt 1), `UInt32 Länge` + JSON-Kopf (`startDate` als Sekunden seit 2001 wie
 Swifts `JSONEncoder`-Standard, `frame` = Ursprung `latitude`/`longitude`/`altitude`, `quality`, `algorithmVersion`),
-`UInt32 Anzahl`, dann je Messung 15 × `Float32` = 60 Byte: `t` (s seit `startDate`), Position `east`, `north`, `up`
+`UInt32 Anzahl`, dann je Messung `Float32`: `t` (s seit `startDate`), Position `east`, `north`, `up`
 (m relativ zum Ursprung), Tempo `vEast`, `vNorth`, `vUp` (m/s), Lage `q xyzw`, `σ east/north/up` (m),
-Körpertempo (m/s, über 2 s gemittelt). 25 Messungen pro Sekunde. Ergebnisse mit anderer `algorithmVersion` als
+Körpertempo (m/s, über 2 s gemittelt) – Version 1: diese 15 Werte = 60 Byte; Version 2 dazu
+`imuForceLateral` (spezifische Kraft quer zur Fahrtrichtung, links positiv) und `imuForceUp` (nach oben), m/s²,
+aus der IMU mit der geglätteten Lage gedreht, `NaN` = keine; 17 Werte = 68 Byte. 25 Messungen pro Sekunde.
+`quality` hat seit 2.7 optional `bodyTurnRatio` (Drehrate der Bahn / des iPhones). Leser müssen beide
+Versionen lesen. Ergebnisse mit anderer `algorithmVersion` als
 der der App werden nicht angezeigt; liegen Rohdaten vor, wird die Abfahrt neu gerechnet.
 
 ## Skigebiets-Pakete

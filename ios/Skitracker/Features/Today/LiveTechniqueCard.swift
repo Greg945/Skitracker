@@ -11,6 +11,10 @@ struct LiveTechniqueCard: View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             HStack(spacing: Spacing.s) {
                 Text("Technik").appText(.eyebrow).foregroundStyle(Theme.textSecondary)
+                Text(estimateText)
+                    .font(.caption)
+                    .foregroundStyle(Theme.textTertiary)
+                    .accessibilityIdentifier("today.technique.estimate")
                 Spacer()
                 if let jump = recentJump(t) {
                     Label("Sprung \(jump.formatted(.number.precision(.fractionLength(1)))) s", systemImage: "arrow.up.forward")
@@ -68,6 +72,14 @@ struct LiveTechniqueCard: View {
     private func recentJump(_ t: LiveTechnique) -> Double? {
         guard let jump = t.lastJump, let now = t.lastPoint, now.timeIntervalSince(jump.time) <= 10 else { return nil }
         return jump.airtime
+    }
+
+    /// Live-Werte sind eine Schätzung aus der Drehung des iPhones; maßgeblich ist die Abfahrtsansicht
+    /// (fusionierte Bahn). Nach der ersten fusionierten Abfahrt des Tages ist die Schätzung angeglichen.
+    private var estimateText: String {
+        let ratio = environment.tracking.liveBodyTurnRatio
+        guard ratio > 1.01 else { return String(localized: "Schätzung (live)") }
+        return String(localized: "Schätzung (live), angeglichen ×\(ratio.formatted(.number.precision(.fractionLength(1))))")
     }
 
     private func radiusText(_ r: Double?) -> String {

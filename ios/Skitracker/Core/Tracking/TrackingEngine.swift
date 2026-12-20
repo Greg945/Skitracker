@@ -54,6 +54,24 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     private var pendingYaw: [YawPeak]?
     /// Letztes ungeglättetes Tempo (Doppler, sonst Strecke/Zeit) mit Zeit.
     private var lastRawSpeed: TimedSpeed?
+    /// Verhältnis Bahn-/iPhone-Drehrate je fusionierter Abfahrt des Tages (FUSION_PLAN 10, Nacharbeit 2).
+    /// Optional, damit ältere gespeicherte Zustände lesbar bleiben.
+    private var bodyTurnRatios: [Double]?
+
+    /// Faktor für die Drehrate des iPhones in der Live-Kurvenlage: Median der Abfahrten des Tages,
+    /// begrenzt (`MotionTuning`); 1 ohne fusionierte Abfahrt.
+    var bodyTurnRatio: Double {
+        guard let r = bodyTurnRatios, !r.isEmpty else { return tuning.motion.minBodyTurnRatio }
+        let s = r.sorted()
+        let median = s.count % 2 == 1 ? s[s.count / 2] : (s[s.count / 2 - 1] + s[s.count / 2]) / 2
+        return min(max(median, tuning.motion.minBodyTurnRatio), tuning.motion.maxBodyTurnRatio)
+    }
+
+    /// Neue Schätzung aus einer fusionierten Abfahrt; gilt ab dem nächsten Punkt für den Rest des Tages.
+    mutating func addBodyTurnRatio(_ ratio: Double) {
+        guard ratio.isFinite, ratio > 0 else { return }
+        bodyTurnRatios = (bodyTurnRatios ?? []) + [ratio]
+    }
 
     struct YawPeak: Codable, Hashable, Sendable {
         var time: Date
@@ -193,11 +211,12 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         defer { pendingMotion = nil; pendingYaw = nil }
         guard var motion = pendingMotion else { return nil }
         let previous = lastRawSpeed ?? current
+        let ratio = bodyTurnRatio
         var best: (lean: Double, radius: Double?)?
         var meanSum = 0.0, meanCount = 0
         for peak in pendingYaw ?? [] {
             let v = Self.interpolate(previous, current, at: peak.time)
-            if let l = PointMotion.lean(speed: v, yawRate: peak.yawRate, tuning: tuning.motion),
+            if let l = PointMotion.lean(speed: v, yawRate: peak.yawRate * ratio, tuning: tuning.motion),
                abs(l.lean) > abs(best?.lean ?? 0) { best = l }
             if let m = peak.meanYawRate { meanSum += m; meanCount += 1 }
         }

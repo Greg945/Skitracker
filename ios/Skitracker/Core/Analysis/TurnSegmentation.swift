@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 /// Schwellwerte der Schwunganalyse (FUSION_PLAN 6.2). Teil von `TrackingTuning`.
 /// DEVICE-VERIFY: mit Video echter Abfahrten prüfen (Anzahl, Dauer, grobe Kurvenlage).
@@ -19,6 +20,8 @@ nonisolated struct TurnTuning: Codable, Hashable, Sendable {
     var strongLean = 35.0
     /// Kurvenlage aus v·ω und aus der Querkraft weichen stärker ab → Schwung unsicher, Grad
     var crossCheckLean = 10.0
+    /// Verhältnis Bahn-/iPhone-Drehrate nur mit so viel Kurvenfahrt schätzen, s
+    var bodyTurnRatioMinSeconds = 20.0
     /// Stil: Kurzschwung bis / Weitschwung ab (Radius m, Dauer s)
     var shortRadius = 12.0
     var shortDuration = 1.6
@@ -42,6 +45,8 @@ nonisolated struct TurnTuning: Codable, Hashable, Sendable {
         t.minSpeed = value(.minSpeed, t.minSpeed)
         t.minLean = value(.minLean, t.minLean)
         t.strongLean = value(.strongLean, t.strongLean)
+        t.crossCheckLean = value(.crossCheckLean, t.crossCheckLean)
+        t.bodyTurnRatioMinSeconds = value(.bodyTurnRatioMinSeconds, t.bodyTurnRatioMinSeconds)
         self = t
     }
 }
@@ -63,11 +68,14 @@ nonisolated struct Turn: Hashable, Sendable, Identifiable {
     /// Radius im Scheitel (v/|ω| bei der stärksten Kurvenlage); kleinster Radius
     var radius: Double
     var minRadius: Double
-    /// Kurvenlage atan(v·ω/g), Spitze und Mittel (Grad, Betrag)
+    /// Kurvenlage atan(v·ω / (g·cos Hangneigung)), Spitze und Mittel (Grad, Betrag); ohne Höhenmodell
+    /// atan(v·ω/g)
     var peakLean: Double
     var meanLean: Double
-    /// Gegenprobe aus der Querkraft der Bahn atan(a_quer / (g + a_oben)), Spitze, Grad
+    /// Gegenprobe aus der Querkraft atan(f_quer / f_oben), Spitze, Grad: aus den IMU-Rohdaten, wenn die
+    /// Fusion sie gespeichert hat (`forceFromImu`), sonst aus der Bahn (dann nicht unabhängig)
     var forceLean: Double
+    var forceFromImu = false
     /// Lagen weichen ab: Wert unsicher
     var uncertain: Bool
     /// Höchste Gesamtlast, g
@@ -139,58 +147,45 @@ nonisolated enum TurnSegmentation {
         let s = run.samples
         let empty = TurnReport(turns: [], rhythm: nil, style: .mixed, strongShare: 0, leftCount: 0, rightCount: 0,
                                leanTrack: [Double](repeating: 0, count: s.count))
-        guard s.count > 20 else { return empty }
-        let n = s.count
-        let dt = (s[n - 1].t - s[0].t) / Double(n - 1)
-        guard dt > 0 else { return empty }
+        guard let k = kinematics(s, tuning: tuning) else { return empty }
+        let n = s.count, dt = k.dt
         let g = LocalFrame.normalGravity(latitude: run.frame.latitude, altitude: run.frame.altitude)
-
-        // 1. Geschwindigkeitsvektor mitteln (Pendeln des Rumpfs heraus), Beschleunigung daraus
-        let half = max(1, Int((tuning.velocityWindow / dt / 2).rounded()))
-        let vE = boxMean(s.map(\.vEast), half: half), vN = boxMean(s.map(\.vNorth), half: half)
-        let vU = boxMean(s.map(\.vUp), half: half)
-        let aE = derivative(vE, dt: dt), aN = derivative(vN, dt: dt), aU = derivative(vU, dt: dt)
-        var speed = [Double](repeating: 0, count: n), omega = [Double](repeating: 0, count: n)
-        var aLat = [Double](repeating: 0, count: n)
-        for i in 0..<n {
-            let v2 = vE[i] * vE[i] + vN[i] * vN[i]
-            speed[i] = v2.squareRoot()
-            guard speed[i] >= 0.5 else { continue }
-            let cross = vE[i] * aN[i] - vN[i] * aE[i]          // positiv = Linkskurve
-            omega[i] = cross / v2
-            aLat[i] = cross / speed[i]
-        }
-        // 2. nullphasig tiefpassen
-        omega = filtfilt(omega, cutoff: tuning.lowPassHz, dt: dt)
-        aLat = filtfilt(aLat, cutoff: tuning.lowPassHz, dt: dt)
-        let aUp = filtfilt(aU, cutoff: tuning.lowPassHz, dt: dt)
+        let speed = k.speed, omega = k.omega, aLat = k.aLat, aUp = k.aUp
         var lean = [Double](repeating: 0, count: n)
         for i in 0..<n where speed[i] >= tuning.minSpeed {
             lean[i] = atan(speed[i] * omega[i] / g) * 180 / .pi
         }
+        // Gegenprobe: Querkraft aus der IMU (spezifische Kraft, mit der geglätteten Lage gedreht), sonst aus der Bahn
+        let imuCount = s.count { $0.imuForceLateral != nil }
+        let fromImu = imuCount > n / 2
+        let fLat: [Double], fUp: [Double]
+        if fromImu {
+            fLat = filtfilt(s.indices.map { s[$0].imuForceLateral ?? aLat[$0] }, cutoff: tuning.lowPassHz, dt: dt)
+            fUp = filtfilt(s.indices.map { s[$0].imuForceUp ?? (g + aUp[$0]) }, cutoff: tuning.lowPassHz, dt: dt)
+        } else {
+            fLat = aLat
+            fUp = aUp.map { g + $0 }
+        }
 
-        // 3. Grenzen = Nulldurchgänge mit Hysterese
-        var bounds: [Int] = []
-        var side = 0
-        var lastZero = 0
+        // 3. Schwünge: Seite nach Drehrate mit Hysterese; Grenze = letzter Nulldurchgang. Nach einem Halt
+        //    beginnt der erste Schwung frühestens beim Losfahren (sonst läge der Nulldurchgang vor dem Halt).
+        var ranges: [(Int, Int)] = []
+        var side = 0, lastZero = 0, turnStart = 0, movingSince = 0
         for i in 1..<n {
             if (omega[i - 1] > 0) != (omega[i] > 0) { lastZero = i }
             let moving = speed[i] >= tuning.minSpeed
-            if moving, omega[i] > tuning.hysteresis, side != 1 {
-                if side != 0 { bounds.append(lastZero) } else { bounds.append(lastZero) }
-                side = 1
-            } else if moving, omega[i] < -tuning.hysteresis, side != -1 {
-                bounds.append(lastZero)
-                side = -1
-            } else if !moving, side != 0 {
-                bounds.append(i)
-                side = 0
-            }
+            if moving, speed[i - 1] < tuning.minSpeed { movingSince = i }
+            var newSide = side
+            if !moving { newSide = 0 }
+            else if omega[i] > tuning.hysteresis { newSide = 1 }
+            else if omega[i] < -tuning.hysteresis { newSide = -1 }
+            guard newSide != side else { continue }
+            let edge = newSide == 0 ? i : max(side == 0 ? max(lastZero, movingSince) : lastZero, turnStart)
+            if side != 0, edge > turnStart { ranges.append((turnStart, edge)) }
+            turnStart = edge
+            side = newSide
         }
-        if side != 0 { bounds.append(n - 1) }
-        // Paare bilden: jeder Schwung von einer Grenze zur nächsten, solange sich die Seite gehalten hat
-        var ranges: [(Int, Int)] = []
-        for (a, b) in zip(bounds, bounds.dropFirst()) where b > a { ranges.append((a, b)) }
+        if side != 0, n - 1 > turnStart { ranges.append((turnStart, n - 1)) }
         // 4. sehr kurze verschmelzen
         var merged: [(Int, Int)] = []
         for r in ranges {
@@ -205,7 +200,14 @@ nonisolated enum TurnSegmentation {
         for (a, b) in merged {
             let seg = a...b
             let peakIdx = seg.max { abs(lean[$0]) < abs(lean[$1]) } ?? a
-            let peak = abs(lean[peakIdx])
+            // Hangneigung im Scheitel (Höhenmodell): Kurvenlage gegen die Hangnormale, atan(v·ω / (g·cos θ))
+            let terrainSlope = terrain.flatMap { model in
+                let c = run.coordinate(of: s[peakIdx])
+                return model.slope(latitude: c.latitude, longitude: c.longitude)?.degrees
+            }
+            let cosSlope = cos((terrainSlope ?? 0) * .pi / 180)
+            func onSlope(_ l: Double) -> Double { atan(tan(abs(l) * .pi / 180) / cosSlope) * 180 / .pi }
+            let peak = onSlope(lean[peakIdx])
             guard peak >= tuning.minLean else { continue }
             let direction: Turn.Direction = lean[peakIdx] >= 0 ? .left : .right
             // Radius im Scheitel: Median von v/|ω| über ±0,1 s um die stärkste Kurvenlage
@@ -219,7 +221,7 @@ nonisolated enum TurnSegmentation {
             }
             var distance = 0.0
             for i in (a + 1)...b { distance += speed[i] * dt }
-            let forceLean = seg.map { abs(atan2(aLat[$0], g + aUp[$0])) * 180 / .pi }.max() ?? 0
+            let forceLean = seg.map { abs(atan2(fLat[$0], fUp[$0])) * 180 / .pi }.max() ?? 0
             let peakG = seg.map { i in
                 ((aLat[i] * aLat[i]) + (g + aUp[i]) * (g + aUp[i])).squareRoot() / g
             }.max() ?? 1
@@ -235,15 +237,12 @@ nonisolated enum TurnSegmentation {
                 distance: distance, altitudeLoss: loss,
                 radius: radii.isEmpty ? (allRadii.min() ?? 0) : TurnReport.median(radii),
                 minRadius: allRadii.min() ?? 0,
-                peakLean: peak, meanLean: seg.map { abs(lean[$0]) }.reduce(0, +) / Double(seg.count),
-                forceLean: forceLean, uncertain: abs(forceLean - peak) > tuning.crossCheckLean,
+                peakLean: peak, meanLean: seg.map { onSlope(lean[$0]) }.reduce(0, +) / Double(seg.count),
+                forceLean: forceLean, forceFromImu: fromImu, uncertain: abs(forceLean - peak) > tuning.crossCheckLean,
                 peakG: peakG, speedIn: speed[a], speedOut: speed[b],
                 edgeChange: Double(hi - lo) * dt, unloading: unloading,
                 slope: distance > 1 ? atan(max(loss, 0) / distance) * 180 / .pi : 0,
-                terrainSlope: terrain.flatMap { model in
-                    let c = run.coordinate(of: s[peakIdx])
-                    return model.slope(latitude: c.latitude, longitude: c.longitude)?.degrees
-                }))
+                terrainSlope: terrainSlope))
         }
 
         // 5. je Abfahrt
@@ -271,6 +270,78 @@ nonisolated enum TurnSegmentation {
             rightRadius: right.isEmpty ? nil : TurnReport.median(right.map(\.radius)),
             leftDuration: mean(left.map(\.duration)), rightDuration: mean(right.map(\.duration)),
             leanTrack: lean)
+    }
+
+    // MARK: Bahn
+
+    struct Kinematics {
+        var dt: Double
+        var speed: [Double]
+        /// Drehrate der Bahn (Fahrtrichtung), rad/s, positiv = links; tiefpassgefiltert
+        var omega: [Double]
+        /// Querbeschleunigung (positiv = links) und senkrechte Beschleunigung, m/s², tiefpassgefiltert
+        var aLat: [Double]
+        var aUp: [Double]
+    }
+
+    /// Tempo, Drehrate und Beschleunigungen der geglätteten Bahn (Schritte 1–2 der Analyse).
+    static func kinematics(_ s: [FusedRun.Sample], tuning: TurnTuning) -> Kinematics? {
+        guard s.count > 20 else { return nil }
+        let n = s.count
+        let dt = (s[n - 1].t - s[0].t) / Double(n - 1)
+        guard dt > 0 else { return nil }
+        // 1. Geschwindigkeitsvektor mitteln (Pendeln des Rumpfs heraus), Beschleunigung daraus
+        let half = max(1, Int((tuning.velocityWindow / dt / 2).rounded()))
+        let vE = boxMean(s.map(\.vEast), half: half), vN = boxMean(s.map(\.vNorth), half: half)
+        let vU = boxMean(s.map(\.vUp), half: half)
+        let aE = derivative(vE, dt: dt), aN = derivative(vN, dt: dt), aU = derivative(vU, dt: dt)
+        var speed = [Double](repeating: 0, count: n), omega = [Double](repeating: 0, count: n)
+        var aLat = [Double](repeating: 0, count: n)
+        for i in 0..<n {
+            let v2 = vE[i] * vE[i] + vN[i] * vN[i]
+            speed[i] = v2.squareRoot()
+            guard speed[i] >= 0.5 else { continue }
+            let cross = vE[i] * aN[i] - vN[i] * aE[i]          // positiv = Linkskurve
+            omega[i] = cross / v2
+            aLat[i] = cross / speed[i]
+        }
+        // 2. nullphasig tiefpassen
+        return Kinematics(dt: dt, speed: speed, omega: filtfilt(omega, cutoff: tuning.lowPassHz, dt: dt),
+                          aLat: filtfilt(aLat, cutoff: tuning.lowPassHz, dt: dt),
+                          aUp: filtfilt(aU, cutoff: tuning.lowPassHz, dt: dt))
+    }
+
+    /// Wie stark das iPhone (Oberkörper) die Kurven mitdreht: Verhältnis Drehrate der Bahn zu Drehrate des
+    /// iPhones um die Senkrechte (RMS über die Fahrt, beide gleich gefiltert). 1 = dreht voll mit, ≈ 3 = nur
+    /// ein Drittel. Für die Live-Kurvenlage (FUSION_PLAN 10, Nacharbeit 2). nil bei zu wenig Kurvenfahrt.
+    /// `imu`: Rohdaten der Fusion (Zeit in s ab `run.startDate`, Lage mit senkrechter z-Achse).
+    static func bodyTurnRatio(_ run: FusedRun, imu: [FusionInput.Imu], tuning: TurnTuning = .standard) -> Double? {
+        let s = run.samples
+        guard let k = kinematics(s, tuning: tuning), !imu.isEmpty else { return nil }
+        // Drehrate des iPhones um die Senkrechte, je Ausgabeschritt gemittelt
+        var phone = [Double](repeating: 0, count: s.count)
+        var j = 0
+        for i in s.indices {
+            let lo = s[i].t - k.dt / 2, hi = s[i].t + k.dt / 2
+            while j < imu.count, imu[j].t < lo { j += 1 }
+            var sum = 0.0, count = 0
+            var m = j
+            while m < imu.count, imu[m].t < hi {
+                sum += (SO3.matrix(imu[m].q) * imu[m].w).z
+                count += 1
+                m += 1
+            }
+            phone[i] = count > 0 ? sum / Double(count) : (i > 0 ? phone[i - 1] : 0)
+        }
+        phone = filtfilt(phone, cutoff: tuning.lowPassHz, dt: k.dt)
+        var sp = 0.0, sb = 0.0, turning = 0
+        for i in s.indices where k.speed[i] >= tuning.minSpeed {
+            sp += k.omega[i] * k.omega[i]
+            sb += phone[i] * phone[i]
+            if abs(k.omega[i]) >= tuning.hysteresis { turning += 1 }
+        }
+        guard Double(turning) * k.dt >= tuning.bodyTurnRatioMinSeconds, sb > 1e-9 else { return nil }
+        return (sp / sb).squareRoot()
     }
 
     /// Sprunghöhe aus der fusionierten senkrechten Bahn: höchster Punkt über dem Absprung (m).

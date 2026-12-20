@@ -10,6 +10,8 @@ und im Format der App:
 
 Szenario (FUSION_PLAN Phase 0): iPhone aufrecht in der Brusttasche (y oben, Display nach vorn),
 20 s Stand, 120 s Abfahrt mit Schwüngen (Wellenlänge 50 m, Ausladung 5 m, Hang 17°), 10 s Stand.
+Zweites Szenario `ischgl_fusion_lift` (50 Hz): 40 s Sessellift (3 m/s, steigt 1 m/s, iPhone ruhig)
+fließend in dieselbe Abfahrt. Apples Lage hat einen Kippfehler zur scheinbaren Schwerkraft (`APPLE_TILT`).
 Der Oberkörper dreht nur zu 35 % mit der Fahrtrichtung und lehnt sich in die Kurve.
 IMU mit Bias und Vibration, GPS 1 Hz mit Gauss-Markov-Fehler (τ 20 s), Ausfall 70–80 s,
 Ausreißer bei 40 s und 95 s, Barometer 1 Hz.
@@ -143,10 +145,22 @@ def smoothstep(x):
 
 
 # --- Simulation ----------------------------------------------------------------------------
+# Anteil, mit dem der Oberkörper (und damit das iPhone) die Fahrtrichtung mitdreht.
+BODY_TURN = 0.35
+# Kippfehler der Apple-Lage (FUSION_PLAN 10, Nacharbeit): Lage-Filter ziehen in langen Kurven zur
+# scheinbaren Schwerkraft. Anteil 15 % des Querlast-Winkels, Tiefpass 3 s, dazu Rauschen 0,3°
+# (Gauss-Markov, τ 1 s; echtes Apple-Rauschen ist niederfrequent, nicht weiß).
+APPLE_TILT = dict(share=0.15, tau=3.0, noiseDeg=0.3, noiseTau=1.0)
+
 def simulate(seed=1, t_static0=20.0, t_run=120.0, t_static1=10.0, vmax=12.0, outage=(70.0, 80.0),
              outliers=((40.0, (25.0, 0.0, 0.0)), (95.0, (0.0, -30.0, 5.0))),
-             origin=(46.9725, 10.2990, 2720.0), azimuth_deg=20.0, imu_rate=100.0):
+             origin=(46.9725, 10.2990, 2720.0), azimuth_deg=20.0, imu_rate=100.0,
+             lift=None, apple_tilt=APPLE_TILT):
+    """`lift`: statt des Stands am Anfang eine Sesselliftfahrt (dict speed, climb in m/s): iPhone ruhig,
+    in Fahrt und steigend, danach fließend in die Abfahrt (`t_static0` = Dauer der Liftfahrt).
+    `apple_tilt`: Fehler der Apple-Lage im Kippen (siehe `APPLE_TILT`), None = perfekte Neigung."""
     rng = random.Random(seed)
+    rng_att = random.Random(seed + 7)          # eigener Zufall: GPS-Fehler bleiben wie ohne Lagefehler
     fine = 4                                   # interne Schritte je IMU-Messung
     dt = 1.0 / (imu_rate * fine)
     T = t_static0 + t_run + t_static1
@@ -160,13 +174,29 @@ def simulate(seed=1, t_static0=20.0, t_run=120.0, t_static1=10.0, vmax=12.0, out
 
     t = [i * dt for i in range(n)]
     s, pos = 0.0, []
-    for ti in t:
-        v = vmax * smoothstep((ti - t_static0) / 12) * smoothstep((t_static0 + t_run - ti) / 8)
-        s += v * dt
-        amp = 5.0 * smoothstep(s / 30)
-        y = amp * math.sin(2 * math.pi * s / lam)
-        pos.append((s * d_fall[0] + y * d_lat[0], s * d_fall[1] + y * d_lat[1],
-                    -s * math.tan(math.radians(17)) + 3 * math.sin(s / 50)))
+    if lift is None:
+        for ti in t:
+            v = vmax * smoothstep((ti - t_static0) / 12) * smoothstep((t_static0 + t_run - ti) / 8)
+            s += v * dt
+            amp = 5.0 * smoothstep(s / 30)
+            y = amp * math.sin(2 * math.pi * s / lam)
+            pos.append((s * d_fall[0] + y * d_lat[0], s * d_fall[1] + y * d_lat[1],
+                        -s * math.tan(math.radians(17)) + 3 * math.sin(s / 50)))
+    else:
+        # Lift: gerade, gleichmäßig steigend; ab `t_static0` fließend in die Abfahrt (keine Stufe in v)
+        v_lift, climb = lift["speed"], lift["climb"]
+        z, s_run = 0.0, 0.0
+        for ti in t:
+            b = smoothstep((ti - t_static0) / 4)             # 0 im Lift, 1 in der Abfahrt
+            v = (v_lift + (vmax - v_lift) * smoothstep((ti - t_static0) / 12)) * smoothstep((t_static0 + t_run - ti) / 8)
+            s += v * dt
+            if ti >= t_static0:
+                s_run += v * dt
+            vz_run = -v * (math.tan(math.radians(17)) - 3 / 50 * math.cos(s_run / 50))
+            z += ((1 - b) * climb + b * vz_run) * dt
+            amp = 5.0 * smoothstep(s_run / 30)
+            y = amp * math.sin(2 * math.pi * s_run / lam)
+            pos.append((s * d_fall[0] + y * d_lat[0], s * d_fall[1] + y * d_lat[1], z))
 
     def diff(arr):
         out = []
@@ -186,7 +216,9 @@ def simulate(seed=1, t_static0=20.0, t_run=120.0, t_static1=10.0, vmax=12.0, out
         w = smoothstep(sp / 2)
         psi_v = math.atan2(vx, vy) if sp > 1e-6 else az
         dev = math.atan2(math.sin(psi_v - az), math.cos(psi_v - az))
-        psi = az + 0.35 * dev * w
+        if lift is not None:                    # im Lift sitzt man still: kein Vorlehnen, kein Pendeln
+            w *= smoothstep((t[i] - t_static0) / 4)
+        psi = az + BODY_TURN * dev * w
         fwd = (math.sin(psi), math.cos(psi), 0.0)
         right = (math.cos(psi), -math.sin(psi), 0.0)
         up = (0.0, 0.0, 1.0)
@@ -206,6 +238,11 @@ def simulate(seed=1, t_static0=20.0, t_run=120.0, t_static1=10.0, vmax=12.0, out
     psi_ref = 1.1                               # Nordrichtung der Referenz ist beliebig
     drift = 0.0015                              # rad/s: langsame Gier-Drift der Apple-Lage
     imu = []
+    # Fehler der Apple-Lage im Kippen (Rotationsvektor im ENU-System): zieht in Kurven Richtung
+    # scheinbare Schwerkraft (Tiefpass auf den Kippwinkel der spezifischen Kraft), dazu langsames Rauschen.
+    tilt_err = [0.0, 0.0]
+    tilt_noise = [0.0, 0.0]
+    dt_imu = fine * dt
     for i in range(fine, n - fine, fine):
         R = Rs[i]
         Rt = mat_t(R)
@@ -214,10 +251,25 @@ def simulate(seed=1, t_static0=20.0, t_run=120.0, t_static1=10.0, vmax=12.0, out
         f_b = mat_vec(Rt, f_n)
         sp = math.hypot(vel[i][0], vel[i][1])
         vib = sp / vmax
+        if lift is not None and t[i] < t_static0:
+            vib = 0.02                          # Sessel: ruhig
         f_m = [f_b[k] + ba[k] + rng.gauss(0, 0.02) + vib * rng.gauss(0, 1.0) for k in range(3)]
         w_m = [w_true[k] + bg[k] + rng.gauss(0, 0.002) + vib * rng.gauss(0, 0.12) for k in range(3)]
         # Apple-Lage: wahre Lage, Referenz um psi_ref + Drift gedreht, dazu kleines Zittern
+        R_true = R
+        if apple_tilt is not None:
+            # Drehung, die die Senkrechte auf die scheinbare Schwerkraft kippt: (−f_N, f_E)/f_U (klein).
+            # Apples Lage hält dann die scheinbare Schwerkraft für senkrecht: Fehler = Gegendrehung.
+            app = [math.atan2(-f_n[1], f_n[2]), math.atan2(f_n[0], f_n[2])]
+            a = dt_imu / (apple_tilt["tau"] + dt_imu)
+            phi_n = math.exp(-dt_imu / apple_tilt["noiseTau"])
+            for k in range(2):
+                tilt_err[k] += a * (-apple_tilt["share"] * app[k] - tilt_err[k])
+                tilt_noise[k] = phi_n * tilt_noise[k] + math.sqrt(1 - phi_n ** 2) * rng_att.gauss(
+                    0, math.radians(apple_tilt["noiseDeg"]))
+            R = mat_mul(so3_exp([tilt_err[0] + tilt_noise[0], tilt_err[1] + tilt_noise[1], 0.0]), R)
         R_app = mat_mul(rot_z(psi_ref + drift * t[i]), R)
+        R = R_true
         R_app = mat_mul(R_app, so3_exp([rng.gauss(0, 0.002) for _ in range(3)]))
         total = [-x / G0 for x in f_m]          # gravity + userAcceleration (g)
         imu.append((t[i], total, w_m, quat_from_R(R_app)))
@@ -301,7 +353,7 @@ def truth_turns(t, vel, acc, g):
 
 
 # --- Ausgabe ----------------------------------------------------------------------------------
-def write(sim, replay_path, motion_path, name, start, uptime0=50_000.0, seed=1):
+def write(sim, replay_path, motion_path, name, start, uptime0=50_000.0, seed=1, rate=100.0):
     rng = random.Random(seed + 1)
     motion_file = motion_path.rsplit("/", 1)[-1]
     header = {"type": "header", "version": 1, "name": name,
@@ -336,12 +388,13 @@ def write(sim, replay_path, motion_path, name, start, uptime0=50_000.0, seed=1):
     # .skimotion: Kopf, dann Blöcke à 1 s (FUSION_PLAN 4.3, Format siehe ImuFileCodec.swift)
     ref_start = (start - datetime(2001, 1, 1, tzinfo=timezone.utc)).total_seconds()
     out = bytearray(b"SKIM")
-    out += struct.pack("<HHfd", 1, 0, 100.0, ref_start)
+    out += struct.pack("<HHfd", 1, 0, rate, ref_start)
     imu = sim["imu"]
     i = 0
     while i < len(imu):
-        block = imu[i:i + 100]
-        i += 100
+        per = int(rate)
+        block = imu[i:i + per]
+        i += per
         t_last = block[-1][0]
         anchor_uptime = uptime0 + t_last + 0.004            # Bündeln kurz nach der letzten Messung
         anchor_date = ref_start + t_last + 0.004 + rng.gauss(0, 0.002)
@@ -364,6 +417,14 @@ def make_fusion_demo(directory):
     start = datetime(2026, 1, 20, 9, 0, tzinfo=timezone.utc)
     write(sim, f"{directory}/ischgl_fusion_demo.skireplay", f"{directory}/ischgl_fusion_demo.skimotion",
           "Ischgl – Fusion-Demo (Abfahrt mit IMU)", start)
+    # Sessellift (40 s, 3 m/s, steigt 1 m/s, iPhone ruhig) direkt in die Abfahrt, 50 Hz
+    # Seed 5: roher GPS-Fehler wie bei der Demo (≈ 3 m RMS); mit Seed 1 läge er hier bei 4 m, und den
+    # langsamen GPS-Fehler kann keine Fusion entfernen (FUSION_PLAN 10, Phase 3).
+    lift = simulate(seed=5, t_static0=40.0, outage=(90.0, 100.0),
+                    outliers=((60.0, (25.0, 0.0, 0.0)), (115.0, (0.0, -30.0, 5.0))),
+                    imu_rate=50.0, lift=dict(speed=3.0, climb=1.0))
+    write(lift, f"{directory}/ischgl_fusion_lift.skireplay", f"{directory}/ischgl_fusion_lift.skimotion",
+          "Ischgl – Fusion-Demo (Sessellift in die Abfahrt)", start + timedelta(hours=1), seed=5, rate=50.0)
 
 
 if __name__ == "__main__":

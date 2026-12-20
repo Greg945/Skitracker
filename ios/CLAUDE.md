@@ -400,6 +400,14 @@ Harte Regeln:
   fusioniert 2,1 m RMS, 52/52 Schwünge. Python-Referenz in `Tools/reference_pipeline` (nur zum Lesen).
   UI-Test-Argument `-powerProfile <rawValue>`. Reine Rechenlogik lässt sich auf dem Mac mit `swiftc` und einem kleinen
   `main.swift` gegen `Skitracker/Core` vorab prüfen (kein Simulator); Tests trotzdem nur am iPhone.
+- 19.12.2026: **Version 2.7 (Build 17): Nacharbeit nach Review der Fusion** (Entscheidungen in `Docs/FUSION_PLAN.md`
+  Abschnitt 10 „Nacharbeit“). Filter startet in Fahrt aus dem GPS (Stillstand nur mit GPS-Bestätigung am Anfang),
+  Notausgang auch für die GPS-Geschwindigkeit, `FusedRun.algorithmVersion` 2. Sensoren im Lift starten, sobald es
+  3 s nicht mehr steigt (`PowerPolicy.liftEnding`). Live-Kurvenlage × Verhältnis Bahn/iPhone-Drehrate aus den
+  fusionierten Abfahrten des Tages (`TrackingEngine.addBodyTurnRatio`). IMU-Querkraft je Messung (`FusedRunCodec` v2)
+  als Gegenprobe, Kurvenlage gegen Hangneigung, Schwunggrenzen nach einem Halt. `imu_sim.py` mit Kippfehler der
+  Apple-Lage und neuem Replay `ischgl_fusion_lift`. Entwickler → „Fusion A/B“. Mac-Prüfstand jetzt unter
+  `build/harness` (in `ios/`, nicht im Repo).
 
 ## Offene Fragen
 

@@ -4,13 +4,16 @@ import Foundation
 /// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
-    static let number = "2.6"
-    static let build = 16
+    static let number = "2.7"
+    static let build = 17
     static let date = "19.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
-        "Karte nach Kurvenlage zeigt die ganze Bahn (kurze Stücke wurden verschluckt)",
-        "Status der Fusion für VoiceOver als eine Zeile, Tests am iPhone stabiler",
+        "Fusion startet auch in Fahrt (Sessellift, Sensoren erst beim Losfahren, nach dem Umstecken)",
+        "Technik: Sensoren starten schon an der Bergstation",
+        "Live-Kurvenlage wird nach der ersten fusionierten Abfahrt angeglichen (Oberkörper dreht nur teilweise mit)",
+        "Gegenprobe der Kurvenlage aus der IMU, Kurvenlage gegen die Hangneigung",
+        "Entwickler: Fusion A/B an echten Abfahrten vergleichen",
     ]
 
     static var display: String { "\(number) (Build \(build))" }

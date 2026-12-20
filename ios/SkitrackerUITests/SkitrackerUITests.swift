@@ -197,6 +197,25 @@ final class SkitrackerUITests: XCTestCase {
         if lean.exists { lean.tap() }
         sleep(2)
         attachScreenshot(app, name: "F4-Karte-Kurvenlage")
+
+        // Entwickler → Fusion A/B: dieselbe Abfahrt mit Apple-Lage und Gyroskop rechnen
+        openSettings(app)
+        let compare = app.buttons["settings.fusionCompare"].firstMatch
+        for _ in 0..<8 where !compare.isHittable { app.swipeUp() }
+        compare.tap()
+        // Im UI-Test liegen die Rohdaten nur im Speicher, nicht als Datei: dann zeigt die Seite den Hinweis.
+        XCTAssertTrue(app.navigationBars["Fusion A/B"].waitForExistence(timeout: 5))
+        let run = app.buttons["fusionCompare.run.0"].firstMatch
+        let empty = app.staticTexts["fusionCompare.empty"].firstMatch
+        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: run.exists ? run : empty)
+        waitForExpectations(timeout: 10)
+        attachScreenshot(app, name: "F5-Fusion-AB")
+        if run.exists {
+            run.tap()
+            let result = app.descendants(matching: .any)["fusionCompare.result"].firstMatch
+            XCTAssertTrue(result.waitForExistence(timeout: 90))
+            attachScreenshot(app, name: "F6-Fusion-AB-Abfahrt")
+        }
     }
 
     /// Piste bzw. Lift auf der Karte antippen: Detailblatt mit „Schon gefahren“, Zahlen und Fahrten.
@@ -374,6 +393,10 @@ final class SkitrackerUITests: XCTestCase {
         let board = app.descendants(matching: .any)["today.board"].firstMatch
         for _ in 0..<2 where !card.isHittable { board.swipeUp() }
         attachScreenshot(app, name: "L1-Technik-live")
+        // Live-Werte sind als Schätzung beschriftet (maßgeblich ist die fusionierte Abfahrt)
+        let estimate = app.descendants(matching: .any)["today.technique.estimate"].firstMatch
+        XCTAssertTrue(estimate.exists)
+        XCTAssertTrue(estimate.label.hasPrefix("Schätzung (live)"), estimate.label)
         let flash = app.descendants(matching: .any)["today.technique.jumpFlash"].firstMatch
         if flash.waitForExistence(timeout: 60) { attachScreenshot(app, name: "L2-Sprung-live") }
         app.buttons["today.stop"].tap()

@@ -245,7 +245,7 @@ struct RunAnalysisSection: View {
                 TurnAnalysisSection(report: turns, selection: $selectedTurn)
             }
         }
-        if let m = motion { MotionTechniqueSection(technique: m) }
+        if let m = motion { MotionTechniqueSection(technique: m, superseded: !(turns?.turns.isEmpty ?? true)) }
         if let t = technique { TechniqueSection(analysis: t) }
     }
 }
@@ -321,6 +321,8 @@ struct TechniqueSection: View {
 /// Technik aus den Bewegungssensoren: Aufkantwinkel, Kurven, G-Kraft, Sprünge.
 struct MotionTechniqueSection: View {
     let technique: MotionTechnique
+    /// Es gibt Schwünge aus der fusionierten Bahn: die gelten, das hier ist nur die Live-Schätzung.
+    var superseded = false
 
     private func degrees(_ v: Double) -> String { "\(Int(v.rounded()))°" }
 
@@ -365,9 +367,11 @@ struct MotionTechniqueSection: View {
                 }
             }
         } header: {
-            Text("Technik (Bewegungssensoren)")
+            Text(superseded ? "Technik live (Schätzung)" : "Technik (Bewegungssensoren)")
         } footer: {
-            Text("Aufkantwinkel geschätzt aus Drehrate (Gyroskop) und Tempo: tan φ = v · ω / g. Sprünge: Flugzeit, solange der Beschleunigungssensor fast 0 g misst. Bei kurzen Schwüngen dreht der Körper weniger als die Ski, der Winkel ist dann eher zu klein.")
+            Text(superseded
+                 ? "So wurde es live gemessen: aus der Drehrate des iPhones und dem Tempo. Maßgeblich sind die Schwünge aus der fusionierten Bahn oben. Sprünge: Flugzeit, solange der Beschleunigungssensor fast 0 g misst."
+                 : "Aufkantwinkel geschätzt aus Drehrate (Gyroskop) und Tempo: tan φ = v · ω / g. Sprünge: Flugzeit, solange der Beschleunigungssensor fast 0 g misst. Bei kurzen Schwüngen dreht der Körper weniger als die Ski, der Winkel ist dann eher zu klein; nach der ersten fusionierten Abfahrt des Tages gleicht die App das live aus.")
         }
     }
 }

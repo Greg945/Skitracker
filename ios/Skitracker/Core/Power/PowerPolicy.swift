@@ -165,6 +165,10 @@ nonisolated struct PowerPolicy: Sendable {
         /// (Abfahrt beginnt: GPS muss gleich genau sein).
         var liftExitWindow: TimeInterval = 8
         var liftExitClimbRate = 0.15
+        /// Bewegungssensoren schon starten, wenn es im Lift über so viele Sekunden nicht mehr steigt
+        /// (Rate unter `liftExitClimbRate`), also bevor der Zustand nach `liftExitWindow` auf Fahrt wechselt.
+        /// Sonst beginnen die IMU-Daten erst mitten in der Abfahrt (FUSION_PLAN 10, Nacharbeit).
+        var liftEndingWindow: TimeInterval = 3
         /// Schneller als das (m/s) oder diese Höhenänderung (m) weckt aus dem Stillstand.
         var wakeSpeed = 1.5
         var wakeAltitudeChange = 4.0
@@ -195,6 +199,15 @@ nonisolated struct PowerPolicy: Sendable {
 
     /// GPS-Einstellung für den aktuellen Zustand.
     var configuration: LocationConfiguration { plan.configuration(for: state) }
+
+    /// Im Lift, aber das Steigen hat aufgehört (Bergstation): gleich beginnt vermutlich die Abfahrt.
+    var liftEnding: Bool {
+        guard state == .lift, let recent = climbRate(over: tuning.liftEndingWindow) else { return false }
+        return recent < tuning.liftExitClimbRate
+    }
+
+    /// Ob die Bewegungssensoren jetzt laufen sollen (Plan, Zustand, Ende der Liftfahrt).
+    var motionActive: Bool { plan.motionActive(in: state, liftEnding: liftEnding) }
 
     static func configuration(for state: State, settings: PowerSettings) -> LocationConfiguration {
         settings.plan().configuration(for: state)

@@ -27,6 +27,9 @@ final class FusionService {
     @ObservationIgnored var tuning: () -> FusionTuning = { .standard }
     /// Wird je gerechneter Abfahrt mit der Rechenzeit (s) gerufen (Akku-Statistik).
     @ObservationIgnored var onComputed: ((Double) -> Void)?
+    /// Je gespeicherter Abfahrt (Tag, Ergebnis): z. B. das Verhältnis der Drehraten für die Live-Kurvenlage.
+    @ObservationIgnored var onFused: ((UUID, FusedRun) -> Void)?
+    @ObservationIgnored var turnTuning: () -> TurnTuning = { .standard }
     @ObservationIgnored private var pending: [() async -> Void] = []
     @ObservationIgnored private var draining = false
 
@@ -61,6 +64,24 @@ final class FusionService {
     /// Von Hand eine Abfahrt neu rechnen. Gibt zurück, ob es geklappt hat.
     func fuse(segment: Segment, in day: SkiDayRecord) async -> Bool {
         await compute(runs: [(segment.start, segment.end)], day: day, source: .files(rawFiles(for: day)), force: true) > 0
+    }
+
+    /// Entwickler: eine Abfahrt mit beiden Lage-Varianten rechnen (A = Apple-Lage, B = Gyroskop), ohne zu
+    /// speichern (FUSION_PLAN 10, Nacharbeit 3). nil, wenn eine Variante nicht rechnen konnte.
+    func compareVariants(segment: Segment, in day: SkiDayRecord) async -> (apple: FusedRun, gyro: FusedRun)? {
+        isRunning = true
+        defer { isRunning = false }
+        var a = tuning(), b = tuning()
+        a.attitudeSource = .apple
+        b.attitudeSource = .gyro
+        let turns = turnTuning(), source = Source.files(rawFiles(for: day))
+        let runs = [(segment.start, segment.end)]
+        let result = await Task.detached(priority: .userInitiated) {
+            (Self.fuse(runs: runs, source: source, tuning: a, turns: turns).first?.2,
+             Self.fuse(runs: runs, source: source, tuning: b, turns: turns).first?.2)
+        }.value
+        guard let apple = result.0, let gyro = result.1 else { return nil }
+        return (apple, gyro)
     }
 
     /// Beim Laden (App offen): fehlende Abfahrten der letzten Tage nachholen.
@@ -99,10 +120,10 @@ final class FusionService {
         }
         isRunning = true
         defer { isRunning = false }
-        let tuning = tuning()
+        let tuning = tuning(), turns = turnTuning()
         let started = Date()
         let results = await Task.detached(priority: .utility) {
-            Self.fuse(runs: runs, source: source, tuning: tuning)
+            Self.fuse(runs: runs, source: source, tuning: tuning, turns: turns)
         }.value
         var stored = 0
         for (start, end, run) in results {
@@ -110,6 +131,7 @@ final class FusionService {
             do {
                 try repository.store(fused: run, from: start, to: end, in: day)
                 stored += 1
+                onFused?(day.id, run)
             } catch {
                 lastMessage = error.localizedDescription
             }
@@ -127,7 +149,8 @@ final class FusionService {
     }
 
     /// Reine Rechnung, ohne Main Actor: Rohdaten laden, je Abfahrt fusionieren, auf die Abfahrt kürzen.
-    nonisolated static func fuse(runs: [(Date, Date)], source: Source, tuning: FusionTuning) -> [(Date, Date, FusedRun?)] {
+    nonisolated static func fuse(runs: [(Date, Date)], source: Source, tuning: FusionTuning,
+                                 turns: TurnTuning = .standard) -> [(Date, Date, FusedRun?)] {
         var locations: [LocationReading] = [], altitudes: [AltitudeReading] = []
         var memoryBatches: [ImuBatch] = [], imuFiles: [URL] = []
         switch source {
@@ -154,7 +177,7 @@ final class FusionService {
             for data in mapped { batches += ImuFileCodec.batches(in: data, from: from, to: to) }
             guard let input = FusionInput.make(locations: locations, altitudes: altitudes, batches: batches,
                                                from: start, to: end, tuning: tuning),
-                  let run = FusionEngine.fuse(input, tuning: tuning) else { return (start, end, nil) }
+                  let run = FusionEngine.fuse(input, tuning: tuning, turns: turns) else { return (start, end, nil) }
             let trimmed = run.trimmed(from: start, to: end)
             return (start, end, trimmed.samples.count > 10 ? trimmed : nil)
         }

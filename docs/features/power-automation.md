@@ -23,6 +23,8 @@ Spart Akku durch angepasste GPS-Raten und startet/stoppt optional automatisch.
   Banner auf Heute nennt den Grund. Lädt der Akku wieder über die Grenze, bleibt das Sparen bis zum Ende der Aufzeichnung.
 - Raus aus dem Lift nach 8 s ohne Steigen, Auto-Pause nach 2 min Stillstand, Aufwachen per Tempo,
   Höhenänderung ≥ 4 m oder Aktivität.
+- Bewegungssensoren, die im Lift ruhen (z. B. „Technik“), starten schon, sobald es im Lift 3 s lang nicht mehr
+  steigt (Bergstation), nicht erst beim Wechsel auf Fahrt nach 8 s (seit 2.7). GPS bleibt bis dahin gedrosselt.
 - Auto-Start (Standard aus): Gebiet um das Skigebiet überwachen, dann Mitteilung oder direkter Start.
 - Auto-Stopp: 20 min außerhalb des Gebiets oder ab 15 Uhr 45 min Ruhe.
 - Akkuverbrauch wird je Profil gemessen, beim Benutzerdefinierten Plan je Plan-Einstellung; dazu die mittlere

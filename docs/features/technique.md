@@ -1,6 +1,6 @@
 # Technik-Analyse (Schwünge, Aufkanten, Sprünge)
 
-**Stand:** iOS ✅ seit 1.3, Live-Kurvenlage mit Radius seit 2.2 · Android 🟡 (ohne zeitgleiche Kurvenlage)
+**Stand:** iOS ✅ seit 1.3, Live-Kurvenlage mit Radius seit 2.2, angeglichen an die Fusion seit 2.7 · Android 🟡 (ohne zeitgleiche Kurvenlage)
 
 ## Was es tut
 Schätzt Fahrstil aus GPS und (optional) Bewegungssensoren, auch live auf Heute.
@@ -14,6 +14,12 @@ Schätzt Fahrstil aus GPS und (optional) Bewegungssensoren, auch live auf Heute.
 - Kurvenlage live (seit 2.2): Drehrate und Tempo zum **selben Zeitpunkt** (Doppler-Tempo zwischen zwei GPS-Punkten
   interpoliert), tan φ = v·ω/g, dazu Kurvenradius r = v/|ω| (nur in einem plausiblen Bereich, sonst leer) und die
   mittlere Drehrate. Gespeichert je Trackpunkt (Format v3, siehe `../formats.md`).
+- Angleichung (seit 2.7): Der Oberkörper dreht in Kurven nur teilweise mit, die Drehrate des Handys ist also zu
+  klein (Kurvenlage zu klein, Radius zu groß). Nach jeder fusionierten Abfahrt kommt das Verhältnis Bahn/Handy
+  dazu; live zählt die Drehrate × Median dieser Verhältnisse des Tages (Startwert 1, Grenzen 1–4,
+  `MotionTuning.minBodyTurnRatio`/`maxBodyTurnRatio`). Ohne Fusion (Profil „Ausgewogen“) bleibt es bei 1.
+  Auf Heute steht „Schätzung (live)“, nach der Angleichung mit Faktor („angeglichen ×2,5“). In der Abfahrt gelten
+  die Schwünge aus der fusionierten Bahn („maßgeblich“); der Live-Abschnitt heißt dann „Technik live (Schätzung)“.
 - Genaue Schwünge aus der fusionierten Bahn: siehe [Sensorfusion](sensor-fusion.md).
 - Live-Karte auf Heute: Neigungszeiger, Radius, G-Kraft, Tageswerte, Sprung-Abzeichen mit Haptik.
 
@@ -27,4 +33,6 @@ Android: Beschleunigung (`TYPE_LINEAR_ACCELERATION`, `TYPE_GRAVITY`) und Gyrosko
 die iOS-Konvention (g, Vorzeichen), damit Schwellwerte und Replays gleich bleiben. Braucht `HIGH_SAMPLING_RATE_SENSORS`.
 
 ## Tests
-Replay `ischgl_technique_demo` (mit Bewegungsdaten); iOS `ios/SkitrackerTests/Analysis/LiveLeanTests.swift`.
+Replay `ischgl_technique_demo` (mit Bewegungsdaten); iOS `ios/SkitrackerTests/Analysis/LiveLeanTests.swift`
+(Kreis mit 35 % Rumpfdrehung: nach Angleichung ± 5°), `FusionTests.liveLeanMatchesTruthAfterCorrection`
+(Fusions-Demo: je Schwung im Mittel ≤ 4° statt 26° daneben).

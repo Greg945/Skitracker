@@ -73,10 +73,11 @@ nonisolated struct SensorPlan: Codable, Hashable, Sendable {
         }
     }
 
-    /// Ob die Bewegungssensoren in diesem Zustand laufen.
-    func motionActive(in state: PowerPolicy.State) -> Bool {
+    /// Ob die Bewegungssensoren in diesem Zustand laufen. `liftEnding`: im Lift, aber es steigt nicht
+    /// mehr (Bergstation) – dann laufen sie schon, damit die Abfahrt von Anfang an Rohdaten hat.
+    func motionActive(in state: PowerPolicy.State, liftEnding: Bool = false) -> Bool {
         guard motion != .off else { return false }
-        return state == .moving || motionInLift
+        return state == .moving || motionInLift || (state == .lift && liftEnding)
     }
 
     /// Geschätzte Rohdatenmenge pro Stunde Fahrt (MB), für die Hinweistexte.

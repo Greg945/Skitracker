@@ -76,6 +76,34 @@ struct PowerPolicyTests {
         }
     }
 
+    /// Profil „Technik“ (Sensoren im Lift aus): Die Bewegungssensoren laufen schon, sobald es an der
+    /// Bergstation nicht mehr steigt, also spätestens 4 s nach Beginn der Abfahrt – nicht erst nach dem
+    /// Wechsel auf „Fahrt“ (8 s ohne Steigen). Im Lift selbst bleiben sie aus.
+    @Test(arguments: replays)
+    func motionStartsAtTheTopOfTheLift(file: String) async throws {
+        let log = try await load(file)
+        var settings = PowerSettings()
+        settings.profile = .technique
+        #expect(!settings.plan().motionInLift)
+        var policy = PowerPolicy(settings: settings)
+        var active: [(offset: TimeInterval, on: Bool)] = []
+        for e in log.entries {
+            _ = policy.process(e.event)
+            if active.last?.on != policy.motionActive { active.append((e.offset, policy.motionActive)) }
+        }
+        func on(at t: TimeInterval) -> Bool { active.last { $0.offset <= t }?.on ?? false }
+        let parts = intervals(log)
+        var checked = 0
+        for (prev, run) in zip(parts, parts.dropFirst()) where prev.kind == .lift && run.kind == .run
+            && prev.range.upperBound - prev.range.lowerBound > 120 {
+            #expect(on(at: run.range.lowerBound + 4), "\(file) Abfahrt bei \(Int(run.range.lowerBound)) s ohne Sensoren")
+            let inner = stride(from: prev.range.lowerBound + 45, to: prev.range.upperBound - 15, by: 5)
+            #expect(inner.filter { on(at: $0) }.count <= 1, "\(file) Sensoren im Lift bei \(Int(prev.range.lowerBound)) s")
+            checked += 1
+        }
+        #expect(checked > 0)
+    }
+
     @Test func autoPauseOffNeverThrottlesStillstand() async throws {
         let log = try await load("ischgl_synthetic_day.skireplay")
         var settings = PowerSettings.standard

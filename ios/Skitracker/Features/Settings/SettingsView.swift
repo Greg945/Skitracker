@@ -72,6 +72,10 @@ struct SettingsView: View {
                             SettingsRow(title: "Replay-Diagnose", systemImage: "play.rectangle", tint: Theme.lift)
                         }
                         .accessibilityIdentifier("settings.diagnostics")
+                        NavigationLink { FusionCompareView() } label: {
+                            SettingsRow(title: "Fusion A/B", systemImage: "point.3.filled.connected.trianglepath.dotted", tint: Theme.accent)
+                        }
+                        .accessibilityIdentifier("settings.fusionCompare")
                         NavigationLink {
                             SettingsPage(title: "Testmodus") { testModeSection }
                         } label: {
@@ -83,7 +87,7 @@ struct SettingsView: View {
                     } header: {
                         Text("Entwickler")
                     } footer: {
-                        Text("Sensor-Labor: jeder Sensor einzeln mit Live-Kurven und CSV-Export (wie phyphox). Sensoren live: was die Aufzeichnung bekommt. Dazu Replays und Testdaten.")
+                        Text("Sensor-Labor: jeder Sensor einzeln mit Live-Kurven und CSV-Export (wie phyphox). Sensoren live: was die Aufzeichnung bekommt. Fusion A/B: echte Abfahrten mit Apple-Lage und mit Gyroskop rechnen und vergleichen. Dazu Replays und Testdaten.")
                     }
 
                     Section("Info") {

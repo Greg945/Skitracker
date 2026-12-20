@@ -35,6 +35,8 @@ final class TrackingService {
     private(set) var mode: TrackingMode = .ski
     /// Technik live (Aufkantwinkel, G-Kraft, Kurven, Sprünge), gedrosselt veröffentlicht.
     private(set) var technique = LiveTechnique()
+    /// Faktor der Live-Kurvenlage (Bahn-/iPhone-Drehrate, 1 = noch keine fusionierte Abfahrt heute).
+    private(set) var liveBodyTurnRatio = 1.0
     @ObservationIgnored private var workingTechnique = LiveTechnique()
     /// Liefert den Modus für einen neuen Tag (aus den Einstellungen).
     @ObservationIgnored var trackingMode: () -> TrackingMode = { .ski }
@@ -145,6 +147,7 @@ final class TrackingService {
             mode = trackingMode()
             let day = try repository.startDay(at: .now, mode: mode)
             engine = TrackingEngine(tuning: mode.trackingTuning)
+            liveBodyTurnRatio = engine.bodyTurnRatio
             dayPoints = []
             segments = []
             workingTechnique = LiveTechnique()
@@ -161,6 +164,7 @@ final class TrackingService {
         state = .starting
         mode = day.mode
         engine = repository.engine(of: day) ?? TrackingEngine(tuning: mode.trackingTuning)
+        liveBodyTurnRatio = engine.bodyTurnRatio
         dayPoints = repository.points(of: day)
         workingTechnique = LiveTechnique(points: dayPoints, tuning: mode.trackingTuning.motion)
         resumedAfterRestart = true
@@ -286,7 +290,7 @@ final class TrackingService {
     private func updateMotionPause() {
         let plan = policy.plan
         for source in motionSources where source.motionLevel != plan.motion { source.motionLevel = plan.motion }
-        let paused = !plan.motionActive(in: policy.state)
+        let paused = !policy.motionActive
         for source in pausables where source.isPaused != paused { source.isPaused = paused }
     }
 
@@ -302,7 +306,9 @@ final class TrackingService {
             }
         default: break
         }
+        let motionWasActive = policy.motionActive
         if let c = policy.process(event) { applyConfiguration(c) }
+        if policy.motionActive != motionWasActive { updateMotionPause() }
         if powerState != policy.state {
             let wasMoving = powerState == .moving
             powerState = policy.state
@@ -363,6 +369,14 @@ final class TrackingService {
     }
 
     /// Im Lift: die gerade beendete Abfahrt fusionieren (Plan „nach jeder Abfahrt“).
+    /// Verhältnis Bahn-/iPhone-Drehrate aus einer fusionierten Abfahrt des laufenden Tages: Die
+    /// Live-Kurvenlage nutzt es ab dem nächsten Punkt (FUSION_PLAN 10, Nacharbeit 2).
+    func addBodyTurnRatio(_ ratio: Double, dayID: UUID) {
+        guard state == .recording, day?.id == dayID else { return }
+        engine.addBodyTurnRatio(ratio)
+        liveBodyTurnRatio = engine.bodyTurnRatio
+    }
+
     private func fuseFinishedRun(at time: Date) {
         let plan = policy.plan
         guard plan.fusionEnabled, plan.fusion == .afterRun, let fusion, let day else { return }

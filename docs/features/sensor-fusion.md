@@ -1,6 +1,6 @@
 # Sensorfusion und Schwung-Analyse
 
-**Stand:** iOS ✅ seit 2.3 (Build 12), Schwünge seit 2.4, Hangneigung seit 2.6 · Android ⏳
+**Stand:** iOS ✅ seit 2.3 (Build 12), Schwünge seit 2.4, Hangneigung seit 2.6, Start in Fahrt und IMU-Gegenprobe seit 2.7 · Android ⏳
 
 ## Was es tut
 Rechnet nach einer Abfahrt GPS, Beschleunigung, Gyroskop und Barometer zu einer genauen, geglätteten Bahn
@@ -17,6 +17,15 @@ zusammen (25 Werte pro Sekunde). Daraus kommen die Schwünge mit Kurvenlage, Rad
   GPS-Ausreißer werden per χ²-Test abgelehnt; nach 5 Ablehnungen in Folge wird ein dauerhafter Sprung trotzdem
   angenommen. Stillstand (ZUPT/ZARU) stützt Tempo und Drehrate. Danach vorwärts wie rückwärts geglättet (RTS).
   Umstecken des Handys mitten in der Fahrt wird erkannt und getrennt gerechnet. Schwellwerte: `FusionTuning`.
+- Start (seit 2.7): im Stillstand nur, wenn auch GPS steht (< 1 m/s) und der Stillstand höchstens 2 s nach Beginn
+  der Daten liegt; dann v = 0. Sonst beginnen die Daten in Fahrt (Sessellift: Handy ruhig, aber 3 m/s; Sensoren erst
+  beim Losfahren; Teilstück nach dem Umstecken): Starttempo aus dem nächsten GPS-Fix mit Tempo (höchstens 3 s
+  entfernt, senkrecht 0 ± 1 m/s), Startposition aus dem nächsten Fix, fortgeschrieben. Auch die GPS-Geschwindigkeit
+  hat den Notausgang nach 5 Ablehnungen.
+- Je Abfahrt entsteht das Verhältnis Drehrate der Bahn / Drehrate des Handys (wie stark der Oberkörper mitdreht);
+  es gleicht die Live-Kurvenlage für den Rest des Tages an (siehe [Technik-Analyse](technique.md)).
+- Entwickler: Einstellungen → Entwickler → **Fusion A/B** rechnet eine echte Abfahrt mit Apple-Lage (A) und
+  Gyroskop (B) und zeigt den Unterschied (Abstand der Bahnen in m, Neigung und Gier in °), beide als CSV.
 - Ergebnis je Abfahrt gespeichert (auch im Backup), Export als CSV oder GPX im Abfahrtsdetail.
 - Abfahrtsdetail, Abschnitt „Bahn“: Quelle („GPS + Sensoren, geglättet“ bzw. „Nur GPS“), Qualität
   (GPS angenommen/abgelehnt, Genauigkeit 1 σ, Messrate, Umstecken).
@@ -24,7 +33,9 @@ zusammen (25 Werte pro Sekunde). Daraus kommen die Schwünge mit Kurvenlage, Rad
 - Schwünge aus der Krümmung der fusionierten Bahn (nicht aus der Drehrate des Rumpfs): Tempo-Vektor über 0,3 s
   gemittelt, Tiefpass 1,5 Hz vorwärts/rückwärts, Seitenwechsel mit Hysterese 0,15. Ein Schwung zählt ab 0,4 s
   Dauer, 3 m/s Tempo und 10° Kurvenlage. Kurvenlage und Radius am Scheitel (± 0,1 s), „stark aufgekantet“ ab 35°,
-  Gegenprobe der Kurvenlage aus der Seitenkraft. Kurz/lang: Radius < 12 m und Dauer < 1,6 s bzw. > 25 m oder > 3 s.
+  Gegenprobe der Kurvenlage aus der Querkraft der Bewegungssensoren (seit 2.7, sonst aus der Bahn); weicht sie
+  > 10° ab, ist der Schwung „unsicher“. Mit Höhenmodell Kurvenlage gegen die Hangneigung: atan(v·ω / (g·cos θ)).
+  Nach einem Halt beginnt der erste Schwung frühestens beim Losfahren (≥ 3 m/s). Kurz/lang: Radius < 12 m und Dauer < 1,6 s bzw. > 25 m oder > 3 s.
   Anzeige: Anzahl (links/rechts), Stil, Rhythmus, Anteil stark aufgekantet, Ø Radius, Ø Dauer, Ø Hang (Gelände),
   Vergleich links/rechts, Kurvenlage-Diagramm. Schwellwerte: `TurnTuning`.
 - Hangneigung am Scheitel aus dem eingebauten Höhenmodell (`<id>.terrain.pmtiles`, offline, ± 1 m an den
@@ -46,7 +57,11 @@ zusammen (25 Werte pro Sekunde). Daraus kommen die Schwünge mit Kurvenlage, Rad
 
 ## Tests
 - Replay `ischgl_fusion_demo` (+ `.skimotion`, erzeugt mit `ios/Tools/imu_sim.py`, mit Wahrheit `truthPose`/`truthTurn`):
-  horizontal ≤ 3 m RMS (erreicht 2,1 m), max ≤ 5 m, 10-s-GPS-Ausfall ≤ 3 m, Tempo ≤ 0,2 m/s RMS, Roll/Nick ≤ 2°,
-  Gier ≤ 5°; 52/52 Schwünge, Dauer ± 0,1 s, Radius −4 … +13 %, Kurvenlage ± 3°.
+  horizontal ≤ 3 m RMS (erreicht 2,1 m), max ≤ 5 m, 10-s-GPS-Ausfall ≤ 3 m, Tempo ≤ 0,2 m/s RMS, Roll/Nick ≤ 3,5°
+  (Simulation mit Kippfehler der Apple-Lage in Kurven, erreicht 3,0°), Gier ≤ 5°; 52/52 Schwünge, Dauer ± 0,1 s,
+  Radius −4 … +13 %, Kurvenlage ± 3°.
+- Dieselben Schwellen, wenn die IMU-Daten erst in Fahrt beginnen (5 m/s), nach einem Sessellift (Replay
+  `ischgl_fusion_lift`, 50 Hz, Lift mit ruhigem Handy direkt in die Abfahrt) und im Teilstück nach dem Umstecken;
+  in den ersten 5 s jeweils ≤ 5 m.
 - iOS: `ios/SkitrackerTests/Fusion/FusionTests.swift`, `TurnSegmentationTests.swift`, `TerrainTests.swift`,
-  UI-Test `testFusionDemoReplay`.
+  UI-Test `testFusionDemoReplay`; Halt mitten im Schwung in `TurnSegmentationTests.firstTurnAfterAHaltStartsWhenMoving`.

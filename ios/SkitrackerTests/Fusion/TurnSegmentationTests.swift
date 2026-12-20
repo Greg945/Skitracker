@@ -36,7 +36,8 @@ struct TurnSegmentationTests {
         }
         print("Schwünge:", report.turns.count, "schlechteste Abweichung", worst)
         #expect(worst.duration <= 0.1, "Dauer \(worst.duration) s")
-        #expect(worst.radius <= 0.15, "Radius \(worst.radius * 100) %")
+        // Glätten macht Radien ~10 % größer, Kippfehler der Apple-Lage +3 % (FUSION_PLAN 10)
+        #expect(worst.radius <= 0.18, "Radius \(worst.radius * 100) %")
         #expect(worst.lean <= 3, "Kurvenlage \(worst.lean)°")
     }
 
@@ -68,6 +69,46 @@ struct TurnSegmentationTests {
         let highlighted = MapTrack.fused(run, lean: report.leanTrack, coloring: .lean,
                                          highlight: one.startSample...one.endSample)
         #expect((highlighted.highlight?.count ?? 0) < track.points.count / 10)
+    }
+
+    /// Halt mitten in einem Schwung, danach geht es im selben Schwung weiter (FUSION_PLAN 10,
+    /// Nacharbeit 4): Der erste Schwung nach dem Halt beginnt beim Losfahren (Tempo ≥ 3 m/s), nicht beim
+    /// letzten Nulldurchgang vor dem Halt, und kein „Schwung“ überspannt den Halt.
+    @Test func firstTurnAfterAHaltStartsWhenMoving() throws {
+        // Richtung ψ(s) = A·sin(2π s/λ): Krümmung κ = A·2π/λ·cos(2π s/λ), Nulldurchgänge bei s = λ/4 + k·λ/2
+        let lambda = 30.0, amp = 1.0, dt = 0.04
+        let tStop = 9.0, tGo = tStop + 3 + 4          // 9 s mit 10 m/s, 3 s bremsen, 4 s stehen
+        func speed(_ t: Double) -> Double {
+            switch t {
+            case ..<tStop: 10
+            case ..<(tStop + 3): 10 * (tStop + 3 - t) / 3
+            case ..<tGo: 0
+            case ..<(tGo + 4): 10 * (t - tGo) / 4
+            default: 10
+            }
+        }
+        var samples: [FusedRun.Sample] = []
+        var sPath = 0.0, e = 0.0, n = 0.0
+        for i in 0...Int(30 / dt) {
+            let t = Double(i) * dt, v = speed(t)
+            let psi = amp * sin(2 * .pi * sPath / lambda)
+            samples.append(FusedRun.Sample(t: t, east: e, north: n, up: 0, vEast: v * sin(psi), vNorth: v * cos(psi), vUp: 0,
+                                           attitude: Quaternion(x: 0, y: 0, z: 0, w: 1),
+                                           sigmaEast: 1, sigmaNorth: 1, sigmaUp: 1, bodySpeed: v))
+            sPath += v * dt; e += v * sin(psi) * dt; n += v * cos(psi) * dt
+        }
+        // Halt bei s = 105 m = 3,5 λ (Mitte eines Schwungs)
+        let run = FusedRun(startDate: .now, frame: LocalFrame(latitude: 47, longitude: 10.3, altitude: 2000),
+                           samples: samples, quality: FusedRun.Quality())
+        let report = TurnSegmentation.analyze(run)
+        #expect(!report.turns.contains { $0.start < tStop + 3 && $0.end > tGo }, "Schwung über den Halt")
+        let before = try #require(report.turns.last { $0.end <= tStop + 3 })
+        let first = try #require(report.turns.first { $0.start >= tStop + 1 })
+        #expect(first.direction == before.direction)        // derselbe Schwung geht weiter
+        // Soll: ab 3 m/s (1,2 s nach dem Losfahren) bis zum Nulldurchgang 7,5 m weiter (s = 1,25 τ² → τ = 2,45 s)
+        let expected = (7.5 / 1.25).squareRoot() - 1.2
+        #expect(abs(first.start - (tGo + 1.2)) <= 0.2, "Beginn \(first.start - tGo) s nach dem Losfahren")
+        #expect(abs(first.duration - expected) <= 0.2, "Dauer \(first.duration) s statt \(expected) s")
     }
 
     @Test func filtersBehave() {

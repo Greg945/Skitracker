@@ -7,7 +7,7 @@ nonisolated enum FusionEngine {
     typealias V = SIMD3<Double>
 
     /// Fusioniert die Eingabe; teilt beim Umstecken des iPhones und rechnet die Teile getrennt.
-    static func fuse(_ input: FusionInput, tuning: FusionTuning = .standard) -> FusedRun? {
+    static func fuse(_ input: FusionInput, tuning: FusionTuning = .standard, turns: TurnTuning = .standard) -> FusedRun? {
         let clock = Date()
         let splits = repositionTimes(input, tuning: tuning)
         var bounds = [input.imu.first?.t ?? 0] + splits + [input.imu.last?.t ?? 0]
@@ -34,8 +34,10 @@ nonisolated enum FusionEngine {
         quality.attitudeUncertain = quality.yawScoreGap < tuning.yawUncertainGap
         let sig = samples.map { max($0.sigmaEast, $0.sigmaNorth) }.sorted()
         quality.medianHorizontalSigma = sig[sig.count / 2]
-        quality.computeSeconds = Date().timeIntervalSince(clock)
-        return FusedRun(startDate: input.startDate, frame: input.frame, samples: samples, quality: quality)
+        var run = FusedRun(startDate: input.startDate, frame: input.frame, samples: samples, quality: quality)
+        run.quality.bodyTurnRatio = TurnSegmentation.bodyTurnRatio(run, imu: input.imu, tuning: turns)
+        run.quality.computeSeconds = Date().timeIntervalSince(clock)
+        return run
     }
 
     // MARK: Vorverarbeitung
@@ -161,6 +163,11 @@ nonisolated enum FusionEngine {
         var p0: V
         var sigP0: V
         var bb0: Double
+        /// Startgeschwindigkeit (ENU) und ihre Kovarianz: 0 im Stillstand, sonst aus dem GPS
+        var v0 = V.zero
+        var covV0 = simd_double3x3(diagonal: V(repeating: 0))
+        /// true: Start im Stillstand (v = 0), false: Start in Fahrt
+        var standstill = true
     }
 
     final class Run {
@@ -191,7 +198,7 @@ nonisolated enum FusionEngine {
         let stat = staticMask(imu, tuning: tuning)
         let zupt = zuptAllowed(part, staticMask: stat, tuning: tuning)
         let g = LocalFrame.normalGravity(latitude: input.frame.latitude, altitude: input.frame.altitude)
-        let ini = initialize(part, staticMask: stat, tuning: tuning)
+        let ini = initialize(part, zuptMask: zupt, tuning: tuning)
 
         // Yaw-Suche: mehrere Startrichtungen kurz durchrechnen, die mit der besten GPS-Übereinstimmung gewinnt
         var scores: [(yaw: Double, score: Double)] = []
@@ -218,40 +225,71 @@ nonisolated enum FusionEngine {
         quality.initialYawDeg = yaw0 * 180 / .pi
         quality.imuRate = Double(imu.count - 1) / max(imu.last!.t - imu.first!.t, 1e-3)
 
-        let samples = smooth(run, tuning: tuning)
+        var samples = smooth(run, tuning: tuning)
+        addImuForces(&samples, imu: imu)
         return FusedRun(startDate: input.startDate, frame: input.frame, samples: samples, quality: quality)
     }
 
-    static func initialize(_ input: FusionInput, staticMask: [Bool], tuning: FusionTuning) -> Init {
+    /// Startzustand. Im Stillstand (nur einer, den auch GPS bestätigt: `zuptAllowed`, ab
+    /// `initStandstillWithin` s nach dem Anfang) mit v = 0; sonst beginnen die Daten in Fahrt (Sessellift,
+    /// Bewegungssensoren erst beim Losfahren gestartet, Teilstück nach dem Umstecken): Geschwindigkeit aus
+    /// dem zeitlich nächsten GPS-Fix mit Tempo, Position aus dem nächsten Fix, auf den Start fortgeschrieben.
+    static func initialize(_ input: FusionInput, zuptMask: [Bool], tuning: FusionTuning) -> Init {
         let imu = input.imu
         let rate = Double(imu.count - 1) / max(imu.last!.t - imu.first!.t, 1e-3)
-        // erster Stillstand von mindestens 1 s, sonst der Anfang
-        var i0 = 0, bg = V.zero
+        let start = imu[0].t
+        // erster bestätigter Stillstand von mindestens 1 s
+        var still: Range<Int>?
         var i = 0
         while i < imu.count {
-            guard staticMask[i] else { i += 1; continue }
+            guard zuptMask[i] else { i += 1; continue }
             var j = i
-            while j < imu.count, staticMask[j] { j += 1 }
-            if Double(j - i) >= rate {
-                i0 = i
-                if tuning.attitudeSource == .gyro {
-                    bg = imu[i..<j].reduce(V.zero) { $0 + $1.w } / Double(j - i)
-                }
-                break
-            }
+            while j < imu.count, zuptMask[j] { j += 1 }
+            if Double(j - i) >= rate { still = i..<j; break }
             i = j
         }
-        let t0 = imu[i0].t
-        let gnss = input.gnss
-        let k = gnss.firstIndex { $0.t >= t0 - 2 } ?? 0
-        let p0: V, sig: V
-        if abs(gnss[k].t - t0) < 5 {
-            p0 = gnss[k].position; sig = gnss[k].sigma
-        } else {
-            p0 = gnss[k].position; sig = V(1e3, 1e3, 1e3)
+        var bg = V.zero
+        if tuning.attitudeSource == .gyro, let r = still {
+            bg = imu[r].reduce(V.zero) { $0 + $1.w } / Double(r.count)
         }
-        let h0 = input.baro.first { $0.t >= t0 - 1 }?.height ?? input.baro.first?.height ?? 0
-        return Init(i0: i0, tilt: SO3.matrix(imu[i0].q), bg: bg, p0: p0, sigP0: sig, bb0: p0.z - h0)
+        let gnss = input.gnss
+        let h0: (Double) -> Double = { t in input.baro.first { $0.t >= t - 1 }?.height ?? input.baro.first?.height ?? 0 }
+
+        if let r = still, imu[r.lowerBound].t - start <= tuning.initStandstillWithin {
+            let i0 = r.lowerBound, t0 = imu[i0].t
+            let k = gnss.firstIndex { $0.t >= t0 - 2 } ?? 0
+            let p0 = gnss[k].position
+            let sig = abs(gnss[k].t - t0) < 5 ? gnss[k].sigma : V(1e3, 1e3, 1e3)
+            let v = tuning.initVelocity * tuning.initVelocity
+            return Init(i0: i0, tilt: SO3.matrix(imu[i0].q), bg: bg, p0: p0, sigP0: sig, bb0: p0.z - h0(t0),
+                        v0: .zero, covV0: simd_double3x3(diagonal: V(v, v, v)), standstill: true)
+        }
+
+        // Start in Fahrt
+        let t0 = start
+        let vv = tuning.initVerticalVelocity * tuning.initVerticalVelocity
+        var v0 = V.zero
+        var cov = simd_double3x3(diagonal: V(repeating: tuning.initVelocityUnknown * tuning.initVelocityUnknown))
+        if let m = gnss.filter({ $0.hasVelocity }).min(by: { abs($0.t - t0) < abs($1.t - t0) }),
+           abs(m.t - t0) <= tuning.initGpsMaxGap {
+            // Tempo kann sich bis zum Start geändert haben
+            let grow = pow(tuning.initSpeedChange * abs(m.t - t0), 2)
+            v0 = V(m.velocity.x, m.velocity.y, 0)
+            cov = simd_double3x3(rows: [V(m.velocityCov.x + grow, m.velocityCov.y, 0),
+                                        V(m.velocityCov.y, m.velocityCov.z + grow, 0),
+                                        V(0, 0, vv)])
+        }
+        let near = gnss.min { abs($0.t - t0) < abs($1.t - t0) }!
+        let dt = t0 - near.t
+        let p0 = near.position + V(v0.x, v0.y, 0) * dt
+        let sv = V(cov[0, 0], cov[1, 1], cov[2, 2])
+        let sig = abs(dt) < 5
+            ? V((near.sigma.x * near.sigma.x + sv.x * dt * dt).squareRoot(),
+                (near.sigma.y * near.sigma.y + sv.y * dt * dt).squareRoot(),
+                (near.sigma.z * near.sigma.z + sv.z * dt * dt).squareRoot())
+            : V(1e3, 1e3, 1e3)
+        return Init(i0: 0, tilt: SO3.matrix(imu[0].q), bg: bg, p0: p0, sigP0: sig, bb0: p0.z - h0(t0),
+                    v0: v0, covV0: cov, standstill: false)
     }
 
     /// Ein Durchlauf des Vorwärtsfilters, optional mit Knoten für die Glättung.
@@ -262,6 +300,7 @@ nonisolated enum FusionEngine {
         // Anfangslage: Neigung von Apple, Gier = Hypothese (Apples Referenz hat eine beliebige Nordrichtung)
         f.R = SO3.rotZ(yaw) * ini.tilt
         f.p = ini.p0
+        f.v = ini.v0
         f.bg = ini.bg
         f.bb = ini.bb0
         let rp = tuning.initRollPitchDeg * .pi / 180, yw = tuning.initYawDeg * .pi / 180
@@ -270,11 +309,11 @@ nonisolated enum FusionEngine {
         var P = Matrix(rows: Eskf.n, cols: Eskf.n)
         for i in 0..<3 {
             P[i, i] = ini.sigP0[i] * ini.sigP0[i]
-            P[3 + i, 3 + i] = tuning.initVelocity * tuning.initVelocity
             P[9 + i, 9 + i] = tuning.initAccBias * tuning.initAccBias
             let gb = tuning.attitudeSource == .apple ? tuning.initGyroBiasApple : tuning.initGyroBiasGyro
             P[12 + i, 12 + i] = gb * gb
         }
+        Eskf.set(&P, 3, 3, ini.covV0)
         Eskf.set(&P, 6, 6, attBody)
         P[15, 15] = tuning.initBaroBias * tuning.initBaroBias
         f.P = P
@@ -311,6 +350,10 @@ nonisolated enum FusionEngine {
             if tuning.gpsUseVelocity, m.hasVelocity {
                 let c = m.velocityCov
                 let yv = [m.velocity.x - f.v.x, m.velocity.y - f.v.y]
+                if rejV >= tuning.maxConsecutiveRejects {
+                    // Notausgang wie bei der Position: Unsicherheit der Geschwindigkeit aufblähen
+                    for k in 0..<2 { f.P[3 + k, 3 + k] += yv[k] * yv[k] }
+                }
                 let rv = f.update(innovation: yv, H: Eskf.hVelocity2D,
                                   noise: Matrix(rows: 2, cols: 2, data: [c.x, c.y, c.y, c.z]),
                                   gate: rejV < tuning.maxConsecutiveRejects)
@@ -410,6 +453,26 @@ nonisolated enum FusionEngine {
             i += 1
         }
         return out
+    }
+
+    /// Spezifische Kraft der IMU je Ausgabeschritt: gemittelt, mit der geglätteten Lage nach ENU gedreht,
+    /// zerlegt in quer zur Fahrtrichtung (links positiv) und nach oben (FUSION_PLAN 10, Nacharbeit 4).
+    static func addImuForces(_ samples: inout [FusedRun.Sample], imu: [FusionInput.Imu]) {
+        guard samples.count > 1 else { return }
+        var j = 0
+        for i in samples.indices {
+            let s = samples[i]
+            let lo = i > 0 ? (samples[i - 1].t + s.t) / 2 : s.t - 0.02
+            let hi = i + 1 < samples.count ? (s.t + samples[i + 1].t) / 2 : s.t + 0.02
+            while j < imu.count, imu[j].t < lo { j += 1 }
+            var f = V.zero, count = 0, m = j
+            while m < imu.count, imu[m].t < hi { f += imu[m].f; count += 1; m += 1 }
+            let speed = s.horizontalSpeed
+            guard count > 0, speed >= 0.5 else { continue }
+            let fn = SO3.matrix(s.attitude) * (f / Double(count))
+            samples[i].imuForceLateral = (-s.vNorth * fn.x + s.vEast * fn.y) / speed
+            samples[i].imuForceUp = fn.z
+        }
     }
 
     // MARK: Glättung (RTS über die Knoten)
