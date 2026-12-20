@@ -20,7 +20,7 @@ struct SpeedReadout: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text("km/h")
-                .font(.title3.weight(.heavy))
+                .font(.title3.weight(.bold))
                 .foregroundStyle(Theme.textSecondary)
             Spacer(minLength: Spacing.s)
             VStack(alignment: .trailing, spacing: Spacing.xxs) {

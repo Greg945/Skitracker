@@ -138,7 +138,7 @@ struct HistoryView: View {
                           spacing: Spacing.m) {
                     if let b = t.hardestTurn {
                         RecordSticker(title: "Härtester Schwung", value: b.value.formatted(.number.precision(.fractionLength(2))),
-                                      unit: "G", note: "dein stärkster Schwung", best: b, systemImage: "bolt.fill", fill: Theme.marker)
+                                      unit: "G", note: "dein stärkster Schwung", best: b, systemImage: "bolt.fill", fill: Theme.markerSoft)
                     }
                     if let b = t.deepestLean {
                         RecordSticker(title: "Tiefste Kurvenlage", value: b.value.formatted(.number.precision(.fractionLength(1))),
@@ -150,7 +150,7 @@ struct HistoryView: View {
                     }
                     if let b = t.highestJump, b.value > 0 {
                         RecordSticker(title: "Höchster Sprung", value: b.value.formatted(.number.precision(.fractionLength(1))),
-                                      unit: "m", note: "über dem Schnee", best: b, systemImage: "arrow.up.to.line", fill: Theme.marker)
+                                      unit: "m", note: "über dem Schnee", best: b, systemImage: "arrow.up.to.line", fill: Theme.cobaltSoft)
                     }
                 }
             }
@@ -361,7 +361,7 @@ private struct ForceScale: View {
                     Capsule().fill(Theme.cobaltSoft).frame(width: w * 0.3 / maxG, height: 10).offset(x: w * 0.3 / maxG)
                     Capsule().fill(Theme.marker.opacity(0.6)).frame(width: w * 0.4 / maxG, height: 10).offset(x: w * 1.2 / maxG)
                     VStack(spacing: 2) {
-                        Text("Du").font(.caption.weight(.black)).foregroundStyle(Theme.ink)
+                        Text("Du").font(.caption.weight(.heavy)).foregroundStyle(Theme.ink)
                         Circle().fill(Theme.cobalt).frame(width: 16, height: 16)
                             .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 2))
                     }
@@ -396,12 +396,12 @@ private struct RecordSticker: View {
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 HStack {
                     Image(systemName: systemImage)
-                        .font(.footnote.weight(.black))
+                        .font(.footnote.weight(.heavy))
                         .foregroundStyle(Theme.ink)
                         .frame(width: 30, height: 30)
                         .background(Circle().fill(.white).overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1.5)))
                     Spacer()
-                    Image(systemName: "arrow.up.right").font(.caption.weight(.heavy)).foregroundStyle(Theme.ink)
+                    Image(systemName: "arrow.up.right").font(.caption.weight(.bold)).foregroundStyle(Theme.ink)
                 }
                 Text(title).appText(.eyebrow).foregroundStyle(Theme.ink.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.7)
                 BigNumber(value: value, unit: unit, style: .metric)
@@ -476,11 +476,11 @@ private struct DayRow: View {
         HStack(spacing: Spacing.m) {
             VStack(spacing: -2) {
                 Text(day.startDate.formatted(.dateTime.day()))
-                    .font(.system(.title2, weight: .black).width(.expanded))
+                    .font(.system(.title2, weight: .heavy).width(.expanded))
                     .monospacedDigit()
                     .foregroundStyle(Theme.onAccent)
                 Text(day.startDate.formatted(.dateTime.month(.abbreviated).locale(locale)))
-                    .font(.caption2.weight(.heavy))
+                    .font(.caption2.weight(.bold))
                     .textCase(.uppercase)
                     .foregroundStyle(Theme.onAccent)
             }
@@ -490,7 +490,7 @@ private struct DayRow: View {
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(day.startDate.formatted(.dateTime.weekday(.wide).locale(locale)))
-                        .font(.subheadline.weight(.heavy))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(Theme.textPrimary)
                     if day.mode == .walkingTest {
                         Text("Test beim Gehen").font(.caption.weight(.bold)).foregroundStyle(Theme.accentText)
@@ -503,7 +503,7 @@ private struct DayRow: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Text(Format.speed(day.maxSpeed))
-                    .font(.caption.weight(.heavy))
+                    .font(.caption.weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(Theme.accentText)
             }
@@ -555,15 +555,15 @@ private struct RecordTicket: View {
     var body: some View {
         HStack(spacing: 0) {
             Image(systemName: icon)
-                .font(.system(size: 20, weight: .black))
-                .foregroundStyle(Theme.ink)
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(Theme.cobalt)
                 .frame(width: 64)
                 .frame(maxHeight: .infinity)
-                .background(Theme.marker)
+                .background(Theme.cobaltSoft)
             Rectangle()
                 .fill(.clear)
                 .frame(width: 1)
-                .overlay(Rectangle().stroke(Theme.ink, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
+                .overlay(Rectangle().stroke(Theme.ink.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text(title)
                     .font(.footnote.weight(.semibold))

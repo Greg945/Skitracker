@@ -92,7 +92,7 @@ struct GroupPicker<Value: Hashable>: View {
                     withAnimation(Motion.bouncy) { selection = option.value }
                 } label: {
                     Text(option.title)
-                        .font(.system(.footnote, weight: .heavy))
+                        .font(.system(.footnote, weight: .bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .foregroundStyle(selected ? Theme.ink : Theme.textSecondary)

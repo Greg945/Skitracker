@@ -220,7 +220,7 @@ struct ZoomableImage: UIViewRepresentable {
             let dot = UILabel(frame: CGRect(x: 25, y: 0, width: 30, height: 30))
             dot.text = f.initial
             dot.textAlignment = .center
-            dot.font = .systemFont(ofSize: 15, weight: .black)
+            dot.font = .systemFont(ofSize: 15, weight: .heavy)
             dot.textColor = .white
             dot.backgroundColor = UIColor(Color(hexString: f.color))
             dot.layer.cornerRadius = 15
@@ -230,7 +230,7 @@ struct ZoomableImage: UIViewRepresentable {
             let name = UILabel(frame: CGRect(x: 0, y: 32, width: 80, height: 20))
             name.text = f.name
             name.textAlignment = .center
-            name.font = .systemFont(ofSize: 12, weight: .heavy)
+            name.font = .systemFont(ofSize: 12, weight: .bold)
             name.textColor = UIColor(Theme.ink)
             name.backgroundColor = UIColor(Theme.marker)
             name.layer.cornerRadius = 10

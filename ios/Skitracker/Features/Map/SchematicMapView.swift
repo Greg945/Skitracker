@@ -88,8 +88,8 @@ struct SchematicMapView: View {
                     let r = CGRect(x: c.x - 13, y: c.y - 13, width: 26, height: 26)
                     ctx.fill(Path(ellipseIn: r), with: .color(Color(hexString: f.color)))
                     ctx.stroke(Path(ellipseIn: r), with: .color(.white), lineWidth: 2.5)
-                    ctx.draw(Text(f.initial).font(.caption.weight(.black)).foregroundStyle(.white), at: c)
-                    ctx.draw(Text(f.name).font(.caption2.weight(.heavy)).foregroundStyle(Theme.ink), at: CGPoint(x: c.x, y: c.y + 22))
+                    ctx.draw(Text(f.initial).font(.caption.weight(.heavy)).foregroundStyle(.white), at: c)
+                    ctx.draw(Text(f.name).font(.caption2.weight(.bold)).foregroundStyle(Theme.ink), at: CGPoint(x: c.x, y: c.y + 22))
                 }
                 if let marker { dot(ctx, toScreen(marker), .blue) }
                 // Liftnamen ab mittlerem Zoom

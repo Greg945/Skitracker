@@ -263,7 +263,7 @@ struct TodayView: View {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
                 Circle().fill(tracking.currentActivity?.color ?? Theme.danger).frame(width: 10, height: 10)
                 Text("\(kmh)")
-                    .font(.system(.title, weight: .black).width(.expanded))
+                    .font(.system(.title, weight: .heavy).width(.expanded))
                     .monospacedDigit()
                     .foregroundStyle(Theme.textPrimary)
                     .contentTransition(.numericText(value: Double(kmh)))
@@ -380,7 +380,7 @@ struct TodayView: View {
                 .frame(width: 10, height: 10)
                 .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1.5))
             Text(tracking.currentActivity?.activityTitle ?? String(localized: "Aufzeichnung läuft"))
-                .font(.subheadline.weight(.heavy))
+                .font(.subheadline.weight(.bold))
                 .foregroundStyle(Theme.textPrimary)
                 .contentTransition(.opacity)
                 .accessibilityIdentifier("today.activity")

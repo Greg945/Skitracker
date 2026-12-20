@@ -32,14 +32,18 @@ Verworfen wurden ein dunkelblaues Glas-Design und die Farben Tangerine/Orange mi
   (mit hellem Rand), Skiroute orange.
 
 ## Verhalten
-- Schrift: SF Pro breit in Black/Heavy für Titel und Zahlen. Zahl groß, Einheit klein daneben (`BigNumber`).
+- Schrift:
+  - SF Pro breit: Black für große Titel und Zahlen, Bold für Kennzahlen und Zwischentitel.
+  - Zahl groß, Einheit klein daneben (`BigNumber`).
+  - Kleine Etiketten in normaler Schreibung, halbfett, ohne Versalien und Sperrung.
 - Sticker-Stil:
-  - Tafeln mit 2 pt Tinte-Rand und hartem Versatz-Schatten (4 pt, ohne Unschärfe).
+  - Tafeln mit 1,5 pt Tinte-Rand und hartem Versatz-Schatten (3 pt, ohne Unschärfe).
   - Knöpfe drücken sich beim Antippen in ihren Schatten.
   - Kein Blur (Akku).
 - Abwechslung:
   - Tafeln wechseln zwischen Weiß, Kobalt-hell, Violett-hell und Mint-hell (`Theme.fills`).
   - Einzelne kräftige Tafeln in Kobalt oder Violett mit weißer Schrift.
+  - Große Flächen nur in den hellen Stufen; volles Mint nur für kleine Dinge (Chips, Knöpfe, Auswahl).
 - Skizzen:
   - Doodles (`Doodle`):
     - Motive: Schneeflocke, Gondel, Gipfel mit Fahne, Sonne, Stern, gekreuzte Ski, Skibrille, Schneemann, Schlangenlinie.

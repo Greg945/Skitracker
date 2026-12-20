@@ -72,11 +72,11 @@ struct MountainView: View {
                             HStack(spacing: Spacing.m) {
                                 AvatarSticker(initial: pin.initial, color: pin.color, size: 40)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(pin.name) ist gerade am Berg").font(.subheadline.weight(.heavy)).foregroundStyle(Theme.textPrimary)
+                                    Text("\(pin.name) ist gerade am Berg").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                                     Text(pin.detail).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary).lineLimit(1)
                                 }
                                 Spacer()
-                                Image(systemName: "map.fill").font(.footnote.weight(.heavy)).foregroundStyle(Theme.ink)
+                                Image(systemName: "map.fill").font(.footnote.weight(.bold)).foregroundStyle(Theme.ink)
                             }
                             .card(padding: Spacing.m)
                         }
@@ -128,7 +128,7 @@ struct MountainView: View {
                         VStack(alignment: .leading, spacing: Spacing.xxs) {
                             Text("Pisten").appText(.eyebrow).foregroundStyle(Theme.textSecondary)
                             Text("\(collection.drivenCount) von \(collection.items.count)")
-                                .font(.headline.weight(.heavy)).foregroundStyle(Theme.textPrimary)
+                                .font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
@@ -147,11 +147,11 @@ struct MountainView: View {
                         VStack(alignment: .leading, spacing: Spacing.xxs) {
                             Text("Wartezeit").appText(.eyebrow).foregroundStyle(Theme.textSecondary)
                             Text("an \(t.waits.liftRides) Liftfahrten")
-                                .font(.headline.weight(.heavy)).foregroundStyle(Theme.textPrimary)
+                                .font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
-                    .card(radius: Radius.l, fill: Theme.marker)
+                    .card(radius: Radius.l, fill: Theme.markerSoft)
                 }
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("stats.waits")
@@ -175,7 +175,7 @@ struct MountainView: View {
                                 Text("an \(t.waits.liftRides) Liftfahrten angestanden").font(.footnote.weight(.semibold))
                             }
                             Spacer()
-                            Image(systemName: "hourglass").font(.system(size: 34, weight: .black))
+                            Image(systemName: "hourglass").font(.system(size: 34, weight: .heavy))
                         }
                         .foregroundStyle(Theme.ink)
                         .card(fill: Theme.violetSoft)
@@ -195,18 +195,18 @@ struct MountainView: View {
                                 if let lift = resort.lift(forGroup: key) { selection = .lift(lift) }
                             } label: {
                                 HStack(spacing: Spacing.m) {
-                                    Image(systemName: "cablecar.fill").font(.footnote.weight(.heavy)).foregroundStyle(Theme.ink)
+                                    Image(systemName: "cablecar.fill").font(.footnote.weight(.bold)).foregroundStyle(Theme.ink)
                                         .frame(width: 30, height: 30)
                                         .background(Circle().fill(Theme.cobaltSoft))
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(resort.title(forGroup: key)).font(.subheadline.weight(.heavy)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                                        Text(resort.title(forGroup: key)).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                                         GeometryReader { geo in
                                             Capsule().fill(Theme.cobalt)
                                                 .frame(width: max(6, geo.size.width * Double(count) / Double(maxCount)), height: 6)
                                         }
                                         .frame(height: 6)
                                     }
-                                    Text("\(count)×").font(.subheadline.weight(.black)).monospacedDigit().foregroundStyle(Theme.textPrimary)
+                                    Text("\(count)×").font(.subheadline.weight(.heavy)).monospacedDigit().foregroundStyle(Theme.textPrimary)
                                 }
                             }
                             .buttonStyle(.pressable)
@@ -266,12 +266,12 @@ private struct PistesPage: View {
                 PercentRing(progress: c.progress, size: 88, lineWidth: 11)
             }
             HStack(alignment: .firstTextBaseline) {
-                Text("\(c.drivenCount)").font(.system(.title, weight: .black).width(.expanded)).foregroundStyle(Theme.textPrimary)
+                Text("\(c.drivenCount)").font(.system(.title, weight: .heavy).width(.expanded)).foregroundStyle(Theme.textPrimary)
                 Text("von \(c.items.count) Pisten").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textSecondary)
                 Spacer()
                 if let next = c.nextMilestone {
                     Text("noch \(next.missing) bis \(Int(next.target * 100)) %")
-                        .font(.subheadline.weight(.heavy))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, Spacing.s).padding(.vertical, 4)
                         .background(Capsule().fill(Theme.marker))
@@ -292,14 +292,14 @@ private struct PistesPage: View {
         if let here, let next = c.nearestUndriven(to: here, resort: resort) {
             VStack(alignment: .leading, spacing: Spacing.m) {
                 HStack(spacing: Spacing.s) {
-                    Image(systemName: "flag.fill").font(.footnote.weight(.heavy))
+                    Image(systemName: "flag.fill").font(.footnote.weight(.bold))
                     Text("Nächste offene Piste").appText(.eyebrow)
                 }
                 .foregroundStyle(Color.white.opacity(0.75))
                 HStack(spacing: Spacing.m) {
                     PisteDot(color: next.item.difficulty.mapColor, size: 18)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(next.item.title).font(.title3.weight(.black)).foregroundStyle(.white)
+                        Text(next.item.title).font(.title3.weight(.heavy)).foregroundStyle(.white)
                         Text("\(Format.distance(next.distance)) entfernt").font(.footnote.weight(.semibold)).foregroundStyle(Color.white.opacity(0.75))
                     }
                     Spacer()
@@ -337,10 +337,10 @@ private struct PistesPage: View {
                 } label: {
                     VStack(spacing: 2) {
                         Text(item.ref)
-                            .font(.system(.headline, weight: .black).width(.expanded))
+                            .font(.system(.headline, weight: .heavy).width(.expanded))
                             .lineLimit(1).minimumScaleFactor(0.6)
                         Image(systemName: item.driven ? "checkmark" : "circle.dashed")
-                            .font(.caption.weight(.black))
+                            .font(.caption.weight(.heavy))
                     }
                     .foregroundStyle(item.driven ? .white : Theme.textSecondary)
                     .frame(maxWidth: .infinity)
@@ -433,7 +433,7 @@ struct NavigatePage: View {
                         Button { plan(to: d.key) } label: {
                             HStack(spacing: Spacing.m) {
                                 if d.isLift {
-                                    Image(systemName: "cablecar.fill").font(.footnote.weight(.heavy)).foregroundStyle(Theme.ink)
+                                    Image(systemName: "cablecar.fill").font(.footnote.weight(.bold)).foregroundStyle(Theme.ink)
                                         .frame(width: 30, height: 30).background(Circle().fill(Theme.marker))
                                 } else {
                                     PisteDot(color: d.color, size: 16).frame(width: 30)
@@ -441,7 +441,7 @@ struct NavigatePage: View {
                                 Text(d.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                                 Spacer()
                                 if planning && goal == d.key { ProgressView() } else {
-                                    Image(systemName: "chevron.right").font(.caption.weight(.heavy)).foregroundStyle(Theme.textTertiary)
+                                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
                                 }
                             }
                             .padding(.horizontal, Spacing.m)
@@ -517,8 +517,8 @@ private struct RoutePreview: View {
                 }
                 Divider().overlay(Theme.stroke)
                 HStack(spacing: Spacing.m) {
-                    Image(systemName: "flag.checkered").font(.headline.weight(.black)).frame(width: 36)
-                    Text("Ankunft: \(route.goalTitle)").font(.subheadline.weight(.heavy))
+                    Image(systemName: "flag.checkered").font(.headline.weight(.heavy)).frame(width: 36)
+                    Text("Ankunft: \(route.goalTitle)").font(.subheadline.weight(.bold))
                     Spacer()
                 }
                 .foregroundStyle(Theme.textPrimary)
@@ -547,7 +547,7 @@ struct RouteStepRow: View {
     var body: some View {
         HStack(spacing: Spacing.m) {
             Image(systemName: step.symbol)
-                .font(.headline.weight(.black))
+                .font(.headline.weight(.heavy))
                 .foregroundStyle(Theme.ink)
                 .frame(width: 36, height: 36)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(step.kind == .lift ? Theme.marker : Theme.field))
@@ -555,12 +555,12 @@ struct RouteStepRow: View {
                 Text(step.instruction).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                 HStack(spacing: Spacing.xs) {
                     if case .piste(let d) = step.kind { PisteDot(color: d.mapColor, size: 10) }
-                    Text(step.title).font(.subheadline.weight(.heavy)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                    Text(step.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                 }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(Format.distance(step.distance)).font(.subheadline.weight(.black)).monospacedDigit()
+                Text(Format.distance(step.distance)).font(.subheadline.weight(.heavy)).monospacedDigit()
                 Text("\(max(1, Int((step.time / 60).rounded()))) min").font(.caption2.weight(.semibold)).foregroundStyle(Theme.textTertiary)
             }
             .foregroundStyle(Theme.textPrimary)
@@ -624,13 +624,13 @@ private struct PlanCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: Radius.l - Spacing.s, style: .continuous))
                 HStack {
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
-                        Text("Pistenplan").font(.headline.weight(.heavy)).foregroundStyle(Theme.textPrimary)
+                        Text("Pistenplan").font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                         Text("Zoombar, mit deinem Standort und deiner Crew")
                             .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                     }
                     Spacer()
                     Image(systemName: "arrow.up.right")
-                        .font(.system(size: 16, weight: .heavy))
+                        .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(Theme.marker)
                         .frame(width: 40, height: 40)
                         .background(Circle().fill(Theme.ink))

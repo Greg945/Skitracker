@@ -173,7 +173,7 @@ struct DayDetailView: View {
         HStack(alignment: .center, spacing: Spacing.s) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(day.startDate.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_AT"))))
-                    .font(.system(.headline, weight: .black).width(.expanded))
+                    .font(.system(.headline, weight: .heavy).width(.expanded))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -249,9 +249,9 @@ struct DayDetailView: View {
                 Spacer()
                 VStack(alignment: .trailing, spacing: 0) {
                     Text("\(summary.runs.count)")
-                        .font(.system(.largeTitle, weight: .black).width(.expanded))
+                        .font(.system(.largeTitle, weight: .heavy).width(.expanded))
                         .foregroundStyle(Theme.ink)
-                    Text("Abfahrten").font(.caption.weight(.heavy)).foregroundStyle(Theme.textSecondary)
+                    Text("Abfahrten").font(.caption.weight(.bold)).foregroundStyle(Theme.textSecondary)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("detail.runCount")
@@ -315,13 +315,13 @@ private struct RunFloatCard: View {
         let piste = run.primaryKey.flatMap { resort?.piste(forGroup: $0) }
         VStack(alignment: .leading, spacing: Spacing.s) {
             HStack(spacing: Spacing.s) {
-                Text("Abfahrt \(number)").font(.system(.headline, weight: .black).width(.expanded))
+                Text("Abfahrt \(number)").font(.system(.headline, weight: .heavy).width(.expanded))
                 Text(run.start.formatted(date: .omitted, time: .shortened)).font(.caption.weight(.bold)).foregroundStyle(Theme.textSecondary)
                 Spacer()
                 if let piste {
                     HStack(spacing: 4) {
                         PisteDot(color: piste.difficulty.mapColor, size: 9)
-                        Text(piste.title).font(.caption.weight(.heavy)).lineLimit(1)
+                        Text(piste.title).font(.caption.weight(.bold)).lineLimit(1)
                     }
                     .padding(.horizontal, Spacing.s).frame(height: 26)
                     .background(Capsule().fill(Theme.field))
@@ -345,7 +345,7 @@ private struct RunFloatCard: View {
                 Spacer()
                 Button(action: onOpen) {
                     Label("Analyse öffnen", systemImage: "arrow.up.right")
-                        .font(.caption.weight(.heavy))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, Spacing.m).frame(height: 32)
                         .background { CapsuleSticker(fill: Theme.marker, offset: 2) }
@@ -367,7 +367,7 @@ private struct RunFloatCard: View {
 
     private func mini(_ title: LocalizedStringKey, _ value: String, _ icon: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Label(title, systemImage: icon).font(.caption2.weight(.heavy)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+            Label(title, systemImage: icon).font(.caption2.weight(.bold)).foregroundStyle(Theme.textSecondary).lineLimit(1)
             BigNumber(formatted: value, style: .metricSmall)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -486,7 +486,7 @@ private struct SegmentCard: View {
         let piste = segment.kind == .run ? segment.primaryKey.flatMap { resort?.piste(forGroup: $0) } : nil
         HStack(spacing: Spacing.m) {
             Text("\(number)")
-                .font(.system(.headline, weight: .black).width(.expanded))
+                .font(.system(.headline, weight: .heavy).width(.expanded))
                 .foregroundStyle(segment.kind == .run ? Theme.ink : Theme.marker)
                 .frame(width: 40, height: 40)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -495,7 +495,7 @@ private struct SegmentCard: View {
                 .foregroundStyle(.white)
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text(title).font(.subheadline.weight(.heavy)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                    Text(title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                     Spacer()
                     Text(segment.start.formatted(date: .omitted, time: .shortened)).font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
                 }
@@ -513,7 +513,7 @@ private struct SegmentCard: View {
                 .monospacedDigit()
                 .foregroundStyle(Theme.textSecondary)
             }
-            Image(systemName: "chevron.right").font(.caption.weight(.heavy)).foregroundStyle(Theme.textTertiary)
+            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
         }
         .card(padding: Spacing.m, radius: Radius.m)
     }
@@ -579,9 +579,9 @@ private struct DayTurnsPage: View {
                 ForEach(rows) { row in
                     Button { onSelect(row.id) } label: {
                         HStack(spacing: Spacing.m) {
-                            Text("\(row.id + 1)").font(.headline.weight(.black)).frame(width: 30)
+                            Text("\(row.id + 1)").font(.headline.weight(.heavy)).frame(width: 30)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("\(row.turns) Schwünge").font(.subheadline.weight(.heavy))
+                                Text("\(row.turns) Schwünge").font(.subheadline.weight(.bold))
                                 if let style = row.style {
                                     Text(style).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                                 }
@@ -597,7 +597,7 @@ private struct DayTurnsPage: View {
                             }
                             Spacer()
                             VStack(alignment: .trailing, spacing: 2) {
-                                if let lean = row.lean { Text("\(Int(lean.rounded()))°").font(.subheadline.weight(.black)) }
+                                if let lean = row.lean { Text("\(Int(lean.rounded()))°").font(.subheadline.weight(.heavy)) }
                                 if let g = row.g { Text(g.formatted(.number.precision(.fractionLength(2))) + " G").font(.caption.weight(.bold)).foregroundStyle(Theme.textSecondary) }
                             }
                         }
@@ -656,7 +656,7 @@ private struct DayJumpsPage: View {
                                     ForEach(0..<r.jumps.count, id: \.self) { _ in
                                         Circle().fill(Theme.cobalt).frame(width: 9, height: 9)
                                     }
-                                    Text("\(r.run + 1)").font(.caption2.weight(.heavy)).foregroundStyle(Theme.textTertiary)
+                                    Text("\(r.run + 1)").font(.caption2.weight(.bold)).foregroundStyle(Theme.textTertiary)
                                 }
                                 .frame(maxWidth: .infinity)
                             }
@@ -669,11 +669,11 @@ private struct DayJumpsPage: View {
                 ForEach(Array(all.enumerated()), id: \.offset) { k, item in
                     Button { onSelect(item.0) } label: {
                         HStack {
-                            Image(systemName: "arrow.up.forward").font(.footnote.weight(.black)).foregroundStyle(Theme.ink)
+                            Image(systemName: "arrow.up.forward").font(.footnote.weight(.heavy)).foregroundStyle(Theme.ink)
                                 .frame(width: 32, height: 32).background(Circle().fill(Theme.marker))
-                            Text("Sprung \(k + 1) · Abfahrt \(item.0 + 1)").font(.subheadline.weight(.heavy))
+                            Text("Sprung \(k + 1) · Abfahrt \(item.0 + 1)").font(.subheadline.weight(.bold))
                             Spacer()
-                            Text("\(item.1.airtime.formatted(.number.precision(.fractionLength(1)))) s").font(.subheadline.weight(.black)).monospacedDigit()
+                            Text("\(item.1.airtime.formatted(.number.precision(.fractionLength(1)))) s").font(.subheadline.weight(.heavy)).monospacedDigit()
                         }
                         .foregroundStyle(Theme.textPrimary)
                         .card(padding: Spacing.m, radius: Radius.m)
@@ -754,8 +754,8 @@ private struct FlowChips: View {
             ForEach(items, id: \.key) { item in
                 Button { onTap(item.key) } label: {
                     VStack(spacing: 0) {
-                        Text(item.title).font(.system(.subheadline, weight: .black).width(.expanded)).lineLimit(1).minimumScaleFactor(0.5)
-                        Text("\(item.count)×").font(.caption2.weight(.heavy)).opacity(0.85)
+                        Text(item.title).font(.system(.subheadline, weight: .heavy).width(.expanded)).lineLimit(1).minimumScaleFactor(0.5)
+                        Text("\(item.count)×").font(.caption2.weight(.bold)).opacity(0.85)
                     }
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)

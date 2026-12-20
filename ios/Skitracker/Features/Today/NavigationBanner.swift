@@ -16,7 +16,7 @@ struct NavigationBanner: View {
             VStack(alignment: .leading, spacing: 0) {
                 if progress?.arrived == true {
                     HStack(spacing: Spacing.m) {
-                        Image(systemName: "flag.checkered").font(.title2.weight(.black))
+                        Image(systemName: "flag.checkered").font(.title2.weight(.heavy))
                         VStack(alignment: .leading) {
                             Text("Angekommen!").appText(.title)
                             Text(route.goalTitle).font(.subheadline.weight(.bold))
@@ -29,23 +29,23 @@ struct NavigationBanner: View {
                 } else if let step = progress == nil ? current : (next ?? current) {
                     HStack(alignment: .center, spacing: Spacing.m) {
                         Image(systemName: step.symbol)
-                            .font(.system(size: 28, weight: .black))
+                            .font(.system(size: 28, weight: .heavy))
                             .foregroundStyle(Theme.ink)
                             .frame(width: 56, height: 56)
                             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.marker)
                                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.outline, lineWidth: 2)))
                         VStack(alignment: .leading, spacing: 2) {
                             if progress == nil {
-                                Text("Los geht's").font(.caption.weight(.heavy)).foregroundStyle(Theme.marker)
+                                Text("Los geht's").font(.caption.weight(.bold)).foregroundStyle(Theme.marker)
                             } else if let toNext = progress?.toNext, next != nil {
                                 BigNumber(formatted: Format.distance(toNext), style: .metric, color: .white)
                             } else {
-                                Text("Bis zum Ziel").font(.caption.weight(.heavy)).foregroundStyle(.white.opacity(0.7))
+                                Text("Bis zum Ziel").font(.caption.weight(.bold)).foregroundStyle(.white.opacity(0.7))
                             }
                             HStack(spacing: Spacing.xs) {
                                 Text(step.instruction).font(.subheadline.weight(.semibold))
                                 if case .piste(let d) = step.kind { PisteDot(color: d.mapColor, size: 10) }
-                                Text(step.title).font(.subheadline.weight(.black)).lineLimit(1)
+                                Text(step.title).font(.subheadline.weight(.heavy)).lineLimit(1)
                             }
                             .foregroundStyle(.white)
                         }
@@ -60,10 +60,10 @@ struct NavigationBanner: View {
                     } label: {
                         HStack {
                             Text("Noch \(Format.distance(progress?.remaining ?? route.distance)) bis \(route.goalTitle)")
-                                .font(.caption.weight(.heavy))
+                                .font(.caption.weight(.bold))
                                 .lineLimit(1)
                             Spacer()
-                            Image(systemName: showSteps ? "chevron.up" : "list.bullet").font(.caption.weight(.heavy))
+                            Image(systemName: showSteps ? "chevron.up" : "list.bullet").font(.caption.weight(.bold))
                         }
                         .foregroundStyle(Theme.onAccent)
                         .padding(.horizontal, Spacing.m)

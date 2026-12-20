@@ -84,10 +84,10 @@ struct SegmentTabs<Value: Hashable>: View {
                         } label: {
                             HStack(spacing: Spacing.xs) {
                                 if let image = option.systemImage {
-                                    Image(systemName: image).font(.caption.weight(.heavy))
+                                    Image(systemName: image).font(.caption.weight(.bold))
                                 }
                                 Text(option.title)
-                                    .font(.system(.subheadline, weight: .heavy))
+                                    .font(.system(.subheadline, weight: .bold))
                                     .lineLimit(1)
                             }
                             .foregroundStyle(selected ? Theme.onAccent : Theme.textSecondary)
@@ -228,7 +228,7 @@ struct StatTile: View {
             HStack(spacing: Spacing.xs) {
                 if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.caption2.weight(.heavy))
+                        .font(.caption2.weight(.bold))
                         .foregroundStyle(Theme.accentText)
                 }
                 Text(title)
@@ -239,7 +239,7 @@ struct StatTile: View {
                 Spacer(minLength: 0)
                 if action != nil {
                     Image(systemName: "arrow.up.right")
-                        .font(.caption2.weight(.heavy))
+                        .font(.caption2.weight(.bold))
                         .foregroundStyle(Theme.textTertiary)
                 }
             }
@@ -297,7 +297,7 @@ struct PercentRing: View {
             Circle().strokeBorder(Theme.outline, lineWidth: 1.5)
                 .padding(lineWidth / 2)
             Text("\(Int((progress * 100).rounded())) %")
-                .font(.system(size: size * 0.22, weight: .black).width(.expanded))
+                .font(.system(size: size * 0.22, weight: .heavy).width(.expanded))
                 .foregroundStyle(Theme.textPrimary)
                 .monospacedDigit()
                 .minimumScaleFactor(0.5)
@@ -366,8 +366,8 @@ struct StickerChip: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if let systemImage { Image(systemName: systemImage).font(.caption2.weight(.heavy)) }
-            Text(text).font(.caption.weight(.heavy)).monospacedDigit()
+            if let systemImage { Image(systemName: systemImage).font(.caption2.weight(.bold)) }
+            Text(text).font(.caption.weight(.bold)).monospacedDigit()
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, Spacing.s + 2)

@@ -111,7 +111,7 @@ struct SectionTitle: View {
         HStack(spacing: Spacing.s) {
             if let systemImage {
                 Image(systemName: systemImage)
-                    .font(.caption.weight(.heavy))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(Theme.accentText)
                     .frame(width: 16)
             }
@@ -218,7 +218,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.headline, weight: .heavy).width(.expanded))
+            .font(.system(.headline, weight: .bold).width(.expanded))
             .foregroundStyle(Theme.onFill(fill))
             .frame(maxWidth: .infinity)
             .frame(height: 56)
@@ -283,10 +283,10 @@ struct SwipeStartButton: View {
                     CapsuleSticker(fill: Theme.cobalt)
                     HStack(spacing: Spacing.s) {
                         Spacer()
-                        Text(title).font(.system(.headline, weight: .heavy).width(.expanded))
+                        Text(title).font(.system(.headline, weight: .bold).width(.expanded))
                         Spacer()
                         Image(systemName: "chevron.forward.2")
-                            .font(.footnote.weight(.heavy))
+                            .font(.footnote.weight(.bold))
                             .opacity(0.7)
                             .padding(.trailing, Spacing.l + 2)
                     }
@@ -294,7 +294,7 @@ struct SwipeStartButton: View {
                     .padding(.leading, knob)
                     .opacity(1 - Double(offset / max(travel, 1)) * 0.8)
                     Image(systemName: systemImage)
-                        .font(.system(size: 18, weight: .heavy))
+                        .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(Theme.ink)
                         .frame(width: knob, height: knob)
                         .background(Circle().fill(Theme.marker).overlay(Circle().strokeBorder(Theme.outline, lineWidth: Sticker.border)))
@@ -339,7 +339,7 @@ struct Banner: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
             Image(systemName: systemImage)
-                .font(.footnote.weight(.heavy))
+                .font(.footnote.weight(.bold))
                 .foregroundStyle(tint)
                 .frame(width: 18)
             Text(text).font(.footnote.weight(.medium)).foregroundStyle(Theme.textPrimary)

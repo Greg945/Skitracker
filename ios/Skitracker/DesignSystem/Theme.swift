@@ -124,8 +124,8 @@ enum Motion {
 
 /// Sticker-Maße: Randstärke und Versatz des harten Schattens.
 enum Sticker {
-    static let border: CGFloat = 2
-    static let offset: CGFloat = 4
+    static let border: CGFloat = 1.5
+    static let offset: CGFloat = 3
 }
 
 // MARK: - Textstile
@@ -143,16 +143,16 @@ struct AppTextStyle {
     static let hero = AppTextStyle(font: .system(size: 60, weight: .black).width(.expanded), tracking: -1.5)
     static let display = AppTextStyle(font: .system(.largeTitle, weight: .black).width(.expanded), tracking: -0.5)
     /// Kennzahl in Tafeln
-    static let metric = AppTextStyle(font: .system(.title, weight: .heavy).width(.expanded), tracking: -0.5)
-    static let metricSmall = AppTextStyle(font: .system(.title3, weight: .heavy).width(.expanded))
-    static let title = AppTextStyle(font: .system(.title2, weight: .black).width(.expanded), tracking: -0.3)
+    static let metric = AppTextStyle(font: .system(.title, weight: .bold).width(.expanded), tracking: -0.5)
+    static let metricSmall = AppTextStyle(font: .system(.title3, weight: .bold).width(.expanded))
+    static let title = AppTextStyle(font: .system(.title2, weight: .bold).width(.expanded), tracking: -0.3)
     static let headline = AppTextStyle(font: .system(.headline, weight: .bold))
     static let body = AppTextStyle(font: .body)
     static let caption = AppTextStyle(font: .caption)
-    /// Kleines Etikett über einem Wert oder Block: Versalien, fett, gesperrt.
-    static let eyebrow = AppTextStyle(font: .system(.caption, weight: .heavy), tracking: 1.1, textCase: .uppercase)
+    /// Kleines Etikett über einem Wert oder Block: normale Schreibung, halbfett, ruhig.
+    static let eyebrow = AppTextStyle(font: .system(.footnote, weight: .semibold))
     /// Einheit neben einer großen Zahl.
-    static let unit = AppTextStyle(font: .system(.subheadline, weight: .bold))
+    static let unit = AppTextStyle(font: .system(.subheadline, weight: .semibold))
 }
 
 extension View {

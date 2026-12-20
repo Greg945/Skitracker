@@ -94,13 +94,13 @@ struct RunsBarChart: View {
         } label: {
             HStack(spacing: Spacing.m) {
                 Text("\(i + 1)")
-                    .font(.system(.headline, weight: .black).width(.expanded))
+                    .font(.system(.headline, weight: .heavy).width(.expanded))
                     .foregroundStyle(Theme.ink)
                     .frame(width: 34, height: 34)
                     .background(Circle().fill(Theme.marker).overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1.5)))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(run.primaryKey.flatMap { resort?.title(forGroup: $0) } ?? String(localized: "Abfahrt \(i + 1)"))
-                        .font(.subheadline.weight(.heavy))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
                     Text("\(Format.altitude(run.descent)) · \(Format.duration(run.duration)) · \(Format.speed(run.maxSpeed))")
@@ -110,7 +110,7 @@ struct RunsBarChart: View {
                 }
                 Spacer()
                 if onOpen != nil {
-                    Image(systemName: "arrow.up.right").font(.footnote.weight(.heavy)).foregroundStyle(Theme.textPrimary)
+                    Image(systemName: "arrow.up.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.textPrimary)
                 }
             }
             .padding(Spacing.s)
@@ -190,7 +190,7 @@ struct JumpDotChart: View {
                         VStack(spacing: 3) {
                             if day.id == best && day.jumps > 0 {
                                 Text("\(day.jumps)")
-                                    .font(.caption2.weight(.black))
+                                    .font(.caption2.weight(.heavy))
                                     .foregroundStyle(Theme.accentText)
                             }
                             ForEach(0..<max(dots, 0), id: \.self) { k in

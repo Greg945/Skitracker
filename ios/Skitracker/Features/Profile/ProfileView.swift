@@ -80,7 +80,7 @@ struct AvatarSticker: View {
 
     var body: some View {
         Text(initial)
-            .font(.system(size: size * 0.42, weight: .black).width(.expanded))
+            .font(.system(size: size * 0.42, weight: .heavy).width(.expanded))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background {
@@ -111,7 +111,7 @@ private struct MePage: View {
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
                         if editingName {
                             TextField("Dein Name", text: $crew.myName)
-                                .font(.system(.title2, weight: .black).width(.expanded))
+                                .font(.system(.title2, weight: .heavy).width(.expanded))
                                 .textFieldStyle(.plain)
                                 .submitLabel(.done)
                                 .onSubmit { editingName = false }
@@ -120,7 +120,7 @@ private struct MePage: View {
                             Button { editingName = true } label: {
                                 HStack(spacing: Spacing.xs) {
                                     Text(card.name).appText(.title).foregroundStyle(Theme.textPrimary)
-                                    Image(systemName: "pencil").font(.caption.weight(.heavy)).foregroundStyle(Theme.textTertiary)
+                                    Image(systemName: "pencil").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
                                 }
                             }
                             .buttonStyle(.pressable)
@@ -164,14 +164,14 @@ private struct MePage: View {
                         PercentRing(progress: collection.progress, size: 72, lineWidth: 9)
                         VStack(alignment: .leading, spacing: Spacing.xs) {
                             Text("\(collection.drivenCount) von \(collection.items.count) Pisten")
-                                .font(.headline.weight(.heavy)).foregroundStyle(Theme.textPrimary)
+                                .font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                             if let next = collection.nextMilestone {
                                 Text("noch \(next.missing) bis \(Int(next.target * 100)) %")
                                     .font(.subheadline.weight(.bold)).foregroundStyle(Theme.accentText)
                             }
                         }
                         Spacer()
-                        Image(systemName: "arrow.up.right").font(.footnote.weight(.heavy))
+                        Image(systemName: "arrow.up.right").font(.footnote.weight(.bold))
                     }
                     .card()
                 }
@@ -240,7 +240,7 @@ private struct CrewPage: View {
                 HStack(spacing: Spacing.m) {
                     AvatarSticker(initial: ahead.initial, color: ahead.color, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(ahead.name) hat dich überholt").font(.subheadline.weight(.heavy)).foregroundStyle(Theme.ink)
+                        Text("\(ahead.name) hat dich überholt").font(.subheadline.weight(.bold)).foregroundStyle(Theme.ink)
                         Text("\(percent(ahead.completion)) gegen deine \(percent(me.completion)) der Pisten")
                             .font(.caption.weight(.semibold)).foregroundStyle(Theme.ink.opacity(0.7))
                     }
@@ -249,13 +249,13 @@ private struct CrewPage: View {
                         environment.router.tab = .mountain
                         environment.router.mountainPage = .pistes
                     }
-                    .font(.caption.weight(.heavy))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, Spacing.m).frame(height: 32)
                     .background { CapsuleSticker(fill: .white, offset: 2) }
                     .buttonStyle(.pressable)
                 }
-                .card(padding: Spacing.m, fill: Theme.marker)
+                .card(padding: Spacing.m, fill: Theme.markerSoft)
                 .accessibilityElement(children: .contain)
         .accessibilityIdentifier("crew.overtaken")
             }
@@ -269,7 +269,7 @@ private struct CrewPage: View {
                                 Button { withAnimation(Motion.bouncy) { opponentID = f.id } } label: {
                                     HStack(spacing: Spacing.xs) {
                                         AvatarSticker(initial: f.initial, color: f.color, size: 26)
-                                        Text(f.name).font(.caption.weight(.heavy)).foregroundStyle(Theme.ink)
+                                        Text(f.name).font(.caption.weight(.bold)).foregroundStyle(Theme.ink)
                                     }
                                     .padding(.trailing, Spacing.s)
                                     .padding(4)
@@ -296,7 +296,7 @@ private struct CrewPage: View {
                         AvatarSticker(initial: f.initial, color: f.color, size: 36)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: Spacing.xs) {
-                                Text(f.name).font(.subheadline.weight(.heavy)).foregroundStyle(Theme.textPrimary)
+                                Text(f.name).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                                 if f.isDemo { StickerChip(text: "Beispiel", fill: Theme.cobaltSoft).scaleEffect(0.85) }
                             }
                             Text(f.isDemo ? demoStatus : String(localized: "Stand \(f.updated.formatted(date: .abbreviated, time: .omitted))"))
@@ -381,16 +381,16 @@ private struct HeadToHeadCard: View {
             HStack {
                 HStack(spacing: Spacing.s) {
                     AvatarSticker(initial: me.initial, color: me.color, size: 40)
-                    Text("Du").font(.headline.weight(.heavy))
+                    Text("Du").font(.headline.weight(.bold))
                 }
                 Spacer()
                 Text("\(h2h.myScore) – \(h2h.theirScore)")
-                    .font(.system(size: 34, weight: .black).width(.expanded))
+                    .font(.system(size: 34, weight: .heavy).width(.expanded))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                 Spacer()
                 HStack(spacing: Spacing.s) {
-                    Text(friend.name).font(.headline.weight(.heavy))
+                    Text(friend.name).font(.headline.weight(.bold))
                     AvatarSticker(initial: friend.initial, color: friend.color, size: 40)
                 }
             }
@@ -400,7 +400,7 @@ private struct HeadToHeadCard: View {
             ForEach(h2h.rows) { row in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text(title(row.metric)).font(.subheadline.weight(.heavy)).foregroundStyle(Theme.textPrimary)
+                        Text(title(row.metric)).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                         Spacer()
                         Text("\(format(row.metric, row.mine)) vs \(format(row.metric, row.theirs))")
                             .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.textSecondary)
@@ -459,17 +459,17 @@ private struct LeaderboardCard: View {
             ForEach(Array(entries.enumerated()), id: \.element.id) { i, card in
                 HStack(spacing: Spacing.m) {
                     Text("\(i + 1)")
-                        .font(.system(.headline, weight: .black).width(.expanded))
+                        .font(.system(.headline, weight: .heavy).width(.expanded))
                         .foregroundStyle(i == 1 ? Theme.onAccent : Theme.ink)
                         .frame(width: 32, height: 32)
                         .background(Circle().fill(i == 0 ? Theme.marker : i == 1 ? Theme.cobalt : Theme.field)
                             .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1.5)))
                     AvatarSticker(initial: card.initial, color: card.color, size: 30)
                     Text(card.id == meID ? String(localized: "Du") : card.name)
-                        .font(.subheadline.weight(.heavy))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(Theme.textPrimary)
                     Spacer()
-                    Text(value(card)).font(.subheadline.weight(.black)).monospacedDigit().foregroundStyle(Theme.textPrimary)
+                    Text(value(card)).font(.subheadline.weight(.heavy)).monospacedDigit().foregroundStyle(Theme.textPrimary)
                 }
                 .padding(.horizontal, Spacing.s)
                 .padding(.vertical, 6)
@@ -544,7 +544,7 @@ private struct BadgesPage: View {
                     ForEach(medals) { MedalTile(medal: $0) }
                 }
                 Text("\(medals.filter { $0.tier == 3 }.count) von \(medals.count) in Gold")
-                    .font(.footnote.weight(.heavy))
+                    .font(.footnote.weight(.bold))
                     .foregroundStyle(Theme.marker)
             }
             .card(fill: Theme.ink)
@@ -576,12 +576,12 @@ private struct MedalTile: View {
                         .overlay(MedalShape(sides: medal.id.count % 3 + 5).stroke(.white.opacity(0.85), lineWidth: 2))
                         .frame(width: 64, height: 64)
                     Image(systemName: medal.systemImage)
-                        .font(.system(size: 24, weight: .black))
+                        .font(.system(size: 24, weight: .heavy))
                         .foregroundStyle(medal.tier == 0 ? .white.opacity(0.4) : Theme.ink)
                 }
                 .rotation3DEffect(.degrees(flipped ? 360 : 0), axis: (x: 0, y: 1, z: 0))
                 Text(medal.title)
-                    .font(.footnote.weight(.heavy))
+                    .font(.footnote.weight(.bold))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
