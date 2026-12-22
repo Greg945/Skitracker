@@ -10,11 +10,11 @@ ausgelassen). Alles danach unter `ios/` bzw. `android/` ist noch offen.
 
 | Richtung | Sync-Punkt | Stand Quelle | Stand Ziel | Bemerkung |
 |---|---|---|---|---|
-| iOS → Android | `fd062ba` | iOS 3.1 (Build 22) | Android 0.4 (Build 18) | Fusion, Höhe, Akku-Pläne, Navi, Crew, neues Design mit Heute-Tafel und Tagesdetail. Offen: Sensor-Labor, Replay-Diagnose (siehe unten). Kurvenlage geklärt (22.12.): kein Portierungsfehler, siehe `docs/features/sensor-fusion.md`. |
+| iOS → Android | `66062f2` | iOS 3.1 (Build 23) | Android 0.4 (Build 19) | Fusion, Höhe, Akku-Pläne, Navi, Crew, neues Design mit Heute-Tafel und Tagesdetail. Offen: Sensor-Labor, Replay-Diagnose (siehe unten). Kurvenlage geklärt (22.12.): kein Portierungsfehler, siehe `docs/features/sensor-fusion.md`. |
 | Android → iOS | `facb3f9` | – | – | Startpunkt: Android-Grundgerüst, nichts zu übernehmen. |
 
 <!-- Maschinenlesbar für scripts/sync-status.sh. Beim Sync hier den vollen Commit eintragen. -->
-<!-- sync-point ios->android: fd062ba5b3f7c6ea593a9f141618b3f636d37577 -->
+<!-- sync-point ios->android: 66062f2129d12b48a99452cb949d7918a856897a -->
 <!-- sync-point android->ios: facb3f9467824d96f0f3f60b00cd5ebaf8fa3533 -->
 
 ## Offen (bei einem Teil-Sync bekannt, aber noch nicht übernommen)
@@ -44,3 +44,4 @@ ausgelassen). Alles danach unter `ios/` bzw. `android/` ist noch offen.
 | 18.12.2026 | iOS → Android | `facb3f9` | iOS 2.0 (9), Android 0.2 (4) | Erster Sync: komplette Portierung (Kernlogik mit Tests, alle Bildschirme). Offen: Sensor-Labor, Replay-Diagnose. Noch nicht auf dem Gerät getestet. |
 | 22.12.2026 | iOS → Android | `1a45f3d` | iOS 3.1 (21), Android 0.4 (12) | Zweiter Sync (12 iOS-Commits): Sensorpläne, IMU-Rohdaten, Sensorfusion je Abfahrt mit Schwüngen, Geländemodell, Akku-Messung und automatisch sparen, Höhe mit Barometer-Prüfung (Trackpunkte v4/v5), Redesign „Kobalt & Violett“ mit vier Tabs, Navi und Crew. Offen: Tagesdetail und Heute-Tafel im neuen Design, Fusions-A/B-Ansicht, Höhenquelle im Inspektor, Kurvenlage 3,08° am Mac prüfen. |
 | 22.12.2026 | iOS → Android | `fd062ba` | iOS 3.1 (22), Android 0.4 (18) | Nachgezogen: Heute-Tafel und Tagesdetail im neuen Design, Fusion A/B, Höhenquelle im Inspektor (Build 13–17). Dazu iOS Build 22: im GPS-Modus zählen Pausen keine Höhenmeter, Moduswechsel ohne Sprung; Replay-Test mit blockiertem Barometer jetzt ≤ 10 % wie iOS. |
+| 22.12.2026 | iOS → Android | `66062f2` | iOS 3.1 (23), Android 0.4 (19) | Fusionierte Bahn in gleichmäßigem 40-ms-Raster (Verfahren 5), Kurvenlage auf beiden höchstens 1,77° daneben. Nur `:core` getestet, App noch nicht gebaut. |
