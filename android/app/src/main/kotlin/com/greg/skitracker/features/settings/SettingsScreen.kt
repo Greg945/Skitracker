@@ -28,6 +28,10 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Public
@@ -71,6 +75,10 @@ import com.greg.skitracker.app.navigator
 import com.greg.skitracker.core.backup.BackupFile
 import com.greg.skitracker.core.power.AutomationSettings
 import com.greg.skitracker.core.power.PowerProfile
+import com.greg.skitracker.core.power.PowerSettings
+import com.greg.skitracker.core.power.SensorPlan
+import com.greg.skitracker.core.replay.RawDataStore
+import com.greg.skitracker.designsystem.summary
 import com.greg.skitracker.core.sensors.LocationConfiguration
 import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
@@ -153,18 +161,18 @@ private fun MainPage(open: (Page) -> Unit) {
         NavRow("Automatik", Icons.Filled.AutoAwesome, AppColors.accent, automationSummary(automation)) { open(Page.AUTOMATION) }
     }
 
-    val motionLocked = power.profile == PowerProfile.BATTERY_SAVER || power.profile == PowerProfile.PRECISE
     Group(
         "Aufkantwinkel & Sprünge",
         footer = "Misst während der Abfahrten mit Gyroskop und Beschleunigungssensor Aufkantwinkel, Kurven, G-Kraft und Sprünge. " +
             "Im Lift und in Pausen aus. Kostet etwas Akku (geschätzt 1–3 % pro Skitag); ausschalten spart ihn. Gilt ab der nächsten Aufzeichnung." +
             when (power.profile) {
                 PowerProfile.BATTERY_SAVER -> " Im Akku-Sparer immer aus."
-                PowerProfile.PRECISE -> " Im Profil „Präzise“ immer an."
-                else -> ""
+                PowerProfile.TECHNIQUE, PowerProfile.PRECISE -> " In „Technik“ und „Maximal“ immer an."
+                PowerProfile.CUSTOM -> " Bei „Benutzerdefiniert“ im eigenen Plan einstellbar."
+                PowerProfile.BALANCED -> ""
             },
     ) {
-        ToggleRow("Technik-Analyse", power.motionAnalysis, icon = Icons.Filled.DownhillSkiing, enabled = !motionLocked) { on ->
+        ToggleRow("Technik-Analyse", power.motionAnalysis, icon = Icons.Filled.DownhillSkiing, enabled = power.profile == PowerProfile.BALANCED) { on ->
             c.settings.updatePower { it.copy(motionAnalysis = on) }; c.tracking.settingsChanged()
         }
     }
@@ -221,32 +229,167 @@ private fun automationSummary(a: AutomationSettings): String {
 @Composable
 private fun PowerPage() {
     val c = LocalContext.current.container
+    val scope = rememberCoroutineScope()
     val power by c.settings.power.collectAsState()
     val battery by c.settings.battery.collectAsState()
-    fun update(f: (com.greg.skitracker.core.power.PowerSettings) -> com.greg.skitracker.core.power.PowerSettings) {
+    var showsDetails by remember { mutableStateOf(false) }
+    var usage by remember { mutableStateOf(RawDataStore.Usage()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { usage = withContext(Dispatchers.IO) { c.rawData.usage() } }
+    fun update(f: (PowerSettings) -> PowerSettings) {
         c.settings.updatePower(f); c.tracking.settingsChanged()
     }
+    val active = power.activeProfile()
+    val plan = power.plan()
+
+    Group("Genauigkeit & Akku", footer = active.explanation + rawHint(plan)) {
+        for (profile in PowerProfile.templates + PowerProfile.CUSTOM) {
+            ProfileRow(profile, power.profile == profile, battery.perHour(profile, power.plan(profile))) {
+                update {
+                    val base = if (profile == PowerProfile.CUSTOM && it.customPlan == null) it.copy(customPlan = it.plan(it.profile)) else it
+                    base.copy(profile = profile)
+                }
+            }
+        }
+    }
+
+    Group(footer = "Stellt nur für heute auf „Maximal“ und fällt nach dem Skitag auf „${power.profile.title}“ zurück.") {
+        ToggleRow("Maximal für heute", power.isMaximumForToday(), icon = Icons.Filled.GpsFixed) { on ->
+            update { it.copy(maximumForDay = if (on) PowerSettings.nowSeconds() else null) }
+        }
+    }
+
     Group(
-        "Akku",
-        footer = power.profile.explanation + " Auto-Pause: steht man länger als 2 Minuten (Hütte, Anstehen), misst GPS nur noch grob; " +
-            "Barometer und Bewegung wecken es sofort wieder.",
+        if (power.profile == PowerProfile.CUSTOM) "Eigener Plan" else "Plan „${power.profile.title}“",
+        footer = "Auto-Pause: steht man länger als 2 Minuten (Hütte, Anstehen), misst GPS nur noch grob; Barometer und Bewegungssensor wecken es " +
+            "sofort wieder. Fusion: GPS, Beschleunigung, Gyroskop und Barometer werden je Abfahrt zusammengerechnet und geglättet; die Bahn zeigt " +
+            "dann die Schwungform.",
     ) {
-        PickerRow("Akku-Profil", PowerProfile.entries, power.profile, { it.title }) { p -> update { it.copy(profile = p) } }
         if (power.profile == PowerProfile.CUSTOM) {
-            PickerRow("GPS-Genauigkeit", LocationConfiguration.Accuracy.entries, power.customAccuracy, { it.title }) { a -> update { it.copy(customAccuracy = a) } }
+            CustomPlanEditor(power.plan(PowerProfile.CUSTOM)) { p -> update { it.copy(customPlan = p) } }
+        } else {
+            ToggleRow("GPS im Lift drosseln", power.throttleInLift) { on -> update { it.copy(throttleInLift = on) } }
+            ToggleRow("Auto-Pause", power.autoPause) { on -> update { it.copy(autoPause = on) } }
+            Row(Modifier.fillMaxWidth().clickable { showsDetails = !showsDetails }.padding(vertical = Spacing.s)) {
+                Text("Details", color = AppColors.textPrimary, modifier = Modifier.weight(1f))
+                Text(if (showsDetails) "▲" else "▼", color = AppColors.textTertiary)
+            }
+            if (showsDetails) {
+                PlanSummary(power.plan(power.profile))
+                ActionRow("Anpassen …", Icons.Filled.Tune) {
+                    update { it.copy(customPlan = it.plan(it.profile), profile = PowerProfile.CUSTOM) }
+                }
+            }
+        }
+    }
+
+    val auto = power.autoSave
+    Group(
+        "Automatisch sparen",
+        footer = "Wechselt während der Aufnahme auf das gewählte Profil, wenn der Akku unter die Grenze fällt (bis zum Ende des Skitags) " +
+            "oder solange der Energiesparmodus von Android an ist. Auf „Heute“ steht dann der Grund.",
+    ) {
+        ToggleRow("Bei wenig Akku", auto.belowBatteryPercent != null) { on ->
+            update { it.copy(autoSave = it.autoSave.copy(belowBatteryPercent = if (on) 20 else null)) }
+        }
+        auto.belowBatteryPercent?.let { limit ->
             StepperRow(
-                "Punkt alle",
-                if (power.customDistanceFilter == 0.0) "jede Messung" else "${power.customDistanceFilter.toInt()} m",
-                onMinus = { update { it.copy(customDistanceFilter = (it.customDistanceFilter - 1).coerceAtLeast(0.0)) } },
-                onPlus = { update { it.copy(customDistanceFilter = (it.customDistanceFilter + 1).coerceAtMost(50.0)) } },
+                "Unter", "$limit %",
+                onMinus = { update { it.copy(autoSave = it.autoSave.copy(belowBatteryPercent = (limit - 5).coerceAtLeast(10))) } },
+                onPlus = { update { it.copy(autoSave = it.autoSave.copy(belowBatteryPercent = (limit + 5).coerceAtMost(50))) } },
             )
         }
-        ToggleRow("GPS im Lift drosseln", power.throttleInLift) { on -> update { it.copy(throttleInLift = on) } }
-        ToggleRow("Auto-Pause", power.autoPause) { on -> update { it.copy(autoPause = on) } }
-        ValueLine(
-            "Verbrauch gemessen",
-            battery.perHour(power.profile)?.let { "≈ ${Format.decimal(it, 1)} % pro Stunde" } ?: "noch keine Daten",
-        )
+        ToggleRow("Im Energiesparmodus", auto.inLowPowerMode) { on -> update { it.copy(autoSave = it.autoSave.copy(inLowPowerMode = on)) } }
+        if (auto.isEnabled) {
+            PickerRow("Dann", listOf(PowerProfile.BATTERY_SAVER, PowerProfile.BALANCED), auto.fallbackProfile, { it.title }) { p ->
+                update { it.copy(autoSave = it.autoSave.copy(fallbackProfile = p)) }
+            }
+        }
+    }
+
+    Group("Speicher", footer = "Ohne Rohdaten lässt sich eine Abfahrt nicht neu berechnen; fertige Ergebnisse bleiben erhalten.") {
+        ValueLine("Bewegungs-Rohdaten", Format.bytes(usage.imuBytes))
+        ValueLine("Replays (GPS, Barometer)", Format.bytes(usage.replayBytes))
+        battery.averageFusionSeconds?.let { ValueLine("Fusion je Abfahrt", "≈ ${Format.decimal(it, 1)} s Rechenzeit") }
+        if (usage.imuFiles > 0) {
+            if (confirmDelete) {
+                Text("Alle Bewegungs-Rohdaten löschen?", color = AppColors.textPrimary)
+                Row {
+                    ActionRow("Löschen", Icons.Filled.Delete, tint = AppColors.danger) {
+                        confirmDelete = false
+                        scope.launch {
+                            usage = withContext(Dispatchers.IO) {
+                                c.rawData.removeAllImu(keeping = c.tracking.currentRawFiles); c.rawData.usage()
+                            }
+                        }
+                    }
+                    Spacer(Modifier.width(Spacing.l))
+                    ActionRow("Abbrechen", Icons.Filled.Close) { confirmDelete = false }
+                }
+            } else {
+                ActionRow("Bewegungs-Rohdaten löschen", Icons.Filled.Delete, tint = AppColors.danger) { confirmDelete = true }
+            }
+        }
+    }
+}
+
+private fun rawHint(plan: SensorPlan): String =
+    if (!plan.motion.storesRaw) "" else " Speichert etwa ${plan.rawMegabytesPerHour.toInt()} MB Rohdaten pro Stunde Fahrt (im Lift pausiert)."
+
+private fun keepTitle(days: Int?) = days?.let { "$it Tage" } ?: "immer"
+
+/** Eine Vorlage in der Liste: Name, ein Satz, gemessener Verbrauch, Häkchen. */
+@Composable
+private fun ProfileRow(profile: PowerProfile, selected: Boolean, perHour: Double?, onSelect: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onSelect).padding(vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(profile.title, color = AppColors.textPrimary)
+            Text(profile.summary, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
+            Text(
+                perHour?.let { "≈ ${Format.decimal(it, 1)} % pro Stunde gemessen" } ?: "Verbrauch: noch keine Daten",
+                style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary,
+            )
+        }
+        if (selected) Icon(Icons.Filled.Check, null, tint = AppColors.accent)
+    }
+}
+
+/** Der aufgelöste Plan einer Vorlage, schreibgeschützt. */
+@Composable
+private fun PlanSummary(plan: SensorPlan) {
+    ValueLine("GPS Fahrt", plan.runGPS.title)
+    ValueLine("GPS Lift", if (plan.throttleInLift) plan.liftGPS.title else "wie Fahrt")
+    ValueLine("GPS Pause", if (plan.autoPause) plan.pauseGPS.title else "aus (keine Auto-Pause)")
+    ValueLine("Bewegungssensoren", plan.motion.title)
+    ValueLine("Sensoren im Lift", if (plan.motion == SensorPlan.MotionLevel.OFF) "–" else if (plan.motionInLift) "an" else "pausiert")
+    ValueLine("Fusion", if (plan.fusionEnabled) plan.fusion.title else "aus")
+    ValueLine("Rohdaten behalten", if (plan.motion.storesRaw) keepTitle(plan.keepRawDays) else "–")
+}
+
+/** Alle Felder des eigenen Plans. */
+@Composable
+private fun CustomPlanEditor(plan: SensorPlan, onChange: (SensorPlan) -> Unit) {
+    PickerRow("GPS Fahrt", LocationConfiguration.Accuracy.entries, plan.runGPS.accuracy, { it.title }) { a ->
+        onChange(plan.copy(runGPS = plan.runGPS.copy(accuracy = a)))
+    }
+    StepperRow(
+        "Punkt alle",
+        if (plan.runGPS.distanceFilter == 0.0) "jede Messung" else "${plan.runGPS.distanceFilter.toInt()} m",
+        onMinus = { onChange(plan.copy(runGPS = plan.runGPS.copy(distanceFilter = (plan.runGPS.distanceFilter - 1).coerceAtLeast(0.0)))) },
+        onPlus = { onChange(plan.copy(runGPS = plan.runGPS.copy(distanceFilter = (plan.runGPS.distanceFilter + 1).coerceAtMost(50.0)))) },
+    )
+    ToggleRow("GPS im Lift drosseln", plan.throttleInLift) { onChange(plan.copy(throttleInLift = it)) }
+    if (plan.throttleInLift) {
+        PickerRow("GPS im Lift", LocationConfiguration.Accuracy.entries, plan.liftGPS.accuracy, { it.title }) { a ->
+            onChange(plan.copy(liftGPS = plan.liftGPS.copy(accuracy = a)))
+        }
+    }
+    ToggleRow("Auto-Pause", plan.autoPause) { onChange(plan.copy(autoPause = it)) }
+    PickerRow("Bewegungssensoren", SensorPlan.MotionLevel.entries, plan.motion, { it.title }) { onChange(plan.copy(motion = it)) }
+    ToggleRow("Sensoren auch im Lift", plan.motionInLift, enabled = plan.motion != SensorPlan.MotionLevel.OFF) { onChange(plan.copy(motionInLift = it)) }
+    PickerRow("Fusion", SensorPlan.FusionTiming.entries, plan.fusion, { it.title }, enabled = plan.motion.storesRaw) { onChange(plan.copy(fusion = it)) }
+    PickerRow("Rohdaten behalten", listOf<Int?>(3, 7, 14, 30, null), plan.keepRawDays, ::keepTitle, enabled = plan.motion.storesRaw) {
+        onChange(plan.copy(keepRawDays = it))
     }
 }
 
@@ -364,11 +507,11 @@ private fun NavRow(title: String, icon: ImageVector, tint: Color, value: String?
 }
 
 @Composable
-private fun ActionRow(title: String, icon: ImageVector, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = AppColors.accent)
+private fun ActionRow(title: String, icon: ImageVector, tint: Color = AppColors.accent, onClick: () -> Unit) {
+    Row(Modifier.clickable(onClick = onClick).padding(vertical = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = tint)
         Spacer(Modifier.width(Spacing.m))
-        Text(title, color = AppColors.accent)
+        Text(title, color = tint)
     }
 }
 

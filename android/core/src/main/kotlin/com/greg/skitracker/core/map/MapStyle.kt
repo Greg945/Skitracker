@@ -14,6 +14,9 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import com.greg.skitracker.core.fusion.FusedRun
 
 /** Wandelt Map/List/Zahl/Text in JSON (damit sich Kartenstile wie auf iOS als Wörterbuch schreiben lassen). */
 fun json(value: Any?): JsonElement = when (value) {
@@ -436,7 +439,17 @@ data class MapTrack(
     val revision: Int = 0,
     val highlight: IntRange? = null,
     val heatmap: Boolean = false,
+    /** Was die Farbe zeigt. Bei [Coloring.LEAN] steht im Tempo-Feld die Kurvenlage, umgerechnet auf die Tempo-Skala. */
+    val coloring: Coloring = Coloring.SPEED,
 ) {
+    enum class Coloring { SPEED, LEAN }
+
+    /** Beschriftung des markierten Punkts (schnellster bzw. stärkste Kurvenlage). */
+    fun label(p: TrackPoint): String = when (coloring) {
+        Coloring.SPEED -> speedLabel(p.speed)
+        Coloring.LEAN -> "${(p.speed / (SpeedScale.maxKmh / 3.6) * LEAN_SCALE_MAX).roundToInt()}°"
+    }
+
     data class Part(val range: IntRange, val kind: SegmentKind, val dim: Boolean)
     data class Parts(
         val segments: List<Part> = emptyList(),
@@ -495,13 +508,49 @@ data class MapTrack(
             "type" to "Feature", "properties" to mapOf("role" to role, "label" to label),
             "geometry" to mapOf("type" to "Point", "coordinates" to listOf(p.longitude, p.latitude)),
         )
-        parts.fastest?.let { features += point(points[it].coordinate, "fastest", speedLabel(points[it].speed)) }
+        parts.fastest?.let { features += point(points[it].coordinate, "fastest", label(points[it])) }
         for (i in parts.jumps) features += point(points[i].coordinate, "jump", jumpLabel(points[i].motion?.airtime ?: 0.0))
         if (marker != null) features += point(marker, "cursor", "")
         return json(mapOf("type" to "FeatureCollection", "features" to features)).toString()
     }
 
     companion object {
+        /** Kurvenlage in Grad, die auf den Höchstwert der Tempo-Skala fällt. */
+        const val LEAN_SCALE_MAX = 60.0
+
+        /** Fusionierte Bahn als Track (5 Punkte pro Sekunde), eingefärbt nach Tempo oder Kurvenlage (wie `MapTrack.fused`). */
+        fun fused(run: FusedRun, lean: List<Double>?, coloring: Coloring, highlight: IntRange? = null): MapTrack {
+            val n = run.samples.size
+            val dt = (run.samples.lastOrNull()?.t ?: 1.0) / maxOf(n, 1)
+            val step = maxOf(1, (0.2 / maxOf(dt, 0.01)).roundToInt())
+            val points = ArrayList<TrackPoint>()
+            val index = ArrayList<Int>()
+            var i = 0
+            while (i < n) {
+                val smp = run.samples[i]
+                val c = run.coordinate(smp)
+                val value = when (coloring) {
+                    Coloring.SPEED -> smp.bodySpeed
+                    Coloring.LEAN -> minOf(abs(lean?.getOrNull(i) ?: 0.0), LEAN_SCALE_MAX) / LEAN_SCALE_MAX * (SpeedScale.maxKmh / 3.6)
+                }
+                points += TrackPoint(run.date(smp), GeoPoint(c.latitude, c.longitude), c.altitude, value, maxOf(smp.sigmaEast, smp.sigmaNorth))
+                index += i
+                i += step
+            }
+            if (points.size < 2) return MapTrack(emptyList(), emptyList())
+            val segment = Segment(SegmentKind.RUN, points.first().timestamp, points.last().timestamp, 0, points.size - 1)
+            val mapped = highlight?.let { h ->
+                val lo = index.indexOfFirst { it >= h.first }.takeIf { it >= 0 } ?: 0
+                val hi = index.indexOfLast { it <= h.last }.takeIf { it >= 0 } ?: (points.size - 1)
+                lo..maxOf(lo, hi)
+            }
+            return MapTrack(
+                points, listOf(segment),
+                revision = points.size + (if (coloring == Coloring.LEAN) 1_000_000 else 0) + (mapped?.first ?: -1) * 7,
+                highlight = mapped ?: 0..(points.size - 1), heatmap = true, coloring = coloring,
+            )
+        }
+
         fun speedLabel(v: Double) = String.format(Locale.GERMANY, "%.1f km/h", v * 3.6)
         fun jumpLabel(air: Double) = String.format(Locale.GERMANY, "Sprung %.1f s", air)
 

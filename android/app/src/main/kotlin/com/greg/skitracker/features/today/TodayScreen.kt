@@ -1,5 +1,7 @@
 package com.greg.skitracker.features.today
 
+import com.greg.skitracker.core.power.PowerSettings
+import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -250,6 +252,15 @@ fun selectionKey(sel: MapSelection): String = when (sel) {
 private fun Notes(live: TrackingSession.Live, walkingSetting: Boolean, resortError: String?) {
     val walking = if (live.isRecording) live.mode == TrackingMode.WALKING_TEST else walkingSetting
     if (walking) Banner("Testmodus Gehen: Gehen zählt als Abfahrt, bergauf als Lift", AppColors.accent, Icons.Filled.DirectionsWalk)
+    live.savingReason?.let { r ->
+        Banner(
+            when (r) {
+                is PowerSettings.AutoSave.Reason.LowBattery -> "Gespart wegen Akku unter ${r.percent} %"
+                PowerSettings.AutoSave.Reason.LowPowerMode -> "Gespart wegen Energiesparmodus"
+            },
+            AppColors.warning, Icons.Filled.BatteryAlert,
+        )
+    }
     if (live.resumedAfterRestart && live.isRecording) Banner("Aufzeichnung nach Neustart fortgesetzt", AppColors.accent, Icons.Filled.Refresh)
     live.errorMessage?.let { Banner(it, AppColors.danger, Icons.Filled.Warning) }
     resortError?.let { Banner("Skigebiet konnte nicht geladen werden: $it", AppColors.danger, Icons.Filled.Warning) }
@@ -317,7 +328,7 @@ private fun ExpandedContent(live: TrackingSession.Live, motion: Boolean, resort:
     if (live.technique.hasData || motion) {
         var now by remember { mutableStateOf(System.currentTimeMillis() / 1000.0) }
         LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() / 1000.0 } }
-        LiveTechniqueCard(live.technique, live.technique.lastPoint ?: now)
+        LiveTechniqueCard(live.technique, live.technique.lastPoint ?: now, live.liveBodyTurnRatio)
     }
     if (live.segments.isNotEmpty()) {
         InsetPanel {

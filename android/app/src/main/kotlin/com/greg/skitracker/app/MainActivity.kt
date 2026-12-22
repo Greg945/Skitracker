@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         container.tracking.isUIVisible = true
+        container.appBecameActive()
     }
 
     override fun onStop() {

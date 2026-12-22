@@ -53,6 +53,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.greg.skitracker.app.Screen
+import com.greg.skitracker.core.analysis.TurnReport
+import com.greg.skitracker.core.analysis.TurnSegmentation
+import com.greg.skitracker.core.fusion.FusedRun
+import com.greg.skitracker.features.analysis.FusionSection
+import com.greg.skitracker.features.analysis.LeanLegend
+import com.greg.skitracker.features.analysis.TurnAnalysisSection
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.greg.skitracker.app.container
 import com.greg.skitracker.app.navigator
 import com.greg.skitracker.core.analysis.ElevationProfile
@@ -81,8 +92,6 @@ import com.greg.skitracker.designsystem.title
 import com.greg.skitracker.features.map.ResortMap
 import com.greg.skitracker.features.today.SegmentRows
 import com.greg.skitracker.features.today.selectionKey
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** Punkte und Abschnitte eines Tages, im Hintergrund geladen. */
@@ -234,6 +243,24 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
     val segment = data?.segments?.getOrNull(segmentIndex)
     val kindIndex = segment?.let { s -> data.segments.take(segmentIndex + 1).count { it.kind == s.kind } } ?: 0
     var cursor by remember(segmentIndex) { mutableStateOf<ElevationProfile.Sample?>(null) }
+    val fusionStatus by c.fusion.status.collectAsState()
+    var coloring by remember(segmentIndex) { mutableStateOf(MapTrack.Coloring.SPEED) }
+    var selectedTurn by remember(segmentIndex) { mutableStateOf<Int?>(null) }
+    var reload by remember { mutableStateOf(0) }
+    // Fusionierte Bahn und Schwünge (nur Abfahrten eines beendeten Tages)
+    val fusedData by produceState<Pair<FusedRun, TurnReport>?>(null, dayID, segmentIndex, fusionStatus.revision, reload, data?.day?.pointCount) {
+        val d = data ?: return@produceState
+        val seg = d.segments.getOrNull(segmentIndex)
+        if (seg == null || seg.kind != SegmentKind.RUN || d.day.isActive) { value = null; return@produceState }
+        value = withContext(Dispatchers.Default) {
+            c.store.fusedRun(seg.start, seg.end, d.day)?.let { run ->
+                run to TurnSegmentation.analyze(run, d.day.mode.trackingTuning.turns, c.terrain(d.day.resortID))
+            }
+        }
+    }
+    val fused = fusedData?.first
+    val turnReport = fusedData?.second
+    if (fused == null && coloring != MapTrack.Coloring.SPEED) { coloring = MapTrack.Coloring.SPEED; selectedTurn = null }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(segment?.let { "${it.kind.title} $kindIndex" } ?: "Fahrt", onBack = { nav.pop() })
         if (data == null || segment == null) return@Column
@@ -249,6 +276,7 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
                 motion = if (isRun) MotionTechnique.analyze(slice, range.first, data.day.mode.trackingTuning.motion) else null,
             )
         }
+        val motion = remember(analysis.motion, fused) { fused?.let { analysis.motion?.refineJumps(it) } ?: analysis.motion }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
@@ -259,14 +287,24 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
                 Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(Radius.l))) {
                     ResortMap(
                         resort, Modifier.fillMaxSize(),
-                        track = MapTrack(data.points, data.segments, data.day.pointCount, highlight = range, heatmap = isRun),
+                        track = if (fused != null) {
+                            val turn = selectedTurn?.let { i -> turnReport?.turns?.firstOrNull { it.index == i } }
+                            MapTrack.fused(fused, turnReport?.leanTrack, coloring, turn?.let { it.startSample..it.endSample })
+                        } else MapTrack(data.points, data.segments, data.day.pointCount, highlight = range, heatmap = isRun),
                         fitToTrack = true, embedded = true,
-                        marker = cursor?.let { data.points[it.index].coordinate },
+                        marker = cursor?.let { data.points.getOrNull(it.index)?.coordinate },
                         onSelect = { nav.push(Screen.Element(selectionKey(it))) },
                     )
                 }
             }
-            if (isRun) SpeedLegend()
+            if (fused != null) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    listOf(MapTrack.Coloring.SPEED to "Tempo", MapTrack.Coloring.LEAN to "Kurvenlage").forEachIndexed { i, (value, label) ->
+                        SegmentedButton(coloring == value, { coloring = value }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
+                    }
+                }
+            }
+            if (isRun) { if (coloring == MapTrack.Coloring.LEAN && fused != null) LeanLegend() else SpeedLegend() }
             AppCard {
                 SectionTitle("Höhenprofil")
                 ElevationChart(analysis.samples, cursor) { cursor = it }
@@ -291,6 +329,10 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
                     columns = 3,
                 )
             }
+            if (isRun && !data.day.isActive) {
+                FusionSection(data.day, segment, fused) { reload++ }
+                turnReport?.takeIf { it.turns.isNotEmpty() }?.let { r -> TurnAnalysisSection(r, selectedTurn) { selectedTurn = it } }
+            }
             analysis.turns?.let { t ->
                 AppCard {
                     SectionTitle("Kurven")
@@ -308,7 +350,7 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
                     Text("Stil: ${t.style.title}", color = AppColors.textSecondary)
                 }
             }
-            analysis.motion?.let { m ->
+            motion?.let { m ->
                 AppCard {
                     SectionTitle("Technik")
                     StatGrid(

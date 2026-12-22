@@ -14,6 +14,11 @@ import com.greg.skitracker.core.safety.FallDetector
 import com.greg.skitracker.core.sensors.LocationConfigurable
 import com.greg.skitracker.core.sensors.LocationConfiguration
 import com.greg.skitracker.core.sensors.MotionPausable
+import com.greg.skitracker.core.sensors.MotionConfigurable
+import com.greg.skitracker.core.sensors.LocationReading
+import com.greg.skitracker.core.sensors.AltitudeReading
+import com.greg.skitracker.core.sensors.ImuBatch
+import com.greg.skitracker.core.power.SensorPlan
 import com.greg.skitracker.core.sensors.SensorEvent
 import com.greg.skitracker.core.sensors.SensorHub
 import com.greg.skitracker.core.sensors.SensorSnapshot
@@ -40,8 +45,9 @@ import kotlinx.coroutines.withContext
 /** Misst den Akku während der Aufzeichnung (Plattform liefert die Werte). */
 interface BatteryMeter {
     fun begin()
-    fun split(profile: PowerProfile)
-    fun end(profile: PowerProfile)
+    /** [key]: `PowerSettings.batteryKey()` (Profil bzw. Plan), damit jede Einstellung ihre eigene Statistik hat. */
+    fun split(key: String)
+    fun end(key: String)
 }
 
 /**
@@ -75,6 +81,10 @@ class TrackingSession(
         val mode: TrackingMode = TrackingMode.SKI,
         val technique: LiveTechnique = LiveTechnique(),
         val fallAlert: FallDetector.Alert? = null,
+        /** Faktor der Live-Kurvenlage (Bahn-/Handy-Drehrate, 1 = noch keine fusionierte Abfahrt heute). */
+        val liveBodyTurnRatio: Double = 1.0,
+        /** Warum gerade gespart wird (null = gar nicht). */
+        val savingReason: PowerSettings.AutoSave.Reason? = null,
     ) {
         val isRecording: Boolean get() = state == State.RECORDING
         val summary: DaySummary get() = DaySummary(segments)
@@ -96,6 +106,12 @@ class TrackingSession(
     var onStopped: (() -> Unit)? = null
     var battery: BatteryMeter? = null
     var makeRecorder: () -> RawSensorRecorder? = { null }
+    /** Fusion je Abfahrt; null = keine. */
+    var fusion: FusionService? = null
+    /** Akkustand (0…1, null beim Laden/unbekannt) und Stromsparmodus, für „Automatisch sparen“. */
+    var deviceState: () -> Pair<Double?, Boolean> = { null to false }
+    /** Nach dem Beenden eines Tages (z. B. „Maximal für heute“ zurücksetzen). */
+    var onDayFinished: (() -> Unit)? = null
 
     /** Unsichtbar (App im Hintergrund) = keine UI-Updates, spart Akku. */
     @Volatile var isUIVisible = true
@@ -113,6 +129,15 @@ class TrackingSession(
     private var policy = PowerPolicy()
     private var configurables: List<LocationConfigurable> = emptyList()
     private var pausables: List<MotionPausable> = emptyList()
+    private var motionSources: List<MotionConfigurable> = emptyList()
+    private var savingReason: PowerSettings.AutoSave.Reason? = null
+    private var lastAutoSaveCheck = Double.NEGATIVE_INFINITY
+    /** GPS und Barometer des laufenden Tages im Speicher, damit die Fusion nach einer Abfahrt nicht die Datei lesen muss. */
+    private var dayLocations = ArrayList<LocationReading>()
+    private var dayAltitudes = ArrayList<AltitudeReading>()
+    /** IMU-Pakete im Speicher, nur ohne Rohdatei (Replay), höchstens [MEMORY_IMU_LIMIT] Sekunden. */
+    private val memoryImu = ArrayDeque<ImuBatch>()
+    private val fusionTriggered = HashSet<Double>()
     private var dayPoints = ArrayList<TrackPoint>()
     private var segments: List<Segment> = emptyList()
     private var trackRevision = 0
@@ -134,6 +159,17 @@ class TrackingSession(
     private var lastAutoStopCheck = 0.0
 
     val isRecording: Boolean get() = synchronized(lock) { state == State.RECORDING }
+
+    /** Rohdaten-Dateien der laufenden Aufnahme (dürfen nicht gelöscht werden). */
+    val currentRawFiles: Set<java.io.File>
+        get() = synchronized(lock) { recorder?.let { setOf(it.file.absoluteFile, it.imuFile.absoluteFile) } ?: emptySet() }
+
+    /** Verhältnis Bahn-/Handy-Drehrate aus einer fusionierten Abfahrt des laufenden Tages übernehmen. */
+    fun addBodyTurnRatio(ratio: Double, dayID: String) = synchronized(lock) {
+        if (state != State.RECORDING || day?.id != dayID) return@synchronized
+        engine.addBodyTurnRatio(ratio)
+        publish()
+    }
 
     /** Alle Punkte des laufenden Tages (Kopie, für die Karte). */
     fun livePoints(): List<TrackPoint> = synchronized(lock) { dayPoints.toList() }
@@ -192,10 +228,13 @@ class TrackingSession(
     /** Speichert sofort (z. B. wenn die App in den Hintergrund geht). */
     fun flush() = synchronized(lock) { flushLocked() }
 
-    fun settingsChanged() = synchronized(lock) {
-        if (state != State.RECORDING) return@synchronized
-        val new = powerSettings()
-        if (new.profile != policy.settings.profile) battery?.split(policy.settings.profile)
+    fun settingsChanged() = synchronized(lock) { settingsChangedLocked() }
+
+    private fun settingsChangedLocked() {
+        if (state != State.RECORDING) return
+        val new = effectiveSettings()
+        val oldKey = policy.settings.batteryKey()
+        if (new.batteryKey() != oldKey) battery?.split(oldKey)
         policy.settings = new
         applyConfiguration(policy.configuration)
         publish()
@@ -224,15 +263,24 @@ class TrackingSession(
         synchronized(lock) {
             this.day = day
             sourceName = sources.joinToString(", ") { it.name }
-            policy = PowerPolicy(powerSettings(), mode.powerTuning)
+            savingReason = null
+            lastAutoSaveCheck = Double.NEGATIVE_INFINITY
+            checkAutoSave(force = true)
+            policy = PowerPolicy(effectiveSettings(), mode.powerTuning)
             configurables = sources.filterIsInstance<LocationConfigurable>()
             pausables = sources.filterIsInstance<MotionPausable>()
+            motionSources = sources.filterIsInstance<MotionConfigurable>()
             applyConfiguration(policy.configuration)
             lastMovement = null
             leftResortAt = null
             sensors = SensorSnapshot()
             recorder?.close()
             recorder = runCatching { makeRecorder() }.getOrNull()
+            recorder?.let { this.day = store.setRawReplayName(day, it.file.name) }
+            dayLocations = ArrayList()
+            dayAltitudes = ArrayList()
+            memoryImu.clear()
+            fusionTriggered.clear()
             battery?.begin()
             state = State.RECORDING
             lastFlush = now()
@@ -249,18 +297,32 @@ class TrackingSession(
 
     private fun stopLocked() {
         if (state == State.IDLE) return
-        battery?.end(policy.settings.profile)
+        battery?.end(policy.settings.batteryKey())
         consumer?.cancel()
         consumer = null
+        val imuFiles = recorder?.let { listOf(it.imuFile) } ?: emptyList()
         recorder?.close()
         recorder = null
         day?.let {
+            var finished: DayRecord? = null
             try {
-                store.finish(it, engine, engine.drainPoints(), now())
+                finished = store.finish(it, engine, engine.drainPoints(), now())
             } catch (e: Exception) {
                 errorMessage = e.message
             }
+            // Fusion am Tagesende (oder die letzte Abfahrt bei „nach jeder Abfahrt“)
+            val plan = policy.plan
+            val f = fusion
+            if (finished != null && f != null && plan.fusionEnabled &&
+                (plan.fusion == SensorPlan.FusionTiming.AFTER_RUN || plan.fusion == SensorPlan.FusionTiming.DAY_END)
+            ) {
+                val source = FusionService.Source.Memory(dayLocations.toList(), dayAltitudes.toList(), memoryImu.toList(), imuFiles)
+                f.enqueueDay(finished, source = if (resumed) null else source)
+            }
         }
+        dayLocations = ArrayList()
+        dayAltitudes = ArrayList()
+        memoryImu.clear()
         day = null
         dayPoints = ArrayList()
         segments = emptyList()
@@ -268,6 +330,7 @@ class TrackingSession(
         state = State.IDLE
         publish()
         onStopped?.invoke()
+        onDayFinished?.invoke()
     }
 
     private fun flushLocked() {
@@ -287,9 +350,11 @@ class TrackingSession(
         updateMotionPause()
     }
 
-    /** Bewegungssensoren nur in Bewegung; im Profil „Präzise“ immer (Sturz-Hinweis). */
+    /** Bewegungssensoren laut Plan: Rate und Rohdaten, und nur dort aktiv, wo der Plan es will. */
     private fun updateMotionPause() {
-        val paused = policy.state != PowerPolicy.State.MOVING && policy.settings.profile != PowerProfile.PRECISE
+        val plan = policy.plan
+        for (source in motionSources) if (source.motionLevel != plan.motion) source.motionLevel = plan.motion
+        val paused = !policy.motionActive
         for (source in pausables) if (source.isPaused != paused) source.isPaused = paused
     }
 
@@ -297,10 +362,23 @@ class TrackingSession(
 
     private fun handle(event: SensorEvent) {
         sensors.record(event)
+        when (event) {
+            is SensorEvent.Location -> dayLocations.add(event.reading)
+            is SensorEvent.Altitude -> dayAltitudes.add(event.reading)
+            is SensorEvent.Imu -> if (recorder == null) {
+                memoryImu.addLast(event.batch)
+                if (event.batch.timestamp - memoryImu.first().timestamp > MEMORY_IMU_LIMIT) memoryImu.removeFirst()
+            }
+            else -> {}
+        }
+        val motionWasActive = policy.motionActive
         policy.process(event)?.let { applyConfiguration(it) }
+        if (policy.motionActive != motionWasActive) updateMotionPause()
         if (lastPowerState != policy.state) {
+            val wasMoving = lastPowerState == PowerPolicy.State.MOVING
             lastPowerState = policy.state
             updateMotionPause()
+            if (wasMoving && policy.state == PowerPolicy.State.LIFT) fuseFinishedRun(event.timestamp)
         }
         engine.process(event)?.let { point ->
             dayPoints.add(point)
@@ -324,9 +402,56 @@ class TrackingSession(
             }
         }
         if (checkAutoStop(event.timestamp)) return
+        checkAutoSave()
         val t = now()
         if (t - lastFlush >= FLUSH_INTERVAL || engine.pendingPointCount >= FLUSH_POINT_LIMIT) flushLocked()
         if (isUIVisible && t - lastPublish >= 0.1) publish()
+    }
+
+    /** Einstellungen mit „Automatisch sparen“. */
+    private fun effectiveSettings(): PowerSettings {
+        val s = powerSettings()
+        return if (savingReason != null) s.saving() else s
+    }
+
+    /**
+     * Höchstens einmal pro Minute Akku und Stromsparmodus prüfen. Wegen wenig Akku bleibt es bis zum Ende des Tages
+     * beim Sparen; der Stromsparmodus gilt, solange er an ist.
+     */
+    private fun checkAutoSave(force: Boolean = false) {
+        val settings = powerSettings()
+        if (!settings.autoSave.isEnabled) {
+            if (savingReason != null) { savingReason = null; settingsChangedLocked() }
+            return
+        }
+        val t = now()
+        if (!force && t - lastAutoSaveCheck < AUTO_SAVE_INTERVAL) return
+        lastAutoSaveCheck = t
+        val (battery, lowPower) = deviceState()
+        var reason = settings.autoSave.reason(battery, lowPower)
+        if (savingReason is PowerSettings.AutoSave.Reason.LowBattery && reason == null) reason = savingReason
+        if (reason == savingReason) return
+        savingReason = reason
+        settingsChangedLocked()
+    }
+
+    /** Im Lift: die gerade beendete Abfahrt fusionieren (Plan „nach jeder Abfahrt“). */
+    private fun fuseFinishedRun(time: Time) {
+        val plan = policy.plan
+        val f = fusion ?: return
+        val d = day ?: return
+        if (!plan.fusionEnabled || plan.fusion != SensorPlan.FusionTiming.AFTER_RUN) return
+        val run = SegmentDetector.detect(dayPoints, mode.segmentTuning).lastOrNull { it.kind == SegmentKind.RUN && it.end < time } ?: return
+        if (!fusionTriggered.add(run.start)) return
+        recorder?.flush()
+        val from = run.start - 60
+        f.fuseRun(
+            run.start, run.end, d.id,
+            FusionService.Source.Memory(
+                dayLocations.filter { it.timestamp >= from }, dayAltitudes.filter { it.timestamp >= from },
+                memoryImu.filter { it.timestamp >= from }, recorder?.let { listOf(it.imuFile) } ?: emptyList(),
+            ),
+        )
     }
 
     /** Höchstens einmal pro Minute (Sensorzeit) prüfen, ob der Tag automatisch enden soll. */
@@ -354,7 +479,8 @@ class TrackingSession(
             errorMessage = errorMessage, resumedAfterRestart = resumed, segments = segments,
             trackRevision = trackRevision, powerState = policy.state,
             locationConfiguration = policy.configuration, autoStopReason = autoStopReason,
-            sensors = sensors.copy(), mode = mode, technique = technique, fallAlert = fallAlert,
+            sensors = sensors.snapshot(), mode = mode, technique = technique, fallAlert = fallAlert,
+            liveBodyTurnRatio = engine.bodyTurnRatio, savingReason = savingReason,
         )
     }
 
@@ -372,5 +498,7 @@ class TrackingSession(
         /** Speichern spätestens nach so vielen Sekunden bzw. Punkten. */
         const val FLUSH_INTERVAL = 30.0
         const val FLUSH_POINT_LIMIT = 300
+        const val AUTO_SAVE_INTERVAL = 60.0
+        const val MEMORY_IMU_LIMIT = 30 * 60.0
     }
 }

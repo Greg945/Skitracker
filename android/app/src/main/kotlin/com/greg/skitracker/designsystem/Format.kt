@@ -59,6 +59,14 @@ object Format {
 
     fun decimal(v: Double, digits: Int = 1): String = number(v, digits)
 
+    /** Dateigröße wie iOS `.byteCount(style: .file)` (1000er-Schritte). */
+    fun bytes(n: Long): String = when {
+        n < 1_000 -> "$n Byte"
+        n < 1_000_000 -> "${number(n / 1e3, 0)} KB"
+        n < 1_000_000_000 -> "${number(n / 1e6, 1)} MB"
+        else -> "${number(n / 1e9, 2)} GB"
+    }
+
     private val zone: ZoneId get() = ZoneId.systemDefault()
     private val dayFormat = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", de)
     private val shortDayFormat = DateTimeFormatter.ofPattern("d. MMM yyyy", de)

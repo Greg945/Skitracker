@@ -35,6 +35,10 @@ class AppAssets(private val context: Context) {
     /** Pistenplan-Bild als Datei (wird beim ersten Mal aus den Assets kopiert). */
     fun pistePlanImage(id: String): File? = runCatching { copy("Resorts/$id/$id.pistenplan.jpg") }.getOrNull()
 
+    /** Höhenmodell eines Skigebiets (PMTiles, rund 10 MB) als Bytes, null = keins. */
+    fun terrainData(id: String): ByteArray? =
+        runCatching { assets.open("Resorts/$id/$id.terrain.pmtiles").use { it.readBytes() } }.getOrNull()
+
     // Karte
 
     private val mapDir = File(context.filesDir, "MapAssets")

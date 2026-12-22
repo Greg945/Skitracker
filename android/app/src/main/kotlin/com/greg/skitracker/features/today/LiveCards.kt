@@ -62,12 +62,18 @@ fun InsetPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 
 /** Technik live: Aufkantwinkel (Neigungsanzeige), G-Kraft, Tageswerte (wie `LiveTechniqueCard.swift`). */
 @Composable
-fun LiveTechniqueCard(t: LiveTechnique, now: Double) {
+fun LiveTechniqueCard(t: LiveTechnique, now: Double, bodyTurnRatio: Double = 1.0) {
     val current = t.isCurrent()
     InsetPanel {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("TECHNIK", style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary)
+                Spacer(Modifier.width(Spacing.s))
+                // Live-Werte sind eine Schätzung aus der Drehung des Handys; maßgeblich ist die Abfahrtsansicht.
+                Text(
+                    if (bodyTurnRatio > 1.01) "Schätzung (live), angeglichen ×${Format.decimal(bodyTurnRatio, 1)}" else "Schätzung (live)",
+                    style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary,
+                )
                 Spacer(Modifier.weight(1f))
                 val jumpTime = t.lastJumpTime
                 val air = t.lastJumpAirtime
@@ -92,7 +98,7 @@ fun LiveTechniqueCard(t: LiveTechnique, now: Double) {
                         },
                         style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary,
                     )
-                    Text("G-Kraft ${if (current) t.currentG?.let { Format.decimal(it, 1) + " g" } ?: "–" else "–"}", fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
+                    Text("G-Kraft ${if (current) t.currentG?.let { Format.decimal(it, 1) + " g" } ?: "–" else "–"} · Radius ${if (current) t.currentRadius?.let { "${it.roundToInt()} m" } ?: "–" else "–"}", fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
                 }
             }
             Row {

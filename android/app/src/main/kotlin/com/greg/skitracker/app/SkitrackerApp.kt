@@ -4,12 +4,18 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.BitmapFactory
 import android.os.BatteryManager
+import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import com.greg.skitracker.core.domain.Resort
 import com.greg.skitracker.core.power.PowerPolicy
 import com.greg.skitracker.core.power.PowerProfile
 import com.greg.skitracker.core.power.ResortRegion
+import com.greg.skitracker.core.power.SensorPlan
+import com.greg.skitracker.core.geo.TerrainTiles
+import com.greg.skitracker.core.replay.RawDataStore
+import com.greg.skitracker.core.session.FusionService
 import com.greg.skitracker.core.replay.RawSensorRecorder
 import com.greg.skitracker.core.replay.ReplaySensorSource
 import com.greg.skitracker.core.safety.FallDetector
@@ -89,6 +95,10 @@ class AppContainer(val context: Context) {
 
     val weather = WeatherService(defaultResort?.let { WeatherPoints.of(it) }, File(context.cacheDir, "weather.txt"))
 
+    /** Fusion je Abfahrt (Rohdaten aus dem Ordner „Replays“). */
+    val fusion = FusionService(store, assets.replayDirectory, scope)
+    val rawData = RawDataStore(assets.replayDirectory)
+
     val tracking = TrackingSession(store, scope, { makeTrackingSources() })
 
     /** Die zuletzt erzeugte Replay-Quelle (für die Fortschrittsanzeige). */
@@ -105,19 +115,66 @@ class AppContainer(val context: Context) {
         tracking.battery = AndroidBatteryMeter(context, settings)
         tracking.makeRecorder = {
             val s = settings.source.value
-            if (s.replayFileName == null && s.recordRawData) {
+            // Mit gespeicherten IMU-Rohdaten (Technik, Maximal) immer mitschreiben: die Fusion braucht GPS mit
+            // Kurs und Genauigkeiten aus der Rohdatei, nicht nur die Trackpunkte.
+            val raw = s.recordRawData || settings.power.value.plan().motion.storesRaw
+            if (s.replayFileName == null && raw) {
                 RawSensorRecorder(assets.replayDirectory, System.currentTimeMillis() / 1000.0)
             } else null
         }
+        tracking.fusion = fusion
+        tracking.deviceState = { deviceState() }
+        tracking.onDayFinished = { settings.updatePower { it.copy(maximumForDay = null) } }
+        fusion.onComputed = { seconds -> settings.updateBattery { it.recordingFusion(seconds) } }
+        fusion.onFused = { dayID, run -> run.quality.bodyTurnRatio?.let { tracking.addBodyTurnRatio(it, dayID) } }
+        fusion.terrainFor = { id -> terrain(id) }
+        fusion.canRun = { !isHot() }
         // Dienst beenden, wenn die Aufzeichnung (auch automatisch) endet.
         tracking.onStopped = { TrackingForegroundService.stop(context) }
     }
 
-    /** Echte Sensoren. `motion`: Beschleunigung und Gyroskop dazu (Technik, Profil „Präzise“). */
-    fun makeLiveSources(configuration: LocationConfiguration, motion: Boolean): List<SensorSource> {
+    /** Echte Sensoren. `motion`: Bewegungssensoren laut Plan (Rate, Rohdaten). */
+    fun makeLiveSources(configuration: LocationConfiguration, motion: SensorPlan.MotionLevel): List<SensorSource> {
         val list = mutableListOf<SensorSource>(LiveLocationSource(context, configuration), LiveAltitudeSource(context))
-        if (motion) list += LiveMotionSource(context)
+        if (motion != SensorPlan.MotionLevel.OFF) list += LiveMotionSource(context, motion)
         return list
+    }
+
+
+    private val terrains = HashMap<String, TerrainTiles?>()
+
+    /** Höhenmodell (PMTiles, WebP-Kacheln) eines Skigebiets, falls mitgeliefert. */
+    fun terrain(resortID: String?): TerrainTiles? = synchronized(terrains) {
+        val id = resortID ?: defaultResort?.id ?: return null
+        terrains.getOrPut(id) { assets.terrainData(id)?.let { d -> runCatching { TerrainTiles(d, ::decodeTerrainImage) }.getOrNull() } }
+    }
+
+    private fun decodeTerrainImage(bytes: ByteArray): TerrainTiles.Image? {
+        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        val px = IntArray(bmp.width * bmp.height)
+        bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+        for (i in px.indices) px[i] = px[i] and 0xFFFFFF
+        return TerrainTiles.Image(bmp.width, bmp.height, px).also { bmp.recycle() }
+    }
+
+    /** Akkustand (null beim Laden) und Stromsparmodus. */
+    fun deviceState(): Pair<Double?, Boolean> {
+        val i: Intent? = ContextCompat.registerReceiver(
+            context, null, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val level = i?.let {
+            val l = it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val sc = it.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+            if (l < 0 || sc <= 0 || it.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0) null else l.toDouble() / sc
+        }
+        return level to pm.isPowerSaveMode
+    }
+
+    /** Thermischer Zustand „ernst“ oder schlimmer: keine Fusion. */
+    fun isHot(): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        return android.os.Build.VERSION.SDK_INT >= 29 && pm.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
     }
 
     /** Quellen laut Einstellung: live oder ein Replay zum Ausprobieren. */
@@ -127,7 +184,7 @@ class AppContainer(val context: Context) {
         if (item == null) {
             currentReplay = null
             val power = settings.power.value
-            return makeLiveSources(PowerPolicy.configuration(PowerPolicy.State.MOVING, power), power.usesMotionSensors)
+            return makeLiveSources(PowerPolicy.configuration(PowerPolicy.State.MOVING, power), power.plan().motion)
         }
         val source = ReplaySensorSource(assets.loadReplay(item), speed = if (s.replaySpeed <= 0) 0.0 else s.replaySpeed)
         currentReplay = source
@@ -148,7 +205,22 @@ class AppContainer(val context: Context) {
         if (store.activeDay() != null) TrackingForegroundService.start(context)
         AutoStart.refresh(context)
         scope.launch { weather.refresh() }
+        scope.launch { cleanRawData() }
     }
+}
+
+/** App kommt in den Vordergrund: bei „Fusion nur beim Laden“ fehlende Abfahrten nachrechnen. */
+fun AppContainer.appBecameActive() {
+    val plan = settings.power.value.plan()
+    if (!plan.fusionEnabled || plan.fusion != SensorPlan.FusionTiming.WHILE_CHARGING || tracking.isRecording) return
+    if (deviceState().first != null) return   // nicht am Strom
+    scope.launch { fusion.fusePendingWhileCharging(store.allDays().take(10)) }
+}
+
+/** Alte IMU-Rohdaten laut Plan löschen (`SensorPlan.keepRawDays`). */
+private fun AppContainer.cleanRawData() {
+    val days = settings.power.value.plan().keepRawDays ?: return
+    rawData.removeImu(days, keeping = tracking.currentRawFiles)
 }
 
 /** Akkuverbrauch je Profil (wie `BatteryMeter.swift`); beim Laden wird nicht gemessen. */
@@ -174,18 +246,18 @@ class AndroidBatteryMeter(private val context: Context, private val settings: Se
         startTime = now()
     }
 
-    override fun split(profile: PowerProfile) {
-        end(profile)
+    override fun split(key: String) {
+        end(key)
         begin()
     }
 
-    override fun end(profile: PowerProfile) {
+    override fun end(key: String) {
         val s = startLevel
         val t = startTime
         startLevel = null
         startTime = null
         val e = level() ?: return
         if (s == null || t == null) return
-        settings.updateBattery { it.recording(profile, s, e, now() - t) }
+        settings.updateBattery { it.recording(key, s, e, now() - t) }
     }
 }

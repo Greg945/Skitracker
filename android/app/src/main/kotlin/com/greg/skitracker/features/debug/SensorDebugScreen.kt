@@ -1,5 +1,6 @@
 package com.greg.skitracker.features.debug
 
+import com.greg.skitracker.core.power.SensorPlan
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -69,7 +70,7 @@ fun SensorDebugScreen() {
 
     LaunchedEffect(usesRecording) {
         if (usesRecording) return@LaunchedEffect
-        val sources = c.makeLiveSources(LocationConfiguration.precise, motion = true)
+        val sources = c.makeLiveSources(LocationConfiguration.precise, motion = SensorPlan.MotionLevel.BASIC)
         ownNames = sources.map { it.name + if (it.isAvailable) "" else " (nicht verfügbar)" }
         val working = SensorSnapshot()
         var lastPublish = 0L

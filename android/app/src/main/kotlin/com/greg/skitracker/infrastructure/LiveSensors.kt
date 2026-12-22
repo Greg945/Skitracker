@@ -20,7 +20,11 @@ import com.greg.skitracker.core.sensors.LocationConfigurable
 import com.greg.skitracker.core.sensors.LocationConfiguration
 import com.greg.skitracker.core.sensors.LocationReading
 import com.greg.skitracker.core.sensors.MotionFeatureExtractor
-import com.greg.skitracker.core.sensors.MotionPausable
+import com.greg.skitracker.core.sensors.MotionConfigurable
+import com.greg.skitracker.core.sensors.ImuBatcher
+import com.greg.skitracker.core.sensors.ImuSample
+import com.greg.skitracker.core.sensors.Quaternion
+import com.greg.skitracker.core.power.SensorPlan
 import com.greg.skitracker.core.sensors.MotionReading
 import com.greg.skitracker.core.sensors.MotionSample
 import com.greg.skitracker.core.sensors.MotionTuning
@@ -149,18 +153,29 @@ class LiveAltitudeSource(context: Context) : SensorSource {
 }
 
 /**
- * Beschleunigung, Schwerkraft und Gyroskop mit 25 Hz, verdichtet zu einem `MotionReading` pro Sekunde
- * (`MotionFeatureExtractor`, wie `LiveMotionSource.swift`). Android misst in m/s² und mit umgekehrtem
- * Vorzeichen als iOS (das in g rechnet, Schwerkraft liegend = (0, 0, −1)); umgerechnet wird hier.
- * Im Lift und in Pausen angehalten ([isPaused]).
+ * Beschleunigung, Schwerkraft, Gyroskop und Lage (wie `LiveMotionSource.swift`). Rate je
+ * `SensorPlan.MotionLevel` (25/50/100 Hz), immer verdichtet zu einem `MotionReading` pro Sekunde
+ * (`MotionFeatureExtractor`); bei „Technik“ und „Maximal“ zusätzlich die Rohdaten als `ImuBatch`
+ * (ein Paket pro Sekunde).
+ *
+ * Android misst in m/s² und mit umgekehrtem Vorzeichen als iOS (das in g rechnet, Schwerkraft liegend =
+ * (0, 0, −1)); umgerechnet wird hier. Die Lage kommt aus `TYPE_GAME_ROTATION_VECTOR` (ohne Magnetometer, wie
+ * iOS xArbitraryZVertical) und dreht Gerät → Referenz. Im Lift und in Pausen angehalten ([isPaused]),
+ * außer der Plan will sie dort.
+ * DEVICE-VERIFY: erreichte Rate bei 100 Hz, Verbrauch je Rate, Updates im Hintergrund (Redmi Note 10 Pro).
  */
-class LiveMotionSource(context: Context, private val tuning: MotionTuning = MotionTuning.standard) :
-    SensorSource, MotionPausable {
+class LiveMotionSource(
+    context: Context,
+    level: SensorPlan.MotionLevel = SensorPlan.MotionLevel.BASIC,
+    private val tuning: MotionTuning = MotionTuning.standard,
+) : SensorSource, MotionConfigurable {
     private val manager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val linear = manager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
     private val gravity = manager.getDefaultSensor(Sensor.TYPE_GRAVITY)
     private val gyro = manager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+    private val rotation = manager.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
     private var active: Pair<SensorEventListener, Handler>? = null
+    private var running = false
 
     override val name = "Bewegungssensoren"
     override val isAvailable: Boolean get() = linear != null && gravity != null && gyro != null
@@ -170,12 +185,35 @@ class LiveMotionSource(context: Context, private val tuning: MotionTuning = Moti
         set(value) {
             if (value == field) return
             field = value
-            val (listener, handler) = active ?: return
-            if (value) manager.unregisterListener(listener) else register(listener, handler)
+            restart()
         }
 
-    private fun register(listener: SensorEventListener, handler: Handler) {
-        for (s in listOf(gravity, gyro, linear)) manager.registerListener(listener, s, SAMPLE_PERIOD_US, handler)
+    @Volatile
+    override var motionLevel: SensorPlan.MotionLevel = level
+        set(value) {
+            if (value == field) return
+            field = value
+            restart()
+        }
+
+    /** Wird im Sensor-Thread gelesen; beim Neustart ersetzt. */
+    @Volatile private var raw = false
+    @Volatile private var batcher = ImuBatcher()
+
+    @Synchronized
+    private fun restart() {
+        val (listener, handler) = active ?: return
+        if (running) {
+            manager.unregisterListener(listener)
+            running = false
+        }
+        if (isPaused || motionLevel == SensorPlan.MotionLevel.OFF) return
+        raw = motionLevel.storesRaw
+        batcher = ImuBatcher()
+        val period = (1_000_000 / motionLevel.sampleRate).toInt()
+        val list = if (raw) listOf(gravity, gyro, rotation, linear) else listOf(gravity, gyro, linear)
+        for (s in list) if (s != null) manager.registerListener(listener, s, period, handler)
+        running = true
     }
 
     override fun events(): Flow<SensorEvent> {
@@ -186,16 +224,30 @@ class LiveMotionSource(context: Context, private val tuning: MotionTuning = Moti
             val extractor = MotionFeatureExtractor(tuning)
             var g = Vector3(0.0, 0.0, -1.0)
             var rot = Vector3(0.0, 0.0, 0.0)
+            var q = Quaternion(0.0, 0.0, 0.0, 1.0)
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(e: AndroidSensorEvent) {
                     val v = e.values
                     when (e.sensor.type) {
                         Sensor.TYPE_GRAVITY -> g = Vector3(-v[0] / G, -v[1] / G, -v[2] / G)
                         Sensor.TYPE_GYROSCOPE -> rot = Vector3(v[0].toDouble(), v[1].toDouble(), v[2].toDouble())
+                        Sensor.TYPE_GAME_ROTATION_VECTOR -> {
+                            val w = if (v.size > 3) v[3].toDouble()
+                            else kotlin.math.sqrt(maxOf(0.0, 1.0 - v[0] * v[0] - v[1] * v[1] - v[2] * v[2].toDouble()))
+                            q = Quaternion(v[0].toDouble(), v[1].toDouble(), v[2].toDouble(), w)
+                        }
                         Sensor.TYPE_LINEAR_ACCELERATION -> {
-                            val sample = MotionSample(sensorTime(e.timestamp), Vector3(-v[0] / G, -v[1] / G, -v[2] / G), g, rot)
+                            val user = Vector3(-v[0] / G, -v[1] / G, -v[2] / G)
+                            val time = sensorTime(e.timestamp)
+                            val sample = MotionSample(time, user, g, rot)
                             extractor.add(sample)?.let { f ->
                                 trySendBlocking(SensorEvent.Motion(MotionReading(sample.time, f)))
+                            }
+                            if (raw) {
+                                val uptime = e.timestamp / 1e9
+                                val imu = ImuSample(uptime, g + user, rot, q)
+                                val nowUptime = SystemClock.elapsedRealtimeNanos() / 1e9
+                                batcher.add(imu, System.currentTimeMillis() / 1000.0, nowUptime)?.let { trySendBlocking(SensorEvent.Imu(it)) }
                             }
                         }
                     }
@@ -204,9 +256,10 @@ class LiveMotionSource(context: Context, private val tuning: MotionTuning = Moti
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
             }
             active = listener to handler
-            if (!isPaused) register(listener, handler)
+            restart()
             awaitClose {
                 manager.unregisterListener(listener)
+                running = false
                 active = null
                 thread.quitSafely()
             }
@@ -214,7 +267,6 @@ class LiveMotionSource(context: Context, private val tuning: MotionTuning = Moti
     }
 
     companion object {
-        const val SAMPLE_PERIOD_US = 40_000   // 25 Hz
         private const val G = 9.80665
     }
 }
