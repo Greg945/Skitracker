@@ -32,8 +32,9 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   Schwünge mit Karte nach Kurvenlage, Geländemodell, Akku-Messung je Plan, automatisch sparen, Höhe mit
   Barometer-Prüfung (`VerticalEstimator`, GPS-Modus 4 m Hysterese, Trackpunkte v4/v5), Redesign „Kobalt & Violett“
   mit vier Tabs (Heute, Berg, Verlauf, Profil), Navi (`NavigationService`) und Crew (`CrewStore`). `:core`-Tests grün (99).
-- Fehlt noch: Tagesdetail und Heute-Tafel im neuen Design, Sensor-Labor, eigene Replay-Diagnose, Fusions-A/B-Ansicht
-  (siehe `../SYNC.md` → „Offen“).
+- 22.12.2026: Nachgezogen (Build 13–17): Heute-Tafel mit Live · Fahrten · Technik, Tagesdetail als Karte mit ziehbarem
+  Blatt (`DayDetailSheet.kt`), Fusion A/B (`FusionCompareScreen.kt`), Höhenquelle in „Sensoren live“.
+- Fehlt noch: Sensor-Labor, eigene Replay-Diagnose, Kurvenlage 3,08° am Mac gegenprüfen (siehe `../SYNC.md` → „Offen“).
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 

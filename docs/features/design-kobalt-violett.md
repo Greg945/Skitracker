@@ -1,6 +1,6 @@
 # Design „Kobalt & Violett“ (ersetzt „Pulverschnee“)
 
-**Stand:** iOS ✅ seit 3.0 · Android 🟡 seit 0.4 (Build 11): Farben, Sticker, Doodles, Landschaft, vier Tabs mit Unter-Tabs; Tagesdetail und Heute-Tafel noch in alter Form
+**Stand:** iOS ✅ seit 3.0 · Android ✅ seit 0.4 (Build 14): Farben, Sticker, Doodles, Landschaft, vier Tabs mit Unter-Tabs, Heute-Tafel und Tagesdetail
 
 ## Was es tut
 Mutiges, verspieltes Erscheinungsbild im Stil eines Skizzenbuchs am Berg: zwei Hauptfarben, eine Kontrastfarbe,
@@ -80,5 +80,4 @@ Verworfen wurden ein dunkelblaues Glas-Design und die Farben Tangerine/Orange mi
   - Material-3-Navigationsleiste mit vier Zielen, gleiche Farben und Formen.
   - Doodles als Compose-`Canvas`.
   - Schrift: Systemschrift (Roboto) in ExtraBold/Black statt SF Pro breit.
-  - Noch offen: Heute-Tafel mit Unter-Tabs Live · Fahrten · Technik (Android hat „Mehr“ zum Aufklappen) und das
-    neue Tagesdetail (Karte mit ziehbarem Blatt).
+  - Das Tagesdetail-Blatt ist ein eigenes ziehbares Panel (kein System-Sheet), damit die Karte bedienbar bleibt.

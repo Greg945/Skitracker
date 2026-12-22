@@ -19,7 +19,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Sensorfusion und Schwung-Analyse](sensor-fusion.md) | ✅ | ✅ |
 | [Höhe und Barometer-Prüfung](altitude.md) | ✅ | ✅ |
 | [Akku-Profile und Automatik](power-automation.md) | ✅ | ✅ |
-| [Skitage, Tagesdetail, Verlauf und Profil](history.md) | ✅ | 🟡 |
+| [Skitage, Tagesdetail, Verlauf und Profil](history.md) | ✅ | ✅ |
 | [Backup](backup.md) | ✅ | ✅ |
 | [Teilen-Bild](share-image.md) | ✅ | ✅ |
 | [Tag abspielen](day-replay.md) | ✅ | ✅ |
@@ -29,7 +29,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Sturz-Hinweis](fall-detection.md) | ✅ | ✅ |
 | [Wetter](weather.md) | ✅ | ✅ |
 | [Entwickler-Werkzeuge](developer-tools.md) | ✅ | 🟡 |
-| [Design „Kobalt & Violett“](design-kobalt-violett.md) | ✅ | 🟡 |
+| [Design „Kobalt & Violett“](design-kobalt-violett.md) | ✅ | ✅ |
 | [Navigation auf der Piste](navigation.md) | ✅ | ✅ |
 | [Crew (Freunde) und Beispielfreund](crew.md) | ✅ | ✅ |
 

@@ -38,6 +38,7 @@ import com.greg.skitracker.app.navigator
 import com.greg.skitracker.core.sensors.LocationConfiguration
 import com.greg.skitracker.core.sensors.SensorHub
 import com.greg.skitracker.core.sensors.SensorSnapshot
+import com.greg.skitracker.core.tracking.AltitudeSource
 import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.Format
@@ -145,6 +146,21 @@ fun SensorDebugScreen() {
                 )
                 if (snap.altitudeCount == 0) Footnote(if (hasSensor(context, Sensor.TYPE_PRESSURE)) "Noch keine Werte." else "Dieses Gerät hat kein Barometer.")
             }
+            val v = snap.vertical
+            AppCard {
+                SectionTitle("Höhe für die Auswertung")
+                Grid(
+                    "Quelle" to (v.mode?.let(::sourceName) ?: "–"),
+                    "k Barometer/GPS" to (v.lastCheck?.let { Format.decimal(it.slope, 2) } ?: "–"),
+                    "Restfehler" to (v.lastCheck?.let { Format.decimal(it.residualRMS, 1) + " m" } ?: "–"),
+                    "Höhe" to Format.altitude(v.altitude),
+                    highlight = if (v.mode == AltitudeSource.GPS) AppColors.lift else null,
+                )
+                Footnote(
+                    if (snap.altitudeCount == 0) "Ohne Barometer kommt die Höhe aus dem GPS."
+                    else "k ≈ 1: Das Barometer folgt dem GPS. Unter 0,4 reagiert es nicht (z. B. dichte Tasche), dann kommt die Höhe aus dem GPS. Geprüft wird erst ab 8 m Höhenänderung.",
+                )
+            }
             val m = snap.motion
             AppCard {
                 SectionTitle("Beschleunigung + Gyroskop")
@@ -225,6 +241,11 @@ private fun DeviceCard(context: Context) {
             "Gyroskop" to if (hasSensor(context, Sensor.TYPE_GYROSCOPE)) "Ja" else "Nein",
         )
     }
+}
+
+private fun sourceName(s: AltitudeSource) = when (s) {
+    AltitudeSource.BAROMETER -> "Barometer"
+    AltitudeSource.GPS -> "GPS"
 }
 
 @Composable

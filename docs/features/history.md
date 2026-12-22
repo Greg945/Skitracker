@@ -1,6 +1,6 @@
 # Skitage, Tagesdetail und Verlauf
 
-**Stand:** iOS ✅ seit 1.0, neu gegliedert seit 3.0 · Android 🟡 seit 0.4 (Build 11): Verlauf, Berg und Profil neu; Tagesdetail noch in der alten Form
+**Stand:** iOS ✅ seit 1.0, neu gegliedert seit 3.0 · Android ✅ seit 0.4 (Build 14): Verlauf, Berg, Profil und Tagesdetail im neuen Design
 
 ## Was es tut
 Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lifte.
@@ -35,8 +35,8 @@ Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lif
 ## Referenz-Code
 - iOS: `Features/HistoryTab/` (`HistoryView`, `SeasonTotals`), `Features/History/` (`DayDetailView`, `TechniqueTotals`),
   `Features/Mountain/`, `Features/Profile/`, `Features/Today/LiveDayView.swift`
-- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/store/`, `app/.../features/history/HistoryScreen.kt`, `DayDetailScreen.kt`, `app/.../features/mountain/MountainScreen.kt`, `app/.../features/profile/ProfileScreen.kt`
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/store/`, `app/.../features/history/HistoryScreen.kt`, `DayDetailSheet.kt`, `DayDetailScreen.kt` (Fahrt-Detail), `app/.../features/mountain/MountainScreen.kt`, `app/.../features/profile/ProfileScreen.kt`
 
 ## Plattform-Unterschiede
-- Android: Das Tagesdetail ist noch die Liste aus 2.x (mit Fusion und Schwüngen), ohne Karte mit ziehbarem Blatt
-  und Unter-Tabs. Tage löschen mit langem Druck und Rückfrage.
+- Android: Das Blatt rastet bei 30 %, 58 % und 90 % ein (Ziehen mit Vibration), Datum und Zeiten in de-AT. Notiz und
+  Löschen liegen im Menü oben rechts. Tage löschen im Verlauf mit langem Druck und Rückfrage.

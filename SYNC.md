@@ -23,11 +23,7 @@ ausgelassen). Alles danach unter `ios/` bzw. `android/` ist noch offen.
 |---|---|---|
 | Sensor-Labor (`ios/Skitracker/Features/SensorLab/`) | iOS → Android | Einzelsensoren mit Kurven und CSV-Export, reines Entwickler-Werkzeug. Bei Bedarf nachziehen. |
 | Replay-Diagnose (`ios/Skitracker/Features/Debug/SensorDebugView.swift`) | iOS → Android | Replays lassen sich über den Testmodus abspielen; die eigene Diagnose-Ansicht fehlt. |
-| Tagesdetail im neuen Design (aus `7899135`) | iOS → Android | Karte bildschirmfüllend mit ziehbarem Blatt und Unter-Tabs Übersicht · Abfahrten · Schwünge · Sprünge · Gebiet, gewählte Abfahrt als Karte mit Höhenprofil. Android zeigt noch die Liste aus 2.x (mit Fusion und Schwüngen). |
-| Heute-Tafel mit Unter-Tabs (aus `7899135`) | iOS → Android | Live · Fahrten · Technik als Unter-Tabs; Android klappt mit „Mehr“ auf. |
-| Fusions-A/B-Vergleich (`FusionCompareView`, aus `7a6d576`) | iOS → Android | Logik da (`FusionComparison.kt`, `FusionService.compareVariants`), Ansicht fehlt. Entwickler-Werkzeug. |
-| Höhenquelle im Sensor-Inspektor (aus `1a45f3d`) | iOS → Android | Barometer-Prüfung läuft auf Android; nur die Anzeige im Entwickler-Werkzeug fehlt. |
-| Kurvenlage auf dem Fusions-Demo | iOS → Android | Android weicht bis 3,08° ab, iOS-Grenze ist 3°; der Android-Test erlaubt 3,5°. Am Mac prüfen, ob iOS mit denselben Daten genauso liegt, dann die Grenze angleichen oder den Unterschied suchen. |
+| Kurvenlage auf dem Fusions-Demo | iOS → Android | Android weicht bis 3,08° ab, der iOS-Test verlangt ≤ 3°, der Android-Test erlaubt 3,5°. Geprüft (22.12.): `TurnSegmentation`, `TurnTuning` und alle Fusions-Schwellwerte sind identisch, die Bahn stimmt (horizontal RMS 2,07 m wie iOS). Die Abweichung kommt von den vier engsten Schwüngen (r 12,7 m, Lage 49,2°), wo die Glättung den Radius weitet. Der letzte gemessene iOS-Wert (±2,9°) stammt von vor dem Fusions-Umbau `7a6d576`. Am Mac `TurnSegmentationTests` laufen lassen und den ausgegebenen größten Fehler ablesen; liegt iOS auch über 3°, ist es kein Portierungsfehler. |
 
 ## Bewusst nicht übernommen
 

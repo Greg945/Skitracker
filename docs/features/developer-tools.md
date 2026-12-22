@@ -1,6 +1,6 @@
 # Entwickler-Werkzeuge (Sensoren live, Sensor-Labor, Replay-Diagnose)
 
-**Stand:** iOS ✅ seit 1.0 · Android 🟡
+**Stand:** iOS ✅ seit 1.0 · Android 🟡 (Fusion A/B und Höhenquelle seit 0.4 Build 17; Sensor-Labor und Replay-Diagnose fehlen)
 
 ## Was es tut
 Hilft beim Prüfen ohne echten Skitag.
@@ -13,10 +13,11 @@ Hilft beim Prüfen ohne echten Skitag.
 
 ## Referenz-Code
 - iOS: `Features/Debug/`, `Features/SensorLab/`, `Infrastructure/Replay/`, `Core/Sensors/SensorSnapshot.swift`
-- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `app/.../features/debug/SensorDebugScreen.kt`, Testmodus in `app/.../features/settings/SettingsScreen.kt`, `core/.../core/replay/`
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `app/.../features/debug/SensorDebugScreen.kt`, `FusionCompareScreen.kt`, Testmodus in `app/.../features/settings/SettingsScreen.kt`, `core/.../core/replay/`
 
 ## Plattform-Unterschiede
-Android: „Sensoren live“ und der Testmodus (Gehen, Replay als Datenquelle, Rohdaten mitschreiben) sind portiert.
-Sensor-Labor (Einzelsensoren mit Kurven, CSV), die eigene Replay-Diagnose, der Fusions-A/B-Vergleich und die
-Höhenquelle im Sensor-Inspektor fehlen noch; ein Replay lässt sich über
+Android: „Sensoren live“ (mit „Höhe für die Auswertung“), „Fusion A/B“ und der Testmodus (Gehen, Replay als
+Datenquelle, Rohdaten mitschreiben) sind portiert. Variante A heißt auf Android „Rotationsvektor“
+(`TYPE_GAME_ROTATION_VECTOR`) statt Apple-Lage; die CSV-Namen `A_Apple`/`B_Gyro` bleiben gleich. Sensor-Labor
+(Einzelsensoren mit Kurven, CSV) und die eigene Replay-Diagnose fehlen noch; ein Replay lässt sich über
 den Testmodus abspielen. Aktivitäts-Werte gibt es auf Android nicht. Rohdaten liegen im App-Speicher unter `Replays/`.
