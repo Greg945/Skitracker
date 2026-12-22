@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.Check
@@ -196,8 +197,9 @@ private fun MainPage(open: (Page) -> Unit) {
         backupMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary) }
     }
 
-    Group("Entwickler", footer = "Sensoren live: was die Aufzeichnung bekommt. Testmodus: Replays statt echter Sensoren und Test beim Gehen.") {
+    Group("Entwickler", footer = "Sensoren live: was die Aufzeichnung bekommt. Fusion A/B: beide Lage-Varianten an einer echten Abfahrt vergleichen. Testmodus: Replays statt echter Sensoren und Test beim Gehen.") {
         NavRow("Sensoren live", Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.SensorDebug) }
+        NavRow("Fusion A/B", Icons.Filled.CompareArrows, AppColors.accent) { nav.push(Screen.FusionCompare) }
         NavRow(
             "Testmodus", Icons.Filled.Science, AppColors.warning,
             when { source.replayFileName != null -> "Replay"; source.walkingTest -> "Gehen"; else -> "Aus" },

@@ -8,11 +8,12 @@ package com.greg.skitracker.app
  */
 object AppVersion {
     const val NUMBER = "0.4"
-    const val BUILD = 15
+    const val BUILD = 16
     const val DATE = "22.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Entwickler: Fusion A/B vergleicht Rotationsvektor und Gyroskop an einer echten Abfahrt, beide als CSV",
         "Navi: Standorte außerhalb des Skigebiets werden ignoriert (vorher sprang die Anzeige daheim aufs Ziel und plante dauernd neu)",
         "Tagesdetail neu: Karte mit ziehbarem Blatt, Unter-Tabs Übersicht · Abfahrten · Schwünge · Sprünge · Gebiet, gewählte Abfahrt als schwebende Karte mit Höhenprofil",
         "Heute: Tafel mit Unter-Tabs Live · Fahrten · Technik, Balken je Abfahrt in Pistenfarbe, „Maximal für heute“ direkt auf der Tafel",

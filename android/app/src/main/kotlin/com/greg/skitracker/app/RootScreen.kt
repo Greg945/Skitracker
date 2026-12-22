@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.features.debug.SensorDebugScreen
+import com.greg.skitracker.features.debug.FusionCompareScreen
+import com.greg.skitracker.features.debug.FusionCompareDetailScreen
 import com.greg.skitracker.features.element.ElementDetailScreen
 import com.greg.skitracker.features.history.DayDetailScreen
 import com.greg.skitracker.features.history.RunDetailScreen
@@ -55,6 +57,8 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     Screen.WaitTimes -> WaitTimesScreen()
                     Screen.PistePlan -> PistePlanScreen()
                     Screen.SensorDebug -> SensorDebugScreen()
+                    Screen.FusionCompare -> FusionCompareScreen()
+                    is Screen.FusionCompareDetail -> FusionCompareDetailScreen(top.dayID, top.segmentIndex)
                 }
             }
         } else {
