@@ -285,6 +285,9 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
     /// GPS-Höhe des Filters, nil vor der ersten brauchbaren Messung.
     var gpsHeight: Double? { kfH ?? lastRawGPS }
 
+    /// Ob der letzte brauchbare Fix in Bewegung war (ohne Fix: ja). Im Stand wandert die GPS-Höhe um mehrere Meter.
+    var isMoving: Bool { recentFixes.last?.moving ?? true }
+
     /// Steigrate des GPS-Filters, m/s.
     var gpsClimbRate: Double? { kfH == nil ? nil : kfV }
 
@@ -330,6 +333,8 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
                          tuning: VerticalTuning) {
         guard let z = altitude, z.isFinite else { return }
         let t = date.timeIntervalSinceReferenceDate
+        // Höhe vor diesem Fix: Daran schließt ein Moduswechsel an, sonst ginge das Rauschen des Fixes als Sprung ein
+        let before = self.altitude
         tick(t)
         if kfH == nil { lastRawGPS = z }
         if mode == nil { setMode(hasBarometer ? .barometer : .gps, at: t, from: nil, tuning: tuning) }
@@ -362,7 +367,7 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         guard center.moving, let b = baroValue(at: center.t) else { return }
         pairs.append(Pair(t: center.t, reference: Self.median(window.map(\.h)), barometer: b,
                           noise: tuning.referenceNoise(verticalAccuracies: window.map(\.accuracy), count: window.count)))
-        check(at: t, tuning: tuning)
+        check(at: t, previous: before, tuning: tuning)
     }
 
     // MARK: Intern
@@ -412,7 +417,7 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         return a.h + (b.h - a.h) * f
     }
 
-    private mutating func check(at t: Double, tuning: VerticalTuning) {
+    private mutating func check(at t: Double, previous: Double?, tuning: VerticalTuning) {
         guard let result = BaroCheck.evaluate(times: pairs.map(\.t), reference: pairs.map(\.reference),
                                               barometer: pairs.map(\.barometer), tuning: tuning,
                                               referenceNoise: Self.median(pairs.compactMap(\.noise))) else { return }
@@ -428,7 +433,7 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         pendingSince = since
         if t - since >= tuning.confirmTime {
             pendingSince = nil
-            setMode(target, at: t, from: altitude, tuning: tuning)
+            setMode(target, at: t, from: previous ?? altitude, tuning: tuning)
         }
     }
 

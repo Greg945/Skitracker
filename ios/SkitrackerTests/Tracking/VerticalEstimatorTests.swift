@@ -153,8 +153,9 @@ struct VerticalEstimatorTests {
         #expect(r.engine.metrics.altitudeSource == .gps)
         #expect(summary.runs.count == expected.runs)
         #expect(summary.lifts.count == expected.lifts)
-        // Live zählt das verrauschte Replay-GPS (σ ≈ 8 m) etwas zu viel; nachträglich geglättet innerhalb 20 %
-        #expect(Self.relativeError(m.descent, expected.descent) < 0.25)
+        // Live ohne die wandernde GPS-Höhe in Pausen (vorher bis +21 %)
+        #expect(Self.relativeError(m.ascent, expected.ascent) < 0.1)
+        #expect(Self.relativeError(m.descent, expected.descent) < 0.1)
         let corrected = try #require(result.correctedElevation, "GPS-Strecken werden nachträglich geglättet")
         #expect(Self.relativeError(corrected.descent, expected.descent) < 0.2)
         #expect(Self.relativeError(corrected.ascent, expected.ascent) < 0.2)
@@ -189,9 +190,9 @@ struct VerticalEstimatorTests {
 
     // MARK: 3. Barometer hängt zeitweise
 
-    /// Wenig GPS-Rauschen, damit der Sprung am Wechsel nicht im Kalman-Update desselben Fixes untergeht.
-    @Test func stuckBarometerSwitchesToGPSAndBackWithoutJump() {
-        let day = Self.day(baro: .stuck(600...1200), gpsNoise: 1)
+    @Test(arguments: [1, 2, 3] as [UInt64])
+    func stuckBarometerSwitchesToGPSAndBackWithoutJump(seed: UInt64) {
+        let day = Self.day(baro: .stuck(600...1200), seed: seed)
         let r = Self.run(day.events)
         print("hängt:", r.switches.map { ($0.t, $0.mode, $0.after - $0.before) })
         let toGPS = r.switches.first { $0.mode == .gps }

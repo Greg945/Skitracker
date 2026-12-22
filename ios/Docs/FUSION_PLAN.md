@@ -570,13 +570,15 @@ Ergebnisse (Mac, gleicher Core; Hm = Höhenmeter auf/ab):
 | Ski synthetisch, Barometer blockiert | nach 89–95 s | 1153–1188 / 1203–1229 | 1161 / 1161 | 1200 / 1200 |
 | Ski, gesund mit +8 m/h Drift | keiner | 1196–1203 / 1186–1193 | unverändert | 1200 / 1200 |
 | Ski, hängt 600–1200 s | GPS bei 655 s, zurück bei 1358 s | 1203 / 1162 | 1184 / 1180 | 1200 / 1200 |
-| Replay synthetischer Tag, blockiert | 402 s | 3414 / 3499 | 2852 / 2927 | 2887 / 2888 |
-| Replay schwerer Tag, blockiert | 394 s | 2598 / 2758 | 2256 / 2255 | 2284 / 2284 |
-| Replay echte Pisten, blockiert | 350 s | 3075 / 3166 | 2854 / 2851 | 2892 / 2892 |
+| Replay synthetischer Tag, blockiert | 402 s | 2878 / 2951 | 2852 / 2927 | 2887 / 2888 |
+| Replay schwerer Tag, blockiert | 394 s | 2230 / 2388 | 2256 / 2255 | 2284 / 2284 |
+| Replay echte Pisten, blockiert | 350 s | 2951 / 3040 | 2854 / 2851 | 2892 / 2892 |
 | drei Tagesreplays gesund | keiner | wie bisher (± 0,3 %) | unverändert | |
 
-Abfahrten und Lifte stimmen in allen Fällen. Live liegen die Höhenmeter im GPS-Modus um 6–21 % zu hoch, weil das
-Replay-GPS mit σ ≈ 8 m rauscht. Nachträglich liegen sie innerhalb von 3 %. Spaziergang synthetisch (blockiert,
+Abfahrten und Lifte stimmen in allen Fällen. Live liegen die Höhenmeter im GPS-Modus
+höchstens 5 % daneben (Build 21: bis 21 % zu hoch, weil die GPS-Höhe in Pausen wandert; seit Build 22 zählt der
+GPS-Modus im Stand nichts). Ein Moduswechsel schließt seit Build 22 an die Höhe vor dem auslösenden Fix an
+(Sprung 0 m statt bis 1,8 m bei GPS-Rauschen 4 m). Nachträglich liegen sie innerhalb von 3 %. Spaziergang synthetisch (blockiert,
 Wahrheit 12/10 Hm): ohne GPS-Ausreißer 4–14 Hm, nachträglich 8–12. Mit 2 % Ausreißern von +25 m (sie kommen durch
 den 4σ-Test) live bis 46 Hm, nachträglich wieder 8–12.
 

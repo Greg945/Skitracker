@@ -270,7 +270,9 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
             elevation.rebase()
             elevationModeChanges = v.modeChanges
         }
-        if let trend = v.trendHeight(at: v.lastTime ?? 0) {
+        // Im GPS-Modus im Stand nicht zählen: Die GPS-Höhe wandert, in langen Pausen kämen Hunderte Meter zusammen.
+        // Echte Änderungen gehen nicht verloren, sie zählen beim nächsten Fix in Bewegung.
+        if v.mode != .gps || v.isMoving, let trend = v.trendHeight(at: v.lastTime ?? 0) {
             let hysteresis = v.mode == .gps ? max(tuning.vertical.gpsHysteresis, tuning.altitudeHysteresis) : tuning.altitudeHysteresis
             elevation.add(trend, hysteresis: hysteresis)
         }

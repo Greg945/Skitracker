@@ -26,7 +26,10 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
 - **GPS-Modus**: Höhe = GPS-Filter. Beide Wechsel sind ohne Sprung: Beim Wechsel zu GPS klingt der alte Versatz über
   60 s ab, beim Wechsel zurück übernimmt das Barometer die aktuelle Höhe.
 - **Höhenmeter**: Hysterese 2 m im Barometer-Modus und 4 m im GPS-Modus. Beim Moduswechsel wird der Zähler neu
-  angesetzt, damit der Wechsel selbst keine Höhenmeter zählt.
+  angesetzt, damit der Wechsel selbst keine Höhenmeter zählt. Im GPS-Modus zählt im Stand (< 1 m/s) nichts, weil die
+  GPS-Höhe dort wandert; echte Änderungen zählen beim nächsten Fix in Bewegung (seit iOS 3.1 Build 22).
+- **Anschluss beim Moduswechsel**: an die Höhe vor dem auslösenden GPS-Fix, damit dessen Rauschen nicht als Sprung
+  erscheint (seit iOS 3.1 Build 22).
 - **Lift-Erkennung (Akku-Steuerung)** nutzt dieselbe Höhe. Im GPS-Modus gelten längere Fenster: Lift ab 60 s Steigen,
   Ende ab 15 s ohne Steigen, raus aus dem Lift nach 20 s, Aufwachen bei 10 m Höhenänderung (mit Barometer 4 m).
   Deshalb starten die Bewegungssensoren nach dem Lift etwa 10–14 s nach Beginn der Abfahrt statt nach ≤ 4 s.
