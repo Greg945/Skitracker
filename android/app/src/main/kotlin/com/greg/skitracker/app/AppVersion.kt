@@ -8,11 +8,12 @@ package com.greg.skitracker.app
  */
 object AppVersion {
     const val NUMBER = "0.5"
-    const val BUILD = 21
+    const val BUILD = 22
     const val DATE = "23.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Pisten-Detail: Video der Piste, spielt nur den Ausschnitt dieser Piste im YouTube-Player (61 von 77 Pisten)",
         "Schwungradius und Kurvenlage genauer; reagiert das Barometer nicht, beginnt die nächste Aufnahme gleich mit GPS-Höhe",
         "Live-Crew: Freunde per QR-Code oder Link einladen und euch gegenseitig live auf Karte und Pistenplan sehen, auch mit iPhones, ohne Konto und verschlüsselt",
         "Schwünge genauer (Kurvenlage, Radius, Dauer), weil die fusionierte Bahn gleichmäßig 25 Punkte pro Sekunde hat",

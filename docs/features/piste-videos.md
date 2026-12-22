@@ -1,6 +1,6 @@
 # Pisten-Videos
 
-**Stand:** iOS ✅ seit 3.2 (Build 25) · Android ⏳
+**Stand:** iOS ✅ seit 3.2 (Build 25) · Android ✅ seit 0.5 (Build 22)
 
 ## Was es tut
 Zeigt im Pisten-Detail ein Video von einer Fahrt auf genau dieser Piste. Die Videos sind fest hinterlegt, der Nutzer
@@ -32,11 +32,15 @@ muss nichts hinzufügen.
 ## Referenz-Code
 - iOS: `Core/Domain/PisteVideo.swift`, `Infrastructure/Video/YouTubeClipPlayer.swift`,
   `Features/Map/PisteVideoCard.swift`, `ResortLoader.videos(_:)`
-- Android: fehlt noch
+- Android: `core/.../core/domain/PisteVideo.kt` (mit der Player-Seite `playerHtml`), `AppAssets.videos(id)`,
+  `app/.../features/element/PisteVideoCard.kt` (WebView)
 
 ## Plattform-Unterschiede
 YouTube verlangt von Apps einen Referrer aus der App-ID, sonst kommt Fehler 153. iOS setzt ihn über die `baseURL` der
-Player-Seite (`https://<bundle-id>`), Android braucht dasselbe mit der Paket-ID.
+Player-Seite (`https://<bundle-id>`), Android lädt die Seite mit `loadDataWithBaseURL("https://com.greg.skitracker")`.
+Die Meldungen des Players kommen auf Android über `addJavascriptInterface` (`Clip.post`), auf iOS über einen
+`WKScriptMessageHandler`. Ob YouTube den Referrer auf Android annimmt, ist erst am Gerät geprüft, wenn es läuft.
 
 ## Tests
-`PisteVideoTests` (Datei lesbar, jede Nummer gibt es, Ausschnitte gültig), UI-Test `testPisteVideoPlays` (braucht Netz).
+`PisteVideoTests` / Android `PisteVideoTest` (Datei lesbar, jede Nummer gibt es, Ausschnitte gültig), UI-Test
+`testPisteVideoPlays` (nur iOS, braucht Netz).

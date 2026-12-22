@@ -1,6 +1,7 @@
 package com.greg.skitracker.infrastructure
 
 import android.content.Context
+import com.greg.skitracker.core.domain.PisteVideoCatalog
 import com.greg.skitracker.core.domain.Resort
 import com.greg.skitracker.core.geo.PlanGeoreference
 import com.greg.skitracker.core.map.MapStyle
@@ -31,6 +32,9 @@ class AppAssets(private val context: Context) {
 
     fun planGeoreference(id: String): PlanGeoreference? =
         runCatching { ResortParser.planGeoreference(text("Resorts/$id/$id.pistenplan.json")) }.getOrNull()
+
+    /** Pisten-Videos (`<id>.videos.json`), null wenn das Paket keine hat. */
+    fun videos(id: String): PisteVideoCatalog? = runCatching { PisteVideoCatalog.parse(text("Resorts/$id/$id.videos.json")) }.getOrNull()
 
     /** Pistenplan-Bild als Datei (wird beim ersten Mal aus den Assets kopiert). */
     fun pistePlanImage(id: String): File? = runCatching { copy("Resorts/$id/$id.pistenplan.jpg") }.getOrNull()

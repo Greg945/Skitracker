@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +71,10 @@ fun ElementDetailScreen(groupKey: String) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 Dot(piste?.difficulty?.color ?: AppColors.lift)
                 Text(piste?.difficulty?.title ?: lift?.kind?.title ?: "", color = AppColors.textSecondary)
+            }
+            if (piste != null) {
+                val video = remember(groupKey) { c.assets.videos(resort.id)?.video(piste.groupKey) }
+                if (video != null) PisteVideoCard(video)
             }
             // Karte mit der Linie hervorgehoben
             val line = (piste?.let { p -> resort.pistes.filter { it.groupKey == p.groupKey }.flatMap { it.line } } ?: lift?.line).orEmpty()
