@@ -24,7 +24,10 @@ npm run deploy    # veröffentlichen (vorher einmal: npx wrangler login)
 npx wrangler tail # Fehler live ansehen
 ```
 
-Die Adresse nach dem Veröffentlichen gehört in `CrewServer.url` (`../ios/Skitracker/Core/Crew/LiveCrew.swift`) und
+Online seit 23.12.2026: <https://skitracker-crew.skitracker-crew-server.workers.dev> (Gregs Cloudflare-Konto, Gratis-Tarif,
+Daten in der EU). Eine neue Adresse braucht nach dem ersten Veröffentlichen etwa 5–10 Minuten für ihr Zertifikat.
+
+Die Adresse gehört in `CrewServer.url` (`../ios/Skitracker/Core/Crew/LiveCrew.swift`) und
 `CrewServer.URL` (`../android/core/src/main/kotlin/com/greg/skitracker/core/crew/LiveCrew.kt`). Sie danach nicht mehr
 ändern, sonst finden ältere App-Versionen den Server nicht.
 
