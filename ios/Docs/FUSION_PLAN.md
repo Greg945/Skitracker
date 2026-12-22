@@ -594,6 +594,23 @@ Bekannt, noch nicht korrigiert:
 - Im GPS-Modus starten die Bewegungssensoren nach dem Lift 10–14 s nach Beginn der Abfahrt (mit Barometer ≤ 4 s).
   Der Anfang der Abfahrt hat dann keine Fusion.
 
+### Gleichmäßige Ausgabepunkte (22.12.2026, Version 3.1 Build 23, Verfahren 5)
+
+Anlass: Kurvenlage auf dem Demo iOS 2,98°, Android 3,08° Fehler. Ursache war `tb >= nextDense` in `forward`: Bei genau
+100 Hz entschied die letzte Rundungsstelle der Zeitstempel (iOS ab 2001, Android ab 1970), welche Messung ein
+Ausgabepunkt wird. Dazu kamen Punkte zu GPS- und Barometer-Zeiten. Die Abstände lagen bei 0–50 ms, `TurnSegmentation`
+rechnet aber mit einem festen Schritt. `FusionEngine.resample` legt die geglättete Bahn jetzt auf ein 40-ms-Raster.
+
+| Demo, größter Fehler | vorher | Raster |
+|---|---|---|
+| Kurvenlage | 2,98° | 1,77° |
+| Radius | 15,7 % | 10,1 % |
+| Schwungdauer | 0,083 s | 0,043 s |
+| Unterschied Zeitrechnung 2001/1970 je Schwung, größter | 0,10° | 0,05° |
+| dasselbe, Median | 0,039° | 0,007° |
+
+Testschwellen entsprechend enger (2°, 12 %, 0,06 s).
+
 ## 11. Prüfung am Gerät und am Berg (DEVICE-VERIFY)
 
 1. **Probe-Test Vorzeichen/Einheiten** (Phase 0): iPhone flach, Display oben: `gravity + userAcceleration ≈ (0, 0, −1)`, Zeitstempel in Sekunden seit Gerätestart, Quaternion-Richtung (die App erkennt sie selbst; in der fusionierten Bahn sollte „Lage unsicher“ selten sein).

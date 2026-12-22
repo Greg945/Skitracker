@@ -617,6 +617,7 @@ nonisolated enum FusionEngine {
         // Dichte Einträge zur selben Zeit (Messung und IMU-Schritt) zusammenlegen
         var unique: [FusedRun.Sample] = []
         for s in out where unique.last.map({ s.t - $0.t > 1e-6 }) ?? true { unique.append(s) }
+        unique = resample(unique, rate: tuning.outputRate)
         // Körpertempo: Vektor über 2 s mitteln, dann Betrag (Betrag zuerst zählt das Pendeln mit)
         let half = tuning.bodySpeedWindow / 2
         var lo = 0, hi = 0, se = 0.0, sn = 0.0
@@ -628,5 +629,41 @@ nonisolated enum FusionEngine {
             unique[i].bodySpeed = ((se / n) * (se / n) + (sn / n) * (sn / n)).squareRoot()
         }
         return unique
+    }
+
+    /// Gleichmäßiges Raster mit `rate` Hz ab dem ersten Punkt. Die dichten Punkte liegen auf IMU-Messungen und
+    /// GPS-/Barometer-Zeiten (0–50 ms auseinander, je nach Rundung der Zeitstempel); die Schwunganalyse rechnet
+    /// aber mit festem Schritt. Ort kubisch (Hermite mit den Geschwindigkeiten), Rest linear, Lage per nlerp.
+    static func resample(_ s: [FusedRun.Sample], rate: Double) -> [FusedRun.Sample] {
+        guard s.count > 1, rate > 0, let first = s.first, let last = s.last else { return s }
+        let count = Int(((last.t - first.t) * rate + 1e-6).rounded(.down)) + 1
+        var out: [FusedRun.Sample] = []
+        out.reserveCapacity(count)
+        var j = 0
+        for k in 0..<count {
+            let t = first.t + Double(k) / rate
+            while j + 2 < s.count, s[j + 1].t <= t { j += 1 }
+            let a = s[j], b = s[j + 1]
+            let h = b.t - a.t
+            let x = min(max((t - a.t) / h, 0), 1)
+            func lin(_ u: Double, _ v: Double) -> Double { u + (v - u) * x }
+            func hermite(_ p0: Double, _ v0: Double, _ p1: Double, _ v1: Double) -> Double {
+                let x2 = x * x, x3 = x2 * x
+                return (2 * x3 - 3 * x2 + 1) * p0 + (x3 - 2 * x2 + x) * h * v0
+                    + (3 * x2 - 2 * x3) * p1 + (x3 - x2) * h * v1
+            }
+            let qa = a.attitude, qb = b.attitude
+            // q und −q sind dieselbe Lage: kürzeren Weg nehmen
+            let sign = qa.x * qb.x + qa.y * qb.y + qa.z * qb.z + qa.w * qb.w < 0 ? -1.0 : 1.0
+            let q = Quaternion(x: lin(qa.x, sign * qb.x), y: lin(qa.y, sign * qb.y),
+                               z: lin(qa.z, sign * qb.z), w: lin(qa.w, sign * qb.w)).normalized
+            out.append(FusedRun.Sample(
+                t: t, east: hermite(a.east, a.vEast, b.east, b.vEast), north: hermite(a.north, a.vNorth, b.north, b.vNorth),
+                up: hermite(a.up, a.vUp, b.up, b.vUp),
+                vEast: lin(a.vEast, b.vEast), vNorth: lin(a.vNorth, b.vNorth), vUp: lin(a.vUp, b.vUp), attitude: q,
+                sigmaEast: lin(a.sigmaEast, b.sigmaEast), sigmaNorth: lin(a.sigmaNorth, b.sigmaNorth),
+                sigmaUp: lin(a.sigmaUp, b.sigmaUp), bodySpeed: 0))
+        }
+        return out
     }
 }

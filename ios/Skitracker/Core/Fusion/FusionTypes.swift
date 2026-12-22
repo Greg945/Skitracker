@@ -365,7 +365,8 @@ nonisolated struct FusedRun: Hashable, Sendable {
     /// 2: Start in Fahrt aus dem GPS, IMU-Querkraft je Messung, Verhältnis der Drehraten.
     /// 3: Kurze Teilstücke beim Umstecken werden dem Nachbarn zugeschlagen statt weggelassen.
     /// 4: Barometer nur, wenn es zum GPS passt; Höhe über Teilstücke weitergeführt; Geländemodell (KORREKTUR2).
-    static let algorithmVersion = 4
+    /// 5: Ausgabepunkte in gleichmäßigem Raster (vorher je nach Rundung der Zeitstempel 0–50 ms auseinander).
+    static let algorithmVersion = 5
 
     var startDate: Date
     var frame: LocalFrame

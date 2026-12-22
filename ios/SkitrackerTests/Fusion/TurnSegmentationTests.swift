@@ -35,10 +35,59 @@ struct TurnSegmentationTests {
             worst.lean = max(worst.lean, abs(found.peakLean - t.lean))
         }
         print("Schwünge:", report.turns.count, "schlechteste Abweichung", worst)
-        #expect(worst.duration <= 0.1, "Dauer \(worst.duration) s")
-        // Glätten macht Radien ~10 % größer, Kippfehler der Apple-Lage +3 % (FUSION_PLAN 10)
-        #expect(worst.radius <= 0.18, "Radius \(worst.radius * 100) %")
-        #expect(worst.lean <= 3, "Kurvenlage \(worst.lean)°")
+        // Seit den gleichmäßigen Ausgabepunkten (Verfahren 5) 0,043 s, 10 %, 1,8° (vorher 0,083 s, 16 %, 3,0°)
+        #expect(worst.duration <= 0.06, "Dauer \(worst.duration) s")
+        #expect(worst.radius <= 0.12, "Radius \(worst.radius * 100) %")
+        #expect(worst.lean <= 2, "Kurvenlage \(worst.lean)°")
+    }
+
+    /// Ausgabe im festen 25-Hz-Raster. Mit Zeitstempeln ab 1970 (Android) statt 2001 runden sie in der letzten
+    /// Stelle anders; das Ergebnis muss trotzdem praktisch gleich sein (vorher 0,1° Unterschied).
+    @Test func outputIsUniformAndIndependentOfTheTimeBase() async throws {
+        var demo = try await FusionTests.loadDemo()
+        let original = try #require(demo.input())
+        let a = try #require(FusionEngine.fuse(original))
+        for (s, next) in zip(a.samples, a.samples.dropFirst()) { #expect(abs(next.t - s.t - 0.04) < 1e-9) }
+        let shift: TimeInterval = 978_307_200
+        let from = demo.start + 20 + shift, to = demo.start + 140 + shift
+        for i in demo.locations.indices { demo.locations[i].timestamp += shift }
+        for i in demo.altitudes.indices { demo.altitudes[i].timestamp += shift }
+        for i in demo.batches.indices { demo.batches[i].timestamp += shift }
+        let input = try #require(FusionInput.make(locations: demo.locations, altitudes: demo.altitudes,
+                                                  batches: demo.batches, from: from, to: to))
+        let b = try #require(FusionEngine.fuse(input))
+        let ta = TurnSegmentation.analyze(a).turns, tb = TurnSegmentation.analyze(b).turns
+        #expect(ta.count == tb.count)
+        let diffs = zip(ta, tb).map { abs($0.peakLean - $1.peakLean) }.sorted()
+        let worst = diffs.last ?? 99, median = diffs[diffs.count / 2]
+        print("Zeitbasis 2001/1970: Unterschied Kurvenlage je Schwung, größter", worst, "Median", median)
+        // Gemessen 0,051° und 0,007°; ohne Raster 0,102° und 0,039°, beide Grenzen schlagen dort an
+        #expect(worst < 0.08)
+        #expect(median < 0.015)
+    }
+
+    /// Raster aus ungleichmäßigen Punkten: Kreisbahn wird getroffen, Lage nimmt bei q/−q den kurzen Weg.
+    @Test func resampleInterpolatesOnTheTrack() {
+        let r = 15.0, w = 1.0
+        func sample(_ t: Double, flip: Bool) -> FusedRun.Sample {
+            let k = flip ? -1.0 : 1.0
+            return FusedRun.Sample(t: t, east: r * cos(w * t), north: r * sin(w * t), up: -t,
+                                   vEast: -r * w * sin(w * t), vNorth: r * w * cos(w * t), vUp: -1,
+                                   attitude: Quaternion(x: 0, y: 0, z: k * sin(w * t / 2), w: k * cos(w * t / 2)),
+                                   sigmaEast: 1, sigmaNorth: 1, sigmaUp: 1, bodySpeed: 0)
+        }
+        var t = 0.0, input: [FusedRun.Sample] = [], i = 0
+        while t < 4 { input.append(sample(t, flip: i % 3 == 0)); t += [0.05, 0.03, 0.002, 0.04][i % 4]; i += 1 }
+        let out = FusionEngine.resample(input, rate: 25)
+        #expect(out.count > 95)
+        for (k, s) in out.enumerated() {
+            #expect(abs(s.t - Double(k) * 0.04) < 1e-9)
+            #expect(hypot(s.east - r * cos(w * s.t), s.north - r * sin(w * s.t)) < 1e-4)
+            #expect(abs(s.horizontalSpeed - r * w) < 0.01)
+            let d = s.attitude.z * sin(w * s.t / 2) + s.attitude.w * cos(w * s.t / 2)
+            #expect(abs(abs(d) - 1) < 1e-6)
+        }
+        #expect(FusionEngine.resample([input[0]], rate: 25).count == 1)
     }
 
     @Test func symmetricRunIsBalanced() async throws {

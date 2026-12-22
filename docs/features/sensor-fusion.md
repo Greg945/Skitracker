@@ -17,6 +17,10 @@ zusammen (25 Werte pro Sekunde). Daraus kommen die Schwünge mit Kurvenlage, Rad
   GPS-Ausreißer werden per χ²-Test abgelehnt; nach 5 Ablehnungen in Folge wird ein dauerhafter Sprung trotzdem
   angenommen. Stillstand (ZUPT/ZARU) stützt Tempo und Drehrate. Danach vorwärts wie rückwärts geglättet (RTS).
   Umstecken des Handys mitten in der Fahrt wird erkannt und getrennt gerechnet; ein Stück unter 20 s (z. B. kurz in der Hand, dann in die Tasche) wird mit dem Nachbarstück gerechnet, es fehlt also keine Bahn. Schwellwerte: `FusionTuning`.
+- Ausgabe in festem Raster (seit 3.1 Build 23, Verfahren 5): genau alle 40 ms ab dem ersten Punkt eines Teilstücks,
+  zwischen den geglätteten Punkten interpoliert (Ort kubisch mit den Geschwindigkeiten, sonst linear). Vorher lagen
+  sie 0–50 ms auseinander, die Schwunganalyse rechnet aber mit festem Schritt. Gespeicherte Bahnen werden aus den
+  Rohdaten neu gerechnet.
 - Start (seit 2.7): im Stillstand nur, wenn auch GPS steht (< 1 m/s) und der Stillstand höchstens 2 s nach Beginn
   der Daten liegt; dann v = 0. Sonst beginnen die Daten in Fahrt (Sessellift: Handy ruhig, aber 3 m/s; Sensoren erst
   beim Losfahren; Teilstück nach dem Umstecken): Starttempo aus dem nächsten GPS-Fix mit Tempo (höchstens 3 s
@@ -61,13 +65,10 @@ zusammen (25 Werte pro Sekunde). Daraus kommen die Schwünge mit Kurvenlage, Rad
 ## Plattform-Unterschiede
 - Die Lage liefert auf iOS `CMDeviceMotion` (Referenz „xArbitraryZVertical“). Android nimmt den Rotationsvektor
   (`TYPE_GAME_ROTATION_VECTOR`) und rechnet ihn auf dieselbe Konvention um, damit Replays gleich rechnen.
-- Kurvenlage auf dem Fusions-Demo: größter Fehler iOS 2,98° (iPhone, 22.12.2026), Android 3,08°. **Kein
-  Portierungsfehler:** iOS zählt die Zeit ab 2001, Android ab 1970, dadurch runden die Zeitstempel in der letzten
-  Stelle anders. Bei genau 100 Hz entscheidet das, welche Messung ein 25-Hz-Ausgabepunkt wird (`tb >= nextDense` in
-  `FusionEngine.forward`). Mit auf 1970 verschobenen Zeitstempeln liefert der iOS-Code ebenfalls 3,08°. Die
-  Test-Grenzen (iOS 3°, Android 3,5°) bleiben deshalb verschieden.
-- Bekannt, auf beiden gleich: Die Ausgabepunkte liegen dadurch ungleichmäßig (0–50 ms statt 40 ms), die
-  Schwunganalyse rechnet aber mit einem mittleren Schritt.
+- iOS zählt die Zeit ab 2001, Android ab 1970; die Zeitstempel runden deshalb in der letzten Stelle anders. Bis
+  Verfahren 4 entschied das, welche IMU-Messung ein Ausgabepunkt wurde (Kurvenlage iOS 2,98°, Android 3,08° Fehler).
+  Seit dem gleichmäßigen Raster (Verfahren 5) macht die Zeitrechnung je Schwung im Median
+  0,007° und höchstens 0,05° aus (vorher 0,039° und 0,10°).
 - Der A/B-Vergleich der Varianten (`FusionCompare`) ist auf Android nur als Logik da (`FusionComparison.kt`), ohne Ansicht.
 - Die Rechnung ist reine Logik (keine Frameworks) und lässt sich 1:1 portieren; Ergebnisse auf dem Fusions-Demo
   müssen auf beiden Plattformen in den Toleranzen unten liegen.
@@ -75,8 +76,8 @@ zusammen (25 Werte pro Sekunde). Daraus kommen die Schwünge mit Kurvenlage, Rad
 ## Tests
 - Replay `ischgl_fusion_demo` (+ `.skimotion`, erzeugt mit `ios/Tools/imu_sim.py`, mit Wahrheit `truthPose`/`truthTurn`):
   horizontal ≤ 3 m RMS (erreicht 2,1 m), max ≤ 5 m, 10-s-GPS-Ausfall ≤ 3 m, Tempo ≤ 0,2 m/s RMS, Roll/Nick ≤ 3,5°
-  (Simulation mit Kippfehler der Apple-Lage in Kurven, erreicht 3,0°), Gier ≤ 5°; 52/52 Schwünge, Dauer ± 0,1 s,
-  Radius −4 … +13 %, Kurvenlage ± 3°.
+  (Simulation mit Kippfehler der Apple-Lage in Kurven, erreicht 3,0°), Gier ≤ 5°; 52/52 Schwünge, Dauer ± 0,06 s,
+  Radius ± 12 %, Kurvenlage ± 2° (seit Verfahren 5; erreicht 0,043 s, 10 %, 1,8°).
 - Dieselben Schwellen, wenn die IMU-Daten erst in Fahrt beginnen (5 m/s), nach einem Sessellift (Replay
   `ischgl_fusion_lift`, 50 Hz, Lift mit ruhigem Handy direkt in die Abfahrt) und im Teilstück nach dem Umstecken;
   in den ersten 5 s jeweils ≤ 5 m.
