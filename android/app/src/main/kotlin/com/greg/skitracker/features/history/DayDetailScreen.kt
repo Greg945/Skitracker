@@ -341,7 +341,7 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
                             "Kurven" to "${t.turns}",
                             "pro 100 m" to Format.decimal(t.turnsPer100m, 1),
                             t.averageTurnLength?.let { "Ø Kurvenlänge" to Format.distance(it) },
-                            t.rhythm?.let { "Rhythmus" to Format.decimal(it, 1) + " s" },
+                            t.rhythm?.let { "Rhythmus" to "${it.roundToInt()} %" },
                             t.averageWidth?.let { "Ø Breite" to Format.distance(it) },
                             "Gerade" to "${(t.straightShare * 100).roundToInt()} %",
                         ),

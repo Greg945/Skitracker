@@ -8,11 +8,12 @@ package com.greg.skitracker.app
  */
 object AppVersion {
     const val NUMBER = "0.3"
-    const val BUILD = 9
+    const val BUILD = 10
     const val DATE = "22.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Abfahrt: „Rhythmus“ in Prozent (100 % = gleichmäßig) statt fälschlich in Sekunden",
         "Fusion je Abfahrt (Technik/Maximal), Schwünge mit Karte nach Kurvenlage, CSV/GPX-Export, Pläne für Genauigkeit & Akku, „Maximal für heute“, automatisch sparen, Rohdaten-Speicher",
         "Navigation im Skigebiet (Pisten nur bergab, Lifte, Fortschritt), Crew-Karten zum Tauschen, Pisten-Fortschritt mit Meilensteinen",
         "Sensorfusion je Abfahrt (Bahn mit 25 Hz aus GPS, Barometer und Bewegungssensoren), Schwunganalyse mit Radius und Kurvenlage, Geländemodell",
