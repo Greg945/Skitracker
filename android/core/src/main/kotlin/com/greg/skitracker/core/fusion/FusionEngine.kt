@@ -3,6 +3,7 @@ package com.greg.skitracker.core.fusion
 import com.greg.skitracker.core.analysis.TurnSegmentation
 import com.greg.skitracker.core.analysis.TurnTuning
 import com.greg.skitracker.core.geo.LocalFrame
+import com.greg.skitracker.core.sensors.Quaternion
 import com.greg.skitracker.core.sensors.Vector3
 import com.greg.skitracker.core.tracking.VerticalEstimator
 import com.greg.skitracker.core.tracking.VerticalTuning
@@ -10,6 +11,7 @@ import kotlin.math.IEEErem
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -638,8 +640,9 @@ object FusionEngine {
             )
         }
         // Dichte Einträge zur selben Zeit (Messung und IMU-Schritt) zusammenlegen
-        val unique = ArrayList<FusedRun.Sample>(out.size)
-        for (s in out) if (unique.isEmpty() || s.t - unique.last().t > 1e-6) unique += s
+        val distinct = ArrayList<FusedRun.Sample>(out.size)
+        for (s in out) if (distinct.isEmpty() || s.t - distinct.last().t > 1e-6) distinct += s
+        val unique = resample(distinct, tuning.outputRate)
         // Körpertempo: Vektor über 2 s mitteln, dann Betrag
         val half = tuning.bodySpeedWindow / 2
         var lo = 0
@@ -654,5 +657,46 @@ object FusionEngine {
             unique[i] = unique[i].copy(bodySpeed = sqrt((se / c) * (se / c) + (sn / c) * (sn / c)))
         }
         return unique
+    }
+
+    /**
+     * Gleichmäßiges Raster mit [rate] Hz ab dem ersten Punkt (wie `FusionEngine.resample` auf iOS). Die dichten Punkte
+     * liegen auf IMU-Messungen und GPS-/Barometer-Zeiten (0–50 ms auseinander, je nach Rundung der Zeitstempel); die
+     * Schwunganalyse rechnet aber mit festem Schritt. Ort kubisch (Hermite mit den Geschwindigkeiten), Rest linear,
+     * Lage per nlerp.
+     */
+    fun resample(s: List<FusedRun.Sample>, rate: Double): MutableList<FusedRun.Sample> {
+        if (s.size <= 1 || rate <= 0) return s.toMutableList()
+        val first = s.first()
+        val count = floor((s.last().t - first.t) * rate + 1e-6).toInt() + 1
+        val out = ArrayList<FusedRun.Sample>(count)
+        var j = 0
+        for (k in 0 until count) {
+            val t = first.t + k / rate
+            while (j + 2 < s.size && s[j + 1].t <= t) j++
+            val a = s[j]
+            val b = s[j + 1]
+            val h = b.t - a.t
+            val x = min(max((t - a.t) / h, 0.0), 1.0)
+            fun lin(u: Double, v: Double) = u + (v - u) * x
+            fun hermite(p0: Double, v0: Double, p1: Double, v1: Double): Double {
+                val x2 = x * x
+                val x3 = x2 * x
+                return (2 * x3 - 3 * x2 + 1) * p0 + (x3 - 2 * x2 + x) * h * v0 +
+                    (3 * x2 - 2 * x3) * p1 + (x3 - x2) * h * v1
+            }
+            val qa = a.attitude
+            val qb = b.attitude
+            // q und −q sind dieselbe Lage: kürzeren Weg nehmen
+            val sign = if (qa.x * qb.x + qa.y * qb.y + qa.z * qb.z + qa.w * qb.w < 0) -1.0 else 1.0
+            val q = Quaternion(lin(qa.x, sign * qb.x), lin(qa.y, sign * qb.y), lin(qa.z, sign * qb.z), lin(qa.w, sign * qb.w)).normalized
+            out += FusedRun.Sample(
+                t, hermite(a.east, a.vEast, b.east, b.vEast), hermite(a.north, a.vNorth, b.north, b.vNorth),
+                hermite(a.up, a.vUp, b.up, b.vUp),
+                lin(a.vEast, b.vEast), lin(a.vNorth, b.vNorth), lin(a.vUp, b.vUp), q,
+                lin(a.sigmaEast, b.sigmaEast), lin(a.sigmaNorth, b.sigmaNorth), lin(a.sigmaUp, b.sigmaUp), 0.0,
+            )
+        }
+        return out
     }
 }

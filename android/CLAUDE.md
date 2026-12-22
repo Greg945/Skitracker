@@ -34,7 +34,7 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   mit vier Tabs (Heute, Berg, Verlauf, Profil), Navi (`NavigationService`) und Crew (`CrewStore`). `:core`-Tests grün (99).
 - 22.12.2026: Nachgezogen (Build 13–17): Heute-Tafel mit Live · Fahrten · Technik, Tagesdetail als Karte mit ziehbarem
   Blatt (`DayDetailSheet.kt`), Fusion A/B (`FusionCompareScreen.kt`), Höhenquelle in „Sensoren live“.
-- Fehlt noch: Sensor-Labor, eigene Replay-Diagnose, Kurvenlage 3,08° am Mac gegenprüfen (siehe `../SYNC.md` → „Offen“).
+- Fehlt noch: Sensor-Labor, eigene Replay-Diagnose (siehe `../SYNC.md` → „Offen“).
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 

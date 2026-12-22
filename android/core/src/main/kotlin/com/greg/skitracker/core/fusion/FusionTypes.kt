@@ -374,7 +374,8 @@ data class FusedRun(
         /**
          * Version des Verfahrens; neue Version = Ergebnisse neu berechnen.
          * 4: Barometer nur, wenn es zum GPS passt; Höhe über Teilstücke weitergeführt; Geländemodell.
+         * 5: Ausgabepunkte in gleichmäßigem Raster (vorher 0–50 ms auseinander).
          */
-        const val ALGORITHM_VERSION = 4
+        const val ALGORITHM_VERSION = 5
     }
 }

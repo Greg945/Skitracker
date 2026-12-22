@@ -8,11 +8,12 @@ package com.greg.skitracker.app
  */
 object AppVersion {
     const val NUMBER = "0.4"
-    const val BUILD = 18
+    const val BUILD = 19
     const val DATE = "22.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Schwünge genauer (Kurvenlage, Radius, Dauer), weil die fusionierte Bahn gleichmäßig 25 Punkte pro Sekunde hat",
         "Ohne Barometer zählen Pausen keine Höhenmeter mehr, Umschalten der Höhenquelle ganz ohne Sprung",
         "Sensoren live: neue Karte „Höhe für die Auswertung“ mit Quelle (Barometer/GPS), k und Restfehler",
         "Entwickler: Fusion A/B vergleicht Rotationsvektor und Gyroskop an einer echten Abfahrt, beide als CSV",

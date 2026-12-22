@@ -59,11 +59,42 @@ class TurnSegmentationTest {
             wl = max(wl, abs(found.peakLean - t.lean))
         }
         println("Schwünge: ${report.turns.size}, schlechteste Abweichung Dauer $wd Radius $wr Lage $wl")
-        assertTrue(wd <= 0.1, "Dauer $wd s")
-        assertTrue(wr <= 0.18, "Radius ${wr * 100} %")
-        // iOS-Schwelle 3°; Android liegt bei den fünf stärksten Schwüngen (49°) bei 3,1° darunter (Glättung wie
-        // beim Radius). Offen in SYNC.md: am Mac prüfen, ob iOS dort denselben Wert liefert.
-        assertTrue(wl <= 3.5, "Kurvenlage $wl°")
+        // Schwellen wie iOS, seit den gleichmäßigen Ausgabepunkten (Verfahren 5)
+        assertTrue(wd <= 0.06, "Dauer $wd s")
+        assertTrue(wr <= 0.12, "Radius ${wr * 100} %")
+        assertTrue(wl <= 2, "Kurvenlage $wl°")
+    }
+
+    @Test
+    fun outputIsUniform() {
+        val s = loaded.third.samples
+        for (i in 1 until s.size) assertTrue(abs(s[i].t - s[i - 1].t - 0.04) < 1e-9)
+    }
+
+    /** Raster aus ungleichmäßigen Punkten: Kreisbahn wird getroffen, Lage nimmt bei q/−q den kurzen Weg. */
+    @Test
+    fun resampleInterpolatesOnTheTrack() {
+        val r = 15.0
+        fun sample(t: Double, flip: Boolean): FusedRun.Sample {
+            val k = if (flip) -1.0 else 1.0
+            return FusedRun.Sample(
+                t, r * cos(t), r * sin(t), -t, -r * sin(t), r * cos(t), -1.0,
+                Quaternion(0.0, 0.0, k * sin(t / 2), k * cos(t / 2)), 1.0, 1.0, 1.0, 0.0,
+            )
+        }
+        val steps = doubleArrayOf(0.05, 0.03, 0.002, 0.04)
+        val input = ArrayList<FusedRun.Sample>()
+        var t = 0.0
+        while (t < 4) { val i = input.size; input += sample(t, i % 3 == 0); t += steps[i % 4] }
+        val out = FusionEngine.resample(input, 25.0)
+        assertTrue(out.size > 95)
+        for ((k, s) in out.withIndex()) {
+            assertTrue(abs(s.t - k * 0.04) < 1e-9)
+            assertTrue(abs(s.east - r * cos(s.t)) < 1e-4 && abs(s.north - r * sin(s.t)) < 1e-4)
+            assertTrue(abs(s.horizontalSpeed - r) < 0.01)
+            assertTrue(abs(abs(s.attitude.z * sin(s.t / 2) + s.attitude.w * cos(s.t / 2)) - 1) < 1e-6)
+        }
+        assertEquals(1, FusionEngine.resample(input.take(1), 25.0).size)
     }
 
     @Test
