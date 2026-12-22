@@ -1,6 +1,6 @@
 # Skitag aufzeichnen (Tracking)
 
-**Stand:** iOS ✅ seit 1.0 · Android ⏳
+**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 0.2
 
 ## Was es tut
 Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Zeit in Bewegung, Live-Werte.
@@ -31,8 +31,8 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - GPS-Höhe: Android liefert Höhe über dem Ellipsoid. Ab Android 14 wird die Meereshöhe des Systems genommen, davor
   eine feste Geoid-Korrektur für die Alpen (47,5 m).
 - Barometer: Luftdruck in hPa wird in kPa umgerechnet, relative Höhe über die Standard-Atmosphäre. Geräte ohne
-  Barometer (z. B. Redmi Note 10 Pro): nur GPS-Höhe. Dann zählen Höhenmeter erst ab 8 m Änderung statt 2 m, weil
-  GPS-Höhe um mehrere Meter rauscht (mit 2 m lagen die Replays ohne Barometer bis zu 16 % zu hoch, mit 8 m ±2 %).
+  Barometer (z. B. Redmi Note 10 Pro): nur GPS-Höhe. Dann zählen Höhenmeter im GPS-Modus erst ab 4 m Änderung statt 2 m
+  (siehe `altitude.md`), weil GPS-Höhe um mehrere Meter rauscht.
   Auf iOS nicht nötig, jedes iPhone hat ein Barometer.
 - Beschleunigung/Gyroskop werden auf die iOS-Konvention umgerechnet (Einheit g, Vorzeichen wie Core Motion), damit
   Replays und Schwellwerte gleich bleiben.

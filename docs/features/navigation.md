@@ -1,6 +1,6 @@
 # Navigation auf der Piste
 
-**Stand:** iOS ✅ seit 3.0 · Android ⏳
+**Stand:** iOS ✅ seit 3.0 · Android ✅ seit 0.4 (Build 11)
 
 ## Was es tut
 Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Nieve) und führt unterwegs auf Heute:
@@ -26,10 +26,12 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
 ## Referenz-Code
 - iOS: `Core/Routing/SkiRouter.swift` (`SkiNetwork`, `SkiRoute`), `Services/NavigationService.swift`,
   `Features/Mountain/MountainView.swift` (`NavigatePage`, `RoutePreview`), `Features/Today/NavigationBanner.swift`
-- Android: ⏳
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/routing/` (`SkiRouter.kt`, `NavigationService.kt`), `app/.../features/mountain/MountainScreen.kt` (Navi), `app/.../features/today/NavigationBanner.kt`
 
 ## Plattform-Unterschiede
-Keine geplant. Braucht die Höhen je Punkt aus dem Skigebiets-Paket (`runs.geojson` hat sie als dritte Koordinate).
+- Android: Vibration über die Compose-Haptik (bei jedem neuen Schritt, kurz davor, stärker beim Neuplanen).
+
+Sonst keine. Braucht die Höhen je Punkt aus dem Skigebiets-Paket (`runs.geojson` hat sie als dritte Koordinate).
 
 ## Tests
 `RoutingAndCrewTests`: Ischgl → Greitspitzlift nur blau, Pisten nur bergab, Fortschritt und Abweichung.

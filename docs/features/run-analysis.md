@@ -1,6 +1,6 @@
 # Abfahrts-Analyse, Rekorde und Pisten-Sammlung
 
-**Stand:** iOS ✅ seit 1.0 · Android ⏳
+**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 0.3 (Build 9)
 
 ## Was es tut
 Zeigt je Abfahrt Heatmap und Höhenprofil, sammelt Rekorde und gefahrene Pisten.

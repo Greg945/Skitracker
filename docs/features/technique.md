@@ -1,6 +1,6 @@
 # Technik-Analyse (Schwünge, Aufkanten, Sprünge)
 
-**Stand:** iOS ✅ seit 1.3, Live-Kurvenlage mit Radius seit 2.2, angeglichen an die Fusion seit 2.7 · Android 🟡 (ohne zeitgleiche Kurvenlage)
+**Stand:** iOS ✅ seit 1.3, Live-Kurvenlage mit Radius seit 2.2, angeglichen an die Fusion seit 2.7 · Android ✅ seit 0.3 (Build 6)
 
 ## Was es tut
 Schätzt Fahrstil aus GPS und (optional) Bewegungssensoren, auch live auf Heute.

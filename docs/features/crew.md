@@ -1,6 +1,6 @@
 # Crew (Freunde) und Beispielfreund
 
-**Stand:** iOS ✅ seit 3.0 (ohne Server) · Android ⏳
+**Stand:** iOS ✅ seit 3.0 (ohne Server) · Android ✅ seit 0.4 (Build 11, ohne Server)
 
 ## Was es tut
 Freunde vergleichen wie bei Nieve: Kopf an Kopf, Rangliste je Skigebiet, „Alex hat dich überholt“. Vorerst ohne
@@ -26,10 +26,12 @@ Pistenplan zu sehen.
 - iOS: `Core/Crew/Crew.swift` (`CrewCard`, `HeadToHead`, `CrewRanking`), `Core/Crew/DemoFriend.swift`,
   `Services/CrewStore.swift`, `Features/Profile/ProfileView.swift`, `Features/Map/MapOverlays.swift`,
   Freunde auf dem Pistenplan in `Features/Map/PistePlanView.swift`
-- Android: ⏳
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/crew/` (`Crew.kt`, `CrewStore.kt`, `DemoFriend.kt`), `app/.../features/profile/ProfileScreen.kt`, `app/.../features/crew/FriendPins.kt`
 
 ## Plattform-Unterschiede
-Keine geplant. Format der Karte in `../formats.md` (Crew-Karte), damit Karten zwischen iPhone und Android tauschbar sind.
+- Android teilt die Karte über das Teilen-Menü (`.skicrew` als Datei) und importiert über die Dateiauswahl.
+
+Sonst keine. Format der Karte in `../formats.md` (Crew-Karte), damit Karten zwischen iPhone und Android tauschbar sind.
 
 ## Tests
 `RoutingAndCrewTests` (Karte hin und zurück, fehlende Felder, Kopf an Kopf, Beispielfreund fährt echte Pisten und Lifte).

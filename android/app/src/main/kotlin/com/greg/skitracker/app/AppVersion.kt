@@ -8,7 +8,7 @@ package com.greg.skitracker.app
  */
 object AppVersion {
     const val NUMBER = "0.4"
-    const val BUILD = 11
+    const val BUILD = 12
     const val DATE = "22.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */

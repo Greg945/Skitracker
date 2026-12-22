@@ -1,6 +1,6 @@
 # Akku-Profile und Automatik
 
-**Stand:** iOS ✅ seit 1.0, Genauigkeitsprofile neu seit 2.1, Automatisch sparen seit 2.5 · Android 🟡 (Stand iOS 2.0: alte Profile, ohne Sensorplan)
+**Stand:** iOS ✅ seit 1.0, Genauigkeitsprofile neu seit 2.1, Automatisch sparen seit 2.5 · Android ✅ seit 0.3 (Build 9)
 
 ## Was es tut
 Spart Akku durch angepasste GPS-Raten und startet/stoppt optional automatisch.
@@ -36,8 +36,8 @@ Spart Akku durch angepasste GPS-Raten und startet/stoppt optional automatisch.
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/power/PowerPolicy.kt`, `app/.../features/settings/SettingsScreen.kt`, `AutoStart` in `app/.../services/Notifications.kt`
 
 ## Plattform-Unterschiede
-- Android-Stand ist noch iOS 2.0: Profile Akku-Sparer/Ausgewogen/Präzise/Benutzerdefiniert ohne Sensorplan,
-  ohne „Maximal für heute“ und „Automatisch sparen“. Rohdaten mit 50/100 Hz brauchen dort `HIGH_SAMPLING_RATE_SENSORS`.
+- Rohdaten mit 50/100 Hz brauchen auf Android `HIGH_SAMPLING_RATE_SENSORS`. Ob das Redmi Note 10 Pro die 50 Hz
+  wirklich liefert, zeigt der Rohdaten-Speicher (Einstellungen → Akku → Speicher).
 - Auto-Start: Android erlaubt nicht, aus dem Hintergrund einen Standort-Vordergrunddienst zu starten. Beim Betreten
   des Gebiets kommt deshalb immer die Mitteilung „Skitag starten?“, auch wenn „Direkt starten“ gewählt ist.
   Gebietsüberwachung mit `LocationManager.addProximityAlert` (ohne Play-Dienste), braucht Standort „Immer zulassen“.

@@ -27,7 +27,13 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   Bauen: `gradlew.bat :app:assembleDebug`, installieren: `adb install -r app\build\outputs\apk\debug\app-debug.apk`
   (Xiaomi fragt beim Installieren über USB am Handy nach). Debug-APKs aus der Cloud haben einen anderen Schlüssel
   als die vom PC; Wechsel nur mit Deinstallieren (Daten weg, vorher Backup).
-- Fehlt noch: Sensor-Labor, eigene Replay-Diagnose (siehe `../SYNC.md` → „Offen“).
+- 22.12.2026: **Zweiter Sync iOS → Android** (Version 0.4, Build 12), Stand iOS 3.1 (Build 21): Sensorpläne und
+  IMU-Rohdaten (`TYPE_GAME_ROTATION_VECTOR`, 25/50/100 Hz), Sensorfusion je Abfahrt (`core/fusion/`, `FusionService`),
+  Schwünge mit Karte nach Kurvenlage, Geländemodell, Akku-Messung je Plan, automatisch sparen, Höhe mit
+  Barometer-Prüfung (`VerticalEstimator`, GPS-Modus 4 m Hysterese, Trackpunkte v4/v5), Redesign „Kobalt & Violett“
+  mit vier Tabs (Heute, Berg, Verlauf, Profil), Navi (`NavigationService`) und Crew (`CrewStore`). `:core`-Tests grün (99).
+- Fehlt noch: Tagesdetail und Heute-Tafel im neuen Design, Sensor-Labor, eigene Replay-Diagnose, Fusions-A/B-Ansicht
+  (siehe `../SYNC.md` → „Offen“).
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 

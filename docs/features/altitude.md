@@ -1,6 +1,6 @@
 # Höhe und Barometer-Prüfung
 
-**Stand:** iOS ✅ seit 3.1 (Build 21) · Android ⏳
+**Stand:** iOS ✅ seit 3.1 (Build 21) · Android ✅ seit 0.3 (Build 6)
 
 ## Was es tut
 Die Höhe kommt aus dem Barometer, solange es zum GPS passt. Reagiert das Barometer nicht (z. B. Öffnung in einer
@@ -51,14 +51,14 @@ Schwellwerte: `VerticalTuning` in `TrackingTuning.vertical` und `PowerPolicy.Tun
 - iOS: `ios/Skitracker/Core/Tracking/VerticalEstimator.swift` (live), `VerticalReanalysis.swift` (nach dem Tag),
   `TrackingEngine.swift`, `Core/Power/PowerPolicy.swift`, `Core/Tracking/DayAnalyzer.swift`,
   `Features/History/DayDetailView.swift` (`AltitudeSourceNote`), `Features/Debug/SensorInspectorView.swift`
-- Android: noch nicht
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/tracking/VerticalEstimator.kt`, `TrackingEngine.kt`, Codec in `core/.../core/tracking/TrackPoint.kt`
 
 ## Plattform-Unterschiede
 - Apples absolute Höhe (`CMAltimeter`) gibt es nur auf iOS. Auf Android startet der Versatz direkt aus dem GPS.
 - Android-Geräte ohne Barometer: dort ist die Höhe immer aus dem GPS (Quelle „GPS“, Hinweis „kein Barometer“).
   Die Hysterese von 4 m im GPS-Modus ersetzt die bisherigen 8 m auf Android.
-  Prüfen, ob die Replays damit auf Android genauso gut liegen.
-- Trackpunkte speichern Quelle und GPS-Höhe (Codec v4/v5, `../formats.md`). Android muss das Format lesen und schreiben.
+  Die Replays liegen damit auf Android in denselben Toleranzen wie auf iOS (`:core:test`).
+- Trackpunkte speichern Quelle und GPS-Höhe (Codec v4/v5, `../formats.md`). Android liest und schreibt v4/v5 (iOS-Backups ab 3.1 lassen sich importieren).
 
 ## Tests
 `ios/SkitrackerTests/Tracking/VerticalEstimatorTests.swift`. Alle Fälle sind synthetisch; Gregs Spaziergang liegt

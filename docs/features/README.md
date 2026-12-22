@@ -14,11 +14,11 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Pisten und Lifte zuordnen](map-matching.md) | ✅ | ✅ |
 | [Karte und Pistenplan](map.md) | ✅ | ✅ |
 | [Pisten- und Lift-Detail](element-detail.md) | ✅ | ✅ |
-| [Abfahrts-Analyse, Rekorde, Pisten-Fortschritt](run-analysis.md) | ✅ | 🟡 |
-| [Technik-Analyse](technique.md) | ✅ | 🟡 |
-| [Sensorfusion und Schwung-Analyse](sensor-fusion.md) | ✅ | ⏳ |
-| [Höhe und Barometer-Prüfung](altitude.md) | ✅ | ⏳ |
-| [Akku-Profile und Automatik](power-automation.md) | ✅ | 🟡 |
+| [Abfahrts-Analyse, Rekorde, Pisten-Fortschritt](run-analysis.md) | ✅ | ✅ |
+| [Technik-Analyse](technique.md) | ✅ | ✅ |
+| [Sensorfusion und Schwung-Analyse](sensor-fusion.md) | ✅ | ✅ |
+| [Höhe und Barometer-Prüfung](altitude.md) | ✅ | ✅ |
+| [Akku-Profile und Automatik](power-automation.md) | ✅ | ✅ |
 | [Skitage, Tagesdetail, Verlauf und Profil](history.md) | ✅ | 🟡 |
 | [Backup](backup.md) | ✅ | ✅ |
 | [Teilen-Bild](share-image.md) | ✅ | ✅ |
@@ -29,12 +29,12 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Sturz-Hinweis](fall-detection.md) | ✅ | ✅ |
 | [Wetter](weather.md) | ✅ | ✅ |
 | [Entwickler-Werkzeuge](developer-tools.md) | ✅ | 🟡 |
-| [Design „Kobalt & Violett“](design-kobalt-violett.md) | ✅ | ⏳ |
-| [Navigation auf der Piste](navigation.md) | ✅ | ⏳ |
-| [Crew (Freunde) und Beispielfreund](crew.md) | ✅ | ⏳ |
+| [Design „Kobalt & Violett“](design-kobalt-violett.md) | ✅ | 🟡 |
+| [Navigation auf der Piste](navigation.md) | ✅ | ✅ |
+| [Crew (Freunde) und Beispielfreund](crew.md) | ✅ | ✅ |
 
-Android-Stand 0.2 (Build 5): alles gebaut; am 18.12.2026 erstmals auf dem Redmi Note 10 Pro getestet (Karte,
-Live-Sensoren, Replay-Tag, Aufzeichnung als Vordergrunddienst laufen). Noch offen: ein echter Tag am Berg.
+Android-Stand 0.4 (Build 11, 22.12.2026): auf iOS-Stand 3.1 gebracht (Sensorfusion, Höhe, Akku-Pläne, Navi, Crew,
+neues Design). Offen: Tagesdetail und Heute-Tafel im neuen Design, einige Entwickler-Werkzeuge, ein echter Tag am Berg.
 Was fehlt oder anders ist, steht in der jeweiligen Datei unter „Plattform-Unterschiede“ und in [`../../SYNC.md`](../../SYNC.md).
 
 Gemeinsame Dateiformate: [`../formats.md`](../formats.md).

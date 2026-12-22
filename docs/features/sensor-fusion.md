@@ -1,6 +1,6 @@
 # Sensorfusion und Schwung-Analyse
 
-**Stand:** iOS ✅ seit 2.3 (Build 12), Schwünge seit 2.4, Hangneigung seit 2.6, Start in Fahrt und IMU-Gegenprobe seit 2.7, Barometer-Prüfung und Geländemodell seit 3.1 · Android ⏳
+**Stand:** iOS ✅ seit 2.3 (Build 12), Schwünge seit 2.4, Hangneigung seit 2.6, Start in Fahrt und IMU-Gegenprobe seit 2.7, Barometer-Prüfung und Geländemodell seit 3.1 · Android ✅ seit 0.3 (Build 9; A/B-Vergleich nur in der Logik, ohne eigene Ansicht)
 
 ## Was es tut
 Rechnet nach einer Abfahrt GPS, Beschleunigung, Gyroskop und Barometer zu einer genauen, geglätteten Bahn
@@ -56,11 +56,14 @@ zusammen (25 Werte pro Sekunde). Daraus kommen die Schwünge mit Kurvenlage, Rad
   `Core/Geo/ElevationModel.swift`, `Infrastructure/Terrain/TerrainTiles.swift`, `Services/FusionService.swift`,
   `Features/Analysis/FusionSection.swift`, `TurnViews.swift`. Verfahren und Abweichungen: `ios/Docs/FUSION_PLAN.md`.
   Python-Referenz (nur zum Lesen): `ios/Tools/reference_pipeline/`.
-- Android: –
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/fusion/`, `core/.../core/session/FusionService.kt`, `core/.../core/analysis/Turn*.kt`, `app/.../features/analysis/FusionViews.kt`, Rohdaten in `app/.../infrastructure/LiveSensors.kt`
 
 ## Plattform-Unterschiede
-- Die Lage liefert auf iOS `CMDeviceMotion` (Referenz „xArbitraryZVertical“). Android bräuchte den Rotationsvektor
-  (`TYPE_GAME_ROTATION_VECTOR`) und muss ihn auf dieselbe Konvention umrechnen, damit Replays gleich rechnen.
+- Die Lage liefert auf iOS `CMDeviceMotion` (Referenz „xArbitraryZVertical“). Android nimmt den Rotationsvektor
+  (`TYPE_GAME_ROTATION_VECTOR`) und rechnet ihn auf dieselbe Konvention um, damit Replays gleich rechnen.
+- Kurvenlage auf dem Fusions-Demo: Android weicht bis 3,08° ab (iOS-Grenze 3°), der Android-Test erlaubt 3,5°.
+  Am Mac prüfen, ob iOS mit denselben Daten genauso liegt (siehe `SYNC.md`, „Offen“).
+- Der A/B-Vergleich der Varianten (`FusionCompare`) ist auf Android nur als Logik da (`FusionComparison.kt`), ohne Ansicht.
 - Die Rechnung ist reine Logik (keine Frameworks) und lässt sich 1:1 portieren; Ergebnisse auf dem Fusions-Demo
   müssen auf beiden Plattformen in den Toleranzen unten liegen.
 

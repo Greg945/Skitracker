@@ -1,6 +1,6 @@
 # Entwickler-Werkzeuge (Sensoren live, Sensor-Labor, Replay-Diagnose)
 
-**Stand:** iOS ✅ seit 1.0 · Android ⏳
+**Stand:** iOS ✅ seit 1.0 · Android 🟡
 
 ## Was es tut
 Hilft beim Prüfen ohne echten Skitag.
@@ -17,5 +17,6 @@ Hilft beim Prüfen ohne echten Skitag.
 
 ## Plattform-Unterschiede
 Android: „Sensoren live“ und der Testmodus (Gehen, Replay als Datenquelle, Rohdaten mitschreiben) sind portiert.
-Sensor-Labor (Einzelsensoren mit Kurven, CSV) und die eigene Replay-Diagnose fehlen noch; ein Replay lässt sich über
+Sensor-Labor (Einzelsensoren mit Kurven, CSV), die eigene Replay-Diagnose, der Fusions-A/B-Vergleich und die
+Höhenquelle im Sensor-Inspektor fehlen noch; ein Replay lässt sich über
 den Testmodus abspielen. Aktivitäts-Werte gibt es auf Android nicht. Rohdaten liegen im App-Speicher unter `Replays/`.
