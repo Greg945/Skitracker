@@ -129,6 +129,11 @@ class AppContainer(val context: Context) {
     init {
         tracking.trackingMode = { if (settings.source.value.walkingTest) TrackingMode.WALKING_TEST else TrackingMode.SKI }
         tracking.powerSettings = { settings.power.value }
+        // Replays bringen ihr eigenes Barometer mit und sagen nichts über dieses Handy
+        tracking.barometerSuspect = { settings.source.value.let { it.replayFileName == null && it.barometerSuspect } }
+        tracking.onBarometerVerdict = { works ->
+            if (settings.source.value.replayFileName == null) settings.updateSource { it.copy(barometerSuspect = !works) }
+        }
         tracking.automationSettings = { settings.automation.value }
         tracking.resortRegion = region
         tracking.fallDetector = FallDetector(liftBases = defaultResort?.lifts?.mapNotNull { it.line.firstOrNull() } ?: emptyList())

@@ -197,6 +197,7 @@ data class SensorSnapshot(
     var activitySince: Time? = null,
     /** Höhenschätzung mit Barometer-Prüfung (Modus, Steigung k), wie in der Engine. */
     var vertical: VerticalEstimator = VerticalEstimator(),
+    var verticalTuning: VerticalTuning = VerticalTuning.standard,
 ) {
     /** Kopie für die Anzeige (der Höhenschätzer wird mitkopiert). */
     fun snapshot(): SensorSnapshot = copy(vertical = vertical.copy())
@@ -230,11 +231,11 @@ data class SensorSnapshot(
                     if (dt > 0) locationInterval = blend(locationInterval, dt)
                 }
                 location = r
-                vertical.addGPS(r.altitude, r.verticalAccuracy, r.speed?.takeIf { it >= 0 }, r.timestamp, VerticalTuning.standard)
+                vertical.addGPS(r.altitude, r.verticalAccuracy, r.speed?.takeIf { it >= 0 }, r.timestamp, verticalTuning)
             }
             is SensorEvent.Altitude -> {
                 val r = event.reading
-                vertical.addBarometer(r.relativeAltitude, r.timestamp, VerticalTuning.standard)
+                vertical.addBarometer(r.relativeAltitude, r.timestamp, verticalTuning)
                 altitudeCount += 1
                 altitude?.let { prev ->
                     val dt = r.timestamp - prev.timestamp

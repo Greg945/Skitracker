@@ -20,7 +20,7 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
   - Unplausibel: k < 0,4 oder k > 2,5 oder Restfehler > max(4 m, 3 × Rauschen der Referenz).
   - Wieder plausibel: 0,7 < k < 1,4 und Restfehler unter der Grenze.
   - Ein Urteil muss 20 s bestehen, bevor der Modus wechselt.
-- **Gedächtnis** (iOS seit 3.1 Build 24, Android ⏳): Am Ende einer Aufnahme steht ein Urteil fest: reagiert nicht
+- **Gedächtnis** (iOS seit 3.1 Build 24, Android seit 0.5 Build 21): Am Ende einer Aufnahme steht ein Urteil fest: reagiert nicht
   (GPS-Modus und k < 0,4), folgt dem GPS (Barometer-Modus und plausibel) oder unklar (dann bleibt das alte). Hat das
   Barometer nicht reagiert, beginnt die nächste Aufnahme gleich im GPS-Modus, statt den Ausfall erst nach einigen
   Minuten zu finden. Misst es wieder, wechselt die laufende Prüfung zurück (etwa 2–3 min im ersten Lift).
@@ -47,7 +47,7 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
   Höhe.
 - **Tagesdetail**: Unter „Höhenverlauf“ steht ein Hinweis, z. B. „Höhe aus GPS (10:12–11:40), Barometer reagierte
   nicht (k = 0,0).“, kam die Höhe den ganzen Tag
-  aus dem GPS: „Höhe aus GPS: Barometer fehlt oder reagiert nicht.“ (Android bisher „kein Barometer“)
+  aus dem GPS: „Höhe aus GPS: Barometer fehlt oder reagiert nicht.“
 - **Sensoren live** (Entwickler): Gruppe „Höhe für die Auswertung“ mit Quelle, k, Restfehler und Höhe.
 - **Sensorfusion**: Das Barometer geht nur in die Fusion ein, wo es plausibel ist (Anteil „Barometer genutzt“ in der
   Bahn-Qualität). Auf der Abfahrt stützt zusätzlich das Geländemodell die Höhe (Gelände + 1 m,

@@ -361,7 +361,7 @@ private fun Overview(
 /** Hinweis, wenn die Höhe zeitweise aus dem GPS kam (wie `AltitudeSourceNote`). */
 fun altitudeSourceNote(spans: List<VerticalReanalysis.Span>): String? {
     if (spans.isEmpty()) return null
-    if (spans.all { it.noBarometer }) return "Höhe aus GPS: kein Barometer."
+    if (spans.all { it.noBarometer }) return "Höhe aus GPS: Barometer fehlt oder reagiert nicht."
     val times = spans.take(3).joinToString(", ") { "${Format.time(it.start)}–${Format.time(it.end)}" } + if (spans.size > 3) " …" else ""
     val k = spans.firstNotNullOfOrNull { it.slope }
     return if (k != null) "Höhe aus GPS ($times), Barometer reagierte nicht (k = ${Format.decimal(if (abs(k) < 0.05) 0.0 else k, 1)})."

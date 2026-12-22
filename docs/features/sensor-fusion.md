@@ -78,7 +78,7 @@ zusammen (25 Werte pro Sekunde). Daraus kommen die Schwünge mit Kurvenlage, Rad
   horizontal ≤ 3 m RMS (erreicht 2,1 m), max ≤ 5 m, 10-s-GPS-Ausfall ≤ 3 m, Tempo ≤ 0,2 m/s RMS, Roll/Nick ≤ 3,5°
   (Simulation mit Kippfehler der Apple-Lage in Kurven, erreicht 3,0°), Gier ≤ 5°; 52/52 Schwünge, Dauer ± 0,06 s,
   Radius ± 12 %, Kurvenlage ± 2° (seit Verfahren 5; erreicht 0,043 s, 9,8 %, 1,4°).
-  Im Mittel Radius +1,9 %, Kurvenlage −0,24° (iOS seit 3.1 Build 24, davor +4,7 % und −0,75°; Android ⏳): Der
+  Im Mittel Radius +1,9 %, Kurvenlage −0,24° (iOS seit 3.1 Build 24, Android seit 0.5 Build 21, davor +4,7 % und −0,75°): Der
   Verlust durch die Glättung wird zurückgerechnet, der Radius gilt genau im Scheitel statt als Median über ±0,1 s.
 - Dieselben Schwellen, wenn die IMU-Daten erst in Fahrt beginnen (5 m/s), nach einem Sessellift (Replay
   `ischgl_fusion_lift`, 50 Hz, Lift mit ruhigem Handy direkt in die Abfahrt) und im Teilstück nach dem Umstecken;

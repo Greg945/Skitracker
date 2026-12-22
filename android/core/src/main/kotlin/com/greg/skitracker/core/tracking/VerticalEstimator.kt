@@ -51,6 +51,11 @@ data class VerticalTuning(
     val startFixes: Int = 10,
     val transitionTime: Double = 60.0,
     val gpsHysteresis: Double = 4.0,
+    /**
+     * Das Barometer hat in der letzten Aufnahme nicht reagiert: gleich mit der GPS-Höhe beginnen, statt den Ausfall
+     * jedes Mal neu zu suchen. Misst es wieder richtig, wechselt die laufende Prüfung zurück.
+     */
+    val barometerSuspect: Boolean = false,
 ) {
     fun gpsVariance(verticalAccuracy: Double): Double {
         val s = max(verticalAccuracy, minGPSSigma) * gpsSigmaFactor
@@ -176,6 +181,20 @@ class VerticalEstimator {
         c.transitionOffset = transitionOffset; c.transitionStart = transitionStart; c.transitionTau = transitionTau
     }
 
+    /**
+     * Urteil über das Barometer am Ende einer Aufnahme: true = folgt dem GPS, false = reagiert nicht,
+     * null = nicht zu entscheiden (kein Barometer, zu wenig Höhenänderung oder nur gestört).
+     */
+    fun barometerWorks(tuning: VerticalTuning): Boolean? {
+        if (!hasBarometer) return null
+        val check = lastCheck ?: return null
+        return when (mode) {
+            AltitudeSource.BAROMETER -> if (check.isPlausible(tuning)) true else null
+            AltitudeSource.GPS -> if (check.slope < tuning.implausibleSlope) false else null
+            null -> null
+        }
+    }
+
     /** Ob der letzte brauchbare Fix in Bewegung war (ohne Fix: ja). Im Stand wandert die GPS-Höhe um mehrere Meter. */
     val isMoving: Boolean get() = recentFixes.lastOrNull()?.moving ?: true
 
@@ -230,7 +249,8 @@ class VerticalEstimator {
             altitude?.let { offset = it - relative }
             startFixes = mutableListOf()
             offsetFinal = false
-            setMode(AltitudeSource.BAROMETER, t, null, tuning)
+            // Startzustand plausibel, außer es fiel zuletzt aus
+            setMode(if (tuning.barometerSuspect) AltitudeSource.GPS else AltitudeSource.BAROMETER, t, null, tuning)
         }
         rel = relative
         if (offset == null) (gpsHeight ?: absoluteStart)?.let { offset = it - relative }
@@ -258,7 +278,7 @@ class VerticalEstimator {
         val before = this.altitude
         tick(t)
         if (kfH == null) lastRawGPS = z
-        if (mode == null) setMode(if (hasBarometer) AltitudeSource.BAROMETER else AltitudeSource.GPS, t, null, tuning)
+        if (mode == null) setMode(if (hasBarometer && !tuning.barometerSuspect) AltitudeSource.BAROMETER else AltitudeSource.GPS, t, null, tuning)
         if (!tuning.isReliable(verticalAccuracy) || verticalAccuracy == null) return
         val vAcc = verticalAccuracy
         filterGPS(z, tuning.gpsVariance(vAcc), t, tuning)

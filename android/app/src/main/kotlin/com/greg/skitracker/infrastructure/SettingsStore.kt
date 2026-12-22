@@ -24,6 +24,8 @@ data class SourceSettings(
     val walkingTest: Boolean = false,
     /** Karte: Online-Details außerhalb der Offline-Daten. */
     val mapOnlineDetail: Boolean = true,
+    /** Das Barometer dieses Handys hat zuletzt nicht reagiert; die nächste Aufnahme beginnt mit GPS-Höhe. */
+    val barometerSuspect: Boolean = false,
 )
 
 /**

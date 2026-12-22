@@ -50,6 +50,8 @@ class TurnSegmentationTest {
         var wd = 0.0
         var wr = 0.0
         var wl = 0.0
+        var biasRadius = 0.0
+        var biasLean = 0.0
         for (t in truth) {
             val mid = (t.start + t.end) / 2
             val found = report.turns.minBy { abs(it.mid + offset - mid) }
@@ -57,12 +59,31 @@ class TurnSegmentationTest {
             wd = max(wd, abs(found.duration - (t.end - t.start)))
             wr = max(wr, abs(found.radius - t.radius) / t.radius)
             wl = max(wl, abs(found.peakLean - t.lean))
+            biasRadius += (found.radius - t.radius) / t.radius / truth.size
+            biasLean += (found.peakLean - t.lean) / truth.size
         }
-        println("Schwünge: ${report.turns.size}, schlechteste Abweichung Dauer $wd Radius $wr Lage $wl")
+        println("Schwünge: ${report.turns.size}, schlechteste Abweichung Dauer $wd Radius $wr Lage $wl, im Mittel Radius $biasRadius Lage $biasLean")
         // Schwellen wie iOS, seit den gleichmäßigen Ausgabepunkten (Verfahren 5)
         assertTrue(wd <= 0.06, "Dauer $wd s")
         assertTrue(wr <= 0.12, "Radius ${wr * 100} %")
         assertTrue(wl <= 2, "Kurvenlage $wl°")
+        // Glättungsverlust zurückgerechnet (wie iOS Build 24): im Mittel höchstens 3 % und 0,4°
+        assertTrue(abs(biasRadius) <= 0.03, "Radius im Mittel ${biasRadius * 100} %")
+        assertTrue(abs(biasLean) <= 0.4, "Kurvenlage im Mittel $biasLean°")
+    }
+
+    /** Der Glättungsverlust bei Schwungfrequenz (0,5 Hz) ist fast weg, Rauschen bei 8 Hz bleibt gedämpft. */
+    @Test
+    fun restoredSmoothingKeepsThePeak() {
+        val dt = 0.04
+        fun amplitude(hz: Double, smooth: (DoubleArray) -> DoubleArray): Double {
+            val y = smooth(DoubleArray(1000) { sin(2 * PI * hz * it * dt) })
+            return (300 until 700).maxOf { abs(y[it]) }
+        }
+        val plain = { x: DoubleArray -> TurnSegmentation.boxMean(x, 4) }
+        assertTrue(amplitude(0.5, plain) < 0.96)
+        assertTrue(amplitude(0.5) { TurnSegmentation.restored(it, plain) } > 0.995)
+        assertTrue(amplitude(8.0) { TurnSegmentation.lowPass(it, 1.5, dt) } < 0.01)
     }
 
     @Test

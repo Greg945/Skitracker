@@ -71,8 +71,8 @@ class VerticalEstimatorTest {
         return Day(events, ascent, descent)
     }
 
-    private fun run(events: List<SensorEvent>): Triple<TrackingEngine, List<Double>, List<TrackPoint>> {
-        val engine = TrackingEngine()
+    private fun run(events: List<SensorEvent>, suspect: Boolean = false): Triple<TrackingEngine, List<Double>, List<TrackPoint>> {
+        val engine = TrackingEngine(TrackingTuning().let { it.copy(vertical = it.vertical.copy(barometerSuspect = suspect)) })
         val switches = mutableListOf<Double>()
         var mode: AltitudeSource? = null
         val start = events.first().timestamp
@@ -86,6 +86,47 @@ class VerticalEstimatorTest {
     }
 
     private fun rel(a: Double, b: Double) = abs(a - b) / b
+
+    /** Nach einem Ausfall beginnt die nächste Aufnahme mit GPS-Höhe: kein Wechsel mehr, Höhenmeter von Anfang an. */
+    @Test
+    fun suspectBarometerStartsWithGPS() {
+        val d = day(blocked = true)
+        val (first, _, _) = run(d.events)
+        assertEquals(false, first.verticalEstimator.barometerWorks(VerticalTuning.standard))
+        val (next, switches, points) = run(d.events, suspect = true)
+        assertTrue(switches.isEmpty(), "Wechsel $switches")
+        assertTrue(points.all { it.altitudeSource == AltitudeSource.GPS })
+        assertEquals(false, next.verticalEstimator.barometerWorks(VerticalTuning.standard))
+        val a = next.metrics.ascent
+        val b = first.metrics.ascent
+        println("verdächtig: Hm $a statt $b, Wahrheit ${d.ascent}")
+        assertTrue(rel(a, d.ascent) < 0.1)
+        assertTrue(rel(a, d.ascent) < rel(b, d.ascent))
+    }
+
+    /** Misst das Barometer wieder, kommt es im ersten Lift zurück und gilt danach als gesund. */
+    @Test
+    fun recoveredBarometerIsUsedAgain() {
+        val d = day(blocked = false, drift = 2.0)
+        val (engine, switches, _) = run(d.events, suspect = true)
+        assertEquals(1, switches.size, "Wechsel $switches")
+        assertTrue(switches.first() <= 180, "zurück bei ${switches.first()} s")
+        assertEquals(AltitudeSource.BAROMETER, engine.metrics.altitudeSource)
+        assertEquals(true, engine.verticalEstimator.barometerWorks(VerticalTuning.standard))
+        assertTrue(rel(engine.metrics.ascent, d.ascent) < 0.05, "Hm ${engine.metrics.ascent} statt ${d.ascent}")
+    }
+
+    /** Ohne Höhenänderung kein Urteil: das gemerkte bleibt stehen. */
+    @Test
+    fun noVerdictWithoutElevation() {
+        val e = VerticalEstimator()
+        for (i in 0 until 600) {
+            val t = t0 + i
+            e.addBarometer(0.0, t, VerticalTuning.standard)
+            e.addGPS(500.0, 4.0, 1.5, t, VerticalTuning.standard)
+        }
+        assertEquals(null, e.barometerWorks(VerticalTuning.standard))
+    }
 
     /** Barometer hängt 600–1200 s: auf GPS und zurück, beide Wechsel ohne Sprung (wie iOS, Build 22). */
     @Test

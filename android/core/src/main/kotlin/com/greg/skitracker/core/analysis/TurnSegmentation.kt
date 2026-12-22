@@ -156,8 +156,8 @@ object TurnSegmentation {
         val fLat: DoubleArray
         val fUp: DoubleArray
         if (fromImu) {
-            fLat = filtfilt(DoubleArray(n) { s[it].imuForceLateral ?: aLat[it] }, tuning.lowPassHz, dt)
-            fUp = filtfilt(DoubleArray(n) { s[it].imuForceUp ?: (g + aUp[it]) }, tuning.lowPassHz, dt)
+            fLat = lowPass(DoubleArray(n) { s[it].imuForceLateral ?: aLat[it] }, tuning.lowPassHz, dt)
+            fUp = lowPass(DoubleArray(n) { s[it].imuForceUp ?: (g + aUp[it]) }, tuning.lowPassHz, dt)
         } else {
             fLat = aLat
             fUp = DoubleArray(n) { g + aUp[it] }
@@ -205,9 +205,9 @@ object TurnSegmentation {
             val peak = onSlope(lean[peakIdx])
             if (peak < tuning.minLean) continue
             val direction = if (lean[peakIdx] >= 0) Turn.Direction.LEFT else Turn.Direction.RIGHT
-            val w = max(1, (0.1 / dt).roundToInt())
-            val middle = max(a, peakIdx - w)..min(b, peakIdx + w)
-            val radii = middle.mapNotNull { i -> if (abs(omega[i]) > 1e-3 && speed[i] >= tuning.minSpeed) speed[i] / abs(omega[i]) else null }
+            // Radius im Scheitel: v/|ω| genau bei der stärksten Kurvenlage. ω ist schon tiefpassgefiltert; ein Median
+            // über die Nachbarn mittelt kein Rauschen mehr weg, macht den Radius aber gut 1 % zu groß.
+            val apex = if (abs(omega[peakIdx]) > 1e-3 && speed[peakIdx] >= tuning.minSpeed) speed[peakIdx] / abs(omega[peakIdx]) else null
             val allRadii = seg.mapNotNull { i -> if (abs(omega[i]) > 0.05 && speed[i] >= tuning.minSpeed) speed[i] / abs(omega[i]) else null }
             var distance = 0.0
             for (i in a + 1..b) distance += speed[i] * dt
@@ -223,7 +223,7 @@ object TurnSegmentation {
             turns += Turn(
                 index = turns.size + 1, direction = direction, start = s[a].t, end = s[b].t, startSample = a, endSample = b,
                 distance = distance, altitudeLoss = loss,
-                radius = if (radii.isEmpty()) (allRadii.minOrNull() ?: 0.0) else TurnReport.median(radii),
+                radius = apex ?: allRadii.minOrNull() ?: 0.0,
                 minRadius = allRadii.minOrNull() ?: 0.0,
                 peakLean = peak, meanLean = seg.sumOf { onSlope(lean[it]) } / (b - a + 1),
                 forceLean = forceLean, forceFromImu = fromImu, uncertain = abs(forceLean - peak) > tuning.crossCheckLean,
@@ -284,9 +284,10 @@ object TurnSegmentation {
         val dt = (s[n - 1].t - s[0].t) / (n - 1)
         if (dt <= 0) return null
         val half = max(1, (tuning.velocityWindow / dt / 2).roundToInt())
-        val vE = boxMean(DoubleArray(n) { s[it].vEast }, half)
-        val vN = boxMean(DoubleArray(n) { s[it].vNorth }, half)
-        val vU = boxMean(DoubleArray(n) { s[it].vUp }, half)
+        val mean = { x: DoubleArray -> restored(x) { boxMean(it, half) } }
+        val vE = mean(DoubleArray(n) { s[it].vEast })
+        val vN = mean(DoubleArray(n) { s[it].vNorth })
+        val vU = mean(DoubleArray(n) { s[it].vUp })
         val aE = derivative(vE, dt)
         val aN = derivative(vN, dt)
         val aU = derivative(vU, dt)
@@ -302,7 +303,7 @@ object TurnSegmentation {
             aLat[i] = cross / speed[i]
         }
         return Kinematics(
-            dt, speed, filtfilt(omega, tuning.lowPassHz, dt), filtfilt(aLat, tuning.lowPassHz, dt), filtfilt(aU, tuning.lowPassHz, dt),
+            dt, speed, lowPass(omega, tuning.lowPassHz, dt), lowPass(aLat, tuning.lowPassHz, dt), lowPass(aU, tuning.lowPassHz, dt),
         )
     }
 
@@ -330,7 +331,7 @@ object TurnSegmentation {
             }
             phone[i] = if (count > 0) sum / count else if (i > 0) phone[i - 1] else 0.0
         }
-        phone = filtfilt(phone, tuning.lowPassHz, k.dt)
+        phone = lowPass(phone, tuning.lowPassHz, k.dt)
         var sp = 0.0
         var sb = 0.0
         var turning = 0
@@ -355,6 +356,20 @@ object TurnSegmentation {
     }
 
     // Signalverarbeitung
+
+    /**
+     * Glättet und rechnet den Verlust zurück: S(x) + S(x − S(x)). Jede Glättung flacht die Spitze einer Kurve ab
+     * (Radius zu groß, Kurvenlage zu klein). Bleibt vom Signal der Anteil G, sind es so 1 − (1 − G)²: bei
+     * Schwungfrequenz fast 1, hohe Frequenzen (Rauschen, Pendeln) bleiben gedämpft.
+     */
+    fun restored(x: DoubleArray, smooth: (DoubleArray) -> DoubleArray): DoubleArray {
+        val y = smooth(x)
+        val rest = smooth(DoubleArray(x.size) { x[it] - y[it] })
+        return DoubleArray(x.size) { y[it] + rest[it] }
+    }
+
+    /** Nullphasiger Tiefpass mit zurückgerechnetem Verlust. */
+    fun lowPass(x: DoubleArray, cutoff: Double, dt: Double): DoubleArray = restored(x) { filtfilt(it, cutoff, dt) }
 
     fun boxMean(x: DoubleArray, half: Int): DoubleArray {
         val prefix = DoubleArray(x.size + 1)

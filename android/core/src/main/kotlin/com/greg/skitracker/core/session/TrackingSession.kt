@@ -33,6 +33,8 @@ import com.greg.skitracker.core.tracking.TrackPoint
 import com.greg.skitracker.core.tracking.TrackingEngine
 import com.greg.skitracker.core.tracking.TrackingMetrics
 import com.greg.skitracker.core.tracking.TrackingMode
+import com.greg.skitracker.core.tracking.TrackingTuning
+import com.greg.skitracker.core.tracking.VerticalTuning
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -98,6 +100,9 @@ class TrackingSession(
 
     // Einstellungen (von der App gesetzt)
     var trackingMode: () -> TrackingMode = { TrackingMode.SKI }
+    /** Ob das Barometer in der letzten Aufnahme nicht reagiert hat, und das neue Urteil am Ende einer Aufnahme. */
+    var barometerSuspect: () -> Boolean = { false }
+    var onBarometerVerdict: ((works: Boolean) -> Unit)? = null
     var powerSettings: () -> PowerSettings = { PowerSettings.standard }
     var automationSettings: () -> AutomationSettings = { AutomationSettings() }
     var resortRegion: ResortRegion? = null
@@ -204,7 +209,7 @@ class TrackingSession(
             autoStopReason = null
             try {
                 mode = trackingMode()
-                engine = TrackingEngine(mode.trackingTuning)
+                engine = TrackingEngine(trackingTuning(mode))
                 dayPoints = ArrayList()
                 segments = emptyList()
                 technique = LiveTechnique()
@@ -223,7 +228,7 @@ class TrackingSession(
             val d = store.activeDay() ?: return
             state = State.STARTING
             mode = d.mode
-            engine = store.engine(d) ?: TrackingEngine(mode.trackingTuning)
+            engine = store.engine(d) ?: TrackingEngine(trackingTuning(mode))
             dayPoints = ArrayList(store.points(d))
             technique = LiveTechnique.of(dayPoints, mode.trackingTuning.motion)
             resumed = true
@@ -233,6 +238,9 @@ class TrackingSession(
     }
 
     fun stop() = synchronized(lock) { stopLocked() }
+
+    private fun trackingTuning(mode: TrackingMode): TrackingTuning =
+        mode.trackingTuning.let { it.copy(vertical = it.vertical.copy(barometerSuspect = barometerSuspect())) }
 
     /** Speichert sofort (z. B. wenn die App in den Hintergrund geht). */
     fun flush() = synchronized(lock) { flushLocked() }
@@ -275,7 +283,8 @@ class TrackingSession(
             savingReason = null
             lastAutoSaveCheck = Double.NEGATIVE_INFINITY
             checkAutoSave(force = true)
-            policy = PowerPolicy(effectiveSettings(), mode.powerTuning)
+            val suspect = barometerSuspect()
+            policy = PowerPolicy(effectiveSettings(), mode.powerTuning.let { it.copy(vertical = it.vertical.copy(barometerSuspect = suspect)) })
             configurables = sources.filterIsInstance<LocationConfigurable>()
             pausables = sources.filterIsInstance<MotionPausable>()
             motionSources = sources.filterIsInstance<MotionConfigurable>()
@@ -283,7 +292,7 @@ class TrackingSession(
             lastMovement = null
             leftResortAt = null
             latestLocation = null
-            sensors = SensorSnapshot()
+            sensors = SensorSnapshot(verticalTuning = VerticalTuning.standard.copy(barometerSuspect = suspect))
             recorder?.close()
             recorder = runCatching { makeRecorder() }.getOrNull()
             recorder?.let { this.day = store.setRawReplayName(day, it.file.name) }
@@ -313,6 +322,7 @@ class TrackingSession(
         val imuFiles = recorder?.let { listOf(it.imuFile) } ?: emptyList()
         recorder?.close()
         recorder = null
+        engine.verticalEstimator.barometerWorks(VerticalTuning.standard)?.let { works -> onBarometerVerdict?.invoke(works) }
         day?.let {
             var finished: DayRecord? = null
             try {
