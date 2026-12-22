@@ -32,6 +32,10 @@ struct SchematicMapView: View {
             let o = CGSize(width: offset.width + drag.width, height: offset.height + drag.height)
             Canvas { ctx, size in
                 let toScreen = screenTransform(size: size, scale: s, offset: o)
+                for line in overlays.sun?.lit ?? [] {
+                    ctx.stroke(polyline(line, toScreen), with: .color(Theme.sun),
+                               style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+                }
                 for p in resort.pistes {
                     let path = polyline(p.line, toScreen, closed: p.isArea)
                     if p.isArea {

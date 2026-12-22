@@ -11,6 +11,8 @@ struct ElementDetailSheet: View {
     let selection: MapSelection
     @State private var stats: ElementStats?
     @State private var video: PisteVideo?
+    /// Sonnenzeiten der Piste heute (nur Pisten).
+    @State private var sunDay: SunDay?
 
     /// Wie viele Fahrten die Liste zeigt.
     private static let rideLimit = 30
@@ -22,12 +24,13 @@ struct ElementDetailSheet: View {
                 Section {
                 } header: {
                     VStack(spacing: Spacing.l) {
-                        ElementHeroCard(selection: selection, stats: stats, facts: facts)
+                        ElementHeroCard(selection: selection, stats: stats, facts: facts, sunDay: sunDay)
                         if let video { PisteVideoCard(video: video).id(video) }
                     }
                     .heroHeader()
                 }
                 Group {
+                    if let sunDay { SunSection(day: sunDay) }
                     switch selection {
                     case .piste(let p): piste(p, facts)
                     case .lift(let l): lift(l, facts)
@@ -57,6 +60,10 @@ struct ElementDetailSheet: View {
                 } else {
                     video = nil
                 }
+            }
+            .task(id: selection.id) {
+                guard case .piste(let p) = selection else { sunDay = nil; return }
+                sunDay = await environment.sun.today(forGroup: p.groupKey)
             }
         }
         .accessibilityIdentifier("map.detail")

@@ -458,6 +458,13 @@ Harte Regeln:
   YouTube sperrt automatische Abrufe der Videoseiten nach einigen Hundert Zugriffen (429), oEmbed geht weiter.
   Lehre: Ist das iPhone heiß (`thermalState` ≥ serious, z. B. nach langen Testreihen), rechnet `FusionService` absichtlich
   nicht und `testFusionDemoReplay` läuft in den Timeout → abkühlen lassen und wiederholen.
+- 22.12.2026: **Version 3.3 (Build 26): Sonne auf den Pisten** (`../docs/features/sun.md`). `Core/Sun`: `SolarPosition`,
+  `SunExposure` (Berghorizont je 60-m-Pistenstück in 72 Richtungen, einmal je Start im Hintergrund; feines Gelände Zoom 12,
+  Berge ringsum aus den groben Kacheln Zoom 9–7 per `ElevationModel.coarseElevation`). `SunService` (`environment.sun`)
+  rechnet nur, solange `.sunUpdates()` sichtbar ist. UI-Test-Argument `-sunTime <ISO 8601>`.
+  Lehre: Umgerechnete Pistenlinien liegen auf dem gemalten Plan bis ~100 px daneben. Alles, was dort zu einer Piste gehört,
+  an die Nummern hängen (`labels` in `ischgl.pistenplan.json`, aus dem Bild erkannt und von Hand geprüft; bei neuem
+  Plan-Bild neu bestimmen).
 
 ## Offene Fragen
 

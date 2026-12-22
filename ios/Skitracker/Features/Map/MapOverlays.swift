@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// Zusätzliche Ebenen über der Karte: geplante Route (Navigation) und Freunde (Crew).
+/// Zusätzliche Ebenen der Karte: geplante Route (Navigation), Freunde (Crew) und Sonne auf den Pisten.
 struct MapOverlays: Equatable {
     var route: [GeoPoint] = []
     var friends: [FriendPin] = []
+    /// Pistenstücke in der Sonne; nil = Ebene aus.
+    var sun: SunSnapshot?
 
     static let none = MapOverlays()
 }

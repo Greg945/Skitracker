@@ -90,7 +90,9 @@ struct TodayView: View {
     private var mapLayer: some View {
         if let resort = environment.defaultResort {
             ResortMap(resort: resort, track: currentTrack, follow: $follow,
-                      overlays: MapOverlays(route: environment.navigation.route?.line ?? [], friends: environment.friendPins)) { selection = $0 }
+                      overlays: MapOverlays(route: environment.navigation.route?.line ?? [], friends: environment.friendPins,
+                                            sun: environment.sun.isOn ? environment.sun.snapshot : nil)) { selection = $0 }
+                .sunUpdates()
                 .task(id: selectedDay?.id) { loadDayTrack() }
                 .onAppear { environment.crew.startLive() }
                 .onDisappear { environment.crew.stopLive() }
@@ -120,6 +122,7 @@ struct TodayView: View {
                     FrostChip(text: "\(Int(w.summit.current.temperature.rounded()))° am Berg",
                               systemImage: "thermometer.snowflake")
                 }
+                SunChip()
             }
             Spacer()
             VStack(spacing: Spacing.s) {
@@ -127,6 +130,7 @@ struct TodayView: View {
                 if environment.defaultResort != nil {
                     LocateButton(mode: $follow)
                     trackMenu
+                    SunButton()
                 }
             }
         }

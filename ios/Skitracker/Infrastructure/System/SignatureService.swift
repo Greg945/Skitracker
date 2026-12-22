@@ -12,7 +12,7 @@ final class SignatureService {
         // Für UI-Tests: `-signatureDaysLeft N` täuscht ein Profil vor, das in N Tagen abläuft.
         if let i = arguments.firstIndex(of: "-signatureDaysLeft"), i + 1 < arguments.count,
            let days = Int(arguments[i + 1]) {
-            profile = ProvisioningProfile(name: "Test", expirationDate: .now.addingTimeInterval(Double(days) * 86_400 + 3_600))
+            profile = ProvisioningProfile(name: "Test", expirationDate: .now.addingTimeInterval(Double(days) * 86_400))
             return
         }
         profile = bundle.url(forResource: "embedded", withExtension: "mobileprovision")

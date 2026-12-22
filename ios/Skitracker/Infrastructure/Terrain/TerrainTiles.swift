@@ -45,7 +45,20 @@ nonisolated final class TerrainTiles: ElevationModel, @unchecked Sendable {
     }
 
     func elevation(latitude: Double, longitude: Double) -> Double? {
-        // Pixelkoordinaten in Web-Mercator auf der höchsten Zoomstufe
+        elevation(latitude: latitude, longitude: longitude, zoom: zoom)
+    }
+
+    /// Die Datei enthält je Zoomstufe alle Kacheln, die das Skigebiet berühren; die groben reichen
+    /// deshalb viel weiter (Zoom 9 ≈ 50 km, Zoom 7 ≈ 200 km Kantenlänge).
+    func coarseElevation(latitude: Double, longitude: Double) -> Double? {
+        for z in stride(from: min(9, zoom), through: min(7, zoom), by: -1) {
+            if let h = elevation(latitude: latitude, longitude: longitude, zoom: z) { return h }
+        }
+        return nil
+    }
+
+    private func elevation(latitude: Double, longitude: Double, zoom: Int) -> Double? {
+        // Pixelkoordinaten in Web-Mercator auf dieser Zoomstufe
         let n = Double(1 << zoom)
         let x = (longitude + 180) / 360 * n
         let latRad = latitude * .pi / 180

@@ -5,9 +5,15 @@ import Foundation
 nonisolated protocol ElevationModel: Sendable {
     /// Geländehöhe (m über Meer) an einer Stelle, nil außerhalb der Daten.
     func elevation(latitude: Double, longitude: Double) -> Double?
+    /// Gröbere Höhe, die auch weit außerhalb des Skigebiets reicht (Berghorizont).
+    func coarseElevation(latitude: Double, longitude: Double) -> Double?
 }
 
 nonisolated extension ElevationModel {
+    func coarseElevation(latitude: Double, longitude: Double) -> Double? {
+        elevation(latitude: latitude, longitude: longitude)
+    }
+
     /// Hangneigung (Grad) und Falllinie (Azimut in Grad, wohin es bergab geht) aus der Höhe ringsum.
     /// `step`: Abstand der Stützstellen (m), etwa eine Rasterweite des Modells.
     func slope(latitude: Double, longitude: Double, step: Double = 15) -> (degrees: Double, fallLine: Double)? {

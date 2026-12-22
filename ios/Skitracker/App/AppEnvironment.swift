@@ -34,6 +34,8 @@ final class AppEnvironment {
     let crew: CrewStore
     /// Navigation auf der Piste.
     let navigation: NavigationService
+    /// Sonne und Schatten auf den Pisten.
+    @ObservationIgnored private(set) var sun: SunService!
     /// Aktueller Tab und Unter-Seiten.
     let router = AppRouter()
     /// Gesetzt, wenn die Datenbank nicht geöffnet werden konnte.
@@ -80,6 +82,9 @@ final class AppEnvironment {
         navigation = NavigationService(defaults: inMemory ? Self.testDefaults() : defaults)
         mapSettings = MapSettings(defaults: inMemory ? Self.testDefaults() : defaults)
         power = PowerSettingsStore(defaults: inMemory ? Self.testDefaults() : defaults)
+        sun = SunService(resort: loaded.first, defaults: inMemory ? Self.testDefaults() : defaults) { [weak self] in
+            self?.terrain(resortID: nil)
+        }
         tracking = TrackingService(repository: repository) { [unowned self] in
             try await self.makeTrackingSources()
         }

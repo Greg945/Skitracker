@@ -14,6 +14,8 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
 - Antippen einer Piste/eines Lifts öffnet das Detailblatt (`element-detail.md`); Treffer per Abstand zur Linie
   (Radius 22 pt, Lift gewinnt bei ähnlichem Abstand).
 - Pistenplan: zoombares Bild mit eigenem Standort (Thin-Plate-Spline über Passpunkte) und Kompass.
+- Sonnige Pisten sind auf Karte und Pistenplan markiert (`sun.md`); auf dem Pistenplan öffnet Antippen einer
+  Pistennummer das Detailblatt (Fangradius 30 pt).
 - Ohne GPU (Simulator/VM) vereinfachte schematische Karte.
 
 ## Referenz-Code

@@ -207,6 +207,7 @@ struct ResortMapView: UIViewRepresentable {
                 // Neuer Stil (auch nach dem Umschalten): Track und Markierung neu setzen.
                 shownTrack = nil
                 shownMarker = nil
+                addSunLayer(to: style)   // zuerst, damit sie unter den Pisten liegt
                 addResortLayers(to: style)
                 addTrackLayers(to: style)
                 addOverlayLayers(to: style)
@@ -507,6 +508,35 @@ struct ResortMapView: UIViewRepresentable {
             return segments + heat   // Heatmap zuletzt, also obenauf
         }
 
+        // MARK: Sonne
+
+        private var sunSource: MLNShapeSource?
+        private var shownSun: SunSnapshot?
+
+        /// Breiter Marker-Strich unter den Pistenlinien, wo gerade die Sonne scheint.
+        private func addSunLayer(to style: MLNStyle) {
+            let source = MLNShapeSource(identifier: "sun", shape: nil, options: nil)
+            style.addSource(source)
+            sunSource = source
+            shownSun = nil
+            let line = MLNLineStyleLayer(identifier: "sun-line", source: source)
+            line.lineColor = NSExpression(forConstantValue: UIColor(Theme.sun))
+            line.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 5, 15, 14, 17, 22])
+            line.lineCap = NSExpression(forConstantValue: "round")
+            line.lineJoin = NSExpression(forConstantValue: "round")
+            style.addLayer(line)
+        }
+
+        private func updateSun() {
+            guard let source = sunSource, parent.overlays.sun != shownSun else { return }
+            shownSun = parent.overlays.sun
+            let lines = (parent.overlays.sun?.lit ?? []).map { points -> MLNPolyline in
+                var coords = points.map(\.clLocation)
+                return MLNPolyline(coordinates: &coords, count: UInt(coords.count))
+            }
+            source.shape = lines.isEmpty ? nil : MLNMultiPolyline(polylines: lines)
+        }
+
         // MARK: Route und Freunde
 
         private var routeSource: MLNShapeSource?
@@ -561,6 +591,7 @@ struct ResortMapView: UIViewRepresentable {
         }
 
         func updateOverlays() {
+            updateSun()
             guard routeSource != nil, parent.overlays != shownOverlays else { return }
             shownOverlays = parent.overlays
             let o = parent.overlays

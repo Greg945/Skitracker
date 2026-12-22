@@ -16,6 +16,25 @@ nonisolated struct PlanGeoreference: Codable, Hashable, Sendable {
     var width: Double
     var height: Double
     var points: [ControlPoint]
+    /// Aufgemalte Pistennummern. Zwischen den Passpunkten weicht das Panorama bis ~100 px von den echten
+    /// Linien ab, deshalb hängen Sonne und Antippen an den Nummern statt an umgerechneten Pistenlinien.
+    var labels: [Label]?
+
+    struct Label: Codable, Hashable, Sendable {
+        /// Pistennummer wie in den Pistendaten („14a“).
+        var ref: String
+        /// Mitte der Nummer im Originalbild.
+        var x: Double
+        var y: Double
+
+        var groupKey: String { "piste:\(ref)" }
+    }
+
+    /// Nächste Pistennummer innerhalb von `radius` Pixeln des Originalbilds.
+    func label(atX x: Double, y: Double, radius: Double) -> Label? {
+        func distance(_ l: Label) -> Double { ((l.x - x) * (l.x - x) + (l.y - y) * (l.y - y)).squareRoot() }
+        return labels?.filter { distance($0) <= radius }.min { distance($0) < distance($1) }
+    }
 }
 
 /// Bildet Orte auf ein gemaltes Panorama ab (Pistenplan). Ein Panorama hat keine feste

@@ -7,6 +7,8 @@ struct ElementHeroCard: View {
     /// nil = wird noch berechnet
     let stats: ElementStats?
     let facts: ElementFacts
+    /// Sonnenzeiten heute; nil bei Liften oder solange gerechnet wird.
+    var sunDay: SunDay?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.l) {
@@ -21,6 +23,17 @@ struct ElementHeroCard: View {
                         .minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 0)
+            }
+            if let sunDay {
+                Label(SunText.windows(sunDay), systemImage: sunDay.windows.isEmpty ? "cloud.sun" : "sun.max.fill")
+                    .font(.subheadline.weight(.bold))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, Spacing.m)
+                    .padding(.vertical, Spacing.s)
+                    .background(sunDay.windows.isEmpty ? Theme.field : Theme.marker, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("map.detail.sun")
             }
             if let stats {
                 status(ridden: !stats.rides.isEmpty)

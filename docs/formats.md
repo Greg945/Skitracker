@@ -117,7 +117,8 @@ der der App werden nicht angezeigt; liegen Rohdaten vor, wird die Abfahrt neu ge
 
 Referenz: `ios/Skitracker/Resources/Resorts/<id>/` (erzeugt mit `ios/Tools/fetch_resort.py`).
 `<id>.resort.json` (Name, Grenzen, Teilgebiete), `<id>.runs.geojson`, `<id>.lifts.geojson` (OpenSkiMap, ODbL),
-`<id>.basemap.pmtiles`, `<id>.terrain.pmtiles`, `<id>.pistenplan.jpg` + `.json` (Passpunkte).
+`<id>.basemap.pmtiles`, `<id>.terrain.pmtiles`, `<id>.pistenplan.jpg` + `.json` (Passpunkte `points`,
+aufgemalte Pistennummern `labels` mit `ref`, `x`, `y` in Pixeln des Originalbilds; `labels` darf fehlen).
 Die Dateien sind plattformneutral. Android nutzt dieselben Dateien (beim ersten Sync entscheiden: aus
 `ios/` mit einbinden oder nach `shared/` verschieben).
 Seit iOS 3.0 liest die App aus `runs.geojson` auch die **Höhe je Punkt** (dritte Koordinate) für die Navigation

@@ -279,6 +279,48 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["map.detail.video.youtube"].firstMatch.exists)
     }
 
+    /// Sonne auf Karte und Pistenplan, Sonnenzeiten nach dem Antippen einer Pistennummer.
+    func testSunOnMapAndPlan() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES", "-sunTime", "2026-12-22T11:00:00+01:00"]
+        app.launch()
+        let chip = app.descendants(matching: .any)["map.sunChip"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 20))
+        XCTAssertTrue(chip.label.contains("sonnig"), chip.label)
+        app.buttons["today.minimize"].tap()
+        sleep(4)   // Kacheln rendern
+        attachScreenshot(app, name: "S1-Karte-Sonne")
+        app.buttons["map.sun"].tap()
+        XCTAssertTrue(chip.waitForNonExistence(timeout: 5))
+        app.buttons["map.sun"].tap()
+        XCTAssertTrue(chip.waitForExistence(timeout: 5))
+
+        app.tabBars.buttons["Berg"].tap()
+        let tab = app.buttons["mountain.tabs.4"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 5))
+        app.buttons["mountain.tabs.2"].swipeLeft()   // „Plan“ liegt rechts außerhalb
+        tab.tap()
+        let plan = app.descendants(matching: .any)["map.plan"].firstMatch
+        XCTAssertTrue(plan.waitForExistence(timeout: 10))
+        XCTAssertTrue(chip.waitForExistence(timeout: 10))
+        sleep(1)
+        attachScreenshot(app, name: "S2-Plan-Sonne")
+        // Der Plan ist auf ganze Höhe eingepasst und waagrecht zentriert: Bildpunkt → Bildschirm.
+        let frame = plan.frame
+        let zoom = frame.height / 3681
+        plan.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: frame.width / 2 + (2369 - 2500) * zoom, dy: 1859 * zoom)).tap()   // Nummer 11
+        let sun = app.descendants(matching: .any)["map.detail.sun"].firstMatch
+        XCTAssertTrue(sun.waitForExistence(timeout: 10))
+        XCTAssertTrue(sun.label.contains("Sonnig"), sun.label)
+        XCTAssertTrue(app.navigationBars["Piste 11"].exists)
+        attachScreenshot(app, name: "S3-Piste-Sonnenzeit")
+        app.swipeUp()
+        sleep(1)
+        XCTAssertTrue(app.descendants(matching: .any)["map.detail.sunStatus"].firstMatch.waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "S4-Sonne-heute")
+    }
+
     /// Offline-Karte mit Pisten, Liften und dem Track eines Tages auf echten Ischgler Pisten.
     /// Weltkarte mit eigenem Standort, Standort und Blickrichtung im Pistenplan, Testmodus Gehen.
     func testWorldMapLocationAndPlanMarker() throws {

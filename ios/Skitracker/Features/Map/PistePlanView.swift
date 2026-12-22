@@ -19,7 +19,14 @@ struct PlanFriendMarker: Equatable, Identifiable {
     var color: String
 }
 
+/// Eine aufgemalte Pistennummer, deren Piste gerade sonnig ist (Bildpunkt in Originalpixeln).
+struct PlanSunMarker: Equatable {
+    var x: Double
+    var y: Double
+}
+
 /// Der offizielle Pistenplan als zoombares Bild (offline), mit eigenem Standort und Blickrichtung.
+/// Nummern sonniger Pisten sind markiert; Antippen einer Nummer öffnet das Pistenblatt.
 /// Die Position kommt über Passpunkte (`<id>.pistenplan.json`, `PlanProjection`) aufs Bild.
 struct PistePlanView: View {
     @Environment(AppEnvironment.self) private var environment
@@ -27,16 +34,20 @@ struct PistePlanView: View {
     @State private var projection: PlanProjection?
     @State private var image: UIImage?
     @State private var centerRequest = 0
+    @State private var selection: MapSelection?
 
     var body: some View {
         Group {
             if let image {
                 VStack(spacing: 0) {
                     ZStack(alignment: .bottomTrailing) {
-                        ZoomableImage(image: image, marker: marker, friends: friendMarkers, centerRequest: centerRequest)
+                        ZoomableImage(image: image, marker: marker, friends: friendMarkers, sunny: sunMarkers,
+                                      centerRequest: centerRequest, onTap: select)
                             .accessibilityIdentifier("map.plan")
+                            .overlay(alignment: .topLeading) { SunChip().padding(12) }
                         VStack(alignment: .trailing, spacing: 8) {
                             if let hint { Banner(text: hint, systemImage: "location.slash") }
+                            SunButton(dark: true)
                             if marker != nil {
                                 Button {
                                     centerRequest += 1
@@ -61,8 +72,35 @@ struct PistePlanView: View {
             }
         }
         .task(id: resortID) { load() }
+        .sunUpdates()
+        .sheet(item: $selection) { item in
+            if let resort = environment.resort(id: resortID) {
+                ElementDetailSheet(resort: resort, selection: item).presentationDetents([.medium, .large])
+            }
+        }
         .onAppear { environment.compass.start(); environment.crew.startLive() }
         .onDisappear { environment.compass.stop(); environment.crew.stopLive() }
+    }
+
+    /// Nummern der Pisten, die gerade überwiegend in der Sonne liegen.
+    private var sunMarkers: [PlanSunMarker] {
+        guard environment.sun.isOn, let snapshot = environment.sun.snapshot, snapshot.resortID == resortID,
+              let georeference = projection?.georeference, let image else { return [] }
+        let scale = Double(image.size.width) / georeference.width
+        return (georeference.labels ?? []).filter { snapshot.sunnyGroups.contains($0.groupKey) }
+            .map { PlanSunMarker(x: $0.x * scale, y: $0.y * scale) }
+    }
+
+    /// Fangradius um eine Pistennummer, pt.
+    private static let tapRadius = 30.0
+
+    /// Antippen: die nächste Pistennummer öffnet ihr Blatt.
+    private func select(at point: CGPoint, zoom: CGFloat) {
+        guard let georeference = projection?.georeference, let image, let resort = environment.resort(id: resortID) else { return }
+        let scale = Double(image.size.width) / georeference.width
+        guard let label = georeference.label(atX: point.x / scale, y: point.y / scale, radius: Self.tapRadius / zoom / scale),
+              let piste = resort.piste(forGroup: label.groupKey) else { return }
+        selection = .piste(piste)
     }
 
     /// Freunde mit Position auf dem Plan.
@@ -123,8 +161,11 @@ struct ZoomableImage: UIViewRepresentable {
     let image: UIImage
     var marker: PlanMarker?
     var friends: [PlanFriendMarker] = []
+    var sunny: [PlanSunMarker] = []
     /// Zählt hoch, wenn auf die Markierung gezoomt werden soll.
     var centerRequest = 0
+    /// Einfacher Tipp: Bildpunkt und aktueller Zoom.
+    var onTap: (CGPoint, CGFloat) -> Void = { _, _ in }
 
     func makeUIView(context: Context) -> UIScrollView {
         let scroll = UIScrollView()
@@ -136,6 +177,7 @@ struct ZoomableImage: UIViewRepresentable {
         imageView.contentMode = .scaleAspectFit
         scroll.addSubview(imageView)
         context.coordinator.imageView = imageView
+        imageView.layer.addSublayer(context.coordinator.sunLayer)
         let markerView = PlanMarkerView(frame: CGRect(x: 0, y: 0, width: 96, height: 96))
         markerView.isHidden = true
         markerView.isUserInteractionEnabled = false
@@ -147,6 +189,9 @@ struct ZoomableImage: UIViewRepresentable {
         let doubleTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.doubleTapped(_:)))
         doubleTap.numberOfTapsRequired = 2
         scroll.addGestureRecognizer(doubleTap)
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
+        tap.require(toFail: doubleTap)
+        scroll.addGestureRecognizer(tap)
         return scroll
     }
 
@@ -154,6 +199,11 @@ struct ZoomableImage: UIViewRepresentable {
         let c = context.coordinator
         c.marker = marker
         c.friends = friends
+        c.onTap = onTap
+        if c.sunny != sunny {
+            c.sunny = sunny
+            c.drawSun(zoom: scroll.zoomScale)
+        }
         c.layout(scroll)
         c.placeMarker(in: scroll)
         c.placeFriends(in: scroll)
@@ -170,6 +220,17 @@ struct ZoomableImage: UIViewRepresentable {
         var markerView: PlanMarkerView?
         var marker: PlanMarker?
         var friends: [PlanFriendMarker] = []
+        var sunny: [PlanSunMarker] = []
+        var onTap: (CGPoint, CGFloat) -> Void = { _, _ in }
+        /// Ringe um die Nummern sonniger Pisten, im Bild (wandern und zoomen mit).
+        let sunLayer: CAShapeLayer = {
+            let layer = CAShapeLayer()
+            // durchscheinend, weil Buchstaben („14a“) neben der Nummer unter dem Ring liegen
+            layer.fillColor = UIColor(Theme.sun).withAlphaComponent(0.72).cgColor
+            layer.strokeColor = UIColor(Theme.ink).cgColor
+            layer.fillRule = .evenOdd
+            return layer
+        }()
         private var friendViews: [String: UIView] = [:]
         var handledCenterRequest = 0
         private var laidOutSize: CGSize = .zero
@@ -189,7 +250,28 @@ struct ZoomableImage: UIViewRepresentable {
                 scroll.zoomScale = fit
                 scroll.contentOffset = CGPoint(x: (image.size.width * fit - bounds.width) / 2, y: 0)
                 self.placeMarker(in: scroll)
+                self.drawSun(zoom: scroll.zoomScale)
             }
+        }
+
+        /// Ring um jede sonnige Nummer: innen frei, damit sie lesbar bleibt; herausgezoomt mindestens 7 pt groß.
+        func drawSun(zoom: CGFloat) {
+            guard zoom > 0 else { return }
+            let inner: CGFloat = 19, outer = max(34, 7 / zoom)
+            let path = CGMutablePath()
+            for m in sunny {
+                for r in [inner, outer] { path.addEllipse(in: CGRect(x: m.x - r, y: m.y - r, width: 2 * r, height: 2 * r)) }
+            }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            sunLayer.path = path
+            sunLayer.lineWidth = 1.2 / zoom
+            CATransaction.commit()
+        }
+
+        @objc func tapped(_ g: UITapGestureRecognizer) {
+            guard let scroll = g.view as? UIScrollView, let imageView else { return }
+            onTap(g.location(in: imageView), scroll.zoomScale)
         }
 
         /// Die Markierung liegt über dem Bild (nicht darin), damit sie beim Zoomen nicht mitwächst.
@@ -257,7 +339,11 @@ struct ZoomableImage: UIViewRepresentable {
 
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
 
-        func scrollViewDidZoom(_ scrollView: UIScrollView) { placeMarker(in: scrollView); placeFriends(in: scrollView) }
+        func scrollViewDidZoom(_ scrollView: UIScrollView) {
+            placeMarker(in: scrollView)
+            placeFriends(in: scrollView)
+            drawSun(zoom: scrollView.zoomScale)
+        }
 
         @objc func doubleTapped(_ g: UITapGestureRecognizer) {
             guard let scroll = g.view as? UIScrollView else { return }
