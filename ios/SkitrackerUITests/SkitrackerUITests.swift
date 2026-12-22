@@ -279,6 +279,37 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["map.detail.video.youtube"].firstMatch.exists)
     }
 
+    /// Zeitregler: Uhrzeit schieben, Karte und Pistenplan zeigen die Sonne dazu, „Jetzt“ schließt ihn.
+    func testSunTimeSlider() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES", "-sunTime", "2026-12-22T11:00:00+01:00"]
+        app.launch()
+        let chip = app.buttons["map.sunChip"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 20))
+        let before = chip.label
+        chip.tap()
+        let slider = app.sliders["sun.slider"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 5))
+        XCTAssertTrue(chip.label.contains("11:00"), chip.label)
+        slider.adjust(toNormalizedSliderPosition: 0.7)
+        sleep(3)
+        XCTAssertTrue(chip.label.contains("Uhr") && !chip.label.contains("11:00"), chip.label)
+        attachScreenshot(app, name: "S5-Zeitregler-Karte")
+
+        app.tabBars.buttons["Berg"].tap()
+        let tab = app.buttons["mountain.tabs.4"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 5))
+        app.buttons["mountain.tabs.2"].swipeLeft()
+        tab.tap()
+        XCTAssertTrue(slider.waitForExistence(timeout: 10))
+        slider.adjust(toNormalizedSliderPosition: 0.15)
+        sleep(2)
+        attachScreenshot(app, name: "S6-Zeitregler-Plan")
+        app.buttons["sun.now"].tap()
+        XCTAssertTrue(slider.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(chip.label, before)
+    }
+
     /// Sonne auf Karte und Pistenplan, Sonnenzeiten nach dem Antippen einer Pistennummer.
     func testSunOnMapAndPlan() throws {
         let app = XCUIApplication()

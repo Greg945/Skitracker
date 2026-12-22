@@ -464,7 +464,8 @@ Harte Regeln:
   rechnet nur, solange `.sunUpdates()` sichtbar ist. UI-Test-Argument `-sunTime <ISO 8601>`.
   Lehre: Umgerechnete Pistenlinien liegen auf dem gemalten Plan bis ~100 px daneben. Alles, was dort zu einer Piste gehört,
   an die Nummern hängen (`labels` in `ischgl.pistenplan.json`, aus dem Bild erkannt und von Hand geprüft; bei neuem
-  Plan-Bild neu bestimmen).
+  Plan-Bild neu bestimmen). Version 3.4 (Build 27): Zeitregler (`SunTimePanel`, `SunService.preview`; nil = jetzt),
+  geöffnet über den `SunChip`.
 
 ## Offene Fragen
 

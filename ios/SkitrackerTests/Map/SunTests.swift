@@ -98,6 +98,45 @@ struct SunTests {
         #expect(plan.label(atX: 100, y: 100, radius: 40) == nil)
     }
 
+    @Test func daylightRunsFromSunriseToSunset() throws {
+        let day = try #require(SolarPosition.daylight(on: Self.date("2026-12-22T23:30:00+01:00"), at: Self.ischgl, calendar: SunService.calendar))
+        #expect(abs(day.start.timeIntervalSince(Self.date("2026-12-22T08:03:00+01:00"))) < 480)
+        #expect(abs(day.end.timeIntervalSince(Self.date("2026-12-22T16:29:00+01:00"))) < 480)
+        // Polarnacht
+        #expect(SolarPosition.daylight(on: day.start, at: GeoPoint(latitude: 80, longitude: 10), calendar: SunService.calendar) == nil)
+    }
+
+    /// Der Zeitregler rechnet für die gewählte Zeit, die letzte Auswahl gewinnt, Schließen führt zurück zu jetzt.
+    @Test func previewShowsTheChosenTime() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "SunTests.preview"))
+        defaults.removePersistentDomain(forName: "SunTests.preview")
+        let service = SunService(resort: Self.resort([Self.piste("a", ref: "1", latitude: 46.98)]), defaults: defaults) { Plain() }
+        let day = try #require(service.daylight)
+        service.openPreview()
+        #expect(service.preview.map { day.start.addingTimeInterval(-300) <= $0 && $0 <= day.end.addingTimeInterval(300) } == true)
+        for minutes in [60.0, 90, 120, 182] { service.select(day.start.addingTimeInterval(minutes * 60)) }
+        let chosen = day.start.addingTimeInterval(180 * 60)   // auf 5 min gerundet
+        #expect(service.preview == chosen)
+        for _ in 0..<200 where service.snapshot?.date != chosen { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(service.snapshot?.date == chosen)
+        #expect(service.snapshot?.sunnyGroups == ["piste:1"])
+        service.closePreview()
+        #expect(service.preview == nil)
+        for _ in 0..<200 where service.snapshot?.date == chosen { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(abs(service.snapshot?.date.timeIntervalSinceNow ?? -999) < 30)
+        service.openPreview()
+        service.isOn = false
+        #expect(service.preview == nil)
+    }
+
+    @Test func statusNamesTheChosenTime() {
+        let noon = Self.date("2026-12-22T12:00:00+01:00")
+        let day = SunDay(windows: [DateInterval(start: noon, duration: 7200)], shares: [1], start: noon, step: 7200)
+        #expect(SunText.status(day, now: noon) == "Jetzt sonnig, noch bis 14:00 Uhr")
+        #expect(SunText.status(day, now: noon, preview: noon.addingTimeInterval(-3600)) == "Um 11:00 Uhr schattig, Sonne ab 12:00 Uhr")
+        #expect(SunText.status(day, now: noon, preview: noon.addingTimeInterval(9000)) == "Um 14:30 Uhr keine Sonne mehr")
+    }
+
     @Test func oldWeatherSaysNothingAboutClouds() throws {
         let now = Date.now
         let weather = try OpenMeteo.parse(Data(WeatherSample.json.utf8), fetched: now)   // Berg: Schneefall

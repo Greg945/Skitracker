@@ -174,9 +174,14 @@ struct FigureLabel: View {
 struct FrostChip: View {
     let text: String
     let systemImage: String
+    /// Symbol hinter dem Text, wenn der Chip etwas öffnet.
+    var trailingImage: String?
 
     var body: some View {
-        Label(text, systemImage: systemImage)
+        HStack(spacing: Spacing.s) {
+            Label(text, systemImage: systemImage)
+            if let trailingImage { Image(systemName: trailingImage).foregroundStyle(Theme.accent) }
+        }
             .font(.footnote.weight(.bold))
             .monospacedDigit()
             .foregroundStyle(Theme.textPrimary)

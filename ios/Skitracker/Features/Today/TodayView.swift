@@ -46,6 +46,9 @@ struct TodayView: View {
                                 .transition(.move(edge: .top).combined(with: .opacity))
                         }
                         Spacer(minLength: Spacing.l)
+                        SunTimePanel()
+                            .padding(.horizontal, Spacing.m)
+                            .padding(.bottom, Spacing.s)
                         board(maxHeight: geo.size.height * 0.68)
                             .padding(.horizontal, Spacing.m)
                             .padding(.bottom, Spacing.s)
@@ -55,6 +58,9 @@ struct TodayView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showLiveDay) { LiveDayView() }
             .animation(Motion.enter, value: environment.navigation.isActive)
+            .animation(Motion.enter, value: environment.sun.preview == nil)
+            // Zeitregler offen: Tafel einklappen, damit die Karte sichtbar bleibt.
+            .onChange(of: environment.sun.preview == nil) { _, closed in if !closed { minimized = true } }
             .animation(Motion.enter, value: boardPage)
             .animation(Motion.enter, value: tracking.state)
             .animation(Motion.enter, value: expanded)

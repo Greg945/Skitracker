@@ -11,6 +11,11 @@ sonnig ist.
   Teil einer Piste). **Pistenplan:** Ring in Mint um die Nummer jeder Piste, die überwiegend sonnig ist.
 - Runder Knopf mit Sonne schaltet beides ein und aus (Standard an, wird gespeichert).
 - Hinweis oben links: „91 Pisten sonnig“; nach Sonnenuntergang „Sonne ist weg“; bei Wolken „Bewölkt, sonst 91 sonnig“.
+- **Zeitregler** (seit 3.4): Tippen auf den Hinweis öffnet einen Regler von Sonnenaufgang bis -untergang (heute, 5-min-Schritte).
+  Karte und Plan zeigen sofort die Sonne zur gewählten Uhrzeit, der Hinweis „14:00 Uhr: 120 sonnig“. Er startet bei der
+  aktuellen Uhrzeit, nachts in der Mitte des Tages; auf der Karte klappt die Tafel ein. „Jetzt“, erneutes Tippen auf den
+  Hinweis oder Ausschalten der Ebene schließt ihn. Die Auswahl gilt für Karte und Plan gemeinsam, wird nicht gespeichert und
+  verfällt am nächsten Tag. Das Pistenblatt zeigt dann „Um 14:00 Uhr sonnig, noch bis 16:05 Uhr“; Wolken zählen nicht.
 - Antippen einer Piste (Karte) bzw. einer Pistennummer (Plan, Fangradius 30 pt): im Kopf des Blatts
   „Sonnig 11:20–16:05 Uhr“, bei Unterbrechungen mehrere Zeiten; Abschnitt „Sonne heute“ mit aktuellem Zustand, Tagesbalken
   (Höhe = Anteil der Piste in der Sonne, Strich = jetzt), Sonnendauer und Anteil jetzt.
@@ -34,4 +39,4 @@ Keine geplant. Bäume, Gebäude und Wolken sind auf beiden Plattformen nicht ber
 
 ## Tests
 `SkitrackerTests/Map/SunTests.swift` (Sonnenstand, Schattenwurf einer Wand, echtes Gelände, Plan-Nummern),
-UI-Test `testSunOnMapAndPlan` (`-sunTime` hält die Uhr an).
+UI-Tests `testSunOnMapAndPlan` und `testSunTimeSlider` (`-sunTime` hält die Uhr an).

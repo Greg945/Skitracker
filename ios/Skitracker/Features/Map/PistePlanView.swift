@@ -58,8 +58,10 @@ struct PistePlanView: View {
                                 .accessibilityLabel("Zu meinem Standort")
                                 .accessibilityIdentifier("plan.locate")
                             }
+                            SunTimePanel()
                         }
                         .padding(12)
+                        .animation(Motion.enter, value: environment.sun.preview == nil)
                     }
                     Text("Pistenplan © Silvrettaseilbahn AG / Bergbahnen Samnaun – nur für private Nutzung")
                         .font(.system(size: 9))

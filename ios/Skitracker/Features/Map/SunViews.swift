@@ -20,14 +20,17 @@ enum SunText {
         return String(localized: "Sonnig \(times) Uhr")
     }
 
-    /// Was gerade gilt: „Jetzt sonnig, noch bis 14:20 Uhr“.
-    static func status(_ day: SunDay, now: Date) -> String {
-        if let current = day.windows.first(where: { $0.start <= now && now < $0.end }) {
-            return String(localized: "Jetzt sonnig, noch bis \(time(current.end)) Uhr")
+    /// Was gerade gilt: „Jetzt sonnig, noch bis 14:20 Uhr“. `preview`: am Zeitregler gewählte Uhrzeit,
+    /// dann „Um 13:00 Uhr sonnig, noch bis 14:20 Uhr“.
+    static func status(_ day: SunDay, now: Date, preview: Date? = nil) -> String {
+        let date = preview ?? now
+        let when = preview.map { String(localized: "Um \(time($0)) Uhr") } ?? String(localized: "Jetzt")
+        if let current = day.windows.first(where: { $0.start <= date && date < $0.end }) {
+            return String(localized: "\(when) sonnig, noch bis \(time(current.end)) Uhr")
         }
-        if let next = day.next(after: now) { return String(localized: "Jetzt schattig, Sonne ab \(time(next.start)) Uhr") }
+        if let next = day.next(after: date) { return String(localized: "\(when) schattig, Sonne ab \(time(next.start)) Uhr") }
         if day.windows.isEmpty { return windows(day) }
-        return String(localized: "Heute keine Sonne mehr")
+        return preview == nil ? String(localized: "Heute keine Sonne mehr") : String(localized: "\(when) keine Sonne mehr")
     }
 }
 
@@ -69,25 +72,81 @@ struct SunButton: View {
     }
 }
 
-/// „91 Pisten sonnig“, bei Wolken und nach Sonnenuntergang ein ehrlicher Hinweis.
+/// „91 Pisten sonnig“, bei Wolken und nach Sonnenuntergang ein ehrlicher Hinweis. Antippen öffnet und
+/// schließt den Zeitregler; dann steht die gewählte Uhrzeit davor.
 struct SunChip: View {
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
-        if environment.sun.isOn, let s = environment.sun.snapshot {
-            let count = s.sunnyGroups.count
-            Group {
-                if s.sun.elevation <= 0 {
-                    FrostChip(text: String(localized: "Sonne ist weg"), systemImage: "moon.stars.fill")
-                } else if SunService.isOvercast(environment.weather.weather, now: environment.sun.now) {
-                    FrostChip(text: String(localized: "Bewölkt, sonst \(count) sonnig"), systemImage: "cloud.fill")
-                } else {
-                    FrostChip(text: count == 1 ? String(localized: "1 Piste sonnig") : String(localized: "\(count) Pisten sonnig"),
-                              systemImage: "sun.max.fill")
-                }
+        let sun = environment.sun!
+        if sun.isOn, let s = sun.snapshot {
+            let label = label(s, preview: sun.preview)
+            Button {
+                if sun.preview == nil { sun.openPreview() } else { sun.closePreview() }
+            } label: {
+                FrostChip(text: label.text, systemImage: label.image,
+                          trailingImage: sun.preview == nil ? "slider.horizontal.3" : "xmark")
             }
-            .accessibilityElement(children: .combine)
+            .buttonStyle(.plain)
+            .accessibilityLabel(label.text)
+            .accessibilityHint(sun.preview == nil ? "Öffnet den Zeitregler" : "Zeigt wieder die Sonne von jetzt")
             .accessibilityIdentifier("map.sunChip")
+        }
+    }
+
+    private func label(_ s: SunSnapshot, preview: Date?) -> (text: String, image: String) {
+        let count = s.sunnyGroups.count
+        if let preview { return (String(localized: "\(SunText.time(preview)) Uhr: \(count) sonnig"), "sun.max.fill") }
+        if s.sun.elevation <= 0 { return (String(localized: "Sonne ist weg"), "moon.stars.fill") }
+        if SunService.isOvercast(environment.weather.weather, now: environment.sun.now) {
+            return (String(localized: "Bewölkt, sonst \(count) sonnig"), "cloud.fill")
+        }
+        return (count == 1 ? String(localized: "1 Piste sonnig") : String(localized: "\(count) Pisten sonnig"), "sun.max.fill")
+    }
+}
+
+/// Zeitregler: Uhrzeit von Sonnenaufgang bis -untergang schieben, Karte und Pistenplan zeigen die Sonne dazu.
+/// Nur sichtbar, wenn eine Uhrzeit gewählt ist.
+struct SunTimePanel: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        let sun = environment.sun!
+        if sun.isOn, let preview = sun.preview, let day = sun.daylight {
+            VStack(spacing: Spacing.s) {
+                HStack(alignment: .firstTextBaseline) {
+                    BigNumber(value: SunText.time(preview), unit: String(localized: "Uhr"), style: .metric)
+                        .accessibilityIdentifier("sun.time")
+                    Spacer()
+                    Button("Jetzt") { sun.closePreview() }
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Theme.accentText)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityHint("Schließt den Zeitregler")
+                        .accessibilityIdentifier("sun.now")
+                }
+                Slider(value: Binding(get: { min(max(preview.timeIntervalSince(day.start), 0), day.duration) },
+                                      set: { sun.select(day.start.addingTimeInterval($0)) }),
+                       in: 0...day.duration) {
+                    Text("Uhrzeit für die Sonne")
+                }
+                .tint(Theme.accent)
+                .accessibilityValue("\(SunText.time(preview)) Uhr")
+                .accessibilityIdentifier("sun.slider")
+                HStack {
+                    Label(SunText.time(day.start), systemImage: "sunrise.fill")
+                    Spacer()
+                    Label(SunText.time(day.end), systemImage: "sunset.fill")
+                }
+                .labelStyle(CompactLabelStyle())
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(Theme.textSecondary)
+            }
+            .card(padding: Spacing.m)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("sun.panel")
+            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 }
@@ -98,20 +157,23 @@ struct SunSection: View {
     let day: SunDay
 
     var body: some View {
+        let preview = environment.sun.preview
         let now = environment.sun.now
+        let shown = preview ?? now
         Section {
             VStack(alignment: .leading, spacing: Spacing.m) {
-                Label(SunText.status(day, now: now), systemImage: day.isSunny(at: now) ? "sun.max.fill" : "cloud.sun")
+                Label(SunText.status(day, now: now, preview: preview), systemImage: day.isSunny(at: shown) ? "sun.max.fill" : "cloud.sun")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(Theme.textPrimary)
                     .accessibilityIdentifier("map.detail.sunStatus")
-                if !day.shares.isEmpty { SunDayBar(day: day, now: now) }
-                if SunService.isOvercast(environment.weather.weather, now: now) {
+                if !day.shares.isEmpty { SunDayBar(day: day, now: shown) }
+                if preview == nil, SunService.isOvercast(environment.weather.weather, now: now) {
                     Banner(text: String(localized: "Gerade verdecken Wolken die Sonne."), systemImage: "cloud.fill", tint: Theme.accent)
                 }
                 StatGrid {
                     StatCell(title: "Sonne heute", value: Format.duration(day.total))
-                    StatCell(title: "Jetzt in der Sonne", value: "\(Int((day.share(at: now) * 100).rounded())) %", detail: "der Pistenlänge")
+                    StatCell(title: preview == nil ? "Jetzt in der Sonne" : "Dann in der Sonne",
+                             value: "\(Int((day.share(at: shown) * 100).rounded())) %", detail: "der Pistenlänge")
                 }
             }
             .padding(.vertical, Spacing.xs)
@@ -123,7 +185,7 @@ struct SunSection: View {
     }
 }
 
-/// Der Tag von Sonnenaufgang bis -untergang: Höhe = Anteil der Piste in der Sonne, Strich = jetzt.
+/// Der Tag von Sonnenaufgang bis -untergang: Höhe = Anteil der Piste in der Sonne, Strich = jetzt bzw. gewählte Uhrzeit.
 struct SunDayBar: View {
     let day: SunDay
     let now: Date

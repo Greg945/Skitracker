@@ -33,4 +33,15 @@ nonisolated struct SolarPosition: Hashable, Sendable {
             ? 1.02 / tan((trueElevation + 10.3 / (trueElevation + 5.11)).radians) / 60 : 0
         elevation = trueElevation + refraction
     }
+
+    /// Von Sonnenaufgang bis -untergang (ebener Horizont, auf 5 min genau) am Kalendertag von `date`;
+    /// nil, wenn die Sonne an dem Tag nicht aufgeht.
+    static func daylight(on date: Date, at p: GeoPoint, calendar: Calendar) -> DateInterval? {
+        guard let day = calendar.dateInterval(of: .day, for: date) else { return nil }
+        let step: TimeInterval = 300
+        let up = stride(from: 0, to: day.duration, by: step).map { day.start.addingTimeInterval($0) }
+            .filter { SolarPosition(date: $0, at: p).elevation > 0 }
+        guard let first = up.first, let last = up.last, last > first else { return nil }
+        return DateInterval(start: first, end: last)
+    }
 }

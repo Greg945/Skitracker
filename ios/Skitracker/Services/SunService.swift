@@ -8,9 +8,14 @@ import Observation
 final class SunService {
     /// Aktueller Stand, nil solange noch nichts berechnet ist.
     private(set) var snapshot: SunSnapshot?
+    /// Am Zeitregler gewählte Uhrzeit; nil = jetzt (Regler zu). Wird nicht gespeichert.
+    private(set) var preview: Date?
     /// Sonne auf Karte und Pistenplan zeigen.
     var isOn: Bool {
-        didSet { defaults.set(isOn, forKey: Self.key) }
+        didSet {
+            defaults.set(isOn, forKey: Self.key)
+            if !isOn { preview = nil }
+        }
     }
 
     static let key = "mapSun"
@@ -32,6 +37,7 @@ final class SunService {
     @ObservationIgnored private let terrain: () -> (any ElevationModel)?
     @ObservationIgnored private var building: Task<SunExposure?, Never>?
     @ObservationIgnored private let fixedNow: Date?
+    @ObservationIgnored private var updating = false
 
     init(resort: Resort?, defaults: UserDefaults = .standard, terrain: @escaping () -> (any ElevationModel)?) {
         self.resort = resort
@@ -46,13 +52,56 @@ final class SunService {
 
     /// Hält `snapshot` aktuell, bis der umgebende Task endet.
     func run() async {
-        guard let exposure = await exposure() else { return }
         while !Task.isCancelled {
-            let date = now
-            let new = await Task.detached(priority: .utility) { exposure.snapshot(at: date) }.value
-            if new != snapshot { snapshot = new }
+            // Eine Auswahl von gestern sagt nichts mehr über heute.
+            if let p = preview, !Self.calendar.isDate(p, inSameDayAs: now) { preview = nil }
+            await update()
             try? await Task.sleep(for: .seconds(Self.refreshInterval))
         }
+    }
+
+    /// Rechnet für die gewählte Uhrzeit bzw. jetzt. Beim Ziehen am Regler kommen neue Zeiten schneller als
+    /// Ergebnisse: Es läuft höchstens eine Rechnung, danach zählt nur die zuletzt gewählte Zeit.
+    private func update() async {
+        guard !updating else { return }
+        updating = true
+        defer { updating = false }
+        guard let exposure = await exposure() else { return }
+        var chosen: Date?
+        repeat {
+            chosen = preview
+            let date = chosen ?? now
+            let new = await Task.detached(priority: .userInitiated) { exposure.snapshot(at: date) }.value
+            if new != snapshot { snapshot = new }
+        } while chosen != preview
+    }
+
+    // MARK: Zeitregler
+
+    /// Bereich des Reglers: heute von Sonnenaufgang bis -untergang.
+    var daylight: DateInterval? {
+        guard let c = resort?.manifest.center, c.count == 2 else { return nil }
+        return SolarPosition.daylight(on: now, at: GeoPoint(latitude: c[1], longitude: c[0]), calendar: Self.calendar)
+    }
+
+    /// Regler öffnen: bei der aktuellen Uhrzeit, nachts bei der Mitte des Tages.
+    func openPreview() {
+        guard let day = daylight else { return }
+        select(day.contains(now) ? now : day.start.addingTimeInterval(day.duration / 2))
+    }
+
+    /// Regler schließen, wieder jetzt zeigen.
+    func closePreview() {
+        preview = nil
+        Task { await update() }
+    }
+
+    /// Uhrzeit wählen, gerundet auf 5 min.
+    func select(_ date: Date) {
+        let rounded = Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 300).rounded() * 300)
+        guard rounded != preview else { return }
+        preview = rounded
+        Task { await update() }
     }
 
     /// Sonnenzeiten einer Piste heute.
