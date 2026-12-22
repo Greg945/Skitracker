@@ -46,7 +46,11 @@ data class BackupFile(
         /** `TrackingMode.raw`; fehlt = Skitag. */
         val mode: String?,
         val points: List<TrackPoint>,
+        /** Fusionierte Abfahrten ([com.greg.skitracker.core.fusion.FusedRunCodec]); fehlt in älteren Backups. */
+        val fusedRuns: List<FusedRun> = emptyList(),
     )
+
+    data class FusedRun(val startDate: Time, val endDate: Time, val algorithmVersion: Int, val payload: ByteArray)
 
     fun encode(): String = buildJsonObject {
         put("appVersion", appVersion)
@@ -56,6 +60,14 @@ data class BackupFile(
                 put("descent", d.descent)
                 put("distance", d.distance)
                 d.endDate?.let { put("endDate", iso(it)) }
+                if (d.fusedRuns.isNotEmpty()) put("fusedRuns", buildJsonArray {
+                    for (f in d.fusedRuns) add(buildJsonObject {
+                        put("algorithmVersion", f.algorithmVersion)
+                        put("endDate", iso(f.endDate))
+                        put("payload", Base64.getEncoder().encodeToString(f.payload))
+                        put("startDate", iso(f.startDate))
+                    })
+                })
                 put("id", d.id.uppercase())
                 d.maxAltitude?.let { put("maxAltitude", it) }
                 put("maxSpeed", d.maxSpeed)
@@ -98,6 +110,15 @@ data class BackupFile(
                     pointCount = d.int("pointCount") ?: 0,
                     mode = d.str("mode"),
                     points = TrackPointCodec.decode(Base64.getDecoder().decode(d.str("points") ?: "")),
+                    fusedRuns = (d["fusedRuns"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { fe ->
+                        val f = fe as? JsonObject ?: return@mapNotNull null
+                        FusedRun(
+                            startDate = ReplayParser.parseIso(f.str("startDate") ?: return@mapNotNull null),
+                            endDate = ReplayParser.parseIso(f.str("endDate") ?: return@mapNotNull null),
+                            algorithmVersion = f.int("algorithmVersion") ?: 0,
+                            payload = Base64.getDecoder().decode(f.str("payload") ?: ""),
+                        )
+                    } ?: emptyList(),
                 )
             }
             return BackupFile(

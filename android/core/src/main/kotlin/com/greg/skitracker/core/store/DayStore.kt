@@ -2,6 +2,8 @@ package com.greg.skitracker.core.store
 
 import com.greg.skitracker.core.backup.BackupFile
 import com.greg.skitracker.core.domain.Time
+import com.greg.skitracker.core.fusion.FusedRun
+import com.greg.skitracker.core.fusion.FusedRunCodec
 import com.greg.skitracker.core.tracking.DayAnalyzer
 import com.greg.skitracker.core.tracking.Segment
 import com.greg.skitracker.core.domain.SegmentKind
@@ -50,6 +52,8 @@ data class DayRecord(
     val trackingMode: String = TrackingMode.SKI.raw,
     /** Anzahl der Punkt-Blöcke auf der Platte. */
     val chunkCount: Int = 0,
+    /** Name der Rohdatei des Tages (`.skireplay` + `.skimotion`), falls aufgezeichnet. */
+    val rawReplayName: String? = null,
 ) {
     val mode: TrackingMode get() = TrackingMode.fromRaw(trackingMode) ?: TrackingMode.SKI
 }
@@ -118,6 +122,63 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
         val f = File(dir(day.id), ALTITUDE_SPANS)
         if (!f.exists()) return emptyList()
         return runCatching { json.decodeFromString(ListSerializer(VerticalReanalysis.Span.serializer()), f.readText()) }.getOrDefault(emptyList())
+    }
+
+    // Fusionierte Abfahrten (`days/<id>/fused/*.bin`, Verzeichnis in `fused.json`)
+
+    @Serializable
+    data class FusedRunEntry(val startDate: Time, val endDate: Time, val algorithmVersion: Int, val file: String)
+
+    @Synchronized
+    fun fusedEntries(day: DayRecord): List<FusedRunEntry> {
+        val f = File(dir(day.id), FUSED_INDEX)
+        if (!f.exists()) return emptyList()
+        return runCatching { json.decodeFromString(ListSerializer(FusedRunEntry.serializer()), f.readText()) }.getOrDefault(emptyList())
+    }
+
+    /** Alle fusionierten Abfahrten des Tages mit dem aktuellen Verfahren, nach Zeit. */
+    fun fusedRuns(day: DayRecord): List<FusedRun> =
+        fusedEntries(day).filter { it.algorithmVersion == FusedRun.ALGORITHM_VERSION }.sortedBy { it.startDate }
+            .mapNotNull { readFused(day, it) }
+
+    /** Die fusionierte Bahn zu einer Abfahrt (überlappt mindestens zur Hälfte), null wenn keine. */
+    fun fusedRun(start: Time, end: Time, day: DayRecord): FusedRun? = fusedEntry(start, end, day)?.let { readFused(day, it) }
+
+    fun hasFusedRun(start: Time, end: Time, day: DayRecord): Boolean = fusedEntry(start, end, day) != null
+
+    private fun fusedEntry(start: Time, end: Time, day: DayRecord): FusedRunEntry? {
+        val length = maxOf(end - start, 1.0)
+        return fusedEntries(day).filter { it.algorithmVersion == FusedRun.ALGORITHM_VERSION }
+            .maxByOrNull { overlap(it, start, end) }?.takeIf { overlap(it, start, end) >= 0.5 * length }
+    }
+
+    private fun overlap(e: FusedRunEntry, start: Time, end: Time) = maxOf(0.0, minOf(e.endDate, end) - maxOf(e.startDate, start))
+
+    private fun readFused(day: DayRecord, e: FusedRunEntry): FusedRun? =
+        File(dir(day.id), "fused/${e.file}").takeIf { it.exists() }?.let { FusedRunCodec.decode(it.readBytes()) }
+
+    /** Speichert eine fusionierte Abfahrt; ersetzt eine ältere derselben Abfahrt. */
+    @Synchronized
+    fun storeFused(run: FusedRun, start: Time, end: Time, day: DayRecord) =
+        storeFusedPayload(FusedRunCodec.encode(run), start, end, run.algorithmVersion, day)
+
+    @Synchronized
+    private fun storeFusedPayload(payload: ByteArray, start: Time, end: Time, algorithmVersion: Int, day: DayRecord) {
+        val dir = dir(day.id)
+        val length = maxOf(end - start, 1.0)
+        val (old, keep) = fusedEntries(day).partition { overlap(it, start, end) >= 0.5 * length }
+        for (o in old) File(dir, "fused/${o.file}").delete()
+        val name = "run-${Math.round(start * 1000)}.bin"
+        writeAtomic(File(dir, "fused/$name"), payload)
+        val entries = keep.filter { it.file != name } + FusedRunEntry(start, end, algorithmVersion, name)
+        writeAtomic(File(dir, FUSED_INDEX), json.encodeToString(ListSerializer(FusedRunEntry.serializer()), entries.sortedBy { it.startDate }).toByteArray())
+    }
+
+    @Synchronized
+    fun setRawReplayName(day: DayRecord, name: String?): DayRecord {
+        val updated = (day(day.id) ?: day).copy(rawReplayName = name)
+        save(updated)
+        return updated
     }
 
     /** Auswertung mit den Schwellwerten des Modus (Skitag oder Testmodus Gehen). */
@@ -218,6 +279,11 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
                 descent = d.descent, maxAltitude = d.maxAltitude, minAltitude = d.minAltitude,
                 pointCount = d.pointCount, mode = if (d.mode == TrackingMode.SKI) null else d.trackingMode,
                 points = storedPoints(d),
+                fusedRuns = fusedEntries(d).sortedBy { it.startDate }.mapNotNull { e ->
+                    File(dir(d.id), "fused/${e.file}").takeIf { it.exists() }?.let {
+                        BackupFile.FusedRun(e.startDate, e.endDate, e.algorithmVersion, it.readBytes())
+                    }
+                },
             )
         },
     )
@@ -241,6 +307,8 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
                 day = day.copy(chunkCount = 1)
             }
             save(day)
+            // Fusionierte Abfahrten mitsichern: Die Rohdaten werden nach einiger Zeit gelöscht.
+            for (f in d.fusedRuns) storeFusedPayload(f.payload, f.startDate, f.endDate, f.algorithmVersion, day)
             // Abschnitte werden nicht gesichert, sondern aus den Punkten neu berechnet.
             store(analyzer(day.mode).analyze(d.points), day)
             imported++
@@ -290,5 +358,6 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
         private const val SEGMENTS = "segments.json"
         private const val ALTITUDE_SPANS = "altitude-spans.json"
         private const val ENGINE = "engine.json"
+        private const val FUSED_INDEX = "fused.json"
     }
 }

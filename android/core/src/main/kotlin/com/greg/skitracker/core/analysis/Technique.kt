@@ -173,6 +173,13 @@ data class MotionTechnique(
 
     val longestJump: Jump? get() = jumps.maxByOrNull { it.airtime }
 
+    /** Sprunghöhen aus der fusionierten senkrechten Bahn übernehmen (wo sie sich bestimmen lassen). */
+    fun refineJumps(run: com.greg.skitracker.core.fusion.FusedRun): MotionTechnique = copy(
+        jumps = jumps.map { j ->
+            TurnSegmentation.jumpHeight(run, j.time, j.airtime)?.let { j.copy(height = it, fromFusion = true) } ?: j
+        },
+    )
+
     /** Links/Rechts-Unterschied der Spitzenwinkel, Grad (positiv = links stärker). */
     val sideBalance: Double? get() = if (leftLean != null && rightLean != null) leftLean - rightLean else null
 

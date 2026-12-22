@@ -35,6 +35,10 @@ data class TrackingTuning(
     val maxLocationAgeAtStart: Double = 10.0,
     /** Technik-Erkennung aus den Bewegungssensoren. */
     val motion: MotionTuning = MotionTuning(),
+    /** Sensorfusion je Abfahrt. */
+    val fusion: com.greg.skitracker.core.fusion.FusionTuning = com.greg.skitracker.core.fusion.FusionTuning(),
+    /** Schwunganalyse aus der fusionierten Bahn. */
+    val turns: com.greg.skitracker.core.analysis.TurnTuning = com.greg.skitracker.core.analysis.TurnTuning(),
 ) {
     companion object {
         val standard = TrackingTuning()
