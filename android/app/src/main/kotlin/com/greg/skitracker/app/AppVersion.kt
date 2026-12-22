@@ -8,11 +8,12 @@ package com.greg.skitracker.app
  */
 object AppVersion {
     const val NUMBER = "0.4"
-    const val BUILD = 13
+    const val BUILD = 14
     const val DATE = "22.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Tagesdetail neu: Karte mit ziehbarem Blatt, Unter-Tabs Übersicht · Abfahrten · Schwünge · Sprünge · Gebiet, gewählte Abfahrt als schwebende Karte mit Höhenprofil",
         "Heute: Tafel mit Unter-Tabs Live · Fahrten · Technik, Balken je Abfahrt in Pistenfarbe, „Maximal für heute“ direkt auf der Tafel",
         "Neues Design „Kobalt & Violett“: vier Tabs (Heute, Berg, Verlauf, Profil), Sticker-Karten, Doodles, Navi zu Lift oder Piste, Crew mit Rangliste und Abzeichen",
         "Abfahrt: „Rhythmus“ in Prozent (100 % = gleichmäßig) statt fälschlich in Sekunden",

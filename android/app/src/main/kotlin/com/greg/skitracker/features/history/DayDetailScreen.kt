@@ -78,6 +78,7 @@ import com.greg.skitracker.core.tracking.DaySummary
 import com.greg.skitracker.core.tracking.Segment
 import com.greg.skitracker.core.tracking.TrackPoint
 import com.greg.skitracker.core.tracking.TrackingMode
+import com.greg.skitracker.core.tracking.VerticalReanalysis
 import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.Format
@@ -95,7 +96,11 @@ import com.greg.skitracker.features.today.selectionKey
 import kotlin.math.roundToInt
 
 /** Punkte und Abschnitte eines Tages, im Hintergrund geladen. */
-data class DayData(val day: DayRecord, val points: List<TrackPoint>, val segments: List<Segment>)
+data class DayData(
+    val day: DayRecord, val points: List<TrackPoint>, val segments: List<Segment>,
+    /** Zeiten, in denen die Höhe aus dem GPS kam (Barometer reagierte nicht). */
+    val altitudeSpans: List<VerticalReanalysis.Span> = emptyList(),
+)
 
 @Composable
 fun rememberDayData(dayID: String): DayData? {
@@ -103,135 +108,14 @@ fun rememberDayData(dayID: String): DayData? {
     val days by c.store.days.collectAsState()
     val day = days.firstOrNull { it.id == dayID }
     val data by produceState<DayData?>(null, day?.id, day?.segmentsVersion, day?.note) {
-        value = day?.let { d -> withContext(Dispatchers.IO) { DayData(d, c.store.points(d), c.store.segments(d)) } }
+        value = day?.let { d ->
+            withContext(Dispatchers.IO) {
+                val vertical = VerticalReanalysis.analyze(c.store.storedPoints(d))
+                DayData(d, vertical.points, c.store.segments(d), vertical.spans)
+            }
+        }
     }
     return data
-}
-
-/** Ein Skitag: Karte, Tagesablauf, Kennzahlen, Fahrten (wie `DayDetailView.swift`). */
-@Composable
-fun DayDetailScreen(dayID: String) {
-    val c = LocalContext.current.container
-    val nav = navigator
-    val data = rememberDayData(dayID)
-    var menu by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    var editNote by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
-        ScreenHeader(data?.day?.let { Format.day(it.startDate) } ?: "Skitag", onBack = { nav.pop() }) {
-            IconButton(onClick = { nav.push(Screen.ShareDay(dayID)) }) { Icon(Icons.Filled.Share, "Teilen") }
-            Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Mehr") }
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem(text = { Text("Notiz bearbeiten") }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menu = false; editNote = true })
-                    DropdownMenuItem(text = { Text("Skitag löschen", color = AppColors.danger) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = AppColors.danger) }, onClick = { menu = false; confirmDelete = true })
-                }
-            }
-        }
-        if (data == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AppColors.accent) }
-            return@Column
-        }
-        val day = data.day
-        val summary = DaySummary(data.segments)
-        val resort = c.resort(day.resortID) ?: c.defaultResort
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s),
-            verticalArrangement = Arrangement.spacedBy(Spacing.m),
-        ) {
-            if (day.mode == TrackingMode.WALKING_TEST) Text("Test beim Gehen", color = AppColors.accent, style = MaterialTheme.typography.labelLarge)
-            day.note?.let { Text(it, color = AppColors.textSecondary) }
-            if (resort != null && data.points.size >= 2) {
-                Box(Modifier.fillMaxWidth().height(280.dp).clip(RoundedCornerShape(Radius.l))) {
-                    ResortMap(
-                        resort, Modifier.fillMaxSize(), track = MapTrack(data.points, data.segments, day.pointCount),
-                        fitToTrack = true, embedded = true,
-                        onSelect = { nav.push(Screen.Element(selectionKey(it))) },
-                    )
-                }
-                TextButton(onClick = { nav.push(Screen.DayReplay(dayID)) }) {
-                    Icon(Icons.Filled.PlayCircle, null, tint = AppColors.accent)
-                    Spacer(Modifier.width(Spacing.xs))
-                    Text("Tag abspielen", color = AppColors.accent)
-                }
-            }
-            AppCard {
-                SectionTitle("Tagesablauf")
-                SegmentTimeline(data.segments)
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                    for (k in listOf(SegmentKind.RUN, SegmentKind.LIFT, SegmentKind.QUEUE, SegmentKind.PAUSE)) {
-                        val t = summary.time(k)
-                        if (t > 0) Text("${k.title} ${Format.duration(t)}", style = MaterialTheme.typography.labelSmall, color = AppColors.textSecondary)
-                    }
-                }
-            }
-            AppCard {
-                SectionTitle("Strecke und Tempo")
-                StatGrid(
-                    listOfNotNull(
-                        "Strecke" to Format.distance(day.distance),
-                        "Auf der Piste" to Format.distance(summary.runDistance),
-                        "Höchsttempo" to Format.speed(day.maxSpeed),
-                        "Ø in Bewegung" to Format.speed(if (day.movingTime > 0) day.distance / day.movingTime else 0.0),
-                        summary.longestRun?.let { "Längste Abfahrt" to Format.distance(it.distance) },
-                        "Abfahrten" to "${summary.runs.size}",
-                    ),
-                    columns = 2,
-                )
-                SectionTitle("Höhe")
-                StatGrid(
-                    listOf(
-                        "Bergab" to Format.altitude(day.descent), "Bergauf" to Format.altitude(day.ascent),
-                        "Höchster Punkt" to Format.altitude(day.maxAltitude), "Tiefster Punkt" to Format.altitude(day.minAltitude),
-                    ),
-                    columns = 2,
-                )
-                Text(
-                    "${Format.time(day.startDate)}–${day.endDate?.let { Format.time(it) } ?: "…"} · ${Format.duration(day.movingTime)} in Bewegung · ${day.pointCount} GPS-Punkte",
-                    style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary,
-                )
-            }
-            AppCard {
-                SectionTitle("Fahrten")
-                SegmentRows(data.segments, resort, onClick = { i -> nav.push(Screen.RunDetail(dayID, i)) })
-            }
-            if (resort != null && (summary.pisteCounts.isNotEmpty() || summary.liftCounts.isNotEmpty())) {
-                AppCard {
-                    SectionTitle("Pisten und Lifte")
-                    for ((key, count) in summary.pisteCounts.entries.sortedByDescending { it.value }) {
-                        Row(Modifier.fillMaxWidth().clickable { nav.push(Screen.Element(key)) }) {
-                            ValueRow(resort.titleForGroup(key), "${count}×")
-                        }
-                    }
-                    for ((key, count) in summary.liftCounts.entries.sortedByDescending { it.value }) {
-                        Row(Modifier.fillMaxWidth().clickable { nav.push(Screen.Element(key)) }) {
-                            ValueRow(resort.titleForGroup(key), "${count}×", color = AppColors.lift)
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(Spacing.xl))
-        }
-    }
-    if (confirmDelete && data != null) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Skitag löschen?") },
-            text = { Text("Alle Fahrten und Trackpunkte dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; c.store.delete(data.day); nav.pop() }) { Text("Löschen", color = AppColors.danger) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Abbrechen") } },
-        )
-    }
-    if (editNote && data != null) {
-        var text by remember { mutableStateOf(data.day.note ?: "") }
-        AlertDialog(
-            onDismissRequest = { editNote = false },
-            title = { Text("Notiz") },
-            text = { OutlinedTextField(text, { text = it }, placeholder = { Text("z. B. Pulvertag mit Anna") }) },
-            confirmButton = { TextButton(onClick = { editNote = false; c.store.setNote(data.day, text) }) { Text("Sichern") } },
-            dismissButton = { TextButton(onClick = { editNote = false }) { Text("Abbrechen") } },
-        )
-    }
 }
 
 /** Eine Abfahrt oder Liftfahrt: Karte mit Heatmap, Höhenprofil, Kennzahlen, Technik (wie `SegmentDetailView`). */

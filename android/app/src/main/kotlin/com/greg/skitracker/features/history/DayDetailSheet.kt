@@ -1,0 +1,699 @@
+package com.greg.skitracker.features.history
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.CallMade
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ArrowOutward
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Gesture
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SouthEast
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.Workspaces
+import androidx.compose.material.icons.filled.Architecture
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.greg.skitracker.app.Screen
+import com.greg.skitracker.app.container
+import com.greg.skitracker.app.navigator
+import com.greg.skitracker.core.analysis.DayRelief
+import com.greg.skitracker.core.analysis.MotionTechnique
+import com.greg.skitracker.core.analysis.TurnAnalysis
+import com.greg.skitracker.core.domain.Resort
+import com.greg.skitracker.core.domain.SegmentKind
+import com.greg.skitracker.core.map.MapTrack
+import com.greg.skitracker.core.store.DayRecord
+import com.greg.skitracker.core.tracking.DaySummary
+import com.greg.skitracker.core.tracking.Segment
+import com.greg.skitracker.core.tracking.TrackPoint
+import com.greg.skitracker.core.tracking.TrackingMode
+import com.greg.skitracker.core.tracking.VerticalReanalysis
+import com.greg.skitracker.designsystem.AlpineScene
+import com.greg.skitracker.designsystem.AppCard
+import com.greg.skitracker.designsystem.AppColors
+import com.greg.skitracker.designsystem.AppText
+import com.greg.skitracker.designsystem.Banner
+import com.greg.skitracker.designsystem.BigNumber
+import com.greg.skitracker.designsystem.DayReliefView
+import com.greg.skitracker.designsystem.DayTiles
+import com.greg.skitracker.designsystem.Doodle
+import com.greg.skitracker.designsystem.DoodleKind
+import com.greg.skitracker.designsystem.Format
+import com.greg.skitracker.designsystem.GroupPicker
+import com.greg.skitracker.designsystem.MiniChart
+import com.greg.skitracker.designsystem.PisteDot
+import com.greg.skitracker.designsystem.Radius
+import com.greg.skitracker.designsystem.RoundIconButton
+import com.greg.skitracker.designsystem.RunsBarChart
+import com.greg.skitracker.designsystem.SectionTitle
+import com.greg.skitracker.designsystem.SegmentTabs
+import com.greg.skitracker.designsystem.SegmentTimeline
+import com.greg.skitracker.designsystem.SketchNote
+import com.greg.skitracker.designsystem.Spacing
+import com.greg.skitracker.designsystem.StatTile
+import com.greg.skitracker.designsystem.Sticker
+import com.greg.skitracker.designsystem.TabOption
+import com.greg.skitracker.designsystem.TileGrid
+import com.greg.skitracker.designsystem.color
+import com.greg.skitracker.designsystem.icon
+import com.greg.skitracker.designsystem.markerMark
+import com.greg.skitracker.designsystem.pressable
+import com.greg.skitracker.designsystem.title
+import com.greg.skitracker.features.map.ResortMap
+import com.greg.skitracker.features.today.selectionKey
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private enum class DayPage { OVERVIEW, RUNS, TURNS, JUMPS, AREA }
+
+/** Höhe des Blatts als Anteil des Bildschirms. */
+private val DETENTS = listOf(0.30f, 0.58f, 0.90f)
+
+/**
+ * Ein Skitag (wie `DayDetailView.swift`): Karte bildschirmfüllend mit dem Track, darüber ein ziehbares Blatt
+ * (30 % / 58 % / 90 %) mit Unter-Tabs Übersicht · Abfahrten · Schwünge · Sprünge · Gebiet. Eine gewählte Abfahrt
+ * wird auf der Karte als Heatmap hervorgehoben und schwebt oben als Karte mit Höhenprofil und vier Werten.
+ */
+@Composable
+fun DayDetailScreen(dayID: String) {
+    val c = LocalContext.current.container
+    val nav = navigator
+    val haptics = LocalHapticFeedback.current
+    val data = rememberDayData(dayID)
+    var page by remember { mutableStateOf(DayPage.OVERVIEW) }
+    var detent by remember { mutableStateOf(1) }
+    var drag by remember { mutableFloatStateOf(0f) }
+    var selectedRun by remember { mutableStateOf<Int?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var editNote by remember { mutableStateOf(false) }
+    val day = data?.day
+    val segments = data?.segments
+    val summary = remember(segments) { segments?.let { DaySummary(it) } }
+    val runs = summary?.runs.orEmpty()
+    val resort = day?.let { c.resort(it.resortID) } ?: c.defaultResort
+    fun openRun(i: Int) {
+        val seg = runs.getOrNull(i) ?: return
+        val index = segments!!.indexOf(seg)
+        if (index >= 0) nav.push(Screen.RunDetail(dayID, index))
+    }
+    fun selectRun(i: Int) { selectedRun = i; detent = 0 }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val full = maxHeight
+        val density = LocalDensity.current
+        // Karte
+        if (resort != null && data != null && data.points.size >= 2) {
+            val highlight = selectedRun?.let { runs.getOrNull(it) }?.let { it.startIndex..it.endIndex }
+            ResortMap(
+                resort, Modifier.fillMaxSize(),
+                track = MapTrack(data.points, data.segments, data.points.size + (highlight?.first ?: -1) * 31, highlight = highlight, heatmap = highlight != null),
+                fitToTrack = true,
+                onSelect = { nav.push(Screen.Element(selectionKey(it))) },
+            )
+        } else {
+            AlpineScene(Modifier.fillMaxSize(), showRun = true, fadeToPage = false)
+        }
+        // Kopf über der Karte
+        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Spacing.m, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", { nav.pop() }, size = 40.dp)
+                Spacer(Modifier.weight(1f))
+                RoundIconButton(Icons.Filled.Share, "Teilen", { nav.push(Screen.ShareDay(dayID)) }, size = 40.dp)
+                Box {
+                    RoundIconButton(Icons.Filled.MoreVert, "Mehr", { menu = true }, size = 40.dp)
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem(text = { Text("Notiz bearbeiten") }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menu = false; editNote = true })
+                        DropdownMenuItem(text = { Text("Skitag löschen", color = AppColors.danger) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = AppColors.danger) }, onClick = { menu = false; confirmDelete = true })
+                    }
+                }
+            }
+            val sel = selectedRun
+            if (sel != null && data != null && sel in runs.indices) {
+                RunFloatCard(sel + 1, runs.size, runs[sel], data.points, resort,
+                    onStep = { d -> selectedRun = (sel + d).coerceIn(0, runs.size - 1) },
+                    onOpen = { openRun(sel) }, onClose = { selectedRun = null })
+            }
+        }
+        // Blatt
+        val base = full * DETENTS[detent]
+        val target = with(density) { (base.toPx() - drag).toDp() }.coerceIn(full * 0.18f, full * 0.95f)
+        val height by animateDpAsState(target, if (drag == 0f) spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow) else spring(stiffness = Spring.StiffnessHigh), label = "panel")
+        val shape = RoundedCornerShape(topStart = Radius.xl, topEnd = Radius.xl)
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(height)
+                .background(AppColors.page, shape).border(Sticker.border, AppColors.outline, shape),
+        ) {
+            Column(
+                Modifier.fillMaxWidth().pointerInput(full) {
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            val px = full.toPx()
+                            val now = DETENTS[detent] * px - drag
+                            val next = DETENTS.indices.minBy { abs(DETENTS[it] * px - now) }
+                            if (next != detent) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            detent = next
+                            drag = 0f
+                        },
+                        onDragCancel = { drag = 0f },
+                    ) { _, dy -> drag += dy }
+                },
+                verticalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
+                Box(Modifier.fillMaxWidth().padding(top = Spacing.s), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(width = 44.dp, height = 5.dp).background(AppColors.ink, CircleShape))
+                }
+                if (day != null) PanelHeader(day, resort, data.points.size > 2, { nav.push(Screen.DayReplay(dayID)) }) { detent = 2 }
+                SegmentTabs(
+                    page,
+                    listOf(
+                        TabOption(DayPage.OVERVIEW, "Übersicht"), TabOption(DayPage.RUNS, "Abfahrten"), TabOption(DayPage.TURNS, "Schwünge"),
+                        TabOption(DayPage.JUMPS, "Sprünge"), TabOption(DayPage.AREA, "Gebiet"),
+                    ),
+                    { page = it },
+                )
+            }
+            Column(
+                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l).padding(top = Spacing.s, bottom = Spacing.xxl).navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(Spacing.l),
+            ) {
+                if (data == null || summary == null) {
+                    Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AppColors.cobalt) }
+                } else when (page) {
+                    DayPage.OVERVIEW -> Overview(data, summary, resort, selectedRun, { selectedRun = it }, ::openRun) { page = DayPage.RUNS }
+                    DayPage.RUNS -> RunsCards(data, summary, resort) { index -> nav.push(Screen.RunDetail(dayID, index)) }
+                    DayPage.TURNS -> TurnsPage(data.points, runs, ::selectRun)
+                    DayPage.JUMPS -> JumpsPage(data.points, runs, ::selectRun)
+                    DayPage.AREA -> AreaPage(summary, resort) { nav.push(Screen.Element(it)) }
+                }
+            }
+        }
+    }
+
+    if (confirmDelete && data != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Skitag löschen?") },
+            text = { Text("Alle Fahrten und Trackpunkte dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; nav.pop(); c.store.delete(data.day) }) { Text("Löschen", color = AppColors.danger) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Abbrechen") } },
+        )
+    }
+    if (editNote && data != null) {
+        var text by remember { mutableStateOf(data.day.note ?: "") }
+        AlertDialog(
+            onDismissRequest = { editNote = false },
+            title = { Text("Notiz") },
+            text = { OutlinedTextField(text, { text = it }, placeholder = { Text("z. B. Pulvertag mit Anna") }) },
+            confirmButton = { TextButton(onClick = { editNote = false; c.store.setNote(data.day, text) }) { Text("Sichern") } },
+            dismissButton = { TextButton(onClick = { editNote = false }) { Text("Abbrechen") } },
+        )
+    }
+}
+
+private val deAT = Locale.forLanguageTag("de-AT")
+private fun zoned(t: Double) = Instant.ofEpochMilli((t * 1000).toLong()).atZone(ZoneId.systemDefault())
+
+@Composable
+private fun PanelHeader(day: DayRecord, resort: Resort?, canReplay: Boolean, onReplay: () -> Unit, onExpand: () -> Unit) {
+    Row(Modifier.padding(horizontal = Spacing.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Column(Modifier.weight(1f)) {
+            Text(DateTimeFormatter.ofPattern("EEEE, d. MMMM", deAT).format(zoned(day.startDate)), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary, maxLines = 1)
+            Text(
+                "${resort?.manifest?.name ?: ""} · ${Format.time(day.startDate)}–${Format.time(day.endDate ?: day.startDate)}" +
+                    (if (day.mode == TrackingMode.WALKING_TEST) " · Test beim Gehen" else ""),
+                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary, maxLines = 1,
+            )
+        }
+        if (canReplay) RoundIconButton(Icons.Filled.PlayArrow, "Tag abspielen", onReplay, dark = true, size = 40.dp)
+        RoundIconButton(Icons.Filled.ArrowOutward, "Blatt groß", onExpand, size = 40.dp)
+    }
+}
+
+// MARK: Übersicht
+
+@Composable
+private fun Overview(
+    data: DayData, summary: DaySummary, resort: Resort?, selected: Int?, onSelect: (Int?) -> Unit, onOpen: (Int) -> Unit, onOpenRuns: () -> Unit,
+) {
+    val day = data.day
+    day.note?.let { Text(it, fontSize = 15.sp, color = AppColors.textSecondary) }
+    Row(verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f)) {
+            BigNumber(formatted = Format.altitude(day.descent), style = AppText.hero)
+            Text(resort?.let { "bergab in ${it.manifest.name}" } ?: "bergab", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text("${summary.runs.size}", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.ink)
+            Text("Abfahrten", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
+        }
+    }
+    val relief = remember(data) { if (data.points.size > 2) DayRelief.samples(data.points, data.segments) else DayRelief.samples(data.segments) }
+    if (relief.size > 1) DayReliefView(relief, Modifier.fillMaxWidth().height(90.dp), lineWidth = 2.5.dp)
+    DayTiles(data.segments, day.distance, day.descent, day.maxSpeed, onOpenRuns = onOpenRuns)
+    if (summary.runs.isNotEmpty()) {
+        AppCard { RunsBarChart(summary.runs, resort, selected, onSelect, title = "Abfahrten des Tages", onOpen = onOpen) }
+    }
+    if (data.segments.isNotEmpty()) {
+        val kinds = SegmentKind.entries.filter { summary.time(it) > 0 }
+        AppCard {
+            Text("Tagesablauf", style = AppText.eyebrow, color = AppColors.textPrimary)
+            SegmentTimeline(data.segments)
+            TileGrid(3, kinds.map { k -> { m: Modifier -> StatTile(k.title, Format.duration(summary.time(k)), m, icon = k.icon, tint = k.color) } })
+        }
+    }
+    if (data.points.size > 2) {
+        AppCard {
+            Text("Höhenverlauf", style = AppText.eyebrow, color = AppColors.textPrimary)
+            Row {
+                Text(Format.altitude(day.maxAltitude), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textTertiary)
+                Spacer(Modifier.weight(1f))
+                Text("höchster Punkt", fontSize = 12.sp, color = AppColors.textTertiary)
+            }
+            DayReliefView(relief, Modifier.fillMaxWidth().height(140.dp), lineWidth = 2.dp, filled = false)
+            Row {
+                Text(Format.altitude(day.minAltitude), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textTertiary)
+                Spacer(Modifier.weight(1f))
+                Text("tiefster Punkt", fontSize = 12.sp, color = AppColors.textTertiary)
+            }
+            altitudeSourceNote(data.altitudeSpans)?.let { Banner(it, AppColors.textSecondary, Icons.Filled.Info) }
+        }
+    }
+    Text("${day.pointCount} GPS-Punkte", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textTertiary)
+}
+
+/** Hinweis, wenn die Höhe zeitweise aus dem GPS kam (wie `AltitudeSourceNote`). */
+fun altitudeSourceNote(spans: List<VerticalReanalysis.Span>): String? {
+    if (spans.isEmpty()) return null
+    if (spans.all { it.noBarometer }) return "Höhe aus GPS: kein Barometer."
+    val times = spans.take(3).joinToString(", ") { "${Format.time(it.start)}–${Format.time(it.end)}" } + if (spans.size > 3) " …" else ""
+    val k = spans.firstNotNullOfOrNull { it.slope }
+    return if (k != null) "Höhe aus GPS ($times), Barometer reagierte nicht (k = ${Format.decimal(if (abs(k) < 0.05) 0.0 else k, 1)})."
+    else "Höhe aus GPS ($times), Barometer reagierte nicht."
+}
+
+// MARK: Schwebende Abfahrt
+
+@Composable
+private fun RunFloatCard(
+    number: Int, count: Int, run: Segment, points: List<TrackPoint>, resort: Resort?,
+    onStep: (Int) -> Unit, onOpen: () -> Unit, onClose: () -> Unit,
+) {
+    val piste = run.primaryKey?.let { resort?.pisteForGroup(it) }
+    var dx by remember { mutableFloatStateOf(0f) }
+    AppCard(
+        Modifier.pointerInput(number) {
+            detectHorizontalDragGestures(onDragEnd = {
+                if (dx < -50 * density) onStep(1) else if (dx > 50 * density) onStep(-1)
+                dx = 0f
+            }) { _, d -> dx += d }
+        },
+        padding = Spacing.m,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            Text("Abfahrt $number", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary)
+            Text(Format.time(run.start), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
+            Spacer(Modifier.weight(1f))
+            piste?.let {
+                Row(
+                    Modifier.background(AppColors.field, CircleShape).padding(horizontal = Spacing.s, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    PisteDot(it.difficulty.color, 9.dp)
+                    Text(it.title, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1)
+                }
+            }
+            RoundIconButton(Icons.Filled.Close, "Schließen", onClose, size = 30.dp)
+        }
+        RunProfileSparkline(points, run.startIndex..minOf(run.endIndex, points.size - 1))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            Mini("Bergab", Format.altitude(run.descent), Modifier.weight(1f))
+            Mini("Zeit", Format.duration(run.duration), Modifier.weight(1f))
+            Mini("Spitze", Format.speed(run.maxSpeed), Modifier.weight(1f))
+            Mini("Strecke", Format.distance(run.distance), Modifier.weight(1f))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.then(if (number == 1) Modifier.padding(0.dp) else Modifier)) {
+                if (number > 1) RoundIconButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Vorige Abfahrt", { onStep(-1) }, size = 32.dp)
+                else Spacer(Modifier.size(32.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            Row(
+                Modifier.pressable(onOpen).background(AppColors.marker, CircleShape).border(1.5.dp, AppColors.outline, CircleShape).padding(horizontal = Spacing.m, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text("Analyse öffnen", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.ink)
+                Icon(Icons.AutoMirrored.Filled.CallMade, null, tint = AppColors.ink, modifier = Modifier.size(12.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            if (number < count) RoundIconButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Nächste Abfahrt", { onStep(1) }, size = 32.dp)
+            else Spacer(Modifier.size(32.dp))
+        }
+    }
+}
+
+@Composable
+private fun Mini(title: String, value: String, modifier: Modifier) {
+    Column(modifier.background(AppColors.field, RoundedCornerShape(Radius.s)).padding(Spacing.s)) {
+        Text(title, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary, maxLines = 1)
+        BigNumber(formatted = value, style = AppText.metricSmall)
+    }
+}
+
+/** Höhenprofil einer Abfahrt als kleine Fläche: oben Kobalt, nach unten heller. */
+@Composable
+private fun RunProfileSparkline(points: List<TrackPoint>, range: IntRange) {
+    if (range.count() < 2 || range.last >= points.size) return
+    Column {
+        Canvas(Modifier.fillMaxWidth().height(44.dp)) {
+            val step = maxOf(1, range.count() / 120)
+            val slice = (range step step).map { points[it].altitude }
+            if (slice.size < 2) return@Canvas
+            val lo = slice.min()
+            val span = maxOf(slice.max() - lo, 20.0)
+            fun pt(i: Int) = Offset(size.width * i / (slice.size - 1), (3 + (1 - (slice[i] - lo) / span) * (size.height - 6)).toFloat())
+            val line = Path().apply { pt(0).let { moveTo(it.x, it.y) }; for (i in 1 until slice.size) pt(i).let { lineTo(it.x, it.y) } }
+            val area = Path().apply { addPath(line); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
+            drawPath(area, Brush.verticalGradient(listOf(AppColors.cobalt.copy(alpha = 0.45f), AppColors.cobalt.copy(alpha = 0.05f))))
+            drawPath(line, AppColors.ink, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        Row {
+            Text(Format.altitude(points[range.first].altitude), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppColors.textTertiary)
+            Spacer(Modifier.weight(1f))
+            Text(Format.altitude(points[range.last].altitude), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppColors.textTertiary)
+        }
+    }
+}
+
+// MARK: Abfahrten
+
+private enum class ListGroup { RUNS, LIFTS, PISTES }
+
+@Composable
+private fun RunsCards(data: DayData, summary: DaySummary, resort: Resort?, onOpen: (Int) -> Unit) {
+    val options = buildList {
+        if (summary.runs.isNotEmpty()) add(ListGroup.RUNS to "Abfahrten")
+        if (summary.lifts.isNotEmpty()) add(ListGroup.LIFTS to "Lifte")
+        if (resort != null && summary.pisteCounts.isNotEmpty()) add(ListGroup.PISTES to "Pisten")
+    }
+    var group by remember { mutableStateOf(ListGroup.RUNS) }
+    if (options.isNotEmpty()) GroupPicker(group, options, { group = it })
+    when (group) {
+        ListGroup.RUNS -> summary.runs.forEachIndexed { i, run -> SegmentCard(i + 1, run, null, resort) { onOpen(data.segments.indexOf(run)) } }
+        ListGroup.LIFTS -> summary.lifts.forEachIndexed { i, lift ->
+            SegmentCard(i + 1, lift, DaySummary.waitBefore(lift, data.segments), resort) { onOpen(data.segments.indexOf(lift)) }
+        }
+        ListGroup.PISTES -> if (resort != null) {
+            AppCard(padding = Spacing.m) {
+                for ((key, count) in summary.pisteCounts.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })) {
+                    CountRow(resort.titleForGroup(key), resort.pisteForGroup(key)?.difficulty?.color ?: AppColors.textTertiary, count)
+                }
+            }
+        }
+    }
+    if (summary.runs.isEmpty() && summary.lifts.isEmpty()) Text("An diesem Tag gibt es keine Fahrten.", fontSize = 13.sp, color = AppColors.textSecondary)
+}
+
+@Composable
+private fun CountRow(title: String, color: Color, count: Int, onClick: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.pressable(onClick) else Modifier).padding(vertical = Spacing.s),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+    ) {
+        PisteDot(color, 12.dp)
+        Text(title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1)
+        Text("$count×", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary)
+    }
+}
+
+/** Eine Abfahrt oder Liftfahrt als Karte: Nummer im Sticker, Piste, Werte. */
+@Composable
+private fun SegmentCard(number: Int, segment: Segment, wait: Double?, resort: Resort?, onClick: () -> Unit) {
+    val isRun = segment.kind == SegmentKind.RUN
+    val piste = if (isRun) segment.primaryKey?.let { resort?.pisteForGroup(it) } else null
+    val title = segment.primaryKey?.let { resort?.titleForGroup(it) } ?: "${segment.kind.title} $number"
+    AppCard(padding = Spacing.m, radius = Radius.m, onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            Box(
+                Modifier.size(40.dp).background(if (isRun) piste?.difficulty?.color?.copy(alpha = 0.9f) ?: AppColors.cobalt else AppColors.ink, RoundedCornerShape(12.dp))
+                    .border(1.5.dp, AppColors.outline, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Text("$number", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = if (isRun) Color.White else AppColors.marker) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row {
+                    Text(title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1)
+                    Text(Format.time(segment.start), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textTertiary)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    val style = Modifier
+                    Text(Format.duration(segment.duration), style, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
+                    if (isRun) {
+                        Text("↓ ${Format.altitude(segment.descent)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
+                        Text(Format.speed(segment.maxSpeed), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.accentText)
+                    } else {
+                        Text("↑ ${Format.altitude(segment.ascent)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
+                        wait?.let { Text("⏳ ${Format.duration(it)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary) }
+                    }
+                }
+            }
+            Icon(Icons.Filled.ChevronRight, null, tint = AppColors.textTertiary)
+        }
+    }
+}
+
+// MARK: Schwünge
+
+private class TurnRow(val index: Int, val turns: Int, val lean: Double? = null, val g: Double? = null, val style: String? = null)
+
+@Composable
+private fun TurnsPage(points: List<TrackPoint>, runs: List<Segment>, onSelect: (Int) -> Unit) {
+    val rows by produceState(emptyList<TurnRow>(), points, runs) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runs.mapIndexedNotNull { i, run ->
+                if (run.endIndex >= points.size) return@mapIndexedNotNull null
+                val slice = points.subList(run.startIndex, run.endIndex + 1)
+                val tech = MotionTechnique.analyze(slice, run.startIndex)
+                if (tech != null && tech.turns > 0) return@mapIndexedNotNull TurnRow(i, tech.turns, tech.maxLean, tech.maxG)
+                TurnAnalysis.analyze(slice)?.let { TurnRow(i, it.turns, style = it.style.title) }
+            }
+        }
+    }
+    if (rows.isEmpty()) {
+        Text("Keine Schwünge erkannt.", fontSize = 13.sp, color = AppColors.textSecondary)
+        return
+    }
+    val deepest = rows.mapNotNull { it.lean }.maxOrNull()
+    val hardest = rows.mapNotNull { it.g }.maxOrNull()
+    TileGrid(
+        3,
+        listOf(
+            { m -> StatTile("Schwünge", "${rows.sumOf { it.turns }}", m, icon = Icons.Filled.Gesture, chart = MiniChart.Bars(rows.map { it.turns.toDouble() })) },
+            { m -> StatTile("Tiefste Lage", deepest?.let { "${it.roundToInt()}°" } ?: "–", m, icon = Icons.Filled.Architecture) },
+            { m -> StatTile("Härtester", hardest?.let { Format.decimal(it, 2) + " G" } ?: "–", m, icon = Icons.Filled.Bolt) },
+        ),
+    )
+    deepest?.let { SketchNote("${it.roundToInt()}° – tief gelegen!") }
+    for (row in rows) {
+        AppCard(padding = Spacing.m, radius = Radius.m, onClick = { onSelect(row.index) }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                Text("${row.index + 1}", Modifier.width(30.dp), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("${row.turns} Schwünge", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                    row.style?.let { Text(it, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary) }
+                    row.lean?.let { lean ->
+                        BoxWithConstraints(Modifier.fillMaxWidth().height(8.dp).background(AppColors.field, CircleShape)) {
+                            Box(Modifier.width(maxWidth * (minOf(lean, 60.0) / 60).toFloat()).fillMaxHeight().background(AppColors.cobalt, CircleShape))
+                        }
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    row.lean?.let { Text("${it.roundToInt()}°", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary) }
+                    row.g?.let { Text(Format.decimal(it, 2) + " G", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary) }
+                }
+            }
+        }
+    }
+}
+
+// MARK: Sprünge
+
+@Composable
+private fun JumpsPage(points: List<TrackPoint>, runs: List<Segment>, onSelect: (Int) -> Unit) {
+    val perRun by produceState(emptyList<Pair<Int, List<MotionTechnique.Jump>>>(), points, runs) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runs.mapIndexedNotNull { i, run ->
+                if (run.endIndex >= points.size) null
+                else MotionTechnique.analyze(points.subList(run.startIndex, run.endIndex + 1), run.startIndex)?.let { i to it.jumps }
+            }
+        }
+    }
+    val all = perRun.flatMap { (r, jumps) -> jumps.map { r to it } }
+    if (all.isEmpty()) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            Doodle(DoodleKind.SKIS, 110.dp, blob = AppColors.cobaltSoft)
+            Text("Heute keine Sprünge erkannt. Sprünge misst die App mit den Bewegungssensoren.", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+        }
+        return
+    }
+    val best = all.maxBy { it.second.airtime }
+    AppCard(fill = AppColors.cobaltSoft) {
+        Text("Wie hoch war das?", style = AppText.title, color = AppColors.ink, modifier = Modifier.markerMark())
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            JumpFigure("Airtime", Format.decimal(best.second.airtime, 1), "s", Modifier.weight(1f))
+            JumpFigure("Höhe", Format.decimal(best.second.height, 1), "m", Modifier.weight(1f))
+            JumpFigure("Landung", best.second.landingG?.let { Format.decimal(it, 1) } ?: "–", "G", Modifier.weight(1f))
+        }
+        Text("Bester Sprung in Abfahrt ${best.first + 1}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
+    }
+    AppCard {
+        Text("Sprünge je Abfahrt", style = AppText.eyebrow, color = AppColors.textPrimary)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            for ((r, jumps) in perRun) {
+                Column(Modifier.weight(1f).pressable { onSelect(r) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    repeat(jumps.size) { Box(Modifier.size(9.dp).background(AppColors.cobalt, CircleShape)) }
+                    Text("${r + 1}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppColors.textTertiary)
+                }
+            }
+        }
+    }
+    all.forEachIndexed { k, (r, jump) ->
+        AppCard(padding = Spacing.m, radius = Radius.m, onClick = { onSelect(r) }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                Box(Modifier.size(32.dp).background(AppColors.marker, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.ArrowOutward, null, tint = AppColors.ink, modifier = Modifier.size(16.dp))
+                }
+                Text("Sprung ${k + 1} · Abfahrt ${r + 1}", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                Text("${Format.decimal(jump.airtime, 1)} s", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun JumpFigure(title: String, value: String, unit: String, modifier: Modifier) {
+    AppCard(modifier, padding = Spacing.s, radius = Radius.m) {
+        Text(title, style = AppText.eyebrow, color = AppColors.textSecondary)
+        BigNumber(value, unit, AppText.metric)
+    }
+}
+
+// MARK: Gebiet
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AreaPage(summary: DaySummary, resort: Resort?, onSelect: (String) -> Unit) {
+    if (resort == null) {
+        Text("Für diesen Tag gibt es keine Skigebiets-Daten.", fontSize = 13.sp, color = AppColors.textSecondary)
+        return
+    }
+    val pistes = summary.pisteCounts.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+    val lifts = summary.liftCounts.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+    TileGrid(
+        2,
+        listOf(
+            { m -> StatTile("Pisten", "${pistes.size}", m, icon = Icons.Filled.Flag, chart = MiniChart.Bars(pistes.map { it.value.toDouble() })) },
+            { m -> StatTile("Lifte", "${lifts.size}", m, icon = Icons.Filled.Workspaces, tint = AppColors.lift, chart = MiniChart.Bars(lifts.map { it.value.toDouble() })) },
+        ),
+    )
+    SectionTitle("Pisten des Tages")
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = maxOf(1, ((maxWidth + Spacing.s) / (58.dp + Spacing.s)).toInt())
+        val cell = (maxWidth - Spacing.s * (columns - 1)) / columns
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            for ((key, count) in pistes) {
+                val piste = resort.pisteForGroup(key)
+                val shape = RoundedCornerShape(Radius.s)
+                Column(
+                    Modifier.width(cell).height(52.dp).pressable { onSelect(key) }.background(piste?.difficulty?.color ?: AppColors.run, shape).border(1.5.dp, AppColors.outline, shape),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(piste?.ref ?: resort.titleForGroup(key), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+                    Text("$count×", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.85f))
+                }
+            }
+        }
+    }
+    SectionTitle("Lifte des Tages")
+    AppCard(padding = Spacing.m) {
+        lifts.forEachIndexed { i, (key, count) ->
+            CountRow(resort.titleForGroup(key), AppColors.lift, count) { onSelect(key) }
+            if (i < lifts.lastIndex) HorizontalDivider(color = AppColors.stroke)
+        }
+    }
+}
