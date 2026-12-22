@@ -18,11 +18,13 @@ struct SkitrackerApp: App {
             RootView()
                 .environment(environment)
                 .modelContainer(environment.modelContainer)
+                .onOpenURL { environment.open($0) }
                 .task { await environment.tracking.restoreIfNeeded() }   // falls init zu früh war: harmlos
         }
         .onChange(of: scenePhase) { _, phase in
             let tracking = environment.tracking!
             tracking.isUIVisible = phase == .active
+            environment.updateCrewWatching()
             if phase == .background { tracking.flush() }   // vor dem Einfrieren sichern
             if phase == .active { environment.appBecameActive() }
         }

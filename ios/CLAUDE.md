@@ -39,7 +39,7 @@ Texte in der App auf Deutsch über `Localizable.xcstrings`.
 - **Komplett offline**: Tracking, Karte (Basiskarte, Gelände, Pisten, Lifte) und Pistenplan
   funktionieren ohne Netz (Samnaun = Roaming). Netz ist nur optional für Aktualisierungen.
 - Tracking startet **von Hand**; Auto-Start ist eine Option in den Einstellungen (Standard aus).
-- Daten **nur lokal** (SwiftData), kein Apple Health, keine Cloud. Export/Backup-Funktion Pflicht.
+- Daten **nur lokal** (SwiftData), kein Apple Health, keine Cloud (Ausnahme: Live-Crew, siehe unten). Export/Backup-Funktion Pflicht.
 
 ## Projekt-Fakten
 
@@ -76,7 +76,7 @@ Harte Regeln:
    `LiveAltitudeSource`, `LiveActivitySource`. Replay: `ReplaySensorSource` liefert alle
    Ereignisarten aus einer Datei. Neue Sensorart = neuer Fall in `SensorEvent`.
 3. Die `TrackingEngine` läuft unabhängig von der UI. Im Hintergrund keine UI-Updates,
-   keine Kartenberechnung, kein Netzwerk.
+   keine Kartenberechnung, kein Netzwerk (Ausnahme: Live-Crew sendet alle 15–60 s die Position).
    **UI-Werte gedrosselt veröffentlichen** (höchstens ~10× pro Sekunde, Muster siehe
    `SensorDebugModel` und `ReplaySensorSource`): Ein `@Observable`-Wert, der sich bei jedem
    Sensorereignis ändert, lässt SwiftUI bei schnellen Replays dauernd neu rendern und die
@@ -118,7 +118,8 @@ Harte Regeln:
 - Pistenplan: offizielles Ischgl-Bild, per `Tools/fetch_pistenplan.sh` geladen und eingebaut.
   **Nur private Nutzung**, vor einer Veröffentlichung entfernen.
 - Wetter (später): Open-Meteo (CC BY 4.0).
-- Zur Laufzeit beim Tracking keine Netzabfragen.
+- Zur Laufzeit beim Tracking keine Netzabfragen, außer für die Live-Crew (Gregs Wunsch 22.12.2026, dritte Ausnahme):
+  eigener Server in `../server`, verschlüsselt, nur mit Crew und eingeschaltetem Teilen. `../docs/features/live-crew.md`.
 
 ## Arbeitsablauf für Claude
 
@@ -466,6 +467,11 @@ Harte Regeln:
   an die Nummern hängen (`labels` in `ischgl.pistenplan.json`, aus dem Bild erkannt und von Hand geprüft; bei neuem
   Plan-Bild neu bestimmen). Version 3.4 (Build 27): Zeitregler (`SunTimePanel`, `SunService.preview`; nil = jetzt),
   geöffnet über den `SunChip`.
+- 23.12.2026: **Version 3.5 (Build 28): Live-Crew** (`../docs/features/live-crew.md`, Server in `../server`). `Core/Crew/LiveCrew.swift`
+  (Einladung, AES-GCM, Takt), `CrewLiveService`, `HTTPCrewTransport`, Ansichten in `Features/Profile/CrewLiveViews.swift`. Takt im
+  Hintergrund kommt aus `TrackingService.onHeartbeat` (alle 3 s), die Position aus `AppEnvironment.sharedPosition` (nie aus einem
+  Replay). URL-Schema `skitracker` in `Config/Info.plist`. UI-Test-Argument `-crewSample` (Beispiel-Server in der App).
+  DEVICE-VERIFY: Senden mit gesperrtem Bildschirm über Stunden, Link nach dem Signieren mit Sideloadly.
 
 ## Offene Fragen
 

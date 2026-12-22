@@ -67,7 +67,7 @@ struct MountainView: View {
                 hero(resort)
                 VStack(alignment: .leading, spacing: Spacing.l) {
                     if let totals { progressTiles(totals, resort) }
-                    if let pin = environment.friendPins.first {
+                    if let pin = environment.friendsOnMountain.first {
                         Button { environment.router.tab = .today } label: {
                             HStack(spacing: Spacing.m) {
                                 AvatarSticker(initial: pin.initial, color: pin.color, size: 40)

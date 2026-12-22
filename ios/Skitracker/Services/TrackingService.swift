@@ -41,6 +41,12 @@ final class TrackingService {
     /// Ob das Barometer in der letzten Aufnahme nicht reagiert hat, und das neue Urteil am Ende einer Aufnahme.
     @ObservationIgnored var barometerSuspect: () -> Bool = { false }
     @ObservationIgnored var onBarometerVerdict: ((_ works: Bool) -> Void)?
+    /// Letzter Standort der laufenden Aufzeichnung (ungedrosselt, auch im Hintergrund), für die Live-Crew.
+    @ObservationIgnored private(set) var latestLocation: LocationReading?
+    /// Alle paar Sekunden während der Aufzeichnung, auch im Hintergrund.
+    @ObservationIgnored var onHeartbeat: (() -> Void)?
+    @ObservationIgnored private var lastHeartbeat = Date.distantPast
+    static let heartbeatInterval: TimeInterval = 3
     /// Liefert den Modus für einen neuen Tag (aus den Einstellungen).
     @ObservationIgnored var trackingMode: () -> TrackingMode = { .ski }
 
@@ -256,6 +262,7 @@ final class TrackingService {
         powerState = policy.state
         lastMovement = nil
         leftResortAt = nil
+        latestLocation = nil
         workingSensors = SensorSnapshot()
         workingSensors.verticalTuning.barometerSuspect = barometerSuspect()
         recorder?.close()
@@ -343,12 +350,17 @@ final class TrackingService {
         if case .motion(let m) = event { fallDetector.noteMotion(m) }
         if case .location(let r) = event {
             latestAccuracy = r.horizontalAccuracy
+            latestLocation = r
             if mode.usesSkiSafetyRules, automationSettings().fallHint, let alert = fallDetector.process(r) {
                 fallAlert = alert
                 onFall?(alert)
             }
         }
         let now = Date.now
+        if now.timeIntervalSince(lastHeartbeat) >= Self.heartbeatInterval {
+            lastHeartbeat = now
+            onHeartbeat?()
+        }
         if now.timeIntervalSince(lastFlush) >= Self.flushInterval
             || engine.pendingPointCount >= Self.flushPointLimit {
             flush()

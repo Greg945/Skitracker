@@ -7,6 +7,9 @@ import Observation
 @Observable
 final class LiveCompass: NSObject, CLLocationManagerDelegate {
     private(set) var location: GeoPoint?
+    /// Zeitpunkt und Tempo (m/s) dieser Position.
+    @ObservationIgnored private(set) var updated: Date?
+    @ObservationIgnored private(set) var speed: Double?
     private(set) var altitude: Double?
     /// Genauigkeit der Position, m.
     private(set) var accuracy: Double?
@@ -45,6 +48,8 @@ final class LiveCompass: NSObject, CLLocationManagerDelegate {
         guard let l = locations.last, l.horizontalAccuracy >= 0 else { return }
         MainActor.assumeIsolated {
             location = GeoPoint(latitude: l.coordinate.latitude, longitude: l.coordinate.longitude)
+            updated = l.timestamp
+            speed = l.speed >= 0 ? l.speed : nil
             altitude = l.verticalAccuracy >= 0 ? l.altitude : nil
             accuracy = l.horizontalAccuracy
             course = l.course >= 0 && l.speed > 2 ? l.course : nil

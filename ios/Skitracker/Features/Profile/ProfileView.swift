@@ -236,6 +236,8 @@ private struct CrewPage: View {
         let friends = friends
         let opponent = friends.first { $0.id == opponentID } ?? friends.first
         PageScroll {
+            CrewLiveSection()
+
             if let ahead = CrewRanking.ahead(of: me, in: friends).first {
                 HStack(spacing: Spacing.m) {
                     AvatarSticker(initial: ahead.initial, color: ahead.color, size: 40)
@@ -289,7 +291,7 @@ private struct CrewPage: View {
                 .accessibilityIdentifier("crew.metric")
             LeaderboardCard(entries: CrewRanking.ranked(friends + [me], by: metric), meID: me.id, metric: metric)
 
-            SectionTitle(title: "Freunde", systemImage: "person.3.fill")
+            SectionTitle(title: "Crew-Karten", systemImage: "person.text.rectangle")
             VStack(spacing: 0) {
                 ForEach(friends) { f in
                     HStack(spacing: Spacing.m) {
@@ -342,7 +344,7 @@ private struct CrewPage: View {
             if let importMessage {
                 Banner(text: importMessage, systemImage: "info.circle", tint: Theme.accentText)
             }
-            Text("Ohne Server: Freunde schicken dir ihre Crew-Karte (Profil → Ich → „Meine Crew-Karte teilen“), du importierst sie hier. Live-Positionen echter Freunde kommen mit einem Server später.")
+            Text("Für Rangliste und Kopf an Kopf: Freunde schicken dir ihre Crew-Karte (Profil → Ich → „Meine Crew-Karte teilen“), du importierst sie hier.")
                 .font(.footnote)
                 .foregroundStyle(Theme.textSecondary)
         }

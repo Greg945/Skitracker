@@ -15,6 +15,7 @@ struct RootView: View {
         .tint(Theme.cobalt)
         .preferredColorScheme(.light)
         .sensoryFeedback(.selection, trigger: router.tab)
+        .sheet(item: Bindable(environment.crewLive).pendingInvite) { CrewJoinSheet(invite: $0) }
     }
 }
 

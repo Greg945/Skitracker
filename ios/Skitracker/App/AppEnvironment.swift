@@ -32,6 +32,9 @@ final class AppEnvironment {
     let weather: WeatherService
     /// Freunde (Crew-Karten) und der Beispielfreund.
     let crew: CrewStore
+    /// Live-Positionen der Crew über den eigenen Server.
+    let crewLive: CrewLiveService
+    @ObservationIgnored private var crewUsesCompass = false
     /// Navigation auf der Piste.
     let navigation: NavigationService
     /// Sonne und Schatten auf den Pisten.
@@ -79,6 +82,9 @@ final class AppEnvironment {
         weather = WeatherService(points: loaded.first.flatMap(WeatherPoints.init(resort:)))
         settings = TrackingSourceSettings(defaults: defaults, isolated: inMemory)
         crew = CrewStore(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
+        crewLive = ProcessInfo.processInfo.arguments.contains("-crewSample")   // UI-Test: Crew ohne Netz
+            ? SampleCrewTransport.service()
+            : CrewLiveService(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
         navigation = NavigationService(defaults: inMemory ? Self.testDefaults() : defaults)
         mapSettings = MapSettings(defaults: inMemory ? Self.testDefaults() : defaults)
         power = PowerSettingsStore(defaults: inMemory ? Self.testDefaults() : defaults)
@@ -139,6 +145,54 @@ final class AppEnvironment {
             tracking.fallAlert = .init(time: .now, coordinate: GeoPoint(latitude: 46.9705, longitude: 10.2915), speedBefore: 13.4)
         }
         autoStart = AutoStartService(tracking: tracking, settings: power, region: region)
+        connectCrew()
+    }
+
+    // MARK: Live-Crew
+
+    private func connectCrew() {
+        let crew = crew, tracking = tracking!, live = crewLive
+        live.profile = { CrewProfile(name: crew.myName, color: crew.myColor) }
+        live.isRecording = { [settings] in tracking.isRecording && settings.replayFileName == nil }
+        live.currentPosition = { [weak self] in self?.sharedPosition }
+        live.onStateChanged = { [weak self] in self?.updateCrewWatching() }
+        tracking.onHeartbeat = { live.tick() }
+        crew.onShownChanged = { [weak self] in self?.updateCrewWatching() }
+        crew.onProfileChanged = { live.profileChanged() }
+    }
+
+    /// Ansicht mit Freunden auf/zu, App sichtbar/unsichtbar, Crew gewechselt.
+    func updateCrewWatching() {
+        let watching = crew.isShown && tracking.isUIVisible
+        crewLive.isWatching = watching
+        // Ohne Aufzeichnung liefert der Kompass den eigenen Standort, aber nur, wenn er auch geteilt wird.
+        let needsCompass = watching && crewLive.isMember && !crewLive.isHidden
+        guard needsCompass != crewUsesCompass else { return }
+        crewUsesCompass = needsCompass
+        if needsCompass { compass.start() } else { compass.stop() }
+    }
+
+    /// Eigene Position für die Crew. Nie aus einem Replay: Das wäre ein falscher Ort.
+    private var sharedPosition: CrewPosition? {
+        if tracking.isRecording, settings.replayFileName == nil, let r = tracking.latestLocation {
+            // Im Stehen (Hütte) drosselt iOS das GPS; der letzte Ort stimmt dann weiter.
+            let resting = tracking.powerState == .stationary
+            guard r.horizontalAccuracy <= 200, Date.now.timeIntervalSince(r.timestamp) <= (resting ? 7200 : 120) else { return nil }
+            let speed = resting ? 0 : r.speed ?? 0
+            let activity: CrewPosition.Activity = tracking.powerState == .lift ? .lift : speed >= 1.5 ? .run : .idle
+            return CrewPosition(time: resting ? .now : r.timestamp, point: r.coordinate, speed: speed, activity: activity)
+        }
+        guard let p = compass.location, let updated = compass.updated, let accuracy = compass.accuracy,
+              accuracy <= 200, Date.now.timeIntervalSince(updated) <= 120 else { return nil }
+        let speed = compass.speed ?? 0
+        return CrewPosition(time: updated, point: p, speed: speed, activity: speed >= 1.5 ? .run : .idle)
+    }
+
+    /// Einladungslink aus dem Browser (`skitracker://join#…`).
+    func open(_ url: URL) {
+        guard url.scheme == "skitracker", crewLive.open(url.absoluteString) else { return }
+        router.tab = .profile
+        router.profilePage = .crew
     }
 
     /// Im Test (UI-Tests, Vorschau) eigene, leere Einstellungen, damit nichts vom Gerät hineinspielt.
