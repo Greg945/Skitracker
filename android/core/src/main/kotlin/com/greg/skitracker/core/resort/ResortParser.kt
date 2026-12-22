@@ -39,6 +39,7 @@ object ResortParser {
                 isArea = p.bool("area") ?: false, isConnection = p.bool("connection") ?: false,
                 line = line, length = p.dbl("length") ?: GeoMath.length(line),
                 minElevation = p.dbl("minEle"), maxElevation = p.dbl("maxEle"),
+                elevations = (p["__elevations"] as? JsonArray)?.map { it.jsonPrimitive.doubleOrNull ?: 0.0 },
             )
         }
         val lifts = features(liftsGeoJson).mapNotNull { (line, p) ->
@@ -66,12 +67,20 @@ object ResortParser {
             val geometry = o["geometry"] as? JsonObject
             val props = o["properties"] as? JsonObject ?: JsonObject(emptyMap())
             val coords = geometry?.get("coordinates")
+            var props2 = props
             val line = when ((geometry?.get("type") as? JsonPrimitive)?.content) {
-                "LineString" -> points(coords as JsonArray)
+                "LineString" -> {
+                    // Höhe je Punkt (dritte Koordinate), wenn alle Punkte eine haben
+                    val raw = coords as JsonArray
+                    if (raw.isNotEmpty() && raw.all { it.jsonArray.size > 2 }) {
+                        props2 = JsonObject(props + ("__elevations" to JsonArray(raw.map { it.jsonArray[2] })))
+                    }
+                    points(raw)
+                }
                 "Polygon" -> (coords as JsonArray).firstOrNull()?.let { points(it.jsonArray) } ?: emptyList()
                 else -> emptyList()
             }
-            line to props
+            line to props2
         }
     }
 

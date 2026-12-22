@@ -144,6 +144,8 @@ data class Piste(
     val length: Double,
     val minElevation: Double?,
     val maxElevation: Double?,
+    /** Höhe je Punkt von [line] (aus dem Paket), für Richtung bergab und Navigation. */
+    val elevations: List<Double>? = null,
 ) {
     /** Gruppiert Wege zu „einer Piste“: Nummer, sonst Name, sonst der Weg selbst. */
     val groupKey: String
