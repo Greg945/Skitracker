@@ -161,8 +161,8 @@ nonisolated enum TurnSegmentation {
         let fromImu = imuCount > n / 2
         let fLat: [Double], fUp: [Double]
         if fromImu {
-            fLat = filtfilt(s.indices.map { s[$0].imuForceLateral ?? aLat[$0] }, cutoff: tuning.lowPassHz, dt: dt)
-            fUp = filtfilt(s.indices.map { s[$0].imuForceUp ?? (g + aUp[$0]) }, cutoff: tuning.lowPassHz, dt: dt)
+            fLat = lowPass(s.indices.map { s[$0].imuForceLateral ?? aLat[$0] }, cutoff: tuning.lowPassHz, dt: dt)
+            fUp = lowPass(s.indices.map { s[$0].imuForceUp ?? (g + aUp[$0]) }, cutoff: tuning.lowPassHz, dt: dt)
         } else {
             fLat = aLat
             fUp = aUp.map { g + $0 }
@@ -211,12 +211,10 @@ nonisolated enum TurnSegmentation {
             let peak = onSlope(lean[peakIdx])
             guard peak >= tuning.minLean else { continue }
             let direction: Turn.Direction = lean[peakIdx] >= 0 ? .left : .right
-            // Radius im Scheitel: Median von v/|ω| über ±0,1 s um die stärkste Kurvenlage
-            let w = max(1, Int((0.1 / dt).rounded()))
-            let middle = max(a, peakIdx - w)...min(b, peakIdx + w)
-            let radii = middle.compactMap { i -> Double? in
-                abs(omega[i]) > 1e-3 && speed[i] >= tuning.minSpeed ? speed[i] / abs(omega[i]) : nil
-            }
+            // Radius im Scheitel: v/|ω| genau bei der stärksten Kurvenlage. ω ist schon tiefpassgefiltert; ein Median
+            // über die Nachbarn mittelt kein Rauschen mehr weg, macht den Radius aber gut 1 % zu groß.
+            let apex: Double? = abs(omega[peakIdx]) > 1e-3 && speed[peakIdx] >= tuning.minSpeed
+                ? speed[peakIdx] / abs(omega[peakIdx]) : nil
             let allRadii = seg.compactMap { i -> Double? in
                 abs(omega[i]) > 0.05 && speed[i] >= tuning.minSpeed ? speed[i] / abs(omega[i]) : nil
             }
@@ -238,7 +236,7 @@ nonisolated enum TurnSegmentation {
             turns.append(Turn(
                 index: turns.count + 1, direction: direction, start: s[a].t, end: s[b].t, startSample: a, endSample: b,
                 distance: distance, altitudeLoss: loss,
-                radius: radii.isEmpty ? (allRadii.min() ?? 0) : TurnReport.median(radii),
+                radius: apex ?? allRadii.min() ?? 0,
                 minRadius: allRadii.min() ?? 0,
                 peakLean: peak, meanLean: seg.map { onSlope(lean[$0]) }.reduce(0, +) / Double(seg.count),
                 forceLean: forceLean, forceFromImu: fromImu, uncertain: abs(forceLean - peak) > tuning.crossCheckLean,
@@ -295,8 +293,8 @@ nonisolated enum TurnSegmentation {
         guard dt > 0 else { return nil }
         // 1. Geschwindigkeitsvektor mitteln (Pendeln des Rumpfs heraus), Beschleunigung daraus
         let half = max(1, Int((tuning.velocityWindow / dt / 2).rounded()))
-        let vE = boxMean(s.map(\.vEast), half: half), vN = boxMean(s.map(\.vNorth), half: half)
-        let vU = boxMean(s.map(\.vUp), half: half)
+        let mean = { (x: [Double]) in restored(x) { boxMean($0, half: half) } }
+        let vE = mean(s.map(\.vEast)), vN = mean(s.map(\.vNorth)), vU = mean(s.map(\.vUp))
         let aE = derivative(vE, dt: dt), aN = derivative(vN, dt: dt), aU = derivative(vU, dt: dt)
         var speed = [Double](repeating: 0, count: n), omega = [Double](repeating: 0, count: n)
         var aLat = [Double](repeating: 0, count: n)
@@ -309,9 +307,9 @@ nonisolated enum TurnSegmentation {
             aLat[i] = cross / speed[i]
         }
         // 2. nullphasig tiefpassen
-        return Kinematics(dt: dt, speed: speed, omega: filtfilt(omega, cutoff: tuning.lowPassHz, dt: dt),
-                          aLat: filtfilt(aLat, cutoff: tuning.lowPassHz, dt: dt),
-                          aUp: filtfilt(aU, cutoff: tuning.lowPassHz, dt: dt))
+        return Kinematics(dt: dt, speed: speed, omega: lowPass(omega, cutoff: tuning.lowPassHz, dt: dt),
+                          aLat: lowPass(aLat, cutoff: tuning.lowPassHz, dt: dt),
+                          aUp: lowPass(aU, cutoff: tuning.lowPassHz, dt: dt))
     }
 
     /// Wie stark das iPhone (Oberkörper) die Kurven mitdreht: Verhältnis Drehrate der Bahn zu Drehrate des
@@ -336,7 +334,7 @@ nonisolated enum TurnSegmentation {
             }
             phone[i] = count > 0 ? sum / Double(count) : (i > 0 ? phone[i - 1] : 0)
         }
-        phone = filtfilt(phone, cutoff: tuning.lowPassHz, dt: k.dt)
+        phone = lowPass(phone, cutoff: tuning.lowPassHz, dt: k.dt)
         var sp = 0.0, sb = 0.0, turning = 0
         for i in s.indices where k.speed[i] >= tuning.minSpeed {
             sp += k.omega[i] * k.omega[i]
@@ -356,6 +354,20 @@ nonisolated enum TurnSegmentation {
     }
 
     // MARK: Signalverarbeitung
+
+    /// Glättet und rechnet den Verlust zurück: S(x) + S(x − S(x)). Jede Glättung flacht die Spitze einer Kurve ab
+    /// (Radius zu groß, Kurvenlage zu klein). Bleibt vom Signal der Anteil G, sind es so 1 − (1 − G)²: bei
+    /// Schwungfrequenz fast 1, hohe Frequenzen (Rauschen, Pendeln) bleiben gedämpft.
+    static func restored(_ x: [Double], smooth: ([Double]) -> [Double]) -> [Double] {
+        let y = smooth(x)
+        let rest = smooth(zip(x, y).map { $0 - $1 })
+        return zip(y, rest).map { $0 + $1 }
+    }
+
+    /// Nullphasiger Tiefpass mit zurückgerechnetem Verlust.
+    static func lowPass(_ x: [Double], cutoff: Double, dt: Double) -> [Double] {
+        restored(x) { filtfilt($0, cutoff: cutoff, dt: dt) }
+    }
 
     static func boxMean(_ x: [Double], half: Int) -> [Double] {
         var prefix = [0.0]

@@ -38,6 +38,37 @@ struct TrackingServiceTests {
         #expect(repo.storedSegments(of: day)?.isEmpty == false)
     }
 
+    /// Barometer blockiert: Der Dienst meldet es am Ende, die nächste Aufnahme beginnt dann mit GPS-Höhe.
+    @Test func blockedBarometerIsRememberedForTheNextDay() async throws {
+        let repo = DayRepository(container: try PersistenceController.makeContainer(inMemory: true))
+        let item = try #require(ReplayCatalog().items().first { $0.url.lastPathComponent == "ischgl_synthetic_day.skireplay" })
+        var log = try await ReplayParser.load(contentsOf: item.url)
+        for i in log.entries.indices {
+            if case .altitude(var r) = log.entries[i].event {
+                r.relativeAltitude = 0
+                log.entries[i].event = .altitude(r)
+            }
+        }
+        let blocked = log
+        let service = TrackingService(repository: repo) { [ReplaySensorSource(log: blocked, speed: .infinity)] }
+        var suspect = false
+        service.barometerSuspect = { suspect }
+        service.onBarometerVerdict = { suspect = !$0 }
+        func record() async throws {
+            await service.start()
+            for _ in 0..<200 where service.state != .idle { try await Task.sleep(for: .milliseconds(50)) }
+        }
+        try await record()
+        #expect(suspect)
+        try await record()
+        #expect(suspect)
+        let days = try repo.allDays()
+        #expect(days.count == 2)
+        // Ein Tag beginnt noch mit dem Barometer, der andere hat nur GPS-Höhe
+        let onlyGPS = days.map { repo.storedPoints(of: $0).allSatisfy { $0.altitudeSource == .gps } }
+        #expect(onlyGPS.count { $0 } == 1)
+    }
+
     @Test func restoreResumesActiveDay() async throws {
         let (service, repo, _) = try await makeService()
         let day = try repo.startDay(at: .now)   // simuliert: App wurde während der Aufnahme beendet

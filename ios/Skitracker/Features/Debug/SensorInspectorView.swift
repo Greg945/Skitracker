@@ -135,7 +135,7 @@ struct SensorInspectorView: View {
             if snap.altitudeCount == 0 {
                 Text("Keine Werte. Im Simulator gibt es kein Barometer.")
             } else {
-                Text("k ≈ 1: Das Barometer folgt dem GPS. Unter 0,4 reagiert es nicht (z. B. dichte Tasche), dann kommt die Höhe aus dem GPS. Geprüft wird erst ab 8 m Höhenänderung.")
+                Text("k ≈ 1: Das Barometer folgt dem GPS. Unter 0,4 reagiert es nicht (z. B. dichte Tasche), dann kommt die Höhe aus dem GPS. Geprüft wird erst ab 8 m Höhenänderung. Hat es in der letzten Aufnahme nicht reagiert, beginnt die nächste gleich mit GPS.")
             }
         }
     }

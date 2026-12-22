@@ -25,7 +25,7 @@ struct TurnSegmentationTests {
         // Schwünge im Bereich der Soll-Schwünge (die Demo zählt den letzten, auslaufenden Bogen nicht)
         let inside = report.turns.filter { $0.mid + offset > first.start && $0.mid + offset < last.end }
         #expect(inside.count == truth.count, "\(inside.count) statt \(truth.count) Schwünge")
-        var worst = (duration: 0.0, radius: 0.0, lean: 0.0)
+        var worst = (duration: 0.0, radius: 0.0, lean: 0.0), bias = (radius: 0.0, lean: 0.0)
         for t in truth {
             let mid = (t.start + t.end) / 2
             let found = try #require(report.turns.min { abs($0.mid + offset - mid) < abs($1.mid + offset - mid) })
@@ -33,12 +33,17 @@ struct TurnSegmentationTests {
             worst.duration = max(worst.duration, abs(found.duration - (t.end - t.start)))
             worst.radius = max(worst.radius, abs(found.radius - t.radius) / t.radius)
             worst.lean = max(worst.lean, abs(found.peakLean - t.lean))
+            bias.radius += (found.radius - t.radius) / t.radius / Double(truth.count)
+            bias.lean += (found.peakLean - t.lean) / Double(truth.count)
         }
-        print("Schwünge:", report.turns.count, "schlechteste Abweichung", worst)
+        print("Schwünge:", report.turns.count, "schlechteste Abweichung", worst, "im Mittel", bias)
         // Seit den gleichmäßigen Ausgabepunkten (Verfahren 5) 0,043 s, 10 %, 1,8° (vorher 0,083 s, 16 %, 3,0°)
         #expect(worst.duration <= 0.06, "Dauer \(worst.duration) s")
         #expect(worst.radius <= 0.12, "Radius \(worst.radius * 100) %")
         #expect(worst.lean <= 2, "Kurvenlage \(worst.lean)°")
+        // Glättungsverlust zurückgerechnet: im Mittel 1,9 % und −0,24° (vorher 4,7 % und −0,75°)
+        #expect(abs(bias.radius) <= 0.03, "Radius im Mittel \(bias.radius * 100) %")
+        #expect(abs(bias.lean) <= 0.4, "Kurvenlage im Mittel \(bias.lean)°")
     }
 
     /// Ausgabe im festen 25-Hz-Raster. Mit Zeitstempeln ab 1970 (Android) statt 2001 runden sie in der letzten
@@ -158,6 +163,19 @@ struct TurnSegmentationTests {
         let expected = (7.5 / 1.25).squareRoot() - 1.2
         #expect(abs(first.start - (tGo + 1.2)) <= 0.2, "Beginn \(first.start - tGo) s nach dem Losfahren")
         #expect(abs(first.duration - expected) <= 0.2, "Dauer \(first.duration) s statt \(expected) s")
+    }
+
+    /// Der Glättungsverlust bei Schwungfrequenz (0,5 Hz) ist fast weg, Rauschen bei 8 Hz bleibt gedämpft.
+    @Test func restoredSmoothingKeepsThePeak() {
+        let dt = 0.04
+        func amplitude(_ hz: Double, _ smooth: ([Double]) -> [Double]) -> Double {
+            smooth((0..<1000).map { sin(2 * .pi * hz * Double($0) * dt) })[300..<700].map(abs).max() ?? 0
+        }
+        let plain = { (x: [Double]) in TurnSegmentation.boxMean(x, half: 4) }
+        let restored = { (x: [Double]) in TurnSegmentation.restored(x, smooth: plain) }
+        #expect(amplitude(0.5, plain) < 0.96)
+        #expect(amplitude(0.5, restored) > 0.995)
+        #expect(amplitude(8) { TurnSegmentation.lowPass($0, cutoff: 1.5, dt: dt) } < 0.01)
     }
 
     @Test func filtersBehave() {

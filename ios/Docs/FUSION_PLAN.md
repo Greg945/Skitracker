@@ -611,6 +611,27 @@ rechnet aber mit einem festen Schritt. `FusionEngine.resample` legt die geglätt
 
 Testschwellen entsprechend enger (2°, 12 %, 0,06 s).
 
+### Schwungradius ohne Glättungsverlust (22.12.2026, Version 3.1 Build 24)
+
+Auch mit der exakten Bahn der Demo kam `TurnSegmentation` auf im Mittel 3,3 % zu große Radien: Mittelwert über 0,3 s
+und Tiefpass flachen die Spitze der Krümmung ab, der Median über ±0,1 s um den Scheitel kommt dazu. Weniger glätten
+hilft nur wenig und lässt mehr Rauschen durch. Jetzt S(x) + S(x − S(x)) (`restored`) und Radius genau im Scheitel.
+
+| 5 Simulationen (Demo + 4 andere Rauschfolgen) | vorher | jetzt |
+|---|---|---|
+| Radius, mittlerer Fehler | +2,6 … +4,7 % | −0,1 … +1,9 % |
+| Radius, größter Fehler je Simulation | 7,6 … 10,6 % | 5,5 … 9,8 % |
+| Kurvenlage, mittlerer Fehler | −0,52 … −0,75° | −0,03 … −0,24° |
+| Kurvenlage, größter Fehler | 1,35 … 1,77° | 1,11 … 1,53° |
+
+Der Rest ist Zufall je Schwung (GPS, Kippfehler der Lage), kein fester Fehler mehr.
+
+### Barometer reagiert dauerhaft nicht (22.12.2026, Version 3.1 Build 24)
+
+In vier Aufnahmen vom 20. und 22.12. lag der Luftdruck immer zwischen 100,748 und 100,763 kPa (15 Pa, gut 1 m), auch
+im Auto bei rund 70 m GPS-Höhenunterschied. Das ist kein Tascheneffekt. Der Ausfall wurde jedes Mal
+erkannt, aber erst nach 2–8 min. Deshalb merkt sich die App das Urteil (`VerticalTuning.barometerSuspect`).
+
 ## 11. Prüfung am Gerät und am Berg (DEVICE-VERIFY)
 
 1. **Probe-Test Vorzeichen/Einheiten** (Phase 0): iPhone flach, Display oben: `gravity + userAcceleration ≈ (0, 0, −1)`, Zeitstempel in Sekunden seit Gerätestart, Quaternion-Richtung (die App erkennt sie selbst; in der fusionierten Bahn sollte „Lage unsicher“ selten sein).

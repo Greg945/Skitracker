@@ -446,7 +446,9 @@ Harte Regeln:
   Abschnitt 11 (Treppentest). Mac-Prüfstände für Höhe liegen nur im Scratchpad. Gregs Spaziergang kommt nie ins
   Repo, Tests sind synthetisch. Build 22 (22.12.): im GPS-Modus zählt im Stand nichts (`VerticalEstimator.isMoving`),
   Moduswechsel schließt an die Höhe vor dem auslösenden Fix an. Build 23 (22.12.): fusionierte Bahn in festem
-  40-ms-Raster (`FusionEngine.resample`, `FusedRun.algorithmVersion` 5).
+  40-ms-Raster (`FusionEngine.resample`, `FusedRun.algorithmVersion` 5). Build 24 (22.12.): Glättungsverlust in
+  `TurnSegmentation` zurückgerechnet; Barometer-Urteil gemerkt (`VerticalTuning.barometerSuspect`), denn Gregs
+  Barometer steht auf 100,75 kPa fest (Sensor am iPhone reagiert nicht).
 
 ## Offene Fragen
 

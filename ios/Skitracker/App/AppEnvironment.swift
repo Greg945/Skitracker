@@ -94,6 +94,11 @@ final class AppEnvironment {
         tracking.automationSettings = { power.automation }
         let modeSettings = settings
         tracking.trackingMode = { modeSettings.walkingTest ? .walkingTest : .ski }
+        // Replays bringen ihr eigenes Barometer mit und sagen nichts über dieses iPhone
+        tracking.barometerSuspect = { modeSettings.replayFileName == nil && modeSettings.barometerSuspect }
+        tracking.onBarometerVerdict = { works in
+            if modeSettings.replayFileName == nil { modeSettings.barometerSuspect = !works }
+        }
         let region = loaded.first.flatMap { ResortRegion.around($0.manifest) }
         tracking.resortRegion = region
         tracking.battery = BatteryMeter(store: power)
@@ -217,6 +222,7 @@ final class TrackingSourceSettings {
     static let speedKey = "trackingReplaySpeed"
     static let recordRawKey = "recordRawData"
     static let walkingTestKey = "walkingTest"
+    static let barometerSuspectKey = "barometerSuspect"
 
     /// Dateiname eines Replays oder nil für Live-Sensoren.
     var replayFileName: String? {
@@ -236,6 +242,10 @@ final class TrackingSourceSettings {
     var walkingTest: Bool {
         didSet { if !isolated { defaults.set(walkingTest, forKey: Self.walkingTestKey) } }
     }
+    /// Das Barometer dieses iPhones hat zuletzt nicht reagiert; die nächste Aufnahme beginnt mit GPS-Höhe.
+    var barometerSuspect: Bool {
+        didSet { if !isolated { defaults.set(barometerSuspect, forKey: Self.barometerSuspectKey) } }
+    }
     @ObservationIgnored private let isolated: Bool
 
     /// `isolated` (UI-Tests): Testmodus Gehen nur per Startargument `-walkingTest YES`, nie vom Gerät übernommen
@@ -246,6 +256,7 @@ final class TrackingSourceSettings {
         walkingTest = isolated
             ? ProcessInfo.processInfo.arguments.contains("-walkingTest") && defaults.bool(forKey: Self.walkingTestKey)
             : defaults.bool(forKey: Self.walkingTestKey)
+        barometerSuspect = isolated ? false : defaults.bool(forKey: Self.barometerSuspectKey)
         replayFileName = defaults.string(forKey: Self.replayKey).flatMap { $0.isEmpty ? nil : $0 }
         replaySpeed = defaults.object(forKey: Self.speedKey) != nil ? defaults.double(forKey: Self.speedKey) : 60
         recordRawData = defaults.object(forKey: Self.recordRawKey) as? Bool ?? true

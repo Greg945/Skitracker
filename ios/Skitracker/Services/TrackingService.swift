@@ -38,6 +38,9 @@ final class TrackingService {
     /// Faktor der Live-Kurvenlage (Bahn-/iPhone-Drehrate, 1 = noch keine fusionierte Abfahrt heute).
     private(set) var liveBodyTurnRatio = 1.0
     @ObservationIgnored private var workingTechnique = LiveTechnique()
+    /// Ob das Barometer in der letzten Aufnahme nicht reagiert hat, und das neue Urteil am Ende einer Aufnahme.
+    @ObservationIgnored var barometerSuspect: () -> Bool = { false }
+    @ObservationIgnored var onBarometerVerdict: ((_ works: Bool) -> Void)?
     /// Liefert den Modus für einen neuen Tag (aus den Einstellungen).
     @ObservationIgnored var trackingMode: () -> TrackingMode = { .ski }
 
@@ -146,7 +149,7 @@ final class TrackingService {
         do {
             mode = trackingMode()
             let day = try repository.startDay(at: .now, mode: mode)
-            engine = TrackingEngine(tuning: mode.trackingTuning)
+            engine = TrackingEngine(tuning: trackingTuning(for: mode))
             liveBodyTurnRatio = engine.bodyTurnRatio
             dayPoints = []
             segments = []
@@ -163,7 +166,7 @@ final class TrackingService {
         guard state == .idle, let day = try? repository.activeDay() else { return }
         state = .starting
         mode = day.mode
-        engine = repository.engine(of: day) ?? TrackingEngine(tuning: mode.trackingTuning)
+        engine = repository.engine(of: day) ?? TrackingEngine(tuning: trackingTuning(for: mode))
         liveBodyTurnRatio = engine.bodyTurnRatio
         dayPoints = repository.points(of: day)
         workingTechnique = LiveTechnique(points: dayPoints, tuning: mode.trackingTuning.motion)
@@ -185,6 +188,7 @@ final class TrackingService {
         let imuFiles = recorder.map { [$0.imuURL] } ?? []
         recorder?.close()
         recorder = nil
+        if let works = engine.verticalEstimator.barometerWorks(tuning: .standard) { onBarometerVerdict?(works) }
         if let day {
             do {
                 try repository.finish(day, engine: engine, remaining: engine.drainPoints())
@@ -227,6 +231,12 @@ final class TrackingService {
 
     // MARK: Intern
 
+    private func trackingTuning(for mode: TrackingMode) -> TrackingTuning {
+        var t = mode.trackingTuning
+        t.vertical.barometerSuspect = barometerSuspect()
+        return t
+    }
+
     private func begin(day: SkiDayRecord) async throws {
         let sources = try await makeSources()
         self.day = day
@@ -236,7 +246,9 @@ final class TrackingService {
         savingReason = nil
         lastAutoSaveCheck = .distantPast
         checkAutoSave(force: true)
-        policy = PowerPolicy(settings: effectiveSettings(), tuning: mode.powerTuning)
+        var powerTuning = mode.powerTuning
+        powerTuning.vertical.barometerSuspect = barometerSuspect()
+        policy = PowerPolicy(settings: effectiveSettings(), tuning: powerTuning)
         configurables = sources.compactMap { $0 as? any LocationConfigurable }
         pausables = sources.compactMap { $0 as? any MotionPausable }
         motionSources = sources.compactMap { $0 as? any MotionConfigurable }
@@ -245,6 +257,7 @@ final class TrackingService {
         lastMovement = nil
         leftResortAt = nil
         workingSensors = SensorSnapshot()
+        workingSensors.verticalTuning.barometerSuspect = barometerSuspect()
         recorder?.close()
         recorder = makeRecorder()
         if let recorder { repository.setRawReplay(recorder.url.lastPathComponent, for: day) }

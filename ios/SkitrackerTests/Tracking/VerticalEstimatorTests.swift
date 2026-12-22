@@ -90,8 +90,10 @@ struct VerticalEstimatorTests {
     }
 
     /// `switches`: Moduswechsel ab 5 s nach dem ersten Ereignis (davor kommt oft GPS vor dem ersten Barometer).
-    static func run(_ events: [SensorEvent]) -> Run {
-        var r = Run(engine: TrackingEngine())
+    static func run(_ events: [SensorEvent], suspect: Bool = false) -> Run {
+        var tuning = TrackingTuning.standard
+        tuning.vertical.barometerSuspect = suspect
+        var r = Run(engine: TrackingEngine(tuning: tuning))
         var mode: AltitudeSource?
         let start = events.first?.timestamp ?? t0
         for e in events {
@@ -109,6 +111,45 @@ struct VerticalEstimatorTests {
     }
 
     static func relativeError(_ a: Double, _ b: Double) -> Double { abs(a - b) / b }
+
+    // MARK: Gedächtnis: Barometer reagierte zuletzt nicht
+
+    /// Nach einem Ausfall beginnt die nächste Aufnahme mit GPS-Höhe: kein Wechsel mehr, Höhenmeter von Anfang an.
+    @Test func suspectBarometerStartsWithGPS() {
+        let day = Self.day(baro: .blocked)
+        let first = Self.run(day.events)
+        #expect(first.engine.verticalEstimator.barometerWorks(tuning: .standard) == false)
+        let next = Self.run(day.events, suspect: true)
+        #expect(next.switches.isEmpty)
+        #expect(next.points.allSatisfy { $0.altitudeSource == .gps })
+        #expect(next.engine.verticalEstimator.barometerWorks(tuning: .standard) == false)
+        let (a, b) = (next.engine.metrics.ascent, first.engine.metrics.ascent)
+        print("verdächtig: Hm", a, "statt", b, "Wahrheit", day.ascent)
+        #expect(Self.relativeError(a, day.ascent) < 0.1)
+        #expect(Self.relativeError(a, day.ascent) < Self.relativeError(b, day.ascent))
+    }
+
+    /// Misst das Barometer wieder, kommt es im ersten Lift zurück und gilt danach als gesund.
+    @Test func recoveredBarometerIsUsedAgain() {
+        let day = Self.day(baro: .healthy(driftPerHour: 2))
+        let r = Self.run(day.events, suspect: true)
+        #expect(r.switches.count == 1)
+        #expect(r.switches.first?.mode == .barometer)
+        #expect((r.switches.first?.t ?? .infinity) <= 180)
+        #expect(r.engine.verticalEstimator.barometerWorks(tuning: .standard) == true)
+        #expect(Self.relativeError(r.engine.metrics.ascent, day.ascent) < 0.05)
+    }
+
+    /// Ohne Höhenänderung kein Urteil: das gemerkte bleibt stehen.
+    @Test func noVerdictWithoutElevation() {
+        var e = VerticalEstimator()
+        for i in 0..<600 {
+            let t = Self.t0 + Double(i)
+            e.addBarometer(0, at: t, tuning: .standard)
+            e.addGPS(altitude: 500, verticalAccuracy: 4, speed: 1.5, at: t, tuning: .standard)
+        }
+        #expect(e.barometerWorks(tuning: .standard) == nil)
+    }
 
     // MARK: 1. Barometer blockiert
 

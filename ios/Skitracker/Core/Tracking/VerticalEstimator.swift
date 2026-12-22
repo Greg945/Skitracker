@@ -63,6 +63,9 @@ nonisolated struct VerticalTuning: Codable, Hashable, Sendable {
     var transitionTime: TimeInterval = 60
     /// Höhenmeter-Hysterese im GPS-Modus (m); im Barometer-Modus gilt `TrackingTuning.altitudeHysteresis`.
     var gpsHysteresis = 4.0
+    /// Das Barometer hat in der letzten Aufnahme nicht reagiert: gleich mit der GPS-Höhe beginnen, statt den Ausfall
+    /// jedes Mal neu zu suchen. Misst es wieder richtig, wechselt die laufende Prüfung zurück.
+    var barometerSuspect = false
 
     static let standard = VerticalTuning()
 
@@ -101,6 +104,7 @@ nonisolated struct VerticalTuning: Codable, Hashable, Sendable {
         t.startFixes = value(.startFixes, t.startFixes)
         t.transitionTime = value(.transitionTime, t.transitionTime)
         t.gpsHysteresis = value(.gpsHysteresis, t.gpsHysteresis)
+        t.barometerSuspect = value(.barometerSuspect, t.barometerSuspect)
         self = t
     }
 
@@ -282,6 +286,17 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         }
     }
 
+    /// Urteil über das Barometer am Ende einer Aufnahme: true = folgt dem GPS, false = reagiert nicht,
+    /// nil = nicht zu entscheiden (kein Barometer, zu wenig Höhenänderung oder nur gestört).
+    func barometerWorks(tuning: VerticalTuning) -> Bool? {
+        guard hasBarometer, let check = lastCheck else { return nil }
+        switch mode {
+        case .barometer?: return check.isPlausible(tuning) ? true : nil
+        case .gps?: return check.slope < tuning.implausibleSlope ? false : nil
+        case nil: return nil
+        }
+    }
+
     /// GPS-Höhe des Filters, nil vor der ersten brauchbaren Messung.
     var gpsHeight: Double? { kfH ?? lastRawGPS }
 
@@ -303,12 +318,12 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         tick(t)
         if !hasBarometer {
             hasBarometer = true
-            // Erstes Barometer: Modus Barometer (Startzustand plausibel). Versatz so, dass es stetig weitergeht;
+            // Erstes Barometer: Modus Barometer (Startzustand plausibel, außer es fiel zuletzt aus). Versatz so, dass es stetig weitergeht;
             // der Startversatz kommt danach aus dem Median der nächsten GPS-Fixes.
             if let h = altitude { offset = h - relative }
             startFixes = []
             offsetFinal = false
-            setMode(.barometer, at: t, from: nil, tuning: tuning)
+            setMode(tuning.barometerSuspect ? .gps : .barometer, at: t, from: nil, tuning: tuning)
         }
         rel = relative
         if offset == nil, let h = gpsHeight ?? absoluteStart { offset = h - relative }
@@ -337,7 +352,7 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         let before = self.altitude
         tick(t)
         if kfH == nil { lastRawGPS = z }
-        if mode == nil { setMode(hasBarometer ? .barometer : .gps, at: t, from: nil, tuning: tuning) }
+        if mode == nil { setMode(hasBarometer && !tuning.barometerSuspect ? .barometer : .gps, at: t, from: nil, tuning: tuning) }
         guard tuning.isReliable(verticalAccuracy: verticalAccuracy), let vAcc = verticalAccuracy else { return }
         filterGPS(z, variance: tuning.gpsVariance(verticalAccuracy: vAcc), at: t, tuning: tuning)
 

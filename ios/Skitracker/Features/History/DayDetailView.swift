@@ -1024,7 +1024,7 @@ struct ElementCountRow: View {
 enum AltitudeSourceNote {
     static func text(_ spans: [VerticalReanalysis.Span]) -> String? {
         guard !spans.isEmpty else { return nil }
-        if spans.allSatisfy(\.noBarometer) { return String(localized: "Höhe aus GPS: kein Barometer.") }
+        if spans.allSatisfy(\.noBarometer) { return String(localized: "Höhe aus GPS: Barometer fehlt oder reagiert nicht.") }
         let times = spans.prefix(3).map { s in
             "\(s.start.formatted(date: .omitted, time: .shortened))–\(s.end.formatted(date: .omitted, time: .shortened))"
         }.joined(separator: ", ")

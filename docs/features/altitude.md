@@ -1,6 +1,6 @@
 # Höhe und Barometer-Prüfung
 
-**Stand:** iOS ✅ seit 3.1 (Build 21) · Android ✅ seit 0.3 (Build 6)
+**Stand:** iOS ✅ seit 3.1 (Build 21), Gedächtnis für ein ausgefallenes Barometer seit Build 24 · Android ✅ seit 0.3 (Build 6)
 
 ## Was es tut
 Die Höhe kommt aus dem Barometer, solange es zum GPS passt. Reagiert das Barometer nicht (z. B. Öffnung in einer
@@ -20,6 +20,11 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
   - Unplausibel: k < 0,4 oder k > 2,5 oder Restfehler > max(4 m, 3 × Rauschen der Referenz).
   - Wieder plausibel: 0,7 < k < 1,4 und Restfehler unter der Grenze.
   - Ein Urteil muss 20 s bestehen, bevor der Modus wechselt.
+- **Gedächtnis** (iOS seit 3.1 Build 24, Android ⏳): Am Ende einer Aufnahme steht ein Urteil fest: reagiert nicht
+  (GPS-Modus und k < 0,4), folgt dem GPS (Barometer-Modus und plausibel) oder unklar (dann bleibt das alte). Hat das
+  Barometer nicht reagiert, beginnt die nächste Aufnahme gleich im GPS-Modus, statt den Ausfall erst nach einigen
+  Minuten zu finden. Misst es wieder, wechselt die laufende Prüfung zurück (etwa 2–3 min im ersten Lift).
+  Replays ändern das Urteil nicht.
 - **Barometer-Modus**: Höhe = Barometer + Versatz. Der Versatz startet beim Median der ersten 10 GPS-Fixes und folgt
   dem GPS danach langsam (0,3 %/s). Apples absolute Höhe ist nur ein Startwert, bis 10 Fixes da sind; ihre Sprünge
   beim Neukalibrieren (±4 m) zählen nicht. Ohne Barometer gilt die absolute Höhe direkt.
@@ -41,7 +46,8 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
   Die gespeicherten Punkte bleiben unverändert. Höhenmeter des Tages und Abschnitte kommen aus der neu gerechneten
   Höhe.
 - **Tagesdetail**: Unter „Höhenverlauf“ steht ein Hinweis, z. B. „Höhe aus GPS (10:12–11:40), Barometer reagierte
-  nicht (k = 0,0).“, ohne Barometer „Höhe aus GPS: kein Barometer.“
+  nicht (k = 0,0).“, kam die Höhe den ganzen Tag
+  aus dem GPS: „Höhe aus GPS: Barometer fehlt oder reagiert nicht.“ (Android bisher „kein Barometer“)
 - **Sensoren live** (Entwickler): Gruppe „Höhe für die Auswertung“ mit Quelle, k, Restfehler und Höhe.
 - **Sensorfusion**: Das Barometer geht nur in die Fusion ein, wo es plausibel ist (Anteil „Barometer genutzt“ in der
   Bahn-Qualität). Auf der Abfahrt stützt zusätzlich das Geländemodell die Höhe (Gelände + 1 m,
