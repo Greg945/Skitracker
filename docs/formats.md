@@ -166,3 +166,43 @@ Datumswerte ISO-8601 (ganze Sekunden), Einheiten SI wie im Backup.
 `topSpeed` in m/s, `descent`/`distance` in m, `longestAirtime` in s, `maxLean` in Grad, `maxG` in g (optional).
 `pistes` sind `Piste.groupKey`. Leser sind tolerant: nur `id` und `name` sind Pflicht, fehlende Felder bekommen
 Standardwerte. Eine Karte mit höherem `format` wird abgelehnt. Gleiche `id` ersetzt den alten Stand.
+
+## Live-Crew (Format 1, seit iOS 3.5 und Android 0.5)
+
+Verhalten: `features/live-crew.md`. Referenz: `server/src/`, `ios/Skitracker/Core/Crew/LiveCrew.swift`,
+`android/core/.../core/crew/LiveCrew.kt`. Alle drei müssen gleich bleiben.
+
+**Kennungen:** Base64url ohne Auffüllzeichen. Crew, Mitglied und Einmal-Code je 16 zufällige Bytes (22 Zeichen),
+Schlüssel der Crew und Geheimnis des Mitglieds je 32 Bytes (43 Zeichen).
+
+**Einladung:** `https://<server>/j#1.<crew>.<schlüssel>.<code>`, in der App `skitracker://join#1.<crew>.<schlüssel>.<code>`.
+Die App findet sie auch mitten in einer Nachricht.
+
+**Verschlüsselt** (AES-256-GCM): `base64url(Nonce 12 Byte | Text | Prüfsumme 16 Byte)`, mitgeprüft wird
+`skitracker-crew-1|<crew>|<mitglied>|<profile oder position>`. Inhalt JSON:
+- Profil `{"name":"Zoë","color":"#7A5CFF"}` (Name höchstens 40 Zeichen)
+- Position `{"t":1797940800,"lat":46.98123,"lon":10.31456,"speed":13.4,"activity":"run"}`: `t` in s seit 1970, 5 Nachkommastellen,
+  Tempo in m/s, `activity` = `run`, `lift` oder `idle` (Unbekanntes wie `idle` behandeln)
+
+**Prüf-Datensatz** (in den Tests beider Apps, ergibt genau die zwei Beispiele oben): Crew `AQEBAQEBAQEBAQEBAQEBAQ`, Mitglied
+`AgICAgICAgICAgICAgICAg`, Schlüssel `AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`
+
+```
+profile  ZGVmZ2hpamtsbW5vMzmwBxSMdKQcODArcUdG3yGtamX5TslQhObtfbjl42rp1V6X5HzS_fMLQr76hO7haQ
+position ZGVmZ2hpamtsbW5vMzmqREPYYacJW2vY4lVa0WCuZ36pVsdEieiUecmQiWr4hi7idiOrKs7CTArLbui8az79gwJwcBvUxYD0juLR437lr3f0cRl3_gHPPvVXbOBpKjX6VKtiGfDTxQ8
+```
+
+**Server** (JSON, immer mit `Authorization: Bearer <mitglied>.<geheimnis>`; der Server speichert nur den SHA-256 davon):
+
+| Anfrage | Inhalt | Antwort |
+|---|---|---|
+| `PUT /v1/crews/<crew>` | `{profile}` | 201, gründet die Crew |
+| `POST /v1/crews/<crew>/invites` | – | 201 `{code, expiresIn}` |
+| `POST /v1/crews/<crew>/join` | `{code, profile}` | 200 |
+| `POST /v1/crews/<crew>/sync` | `{watching, position?, profile?}` (`position: null` löscht sie) | `{watched, members: [{id, owner, profile, position, age}]}`, `age` in s |
+| `DELETE /v1/crews/<crew>/members/<mitglied>` | – | 200, sich selbst oder als Gründer andere |
+| `GET /j` | – | Webseite zur Einladung |
+
+Fehler `{"error": …}`: `bad_request` 400, `bad_credentials`/`bad_secret` 401, `not_a_member`/`not_owner` 403,
+`crew_not_found`/`not_found` 404, `crew_full`/`crew_exists`/`member_exists` 409, `invite_expired` 410, `slow_down` 429,
+`server_error` 500.

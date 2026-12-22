@@ -1,6 +1,6 @@
 # CLAUDE.md – Skitracker (iOS + Android)
 
-Ein Repo, zwei native Apps, die **getrennt weiterentwickelt** und **von Zeit zu Zeit abgeglichen** werden.
+Ein Repo, zwei native Apps (und ein kleiner Server für die Live-Crew), die **getrennt weiterentwickelt** und **von Zeit zu Zeit abgeglichen** werden.
 Eine Funktion entsteht zuerst auf einer Plattform. Wann sie auf die andere kommt, entscheidet Greg („bring
 Android auf den iOS-Stand“). Nichts wird automatisch auf beiden Seiten gleichzeitig gebaut.
 
@@ -12,6 +12,7 @@ Sprache: Mit Greg auf Deutsch sprechen. Code, Bezeichner und Commit-Messages auf
 |---|---|---|
 | `ios/` | iOS-App (Swift, SwiftUI, Xcode-Projekt, Tools, Plan) | **[`ios/CLAUDE.md`](ios/CLAUDE.md) vor jeder iOS-Arbeit lesen** |
 | `android/` | Android-App (Kotlin, Compose, Gradle) | **[`android/CLAUDE.md`](android/CLAUDE.md) vor jeder Android-Arbeit lesen** |
+| `server/` | Kleiner Crew-Server (TypeScript, Cloudflare Workers) | **[`server/README.md`](server/README.md)** lesen, Schnittstelle in `docs/formats.md` |
 | `docs/features/` | Eine Datei pro Funktion: was sie tut, wie sie aussieht, Stand je Plattform | gilt für beide |
 | `docs/formats.md` | Gemeinsame Dateiformate (Backup, Replay, Trackpunkte, Skigebiets-Pakete) | gilt für beide |
 | `SYNC.md` | Sync-Punkte je Richtung, Verlauf, bewusst Ausgelassenes | nur beim Sync ändern |
@@ -25,7 +26,7 @@ relativ zum jeweiligen Ordner (z. B. `Tools/build_ipa.sh` heißt vom Hauptordner
 1. **Direkt auf `main` committen und pushen**, keine Nebenbranches (Gregs Projektregel).
 2. **Eine Aufgabe = eine Plattform.** Nur die Plattform anfassen, an der Greg gerade arbeiten lässt. Die andere
    wird erst beim Sync nachgezogen, außer Greg sagt ausdrücklich „auf beiden“.
-3. **Commit-Präfix** zeigt die Plattform: `[ios] …`, `[android] …`, `[sync] …`, `[docs] …`, `[repo] …`.
+3. **Commit-Präfix** zeigt die Plattform: `[ios] …`, `[android] …`, `[server] …`, `[sync] …`, `[docs] …`, `[repo] …`.
    Ein Commit ändert möglichst nur `ios/` **oder** `android/` (plus `docs/`), damit der Sync sauber trennen kann.
 4. **Feature-Beschreibung pflegen:** Wer eine Funktion neu baut oder ihr Verhalten ändert, legt im selben Commit
    `docs/features/<name>.md` an bzw. passt sie an und setzt den Stand in `docs/features/README.md`
@@ -36,6 +37,10 @@ relativ zum jeweiligen Ordner (z. B. `Tools/build_ipa.sh` heißt vom Hauptordner
    (`docs/formats.md`). Eine Formatänderung dort eintragen.
 6. **Plattform-Eigenheiten** (z. B. Siri nur iOS, Signatur-Ablauf nur bei kostenloser Apple-ID) in der
    Feature-Datei unter „Plattform-Unterschiede“ festhalten, damit beim Sync niemand versucht, sie 1:1 zu kopieren.
+
+7. **Ausnahme von „offline, nur lokal, kein Netz beim Tracking“** (Gregs Wunsch vom 22.12.2026): Die Live-Crew schickt
+   Name und Position verschlüsselt an den eigenen Server, auch im Hintergrund während eines Skitags, aber nur, wenn man in
+   einer Crew ist und das Teilen an ist. Alles andere muss weiter ganz ohne Netz funktionieren.
 
 ## Sync: eine Plattform auf den Stand der anderen bringen
 

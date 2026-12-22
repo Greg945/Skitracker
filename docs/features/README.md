@@ -33,7 +33,8 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Entwickler-Werkzeuge](developer-tools.md) | ✅ | 🟡 |
 | [Design „Kobalt & Violett“](design-kobalt-violett.md) | ✅ | ✅ |
 | [Navigation auf der Piste](navigation.md) | ✅ | ✅ |
-| [Crew (Freunde) und Beispielfreund](crew.md) | ✅ | ✅ |
+| [Crew-Karten, Rangliste und Beispielfreund](crew.md) | ✅ | ✅ |
+| [Live-Crew: Freunde live auf der Karte](live-crew.md) | ✅ | ✅ |
 
 Android-Stand 0.4 (Build 11, 22.12.2026): auf iOS-Stand 3.1 gebracht (Sensorfusion, Höhe, Akku-Pläne, Navi, Crew,
 neues Design). Offen: Tagesdetail und Heute-Tafel im neuen Design, einige Entwickler-Werkzeuge, ein echter Tag am Berg.

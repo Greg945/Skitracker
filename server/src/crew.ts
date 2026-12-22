@@ -1,0 +1,214 @@
+import { DurableObject } from "cloudflare:workers";
+
+/** Höchstens so viele Leute in einer Crew. */
+export const MAX_MEMBERS = 12;
+/** Eine Einladung gilt 24 Stunden und nur einmal. */
+export const INVITE_TTL = 24 * 3600_000;
+export const MAX_INVITES = 20;
+/** Positionen verschwinden nach 24 Stunden. */
+export const POSITION_TTL = 24 * 3600_000;
+/** So lange gilt ein Mitglied nach einem Abruf mit offener Karte als „schaut zu“. */
+export const WATCH_WINDOW = 90_000;
+/** Crews, in denen sich ein Jahr niemand meldet, werden gelöscht. */
+export const CREW_TTL = 365 * 24 * 3600_000;
+/** `seen` höchstens so oft schreiben (spart Schreibvorgänge). */
+const SEEN_STEP = 6 * 3600_000;
+
+export type Failure = { ok: false; status: number; error: string };
+export type Result<T> = ({ ok: true } & T) | Failure;
+
+export interface MemberView {
+  id: string;
+  owner: boolean;
+  /** Verschlüsselt: Name und Farbe. */
+  profile: string;
+  /** Verschlüsselte letzte Position, null = keine oder unsichtbar. */
+  position: string | null;
+  /** Alter der Position in Sekunden (Serveruhr, damit falsche Handy-Uhren nicht stören). */
+  age: number | null;
+}
+
+export interface SyncInput {
+  /** string = neue Position, null = löschen (unsichtbar), fehlt = unverändert. */
+  position?: string | null;
+  profile?: string;
+  /** Karte oder Crew-Seite ist offen. */
+  watching: boolean;
+}
+
+type MemberRow = {
+  id: string; secret: string; profile: string; position: string | null;
+  position_at: number | null; joined_at: number; seen_at: number;
+};
+
+const fail = (status: number, error: string): Failure => ({ ok: false, status, error });
+
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return new Uint8Array(digest).toHex();
+}
+
+function sameHash(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
+  return x.byteLength === y.byteLength && crypto.subtle.timingSafeEqual(x, y);
+}
+
+/**
+ * Eine Crew. Der Server sieht nur zufällige Kennungen und verschlüsselte Blöcke; der Schlüssel
+ * steht im Einladungslink hinter dem „#“ und erreicht ihn nie.
+ */
+export class Crew extends DurableObject<Env> {
+  /** Wer zuletzt mit offener Karte abgerufen hat. Nur im Speicher: geht es verloren, wird eben kurz seltener gesendet. */
+  private watchers = new Map<string, number>();
+
+  private get sql() { return this.ctx.storage.sql; }
+
+  /** Tabellen gibt es erst nach `create`, damit Anfragen an erfundene Kennungen nichts anlegen. */
+  private exists(): boolean {
+    return this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'members'").toArray().length > 0;
+  }
+
+  private member(id: string): MemberRow | undefined {
+    return this.sql.exec<MemberRow>("SELECT * FROM members WHERE id = ?", id).toArray()[0];
+  }
+
+  private ownerID(): string | undefined {
+    return this.sql.exec<{ id: string }>("SELECT id FROM members ORDER BY joined_at, rowid LIMIT 1").toArray()[0]?.id;
+  }
+
+  /** `secretHash` muss vorher berechnet sein: zwischen Prüfen und Schreiben darf kein `await` liegen. */
+  private authorize(id: string, secretHash: string): MemberRow | Failure {
+    if (!this.exists()) return fail(404, "crew_not_found");
+    const row = this.member(id);
+    if (!row) return fail(403, "not_a_member");
+    return sameHash(row.secret, secretHash) ? row : fail(401, "bad_secret");
+  }
+
+  private insert(id: string, secretHash: string, profile: string, now: number) {
+    this.sql.exec("INSERT INTO members (id, secret, profile, joined_at, seen_at) VALUES (?, ?, ?, ?, ?)",
+      id, secretHash, profile, now, now);
+  }
+
+  private async schedule(at: number) {
+    const current = await this.ctx.storage.getAlarm();
+    if (current === null || current > at) await this.ctx.storage.setAlarm(at);
+  }
+
+  async create(id: string, secret: string, profile: string): Promise<Result<{}>> {
+    const hash = await sha256(secret);
+    const now = Date.now();
+    if (this.exists()) {
+      // Wiederholung nach verlorener Antwort: gleiches Mitglied, gleiches Geheimnis
+      const row = this.authorize(id, hash);
+      return "ok" in row ? fail(409, "crew_exists") : { ok: true };
+    }
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec(`CREATE TABLE members (
+        id TEXT PRIMARY KEY, secret TEXT NOT NULL, profile TEXT NOT NULL,
+        position TEXT, position_at INTEGER, joined_at INTEGER NOT NULL, seen_at INTEGER NOT NULL)`);
+      this.sql.exec("CREATE TABLE invites (code TEXT PRIMARY KEY, expires INTEGER NOT NULL)");
+      this.insert(id, hash, profile, now);
+    });
+    await this.schedule(now + CREW_TTL);
+    return { ok: true };
+  }
+
+  async invite(id: string, secret: string): Promise<Result<{ code: string; expiresIn: number }>> {
+    const hash = await sha256(secret);
+    const code = crypto.getRandomValues(new Uint8Array(16)).toBase64({ alphabet: "base64url", omitPadding: true });
+    const codeHash = await sha256(code);
+    const row = this.authorize(id, hash);
+    if ("ok" in row) return row;
+    const now = Date.now();
+    this.sql.exec("DELETE FROM invites WHERE expires <= ?", now);
+    // Zu viele offene Einladungen: die älteste verfällt
+    this.sql.exec(`DELETE FROM invites WHERE code IN
+      (SELECT code FROM invites ORDER BY expires DESC LIMIT -1 OFFSET ?)`, MAX_INVITES - 1);
+    this.sql.exec("INSERT INTO invites (code, expires) VALUES (?, ?)", codeHash, now + INVITE_TTL);
+    await this.schedule(now + INVITE_TTL);
+    return { ok: true, code, expiresIn: INVITE_TTL / 1000 };
+  }
+
+  async join(id: string, secret: string, code: string, profile: string): Promise<Result<{}>> {
+    const hash = await sha256(secret);
+    const codeHash = await sha256(code);
+    if (!this.exists()) return fail(410, "invite_expired");
+    const known = this.member(id);
+    if (known) return sameHash(known.secret, hash) ? { ok: true } : fail(409, "member_exists");
+    const now = Date.now();
+    const invite = this.sql.exec("SELECT 1 FROM invites WHERE code = ? AND expires > ?", codeHash, now).toArray();
+    if (invite.length === 0) return fail(410, "invite_expired");
+    const count = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM members").one().n;
+    if (count >= MAX_MEMBERS) return fail(409, "crew_full");
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("DELETE FROM invites WHERE code = ?", codeHash);
+      this.insert(id, hash, profile, now);
+    });
+    return { ok: true };
+  }
+
+  async sync(id: string, secret: string, input: SyncInput): Promise<Result<{ watched: boolean; members: MemberView[] }>> {
+    const hash = await sha256(secret);
+    const row = this.authorize(id, hash);
+    if ("ok" in row) return row;
+    const now = Date.now();
+    if (input.watching) this.watchers.set(id, now); else this.watchers.delete(id);
+
+    // Höchstens ein Schreibvorgang je Anfrage, meist genau die neue Position.
+    const profile = input.profile ?? row.profile;
+    const position = input.position === undefined ? row.position : input.position;
+    const positionAt = input.position === undefined ? row.position_at : input.position === null ? null : now;
+    const changed = profile !== row.profile || position !== row.position || positionAt !== row.position_at;
+    if (changed || now - row.seen_at > SEEN_STEP) {
+      this.sql.exec("UPDATE members SET profile = ?, position = ?, position_at = ?, seen_at = ? WHERE id = ?",
+        profile, position, positionAt, now, id);
+    }
+    if (typeof input.position === "string") await this.schedule(now + POSITION_TTL);
+
+    const owner = this.ownerID();
+    const members = this.sql.exec<MemberRow>("SELECT * FROM members ORDER BY joined_at, rowid").toArray().map((m): MemberView => {
+      const fresh = m.position !== null && m.position_at !== null && now - m.position_at < POSITION_TTL;
+      return {
+        id: m.id, owner: m.id === owner, profile: m.profile,
+        position: fresh ? m.position : null,
+        age: fresh ? Math.max(0, Math.round((now - m.position_at!) / 1000)) : null,
+      };
+    });
+    const watched = [...this.watchers].some(([w, at]) => w !== id && now - at < WATCH_WINDOW);
+    return { ok: true, watched, members };
+  }
+
+  /** Sich selbst austragen; wer die Crew gegründet hat, darf auch andere entfernen. */
+  async remove(id: string, secret: string, target: string): Promise<Result<{}>> {
+    const hash = await sha256(secret);
+    const row = this.authorize(id, hash);
+    if ("ok" in row) return row;
+    if (target !== id && this.ownerID() !== id) return fail(403, "not_owner");
+    this.sql.exec("DELETE FROM members WHERE id = ?", target);
+    this.watchers.delete(target);
+    if (this.ownerID() === undefined) await this.wipe();
+    return { ok: true };
+  }
+
+  private async wipe() {
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+  }
+
+  /** Räumt abgelaufene Positionen und Einladungen auf und plant den nächsten Termin. */
+  async alarm() {
+    if (!this.exists()) return;
+    const now = Date.now();
+    this.sql.exec("UPDATE members SET position = NULL, position_at = NULL WHERE position_at <= ?", now - POSITION_TTL);
+    this.sql.exec("DELETE FROM invites WHERE expires <= ?", now);
+    const t = this.sql.exec<{ seen: number | null; position: number | null; invite: number | null }>(
+      `SELECT (SELECT MAX(seen_at) FROM members) AS seen, (SELECT MIN(position_at) FROM members) AS position,
+              (SELECT MIN(expires) FROM invites) AS invite`).one();
+    if (t.seen === null || t.seen + CREW_TTL <= now) return this.wipe();
+    await this.ctx.storage.setAlarm(Math.min(
+      t.seen + CREW_TTL,
+      t.position === null ? Infinity : t.position + POSITION_TTL,
+      t.invite ?? Infinity,
+    ));
+  }
+}

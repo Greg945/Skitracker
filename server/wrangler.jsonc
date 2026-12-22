@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "skitracker-crew",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Keine Anfrage-Protokolle speichern (Datenschutz): Fehler bei Bedarf live mit `wrangler tail` ansehen.
+  "observability": { "enabled": false },
+  // Crews liegen nur in Rechenzentren in der EU. Lokal gibt es das nicht, dort steht "none" (siehe package.json).
+  "vars": { "JURISDICTION": "eu" },
+  "durable_objects": {
+    "bindings": [{ "name": "CREW", "class_name": "Crew" }]
+  },
+  "exports": {
+    "Crew": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "ratelimits": [
+    // Neue Crews und Beitritte je IP
+    { "name": "JOIN_LIMIT", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } },
+    // Alles andere je Mitglied bzw. IP
+    { "name": "SYNC_LIMIT", "namespace_id": "4102", "simple": { "limit": 60, "period": 60 } }
+  ]
+}

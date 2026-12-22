@@ -22,6 +22,7 @@ ausgelassen). Alles danach unter `ios/` bzw. `android/` ist noch offen.
 | Funktion | Richtung | Stand |
 |---|---|---|
 | Sensor-Labor (`ios/Skitracker/Features/SensorLab/`) | iOS → Android | Einzelsensoren mit Kurven und CSV-Export, reines Entwickler-Werkzeug. Bei Bedarf nachziehen. |
+| Pisten-Videos, Sonne auf den Pisten (iOS 3.2–3.4) | iOS → Android | Noch nicht übernommen. |
 | Replay-Diagnose (`ios/Skitracker/Features/Debug/SensorDebugView.swift`) | iOS → Android | Replays lassen sich über den Testmodus abspielen; die eigene Diagnose-Ansicht fehlt. |
 
 ## Bewusst nicht übernommen
@@ -35,6 +36,12 @@ ausgelassen). Alles danach unter `ios/` bzw. `android/` ist noch offen.
 | Auto-Start „Direkt starten“ | iOS → Android | Android erlaubt keinen Start eines Standort-Dienstes aus dem Hintergrund; es kommt immer die Mitteilung. |
 | LZFSE-Kompression der Rohdaten (`5eb03e8`) | iOS → Android | Gibt es auf Android nicht. Android schreibt die `.skimotion`-Blöcke unkomprimiert (Flag-Bit 0 aus, wie der iOS-Standard); komprimierte Blöcke von iOS kann Android nicht lesen. |
 | Schrift SF Pro breit (`7899135`) | iOS → Android | Nur auf Apple-Geräten; Android nimmt die Systemschrift in ExtraBold/Black. |
+
+## Gleichzeitig gebaut (beim nächsten Sync überspringen)
+
+| Funktion | Commits | Bemerkung |
+|---|---|---|
+| Live-Crew (`docs/features/live-crew.md`) | `[server]`, `[ios]`, `[android]` „Add live crew …“ vom 23.12.2026 | Auf beiden Seiten vollständig (iOS 3.5, Android 0.5). Die Sync-Punkte bleiben stehen, weil davor noch Offenes liegt. |
 
 ## Verlauf
 

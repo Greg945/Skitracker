@@ -1,10 +1,10 @@
-# Crew (Freunde) und Beispielfreund
+# Crew-Karten, Rangliste und Beispielfreund
 
 **Stand:** iOS ✅ seit 3.0 (ohne Server) · Android ✅ seit 0.4 (Build 11, ohne Server)
 
 ## Was es tut
-Freunde vergleichen wie bei Nieve: Kopf an Kopf, Rangliste je Skigebiet, „Alex hat dich überholt“. Vorerst ohne
-Server (Gregs Entscheidung vom 20.12.2026); ein Beispielfreund „Alex“ fährt live in Ischgl und ist auf Karte und
+Freunde vergleichen wie bei Nieve: Kopf an Kopf, Rangliste je Skigebiet, „Alex hat dich überholt“. Dieser Teil
+läuft ohne Server; echte Freunde live auf der Karte: [`live-crew.md`](live-crew.md). Ein Beispielfreund „Alex“ fährt live in Ischgl und ist auf Karte und
 Pistenplan zu sehen.
 
 ## Verhalten
@@ -13,14 +13,14 @@ Pistenplan zu sehen.
 - Profil → **Crew**: Banner „X hat dich überholt“, wenn ein Freund im selben Skigebiet mehr Prozent der Pisten hat
   (mit „Aufholen“ → Berg → Pisten). Kopf an Kopf mit Punktestand (Pisten %, Höhenmeter, Höchsttempo, Abfahrten, dazu
   längster Sprung und Kurvenlage, wenn einer der beiden sie hat); je Wert ein Balken zur Seite des Führenden.
-  Rangliste nach Pisten / Höhenmeter / Tempo / Fahrten. Freundesliste, „Entfernen“, Import einer Karte über die
+  Rangliste nach Pisten / Höhenmeter / Tempo / Fahrten. Liste „Crew-Karten“, „Entfernen“, Import einer Karte über die
   Dateiauswahl. Schalter „Beispielfreund Alex fährt mit“ (Standard an).
 - Beispielfreund: Runde über echte Pisten und Lifte (Talstationen B3 → B4 → A3 → B5 → B2 → B3, Können „bis rot“),
   geplant mit dem Navigationsnetz, endlos wiederholt (~72 min). Position hängt nur von der Uhrzeit ab, alle 3 s neu,
   nur solange eine Karte ihn zeigt. Seine Karte liegt knapp vor dir (mind. 35 % der Pisten bzw. 3 mehr als du).
 - Karte (Heute) und Pistenplan zeigen Freunde als Kreis in ihrer Farbe mit Anfangsbuchstabe, darunter Name und
   „im Lift · …“ bzw. „47 km/h · Piste 12“.
-- Daten lokal in `Application Support/crew.json`. Live-Positionen echter Freunde gibt es erst mit einem Server.
+- Daten lokal in `Application Support/crew.json`.
 
 ## Referenz-Code
 - iOS: `Core/Crew/Crew.swift` (`CrewCard`, `HeadToHead`, `CrewRanking`), `Core/Crew/DemoFriend.swift`,

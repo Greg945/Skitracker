@@ -1,0 +1,171 @@
+import { env, exports } from "cloudflare:workers";
+import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { INVITE_TTL, MAX_MEMBERS, POSITION_TTL } from "../src/crew";
+
+const random = (bytes: number) => crypto.getRandomValues(new Uint8Array(bytes)).toBase64({ alphabet: "base64url", omitPadding: true });
+const blob = (text: string) => new TextEncoder().encode(text.padEnd(40, "_")).toBase64({ alphabet: "base64url", omitPadding: true });
+
+class Phone {
+  id = random(16);
+  secret = random(32);
+  ip = `10.0.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}`;
+  constructor(public crew: string, public name: string) {}
+
+  async call(method: string, path: string, body?: unknown) {
+    const response = await exports.default.fetch(`https://crew.test/v1/crews/${this.crew}${path}`, {
+      method,
+      headers: { authorization: `Bearer ${this.id}.${this.secret}`, "cf-connecting-ip": this.ip },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: response.status, body: await response.json<any>() };
+  }
+  create() { return this.call("PUT", "", { profile: blob(this.name) }); }
+  invite() { return this.call("POST", "/invites"); }
+  join(code: string) { return this.call("POST", "/join", { code, profile: blob(this.name) }); }
+  sync(body: object = {}) { return this.call("POST", "/sync", body); }
+  remove(id: string) { return this.call("DELETE", `/members/${id}`); }
+}
+
+const stubFor = (crew: string) => env.CREW.getByName(crew);
+
+async function crewOf(...names: string[]) {
+  const crew = random(16);
+  const [first, ...others] = names.map((n) => new Phone(crew, n)) as [Phone, ...Phone[]];
+  expect((await first.create()).status).toBe(201);
+  for (const p of others) expect((await p.join((await first.invite()).body.code)).status).toBe(200);
+  return [first, ...others];
+}
+
+describe("crew", () => {
+  it("shows everybody the position of everybody else", async () => {
+    const [greg, a, b, c] = await crewOf("Greg", "Anna", "Ben", "Clara") as [Phone, Phone, Phone, Phone];
+    for (const p of [greg, a, b, c]) await p.sync({ position: blob(`pos ${p.name}`) });
+    const { body } = await c.sync();
+    expect(body.members.map((m: any) => m.id)).toEqual([greg.id, a.id, b.id, c.id]);
+    expect(body.members.map((m: any) => m.position)).toEqual([greg, a, b, c].map((p) => blob(`pos ${p.name}`)));
+    expect(body.members[0]).toMatchObject({ owner: true, profile: blob("Greg") });
+    expect(body.members[0].age).toBeLessThan(5);
+    expect(JSON.stringify(body)).not.toContain(greg.secret);
+  });
+
+  it("keeps the last position until it is replaced or hidden", async () => {
+    const [greg, anna] = await crewOf("Greg", "Anna") as [Phone, Phone];
+    await greg.sync({ position: blob("one") });
+    await greg.sync({ watching: true });
+    expect((await anna.sync()).body.members[0].position).toBe(blob("one"));
+    await greg.sync({ position: null });
+    expect((await anna.sync()).body.members[0]).toMatchObject({ position: null, age: null });
+  });
+
+  it("survives eviction of the object", async () => {
+    const [greg, anna] = await crewOf("Greg", "Anna") as [Phone, Phone];
+    await greg.sync({ position: blob("kept") });
+    await evictDurableObject(stubFor(greg.crew));
+    expect((await anna.sync()).body.members[0].position).toBe(blob("kept"));
+  });
+
+  it("tells senders whether somebody else has the map open", async () => {
+    const [greg, anna] = await crewOf("Greg", "Anna") as [Phone, Phone];
+    expect((await greg.sync({ watching: true })).body.watched).toBe(false);
+    expect((await anna.sync()).body.watched).toBe(true);
+    await greg.sync({ watching: false });
+    expect((await anna.sync()).body.watched).toBe(false);
+  });
+
+  it("deletes positions and invites after 24 hours", async () => {
+    const [greg] = await crewOf("Greg") as [Phone];
+    await greg.sync({ position: blob("old") });
+    const { code } = (await greg.invite()).body;
+    await runInDurableObject(stubFor(greg.crew), (_, state) => {
+      state.storage.sql.exec("UPDATE members SET position_at = position_at - ?", POSITION_TTL + 1);
+      state.storage.sql.exec("UPDATE invites SET expires = expires - ?", INVITE_TTL + 1);
+    });
+    expect((await greg.sync()).body.members[0].position).toBeNull();
+    expect((await new Phone(greg.crew, "Late").join(code)).body.error).toBe("invite_expired");
+    expect(await runDurableObjectAlarm(stubFor(greg.crew))).toBe(true);
+    await runInDurableObject(stubFor(greg.crew), async (_, state) => {
+      expect(state.storage.sql.exec("SELECT position FROM members").one().position).toBeNull();
+      expect(state.storage.sql.exec("SELECT COUNT(*) AS n FROM invites").one().n).toBe(0);
+      expect(await state.storage.getAlarm()).not.toBeNull();
+    });
+  });
+
+  it("deletes a crew nobody has used for a year", async () => {
+    const [greg] = await crewOf("Greg") as [Phone];
+    await runInDurableObject(stubFor(greg.crew), (_, state) => {
+      state.storage.sql.exec("UPDATE members SET seen_at = 0");
+    });
+    await runDurableObjectAlarm(stubFor(greg.crew));
+    expect((await greg.sync()).status).toBe(404);
+  });
+});
+
+describe("access", () => {
+  it("accepts an invite only once, but lets the same phone retry", async () => {
+    const [greg] = await crewOf("Greg") as [Phone];
+    const { code } = (await greg.invite()).body;
+    const anna = new Phone(greg.crew, "Anna");
+    expect((await anna.join(code)).status).toBe(200);
+    expect((await anna.join(code)).status).toBe(200);
+    expect((await new Phone(greg.crew, "Eve").join(code)).status).toBe(410);
+    expect((await greg.sync()).body.members).toHaveLength(2);
+  });
+
+  it("rejects strangers and wrong secrets", async () => {
+    const [greg] = await crewOf("Greg") as [Phone];
+    const eve = new Phone(greg.crew, "Eve");
+    expect((await eve.sync()).status).toBe(403);
+    expect((await eve.invite()).status).toBe(403);
+    expect((await eve.join(random(16))).status).toBe(410);
+    eve.id = greg.id;
+    expect((await eve.sync({ position: blob("fake") })).status).toBe(401);
+    expect((await eve.create()).status).toBe(409);
+    expect((await greg.create()).status).toBe(201);
+  });
+
+  it("lets members leave and only the owner remove others", async () => {
+    const [greg, anna, ben] = await crewOf("Greg", "Anna", "Ben") as [Phone, Phone, Phone];
+    expect((await anna.remove(ben.id)).body.error).toBe("not_owner");
+    expect((await greg.remove(ben.id)).status).toBe(200);
+    expect((await ben.sync()).status).toBe(403);
+    await greg.remove(greg.id);
+    expect((await anna.sync()).body.members).toMatchObject([{ id: anna.id, owner: true }]);
+    await anna.remove(anna.id);
+    expect((await anna.sync()).status).toBe(404);
+  });
+
+  it("limits the crew size", async () => {
+    const [greg] = await crewOf(...Array.from({ length: MAX_MEMBERS }, (_, i) => `P${i}`)) as [Phone];
+    const { code } = (await greg.invite()).body;
+    expect((await new Phone(greg.crew, "Extra").join(code)).body.error).toBe("crew_full");
+  });
+
+  it("creates nothing for unknown crews and rejects malformed requests", async () => {
+    const ghost = new Phone(random(16), "Ghost");
+    expect((await ghost.sync()).status).toBe(404);
+    await runInDurableObject(stubFor(ghost.crew), (_, state) => {
+      expect(state.storage.sql.exec("SELECT name FROM sqlite_master WHERE name = 'members'").toArray()).toEqual([]);
+    });
+    const [greg] = await crewOf("Greg") as [Phone];
+    expect((await greg.sync({ position: "short" })).status).toBe(400);
+    expect((await greg.sync({ position: "x".repeat(5000) })).status).toBe(400);
+    expect((await greg.call("GET", "/sync")).status).toBe(404);
+    greg.secret = "nope";
+    expect((await greg.sync()).status).toBe(401);
+  });
+
+  it("slows down clients that hammer the server", async () => {
+    const [greg] = await crewOf("Greg") as [Phone];
+    const codes = [];
+    for (let i = 0; i < 70; i++) codes.push((await greg.sync()).status);
+    expect(codes).toContain(429);
+  });
+});
+
+it("serves the invite page without third-party content", async () => {
+  const response = await exports.default.fetch("https://crew.test/j");
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
+  expect(await response.text()).toContain("skitracker://join#");
+});
