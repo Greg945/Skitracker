@@ -10,7 +10,7 @@ ausgelassen). Alles danach unter `ios/` bzw. `android/` ist noch offen.
 
 | Richtung | Sync-Punkt | Stand Quelle | Stand Ziel | Bemerkung |
 |---|---|---|---|---|
-| iOS → Android | `fd062ba` | iOS 3.1 (Build 22) | Android 0.4 (Build 18) | Fusion, Höhe, Akku-Pläne, Navi, Crew, neues Design mit Heute-Tafel und Tagesdetail. Offen: Sensor-Labor, Replay-Diagnose, Kurvenlage am Mac prüfen (siehe unten). |
+| iOS → Android | `fd062ba` | iOS 3.1 (Build 22) | Android 0.4 (Build 18) | Fusion, Höhe, Akku-Pläne, Navi, Crew, neues Design mit Heute-Tafel und Tagesdetail. Offen: Sensor-Labor, Replay-Diagnose (siehe unten). Kurvenlage geklärt (22.12.): kein Portierungsfehler, siehe `docs/features/sensor-fusion.md`. |
 | Android → iOS | `facb3f9` | – | – | Startpunkt: Android-Grundgerüst, nichts zu übernehmen. |
 
 <!-- Maschinenlesbar für scripts/sync-status.sh. Beim Sync hier den vollen Commit eintragen. -->
@@ -23,7 +23,6 @@ ausgelassen). Alles danach unter `ios/` bzw. `android/` ist noch offen.
 |---|---|---|
 | Sensor-Labor (`ios/Skitracker/Features/SensorLab/`) | iOS → Android | Einzelsensoren mit Kurven und CSV-Export, reines Entwickler-Werkzeug. Bei Bedarf nachziehen. |
 | Replay-Diagnose (`ios/Skitracker/Features/Debug/SensorDebugView.swift`) | iOS → Android | Replays lassen sich über den Testmodus abspielen; die eigene Diagnose-Ansicht fehlt. |
-| Kurvenlage auf dem Fusions-Demo | iOS → Android | Android weicht bis 3,08° ab, der iOS-Test verlangt ≤ 3°, der Android-Test erlaubt 3,5°. Geprüft (22.12.): `TurnSegmentation`, `TurnTuning` und alle Fusions-Schwellwerte sind identisch, die Bahn stimmt (horizontal RMS 2,07 m wie iOS). Die Abweichung kommt von den vier engsten Schwüngen (r 12,7 m, Lage 49,2°), wo die Glättung den Radius weitet. Der letzte gemessene iOS-Wert (±2,9°) stammt von vor dem Fusions-Umbau `7a6d576`. Am Mac `TurnSegmentationTests` laufen lassen und den ausgegebenen größten Fehler ablesen; liegt iOS auch über 3°, ist es kein Portierungsfehler. |
 
 ## Bewusst nicht übernommen
 

@@ -61,8 +61,13 @@ zusammen (25 Werte pro Sekunde). Daraus kommen die Schwünge mit Kurvenlage, Rad
 ## Plattform-Unterschiede
 - Die Lage liefert auf iOS `CMDeviceMotion` (Referenz „xArbitraryZVertical“). Android nimmt den Rotationsvektor
   (`TYPE_GAME_ROTATION_VECTOR`) und rechnet ihn auf dieselbe Konvention um, damit Replays gleich rechnen.
-- Kurvenlage auf dem Fusions-Demo: Android weicht bis 3,08° ab (iOS-Grenze 3°), der Android-Test erlaubt 3,5°.
-  Am Mac prüfen, ob iOS mit denselben Daten genauso liegt (siehe `SYNC.md`, „Offen“).
+- Kurvenlage auf dem Fusions-Demo: größter Fehler iOS 2,98° (iPhone, 22.12.2026), Android 3,08°. **Kein
+  Portierungsfehler:** iOS zählt die Zeit ab 2001, Android ab 1970, dadurch runden die Zeitstempel in der letzten
+  Stelle anders. Bei genau 100 Hz entscheidet das, welche Messung ein 25-Hz-Ausgabepunkt wird (`tb >= nextDense` in
+  `FusionEngine.forward`). Mit auf 1970 verschobenen Zeitstempeln liefert der iOS-Code ebenfalls 3,08°. Die
+  Test-Grenzen (iOS 3°, Android 3,5°) bleiben deshalb verschieden.
+- Bekannt, auf beiden gleich: Die Ausgabepunkte liegen dadurch ungleichmäßig (0–50 ms statt 40 ms), die
+  Schwunganalyse rechnet aber mit einem mittleren Schritt.
 - Der A/B-Vergleich der Varianten (`FusionCompare`) ist auf Android nur als Logik da (`FusionComparison.kt`), ohne Ansicht.
 - Die Rechnung ist reine Logik (keine Frameworks) und lässt sich 1:1 portieren; Ergebnisse auf dem Fusions-Demo
   müssen auf beiden Plattformen in den Toleranzen unten liegen.
