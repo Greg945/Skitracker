@@ -10,6 +10,7 @@ struct ElementDetailSheet: View {
     let resort: Resort
     let selection: MapSelection
     @State private var stats: ElementStats?
+    @State private var video: PisteVideo?
 
     /// Wie viele Fahrten die Liste zeigt.
     private static let rideLimit = 30
@@ -20,7 +21,11 @@ struct ElementDetailSheet: View {
             List {
                 Section {
                 } header: {
-                    ElementHeroCard(selection: selection, stats: stats, facts: facts).heroHeader()
+                    VStack(spacing: Spacing.l) {
+                        ElementHeroCard(selection: selection, stats: stats, facts: facts)
+                        if let video { PisteVideoCard(video: video).id(video) }
+                    }
+                    .heroHeader()
                 }
                 Group {
                     switch selection {
@@ -45,7 +50,14 @@ struct ElementDetailSheet: View {
                     Button("Fertig") { dismiss() }
                 }
             }
-            .task(id: selection.id) { stats = compute() }
+            .task(id: selection.id) {
+                stats = compute()
+                if case .piste(let p) = selection {
+                    video = ResortLoader().videos(resort.id)?.video(forPisteGroup: p.groupKey)
+                } else {
+                    video = nil
+                }
+            }
         }
         .accessibilityIdentifier("map.detail")
     }

@@ -113,6 +113,8 @@ Harte Regeln:
   Tracks als GeoJSON-Ebenen. Offline-Weltkarte grob (`world.basemap.pmtiles` z0–5, `alps.basemap.pmtiles`
   z6–7). Einzige Ausnahme vom Offline-Prinzip (Gregs Wunsch 8.12.2026): optionale Online-Details außerhalb
   davon (OpenFreeMap, Einstellungen → Karte). Kein Netzabruf für Stile oder Schriften.
+- Pisten-Videos (Gregs Wunsch 22.12.2026, zweite Ausnahme vom Offline-Prinzip): YouTube-Player mit Start-/Endzeit aus
+  `ischgl.videos.json`, lädt nur nach Antippen, nichts herunterladen. Prüfen: `Tools/check_videos.py`.
 - Pistenplan: offizielles Ischgl-Bild, per `Tools/fetch_pistenplan.sh` geladen und eingebaut.
   **Nur private Nutzung**, vor einer Veröffentlichung entfernen.
 - Wetter (später): Open-Meteo (CC BY 4.0).
@@ -449,6 +451,13 @@ Harte Regeln:
   40-ms-Raster (`FusionEngine.resample`, `FusedRun.algorithmVersion` 5). Build 24 (22.12.): Glättungsverlust in
   `TurnSegmentation` zurückgerechnet; Barometer-Urteil gemerkt (`VerticalTuning.barometerSuspect`), denn Gregs
   Barometer steht auf 100,75 kPa fest (Sensor am iPhone reagiert nicht).
+
+- 22.12.2026: **Version 3.2 (Build 25): Pisten-Videos.** `PisteVideo`/`PisteVideoCatalog` (Core), `YouTubeClipPlayer`
+  (`Infrastructure/Video`, WKWebView + IFrame-API), `PisteVideoCard` im `ElementDetailSheet`. Verhalten und Auswahlregeln:
+  `../docs/features/piste-videos.md`. Lehren: Fehler 153 vermeidet `loadHTMLString` mit `baseURL https://<bundle-id>`;
+  YouTube sperrt automatische Abrufe der Videoseiten nach einigen Hundert Zugriffen (429), oEmbed geht weiter.
+  Lehre: Ist das iPhone heiß (`thermalState` ≥ serious, z. B. nach langen Testreihen), rechnet `FusionService` absichtlich
+  nicht und `testFusionDemoReplay` läuft in den Timeout → abkühlen lassen und wiederholen.
 
 ## Offene Fragen
 

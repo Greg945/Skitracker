@@ -4,11 +4,12 @@ import Foundation
 /// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
-    static let number = "3.1"
-    static let build = 24
+    static let number = "3.2"
+    static let build = 25
     static let date = "22.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "Build 25: Video der Piste im Pisten-Detail (YouTube, nur der passende Ausschnitt, braucht Internet)",
         "Build 24: Schwungradius und Kurvenlage genauer; reagiert das Barometer nicht, beginnt die nächste Aufnahme gleich mit GPS-Höhe",
         "Build 23: Schwünge genauer (Kurvenlage, Radius, Dauer), weil die fusionierte Bahn gleichmäßig 25 Punkte pro Sekunde hat",
         "Build 22: ohne Barometer zählen Pausen keine Höhenmeter mehr, Umschalten der Höhe ganz ohne Sprung",

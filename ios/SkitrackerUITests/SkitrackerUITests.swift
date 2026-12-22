@@ -240,7 +240,10 @@ final class SkitrackerUITests: XCTestCase {
             app.swipeUp()   // Blatt auf volle Höhe
             sleep(1)
             attachScreenshot(app, name: name)
-            XCTAssertTrue(app.descendants(matching: .any)["map.detail.length"].firstMatch.waitForExistence(timeout: 5), key)
+            // Die Video-Karte schiebt die Daten der Piste nach unten.
+            let length = app.descendants(matching: .any)["map.detail.length"].firstMatch
+            for _ in 0..<3 where !length.waitForExistence(timeout: 2) { app.swipeUp() }
+            XCTAssertTrue(length.exists, key)
             app.swipeUp()
             sleep(1)
             attachScreenshot(app, name: name + "-Fahrten")
@@ -248,6 +251,32 @@ final class SkitrackerUITests: XCTestCase {
                           || app.cells.count > 3, key)
             app.terminate()
         }
+    }
+
+    /// Video der Piste: Karte im Detailblatt, Player startet nach dem Antippen (braucht Netz).
+    func testPisteVideoPlays() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES",
+                               "-trackingReplay", "ischgl_real_day.skireplay",
+                               "-trackingReplaySpeed", "0",
+                               "-mapSelect", "piste:7"]
+        app.launch()
+        let start = app.buttons["today.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        let play = app.buttons["map.detail.video.play"].firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 40))
+        app.swipeUp()   // Blatt auf volle Höhe
+        sleep(1)
+        attachScreenshot(app, name: "31-Piste-Video")
+        play.tap()
+        // „Nochmal“ gibt es erst, wenn das Video wirklich läuft.
+        let replay = app.buttons["map.detail.video.replay"].firstMatch
+        XCTAssertTrue(replay.waitForExistence(timeout: 25))
+        sleep(3)
+        attachScreenshot(app, name: "32-Piste-Video-laeuft")
+        replay.tap()
+        XCTAssertTrue(app.buttons["map.detail.video.youtube"].firstMatch.exists)
     }
 
     /// Offline-Karte mit Pisten, Liften und dem Track eines Tages auf echten Ischgler Pisten.

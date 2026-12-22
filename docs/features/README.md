@@ -14,6 +14,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Pisten und Lifte zuordnen](map-matching.md) | ✅ | ✅ |
 | [Karte und Pistenplan](map.md) | ✅ | ✅ |
 | [Pisten- und Lift-Detail](element-detail.md) | ✅ | ✅ |
+| [Pisten-Videos](piste-videos.md) | ✅ | ⏳ |
 | [Abfahrts-Analyse, Rekorde, Pisten-Fortschritt](run-analysis.md) | ✅ | ✅ |
 | [Technik-Analyse](technique.md) | ✅ | ✅ |
 | [Sensorfusion und Schwung-Analyse](sensor-fusion.md) | ✅ | ✅ |

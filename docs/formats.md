@@ -123,6 +123,24 @@ Die Dateien sind plattformneutral. Android nutzt dieselben Dateien (beim ersten 
 Seit iOS 3.0 liest die App aus `runs.geojson` auch die **Höhe je Punkt** (dritte Koordinate) für die Navigation
 (Richtung bergab). Lift-Linien laufen von der Tal- zur Bergstation.
 
+### Pisten-Videos `<id>.videos.json` (Format 1, seit iOS 3.2)
+
+Optional im Skigebiets-Paket, höchstens ein Eintrag je Pistennummer. Verhalten: `features/piste-videos.md`.
+
+```json
+{
+  "format": 1,
+  "checked": "2026-12-22",
+  "videos": [
+    { "ref": "7a", "video": "YQtBBJ469_A", "start": 375, "end": 520, "coverage": "full",
+      "title": "…", "channel": "Chasing Snow" }
+  ]
+}
+```
+
+`ref` = Pistennummer wie in `runs.geojson`, `video` = YouTube-ID, `start`/`end` in ganzen Sekunden (`end` fehlt = bis zum
+Schluss), `coverage` = `full` oder `partial` (nur ein Teil der Piste), `checked` = Tag der letzten Prüfung.
+
 ## Crew-Karte `.skicrew` (JSON, Format 1, seit iOS 3.0)
 
 Visitenkarte eines Fahrers zum Tauschen ohne Server (AirDrop, Nachricht, Dateien). Referenz: `ios/Skitracker/Core/Crew/Crew.swift`.

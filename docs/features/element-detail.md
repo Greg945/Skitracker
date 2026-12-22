@@ -8,6 +8,7 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
 ## Verhalten
 - Öffnet sich beim Antippen auf der Karte oder aus Listen („deine Pisten/Lifte“).
 - Kopf mit „Schon gefahren“ / „Noch nicht gefahren“.
+- Pisten mit hinterlegtem Video: Karte „Video der Piste“ ([Pisten-Videos](piste-videos.md)).
 - „Die Piste“ / „Der Lift“: Länge, Start/Ziel-Höhe, Gefälle, geschätzte Fahrzeit (25 km/h); Lifte: Fahrzeit laut
   Plan, Tempo, Kapazität.
 - „Deine Zeiten“: Anzahl, Tage, Bestzeit, Ø-Zeit, Höchsttempo, bestes Ø-Tempo, Strecke; Lifte: Ø/längste Wartezeit,
