@@ -1,5 +1,17 @@
 package com.greg.skitracker.features.today
 
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.unit.sp
+import com.greg.skitracker.designsystem.AppText
+import com.greg.skitracker.designsystem.Doodle
+import com.greg.skitracker.designsystem.DoodleKind
+import com.greg.skitracker.designsystem.GroupPicker
+import com.greg.skitracker.designsystem.RunsBarChart
+import com.greg.skitracker.designsystem.markerMark
+import com.greg.skitracker.designsystem.title
 import com.greg.skitracker.core.power.PowerSettings
 import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.animation.animateContentSize
@@ -119,6 +131,8 @@ fun TodayScreen() {
     var hideTrack by rememberSaveable { mutableStateOf(false) }
     var selectedDayID by rememberSaveable { mutableStateOf<String?>(null) }
     var trackMenu by remember { mutableStateOf(false) }
+    var boardPage by rememberSaveable { mutableStateOf(BoardPage.LIVE) }
+    var selectedRun by remember { mutableStateOf<Int?>(null) }
     if (!live.isRecording && expanded) expanded = false
     val navState by c.navigation.state.collectAsState()
     val friendPins = rememberFriendPins()
@@ -230,8 +244,20 @@ fun TodayScreen() {
                             Notes(live, source.walkingTest, c.resortError)
                             when (live.state) {
                                 TrackingSession.State.RECORDING -> {
-                                    LiveContent(live)
-                                    if (expanded) ExpandedContent(live, power.usesMotionSensors, c.defaultResort, onRun = null)
+                                    ActivityRow(live)
+                                    GroupPicker(
+                                        boardPage,
+                                        listOf(BoardPage.LIVE to "Live", BoardPage.RUNS to "Fahrten", BoardPage.TECHNIQUE to "Technik"),
+                                        { boardPage = it },
+                                    )
+                                    when (boardPage) {
+                                        BoardPage.LIVE -> {
+                                            LiveContent(live)
+                                            if (expanded) ExpandedContent(live)
+                                        }
+                                        BoardPage.RUNS -> RunsContent(live, c.defaultResort, selectedRun, { selectedRun = it })
+                                        BoardPage.TECHNIQUE -> TechniqueContent(live, power.usesMotionSensors)
+                                    }
                                 }
                                 else -> IdleContent(source.replayFileName, c.defaultResort?.manifest?.name, c.weather.isAvailable)
                             }
@@ -256,7 +282,7 @@ fun TodayScreen() {
         AlertDialog(
             onDismissRequest = { confirmStop = false },
             title = { Text("Skitag beenden?") },
-            text = { Text("Die Aufzeichnung wird gestoppt und unter „Saison“ gespeichert.") },
+            text = { Text("Die Aufzeichnung wird gestoppt und unter „Verlauf“ gespeichert.") },
             confirmButton = {
                 TextButton(onClick = { confirmStop = false; c.stopDay() }) { Text("Beenden und speichern", color = AppColors.danger) }
             },
@@ -299,14 +325,83 @@ private fun Notes(live: TrackingSession.Live, walkingSetting: Boolean, resortErr
 @Composable
 private fun IdleContent(replay: String?, resortName: String?, weatherAvailable: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-        Text("Bereit für die Piste", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+        Text("Bereit für die Piste", style = AppText.title, color = AppColors.textPrimary, modifier = Modifier.markerMark())
         Text(
             if (replay != null) "Testmodus: Replay „$replay“ statt echter Sensoren"
             else "${resortName ?: "Skigebiet"} · läuft im Hintergrund weiter, auch gesperrt",
-            style = MaterialTheme.typography.bodyMedium, color = AppColors.textSecondary,
+            fontSize = 15.sp, color = AppColors.textSecondary,
         )
     }
     if (weatherAvailable) WeatherStrip()
+    MaximumTodayToggle()
+}
+
+/** Schnellschalter „Maximal für heute“: höchste Genauigkeit nur für diesen Tag, wirkt sofort. */
+@Composable
+fun MaximumTodayToggle() {
+    val c = LocalContext.current.container
+    val power by c.settings.power.collectAsState()
+    val on = power.isMaximumForToday()
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(if (on) AppColors.markerSoft else AppColors.field).padding(horizontal = Spacing.m, vertical = Spacing.s),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        Icon(Icons.Filled.GpsFixed, null, tint = AppColors.ink, modifier = Modifier.size(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Maximal für heute", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+            Text(if (on) "Höchste Genauigkeit bis zum Ende des Skitags" else "Profil „${power.profile.title}“", fontSize = 12.sp, color = AppColors.textSecondary)
+        }
+        Switch(on, { v ->
+            c.settings.updatePower { it.copy(maximumForDay = if (v) PowerSettings.nowSeconds() else null) }
+            c.tracking.settingsChanged()
+        }, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
+    }
+}
+
+enum class BoardPage { LIVE, RUNS, TECHNIQUE }
+
+/** Was gerade passiert (Piste, Lift …) und wie lange der Tag schon läuft. */
+@Composable
+private fun ActivityRow(live: TrackingSession.Live) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(live.currentActivity?.color ?: AppColors.danger).border(1.5.dp, AppColors.outline, RoundedCornerShape(50)))
+        Text(live.currentActivity?.activityTitle ?: "Aufzeichnung läuft", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+        Spacer(Modifier.weight(1f))
+        Text(Format.duration(live.metrics.elapsed), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
+    }
+}
+
+/** Fahrten-Seite der Tafel: Balken je Abfahrt (Farbe der Piste) und die Liste. */
+@Composable
+private fun RunsContent(live: TrackingSession.Live, resort: com.greg.skitracker.core.domain.Resort?, selected: Int?, onSelect: (Int?) -> Unit) {
+    val runs = live.summary.runs
+    if (runs.isEmpty()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            Doodle(DoodleKind.SKIS, 48.dp, blob = AppColors.cobaltSoft)
+            Text("Noch keine Abfahrt erkannt. Die erste erscheint hier als Balken.", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+        }
+    } else {
+        InsetPanel { RunsBarChart(runs, resort, selected, onSelect) }
+    }
+    if (live.segments.isNotEmpty()) {
+        InsetPanel {
+            Text("Bisherige Fahrten", style = AppText.eyebrow, color = AppColors.textSecondary)
+            Spacer(Modifier.height(Spacing.s))
+            SegmentRows(live.segments, resort, null, limit = 30)
+        }
+    }
+}
+
+/** Technik-Seite der Tafel. */
+@Composable
+private fun TechniqueContent(live: TrackingSession.Live, motion: Boolean) {
+    if (live.technique.hasData || motion) {
+        var now by remember { mutableStateOf(System.currentTimeMillis() / 1000.0) }
+        LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() / 1000.0 } }
+        LiveTechniqueCard(live.technique, live.technique.lastPoint ?: now, live.liveBodyTurnRatio)
+    } else {
+        Banner("Technik live braucht die Bewegungssensoren (Einstellungen → Akku → Plan).", AppColors.accentText, Icons.Filled.Info)
+    }
 }
 
 @Composable
@@ -314,12 +409,6 @@ private fun LiveContent(live: TrackingSession.Live) {
     val m = live.metrics
     val summary = live.summary
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            Box(Modifier.size(8.dp).clip(RoundedCornerShape(50)).background(live.currentActivity?.color ?: AppColors.danger))
-            Text(live.currentActivity?.activityTitle ?: "Aufzeichnung läuft", fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
-            Spacer(Modifier.weight(1f))
-            Text(Format.duration(m.elapsed), color = AppColors.textSecondary)
-        }
         SpeedReadout(m.currentSpeed, m.maxSpeed)
         InsetPanel {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
@@ -339,7 +428,7 @@ private fun LiveContent(live: TrackingSession.Live) {
 }
 
 @Composable
-private fun ExpandedContent(live: TrackingSession.Live, motion: Boolean, resort: com.greg.skitracker.core.domain.Resort?, onRun: ((Int) -> Unit)?) {
+private fun ExpandedContent(live: TrackingSession.Live) {
     val m = live.metrics
     InsetPanel {
         Row {
@@ -347,21 +436,10 @@ private fun ExpandedContent(live: TrackingSession.Live, motion: Boolean, resort:
             Stat("In Bewegung", Format.duration(m.movingTime), Modifier.weight(1f))
         }
     }
-    if (live.technique.hasData || motion) {
-        var now by remember { mutableStateOf(System.currentTimeMillis() / 1000.0) }
-        LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() / 1000.0 } }
-        LiveTechniqueCard(live.technique, live.technique.lastPoint ?: now, live.liveBodyTurnRatio)
-    }
-    if (live.segments.isNotEmpty()) {
-        InsetPanel {
-            Text("BISHERIGE FAHRTEN", style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary)
-            Spacer(Modifier.height(Spacing.s))
-            SegmentRows(live.segments, resort, onRun, limit = 30)
-        }
-    }
+    MaximumTodayToggle()
     Text(
         "${powerTitle(live)} · Quelle: ${live.sourceName}",
-        style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary,
+        fontSize = 12.sp, color = AppColors.textTertiary,
     )
 }
 
