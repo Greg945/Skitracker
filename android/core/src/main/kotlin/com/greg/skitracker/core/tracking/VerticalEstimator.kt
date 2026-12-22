@@ -176,6 +176,9 @@ class VerticalEstimator {
         c.transitionOffset = transitionOffset; c.transitionStart = transitionStart; c.transitionTau = transitionTau
     }
 
+    /** Ob der letzte brauchbare Fix in Bewegung war (ohne Fix: ja). Im Stand wandert die GPS-Höhe um mehrere Meter. */
+    val isMoving: Boolean get() = recentFixes.lastOrNull()?.moving ?: true
+
     /** Beste Höhe jetzt (m über Meer), null ohne jede Höhenquelle. */
     val altitude: Double?
         get() = when (mode) {
@@ -251,6 +254,8 @@ class VerticalEstimator {
         val z = altitude ?: return
         if (!z.isFinite()) return
         val t = at
+        // Höhe vor diesem Fix: Daran schließt ein Moduswechsel an, sonst ginge das Rauschen des Fixes als Sprung ein
+        val before = this.altitude
         tick(t)
         if (kfH == null) lastRawGPS = z
         if (mode == null) setMode(if (hasBarometer) AltitudeSource.BAROMETER else AltitudeSource.GPS, t, null, tuning)
@@ -289,7 +294,7 @@ class VerticalEstimator {
                 tuning.referenceNoise(window.map { it.accuracy }, window.size),
             ),
         )
-        check(t, tuning)
+        check(t, before, tuning)
     }
 
     private fun tick(t: Double) {
@@ -343,7 +348,7 @@ class VerticalEstimator {
         return a.h + (b.h - a.h) * f
     }
 
-    private fun check(t: Double, tuning: VerticalTuning) {
+    private fun check(t: Double, previous: Double?, tuning: VerticalTuning) {
         val result = BaroCheck.evaluate(
             pairs.map { it.t }, pairs.map { it.reference }, pairs.map { it.barometer }, tuning,
             median(pairs.mapNotNull { it.noise }),
@@ -359,7 +364,7 @@ class VerticalEstimator {
         pendingSince = since
         if (t - since >= tuning.confirmTime) {
             pendingSince = null
-            setMode(target, t, altitude, tuning)
+            setMode(target, t, previous ?: altitude, tuning)
         }
     }
 

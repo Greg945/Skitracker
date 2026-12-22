@@ -249,7 +249,9 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
             elevation.rebase()
             elevationModeChanges = v.modeChanges
         }
-        v.trendHeight(v.lastTime ?: 0.0)?.let { trend ->
+        // Im GPS-Modus im Stand nicht zählen: Die GPS-Höhe wandert, in langen Pausen kämen Hunderte Meter zusammen.
+        // Echte Änderungen gehen nicht verloren, sie zählen beim nächsten Fix in Bewegung.
+        if (v.mode != AltitudeSource.GPS || v.isMoving) v.trendHeight(v.lastTime ?: 0.0)?.let { trend ->
             val hysteresis = if (v.mode == AltitudeSource.GPS) max(tuning.vertical.gpsHysteresis, tuning.altitudeHysteresis) else tuning.altitudeHysteresis
             elevation.add(trend, hysteresis)
         }

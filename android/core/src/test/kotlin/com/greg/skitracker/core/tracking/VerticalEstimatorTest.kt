@@ -44,16 +44,22 @@ class VerticalEstimatorTest {
 
     private data class Day(val events: List<SensorEvent>, val ascent: Double, val descent: Double)
 
-    private fun day(blocked: Boolean, drift: Double = 0.0, duration: Int = 4000, seed: ULong = 1UL): Day {
+    private fun day(blocked: Boolean, drift: Double = 0.0, duration: Int = 4000, seed: ULong = 1UL, stuck: ClosedFloatingPointRange<Double>? = null): Day {
         val noise = Noise(seed)
         val events = mutableListOf<SensorEvent>()
         var ascent = 0.0
         var descent = 0.0
+        var stuckAt: Double? = null
         for (i in 0..duration) {
             val t = i.toDouble()
             val h = skiProfile(t)
             if (i > 0) { val dh = h - skiProfile(t - 1); if (dh > 0) ascent += dh else descent -= dh }
-            val rel = if (blocked) 0.3 * noise.gauss() else h - skiProfile(0.0) + drift * t / 3600 + 0.15 * noise.gauss()
+            val rel = when {
+                blocked -> 0.3 * noise.gauss()
+                stuck != null && t in stuck -> { if (stuckAt == null) stuckAt = h - skiProfile(0.0); stuckAt!! + 0.15 * noise.gauss() }
+                stuck != null && t > stuck.endInclusive -> stuckAt!! + h - skiProfile(stuck.endInclusive) + 0.15 * noise.gauss()
+                else -> h - skiProfile(0.0) + drift * t / 3600 + 0.15 * noise.gauss()
+            }
             events += SensorEvent.Altitude(AltitudeReading(t0 + t, rel))
             events += SensorEvent.Location(
                 LocationReading(
@@ -80,6 +86,36 @@ class VerticalEstimatorTest {
     }
 
     private fun rel(a: Double, b: Double) = abs(a - b) / b
+
+    /** Barometer hängt 600–1200 s: auf GPS und zurück, beide Wechsel ohne Sprung (wie iOS, Build 22). */
+    @Test
+    fun stuckBarometerSwitchesToGPSAndBackWithoutJump() {
+        for (seed in listOf(1UL, 2UL, 3UL)) {
+            val d = day(blocked = false, seed = seed, stuck = 600.0..1200.0)
+            val engine = TrackingEngine()
+            data class Switch(val t: Double, val mode: AltitudeSource, val jump: Double)
+            val switches = mutableListOf<Switch>()
+            var mode: AltitudeSource? = null
+            val start = d.events.first().timestamp
+            for (e in d.events) {
+                val before = engine.metrics.currentAltitude
+                engine.process(e)
+                val now = engine.metrics.altitudeSource
+                val after = engine.metrics.currentAltitude
+                if (now != null && mode != null && now != mode && before != null && after != null && e.timestamp - start > 5) {
+                    switches += Switch(e.timestamp - start, now, after - before)
+                }
+                mode = now
+            }
+            val toGPS = switches.firstOrNull { it.mode == AltitudeSource.GPS }
+            val back = switches.firstOrNull { it.mode == AltitudeSource.BAROMETER && it.t > (toGPS?.t ?: 0.0) }
+            assertTrue(toGPS != null && toGPS.t > 600 && toGPS.t < 720, "seed $seed: Wechsel auf GPS bei ${toGPS?.t}")
+            assertTrue(back != null && back.t > 1200 && back.t < 1500, "seed $seed: zurück bei ${back?.t}")
+            for (s in switches) assertTrue(abs(s.jump) < 1, "seed $seed: Sprung ${s.jump} m bei ${s.t} s")
+            assertEquals(AltitudeSource.BAROMETER, engine.metrics.altitudeSource, "seed $seed")
+            assertTrue(rel(engine.metrics.ascent, d.ascent) < 0.1, "seed $seed: ascent ${engine.metrics.ascent} vs ${d.ascent}")
+        }
+    }
 
     @Test
     fun blockedBarometerSwitchesToGPSAndCountsElevation() {
@@ -134,7 +170,9 @@ class VerticalEstimatorTest {
             assertEquals(AltitudeSource.GPS, engine.metrics.altitudeSource, file)
             assertEquals(expected.runs, summary.runs.size, file)
             assertEquals(expected.lifts, summary.lifts.size, file)
-            assertTrue(rel(engine.metrics.descent, expected.descent) < 0.25, file)
+            // Live ohne die wandernde GPS-Höhe in Pausen (vorher bis +21 %)
+            assertTrue(rel(engine.metrics.ascent, expected.ascent) < 0.1, "$file ascent ${engine.metrics.ascent} vs ${expected.ascent}")
+            assertTrue(rel(engine.metrics.descent, expected.descent) < 0.1, "$file descent ${engine.metrics.descent} vs ${expected.descent}")
             val corrected = assertNotNull(result.correctedElevation, file)
             assertTrue(rel(corrected.second, expected.descent) < 0.2, file)
             assertTrue(rel(corrected.first, expected.ascent) < 0.2, file)
