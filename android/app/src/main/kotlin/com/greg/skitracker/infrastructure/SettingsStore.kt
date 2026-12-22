@@ -26,6 +26,8 @@ data class SourceSettings(
     val mapOnlineDetail: Boolean = true,
     /** Das Barometer dieses Handys hat zuletzt nicht reagiert; die nächste Aufnahme beginnt mit GPS-Höhe. */
     val barometerSuspect: Boolean = false,
+    /** Sonne auf Karte und Pistenplan zeigen. */
+    val mapSun: Boolean = true,
 )
 
 /**

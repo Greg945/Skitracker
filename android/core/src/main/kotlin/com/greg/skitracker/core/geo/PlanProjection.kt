@@ -15,7 +15,29 @@ data class PlanGeoreference(
     val width: Double,
     val height: Double,
     val points: List<ControlPoint>,
+    /**
+     * Aufgemalte Pistennummern. Zwischen den Passpunkten weicht das Panorama bis ~100 px von den echten
+     * Linien ab, deshalb hängen Sonne und Antippen an den Nummern statt an umgerechneten Pistenlinien.
+     */
+    val labels: List<Label>? = null,
 ) {
+    @Serializable
+    data class Label(
+        /** Pistennummer wie in den Pistendaten („14a“). */
+        val ref: String,
+        /** Mitte der Nummer im Originalbild. */
+        val x: Double,
+        val y: Double,
+    ) {
+        val groupKey: String get() = "piste:$ref"
+    }
+
+    /** Nächste Pistennummer innerhalb von `radius` Pixeln des Originalbilds. */
+    fun label(x: Double, y: Double, radius: Double): Label? {
+        fun distance(l: Label) = sqrt((l.x - x) * (l.x - x) + (l.y - y) * (l.y - y))
+        return labels?.filter { distance(it) <= radius }?.minByOrNull { distance(it) }
+    }
+
     @Serializable
     data class ControlPoint(
         val name: String,

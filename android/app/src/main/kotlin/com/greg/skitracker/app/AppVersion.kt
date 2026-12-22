@@ -7,12 +7,13 @@ package com.greg.skitracker.app
  * Welcher iOS-Stand portiert ist, steht in SYNC.md im Hauptordner.
  */
 object AppVersion {
-    const val NUMBER = "0.5"
-    const val BUILD = 22
+    const val NUMBER = "0.6"
+    const val BUILD = 23
     const val DATE = "23.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Sonne auf den Pisten: Karte und Pistenplan zeigen, wo gerade Sonne ist, Pisten-Detail die Sonnenzeiten von heute, Zeitregler für jede Uhrzeit",
         "Pisten-Detail: Video der Piste, spielt nur den Ausschnitt dieser Piste im YouTube-Player (61 von 77 Pisten)",
         "Schwungradius und Kurvenlage genauer; reagiert das Barometer nicht, beginnt die nächste Aufnahme gleich mit GPS-Höhe",
         "Live-Crew: Freunde per QR-Code oder Link einladen und euch gegenseitig live auf Karte und Pistenplan sehen, auch mit iPhones, ohne Konto und verschlüsselt",

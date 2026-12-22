@@ -31,6 +31,7 @@ import com.greg.skitracker.core.store.DayStore
 import com.greg.skitracker.core.tracking.DayAnalyzer
 import com.greg.skitracker.core.tracking.TrackingMode
 import com.greg.skitracker.core.weather.WeatherPoints
+import com.greg.skitracker.core.sun.SunService
 import com.greg.skitracker.infrastructure.AppAssets
 import com.greg.skitracker.infrastructure.CrewLocation
 import com.greg.skitracker.infrastructure.LiveAltitudeSource
@@ -171,6 +172,13 @@ class AppContainer(val context: Context) {
 
 
     private val terrains = HashMap<String, TerrainTiles?>()
+
+    /** Sonne und Schatten auf den Pisten. */
+    val sun: SunService by lazy {
+        SunService(defaultResort, scope, settings.source.value.mapSun, onToggle = { on -> settings.updateSource { it.copy(mapSun = on) } }) {
+            terrain(null)
+        }
+    }
 
     /** Höhenmodell (PMTiles, WebP-Kacheln) eines Skigebiets, falls mitgeliefert. */
     fun terrain(resortID: String?): TerrainTiles? = synchronized(terrains) {

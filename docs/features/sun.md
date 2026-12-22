@@ -1,6 +1,6 @@
 # Sonne auf den Pisten
 
-**Stand:** iOS ✅ seit 3.3 · Android ⏳
+**Stand:** iOS ✅ seit 3.3 (Zeitregler seit 3.4) · Android ✅ seit 0.6 (Build 23)
 
 ## Was es tut
 Zeigt auf Karte und Pistenplan, welche Pisten gerade in der Sonne liegen, und beim Antippen einer Piste, wann sie heute
@@ -32,11 +32,16 @@ sonnig ist.
 ## Referenz-Code
 - iOS: `Core/Sun/`, `Services/SunService.swift`, `Features/Map/SunViews.swift`, Ebene „sun“ in `ResortMapView.swift`,
   Ringe und Antippen in `PistePlanView.swift`, Nummern: `labels` in `ischgl.pistenplan.json`
-- Android: fehlt noch
+- Android: `core/.../core/sun/` (`SolarPosition`, `SunExposure`, `SunService`, `SunText`), Ebene `sun-line` in
+  `MapStyle`, `app/.../features/map/SunViews.kt`, Ringe und Antippen in `PistePlanScreen` (`MountainScreen.kt`)
 
 ## Plattform-Unterschiede
-Keine geplant. Bäume, Gebäude und Wolken sind auf beiden Plattformen nicht berücksichtigt.
+Keine im Verhalten. Bäume, Gebäude und Wolken sind auf beiden Plattformen nicht berücksichtigt.
+Android: Der Zeitregler liegt auf der Heute-Karte über der Tafel, die Ein/Aus-Einstellung steht in den
+Quell-Einstellungen (`mapSun`). Der Test mit echtem Gelände (`ischglHasPlausibleSun`) läuft nur auf iOS, weil die JVM
+keine WebP-Kacheln lesen kann; Android prüft dafür, dass das grobe Gelände über das Paket hinausreicht.
 
 ## Tests
-`SkitrackerTests/Map/SunTests.swift` (Sonnenstand, Schattenwurf einer Wand, echtes Gelände, Plan-Nummern),
+`SkitrackerTests/Map/SunTests.swift` / Android `core/.../sun/SunTest.kt` (Sonnenstand, Schattenwurf einer Wand,
+echtes Gelände nur iOS, Plan-Nummern, Zeitregler, Texte),
 UI-Tests `testSunOnMapAndPlan` und `testSunTimeSlider` (`-sunTime` hält die Uhr an).

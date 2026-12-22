@@ -53,7 +53,18 @@ class TerrainTiles(
         if (internalCompression !in 1..2 || (tileType != 4 && tileType != 2)) throw NotPMTiles()
     }
 
-    override fun elevation(latitude: Double, longitude: Double): Double? {
+    override fun elevation(latitude: Double, longitude: Double): Double? = elevation(latitude, longitude, zoom)
+
+    /**
+     * Die Datei enthält je Zoomstufe alle Kacheln, die das Skigebiet berühren; die groben reichen
+     * deshalb viel weiter (Zoom 9 ≈ 50 km, Zoom 7 ≈ 200 km Kantenlänge).
+     */
+    override fun coarseElevation(latitude: Double, longitude: Double): Double? {
+        for (z in minOf(9, zoom) downTo minOf(7, zoom)) elevation(latitude, longitude, z)?.let { return it }
+        return null
+    }
+
+    private fun elevation(latitude: Double, longitude: Double, zoom: Int): Double? {
         val n = (1 shl zoom).toDouble()
         val x = (longitude + 180) / 360 * n
         val latRad = latitude * PI / 180

@@ -101,6 +101,11 @@ import com.greg.skitracker.designsystem.activityTitle
 import com.greg.skitracker.designsystem.color
 import com.greg.skitracker.features.map.FollowMode
 import com.greg.skitracker.features.map.ResortMap
+import com.greg.skitracker.features.map.SunButton
+import com.greg.skitracker.features.map.SunChip
+import com.greg.skitracker.features.map.SunTimePanel
+import com.greg.skitracker.features.map.SunUpdates
+import com.greg.skitracker.features.map.rememberSunOverlay
 import com.greg.skitracker.features.weather.WeatherStrip
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -166,13 +171,18 @@ fun TodayScreen() {
         else -> dayTrack
     }
 
+    SunUpdates()
+    val sunOverlay = rememberSunOverlay()
+    val sunPreview by c.sun.preview.collectAsState()
+    // Zeitregler offen: Tafel einklappen, damit die Karte sichtbar bleibt.
+    LaunchedEffect(sunPreview == null) { if (sunPreview != null) minimized = true }
     Box(Modifier.fillMaxSize()) {
         val resort = c.defaultResort
         if (resort != null) {
             ResortMap(
                 resort, Modifier.fillMaxSize(), track = track, follow = follow,
                 onFollowChange = { follow = it },
-                overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins),
+                overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins, sun = sunOverlay),
                 onSelect = { sel -> nav.push(Screen.Element(selectionKey(sel))) },
             )
         } else {
@@ -185,6 +195,7 @@ fun TodayScreen() {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 if (live.isRecording) live.lastAccuracy?.let { FrostChip("GPS ±${Format.distance(it)}", Icons.Filled.GpsFixed) }
                 weather?.let { FrostChip("${it.summit.current.temperature.roundToInt()}° am Berg", Icons.Filled.Thermostat) }
+                if (resort != null) SunChip()
             }
             Spacer(Modifier.weight(1f))
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), horizontalAlignment = Alignment.End) {
@@ -195,6 +206,7 @@ fun TodayScreen() {
                         { follow = if (follow == FollowMode.FOLLOW) FollowMode.OFF else FollowMode.FOLLOW },
                         tint = if (follow == FollowMode.FOLLOW) AppColors.accent else AppColors.textPrimary,
                     )
+                    SunButton()
                     Box {
                         RoundIconButton(Icons.Filled.Route, "Track", { trackMenu = true })
                         DropdownMenu(expanded = trackMenu, onDismissRequest = { trackMenu = false }) {
@@ -214,9 +226,11 @@ fun TodayScreen() {
         if (navState.isActive) NavigationBanner(Modifier.padding(horizontal = Spacing.m))
         }
 
-        // Tafel
+        // Zeitregler der Sonne und Tafel
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        SunTimePanel(Modifier.fillMaxWidth().padding(horizontal = Spacing.m))
         Surface(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s)
                 .pointerInput(Unit) {
                     var total = 0f
                     detectVerticalDragGestures(
@@ -275,6 +289,7 @@ fun TodayScreen() {
                     )
                 }
             }
+        }
         }
     }
 

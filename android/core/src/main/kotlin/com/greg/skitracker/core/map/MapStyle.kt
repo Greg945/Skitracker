@@ -45,6 +45,7 @@ object MapStyle {
     const val TRACK_POINTS_SOURCE = "track-points"
     const val ME_SOURCE = "me"
     const val ROUTE_SOURCE = "route"
+    const val SUN_SOURCE = "sun"
     const val FRIENDS_SOURCE = "friends"
 
     /** Eine Offline-Basiskarte (Protomaps-Schema). `url` z. B. `file:///…/ischgl.basemap.pmtiles`. */
@@ -348,6 +349,13 @@ object MapStyle {
             )
         }
         layers.addAll(areaLayers)
+        // Sonne auf den Pisten: breiter Strich in Mint unter den Pistenlinien
+        sources[SUN_SOURCE] = mapOf("type" to "geojson", "data" to mapOf("type" to "FeatureCollection", "features" to emptyList<Any>()))
+        layers += mapOf(
+            "id" to "sun-line", "type" to "line", "source" to SUN_SOURCE,
+            "layout" to mapOf("line-cap" to "round", "line-join" to "round"),
+            "paint" to mapOf("line-color" to "#3EE0A8", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 5, 15, 14, 17, 22)),
+        )
         layers.addAll(lineLayers)
         layers += mapOf(
             "id" to "lifts-casing", "type" to "line", "source" to "lifts",
@@ -600,6 +608,17 @@ data class MapTrack(
             ),
         ).toString()
 
+        /** GeoJSON für [MapStyle.SUN_SOURCE]: Pistenstücke in der Sonne. */
+        fun sunGeoJson(lines: List<List<GeoPoint>>): String = json(
+            mapOf(
+                "type" to "FeatureCollection",
+                "features" to if (lines.isEmpty()) emptyList() else listOf(
+                    mapOf("type" to "Feature", "properties" to emptyMap<String, Any?>(),
+                        "geometry" to mapOf("type" to "MultiLineString", "coordinates" to lines.map { l -> l.map { listOf(it.longitude, it.latitude) } })),
+                ),
+            ),
+        ).toString()
+
         /** GeoJSON für [MapStyle.FRIENDS_SOURCE]. */
         fun friendsGeoJson(friends: List<FriendPin>): String = json(
             mapOf(
@@ -627,7 +646,12 @@ data class MapTrack(
 }
 
 /** Zusätzliche Ebenen über der Karte: geplante Route (Navigation) und Freunde (Crew), wie `MapOverlays.swift`. */
-data class MapOverlays(val route: List<GeoPoint> = emptyList(), val friends: List<FriendPin> = emptyList()) {
+data class MapOverlays(
+    val route: List<GeoPoint> = emptyList(),
+    val friends: List<FriendPin> = emptyList(),
+    /** Pistenstücke in der Sonne; null = Ebene aus. */
+    val sun: com.greg.skitracker.core.sun.SunSnapshot? = null,
+) {
     companion object {
         val NONE = MapOverlays()
     }

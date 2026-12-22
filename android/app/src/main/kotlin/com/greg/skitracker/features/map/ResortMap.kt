@@ -244,6 +244,7 @@ private class MapHolder(val resort: Resort) {
             shownOverlays = overlays
             s.getSourceAs<GeoJsonSource>(MapStyle.ROUTE_SOURCE)?.setGeoJson(MapTrack.routeGeoJson(overlays.route))
             s.getSourceAs<GeoJsonSource>(MapStyle.FRIENDS_SOURCE)?.setGeoJson(MapTrack.friendsGeoJson(overlays.friends))
+            s.getSourceAs<GeoJsonSource>(MapStyle.SUN_SOURCE)?.setGeoJson(MapTrack.sunGeoJson(overlays.sun?.lit ?: emptyList()))
         }
         val p = me
         if (p != shownMe) {

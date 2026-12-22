@@ -20,6 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import com.greg.skitracker.core.sun.SunDay
+import com.greg.skitracker.features.map.SunSection
+import com.greg.skitracker.features.map.SunWindowsLabel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +65,8 @@ fun ElementDetailScreen(groupKey: String) {
     val stats by produceState<ElementStats?>(null, totals) {
         value = totals?.let { t -> withContext(Dispatchers.Default) { ElementStats(groupKey, t.inputs) } }
     }
+    // Sonnenzeiten der Piste heute (nur Pisten)
+    val sunDay by produceState<SunDay?>(null, groupKey) { value = piste?.let { c.sun.today(it.groupKey) } }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(resort.titleForGroup(groupKey), onBack = { nav.pop() })
         Column(
@@ -73,8 +78,10 @@ fun ElementDetailScreen(groupKey: String) {
                 Text(piste?.difficulty?.title ?: lift?.kind?.title ?: "", color = AppColors.textSecondary)
             }
             if (piste != null) {
+                sunDay?.let { SunWindowsLabel(it) }
                 val video = remember(groupKey) { c.assets.videos(resort.id)?.video(piste.groupKey) }
                 if (video != null) PisteVideoCard(video)
+                sunDay?.let { SunSection(it) }
             }
             // Karte mit der Linie hervorgehoben
             val line = (piste?.let { p -> resort.pistes.filter { it.groupKey == p.groupKey }.flatMap { it.line } } ?: lift?.line).orEmpty()

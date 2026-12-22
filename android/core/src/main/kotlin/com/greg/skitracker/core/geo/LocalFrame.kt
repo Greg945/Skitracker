@@ -85,6 +85,9 @@ fun interface ElevationModel {
     /** Geländehöhe (m über Meer) an einer Stelle, null außerhalb der Daten. */
     fun elevation(latitude: Double, longitude: Double): Double?
 
+    /** Gröbere Höhe, die auch weit außerhalb des Skigebiets reicht (Berghorizont). */
+    fun coarseElevation(latitude: Double, longitude: Double): Double? = elevation(latitude, longitude)
+
     data class Slope(val degrees: Double, val fallLine: Double)
 
     /**

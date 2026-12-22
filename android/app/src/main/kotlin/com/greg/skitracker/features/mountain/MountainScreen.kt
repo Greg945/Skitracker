@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,6 +87,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -153,6 +155,11 @@ import com.greg.skitracker.features.crew.rememberFriendPins
 import com.greg.skitracker.features.history.rememberSeasonTotals
 import com.greg.skitracker.features.map.ResortMap
 import com.greg.skitracker.features.map.rememberMyLocation
+import com.greg.skitracker.features.map.SunButton
+import com.greg.skitracker.features.map.SunChip
+import com.greg.skitracker.features.map.SunTimePanel
+import com.greg.skitracker.features.map.SunUpdates
+import com.greg.skitracker.features.map.rememberSunOverlay
 import com.greg.skitracker.features.profile.AvatarSticker
 import com.greg.skitracker.features.weather.WeatherCard
 import kotlin.math.roundToInt
@@ -773,6 +780,8 @@ fun PistePlanScreen(embedded: Boolean = false) {
         }
     }
     val me = rememberMyLocation(context)
+    SunUpdates()
+    val sunSnapshot = rememberSunOverlay()
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -789,10 +798,48 @@ fun PistePlanScreen(embedded: Boolean = false) {
                         scale = (scale * zoom).coerceIn(1f, 8f)
                         offset += pan
                     }
+                }
+                .pointerInput(projection) {
+                    // Antippen: die nächste Pistennummer (Fangradius 30 dp) öffnet ihr Blatt.
+                    detectTapGestures { tap ->
+                        val g = projection?.georeference ?: return@detectTapGestures
+                        val w = size.width.toFloat()
+                        val h = size.height.toFloat()
+                        val center = Offset(w / 2, h / 2)
+                        val content = (tap - center - offset) / scale + center
+                        val s = minOf(w / g.width.toFloat(), h / g.height.toFloat())
+                        val dx = (w - g.width.toFloat() * s) / 2
+                        val dy = (h - g.height.toFloat() * s) / 2
+                        val radius = 30.dp.toPx() / scale / s
+                        val label = g.label(((content.x - dx) / s).toDouble(), ((content.y - dy) / s).toDouble(), radius.toDouble())
+                            ?: return@detectTapGestures
+                        if (resort?.pisteForGroup(label.groupKey) != null) nav.push(Screen.Element(label.groupKey))
+                    }
                 },
         ) {
             Box(Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y }) {
                 Image(bmp, "Pistenplan", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                // Nummern sonniger Pisten: Ring in Mint, innen frei, damit die Nummer lesbar bleibt
+                val g0 = projection?.georeference
+                val sunny = sunSnapshot?.takeIf { it.resortID == resort?.id }?.let { snap ->
+                    g0?.labels.orEmpty().filter { it.groupKey in snap.sunnyGroups }
+                }.orEmpty()
+                if (g0 != null && sunny.isNotEmpty()) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val s = minOf(size.width / g0.width.toFloat(), size.height / g0.height.toFloat())
+                        val dx = (size.width - g0.width.toFloat() * s) / 2
+                        val dy = (size.height - g0.height.toFloat() * s) / 2
+                        val inner = 19f * s
+                        val outer = maxOf(34f * s, 7.dp.toPx() / scale)
+                        val ring = (outer + inner) / 2
+                        for (l in sunny) {
+                            val c = Offset(dx + l.x.toFloat() * s, dy + l.y.toFloat() * s)
+                            drawCircle(AppColors.sun.copy(alpha = 0.72f), ring, c, style = Stroke(outer - inner))
+                            drawCircle(AppColors.ink, inner, c, style = Stroke(1.2.dp.toPx() / scale))
+                            drawCircle(AppColors.ink, outer, c, style = Stroke(1.2.dp.toPx() / scale))
+                        }
+                    }
+                }
                 val p = me
                 if (p != null && projection != null && projection.covers(p) && boxSize.width > 0) {
                     val ip = projection.imagePoint(p)
@@ -809,6 +856,9 @@ fun PistePlanScreen(embedded: Boolean = false) {
                     }
                 }
             }
+            Box(Modifier.align(Alignment.TopStart).padding(12.dp)) { SunChip() }
+            Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) { SunButton(dark = true) }
+            SunTimePanel(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(Spacing.m))
         }
     }
 }
