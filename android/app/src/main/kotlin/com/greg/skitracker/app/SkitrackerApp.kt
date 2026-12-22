@@ -16,6 +16,9 @@ import com.greg.skitracker.core.power.SensorPlan
 import com.greg.skitracker.core.geo.TerrainTiles
 import com.greg.skitracker.core.replay.RawDataStore
 import com.greg.skitracker.core.session.FusionService
+import com.greg.skitracker.core.crew.CrewStore
+import com.greg.skitracker.core.routing.NavigationService
+import com.greg.skitracker.core.routing.SkiNetwork
 import com.greg.skitracker.core.replay.RawSensorRecorder
 import com.greg.skitracker.core.replay.ReplaySensorSource
 import com.greg.skitracker.core.safety.FallDetector
@@ -98,6 +101,19 @@ class AppContainer(val context: Context) {
     /** Fusion je Abfahrt (Rohdaten aus dem Ordner „Replays“). */
     val fusion = FusionService(store, assets.replayDirectory, scope)
     val rawData = RawDataStore(assets.replayDirectory)
+
+    /** Tab und Unter-Seiten (Bildschirme öffnen einander, z. B. „Route starten“ springt zu Heute). */
+    val router = AppRouter()
+
+    /** Crew: dein Profil, Karten deiner Freunde, Beispielfreund. */
+    val crew = CrewStore(File(context.filesDir, "crew.json"), scope)
+
+    /** Navigation auf der Piste (offline). */
+    val navigation = NavigationService(
+        scope,
+        context.getSharedPreferences("navigation", Context.MODE_PRIVATE).getString("ability", null)
+            ?.let { a -> SkiNetwork.Ability.entries.firstOrNull { it.name == a } } ?: SkiNetwork.Ability.INTERMEDIATE,
+    ) { a -> context.getSharedPreferences("navigation", Context.MODE_PRIVATE).edit().putString("ability", a.name).apply() }
 
     val tracking = TrackingSession(store, scope, { makeTrackingSources() })
 
@@ -206,6 +222,8 @@ class AppContainer(val context: Context) {
         AutoStart.refresh(context)
         scope.launch { weather.refresh() }
         scope.launch { cleanRawData() }
+        // Navigationsnetz und Beispielfreund im Hintergrund vorbereiten (offline).
+        defaultResort?.let { r -> scope.launch { runCatching { crew.prepareDemo(navigation.prepare(r), r) } } }
     }
 }
 

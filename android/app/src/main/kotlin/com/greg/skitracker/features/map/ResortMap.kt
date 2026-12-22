@@ -28,6 +28,7 @@ import com.greg.skitracker.core.domain.GeoPoint
 import com.greg.skitracker.core.domain.Resort
 import com.greg.skitracker.core.map.MapStyle
 import com.greg.skitracker.core.map.MapTrack
+import com.greg.skitracker.core.map.MapOverlays
 import com.greg.skitracker.core.matching.ElementPicker
 import com.greg.skitracker.core.matching.MapSelection
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +64,8 @@ fun ResortMap(
     embedded: Boolean = false,
     follow: FollowMode? = null,
     onFollowChange: (FollowMode) -> Unit = {},
+    /** Route (Navigation) und Freunde. */
+    overlays: MapOverlays = MapOverlays.NONE,
     onSelect: (MapSelection) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -128,6 +131,7 @@ fun ResortMap(
                 holder.track = track
                 holder.fitToTrack = fitToTrack
                 holder.marker = marker
+                holder.overlays = overlays
                 holder.setStyle(styleJson)
                 holder.refresh()
             },
@@ -144,6 +148,8 @@ private class MapHolder(val resort: Resort) {
     var track: MapTrack? = null
     var fitToTrack = false
     var marker: GeoPoint? = null
+    var overlays = MapOverlays.NONE
+    private var shownOverlays: MapOverlays? = null
     var me: GeoPoint? = null
     var follow = FollowMode.OFF
     var onSelect: (MapSelection) -> Unit = {}
@@ -197,6 +203,7 @@ private class MapHolder(val resort: Resort) {
             shownKey = null
             shownMarker = null
             shownMe = null
+            shownOverlays = null
             refresh()
         }
     }
@@ -232,6 +239,11 @@ private class MapHolder(val resort: Resort) {
             val json = if (t != null) t.pointsGeoJson(parts ?: t.parts(), marker)
             else MapTrack(emptyList(), emptyList()).pointsGeoJson(MapTrack.Parts(), marker)
             s.getSourceAs<GeoJsonSource>(MapStyle.TRACK_POINTS_SOURCE)?.setGeoJson(json)
+        }
+        if (overlays != shownOverlays) {
+            shownOverlays = overlays
+            s.getSourceAs<GeoJsonSource>(MapStyle.ROUTE_SOURCE)?.setGeoJson(MapTrack.routeGeoJson(overlays.route))
+            s.getSourceAs<GeoJsonSource>(MapStyle.FRIENDS_SOURCE)?.setGeoJson(MapTrack.friendsGeoJson(overlays.friends))
         }
         val p = me
         if (p != shownMe) {

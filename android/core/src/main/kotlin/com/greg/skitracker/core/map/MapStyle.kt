@@ -44,6 +44,8 @@ object MapStyle {
     const val TRACK_SOURCE = "track"
     const val TRACK_POINTS_SOURCE = "track-points"
     const val ME_SOURCE = "me"
+    const val ROUTE_SOURCE = "route"
+    const val FRIENDS_SOURCE = "friends"
 
     /** Eine Offline-Basiskarte (Protomaps-Schema). `url` z. B. `file:///…/ischgl.basemap.pmtiles`. */
     data class Basemap(val id: String, val url: String, val minzoom: Double, val detailMaxzoom: Double?)
@@ -386,7 +388,7 @@ object MapStyle {
         )
         val heat = mutableListOf<Any?>("interpolate", listOf("linear"), listOf("get", "kmh"))
         for (s in SpeedScale.stops) { heat += s.kmh; heat += s.hex }
-        val color = listOf("match", listOf("get", "kind"), "heat", heat, "run", "#8e2de2", "lift", "#555555", "#2f9e44")
+        val color = listOf("match", listOf("get", "kind"), "heat", heat, "run", "#7B4DFF", "lift", "#14182E", "#2E8A57")
         val width = listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 2, 16, 5)
         for ((id, isLift) in listOf("track-line" to false, "track-line-lift" to true)) {
             val paint = mutableMapOf<String, Any?>("line-color" to color, "line-width" to width, "line-opacity" to dimOpacity)
@@ -402,7 +404,7 @@ object MapStyle {
             "id" to "track-points-circle", "type" to "circle", "source" to TRACK_POINTS_SOURCE,
             "paint" to mapOf(
                 "circle-radius" to listOf("match", listOf("get", "role"), "cursor", 7, "jump", 7, 6),
-                "circle-color" to listOf("match", listOf("get", "role"), "cursor", "#1c7ed6", "jump", "#9b5cff", "#e03131"),
+                "circle-color" to listOf("match", listOf("get", "role"), "cursor", "#7B4DFF", "jump", "#3EE0A8", "#14182E"),
                 "circle-stroke-color" to "#ffffff", "circle-stroke-width" to 2.5,
             ),
         )
@@ -413,6 +415,38 @@ object MapStyle {
                 "text-offset" to listOf(0, -1.4), "text-allow-overlap" to true,
             ),
             "paint" to mapOf("text-halo-color" to "#ffffff", "text-halo-width" to 2),
+        )
+        // Route (Navigation): Mint mit Tinte-Rand; Freunde: Kreis in ihrer Farbe mit Anfangsbuchstabe und Name.
+        sources[ROUTE_SOURCE] = mapOf("type" to "geojson", "data" to emptyCollection)
+        sources[FRIENDS_SOURCE] = mapOf("type" to "geojson", "data" to emptyCollection)
+        val round = mapOf("line-cap" to "round", "line-join" to "round")
+        layers += mapOf(
+            "id" to "route-casing", "type" to "line", "source" to ROUTE_SOURCE, "layout" to round,
+            "paint" to mapOf("line-color" to "#14182E", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 6, 16, 12)),
+        )
+        layers += mapOf(
+            "id" to "route-line", "type" to "line", "source" to ROUTE_SOURCE, "layout" to round,
+            "paint" to mapOf("line-color" to "#3EE0A8", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 3.5, 16, 8)),
+        )
+        layers += mapOf(
+            "id" to "friends-circle", "type" to "circle", "source" to FRIENDS_SOURCE,
+            "paint" to mapOf("circle-radius" to 13, "circle-color" to listOf("get", "color"), "circle-stroke-color" to "#ffffff", "circle-stroke-width" to 3),
+        )
+        layers += mapOf(
+            "id" to "friends-initial", "type" to "symbol", "source" to FRIENDS_SOURCE,
+            "layout" to mapOf(
+                "text-field" to listOf("get", "initial"), "text-font" to listOf("NotoSansMedium"), "text-size" to 14,
+                "text-allow-overlap" to true, "text-ignore-placement" to true,
+            ),
+            "paint" to mapOf("text-color" to "#ffffff"),
+        )
+        layers += mapOf(
+            "id" to "friends-label", "type" to "symbol", "source" to FRIENDS_SOURCE,
+            "layout" to mapOf(
+                "text-field" to listOf("get", "label"), "text-font" to listOf("NotoSansMedium"), "text-size" to 12,
+                "text-offset" to listOf(0, 1.9), "text-anchor" to "top", "text-allow-overlap" to true,
+            ),
+            "paint" to mapOf("text-color" to "#14182E", "text-halo-color" to "#ffffff", "text-halo-width" to 2),
         )
         // Eigener Standort (blauer Punkt mit Genauigkeitskreis); Android zeichnet ihn selbst, ohne LocationComponent.
         layers += mapOf(
@@ -555,6 +589,31 @@ data class MapTrack(
         fun jumpLabel(air: Double) = String.format(Locale.GERMANY, "Sprung %.1f s", air)
 
         /** GeoJSON für den eigenen Standort. */
+        /** GeoJSON für [MapStyle.ROUTE_SOURCE]. */
+        fun routeGeoJson(route: List<GeoPoint>): String = json(
+            mapOf(
+                "type" to "FeatureCollection",
+                "features" to if (route.size < 2) emptyList() else listOf(
+                    mapOf("type" to "Feature", "properties" to emptyMap<String, Any?>(),
+                        "geometry" to mapOf("type" to "LineString", "coordinates" to route.map { listOf(it.longitude, it.latitude) })),
+                ),
+            ),
+        ).toString()
+
+        /** GeoJSON für [MapStyle.FRIENDS_SOURCE]. */
+        fun friendsGeoJson(friends: List<FriendPin>): String = json(
+            mapOf(
+                "type" to "FeatureCollection",
+                "features" to friends.map { f ->
+                    mapOf(
+                        "type" to "Feature",
+                        "properties" to mapOf("initial" to f.initial, "label" to "${f.name}\n${f.detail}", "color" to f.color),
+                        "geometry" to mapOf("type" to "Point", "coordinates" to listOf(f.point.longitude, f.point.latitude)),
+                    )
+                },
+            ),
+        ).toString()
+
         fun meGeoJson(p: GeoPoint?): String = json(
             mapOf(
                 "type" to "FeatureCollection",
@@ -566,3 +625,13 @@ data class MapTrack(
         ).toString()
     }
 }
+
+/** Zusätzliche Ebenen über der Karte: geplante Route (Navigation) und Freunde (Crew), wie `MapOverlays.swift`. */
+data class MapOverlays(val route: List<GeoPoint> = emptyList(), val friends: List<FriendPin> = emptyList()) {
+    companion object {
+        val NONE = MapOverlays()
+    }
+}
+
+/** Ein Freund auf der Karte: Kreis in seiner Farbe ([color] „#RRGGBB“) mit Anfangsbuchstabe, darunter Name und was er macht. */
+data class FriendPin(val id: String, val initial: String, val name: String, val point: GeoPoint, val color: String, val detail: String)

@@ -99,12 +99,15 @@ private enum class Page(val title: String) { MAIN("Einstellungen"), POWER("Akku 
 
 /** Einstellungen (wie `SettingsView.swift`), Unterseiten ohne eigene Navigation. */
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(embedded: Boolean = false) {
     val nav = navigator
     var page by remember { mutableStateOf(Page.MAIN) }
     BackHandler(page != Page.MAIN) { page = Page.MAIN }
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader(page.title, onBack = { if (page == Page.MAIN) nav.pop() else page = Page.MAIN })
+        // Im Profil-Tab eingebettet: kein Kopf auf der Hauptseite, Unterseiten führen zurück zur Hauptseite.
+        if (!embedded || page != Page.MAIN) {
+            ScreenHeader(page.title, onBack = { if (page == Page.MAIN) nav.pop() else page = Page.MAIN })
+        }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s),
             verticalArrangement = Arrangement.spacedBy(Spacing.l),

@@ -12,6 +12,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,10 +35,10 @@ import com.greg.skitracker.features.safety.FallAlertHost
 import com.greg.skitracker.features.settings.SettingsScreen
 import com.greg.skitracker.features.share.ShareDayScreen
 
-/** Hauptgerüst mit den drei Tabs und dem Stapel der Unterbildschirme (wie `RootView` auf iOS). */
+/** Hauptgerüst mit den vier Tabs und dem Stapel der Unterbildschirme (wie `RootView` auf iOS). */
 @Composable
 fun RootScreen(navigator: Navigator = remember { Navigator() }) {
-    var selected by rememberSaveable { mutableStateOf(AppTab.Today) }
+    val router = LocalContext.current.container.router
     CompositionLocalProvider(LocalNavigator provides navigator) {
         val top = navigator.stack.lastOrNull()
         BackHandler(enabled = top != null) { navigator.pop() }
@@ -62,8 +64,12 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     NavigationBar(containerColor = AppColors.surfaceRaised) {
                         AppTab.entries.forEach { tab ->
                             NavigationBarItem(
-                                selected = tab == selected,
-                                onClick = { selected = tab },
+                                selected = tab == router.tab,
+                                onClick = { router.tab = tab },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = AppColors.ink, selectedTextColor = AppColors.ink, indicatorColor = AppColors.marker,
+                                    unselectedIconColor = AppColors.textSecondary, unselectedTextColor = AppColors.textSecondary,
+                                ),
                                 icon = { Icon(tab.icon, contentDescription = null) },
                                 label = { Text(stringResource(tab.title)) },
                             )
@@ -72,7 +78,7 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                 },
             ) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding)) {
-                    selected.Content()
+                    router.tab.Content()
                 }
             }
         }

@@ -41,7 +41,7 @@ import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.StatGrid
 import com.greg.skitracker.designsystem.color
 import com.greg.skitracker.features.map.ResortMap
-import com.greg.skitracker.features.season.rememberSeasonTotals
+import com.greg.skitracker.features.history.rememberSeasonTotals
 import com.greg.skitracker.features.today.selectionKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

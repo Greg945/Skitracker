@@ -49,6 +49,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
+import com.greg.skitracker.core.map.MapOverlays
+import com.greg.skitracker.features.crew.rememberFriendPins
+import com.greg.skitracker.features.map.rememberMyLocation
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -116,6 +120,19 @@ fun TodayScreen() {
     var selectedDayID by rememberSaveable { mutableStateOf<String?>(null) }
     var trackMenu by remember { mutableStateOf(false) }
     if (!live.isRecording && expanded) expanded = false
+    val navState by c.navigation.state.collectAsState()
+    val friendPins = rememberFriendPins()
+    DisposableEffect(Unit) {
+        c.crew.startLive()
+        onDispose { c.crew.stopLive() }
+    }
+    // Neuer Standort für die Navigation: aus der Aufnahme, sonst vom Standort-Dienst.
+    val myLocation = if (navState.isActive && !live.isRecording) rememberMyLocation(context) else null
+    LaunchedEffect(navState.isActive, live.trackRevision, myLocation) {
+        if (!navState.isActive) return@LaunchedEffect
+        val p = if (live.isRecording) c.tracking.livePoints().lastOrNull()?.coordinate else myLocation
+        p?.let { c.navigation.update(it) }
+    }
 
     // Track auf der Karte: live, ein gewählter Tag oder der letzte Tag.
     val showLive = live.isRecording && selectedDayID == null
@@ -141,14 +158,16 @@ fun TodayScreen() {
             ResortMap(
                 resort, Modifier.fillMaxSize(), track = track, follow = follow,
                 onFollowChange = { follow = it },
+                overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins),
                 onSelect = { sel -> nav.push(Screen.Element(selectionKey(sel))) },
             )
         } else {
             Box(Modifier.fillMaxSize().background(AppColors.skyLow))
         }
 
-        // Obere Leiste
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Spacing.l, vertical = Spacing.s)) {
+        // Obere Leiste, darunter die Führung der Navigation
+        Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s)) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 if (live.isRecording) live.lastAccuracy?.let { FrostChip("GPS ±${Format.distance(it)}", Icons.Filled.GpsFixed) }
                 weather?.let { FrostChip("${it.summit.current.temperature.roundToInt()}° am Berg", Icons.Filled.Thermostat) }
@@ -176,6 +195,9 @@ fun TodayScreen() {
                     }
                 }
             }
+        }
+
+        if (navState.isActive) NavigationBanner(Modifier.padding(horizontal = Spacing.m))
         }
 
         // Tafel

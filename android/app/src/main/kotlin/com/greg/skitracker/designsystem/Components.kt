@@ -2,6 +2,18 @@ package com.greg.skitracker.designsystem
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,31 +54,43 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.greg.skitracker.core.tracking.Segment
 
-/** Weiße, abgerundete Karte (wie `.card()` auf iOS). */
+/**
+ * Sticker-Tafel (wie `.card()` auf iOS): Füllung, 1,5 dp Tinte-Rand und dahinter eine versetzte Tinte-Kopie als
+ * harter Schatten. Kein Blur.
+ */
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
     padding: Dp = Spacing.l,
     radius: Dp = Radius.l,
+    fill: Color = AppColors.surface,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
-    Surface(
-        modifier = modifier.fillMaxWidth().let { if (onClick != null) it.clip(shape).clickable(onClick = onClick) else it },
-        shape = shape,
-        color = AppColors.surfaceRaised,
-        shadowElevation = 2.dp,
-    ) {
-        Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(Spacing.s), content = content)
-    }
+    Column(
+        modifier.fillMaxWidth().padding(end = Sticker.offset, bottom = Sticker.offset)
+            .sticker(shape, fill)
+            .let { if (onClick != null) it.clip(shape).clickable(onClick = onClick) else it }
+            .padding(padding),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        content = content,
+    )
 }
+
+/** Fläche eines Stickers: harter Schatten (versetzt), Füllung, Tinte-Rand. */
+fun Modifier.sticker(shape: Shape, fill: Color, offset: Dp = Sticker.offset, pressed: Boolean = false): Modifier =
+    drawBehind {
+        val o = if (pressed) 1.dp.toPx() else offset.toPx()
+        val outline = shape.createOutline(size, layoutDirection, this)
+        translate(o, o) { drawOutline(outline, AppColors.hardShadow) }
+    }.background(fill, shape).border(Sticker.border, AppColors.outline, shape)
 
 /** Abschnittsüberschrift. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(top = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+        Text(text, style = AppText.eyebrow, color = AppColors.textPrimary)
         Spacer(Modifier.weight(1f))
         trailing()
     }
@@ -80,7 +104,7 @@ fun Stat(label: String, value: String, modifier: Modifier = Modifier, icon: Imag
             if (icon != null) Icon(icon, null, Modifier.size(14.dp), tint = AppColors.textTertiary)
             Text(label, style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary, maxLines = 1)
         }
-        Text(value, style = MaterialTheme.typography.titleLarge, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, style = AppText.metricSmall, color = tint, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -97,36 +121,49 @@ fun StatGrid(items: List<Pair<String, String>>, columns: Int = 3, modifier: Modi
     }
 }
 
-/** Hauptknopf mit Verlauf (Rosa → Violett). */
+/** Hauptaktion: Kobalt-Kapsel als Sticker, drückt sich beim Antippen in den Schatten. */
 @Composable
-fun PrimaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(Radius.m)
+fun PrimaryButton(
+    text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true,
+    fill: Color = AppColors.cobalt, onClick: () -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val haptics = LocalHapticFeedback.current
+    val shift = if (pressed) Sticker.offset else 0.dp
+    val color = if (enabled) fill else AppColors.pause
     Box(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(if (enabled) Brush.horizontalGradient(AppColors.ctaGradient) else Brush.horizontalGradient(listOf(AppColors.pause, AppColors.pause)))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = Spacing.m + Spacing.xs),
+        modifier.fillMaxWidth().padding(end = Sticker.offset, bottom = Sticker.offset).height(56.dp)
+            .offset(shift, shift)
+            .sticker(CircleShape, color, pressed = pressed)
+            .clip(CircleShape)
+            .clickable(source, indication = null, enabled = enabled) { haptics.performHapticFeedback(HapticFeedbackType.LongPress); onClick() },
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            if (icon != null) Icon(icon, null, tint = AppColors.onInk)
-            Text(text, color = AppColors.onInk, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+            if (icon != null) Icon(icon, null, tint = AppColors.onFill(fill))
+            Text(text, color = AppColors.onFill(fill), style = AppText.headline)
         }
     }
 }
 
+/** Zweite Aktion: weiße Sticker-Kapsel. */
 @Composable
-fun SecondaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, tint: Color = AppColors.accent, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(Radius.m)
+fun SecondaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, tint: Color = AppColors.textPrimary, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val shift = if (pressed) Sticker.offset else 0.dp
     Box(
-        modifier.fillMaxWidth().clip(shape).background(AppColors.field).clickable(onClick = onClick).padding(vertical = Spacing.m),
+        modifier.fillMaxWidth().padding(end = Sticker.offset, bottom = Sticker.offset).height(56.dp)
+            .offset(shift, shift)
+            .sticker(CircleShape, AppColors.surfaceRaised, pressed = pressed)
+            .clip(CircleShape)
+            .clickable(source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             if (icon != null) Icon(icon, null, tint = tint)
-            Text(text, color = tint, fontWeight = FontWeight.Medium)
+            Text(text, color = tint, style = AppText.headline)
         }
     }
 }
@@ -135,20 +172,32 @@ fun SecondaryButton(text: String, modifier: Modifier = Modifier, icon: ImageVect
 @Composable
 fun FrostChip(text: String, icon: ImageVector? = null) {
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(AppColors.surface).padding(horizontal = Spacing.m, vertical = Spacing.xs + 2.dp),
+        Modifier.padding(end = 2.dp, bottom = 2.dp).sticker(CircleShape, AppColors.surface, offset = 2.dp)
+            .padding(horizontal = Spacing.m, vertical = Spacing.xs + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(14.dp), tint = AppColors.textSecondary)
-        Text(text, style = MaterialTheme.typography.labelMedium, color = AppColors.textPrimary)
+        Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
     }
 }
 
-/** Runder Knopf über der Karte. */
+/** Runder Knopf: milchig über der Karte oder dunkel (Tinte, Mint-Symbol). */
 @Composable
-fun RoundIconButton(icon: ImageVector, description: String, onClick: () -> Unit, tint: Color = AppColors.textPrimary) {
-    Surface(shape = CircleShape, color = AppColors.surface, shadowElevation = 2.dp, modifier = Modifier.size(44.dp)) {
-        IconButton(onClick = onClick) { Icon(icon, description, tint = tint) }
+fun RoundIconButton(
+    icon: ImageVector, description: String, onClick: () -> Unit, tint: Color = AppColors.textPrimary,
+    dark: Boolean = false, size: Dp = 44.dp,
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val shift = if (pressed) 2.dp else 0.dp
+    Box(
+        Modifier.padding(end = Sticker.offset, bottom = Sticker.offset).size(size).offset(shift, shift)
+            .sticker(CircleShape, if (dark) AppColors.ink else AppColors.surface, pressed = pressed)
+            .clip(CircleShape).clickable(source, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, description, tint = if (dark) AppColors.marker else tint, modifier = Modifier.size(size * 0.45f))
     }
 }
 
@@ -157,12 +206,13 @@ fun RoundIconButton(icon: ImageVector, description: String, onClick: () -> Unit,
 fun Banner(text: String, color: Color = AppColors.warning, icon: ImageVector? = null, onClick: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.s)).background(color.copy(alpha = 0.12f))
+            .border(1.5.dp, color.copy(alpha = 0.5f), RoundedCornerShape(Radius.s))
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(Spacing.m),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         if (icon != null) Icon(icon, null, tint = color)
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = AppColors.textPrimary)
+        Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
     }
 }
 
@@ -179,7 +229,7 @@ fun ProgressRing(progress: Double, modifier: Modifier = Modifier.size(56.dp), co
         val stroke = 6.dp.toPx()
         val d = size.minDimension - stroke
         val topLeft = Offset((size.width - d) / 2, (size.height - d) / 2)
-        drawArc(AppColors.field, 0f, 360f, false, topLeft, Size(d, d), style = Stroke(stroke))
+        drawArc(AppColors.cobaltSoft, 0f, 360f, false, topLeft, Size(d, d), style = Stroke(stroke))
         drawArc(color, -90f, (360 * progress.coerceIn(0.0, 1.0)).toFloat(), false, topLeft, Size(d, d), style = Stroke(stroke, cap = StrokeCap.Round))
     }
 }
@@ -202,7 +252,7 @@ fun ScreenHeader(title: String, onBack: () -> Unit, trailing: @Composable RowSco
     Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", tint = AppColors.textPrimary) }
         Text(
-            title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary,
+            title, style = AppText.title, color = AppColors.textPrimary,
             modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         trailing()
