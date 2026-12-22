@@ -34,6 +34,11 @@ class NavigationServiceTest {
         // Weit daneben: neu planen.
         nav.update(GeoMath.destination(route.line[route.line.size / 2], 90.0, 400.0))
         assertEquals(1, nav.state.value.reroutes)
+        // Außerhalb des Skigebiets (daheim): Fortschritt bleibt, kein Neuplanen.
+        val before = nav.state.value.progress
+        nav.update(com.greg.skitracker.core.domain.GeoPoint(48.14, 11.58))
+        assertEquals(before, nav.state.value.progress)
+        assertEquals(1, nav.state.value.reroutes)
         nav.setAbility(SkiNetwork.Ability.EASY)
         assertEquals(SkiNetwork.Ability.EASY, saved)
         nav.stop()

@@ -94,6 +94,9 @@ class NavigationService(
         val s = _state.value
         val route = s.route ?: return
         val resort = resort ?: return
+        // Außerhalb des Skigebiets (z. B. daheim) kein Fortschritt und kein Neuplanen: sonst springt die Anzeige
+        // auf den nächstgelegenen Routenpunkt (oft das Ziel) und jede Messung plant neu.
+        if (!resort.manifest.contains(location)) return
         val p = route.progress(location, s.progress?.along ?: 0.0)
         var cue = s.cue
         if (p.stepIndex != lastCueStep) { lastCueStep = p.stepIndex; cuedAhead = false; cue++ }

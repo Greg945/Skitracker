@@ -54,7 +54,8 @@ class CrewStore(private val file: File?, private val scope: CoroutineScope, priv
         f.parentFile?.mkdirs()
         val tmp = File(f.parentFile, f.name + ".tmp")
         tmp.writeText(json.encodeToString(State.serializer(), s))
-        tmp.renameTo(f)
+        // renameTo überschreibt unter Windows keine vorhandene Datei (JVM-Tests); move mit REPLACE_EXISTING schon.
+        java.nio.file.Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 
     private fun update(f: (State) -> State) {
