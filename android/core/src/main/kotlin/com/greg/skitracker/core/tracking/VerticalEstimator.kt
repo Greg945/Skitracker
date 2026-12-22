@@ -1,0 +1,394 @@
+package com.greg.skitracker.core.tracking
+
+import com.greg.skitracker.core.domain.Time
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/** Woher die Höhe eines Punkts stammt. Rohwert wie iOS (`TrackPointCodec` Version 4/5). */
+@Serializable
+enum class AltitudeSource(val raw: Int) {
+    /** Barometer-Verlauf plus langsam nachgezogener GPS-Versatz */
+    @SerialName("barometer") BAROMETER(1),
+    /** geglättete GPS-Höhe (Barometer fehlt oder reagiert nicht) */
+    @SerialName("gps") GPS(2);
+
+    companion object {
+        fun fromRaw(v: Int): AltitudeSource? = entries.firstOrNull { it.raw == v }
+    }
+}
+
+/** Schwellwerte des [VerticalEstimator]. Teil von [TrackingTuning]. Gegenstück zu `VerticalTuning` (iOS). */
+@Serializable
+data class VerticalTuning(
+    val processNoiseHeight: Double = 0.05,
+    val processNoiseClimb: Double = 0.02,
+    val maxVerticalAccuracy: Double = 8.0,
+    val minGPSSigma: Double = 3.0,
+    val gpsSigmaFactor: Double = sqrt(2.0),
+    val outlierChi2: Double = 16.0,
+    val maxConsecutiveOutliers: Int = 10,
+    val referenceFixes: Int = 15,
+    val maxReferenceSpan: Double = 30.0,
+    val minReferenceFixes: Int = 5,
+    val checkWindow: Double = 180.0,
+    val minCheckSpan: Double = 60.0,
+    val minReferenceSwing: Double = 8.0,
+    val implausibleSlope: Double = 0.4,
+    val plausibleSlopeLow: Double = 0.7,
+    val plausibleSlopeHigh: Double = 1.4,
+    val implausibleSlopeHigh: Double = 2.5,
+    val maxResidualRMS: Double = 4.0,
+    val residualNoiseFactor: Double = 3.0,
+    val minCheckSpeed: Double = 1.0,
+    val minSignalToNoise: Double = 1.5,
+    val confirmTime: Double = 20.0,
+    val minImplausibleDuration: Double = 60.0,
+    val offsetGainPerSecond: Double = 0.003,
+    val startFixes: Int = 10,
+    val transitionTime: Double = 60.0,
+    val gpsHysteresis: Double = 4.0,
+) {
+    fun gpsVariance(verticalAccuracy: Double): Double {
+        val s = max(verticalAccuracy, minGPSSigma) * gpsSigmaFactor
+        return s * s
+    }
+
+    fun isReliable(verticalAccuracy: Double?): Boolean = verticalAccuracy != null && verticalAccuracy > 0 && verticalAccuracy <= maxVerticalAccuracy
+
+    /** Ob ein Fix in die Prüfung eingeht (Tempo unbekannt zählt als Bewegung). */
+    fun isMoving(speed: Double?): Boolean = (speed ?: Double.POSITIVE_INFINITY) >= minCheckSpeed
+
+    /** Erwartetes Rauschen (1σ) des Medians über `count` Fixes mit diesen Genauigkeiten, m. */
+    fun referenceNoise(verticalAccuracies: List<Double>, count: Int? = null): Double {
+        if (verticalAccuracies.isEmpty()) return 0.0
+        val typical = VerticalEstimator.median(verticalAccuracies.map { max(it, minGPSSigma) })
+        return 1.25 * typical / sqrt(max(count ?: referenceFixes, 1).toDouble())
+    }
+
+    companion object {
+        val standard = VerticalTuning()
+    }
+}
+
+/** Ergebnis einer Prüfung Barometer gegen GPS-Referenz über ein Fenster. */
+@Serializable
+data class BaroCheck(val slope: Double, val residualRMS: Double, val residualLimit: Double = 4.0) {
+    fun isImplausible(t: VerticalTuning, residualMargin: Double = 1.0): Boolean {
+        if (slope < t.implausibleSlope || slope > t.implausibleSlopeHigh) return true
+        val slopeFine = slope > t.plausibleSlopeLow && slope < t.plausibleSlopeHigh
+        return residualRMS > residualLimit * (if (slopeFine) residualMargin else 1.0)
+    }
+
+    fun isPlausible(t: VerticalTuning): Boolean =
+        slope > t.plausibleSlopeLow && slope < t.plausibleSlopeHigh && residualRMS <= residualLimit
+
+    companion object {
+        fun evaluate(
+            times: List<Double>, reference: List<Double>, barometer: List<Double>, tuning: VerticalTuning,
+            referenceNoise: Double = 0.0,
+        ): BaroCheck? {
+            if (reference.size < 3 || reference.size != barometer.size) return null
+            val t0 = times.firstOrNull() ?: return null
+            val t1 = times.last()
+            if (t1 - t0 < tuning.minCheckSpan) return null
+            val lo = reference.min()
+            val hi = reference.max()
+            if (hi - lo < tuning.minReferenceSwing) return null
+            val n = reference.size.toDouble()
+            val mr = reference.sum() / n
+            val mb = barometer.sum() / n
+            var srr = 0.0
+            var srb = 0.0
+            for (i in reference.indices) {
+                srr += (reference[i] - mr) * (reference[i] - mr)
+                srb += (reference[i] - mr) * (barometer[i] - mb)
+            }
+            if (srr <= 0 || sqrt(srr / n) < tuning.minSignalToNoise * referenceNoise) return null
+            val k = srb / srr
+            var ss = 0.0
+            for (i in reference.indices) {
+                val r = (barometer[i] - mb) - k * (reference[i] - mr)
+                ss += r * r
+            }
+            return BaroCheck(k, sqrt(ss / n), max(tuning.maxResidualRMS, tuning.residualNoiseFactor * referenceNoise))
+        }
+    }
+}
+
+/**
+ * Höhe für alle Nutzer (TrackingEngine, PowerPolicy): Barometer für den Verlauf, solange es zum GPS passt,
+ * sonst geglättete GPS-Höhe. Live, kausal und als Ganzes speicherbar. Gegenstück zu `VerticalEstimator.swift`.
+ */
+@Serializable
+class VerticalEstimator {
+    @Serializable data class Sample(val t: Double, val h: Double)
+    @Serializable data class Pair(val t: Double, val reference: Double, val barometer: Double, val noise: Double? = null)
+    @Serializable data class Fix(val t: Double, val h: Double, val accuracy: Double, val moving: Boolean)
+
+    var mode: AltitudeSource? = null
+        private set
+    var lastCheck: BaroCheck? = null
+        private set
+    var modeChanges = 0
+        private set
+    var lastTime: Double? = null
+        private set
+
+    private var kfH: Double? = null
+    private var kfV = 0.0
+    private var p00 = 0.0
+    private var p01 = 0.0
+    private var p11 = 0.0
+    private var kfTime: Double? = null
+    private var outliers = 0
+    private var lastRawGPS: Double? = null
+
+    var hasBarometer = false
+        private set
+    private var rel: Double? = null
+    private var offset: Double? = null
+    private var offsetFinal = false
+    private var lastOffsetUpdate: Double? = null
+    private var startFixes = mutableListOf<Double>()
+    private var absoluteStart: Double? = null
+
+    private var recentFixes = mutableListOf<Fix>()
+    private var baroHistory = mutableListOf<Sample>()
+    private var pairs = mutableListOf<Pair>()
+    private var pendingSince: Double? = null
+
+    private var transitionOffset = 0.0
+    private var transitionStart: Double? = null
+    private var transitionTau = 60.0
+
+    /** Unabhängige Kopie (auf iOS ist der Schätzer ein Werttyp). */
+    fun copy(): VerticalEstimator = VerticalEstimator().also { c ->
+        c.mode = mode; c.lastCheck = lastCheck; c.modeChanges = modeChanges; c.lastTime = lastTime
+        c.kfH = kfH; c.kfV = kfV; c.p00 = p00; c.p01 = p01; c.p11 = p11; c.kfTime = kfTime; c.outliers = outliers
+        c.lastRawGPS = lastRawGPS; c.hasBarometer = hasBarometer; c.rel = rel; c.offset = offset
+        c.offsetFinal = offsetFinal; c.lastOffsetUpdate = lastOffsetUpdate; c.startFixes = startFixes.toMutableList()
+        c.absoluteStart = absoluteStart; c.recentFixes = recentFixes.toMutableList()
+        c.baroHistory = baroHistory.toMutableList(); c.pairs = pairs.toMutableList(); c.pendingSince = pendingSince
+        c.transitionOffset = transitionOffset; c.transitionStart = transitionStart; c.transitionTau = transitionTau
+    }
+
+    /** Beste Höhe jetzt (m über Meer), null ohne jede Höhenquelle. */
+    val altitude: Double?
+        get() = when (mode) {
+            AltitudeSource.BAROMETER -> {
+                val r = rel
+                val o = offset
+                if (r != null && o != null) r + o else gpsHeight ?: absoluteStart
+            }
+            AltitudeSource.GPS -> (gpsHeight ?: absoluteStart)?.let { it + currentTransition }
+            null -> absoluteStart
+        }
+
+    /** Ob der Startversatz feststeht. */
+    val isSettled: Boolean
+        get() = when (mode) {
+            AltitudeSource.BAROMETER -> offsetFinal
+            AltitudeSource.GPS -> kfH != null
+            null -> false
+        }
+
+    /** Höhe für Steigraten: im Barometer-Modus das Barometer selbst, sonst die GPS-Höhe des Filters. */
+    fun trendHeight(time: Double): Double? = when (mode) {
+        AltitudeSource.BAROMETER -> rel
+        AltitudeSource.GPS -> {
+            val h = kfH
+            val t = kfTime
+            if (h == null || t == null) absoluteStart else h + kfV * max(0.0, min(time - t, 30.0))
+        }
+        null -> null
+    }
+
+    val gpsHeight: Double? get() = kfH ?: lastRawGPS
+
+    val gpsClimbRate: Double? get() = if (kfH == null) null else kfV
+
+    private val currentTransition: Double
+        get() {
+            val start = transitionStart ?: return 0.0
+            val now = lastTime ?: return 0.0
+            if (transitionOffset == 0.0) return 0.0
+            return transitionOffset * exp(-max(0.0, now - start) / max(transitionTau, 1.0))
+        }
+
+    fun addBarometer(relative: Double, at: Time, tuning: VerticalTuning) {
+        val t = at
+        tick(t)
+        if (!hasBarometer) {
+            hasBarometer = true
+            altitude?.let { offset = it - relative }
+            startFixes = mutableListOf()
+            offsetFinal = false
+            setMode(AltitudeSource.BAROMETER, t, null, tuning)
+        }
+        rel = relative
+        if (offset == null) (gpsHeight ?: absoluteStart)?.let { offset = it - relative }
+        baroHistory.add(Sample(t, relative))
+        val keep = tuning.checkWindow + 240
+        val first = baroHistory.firstOrNull()
+        if (first != null && t - first.t > keep + 30) baroHistory.removeAll { t - it.t > keep }
+    }
+
+    fun addAbsolute(altitude: Double, accuracy: Double, at: Time, maxAccuracy: Double) {
+        if (accuracy < 0 || accuracy > maxAccuracy || !altitude.isFinite()) return
+        tick(at)
+        if (kfH != null) return
+        absoluteStart = altitude
+        if (mode == null) mode = if (hasBarometer) AltitudeSource.BAROMETER else null
+        val r = rel
+        if (hasBarometer && !offsetFinal && r != null) offset = altitude - r
+    }
+
+    fun addGPS(altitude: Double?, verticalAccuracy: Double?, speed: Double? = null, at: Time, tuning: VerticalTuning) {
+        val z = altitude ?: return
+        if (!z.isFinite()) return
+        val t = at
+        tick(t)
+        if (kfH == null) lastRawGPS = z
+        if (mode == null) setMode(if (hasBarometer) AltitudeSource.BAROMETER else AltitudeSource.GPS, t, null, tuning)
+        if (!tuning.isReliable(verticalAccuracy) || verticalAccuracy == null) return
+        val vAcc = verticalAccuracy
+        filterGPS(z, tuning.gpsVariance(vAcc), t, tuning)
+
+        val r = rel
+        if (hasBarometer && !offsetFinal && r != null) {
+            startFixes.add(z - r)
+            offset = median(startFixes)
+            if (startFixes.size >= tuning.startFixes) { offsetFinal = true; lastOffsetUpdate = t }
+        }
+
+        val h = kfH
+        val current = offset
+        if (mode == AltitudeSource.BAROMETER && offsetFinal && r != null && h != null && current != null) {
+            val dt = min(max(t - (lastOffsetUpdate ?: t), 0.0), 10.0)
+            val gain = min(1.0, tuning.offsetGainPerSecond * max(dt, 1.0))
+            offset = current + gain * ((h - r) - current)
+            lastOffsetUpdate = t
+        }
+
+        recentFixes.add(Fix(t, z, vAcc, tuning.isMoving(speed)))
+        if (recentFixes.size > tuning.referenceFixes) repeat(recentFixes.size - tuning.referenceFixes) { recentFixes.removeAt(0) }
+        if (!hasBarometer) return
+        val window = recentFixes.filter { t - it.t <= tuning.maxReferenceSpan }
+        if (window.size < tuning.minReferenceFixes) return
+        val center = window[window.size / 2]
+        pairs.removeAll { center.t - it.t > tuning.checkWindow }
+        if (!center.moving) return
+        val b = baroValue(center.t) ?: return
+        pairs.add(
+            Pair(
+                center.t, median(window.map { it.h }), b,
+                tuning.referenceNoise(window.map { it.accuracy }, window.size),
+            ),
+        )
+        check(t, tuning)
+    }
+
+    private fun tick(t: Double) {
+        lastTime = max(lastTime ?: t, t)
+    }
+
+    private fun filterGPS(z: Double, r: Double, t: Double, tuning: VerticalTuning) {
+        val h = kfH
+        val t0 = kfTime
+        if (h == null || t0 == null) {
+            kfH = z; kfV = 0.0; p00 = r; p01 = 0.0; p11 = 1.0; kfTime = t
+            return
+        }
+        val dt = max(0.0, t - t0)
+        val hp = h + kfV * dt
+        val a00 = p00 + 2 * dt * p01 + dt * dt * p11 + tuning.processNoiseHeight * dt
+        val a01 = p01 + dt * p11
+        val a11 = p11 + tuning.processNoiseClimb * dt
+        kfTime = t
+        val y = z - hp
+        val s = a00 + r
+        if (y * y / s > tuning.outlierChi2 && outliers < tuning.maxConsecutiveOutliers) {
+            outliers += 1
+            kfH = hp; p00 = a00; p01 = a01; p11 = a11
+            return
+        }
+        if (outliers >= tuning.maxConsecutiveOutliers) {
+            kfH = z; kfV = 0.0; p00 = r; p01 = 0.0; p11 = 1.0; outliers = 0
+            return
+        }
+        outliers = 0
+        val k0 = a00 / s
+        val k1 = a01 / s
+        kfH = hp + k0 * y
+        kfV += k1 * y
+        p00 = (1 - k0) * a00
+        p01 = (1 - k0) * a01
+        p11 = a11 - k1 * a01
+    }
+
+    private fun baroValue(t: Double): Double? {
+        val first = baroHistory.firstOrNull() ?: return null
+        val last = baroHistory.last()
+        if (t < first.t - 1 || t > last.t + 1) return null
+        val j = baroHistory.indexOfFirst { it.t >= t }
+        if (j < 0) return last.h
+        if (j == 0) return first.h
+        val a = baroHistory[j - 1]
+        val b = baroHistory[j]
+        val f = if (b.t > a.t) (t - a.t) / (b.t - a.t) else 0.0
+        return a.h + (b.h - a.h) * f
+    }
+
+    private fun check(t: Double, tuning: VerticalTuning) {
+        val result = BaroCheck.evaluate(
+            pairs.map { it.t }, pairs.map { it.reference }, pairs.map { it.barometer }, tuning,
+            median(pairs.mapNotNull { it.noise }),
+        ) ?: return
+        lastCheck = result
+        val target = when {
+            mode == AltitudeSource.BAROMETER && result.isImplausible(tuning) -> AltitudeSource.GPS
+            mode == AltitudeSource.GPS && result.isPlausible(tuning) -> AltitudeSource.BAROMETER
+            else -> null
+        }
+        if (target == null) { pendingSince = null; return }
+        val since = pendingSince ?: t
+        pendingSince = since
+        if (t - since >= tuning.confirmTime) {
+            pendingSince = null
+            setMode(target, t, altitude, tuning)
+        }
+    }
+
+    private fun setMode(new: AltitudeSource, t: Double, previous: Double?, tuning: VerticalTuning) {
+        if (mode == new) return
+        val old = mode
+        mode = new
+        if (old == null) return
+        modeChanges += 1
+        when (new) {
+            AltitudeSource.GPS -> {
+                val g = gpsHeight
+                if (previous != null && g != null) {
+                    transitionOffset = previous - g; transitionStart = t; transitionTau = tuning.transitionTime
+                }
+            }
+            AltitudeSource.BAROMETER -> {
+                val r = rel
+                if (previous != null && r != null) { offset = previous - r; offsetFinal = true; lastOffsetUpdate = t }
+                transitionOffset = 0.0; transitionStart = null
+            }
+        }
+    }
+
+    companion object {
+        fun median(v: List<Double>): Double {
+            if (v.isEmpty()) return 0.0
+            val s = v.sorted()
+            return if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2
+        }
+    }
+}

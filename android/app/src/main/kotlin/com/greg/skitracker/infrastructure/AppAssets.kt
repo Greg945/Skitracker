@@ -7,6 +7,7 @@ import com.greg.skitracker.core.map.MapStyle
 import com.greg.skitracker.core.replay.RawSensorRecorder
 import com.greg.skitracker.core.replay.ReplayLog
 import com.greg.skitracker.core.replay.ReplayParser
+import com.greg.skitracker.core.sensors.ImuFileCodec
 import com.greg.skitracker.core.resort.ResortParser
 import java.io.File
 
@@ -96,6 +97,11 @@ class AppAssets(private val context: Context) {
 
     fun loadReplay(item: ReplayItem): ReplayLog {
         val text = item.assetPath?.let { text(it) } ?: item.file!!.readText()
-        return ReplayParser.parse(text)
+        val log = ReplayParser.parse(text)
+        // Bewegungs-Rohdaten (.skimotion) liegen neben dem Replay
+        val imuName = log.header.imuFile ?: (item.name.substringBeforeLast('.') + "." + ImuFileCodec.FILE_EXTENSION)
+        val imu = if (item.assetPath != null) runCatching { assets.open("Replays/$imuName").use { it.readBytes() } }.getOrNull()
+        else File(item.file!!.parentFile, imuName).takeIf { it.exists() }?.readBytes()
+        return imu?.let { runCatching { ReplayParser.attachImu(it, log) }.getOrNull() } ?: log
     }
 }

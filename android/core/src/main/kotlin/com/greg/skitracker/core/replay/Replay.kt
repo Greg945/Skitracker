@@ -7,7 +7,12 @@ import com.greg.skitracker.core.sensors.AbsoluteAltitudeReading
 import com.greg.skitracker.core.sensors.ActivityReading
 import com.greg.skitracker.core.sensors.AltitudeReading
 import com.greg.skitracker.core.sensors.LocationReading
+import com.greg.skitracker.core.sensors.ImuFileCodec
+import com.greg.skitracker.core.sensors.MotionFeatureExtractor
 import com.greg.skitracker.core.sensors.MotionReading
+import com.greg.skitracker.core.sensors.MotionSample
+import com.greg.skitracker.core.sensors.MotionTuning
+import com.greg.skitracker.core.sensors.QuaternionConvention
 import com.greg.skitracker.core.sensors.SensorEvent
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -41,6 +46,8 @@ data class ReplayLog(
         val source: String?,
         /** Sollwerte bei synthetischen Replays. */
         val expected: Expected?,
+        /** Begleitdatei mit IMU-Rohdaten (`.skimotion`), falls vorhanden. */
+        val imuFile: String? = null,
     )
 
     @Serializable
@@ -85,6 +92,7 @@ object ReplayParser {
             startDate = startDate,
             source = head.str("source"),
             expected = head["expected"]?.let { runCatching { json.decodeFromJsonElement(ReplayLog.Expected.serializer(), it) }.getOrNull() },
+            imuFile = head.str("imuFile"),
         )
 
         val entries = ArrayList<ReplayLog.Entry>(lines.size)
@@ -130,6 +138,7 @@ object ReplayParser {
                         timestamp = date, peakAcceleration = r.dbl("peak") ?: 0.0, vibration = r.dbl("rms") ?: 0.0,
                         rotation = r.dbl("rot") ?: 0.0, sampleCount = r.int("n") ?: 0, yawRate = r.dbl("yaw"),
                         turnSwitches = r.int("turns"), maxG = r.dbl("maxG"), minG = r.dbl("minG"), airtime = r.dbl("air"),
+                        meanYawRate = r.dbl("yawMean"), yawAngle = r.dbl("yawAngle"), peakAge = r.dbl("peakAge"),
                     ),
                 )
                 "truth" -> {
@@ -146,6 +155,28 @@ object ReplayParser {
         return ReplayLog(header, entries, truth)
     }
 
+    /**
+     * Hängt die IMU-Pakete einer `.skimotion`-Datei als `Imu`-Ereignisse an. Hat das Replay keine `motion`-Zeilen
+     * (synthetische Replays), entstehen die Sekunden-Zusammenfassungen aus den Rohdaten wie live.
+     */
+    fun attachImu(data: ByteArray, log: ReplayLog, tuning: MotionTuning = MotionTuning.standard): ReplayLog {
+        val batches = runCatching { ImuFileCodec.decode(data).second }.getOrNull()
+        if (batches.isNullOrEmpty()) return log
+        val start = log.header.startDate
+        val added = batches.mapTo(mutableListOf()) { ReplayLog.Entry(it.timestamp - start, SensorEvent.Imu(it)) }
+        if (log.entries.none { it.event is SensorEvent.Motion }) {
+            val convention = QuaternionConvention.detect(batches.take(30).flatMap { it.samples })
+            val extractor = MotionFeatureExtractor(tuning)
+            for (batch in batches) for (s in batch.samples) {
+                val g = convention.gravity(s.q)
+                val features = extractor.add(MotionSample(s.uptime, s.f - g, g, s.w)) ?: continue
+                val date = batch.date(s)
+                added.add(ReplayLog.Entry(date - start, SensorEvent.Motion(MotionReading(date, features))))
+            }
+        }
+        return log.copy(entries = (log.entries + added).sortedBy { it.offset })
+    }
+
     fun parseIso(s: String): Time {
         val i = Instant.parse(s)
         return i.epochSecond + i.nano / 1e9
@@ -158,8 +189,9 @@ object ReplayParser {
 
 /** Schreibt Sensorereignisse im Replay-Format (gleich wie iOS `ReplayEncoder`). */
 class ReplayEncoder(val startDate: Time) {
-    fun headerLine(name: String, source: String): String = buildJsonObject {
+    fun headerLine(name: String, source: String, imuFile: String? = null): String = buildJsonObject {
         // Schlüssel sortiert wie auf iOS
+        imuFile?.let { put("imuFile", it) }
         put("name", name)
         put("source", source)
         put("startDate", formatIso(startDate))
@@ -215,6 +247,14 @@ class ReplayEncoder(val startDate: Time) {
                 m.maxG?.let { fields["maxG"] = round(it, 3) }
                 m.minG?.let { fields["minG"] = round(it, 3) }
                 m.airtime?.let { fields["air"] = round(it, 2) }
+                m.meanYawRate?.let { fields["yawMean"] = round(it, 3) }
+                m.yawAngle?.let { fields["yawAngle"] = round(it, 3) }
+                m.peakAge?.let { fields["peakAge"] = round(it, 2) }
+            }
+            is SensorEvent.Imu -> {
+                // Rohdaten stehen in der Begleitdatei (`.skimotion`); hier nur ein Hinweis, den der Parser überspringt.
+                fields["type"] = "imu"
+                fields["n"] = event.batch.samples.size
             }
         }
         return buildJsonObject {

@@ -163,7 +163,13 @@ data class MotionTechnique(
     val maxG: Double,
     val jumps: List<Jump>,
 ) {
-    data class Jump(val index: Int, val time: Time, val airtime: Double, val height: Double, val distance: Double)
+    data class Jump(
+        val index: Int, val time: Time, val airtime: Double, val height: Double, val distance: Double,
+        /** Höchste G-Kraft in der Sekunde der Landung. */
+        val landingG: Double? = null,
+        /** Höhe aus der fusionierten Bahn statt aus der Flugzeit. */
+        val fromFusion: Boolean = false,
+    )
 
     val longestJump: Jump? get() = jumps.maxByOrNull { it.airtime }
 
@@ -174,6 +180,8 @@ data class MotionTechnique(
         /** Aufkantwinkel eines Punktes in Grad, mit Vorzeichen (positiv = Linkskurve). */
         fun lean(p: TrackPoint, tuning: MotionTuning = MotionTuning.standard): Double? {
             val m = p.motion ?: return null
+            // Neue Punkte (Codec v3+) haben die zeitgleich gerechnete Kurvenlage; ältere nehmen Spitze × Tempo.
+            if (m.lean != null || m.meanYawRate != null) return m.lean
             if (p.speed < tuning.minLeanSpeed) return null
             val lateral = p.speed * m.yawRate
             val angle = atan(abs(lateral) / 9.81) * 180 / Math.PI
@@ -215,7 +223,7 @@ data class MotionTechnique(
             val jumps = points.withIndex().mapNotNull { (i, p) ->
                 val air = p.motion?.airtime ?: return@mapNotNull null
                 if (air <= 0) return@mapNotNull null
-                Jump(offset + i, p.timestamp, air, 9.81 * air * air / 8, p.speed * air)
+                Jump(offset + i, p.timestamp, air, 9.81 * air * air / 8, p.speed * air, p.motion.maxG)
             }
             return MotionTechnique(
                 coverage = coverage, turns = turns,
@@ -234,6 +242,8 @@ data class MotionTechnique(
 data class LiveTechnique(
     val currentLean: Double? = null,
     val currentG: Double? = null,
+    /** Kurvenradius des letzten Punkts, m (null = geradeaus oder zu langsam). */
+    val currentRadius: Double? = null,
     val lastMotion: Time? = null,
     val lastPoint: Time? = null,
     val maxLean: Double = 0.0,
@@ -261,6 +271,7 @@ data class LiveTechnique(
             lastMotion = p.timestamp,
             currentLean = lean,
             currentG = m.maxG,
+            currentRadius = m.radius,
             maxLean = if (lean != null) max(maxLean, abs(lean)) else maxLean,
             turns = turns + if (p.speed >= tuning.minLeanSpeed) m.turnSwitches else 0,
             maxG = max(maxG, m.maxG),

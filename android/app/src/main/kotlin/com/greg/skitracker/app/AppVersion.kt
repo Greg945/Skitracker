@@ -7,12 +7,13 @@ package com.greg.skitracker.app
  * Welcher iOS-Stand portiert ist, steht in SYNC.md im Hauptordner.
  */
 object AppVersion {
-    const val NUMBER = "0.2"
-    const val BUILD = 5
-    const val DATE = "18.12.2026"
+    const val NUMBER = "0.3"
+    const val BUILD = 6
+    const val DATE = "22.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Höhe neu: Barometer wird laufend gegen GPS geprüft, bei blockiertem Barometer zählt GPS, nach dem Tag werden die Höhenmeter nachgerechnet; Rohdaten der Bewegungssensoren, Sensorpläne je Akku-Profil (neu: Technik), Kurvenlage live",
         "Handys ohne Barometer: Höhenmeter aus GPS zählen erst ab 8 m Änderung, sonst zählt das GPS-Rauschen mit (bis zu 16 % zu viel)",
         "Erste vollständige Android-Version, portiert vom iPhone-Stand 2.0 (Build 9)",
         "Heute: Skitag aufzeichnen mit Karte, Live-Tempo, Abschnitten, Technik-Analyse, Wetter und Sturz-Hinweis",

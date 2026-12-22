@@ -2,7 +2,6 @@ package com.greg.skitracker.core.tracking
 
 import com.greg.skitracker.core.domain.Time
 import com.greg.skitracker.core.geo.GeoMath
-import com.greg.skitracker.core.sensors.AbsoluteAltitudeReading
 import com.greg.skitracker.core.sensors.LocationReading
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
@@ -39,81 +38,6 @@ class LocationFilter {
     }
 }
 
-/**
- * Fusioniert Barometer (genau, relativ, driftend) mit einer absoluten Höhe (absolute Barometerhöhe oder GPS).
- * Gegenstück zu `AltitudeFusion` in `Core/Tracking/Filters.swift`.
- */
-@Serializable
-class AltitudeFusion {
-    /** Absolute Höhe = Barometer relativ + offset. */
-    var offset: Double? = null
-        private set
-    var lastBarometer: Double? = null
-        private set
-    var gpsOnlyEstimate: Double? = null
-        private set
-    var hasBarometer = false
-        private set
-    var lastAbsoluteTime: Time? = null
-        private set
-    var offsetFromAbsolute: Boolean? = null
-        private set
-
-    val altitude: Double?
-        get() {
-            val rel = lastBarometer
-            val off = offset
-            if (hasBarometer && rel != null && off != null) return rel + off
-            return gpsOnlyEstimate
-        }
-
-    fun addBarometer(relative: Double) {
-        hasBarometer = true
-        lastBarometer = relative
-        if (offset == null) gpsOnlyEstimate?.let { offset = it - relative }
-    }
-
-    fun addAbsolute(r: AbsoluteAltitudeReading, tuning: TrackingTuning) {
-        if (r.accuracy < 0 || r.accuracy > tuning.maxAbsoluteAltitudeAccuracy || !r.altitude.isFinite()) return
-        val first = lastAbsoluteTime == null
-        lastAbsoluteTime = r.timestamp
-        val gain = tuning.absoluteAltitudeCorrectionGain
-        val current = gpsOnlyEstimate
-        gpsOnlyEstimate = if (current != null && !first) current + gain * 4 * (r.altitude - current) else r.altitude
-        val rel = lastBarometer
-        if (!hasBarometer || rel == null) return
-        val target = r.altitude - rel
-        val off = offset
-        if (off != null && offsetFromAbsolute == true) {
-            offset = off + gain * (target - off)
-        } else {
-            offset = target
-            offsetFromAbsolute = true
-        }
-    }
-
-    fun addGPS(altitude: Double?, verticalAccuracy: Double?, time: Time, tuning: TrackingTuning) {
-        if (altitude == null) return
-        lastAbsoluteTime?.let { if (abs(time - it) <= tuning.absoluteAltitudeHold) return }
-        val reliable = (verticalAccuracy ?: Double.POSITIVE_INFINITY) <= tuning.maxVerticalAccuracy
-        val current = gpsOnlyEstimate
-        if (current != null) {
-            if (reliable) gpsOnlyEstimate = current + 0.2 * (altitude - current)
-        } else {
-            gpsOnlyEstimate = altitude
-        }
-        val rel = lastBarometer
-        if (!hasBarometer || rel == null) return
-        val target = altitude - rel
-        val off = offset
-        if (off != null) {
-            if (reliable) offset = off + tuning.altitudeGPSCorrectionGain * (target - off)
-        } else {
-            offset = target
-        }
-    }
-}
-
 /** Zählt Höhenmeter bergauf/bergab mit Hysterese. */
 @Serializable
 class ElevationCounter {
@@ -135,6 +59,11 @@ class ElevationCounter {
         } else if (delta <= -hysteresis) {
             descent -= delta; anchor = altitude
         }
+    }
+
+    /** Neuer Bezug (Wechsel Barometer ↔ GPS): Summen bleiben, der nächste Wert ist der neue Anker. */
+    fun rebase() {
+        anchor = null
     }
 }
 

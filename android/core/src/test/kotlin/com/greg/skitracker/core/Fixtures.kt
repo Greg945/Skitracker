@@ -16,7 +16,14 @@ object Fixtures {
     private val resortDir = File(System.getProperty("resortDir") ?: "../../ios/Skitracker/Resources/Resorts")
     private val cache = mutableMapOf<String, ReplayLog>()
 
-    fun replay(name: String): ReplayLog = cache.getOrPut(name) { ReplayParser.parse(File(replayDir, name).readText()) }
+    fun replay(name: String): ReplayLog = cache.getOrPut(name) {
+        var log = ReplayParser.parse(File(replayDir, name).readText())
+        val imu = File(replayDir, log.header.imuFile ?: name.removeSuffix(".skireplay") + ".skimotion")
+        if (imu.exists()) log = ReplayParser.attachImu(imu.readBytes(), log)
+        log
+    }
+
+    fun file(name: String): File = File(replayDir, name)
 
     val ischgl: Resort by lazy {
         val dir = File(resortDir, "ischgl")

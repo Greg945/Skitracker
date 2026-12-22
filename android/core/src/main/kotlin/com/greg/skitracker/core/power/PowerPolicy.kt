@@ -7,6 +7,10 @@ import com.greg.skitracker.core.geo.GeoMath
 import com.greg.skitracker.core.sensors.ActivityReading
 import com.greg.skitracker.core.sensors.LocationConfiguration
 import com.greg.skitracker.core.sensors.SensorEvent
+import com.greg.skitracker.core.tracking.AltitudeSource
+import com.greg.skitracker.core.tracking.VerticalEstimator
+import com.greg.skitracker.core.tracking.VerticalTuning
+import kotlin.math.max
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Instant
@@ -14,41 +18,119 @@ import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.min
 
-/** Akku-Profil. Bestimmt, wie genau und wie oft GPS in jedem Zustand misst. */
+/** Akku-Profil: Vorlage für den [SensorPlan]. Rohwert `precise` heißt in der App „Maximal“. */
 @Serializable
 enum class PowerProfile {
     @SerialName("batterySaver") BATTERY_SAVER,
     @SerialName("balanced") BALANCED,
+    @SerialName("technique") TECHNIQUE,
     @SerialName("precise") PRECISE,
-    @SerialName("custom") CUSTOM,
+    @SerialName("custom") CUSTOM;
+
+    val raw: String
+        get() = when (this) {
+            BATTERY_SAVER -> "batterySaver"; BALANCED -> "balanced"; TECHNIQUE -> "technique"; PRECISE -> "precise"; CUSTOM -> "custom"
+        }
+
+    companion object {
+        /** Die Vorlagen in der Reihenfolge der Einstellungen (ohne „Benutzerdefiniert“). */
+        val templates = listOf(BATTERY_SAVER, BALANCED, TECHNIQUE, PRECISE)
+    }
 }
 
 /** Einstellungen, die die [PowerPolicy] braucht. Fehlende Felder bekommen beim Lesen den Standardwert. */
 @Serializable
 data class PowerSettings(
     val profile: PowerProfile = PowerProfile.BALANCED,
-    /** GPS im Lift drosseln. */
+    /** GPS im Lift drosseln (gilt für die Vorlagen; bei „Benutzerdefiniert“ steht es im [customPlan]). */
     val throttleInLift: Boolean = true,
-    /** Bei längerem Stillstand GPS auf Minimum (Auto-Pause). */
+    /** Bei längerem Stillstand GPS auf Minimum (Auto-Pause). Wie [throttleInLift]. */
     val autoPause: Boolean = true,
+    /** Altes „Benutzerdefiniert“ (vor dem [SensorPlan]): GPS während der Fahrt. */
     val customAccuracy: LocationConfiguration.Accuracy = LocationConfiguration.Accuracy.BEST,
     val customDistanceFilter: Double = 5.0,
-    /** Technik-Analyse mit den Bewegungssensoren (nicht im Akku-Sparer). */
+    /** Technik-Analyse; schaltet sie im Profil „Ausgewogen“ ab. */
     val motionAnalysis: Boolean = true,
+    /** Plan für „Benutzerdefiniert“ (null = aus den alten Feldern und „Ausgewogen“ abgeleitet). */
+    val customPlan: SensorPlan? = null,
+    /** „Maximal für heute“: an diesem Tag gilt „Maximal“, danach wieder [profile]. */
+    val maximumForDay: Time? = null,
+    /** Automatisch sparen bei wenig Akku oder Stromsparmodus. */
+    val autoSave: AutoSave = AutoSave(),
 ) {
-    val usesMotionSensors: Boolean
-        get() = profile == PowerProfile.PRECISE || (motionAnalysis && profile != PowerProfile.BATTERY_SAVER)
+    /** Automatisch auf ein sparsameres Profil wechseln. Standard aus. */
+    @Serializable
+    data class AutoSave(
+        /** Unter diesem Akkustand (%) sparen; null = nie. */
+        val belowBatteryPercent: Int? = null,
+        /** Im Stromsparmodus sparen. */
+        val inLowPowerMode: Boolean = false,
+        val fallbackProfile: PowerProfile = PowerProfile.BATTERY_SAVER,
+    ) {
+        val isEnabled: Boolean get() = belowBatteryPercent != null || inLowPowerMode
+
+        sealed interface Reason {
+            data class LowBattery(val percent: Int) : Reason
+            data object LowPowerMode : Reason
+        }
+
+        /** Ob jetzt gespart werden soll. `battery`: Akkustand 0…1 (null = unbekannt, z. B. beim Laden). */
+        fun reason(battery: Double?, lowPowerMode: Boolean): Reason? {
+            val limit = belowBatteryPercent
+            if (limit != null && battery != null && battery * 100 < limit) return Reason.LowBattery(limit)
+            if (inLowPowerMode && lowPowerMode) return Reason.LowPowerMode
+            return null
+        }
+    }
+
+    /** Profil, das gerade gilt („Maximal für heute“ hat Vorrang). */
+    fun activeProfile(now: Time = nowSeconds(), zone: ZoneId = ZoneId.systemDefault()): PowerProfile =
+        if (isMaximumForToday(now, zone)) PowerProfile.PRECISE else profile
+
+    fun isMaximumForToday(now: Time = nowSeconds(), zone: ZoneId = ZoneId.systemDefault()): Boolean =
+        maximumForDay?.let { sameDay(it, now, zone) } ?: false
+
+    /** Der gültige Plan (Vorlage des aktiven Profils oder der eigene Plan). */
+    fun plan(now: Time = nowSeconds()): SensorPlan = plan(activeProfile(now))
+
+    /** Plan eines Profils mit den Einstellungen des Nutzers (Lift-Drosselung, Auto-Pause, Technik). */
+    fun plan(profile: PowerProfile): SensorPlan {
+        if (profile == PowerProfile.CUSTOM) return customPlan ?: legacyCustomPlan
+        var p = SensorPlan.template(profile)
+        p = p.copy(throttleInLift = p.throttleInLift && throttleInLift, autoPause = p.autoPause && autoPause)
+        if (profile == PowerProfile.BALANCED && !motionAnalysis) p = p.copy(motion = SensorPlan.MotionLevel.OFF)
+        return p
+    }
+
+    private val legacyCustomPlan: SensorPlan
+        get() = plan(PowerProfile.BALANCED).copy(runGPS = LocationConfiguration(customAccuracy, customDistanceFilter))
+
+    /** Einstellungen beim automatischen Sparen: Ersatzprofil, „Maximal für heute“ ruht. */
+    fun saving(): PowerSettings = copy(profile = autoSave.fallbackProfile, maximumForDay = null)
+
+    /** Schlüssel für die Akku-Messung des gerade gültigen Plans. */
+    fun batteryKey(now: Time = nowSeconds()): String {
+        val p = activeProfile(now)
+        return BatteryStats.key(p, plan(p))
+    }
+
+    /** Ob die Bewegungssensoren laufen sollen. */
+    val usesMotionSensors: Boolean get() = plan().motion != SensorPlan.MotionLevel.OFF
 
     companion object {
         val standard = PowerSettings()
+        fun nowSeconds(): Time = System.currentTimeMillis() / 1000.0
+        fun sameDay(a: Time, b: Time, zone: ZoneId): Boolean =
+            Instant.ofEpochMilli((a * 1000).toLong()).atZone(zone).toLocalDate() ==
+                Instant.ofEpochMilli((b * 1000).toLong()).atZone(zone).toLocalDate()
     }
 }
 
 /**
- * Steuert GPS je nach erkanntem Zustand: Fahrt (genau), Lift (gedrosselt), Stillstand (Minimum).
- * Gegenstück zu `Core/Power/PowerPolicy.swift`.
+ * Steuert GPS und Bewegungssensoren je nach erkanntem Zustand: Fahrt (genau), Lift (gedrosselt), Stillstand
+ * (Minimum). Höhe für Steigraten aus dem [VerticalEstimator]. Gegenstück zu `Core/Power/PowerPolicy.swift`.
  */
-class PowerPolicy(var settings: PowerSettings = PowerSettings.standard, var tuning: Tuning = Tuning()) {
+class PowerPolicy(settings: PowerSettings = PowerSettings.standard, var tuning: Tuning = Tuning()) {
     enum class State { MOVING, LIFT, STATIONARY }
 
     data class Tuning(
@@ -58,10 +140,31 @@ class PowerPolicy(var settings: PowerSettings = PowerSettings.standard, var tuni
         val liftWindow: Double = 30.0,
         val liftExitWindow: Double = 8.0,
         val liftExitClimbRate: Double = 0.15,
+        /** Bewegungssensoren schon starten, wenn es im Lift über so viele Sekunden nicht mehr steigt. */
+        val liftEndingWindow: Double = 3.0,
         val wakeSpeed: Double = 1.5,
         val wakeAltitudeChange: Double = 4.0,
         val minSwitchInterval: Double = 20.0,
-    )
+        /** Höhe kommt aus dem GPS: längere Fenster, sonst täuscht das GPS-Rauschen einen Lift vor oder beendet ihn. */
+        val gpsLiftWindow: Double = 60.0,
+        val gpsLiftEndingWindow: Double = 15.0,
+        val gpsLiftExitWindow: Double = 20.0,
+        val gpsWakeAltitudeChange: Double = 10.0,
+        val vertical: VerticalTuning = VerticalTuning(),
+        val maxAbsoluteAltitudeAccuracy: Double = 20.0,
+    ) {
+        val keepAltitudes: Double get() = max(liftWindow, gpsLiftWindow)
+    }
+
+    var settings: PowerSettings = settings
+        set(value) {
+            field = value
+            plan = value.plan()
+        }
+
+    /** Gültiger Plan (beim Setzen der Einstellungen aufgelöst). */
+    var plan: SensorPlan = settings.plan()
+        private set
 
     var state = State.MOVING
         private set
@@ -69,10 +172,26 @@ class PowerPolicy(var settings: PowerSettings = PowerSettings.standard, var tuni
     private var stillSince: Time? = null
     private var stillAltitude: Double? = null
     private val altitudes = mutableListOf<Pair<Time, Double>>()
+    val vertical = VerticalEstimator()
+    private var seenModeChanges = 0
     private var lastSpeed: Double? = null
 
     /** GPS-Einstellung für den aktuellen Zustand. */
-    val configuration: LocationConfiguration get() = configuration(state, settings)
+    val configuration: LocationConfiguration get() = plan.configuration(state)
+
+    /** Im Lift, aber das Steigen hat aufgehört (Bergstation): gleich beginnt vermutlich die Abfahrt. */
+    val liftEnding: Boolean
+        get() {
+            if (state != State.LIFT) return false
+            val recent = climbRate(if (gpsMode) tuning.gpsLiftEndingWindow else tuning.liftEndingWindow) ?: return false
+            return recent < tuning.liftExitClimbRate
+        }
+
+    /** Ob die Bewegungssensoren jetzt laufen sollen (Plan, Zustand, Ende der Liftfahrt). */
+    val motionActive: Boolean get() = plan.motionActive(state, liftEnding)
+
+    /** Höhe kommt gerade aus dem GPS (längere Fenster). */
+    val gpsMode: Boolean get() = vertical.mode == AltitudeSource.GPS
 
     /** Verarbeitet ein Ereignis. Gibt die neue GPS-Einstellung zurück, wenn sie sich ändert. */
     fun process(event: SensorEvent): LocationConfiguration? {
@@ -80,8 +199,11 @@ class PowerPolicy(var settings: PowerSettings = PowerSettings.standard, var tuni
         val time = event.timestamp
         when (event) {
             is SensorEvent.Location -> {
-                event.reading.speed?.let { lastSpeed = it }
-                val v = event.reading.speed ?: lastSpeed ?: 0.0
+                val r = event.reading
+                vertical.addGPS(r.altitude, r.verticalAccuracy, r.speed?.takeIf { it >= 0 }, time, tuning.vertical)
+                if (gpsMode) recordAltitude(time)
+                r.speed?.let { lastSpeed = it }
+                val v = r.speed ?: lastSpeed ?: 0.0
                 if (v >= tuning.wakeSpeed && state == State.STATIONARY) wake(time)
                 if (v < tuning.stationarySpeed) {
                     if (stillSince == null) {
@@ -92,12 +214,12 @@ class PowerPolicy(var settings: PowerSettings = PowerSettings.standard, var tuni
                 }
             }
             is SensorEvent.Altitude -> {
-                val rel = event.reading.relativeAltitude
-                altitudes.add(time to rel)
-                altitudes.removeAll { time - it.first > tuning.liftWindow }
-                val base = stillAltitude
-                if (state == State.STATIONARY && base != null && abs(rel - base) >= tuning.wakeAltitudeChange) wake(time)
-                if (stillSince != null && stillAltitude == null) stillAltitude = rel
+                vertical.addBarometer(event.reading.relativeAltitude, time, tuning.vertical)
+                recordAltitude(time)
+            }
+            is SensorEvent.AbsoluteAltitude -> {
+                val r = event.reading
+                vertical.addAbsolute(r.altitude, r.accuracy, time, tuning.maxAbsoluteAltitudeAccuracy)
             }
             is SensorEvent.Activity -> {
                 val r = event.reading
@@ -108,11 +230,27 @@ class PowerPolicy(var settings: PowerSettings = PowerSettings.standard, var tuni
                     )
                 ) wake(time)
             }
-            is SensorEvent.AbsoluteAltitude, is SensorEvent.Motion -> Unit
+            is SensorEvent.Motion, is SensorEvent.Imu -> Unit
         }
         update(time)
         val after = configuration
         return if (after != before) after else null
+    }
+
+    /** Höhe für Steigrate und Aufwachen merken. Nach einem Wechsel Barometer ↔ GPS beginnt der Verlauf neu. */
+    private fun recordAltitude(time: Time) {
+        if (vertical.modeChanges != seenModeChanges) {
+            seenModeChanges = vertical.modeChanges
+            altitudes.clear()
+            if (stillSince != null) stillAltitude = null
+        }
+        val h = vertical.trendHeight(time) ?: return
+        altitudes.add(time to h)
+        altitudes.removeAll { time - it.first > tuning.keepAltitudes }
+        val wakeChange = if (gpsMode) tuning.gpsWakeAltitudeChange else tuning.wakeAltitudeChange
+        val base = stillAltitude
+        if (state == State.STATIONARY && base != null && abs(h - base) >= wakeChange) wake(time)
+        if (stillSince != null && stillAltitude == null) stillAltitude = h
     }
 
     private fun wake(time: Time) {
@@ -123,19 +261,19 @@ class PowerPolicy(var settings: PowerSettings = PowerSettings.standard, var tuni
 
     private fun update(time: Time) {
         val since = stillSince
-        if (settings.autoPause && since != null && time - since >= tuning.stationaryAfter && state != State.STATIONARY) {
+        if (plan.autoPause && since != null && time - since >= tuning.stationaryAfter && state != State.STATIONARY) {
             set(State.STATIONARY, time)
             return
         }
         if (state == State.STATIONARY) return
         if (state == State.LIFT) {
-            val recent = climbRate(tuning.liftExitWindow)
+            val recent = climbRate(if (gpsMode) tuning.gpsLiftExitWindow else tuning.liftExitWindow)
             if (recent != null && recent < tuning.liftExitClimbRate) {
                 set(State.MOVING, time)
                 return
             }
         }
-        val climbing = climbRate(tuning.liftWindow)?.let { it >= tuning.liftClimbRate } ?: false
+        val climbing = climbRate(if (gpsMode) tuning.gpsLiftWindow else tuning.liftWindow)?.let { it >= tuning.liftClimbRate } ?: false
         val target = if (climbing) State.LIFT else State.MOVING
         if (target != state && time - (lastSwitch ?: Double.NEGATIVE_INFINITY) >= tuning.minSwitchInterval) set(target, time)
     }
@@ -155,30 +293,7 @@ class PowerPolicy(var settings: PowerSettings = PowerSettings.standard, var tuni
     }
 
     companion object {
-        fun configuration(state: State, settings: PowerSettings): LocationConfiguration {
-            val profile = settings.profile
-            return when (state) {
-                State.MOVING -> when (profile) {
-                    PowerProfile.BATTERY_SAVER -> LocationConfiguration.batterySaver
-                    PowerProfile.BALANCED -> LocationConfiguration.balanced
-                    PowerProfile.PRECISE -> LocationConfiguration.precise
-                    PowerProfile.CUSTOM -> LocationConfiguration(settings.customAccuracy, settings.customDistanceFilter)
-                }
-                State.LIFT -> {
-                    if (!settings.throttleInLift) return configuration(State.MOVING, settings)
-                    when (profile) {
-                        PowerProfile.BATTERY_SAVER -> LocationConfiguration(LocationConfiguration.Accuracy.HUNDRED_METERS, 80.0)
-                        PowerProfile.PRECISE -> LocationConfiguration(LocationConfiguration.Accuracy.TEN_METERS, 10.0)
-                        else -> LocationConfiguration.idle
-                    }
-                }
-                State.STATIONARY -> when (profile) {
-                    PowerProfile.BATTERY_SAVER -> LocationConfiguration(LocationConfiguration.Accuracy.HUNDRED_METERS, 200.0)
-                    PowerProfile.PRECISE -> LocationConfiguration.idle
-                    else -> LocationConfiguration(LocationConfiguration.Accuracy.HUNDRED_METERS, 100.0)
-                }
-            }
-        }
+        fun configuration(state: State, settings: PowerSettings): LocationConfiguration = settings.plan().configuration(state)
     }
 }
 
@@ -238,20 +353,41 @@ data class AutoStopRule(
     }
 }
 
-/** Gemessener Akkuverbrauch je Profil (Prozentpunkte pro Stunde). */
+/**
+ * Gemessener Akkuverbrauch (Prozentpunkte pro Stunde), aus echten Tagen gemittelt. Schlüssel: Rohwert des Profils,
+ * bei „Benutzerdefiniert“ je Plan („custom:<Fingerabdruck>“). Dazu die Rechenzeit der Fusion.
+ */
 @Serializable
-data class BatteryStats(val entries: Map<PowerProfile, Entry> = emptyMap()) {
+data class BatteryStats(
+    val entries: Map<String, Entry> = emptyMap(),
+    val fusionSeconds: Double = 0.0,
+    val fusionRuns: Int = 0,
+) {
     @Serializable
     data class Entry(val hours: Double = 0.0, val percent: Double = 0.0) {
         val perHour: Double? get() = if (hours >= 0.25) percent / hours else null
     }
 
     /** Ein Messabschnitt: Akkustand vorher/nachher (0…1), Dauer in s. Laden wird ignoriert. */
-    fun recording(profile: PowerProfile, start: Double, end: Double, duration: Double): BatteryStats {
+    fun recording(key: String, start: Double, end: Double, duration: Double): BatteryStats {
         if (start < 0 || end < 0 || end > start || duration <= 60) return this
-        val old = entries[profile] ?: Entry()
-        return BatteryStats(entries + (profile to Entry(old.hours + duration / 3600, old.percent + (start - end) * 100)))
+        val old = entries[key] ?: Entry()
+        return copy(entries = entries + (key to Entry(old.hours + duration / 3600, old.percent + (start - end) * 100)))
     }
 
-    fun perHour(profile: PowerProfile): Double? = entries[profile]?.perHour
+    fun recording(profile: PowerProfile, start: Double, end: Double, duration: Double): BatteryStats =
+        recording(profile.raw, start, end, duration)
+
+    fun perHour(profile: PowerProfile, plan: SensorPlan? = null): Double? = entries[key(profile, plan)]?.perHour
+
+    fun recordingFusion(seconds: Double): BatteryStats =
+        if (seconds <= 0) this else copy(fusionSeconds = fusionSeconds + seconds, fusionRuns = fusionRuns + 1)
+
+    /** Mittlere Rechenzeit einer Fusion (s). */
+    val averageFusionSeconds: Double? get() = if (fusionRuns > 0) fusionSeconds / fusionRuns else null
+
+    companion object {
+        fun key(profile: PowerProfile, plan: SensorPlan? = null): String =
+            if (profile == PowerProfile.CUSTOM && plan != null) "custom:" + plan.fingerprint else profile.raw
+    }
 }

@@ -269,11 +269,23 @@ class DayAnalyzer(
     /** Liefert das Skigebiet zu den Punkten (oder null, dann ohne Zuordnung). */
     val resortFor: (List<TrackPoint>) -> Resort? = { null },
 ) {
-    data class Result(val segments: List<Segment>, val resortID: String? = null)
+    data class Result(
+        val segments: List<Segment>,
+        val resortID: String? = null,
+        /** Zeiträume mit Höhe aus dem GPS (Barometer unplausibel oder fehlend) */
+        val altitudeSpans: List<VerticalReanalysis.Span> = emptyList(),
+        /** Höhenmeter des Tages neu (bergauf, bergab), wenn nachträglich Höhen ersetzt wurden */
+        val correctedElevation: Pair<Double, Double>? = null,
+        /** Punkte nach der Höhenprüfung (Höhe ggf. ersetzt) */
+        val points: List<TrackPoint> = emptyList(),
+    )
 
-    fun analyze(points: List<TrackPoint>): Result {
+    fun analyze(input: List<TrackPoint>): Result {
+        val vertical = VerticalReanalysis.analyze(input)
+        val points = vertical.points
         val segments = SegmentDetector.detect(points, tuning).toMutableList()
-        val resort = resortFor(points) ?: return Result(segments)
+        val elevation = if (vertical.corrected) elevation(points, tuning) else null
+        val resort = resortFor(points) ?: return Result(segments, null, vertical.spans, elevation, points)
         val pistes = MapMatcher.pistes(resort)
         val lifts = MapMatcher.lifts(resort)
         for (i in segments.indices) {
@@ -285,7 +297,7 @@ class DayAnalyzer(
             } ?: continue
             segments[i] = segments[i].copy(matches = matches.map { m -> withTiming(m, points) })
         }
-        return Result(segments, resort.id)
+        return Result(segments, resort.id, vertical.spans, elevation, points)
     }
 
     /** Zeit und Tempo je Teil, für Bestwerte pro Piste. */
@@ -302,7 +314,17 @@ class DayAnalyzer(
     }
 
     companion object {
-        /** Bei Änderungen an Erkennung, Zuordnung oder Skigebietsdaten erhöhen (wie iOS). */
-        const val VERSION = 4
+        /** Bei Änderungen an Erkennung, Zuordnung oder Skigebietsdaten erhöhen (wie iOS). 5: Höhe nachträglich geprüft. */
+        const val VERSION = 5
+
+        /** Höhenmeter (bergauf, bergab) aus den Punkten, mit der Hysterese der jeweiligen Höhenquelle. */
+        fun elevation(points: List<TrackPoint>, tuning: SegmentTuning, vertical: VerticalTuning = VerticalTuning.standard): Pair<Double, Double> {
+            val counter = ElevationCounter()
+            for (p in points) {
+                val h = if (p.altitudeSource == AltitudeSource.GPS) max(vertical.gpsHysteresis, tuning.altitudeHysteresis) else tuning.altitudeHysteresis
+                counter.add(p.altitude, h)
+            }
+            return counter.ascent to counter.descent
+        }
     }
 }

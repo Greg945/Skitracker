@@ -59,11 +59,20 @@ data class MotionReading(
     val minG: Double? = null,
     /** Flugzeit (s) eines in diesem Zeitraum beendeten Sprungs, 0 = keiner. */
     val airtime: Double? = null,
+    /** Mittlere Drehrate um die Senkrechte, rad/s (null bei älteren Aufzeichnungen). */
+    val meanYawRate: Double? = null,
+    /** Drehwinkel um die Senkrechte in diesem Zeitraum, rad. */
+    val yawAngle: Double? = null,
+    /** Wie lange (s) vor `timestamp` die stärkste Drehrate (`yawRate`) lag. */
+    val peakAge: Double? = null,
 ) {
     constructor(timestamp: Time, f: MotionFeatures) : this(
         timestamp, f.peakAcceleration, f.vibration, f.rotation, f.sampleCount,
-        f.yawRate, f.turnSwitches, f.maxG, f.minG, f.airtime,
+        f.yawRate, f.turnSwitches, f.maxG, f.minG, f.airtime, f.meanYawRate, f.yawAngle, f.peakAge,
     )
+
+    /** Zeitpunkt der stärksten Drehrate (Ende des Zeitraums, wenn unbekannt). */
+    val peakYawTime: Time get() = timestamp - (peakAge ?: 0.0)
 }
 
 /** Ergebnis der Aktivitätserkennung. */
@@ -124,5 +133,10 @@ sealed interface SensorEvent {
 
     data class Motion(val reading: MotionReading) : SensorEvent {
         override val timestamp get() = reading.timestamp
+    }
+
+    /** IMU-Rohdaten (etwa 1 Paket pro Sekunde), nur wenn der Plan sie speichert (Fusion). */
+    data class Imu(val batch: ImuBatch) : SensorEvent {
+        override val timestamp get() = batch.timestamp
     }
 }

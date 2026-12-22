@@ -23,25 +23,14 @@ data class TrackingTuning(
     val maxSpeedConsecutiveSamples: Int = 3,
     /** Glättung der angezeigten Geschwindigkeit (0…1). */
     val speedSmoothing: Double = 0.5,
-    /** Höhenmeter erst zählen, wenn sich die Höhe so weit (m) in eine Richtung bewegt hat. */
+    /** Höhenmeter erst zählen, wenn sich die Höhe so weit (m) bewegt hat (Barometer-Modus; GPS-Modus: `vertical.gpsHysteresis`). */
     val altitudeHysteresis: Double = 2.0,
-    /**
-     * Wie [altitudeHysteresis], aber für Geräte ohne Barometer (Höhe nur aus GPS). GPS-Höhe rauscht um
-     * mehrere Meter; mit 2 m würden die Tages-Höhenmeter um bis zu 16 % zu hoch (Replays ohne Barometer).
-     */
-    val gpsOnlyAltitudeHysteresis: Double = 8.0,
-    /** Wie stark GPS-Höhe die Barometer-Drift pro Messung korrigiert (0…1). */
-    val altitudeGPSCorrectionGain: Double = 0.02,
-    /** GPS-Höhe nur zur Korrektur nutzen, wenn ihre Genauigkeit besser ist (m). */
-    val maxVerticalAccuracy: Double = 15.0,
     /** Lücke (s), ab der zwei Punkte nicht mehr verbunden werden. */
     val maxGapForDistance: Double = 120.0,
-    /** Absolute Höhe nur nutzen, wenn ihre Genauigkeit besser ist (m). */
+    /** Absolute Höhe nur als Startwert ohne GPS nutzen, wenn ihre Genauigkeit besser ist (m). */
     val maxAbsoluteAltitudeAccuracy: Double = 20.0,
-    /** Wie stark die absolute Höhe die Barometer-Drift pro Messung korrigiert (0…1). */
-    val absoluteAltitudeCorrectionGain: Double = 0.05,
-    /** So lange (s) nach der letzten absoluten Höhe korrigiert die GPS-Höhe nicht. */
-    val absoluteAltitudeHold: Double = 30.0,
+    /** Höhe: Barometer-Prüfung und GPS-Höhenfilter ([VerticalEstimator]). */
+    val vertical: VerticalTuning = VerticalTuning(),
     /** Punkte, die beim Eintreffen älter sind als das (s), werden bis zum ersten frischen Punkt verworfen. */
     val maxLocationAgeAtStart: Double = 10.0,
     /** Technik-Erkennung aus den Bewegungssensoren. */

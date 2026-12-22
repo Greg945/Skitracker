@@ -25,6 +25,9 @@ data class TrackingMetrics(
     var currentAltitude: Double? = null,
     var maxAltitude: Double? = null,
     var minAltitude: Double? = null,
+    /** Woher die Höhe gerade kommt und die letzte Steigung k Barometer/GPS. */
+    var altitudeSource: AltitudeSource? = null,
+    var barometerSlope: Double? = null,
     var pointCount: Int = 0,
     var rejectedCount: Int = 0,
 ) {
@@ -50,7 +53,10 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
         private set
 
     private val filter = LocationFilter()
-    private val fusion = AltitudeFusion()
+    /** Höhe ([VerticalEstimator]). */
+    private var vertical: VerticalEstimator? = null
+    /** Stand von `vertical.modeChanges`, für den der Höhenmeter-Zähler gilt. */
+    private var elevationModeChanges: Int? = null
     private val elevation = ElevationCounter()
     private val speed = SpeedEstimator()
     private var lastPoint: TrackPoint? = null
@@ -58,7 +64,35 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
     private var stillSince: Time? = null
     private var stillAltitude: Double? = null
     private var pendingMotion: PointMotion? = null
+    /** Spitzen der Drehrate seit dem letzten Punkt; die Kurvenlage entsteht mit dem Tempo zu diesen Zeitpunkten. */
+    private var pendingYaw: MutableList<YawPeak>? = null
+    /** Letztes ungeglättetes Tempo (Doppler, sonst Strecke/Zeit) mit Zeit. */
+    private var lastRawSpeed: TimedSpeed? = null
+    /** Verhältnis Bahn-/Handy-Drehrate je fusionierter Abfahrt des Tages. */
+    private var bodyTurnRatios: MutableList<Double>? = null
     private val pending = mutableListOf<TrackPoint>()
+
+    @Serializable data class YawPeak(val time: Time, val yawRate: Double, val meanYawRate: Double? = null)
+    @Serializable data class TimedSpeed(val time: Time, val speed: Double)
+
+    /** Faktor für die Drehrate des Handys in der Live-Kurvenlage: Median der Abfahrten des Tages, begrenzt; 1 ohne Fusion. */
+    val bodyTurnRatio: Double
+        get() {
+            val r = bodyTurnRatios
+            if (r.isNullOrEmpty()) return tuning.motion.minBodyTurnRatio
+            val s = r.sorted()
+            val median = if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2
+            return min(max(median, tuning.motion.minBodyTurnRatio), tuning.motion.maxBodyTurnRatio)
+        }
+
+    /** Neue Schätzung aus einer fusionierten Abfahrt; gilt ab dem nächsten Punkt. */
+    fun addBodyTurnRatio(ratio: Double) {
+        if (!ratio.isFinite() || ratio <= 0) return
+        (bodyTurnRatios ?: mutableListOf<Double>().also { bodyTurnRatios = it }).add(ratio)
+    }
+
+    /** Aktueller Stand der Höhenschätzung (für Diagnose und Tests). */
+    val verticalEstimator: VerticalEstimator get() = vertical ?: VerticalEstimator()
 
     /** Verarbeitet ein Ereignis. Gibt den neuen Punkt zurück, falls einer entstanden ist. */
     fun process(event: SensorEvent): TrackPoint? {
@@ -67,22 +101,24 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
 
         return when (event) {
             is SensorEvent.Altitude -> {
-                fusion.addBarometer(event.reading.relativeAltitude)
-                updateAltitude()
+                updateVertical { it.addBarometer(event.reading.relativeAltitude, event.timestamp, tuning.vertical) }
                 holdPointIfStill(event.timestamp)
             }
             is SensorEvent.AbsoluteAltitude -> {
-                fusion.addAbsolute(event.reading, tuning)
-                updateAltitude()
+                val r = event.reading
+                updateVertical { it.addAbsolute(r.altitude, r.accuracy, r.timestamp, tuning.maxAbsoluteAltitudeAccuracy) }
                 null
             }
             is SensorEvent.Motion -> {
-                if (event.reading.yawRate != null) {
-                    pendingMotion = (pendingMotion ?: PointMotion()).adding(event.reading)
+                val m = event.reading
+                val yaw = m.yawRate
+                if (yaw != null) {
+                    pendingMotion = (pendingMotion ?: PointMotion()).adding(m)
+                    (pendingYaw ?: mutableListOf<YawPeak>().also { pendingYaw = it }).add(YawPeak(m.peakYawTime, yaw, m.meanYawRate))
                 }
                 null
             }
-            is SensorEvent.Activity -> null
+            is SensorEvent.Activity, is SensorEvent.Imu -> null
             is SensorEvent.Location -> processLocation(event.reading)
         }
     }
@@ -101,8 +137,8 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
             metrics.rejectedCount = filter.rejectedCount
             return null
         }
-        fusion.addGPS(r.altitude, r.verticalAccuracy, r.timestamp, tuning)
-        if (!fusion.hasBarometer) updateAltitude()
+        updateVertical { it.addGPS(r.altitude, r.verticalAccuracy, r.speed?.takeIf { v -> v >= 0 }, r.timestamp, tuning.vertical) }
+        val estimator = vertical ?: VerticalEstimator()
 
         var raw = dopplerSpeed(r)
         val last = lastPoint
@@ -114,13 +150,17 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
         metrics.currentSpeed = speed.current
         metrics.maxSpeed = speed.maxSpeed
 
+        val current = TimedSpeed(r.timestamp, raw ?: 0.0)
         val point = TrackPoint(
             timestamp = r.timestamp, coordinate = r.coordinate,
-            altitude = fusion.altitude ?: r.altitude ?: 0.0,
+            altitude = estimator.altitude ?: r.altitude ?: 0.0,
             speed = speed.current, horizontalAccuracy = r.horizontalAccuracy,
-            motion = pendingMotion,
+            motion = resolveMotion(current),
+            altitudeSource = estimator.mode,
+            gpsAltitude = r.altitude,
+            gpsVerticalAccuracy = if (r.altitude == null) null else r.verticalAccuracy,
         )
-        pendingMotion = null
+        lastRawSpeed = current
 
         // Strecke und Bewegungszeit nur in Bewegung. Mit Doppler an beiden Enden wird das Tempo integriert.
         if (last != null) {
@@ -142,7 +182,7 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
     }
 
     private fun holdPointIfStill(time: Time): TrackPoint? {
-        val alt = fusion.altitude ?: return null
+        val alt = vertical?.altitude ?: return null
         val ref = stillAltitude
         if (ref == null || abs(alt - ref) > HELD_POINT_MAX_ALTITUDE_CHANGE) {
             stillSince = time
@@ -153,9 +193,11 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
         if (time - last.timestamp < HELD_POINT_INTERVAL || time - since < HELD_POINT_INTERVAL) return null
         val point = TrackPoint(
             timestamp = time, coordinate = last.coordinate, altitude = alt, speed = 0.0,
-            horizontalAccuracy = last.horizontalAccuracy, motion = pendingMotion,
+            horizontalAccuracy = last.horizontalAccuracy,
+            motion = resolveMotion(TimedSpeed(time, 0.0)),
+            altitudeSource = vertical?.mode,
         )
-        pendingMotion = null
+        lastRawSpeed = TimedSpeed(time, 0.0)
         lastPoint = point
         lastDopplerSpeed = null
         metrics.currentSpeed = 0.0
@@ -170,10 +212,47 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
         return if (v >= 0 && acc <= tuning.maxSpeedAccuracy) v else null
     }
 
+    /** Bewegungswerte für den neuen Punkt: Kurvenlage je Spitze mit dem Tempo genau zu deren Zeitpunkt, die stärkste zählt. */
+    private fun resolveMotion(current: TimedSpeed): PointMotion? {
+        val motion = pendingMotion
+        val peaks = pendingYaw.orEmpty()
+        pendingMotion = null
+        pendingYaw = null
+        if (motion == null) return null
+        val previous = lastRawSpeed ?: current
+        val ratio = bodyTurnRatio
+        var best: Pair<Double, Double?>? = null
+        var meanSum = 0.0
+        var meanCount = 0
+        for (peak in peaks) {
+            val v = interpolate(previous, current, peak.time)
+            val l = PointMotion.lean(v, peak.yawRate * ratio, tuning.motion)
+            if (l != null && abs(l.first) > abs(best?.first ?: 0.0)) best = l
+            peak.meanYawRate?.let { meanSum += it; meanCount++ }
+        }
+        return motion.copy(lean = best?.first, radius = best?.second, meanYawRate = if (meanCount > 0) meanSum / meanCount else null)
+    }
+
+    private fun updateVertical(change: (VerticalEstimator) -> Unit) {
+        val v = vertical ?: VerticalEstimator().also { vertical = it }
+        change(v)
+        updateAltitude()
+    }
+
     private fun updateAltitude() {
-        val alt = fusion.altitude ?: return
-        val hysteresis = if (fusion.hasBarometer) tuning.altitudeHysteresis else tuning.gpsOnlyAltitudeHysteresis
-        elevation.add(alt, hysteresis)
+        val v = vertical ?: return
+        val alt = v.altitude ?: return
+        metrics.altitudeSource = v.mode
+        metrics.barometerSlope = v.lastCheck?.slope
+        // Höhenmeter aus dem Verlauf des aktiven Modus: Versatzkorrekturen und Übergänge zählen so nicht mit.
+        if (v.modeChanges != (elevationModeChanges ?: 0)) {
+            elevation.rebase()
+            elevationModeChanges = v.modeChanges
+        }
+        v.trendHeight(v.lastTime ?: 0.0)?.let { trend ->
+            val hysteresis = if (v.mode == AltitudeSource.GPS) max(tuning.vertical.gpsHysteresis, tuning.altitudeHysteresis) else tuning.altitudeHysteresis
+            elevation.add(trend, hysteresis)
+        }
         metrics.ascent = elevation.ascent
         metrics.descent = elevation.descent
         metrics.currentAltitude = alt
@@ -182,6 +261,13 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
     }
 
     companion object {
+        fun interpolate(a: TimedSpeed, b: TimedSpeed, t: Time): Double {
+            val span = b.time - a.time
+            if (span <= 0) return b.speed
+            val f = min(max((t - a.time) / span, 0.0), 1.0)
+            return a.speed + (b.speed - a.speed) * f
+        }
+
         /** Nach so vielen Sekunden ohne GPS-Punkt entsteht bei ruhigem Barometer ein Stand-Punkt. */
         const val HELD_POINT_INTERVAL = 20.0
         const val HELD_POINT_MAX_ALTITUDE_CHANGE = 1.5

@@ -10,6 +10,7 @@ import com.greg.skitracker.core.tracking.TrackPointCodec
 import com.greg.skitracker.core.tracking.TrackingEngine
 import com.greg.skitracker.core.tracking.TrackingMetrics
 import com.greg.skitracker.core.tracking.TrackingMode
+import com.greg.skitracker.core.tracking.VerticalReanalysis
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -79,9 +80,12 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
 
     fun day(id: String): DayRecord? = _days.value.firstOrNull { it.id.equals(id, ignoreCase = true) }
 
-    /** Alle Punkte eines Tages in zeitlicher Reihenfolge. */
+    /** Alle Punkte eines Tages in zeitlicher Reihenfolge, Höhe nachträglich geprüft ([VerticalReanalysis]). */
+    fun points(day: DayRecord): List<TrackPoint> = VerticalReanalysis.analyze(storedPoints(day)).points
+
+    /** Punkte so, wie sie gespeichert sind (Backup). */
     @Synchronized
-    fun points(day: DayRecord): List<TrackPoint> {
+    fun storedPoints(day: DayRecord): List<TrackPoint> {
         val dir = dir(day.id)
         val out = ArrayList<TrackPoint>(day.pointCount)
         for (i in 0 until day.chunkCount) {
@@ -103,9 +107,17 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
     /** Abschnitte eines Tages; berechnet und speichert sie neu, wenn sie fehlen oder veraltet sind. */
     fun segments(day: DayRecord): List<Segment> {
         storedSegments(day)?.let { return it }
-        val result = analyzer(day.mode).analyze(points(day))
+        val result = analyzer(day.mode).analyze(storedPoints(day))
         runCatching { store(result, day) }
         return result.segments
+    }
+
+    /** Zeiträume mit Höhe aus dem GPS (aus der letzten Auswertung). */
+    @Synchronized
+    fun altitudeSpans(day: DayRecord): List<VerticalReanalysis.Span> {
+        val f = File(dir(day.id), ALTITUDE_SPANS)
+        if (!f.exists()) return emptyList()
+        return runCatching { json.decodeFromString(ListSerializer(VerticalReanalysis.Span.serializer()), f.readText()) }.getOrDefault(emptyList())
     }
 
     /** Auswertung mit den Schwellwerten des Modus (Skitag oder Testmodus Gehen). */
@@ -152,7 +164,7 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
         updated = updated.copy(isActive = false, endDate = engine.metrics.lastDate ?: now)
         File(dir(updated.id), ENGINE).delete()   // nicht mehr nötig, spart Platz
         save(updated)
-        return store(analyzer(updated.mode).analyze(points(updated)), updated)
+        return store(analyzer(updated.mode).analyze(storedPoints(updated)), updated)
     }
 
     /** Speichert Abschnitte und die Zähler für die Liste. */
@@ -164,8 +176,15 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
             File(dir(current.id), SEGMENTS),
             json.encodeToString(ListSerializer(Segment.serializer()), segments).toByteArray(),
         )
+        writeAtomic(
+            File(dir(current.id), ALTITUDE_SPANS),
+            json.encodeToString(ListSerializer(VerticalReanalysis.Span.serializer()), result.altitudeSpans).toByteArray(),
+        )
+        val e = result.correctedElevation
         val updated = current.copy(
             resortID = result.resortID ?: current.resortID,
+            ascent = if (e != null && !current.isActive) e.first else current.ascent,
+            descent = if (e != null && !current.isActive) e.second else current.descent,
             segmentsVersion = DayAnalyzer.VERSION,
             runCount = segments.count { it.kind == SegmentKind.RUN },
             liftCount = segments.count { it.kind == SegmentKind.LIFT },
@@ -198,7 +217,7 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
                 distance = d.distance, movingTime = d.movingTime, maxSpeed = d.maxSpeed, ascent = d.ascent,
                 descent = d.descent, maxAltitude = d.maxAltitude, minAltitude = d.minAltitude,
                 pointCount = d.pointCount, mode = if (d.mode == TrackingMode.SKI) null else d.trackingMode,
-                points = points(d),
+                points = storedPoints(d),
             )
         },
     )
@@ -269,6 +288,7 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
     companion object {
         private const val DAY = "day.json"
         private const val SEGMENTS = "segments.json"
+        private const val ALTITUDE_SPANS = "altitude-spans.json"
         private const val ENGINE = "engine.json"
     }
 }

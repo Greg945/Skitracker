@@ -78,7 +78,7 @@ fun SensorDebugScreen() {
             SensorHub(sources).events().collect { e ->
                 working.record(e)
                 val now = System.currentTimeMillis()
-                if (now - lastPublish > 100) { own = working.copy(); lastPublish = now }
+                if (now - lastPublish > 100) { own = working.snapshot(); lastPublish = now }
             }
         } finally {
             running = false

@@ -1,6 +1,8 @@
 package com.greg.skitracker.core.sensors
 
 import com.greg.skitracker.core.domain.Time
+import com.greg.skitracker.core.tracking.VerticalEstimator
+import com.greg.skitracker.core.tracking.VerticalTuning
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.max
@@ -13,6 +15,9 @@ data class Vector3(val x: Double, val y: Double, val z: Double) {
     fun dot(o: Vector3) = x * o.x + y * o.y + z * o.z
     operator fun plus(o: Vector3) = Vector3(x + o.x, y + o.y, z + o.z)
     operator fun times(f: Double) = Vector3(x * f, y * f, z * f)
+    operator fun minus(o: Vector3) = Vector3(x - o.x, y - o.y, z - o.z)
+    operator fun unaryMinus() = Vector3(-x, -y, -z)
+    fun cross(o: Vector3) = Vector3(y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x)
 
     companion object {
         val ZERO = Vector3(0.0, 0.0, 0.0)
@@ -49,6 +54,15 @@ data class MotionTuning(
     val carvingLean: Double = 35.0,
     /** Kleinster Winkel, der als Kurve zählt, Grad. */
     val minTurnLean: Double = 8.0,
+    /** Kurvenradius r = v/|ω| nur in diesem Bereich (m); außerhalb ist er Rauschen oder Geradeausfahrt. */
+    val minRadius: Double = 3.0,
+    val maxRadius: Double = 200.0,
+    /**
+     * Live-Kurvenlage: Drehrate des Handys × Verhältnis Bahn/Handy (aus fusionierten Abfahrten des Tages),
+     * weil der Oberkörper die Kurven nur teilweise mitdreht. Startwert 1 (ohne Fusion), begrenzt auf diesen Bereich.
+     */
+    val minBodyTurnRatio: Double = 1.0,
+    val maxBodyTurnRatio: Double = 4.0,
 ) {
     companion object {
         val standard = MotionTuning()
@@ -66,6 +80,11 @@ data class MotionFeatures(
     val maxG: Double,
     val minG: Double,
     val airtime: Double,
+    /** Mittlere Drehrate um die Senkrechte, rad/s; Winkel in diesem Zeitraum, rad. */
+    val meanYawRate: Double = 0.0,
+    val yawAngle: Double = 0.0,
+    /** Wie lange (s) vor dem Ende des Zeitraums die stärkste Drehrate lag. */
+    val peakAge: Double = 0.0,
 )
 
 /**
@@ -84,6 +103,8 @@ class MotionFeatureExtractor(
     private var count = 0
     private var yaw = 0.0
     private var peakYaw = 0.0
+    private var peakYawTime: Double? = null
+    private var yawAngle = 0.0
     private var side = 0
     private var switches = 0
     private var g: Double? = null
@@ -108,7 +129,8 @@ class MotionFeatureExtractor(
         val gLen = s.gravity.length
         val rawYaw = if (gLen > 0.5) -s.rotationRate.dot(s.gravity) / gLen else 0.0
         yaw += (rawYaw - yaw) * alpha(dt, tuning.yawSmoothing)
-        if (abs(yaw) > abs(peakYaw)) peakYaw = yaw
+        yawAngle += rawYaw * dt
+        if (abs(yaw) > abs(peakYaw)) { peakYaw = yaw; peakYawTime = s.time }
         if (yaw > tuning.turnYawRate && side != 1) {
             if (side == -1) switches += 1
             side = 1
@@ -135,14 +157,16 @@ class MotionFeatureExtractor(
         val st = start ?: return null
         if (s.time - st < window) return null
         val n = count.toDouble()
+        val span = max(s.time - st, 1e-3)
         val out = MotionFeatures(
             peakAcceleration = peak, vibration = sqrt(sumAcc / n), rotation = sqrt(sumRot / n),
             sampleCount = count, yawRate = peakYaw, turnSwitches = switches, maxG = maxG,
             minG = if (minG.isFinite()) minG else 1.0, airtime = airtime,
+            meanYawRate = yawAngle / span, yawAngle = yawAngle, peakAge = s.time - (peakYawTime ?: s.time),
         )
         start = null
         peak = 0.0; sumAcc = 0.0; sumRot = 0.0; count = 0
-        peakYaw = 0.0; switches = 0; maxG = 0.0; minG = Double.POSITIVE_INFINITY; airtime = 0.0
+        peakYaw = 0.0; peakYawTime = null; yawAngle = 0.0; switches = 0; maxG = 0.0; minG = Double.POSITIVE_INFINITY; airtime = 0.0
         return out
     }
 
@@ -161,6 +185,8 @@ data class SensorSnapshot(
     var activityCount: Int = 0,
     var absoluteAltitudeCount: Int = 0,
     var motionCount: Int = 0,
+    /** IMU-Rohmessungen (nur wenn der Plan sie speichert). */
+    var imuSampleCount: Int = 0,
     var maxPeakAcceleration: Double = 0.0,
     var firstEvent: Time? = null,
     var lastEvent: Time? = null,
@@ -169,7 +195,12 @@ data class SensorSnapshot(
     /** Steigrate laut Barometer, m/s, geglättet. */
     var verticalSpeed: Double? = null,
     var activitySince: Time? = null,
+    /** Höhenschätzung mit Barometer-Prüfung (Modus, Steigung k), wie in der Engine. */
+    var vertical: VerticalEstimator = VerticalEstimator(),
 ) {
+    /** Kopie für die Anzeige (der Höhenschätzer wird mitkopiert). */
+    fun snapshot(): SensorSnapshot = copy(vertical = vertical.copy())
+
     val eventCount get() = locationCount + altitudeCount + activityCount + absoluteAltitudeCount + motionCount
 
     val locationAge: Double?
@@ -199,9 +230,11 @@ data class SensorSnapshot(
                     if (dt > 0) locationInterval = blend(locationInterval, dt)
                 }
                 location = r
+                vertical.addGPS(r.altitude, r.verticalAccuracy, r.speed?.takeIf { it >= 0 }, r.timestamp, VerticalTuning.standard)
             }
             is SensorEvent.Altitude -> {
                 val r = event.reading
+                vertical.addBarometer(r.relativeAltitude, r.timestamp, VerticalTuning.standard)
                 altitudeCount += 1
                 altitude?.let { prev ->
                     val dt = r.timestamp - prev.timestamp
@@ -227,6 +260,7 @@ data class SensorSnapshot(
                 maxPeakAcceleration = max(maxPeakAcceleration, event.reading.peakAcceleration)
                 motion = event.reading
             }
+            is SensorEvent.Imu -> imuSampleCount += event.batch.samples.size
         }
     }
 

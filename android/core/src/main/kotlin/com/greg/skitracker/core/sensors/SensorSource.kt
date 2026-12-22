@@ -30,6 +30,11 @@ interface MotionPausable {
     var isPaused: Boolean
 }
 
+/** Eine Quelle der Bewegungssensoren, deren Rate und Rohdaten-Ausgabe der [com.greg.skitracker.core.power.SensorPlan] bestimmt. */
+interface MotionConfigurable : MotionPausable {
+    var motionLevel: com.greg.skitracker.core.power.SensorPlan.MotionLevel
+}
+
 /** Wie genau und wie oft GPS messen soll. */
 @Serializable
 data class LocationConfiguration(

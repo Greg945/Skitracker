@@ -14,6 +14,7 @@ import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.domain.Time
 import com.greg.skitracker.core.power.PowerPolicy
 import com.greg.skitracker.core.power.PowerProfile
+import com.greg.skitracker.core.power.SensorPlan
 import com.greg.skitracker.core.sensors.LocationConfiguration
 import java.text.NumberFormat
 import java.time.Instant
@@ -124,17 +125,49 @@ val PowerProfile.title: String
     get() = when (this) {
         PowerProfile.BATTERY_SAVER -> "Akku-Sparer"
         PowerProfile.BALANCED -> "Ausgewogen"
-        PowerProfile.PRECISE -> "Präzise"
+        PowerProfile.TECHNIQUE -> "Technik"
+        PowerProfile.PRECISE -> "Maximal"
         PowerProfile.CUSTOM -> "Benutzerdefiniert"
+    }
+
+/** Ein Satz für die Liste. */
+val PowerProfile.summary: String
+    get() = when (this) {
+        PowerProfile.BATTERY_SAVER -> "GPS grob, keine Bewegungssensoren. Für lange, kalte Tage."
+        PowerProfile.BALANCED -> "Genaues GPS, Kurven und Sprünge je Sekunde. Für normale Skitage."
+        PowerProfile.TECHNIQUE -> "Jede GPS-Messung, Sensoren mit 50 Hz, Fusion und Schwunganalyse."
+        PowerProfile.PRECISE -> "Alles auf Höchststufe: Navigations-GPS, 100 Hz, auch im Lift."
+        PowerProfile.CUSTOM -> "Jeden Wert selbst einstellen."
     }
 
 val PowerProfile.explanation: String
     get() = when (this) {
-        PowerProfile.BATTERY_SAVER -> "Akku-Sparer: GPS auf etwa 10 m genau, ein Punkt alle 12 m, im Lift und in Pausen stark gedrosselt. Für lange, kalte Tage."
-        PowerProfile.BALANCED -> "Ausgewogen: beste Genauigkeit, ein Punkt alle 5 m, im Lift und in Pausen gedrosselt. Für normale Skitage."
-        PowerProfile.PRECISE -> "Präzise: jede GPS-Messung mit höchster Genauigkeit, dazu Beschleunigung und Gyroskop für den Sturz-Hinweis, auch im Lift genauer. Für detaillierte Heatmaps, braucht am meisten Akku."
-        PowerProfile.CUSTOM -> "Benutzerdefiniert: Genauigkeit und Abstand während der Fahrt selbst wählen."
+        PowerProfile.BATTERY_SAVER -> "Akku-Sparer: GPS auf etwa 10 m genau, ein Punkt alle 12 m, im Lift und in Pausen stark gedrosselt, keine Bewegungssensoren."
+        PowerProfile.BALANCED -> "Ausgewogen: beste Genauigkeit, ein Punkt alle 5 m, im Lift und in Pausen gedrosselt; Gyroskop und Beschleunigung mit 25 Hz für Aufkantwinkel, Kurven und Sprünge."
+        PowerProfile.TECHNIQUE -> "Technik: jede GPS-Messung, Bewegungssensoren mit 50 Hz als Rohdaten; nach jeder Abfahrt rechnet die Fusion die Bahn und die Schwünge (Radius, Kurvenlage, Dauer). Braucht mehr Akku."
+        PowerProfile.PRECISE -> "Maximal: jede GPS-Messung im Navigationsmodus, Bewegungssensoren mit 100 Hz, auch im Lift (Sturz-Hinweis), Rohdaten bleiben, bis du sie löschst. Höchste Genauigkeit, braucht am meisten Akku."
+        PowerProfile.CUSTOM -> "Benutzerdefiniert: jeden Teil des Plans selbst wählen."
     }
+
+val SensorPlan.MotionLevel.title: String
+    get() = when (this) {
+        SensorPlan.MotionLevel.OFF -> "Aus"
+        SensorPlan.MotionLevel.BASIC -> "Basis 25 Hz"
+        SensorPlan.MotionLevel.TECHNIQUE -> "Technik 50 Hz"
+        SensorPlan.MotionLevel.MAXIMUM -> "Maximal 100 Hz"
+    }
+
+val SensorPlan.FusionTiming.title: String
+    get() = when (this) {
+        SensorPlan.FusionTiming.OFF -> "Aus"
+        SensorPlan.FusionTiming.AFTER_RUN -> "Nach jeder Abfahrt"
+        SensorPlan.FusionTiming.DAY_END -> "Am Tagesende"
+        SensorPlan.FusionTiming.WHILE_CHARGING -> "Nur beim Laden"
+        SensorPlan.FusionTiming.MANUAL -> "Nur von Hand"
+    }
+
+val LocationConfiguration.title: String
+    get() = if (distanceFilter == 0.0) "${accuracy.title}, jede Messung" else "${accuracy.title}, alle ${distanceFilter.toInt()} m"
 
 val LocationConfiguration.Accuracy.title: String
     get() = when (this) {
