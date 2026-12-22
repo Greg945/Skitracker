@@ -10,7 +10,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Bewegungssensoren mit mehr als 200 Hz (Technik, Sprünge). -->
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
-    <!-- Nur für Wetter und (abschaltbar) Online-Kartendetails. -->
+    <!-- Nur für Wetter, (abschaltbar) Online-Kartendetails und die Live-Crew. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -30,6 +30,13 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Einladung in die Crew: skitracker://join#… (Knopf auf der Seite hinter dem Link) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="skitracker" android:host="join" />
             </intent-filter>
             <meta-data
                 android:name="android.app.shortcuts"

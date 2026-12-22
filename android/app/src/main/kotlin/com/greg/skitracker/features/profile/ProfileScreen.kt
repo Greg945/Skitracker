@@ -120,6 +120,7 @@ import com.greg.skitracker.designsystem.TabOption
 import com.greg.skitracker.designsystem.TileGrid
 import com.greg.skitracker.designsystem.hexColor
 import com.greg.skitracker.designsystem.pressable
+import com.greg.skitracker.features.crew.CrewLiveSection
 import com.greg.skitracker.features.history.rememberSeasonTotals
 import com.greg.skitracker.features.history.rememberTechniqueTotals
 import com.greg.skitracker.features.history.shortDate
@@ -317,6 +318,7 @@ private fun CrewPage(me: CrewCard, collection: PisteCollection?) {
     }
     val opponent = friends.firstOrNull { it.id == opponentID } ?: friends.firstOrNull()
     PageScroll {
+        CrewLiveSection()
         CrewRanking.ahead(me, friends).firstOrNull()?.let { ahead ->
             AppCard(padding = Spacing.m, fill = AppColors.markerSoft) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
@@ -357,7 +359,7 @@ private fun CrewPage(me: CrewCard, collection: PisteCollection?) {
             { metric = it },
         )
         LeaderboardCard(CrewRanking.ranked(friends + me, metric), me.id, metric)
-        SectionTitle("Freunde")
+        SectionTitle("Crew-Karten")
         AppCard(padding = Spacing.m) {
             friends.forEachIndexed { i, f ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
@@ -376,7 +378,7 @@ private fun CrewPage(me: CrewCard, collection: PisteCollection?) {
                 }
                 if (i < friends.lastIndex) HorizontalDivider(color = AppColors.stroke)
             }
-            if (friends.isEmpty()) Text("Noch keine Freunde in deiner Crew.", fontSize = 13.sp, color = AppColors.textSecondary)
+            if (friends.isEmpty()) Text("Noch keine Crew-Karten.", fontSize = 13.sp, color = AppColors.textSecondary)
         }
         AppCard(padding = Spacing.m) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -388,7 +390,7 @@ private fun CrewPage(me: CrewCard, collection: PisteCollection?) {
         SecondaryButton("Crew-Karte eines Freunds importieren", Modifier.fillMaxWidth(), Icons.Filled.Download) { importer.launch(arrayOf("*/*")) }
         importMessage?.let { Banner(it, AppColors.accentText, Icons.Filled.Info) }
         Text(
-            "Ohne Server: Freunde schicken dir ihre Crew-Karte (Profil → Ich → „Meine Crew-Karte teilen“), du importierst sie hier. Live-Positionen echter Freunde kommen mit einem Server später.",
+            "Für Rangliste und Kopf an Kopf: Freunde schicken dir ihre Crew-Karte (Profil → Ich → „Meine Crew-Karte teilen“), du importierst sie hier.",
             fontSize = 13.sp, color = AppColors.textSecondary,
         )
     }

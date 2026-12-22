@@ -16,6 +16,7 @@ import com.greg.skitracker.core.power.SensorPlan
 import com.greg.skitracker.core.geo.TerrainTiles
 import com.greg.skitracker.core.replay.RawDataStore
 import com.greg.skitracker.core.session.FusionService
+import com.greg.skitracker.core.crew.CrewLive
 import com.greg.skitracker.core.crew.CrewStore
 import com.greg.skitracker.core.routing.NavigationService
 import com.greg.skitracker.core.routing.SkiNetwork
@@ -31,6 +32,7 @@ import com.greg.skitracker.core.tracking.DayAnalyzer
 import com.greg.skitracker.core.tracking.TrackingMode
 import com.greg.skitracker.core.weather.WeatherPoints
 import com.greg.skitracker.infrastructure.AppAssets
+import com.greg.skitracker.infrastructure.CrewLocation
 import com.greg.skitracker.infrastructure.LiveAltitudeSource
 import com.greg.skitracker.infrastructure.LiveLocationSource
 import com.greg.skitracker.infrastructure.LiveMotionSource
@@ -108,6 +110,9 @@ class AppContainer(val context: Context) {
     /** Crew: dein Profil, Karten deiner Freunde, Beispielfreund. */
     val crew = CrewStore(File(context.filesDir, "crew.json"), scope)
 
+    /** Live-Positionen der Crew über den eigenen Server. */
+    val crewLive = CrewLive(File(context.filesDir, "crew-live.json"), scope)
+
     /** Navigation auf der Piste (offline). */
     val navigation = NavigationService(
         scope,
@@ -148,6 +153,9 @@ class AppContainer(val context: Context) {
         // Dienst beenden, wenn die Aufzeichnung (auch automatisch) endet.
         tracking.onStopped = { TrackingForegroundService.stop(context) }
     }
+
+    /** Eigener Standort und Anschluss der Live-Crew. */
+    val crewLocation = CrewLocation(context, crew, crewLive, tracking) { settings.source.value.replayFileName != null }
 
     /** Echte Sensoren. `motion`: Bewegungssensoren laut Plan (Rate, Rohdaten). */
     fun makeLiveSources(configuration: LocationConfiguration, motion: SensorPlan.MotionLevel): List<SensorSource> {

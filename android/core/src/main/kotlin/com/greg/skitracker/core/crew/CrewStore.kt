@@ -16,7 +16,7 @@ import java.io.File
 import java.util.UUID
 
 /**
- * Deine Crew ohne Server (wie `CrewStore.swift`): dein Profil (Name, Farbe), importierte Crew-Karten deiner Freunde
+ * Der Teil der Crew ohne Server (wie `CrewStore.swift`, live: [CrewLive]): dein Profil (Name, Farbe), importierte Crew-Karten deiner Freunde
  * und der Beispielfreund „Alex“, der live mitfährt. Gespeichert als `crew.json`.
  */
 class CrewStore(private val file: File?, private val scope: CoroutineScope, private val now: () -> Double = { System.currentTimeMillis() / 1000.0 }) {
@@ -40,6 +40,11 @@ class CrewStore(private val file: File?, private val scope: CoroutineScope, priv
     @Volatile private var demo: DemoFriend? = null
     private var ticker: Job? = null
     private var users = 0
+    /** Ob gerade eine Ansicht Freunde zeigt (Karte, Pistenplan, Crew). */
+    val isShown: Boolean @Synchronized get() = users > 0
+    var onShownChanged: (() -> Unit)? = null
+    /** Name oder Farbe geändert. */
+    var onProfileChanged: (() -> Unit)? = null
 
     val demoLoopPistes: List<String> get() = demo?.pisteKeys ?: emptyList()
 
@@ -64,8 +69,8 @@ class CrewStore(private val file: File?, private val scope: CoroutineScope, priv
         runCatching { save(s) }
     }
 
-    fun setName(name: String) = update { it.copy(myName = name) }
-    fun setColor(color: String) = update { it.copy(myColor = color) }
+    fun setName(name: String) { update { it.copy(myName = name) }; onProfileChanged?.invoke() }
+    fun setColor(color: String) { update { it.copy(myColor = color) }; onProfileChanged?.invoke() }
     fun setShowDemoFriend(on: Boolean) = update { it.copy(showDemoFriend = on) }
 
     /** Karte eines Freunds importieren (ersetzt einen älteren Stand desselben Freunds). */
@@ -91,22 +96,25 @@ class CrewStore(private val file: File?, private val scope: CoroutineScope, priv
     }
 
     /** Position des Beispielfreunds regelmäßig neu berechnen, solange eine Karte ihn zeigt. */
-    @Synchronized
     fun startLive() {
-        users++
-        if (ticker != null) return
-        ticker = scope.launch {
-            while (isActive) {
-                demo?.let { _demoPosition.value = it.position(now()) }
-                delay(3_000)
+        synchronized(this) {
+            users++
+            if (ticker == null) ticker = scope.launch {
+                while (isActive) {
+                    demo?.let { _demoPosition.value = it.position(now()) }
+                    delay(3_000)
+                }
             }
         }
+        onShownChanged?.invoke()
     }
 
-    @Synchronized
     fun stopLive() {
-        users = maxOf(0, users - 1)
-        if (users == 0) { ticker?.cancel(); ticker = null }
+        synchronized(this) {
+            users = maxOf(0, users - 1)
+            if (users == 0) { ticker?.cancel(); ticker = null }
+        }
+        onShownChanged?.invoke()
     }
 
     companion object {

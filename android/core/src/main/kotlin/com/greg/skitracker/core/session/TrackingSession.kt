@@ -110,6 +110,8 @@ class TrackingSession(
     var fusion: FusionService? = null
     /** Akkustand (0…1, null beim Laden/unbekannt) und Stromsparmodus, für „Automatisch sparen“. */
     var deviceState: () -> Pair<Double?, Boolean> = { null to false }
+    /** Alle paar Sekunden während der Aufzeichnung, auch im Hintergrund. Läuft unter der Sperre: nur anstoßen, nichts tun. */
+    var onHeartbeat: (() -> Unit)? = null
     /** Nach dem Beenden eines Tages (z. B. „Maximal für heute“ zurücksetzen). */
     var onDayFinished: (() -> Unit)? = null
 
@@ -144,6 +146,8 @@ class TrackingSession(
     private var technique = LiveTechnique()
     private var sensors = SensorSnapshot()
     private var latestAccuracy: Double? = null
+    private var latestLocation: LocationReading? = null
+    private var lastHeartbeat = 0.0
     private var lastFlush = 0.0
     private var lastPublish = 0.0
     private var lastDetection = 0.0
@@ -159,6 +163,11 @@ class TrackingSession(
     private var lastAutoStopCheck = 0.0
 
     val isRecording: Boolean get() = synchronized(lock) { state == State.RECORDING }
+
+    /** Letzter Standort der laufenden Aufzeichnung (ungedrosselt, auch im Hintergrund), für die Live-Crew. */
+    fun latestLocation(): Pair<LocationReading, PowerPolicy.State>? = synchronized(lock) {
+        if (state == State.RECORDING) latestLocation?.let { it to policy.state } else null
+    }
 
     /** Rohdaten-Dateien der laufenden Aufnahme (dürfen nicht gelöscht werden). */
     val currentRawFiles: Set<java.io.File>
@@ -273,6 +282,7 @@ class TrackingSession(
             applyConfiguration(policy.configuration)
             lastMovement = null
             leftResortAt = null
+            latestLocation = null
             sensors = SensorSnapshot()
             recorder?.close()
             recorder = runCatching { makeRecorder() }.getOrNull()
@@ -394,6 +404,7 @@ class TrackingSession(
         if (event is SensorEvent.Motion) fallDetector.noteMotion(event.reading)
         if (event is SensorEvent.Location) {
             latestAccuracy = event.reading.horizontalAccuracy
+            latestLocation = event.reading
             if (mode.usesSkiSafetyRules && automationSettings().fallHint) {
                 fallDetector.process(event.reading)?.let { alert ->
                     fallAlert = alert
@@ -404,6 +415,10 @@ class TrackingSession(
         if (checkAutoStop(event.timestamp)) return
         checkAutoSave()
         val t = now()
+        if (t - lastHeartbeat >= HEARTBEAT_INTERVAL) {
+            lastHeartbeat = t
+            onHeartbeat?.invoke()
+        }
         if (t - lastFlush >= FLUSH_INTERVAL || engine.pendingPointCount >= FLUSH_POINT_LIMIT) flushLocked()
         if (isUIVisible && t - lastPublish >= 0.1) publish()
     }
@@ -498,6 +513,7 @@ class TrackingSession(
         /** Speichern spätestens nach so vielen Sekunden bzw. Punkten. */
         const val FLUSH_INTERVAL = 30.0
         const val FLUSH_POINT_LIMIT = 300
+        const val HEARTBEAT_INTERVAL = 3.0
         const val AUTO_SAVE_INTERVAL = 60.0
         const val MEMORY_IMU_LIMIT = 30 * 60.0
     }

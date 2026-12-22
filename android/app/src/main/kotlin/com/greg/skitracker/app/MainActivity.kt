@@ -18,6 +18,7 @@ class MainActivity : ComponentActivity() {
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (pendingStart && result[Manifest.permission.ACCESS_FINE_LOCATION] == true) container.startDay()
         pendingStart = false
+        container.crewLocation.update()
     }
     private var pendingStart = false
 
@@ -40,6 +41,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         container.tracking.isUIVisible = true
+        container.crewLocation.isUIVisible = true
         container.appBecameActive()
     }
 
@@ -47,12 +49,18 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // Im Hintergrund keine UI-Updates (Akku), aber sofort speichern.
         container.tracking.isUIVisible = false
+        container.crewLocation.isUIVisible = false
         container.tracking.flush()
     }
 
     /** Kurzbefehle (lange auf das App-Symbol drücken) und Mitteilungen. */
     private fun handle(intent: Intent?) {
         when (intent?.action) {
+            // Einladungslink aus dem Browser (skitracker://join#…). Aus der App-Übersicht kommt der alte Link nochmal: überspringen.
+            Intent.ACTION_VIEW -> if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 && container.crewLive.open(intent.dataString ?: "")) {
+                container.router.tab = AppTab.Profile
+                container.router.profilePage = ProfilePage.CREW
+            }
             ACTION_START_DAY -> requestStart()
             ACTION_STOP_DAY -> {
                 if (container.tracking.isRecording) {
@@ -94,6 +102,13 @@ class MainActivity : ComponentActivity() {
         } else {
             pendingStart = true
             permissionRequest.launch(missing.toTypedArray())
+        }
+    }
+
+    /** Wer in einer Crew ist, teilt mit offener Karte auch ohne laufenden Skitag seine Position. */
+    fun requestLocationForCrew() {
+        if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            permissionRequest.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
     }
 

@@ -34,7 +34,11 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   mit vier Tabs (Heute, Berg, Verlauf, Profil), Navi (`NavigationService`) und Crew (`CrewStore`). `:core`-Tests grün (99).
 - 22.12.2026: Nachgezogen (Build 13–17): Heute-Tafel mit Live · Fahrten · Technik, Tagesdetail als Karte mit ziehbarem
   Blatt (`DayDetailSheet.kt`), Fusion A/B (`FusionCompareScreen.kt`), Höhenquelle in „Sensoren live“.
-- Fehlt noch: Sensor-Labor, eigene Replay-Diagnose (siehe `../SYNC.md` → „Offen“).
+- 23.12.2026: **Live-Crew** (Version 0.5, Build 20), gleichzeitig mit iOS gebaut: `core/crew/LiveCrew.kt`, `CrewLive.kt`,
+  `HttpCrewTransport.kt`, `QrCode.kt` (eigener QR-Code statt Bibliothek), `infrastructure/CrewLocation.kt`, `features/crew/`.
+  Auf Gregs Mac gebaut (JDK in `~/.local/jdk`, SDK in `~/Library/Android/sdk`). Ansichten nur als Bild geprüft, noch nicht
+  auf einem Handy: Link öffnen, Senden bei gesperrtem Bildschirm, MIUI-Akkusparmodus.
+- Fehlt noch: Pisten-Videos, Sonne auf den Pisten, Sensor-Labor, eigene Replay-Diagnose (siehe `../SYNC.md` → „Offen“).
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 
@@ -103,7 +107,8 @@ app/    com.greg.skitracker.app            Einstieg (SkitrackerApp/AppContainer)
 
 ## Rahmenbedingungen
 
-- Wie iOS: **komplett offline**, Akku zuerst, Daten nur lokal, Tracking startet von Hand.
+- Wie iOS: **komplett offline**, Akku zuerst, Daten nur lokal, Tracking startet von Hand. Einzige Ausnahme: die Live-Crew
+  (Gregs Wunsch 22.12.2026) schickt die Position verschlüsselt an den eigenen Server, `../docs/features/live-crew.md`.
 - Externe Bibliotheken außer AndroidX/Compose und MapLibre **nur nach Rückfrage bei Greg** (insbesondere Google
   Play-Dienste).
 - **Signaturschlüssel**: Updates einer installierten APK gehen nur mit demselben Schlüssel. Der Schlüssel liegt nie

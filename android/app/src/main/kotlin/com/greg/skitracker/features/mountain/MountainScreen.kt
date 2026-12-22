@@ -205,7 +205,7 @@ private fun OverviewPage(resort: Resort, totals: SeasonTotals?) {
     val c = LocalContext.current.container
     val nav = navigator
     val weather by c.weather.weather.collectAsState()
-    val pins = rememberFriendPins()
+    val pins = rememberFriendPins(onMountain = true)
     LaunchedEffect(Unit) { c.weather.refresh() }
     DisposableEffect(Unit) {
         c.crew.startLive()

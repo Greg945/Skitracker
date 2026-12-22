@@ -29,6 +29,9 @@ dependencies {
 
 // Die Replays der iOS-App sind die gemeinsamen Test-Daten beider Plattformen.
 tasks.test {
+    providers.gradleProperty("qrDump").orNull?.let { systemProperty("qrDump", it) }
+    // Crew-Ablauf gegen einen echten Server (lokal: `cd ../server && npm run dev`)
+    providers.gradleProperty("crewServer").orNull?.let { systemProperty("crewServer", it) }
     systemProperty("replayDir", rootProject.file("../ios/Skitracker/Resources/Replays").absolutePath)
     systemProperty("resortDir", rootProject.file("../ios/Skitracker/Resources/Resorts").absolutePath)
 }

@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.greg.skitracker.designsystem.AppColors
+import com.greg.skitracker.features.crew.CrewJoinHost
 import com.greg.skitracker.features.debug.SensorDebugScreen
 import com.greg.skitracker.features.debug.FusionCompareScreen
 import com.greg.skitracker.features.debug.FusionCompareDetailScreen
@@ -86,6 +87,8 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                 }
             }
         }
+        // Einladung aus einem Link: erst nachfragen, dann teilen.
+        CrewJoinHost()
         // „Alles in Ordnung?“ liegt über allem.
         FallAlertHost()
     }

@@ -9,14 +9,25 @@ import com.greg.skitracker.core.crew.DemoFriend
 import com.greg.skitracker.core.map.FriendPin
 import com.greg.skitracker.designsystem.Format
 
-/** Freunde, die gerade am Berg sind (heute nur der Beispielfreund Alex), als Kartennadeln. */
+/**
+ * Alle Freunde mit bekannter Position: deine Live-Crew und der Beispielfreund.
+ * [onMountain]: nur, wer gerade wirklich im Skigebiet ist (nicht daheim, nicht von heute früh).
+ */
 @Composable
-fun rememberFriendPins(): List<FriendPin> {
+fun rememberFriendPins(onMountain: Boolean = false): List<FriendPin> {
     val c = LocalContext.current.container
     val crew by c.crew.state.collectAsState()
+    val live by c.crewLive.state.collectAsState()
     val demo by c.crew.demoPosition.collectAsState()
-    val p = demo ?: return emptyList()
-    if (!crew.showDemoFriend) return emptyList()
-    val detail = if (p.onLift) "im Lift ${p.title}" else "${p.title} · ${Format.speed(p.speed)}"
-    return listOf(FriendPin(DemoFriend.DEMO_ID, "A", "Alex", p.point, "#7A5CFF", detail))
+    return buildList {
+        for (f in live.friends) {
+            val p = f.shownPosition(live.clock) ?: continue
+            if (onMountain && ((f.age(live.clock) ?: 0.0) >= 15 * 60 || c.defaultResort?.manifest?.contains(p.point) != true)) continue
+            add(FriendPin(f.id, f.initial, f.name, p.point, f.color, f.statusText(live.clock)))
+        }
+        demo?.takeIf { crew.showDemoFriend }?.let { p ->
+            val detail = if (p.onLift) "im Lift ${p.title}" else "${p.title} · ${Format.speed(p.speed)}"
+            add(FriendPin(DemoFriend.DEMO_ID, "A", "Alex", p.point, "#7A5CFF", detail))
+        }
+    }
 }
