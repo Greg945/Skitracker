@@ -443,8 +443,10 @@ struct NavigatePage: View {
         Button {
             planning = true
             failed = false
+            goal = nil
             Task {
                 let found = await environment.navigation.nearest(of: environment.places.filter { $0.kind == kind }, from: start.point, resort: resort)
+                guard goal == nil else { return }   // inzwischen selbst ein Ziel angetippt
                 planning = false
                 withAnimation(Motion.bouncy) { goal = found?.goal; route = found?.route; failed = found == nil }
             }
@@ -462,6 +464,7 @@ struct NavigatePage: View {
         failed = false
         Task {
             let r = await environment.navigation.preview(to: new, from: start.point, resort: resort)
+            guard goal == new else { return }   // inzwischen anderes Ziel angetippt
             planning = false
             withAnimation(Motion.bouncy) { route = r; failed = r == nil }
             if r == nil { goal = nil }

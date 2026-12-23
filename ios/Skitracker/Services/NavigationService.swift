@@ -33,6 +33,8 @@ final class NavigationService {
     @ObservationIgnored private var goalPoint: (point: GeoPoint, title: String)?
     @ObservationIgnored private let voice = VoiceGuide()
     @ObservationIgnored private var rerouting = false
+    /// Zählt hoch, wenn jemand eine Route startet oder beendet.
+    @ObservationIgnored private var startCount = 0
     @ObservationIgnored private var lastReroute = Date.distantPast
     /// Höchstens so oft neu planen, s.
     static let rerouteInterval: TimeInterval = 8
@@ -127,6 +129,7 @@ final class NavigationService {
     }
 
     func start(_ route: SkiRoute, goal: Goal, at location: GeoPoint?) {
+        startCount += 1
         set(route, goal: goal, at: location)
         say(.start, step: route.steps.first)
     }
@@ -145,6 +148,7 @@ final class NavigationService {
     }
 
     func stop() {
+        startCount += 1
         route = nil
         goalKey = nil
         goalPoint = nil
@@ -176,9 +180,12 @@ final class NavigationService {
             guard let goal else { return }
             rerouting = true
             lastReroute = .now
+            let started = startCount
             Task {
                 defer { rerouting = false }
-                guard let new = await preview(to: goal, from: location, resort: resort), self.route != nil else { return }
+                guard let new = await preview(to: goal, from: location, resort: resort) else { return }
+                // Inzwischen beendet oder ein anderes Ziel gewählt: Die neue Wahl gilt.
+                guard self.route != nil, startCount == started else { return }
                 guard new != self.route else { return }
                 set(new, goal: goal, at: location)
                 reroutes += 1

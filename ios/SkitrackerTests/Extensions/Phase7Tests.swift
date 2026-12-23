@@ -121,6 +121,18 @@ struct Phase7Tests {
         #expect(run(r).isEmpty)
     }
 
+    /// Wer nach dem Hinweis weiterfährt, nimmt ihn damit zurück; Zittern am Ort, Gehen und ein Ausreißer nicht.
+    @Test func ridingOnWithdrawsTheAlert() throws {
+        var d = FallDetector()
+        let alert = FallDetector.Alert(time: Date(timeIntervalSince1970: 0), coordinate: slope, speedBefore: 14)
+        let away = GeoPoint(latitude: slope.latitude + 0.002, longitude: slope.longitude)   // gut 200 m
+        func recovers(_ r: [LocationReading]) -> Bool { r.contains { d.hasRecovered(from: alert, $0) } }
+        #expect(!recovers((0..<60).map { reading(Double($0), speed: 6, at: slope) }))
+        #expect(!recovers((60..<120).map { reading(Double($0), speed: 1.5, at: away) }))
+        #expect(!recovers([reading(120, speed: 9, at: away), reading(121, speed: 0.5, at: away), reading(127, speed: 9, at: away)]))
+        #expect(recovers((130..<140).map { reading(Double($0), speed: 8, at: away) }))
+    }
+
     @Test func slowStopDoesNotAlert() {
         var r = (0..<10).map { reading(Double($0), speed: 6, at: slope) }
         r += (10..<90).map { reading(Double($0), speed: 0, at: slope) }

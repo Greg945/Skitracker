@@ -27,6 +27,10 @@ nonisolated struct FallDetector: Sendable {
         /// Mit Bewegungssensoren: so stark (g, ohne Schwerkraft) muss der Stoß beim Halt sein.
         /// DEVICE-VERIFY: Stöße beim normalen Fahren und bei echten Stürzen messen (Rohdaten).
         var minImpact = 1.5
+        /// Wer danach so weit weg (m) und so lange (s) so schnell (m/s) fährt, dem geht es gut: Hinweis zurücknehmen.
+        var recoveredDistance = 100.0
+        var recoveredSpeed = 4.0
+        var recoveredFor: TimeInterval = 5
         /// Zeitfenster (s) um den Halt, in dem der Stoß liegen muss.
         var impactWindow: TimeInterval = 5
     }
@@ -46,6 +50,8 @@ nonisolated struct FallDetector: Sendable {
     private var recent: [(Date, Double)] = []
     private var candidate: (time: Date, at: GeoPoint, speed: Double)?
     private var lastAlert: Date?
+    /// Seit wann nach einem Hinweis wieder gefahren wird.
+    private var ridingSince: Date?
     /// (Zeit, stärkster Stoß in g) der Bewegungssensoren, letzte Minuten.
     private var impacts: [(Date, Double)] = []
 
@@ -71,6 +77,17 @@ nonisolated struct FallDetector: Sendable {
         let window = impacts.filter { $0.0 >= from && $0.0 <= to }
         guard !window.isEmpty else { return true }
         return window.contains { $0.1 >= tuning.minImpact }
+    }
+
+    /// Fährt nach dem Hinweis `alert` wieder jemand weiter? Dann war es kein Sturz, oder er ist glimpflich ausgegangen.
+    mutating func hasRecovered(from alert: Alert, _ r: LocationReading) -> Bool {
+        guard r.horizontalAccuracy <= 30, let v = r.speed, v >= tuning.recoveredSpeed,
+              GeoMath.distance(alert.coordinate, r.coordinate) >= tuning.recoveredDistance else { ridingSince = nil; return false }
+        let since = ridingSince ?? r.timestamp
+        ridingSince = since
+        guard r.timestamp.timeIntervalSince(since) >= tuning.recoveredFor else { return false }
+        ridingSince = nil
+        return true
     }
 
     /// Verarbeitet eine GPS-Messung; gibt einen Hinweis zurück, wenn ein Sturz wahrscheinlich ist.

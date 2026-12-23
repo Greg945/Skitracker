@@ -9,6 +9,8 @@ Fragt nach einem möglichen Sturz „Alles in Ordnung?“ und bietet Notrufnumme
 - Auslöser: ≥ 30 km/h → < 1 m/s innerhalb 3 s, danach 45 s innerhalb 15 m, nicht an einer Talstation (120 m).
   Mit Bewegungssensoren zusätzlich Stoß ≥ 1,5 g nötig.
 - Blatt mit 112 / 140 (Bergrettung AT) / 1414 (Rega CH), Standort teilen; im Hintergrund als Mitteilung.
+- Fährt man ohne Antwort weiter (über 100 m vom Ort, 5 s lang mindestens 4 m/s), verschwindet der Hinweis von selbst, und
+  die Crew bekommt nichts (seit iOS 4.1, Build 33). Zu Fuß oder im Stand bleibt er stehen.
 - Schalter „Sturz-Hinweis“ (Standard an).
 - **Crew Bescheid geben** (seit iOS 4.0): Antwortet man 90 s lang nicht und teilt gerade seine Position mit einer Crew,
   bekommen die anderen beim nächsten Abgleich „X hat um 14:05 abrupt angehalten und antwortet nicht“ mit Weg dorthin. „Mir geht's gut“ nimmt
@@ -23,4 +25,4 @@ Android: Hinweis als Mitteilung mit hoher Priorität und als Dialog in der App. 
 OpenStreetMap-Link statt eines Apple-Karten-Links.
 
 ## Tests
-Kein Fehlalarm in den Replays; UI-Test mit `-simulateFall`.
+Kein Fehlalarm in den Replays; Weiterfahren nimmt den Hinweis zurück (`Phase7Tests`); UI-Test mit `-simulateFall`.

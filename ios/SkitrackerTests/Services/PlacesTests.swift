@@ -24,6 +24,28 @@ struct PlacesTests {
         #expect(lost.isEmpty, "ohne Anschluss: \(lost)")
     }
 
+    /// Wer während einer Neuplanung ein anderes Ziel wählt oder beendet, behält seine Wahl.
+    @Test func rerouteNeverOverridesANewChoice() async throws {
+        navigation.speaks = false
+        let idalp = GeoPoint(latitude: 46.98, longitude: 10.3215)
+        let away = try #require(resort.lift(forGroup: "lift:E4")?.line.last)
+        let first = try #require(await navigation.preview(to: "lift:B4", from: idalp, resort: resort))
+        let second = try #require(await navigation.preview(to: "lift:D1", from: idalp, resort: resort))
+        navigation.start(first, goalKey: "lift:B4", at: idalp)
+        navigation.update(location: away)   // weit neben der Route: plant neu
+        navigation.start(second, goalKey: "lift:D1", at: idalp)
+        try await Task.sleep(for: .seconds(1))
+        #expect(navigation.goalKey == "lift:D1" && navigation.route == second && navigation.reroutes == 0)
+        // Gegenprobe: Ohne neue Wahl wird wirklich neu geplant.
+        let other = NavigationService(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        other.speaks = false
+        await other.prepare(resort: resort)
+        other.start(first, goalKey: "lift:B4", at: idalp)
+        other.update(location: away)
+        try await Task.sleep(for: .seconds(1))
+        #expect(other.goalKey == "lift:B4" && other.reroutes == 1)
+    }
+
     @Test func nearestIsTheFastestRoute() async throws {
         let idalp = GeoPoint(latitude: 46.98, longitude: 10.3215)
         let huts = places.filter { $0.kind == .hut }

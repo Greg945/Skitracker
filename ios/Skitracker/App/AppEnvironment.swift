@@ -167,6 +167,7 @@ final class AppEnvironment {
         navigation.closedGroups = { [status] in status.fresh?.closedGroups ?? [] }
         tracking.fallDetector = FallDetector(resort: loaded.first)
         tracking.onFall = { alert in FallNotifier.notify(alert) }
+        tracking.onFallCleared = { FallNotifier.clear() }
         if ProcessInfo.processInfo.arguments.contains("-simulateFall") {   // UI-Test
             tracking.fallAlert = .init(time: .now, coordinate: GeoPoint(latitude: 46.9705, longitude: 10.2915), speedBefore: 13.4)
         }

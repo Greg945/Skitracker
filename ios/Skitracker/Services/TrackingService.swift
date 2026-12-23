@@ -98,11 +98,16 @@ final class TrackingService {
     /// Sturz, auf den niemand geantwortet hat (für die Crew).
     var unansweredFall: Date? {
         guard let alert = fallAlert, let raised = fallRaised, Date.now.timeIntervalSince(raised) >= Self.fallAnswerTime else { return nil }
+        // Gerade wieder in Fahrt: noch nichts melden, der Hinweis verschwindet gleich von selbst.
+        if let r = latestLocation, r.horizontalAccuracy <= 30, (r.speed ?? 0) >= fallDetector.tuning.recoveredSpeed,
+           Date.now.timeIntervalSince(r.timestamp) < 15 { return nil }
         return alert.time
     }
     @ObservationIgnored var fallDetector = FallDetector()
     /// Wird bei einem Sturz-Hinweis aufgerufen (Mitteilung, falls die App im Hintergrund ist).
     @ObservationIgnored var onFall: ((FallDetector.Alert) -> Void)?
+    /// Weitergefahren, ohne zu antworten: Der Hinweis ist hinfällig.
+    @ObservationIgnored var onFallCleared: (() -> Void)?
     @ObservationIgnored var battery: BatteryMeter?
     /// Liefert einen Rohdaten-Schreiber für die Aufzeichnung (nil = nicht mitschreiben).
     @ObservationIgnored var makeRecorder: () -> RawSensorRecorder? = { nil }
@@ -371,6 +376,10 @@ final class TrackingService {
         if case .location(let r) = event {
             latestAccuracy = r.horizontalAccuracy
             latestLocation = r
+            if let alert = fallAlert, fallDetector.hasRecovered(from: alert, r) {
+                fallAlert = nil
+                onFallCleared?()
+            }
             if mode.usesSkiSafetyRules, automationSettings().fallHint, let alert = fallDetector.process(r) {
                 fallAlert = alert
                 onFall?(alert)
