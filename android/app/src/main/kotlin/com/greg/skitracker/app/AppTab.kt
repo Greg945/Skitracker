@@ -44,6 +44,12 @@ class AppRouter {
     var mountainPage by mutableStateOf(MountainPage.OVERVIEW)
     var historyPage by mutableStateOf(HistoryPage.DAYS)
     var profilePage by mutableStateOf(ProfilePage.ME)
+    /** „Heute“ zeigt die Karte oder den Pistenplan. */
+    var mapMode by mutableStateOf(MapMode.MAP)
+    /** Welcher Winter in Verlauf und Profil zählt. */
+    var seasonFilter by mutableStateOf<com.greg.skitracker.core.analysis.SeasonFilter>(com.greg.skitracker.core.analysis.SeasonFilter.Latest)
+    /** Unter „Pisten & Lifte“: Lifte statt Pisten. */
+    var showsLifts by mutableStateOf(false)
     /** Ziel, das ein anderer Bildschirm für „Navi“ vorgibt (z. B. „Hinführen“ zur nächsten Piste). */
     var pendingGoal by mutableStateOf<com.greg.skitracker.core.routing.NavigationService.Goal?>(null)
 
@@ -54,16 +60,18 @@ class AppRouter {
 
     /** Doodle je Unterseite: der Kopf wechselt beim Blättern sein Bild. */
     enum class MountainPage(val doodle: DoodleKind) {
-        OVERVIEW(DoodleKind.SUN), PISTES(DoodleKind.PEAK_FLAG), NAVIGATE(DoodleKind.SKIS), LIFTS(DoodleKind.GONDOLA), PLAN(DoodleKind.SNOWFLAKE)
+        OVERVIEW(DoodleKind.SUN), PISTES(DoodleKind.PEAK_FLAG), NAVIGATE(DoodleKind.SKIS)
     }
 
     enum class HistoryPage(val doodle: DoodleKind) {
-        DAYS(DoodleKind.SQUIGGLE), RECORDS(DoodleKind.STAR), TRENDS(DoodleKind.PEAK_FLAG), JUMPS(DoodleKind.SKIS)
+        DAYS(DoodleKind.SQUIGGLE), BEST(DoodleKind.STAR)
     }
 
     enum class ProfilePage(val doodle: DoodleKind) {
-        ME(DoodleKind.GOGGLES), CREW(DoodleKind.SNOWMAN), BADGES(DoodleKind.STAR), SETTINGS(DoodleKind.SNOWFLAKE)
+        ME(DoodleKind.GOGGLES), CREW(DoodleKind.SNOWMAN)
     }
+
+    enum class MapMode { MAP, PLAN }
 }
 
 typealias MountainPage = AppRouter.MountainPage

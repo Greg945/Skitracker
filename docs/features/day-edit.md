@@ -20,7 +20,7 @@ Bringt einen falsch aufgezeichneten Tag in Ordnung, z. B. wenn die Heimfahrt im 
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/tracking/DayEdits.kt`, `DayStore.setEdits`, `app/.../features/history/DayEditScreen.kt`
 
 ## Plattform-Unterschiede
-Android: Anfang und Ende mit einem Doppelregler statt zwei Reglern. Der Einstieg aus dem Rückblick nach dem Skitag kommt mit dem neuen Aufbau.
+Android: Anfang und Ende mit einem Doppelregler statt zwei Reglern. Der Rückblick nach dem Skitag zeigt den Vorschlag als Hinweis, Antippen öffnet „Tag korrigieren“.
 
 ## Tests
 iOS `NightFeatureTests`, Android `DayEditsTest`: abschneiden und zurücknehmen, Lift/Abfahrt tauschen, Neuberechnung, Backup hin und zurück.

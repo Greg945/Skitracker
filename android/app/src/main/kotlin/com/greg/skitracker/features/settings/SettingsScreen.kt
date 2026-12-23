@@ -238,7 +238,11 @@ private fun MainPage(open: (Page) -> Unit) {
         backupMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary) }
     }
 
-    Group("Entwickler", footer = "Sensoren live: was die Aufzeichnung bekommt. Fusion A/B: beide Lage-Varianten an einer echten Abfahrt vergleichen. Testmodus: Replays statt echter Sensoren und Test beim Gehen.") {
+    val devPrefs = remember { context.getSharedPreferences("developer", android.content.Context.MODE_PRIVATE) }
+    var devShown by remember { mutableStateOf(devPrefs.getBoolean("shown", false)) }
+    var devTaps by remember { mutableStateOf(0) }
+    // Versteckt wie auf iOS: siebenmal auf die Version tippen. Ein laufender Testmodus bleibt immer sichtbar.
+    if (devShown || source.replayFileName != null || source.walkingTest) Group("Entwickler", footer = "Sensoren live: was die Aufzeichnung bekommt. Fusion A/B: beide Lage-Varianten an einer echten Abfahrt vergleichen. Testmodus: Replays statt echter Sensoren und Test beim Gehen.") {
         NavRow("Sensoren live", Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.SensorDebug) }
         NavRow("Fusion A/B", Icons.Filled.CompareArrows, AppColors.accent) { nav.push(Screen.FusionCompare) }
         NavRow(
@@ -252,7 +256,15 @@ private fun MainPage(open: (Page) -> Unit) {
     }
 
     Group("Diese Version") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable {
+            devTaps++
+            if (devTaps >= 7) {
+                devTaps = 0
+                devShown = !devShown
+                devPrefs.edit().putBoolean("shown", devShown).apply()
+                android.widget.Toast.makeText(context, if (devShown) "Entwickler-Bereich eingeblendet" else "Entwickler-Bereich ausgeblendet", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }) {
             Text("Version ${AppVersion.display}", style = MaterialTheme.typography.titleSmall, color = AppColors.textPrimary)
             Spacer(Modifier.weight(1f))
             Text(AppVersion.DATE, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)

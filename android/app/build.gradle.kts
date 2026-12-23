@@ -18,8 +18,8 @@ android {
         minSdk = 29
         targetSdk = 36
         // Version steht in AppVersion.kt (eine Quelle für Anzeige und Paket), siehe android/CLAUDE.md.
-        versionCode = 29
-        versionName = "1.0"
+        versionCode = 30
+        versionName = "1.1"
         // Nur 64-Bit-Handys und der Emulator (MapLibre bringt sonst ~50 MB Bibliotheken mit).
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }

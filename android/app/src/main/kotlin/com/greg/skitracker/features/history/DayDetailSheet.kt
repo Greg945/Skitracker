@@ -141,14 +141,17 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private enum class DayPage { OVERVIEW, RUNS, TURNS, JUMPS, AREA }
+private enum class DayPage { DAY, RIDES }
+
+/** Unter „Fahrten“: was als Karten darunter steht. */
+private enum class RidesPart { RUNS, TURNS, JUMPS, AREA }
 
 /** Höhe des Blatts als Anteil des Bildschirms. */
 private val DETENTS = listOf(0.30f, 0.58f, 0.90f)
 
 /**
  * Ein Skitag (wie `DayDetailView.swift`): Karte bildschirmfüllend mit dem Track, darüber ein ziehbares Blatt
- * (30 % / 58 % / 90 %) mit Unter-Tabs Übersicht · Abfahrten · Schwünge · Sprünge · Gebiet. Eine gewählte Abfahrt
+ * (30 % / 58 % / 90 %) mit Unter-Tabs Tag · Fahrten (Abfahrten, Schwünge, Sprünge, Pisten). Eine gewählte Abfahrt
  * wird auf der Karte als Heatmap hervorgehoben und schwebt oben als Karte mit Höhenprofil und vier Werten.
  */
 @Composable
@@ -157,7 +160,8 @@ fun DayDetailScreen(dayID: String) {
     val nav = navigator
     val haptics = LocalHapticFeedback.current
     val data = rememberDayData(dayID)
-    var page by remember { mutableStateOf(DayPage.OVERVIEW) }
+    var page by remember { mutableStateOf(DayPage.DAY) }
+    var part by remember { mutableStateOf(RidesPart.RUNS) }
     var detent by remember { mutableStateOf(1) }
     var drag by remember { mutableFloatStateOf(0f) }
     var selectedRun by remember { mutableStateOf<Int?>(null) }
@@ -245,8 +249,7 @@ fun DayDetailScreen(dayID: String) {
                 SegmentTabs(
                     page,
                     listOf(
-                        TabOption(DayPage.OVERVIEW, "Übersicht"), TabOption(DayPage.RUNS, "Abfahrten"), TabOption(DayPage.TURNS, "Schwünge"),
-                        TabOption(DayPage.JUMPS, "Sprünge"), TabOption(DayPage.AREA, "Gebiet"),
+                        TabOption(DayPage.DAY, "Tag"), TabOption(DayPage.RIDES, "Fahrten"),
                     ),
                     { page = it },
                 )
@@ -258,11 +261,16 @@ fun DayDetailScreen(dayID: String) {
                 if (data == null || summary == null) {
                     Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AppColors.cobalt) }
                 } else when (page) {
-                    DayPage.OVERVIEW -> Overview(data, summary, resort, selectedRun, { selectedRun = it }, ::openRun) { page = DayPage.RUNS }
-                    DayPage.RUNS -> RunsCards(data, summary, resort) { index -> nav.push(Screen.RunDetail(dayID, index)) }
-                    DayPage.TURNS -> TurnsPage(data.points, runs, ::selectRun)
-                    DayPage.JUMPS -> JumpsPage(data.points, runs, ::selectRun)
-                    DayPage.AREA -> AreaPage(summary, resort) { nav.push(Screen.Element(it)) }
+                    DayPage.DAY -> Overview(data, summary, resort, selectedRun, { selectedRun = it }, ::openRun) { page = DayPage.RIDES; part = RidesPart.RUNS }
+                    DayPage.RIDES -> {
+                        GroupPicker(part, listOf(RidesPart.RUNS to "Abfahrten", RidesPart.TURNS to "Schwünge", RidesPart.JUMPS to "Sprünge", RidesPart.AREA to "Pisten"), { part = it })
+                        when (part) {
+                            RidesPart.RUNS -> RunsCards(data, summary, resort) { index -> nav.push(Screen.RunDetail(dayID, index)) }
+                            RidesPart.TURNS -> TurnsPage(data.points, runs, ::selectRun)
+                            RidesPart.JUMPS -> JumpsPage(data.points, runs, ::selectRun)
+                            RidesPart.AREA -> AreaPage(summary, resort) { nav.push(Screen.Element(it)) }
+                        }
+                    }
                 }
             }
         }

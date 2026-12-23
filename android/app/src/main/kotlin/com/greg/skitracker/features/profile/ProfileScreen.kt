@@ -1,5 +1,8 @@
 package com.greg.skitracker.features.profile
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.greg.skitracker.app.navigator
+import com.greg.skitracker.app.Screen
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -142,25 +145,23 @@ fun ProfileScreen() {
     val c = LocalContext.current.container
     val router = c.router
     val crew by c.crew.state.collectAsState()
-    val totals = rememberSeasonTotals()
-    val technique = rememberTechniqueTotals()
+    val all by c.store.days.collectAsState()
+    val totals = rememberSeasonTotals(router.seasonFilter)
+    val technique = rememberTechniqueTotals(router.seasonFilter)
     val me = myCard(crew, c.defaultResort?.id ?: "", totals, technique)
+    val nav = navigator
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         TabHeader(
             "Profil", router.profilePage,
             listOf(
                 TabOption(ProfilePage.ME, "Ich", Icons.Filled.Person),
                 TabOption(ProfilePage.CREW, "Crew", Icons.Filled.Groups),
-                TabOption(ProfilePage.BADGES, "Abzeichen", Icons.Filled.MilitaryTech),
-                TabOption(ProfilePage.SETTINGS, "Einstellungen", Icons.Filled.Settings),
             ),
             { router.profilePage = it }, subtitle = crew.myName, doodle = router.profilePage.doodle, doodleBlob = AppColors.cobaltSoft,
-        ) { AvatarSticker(me.initial, me.color, 48.dp) }
+        ) { RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) }, size = 40.dp) }
         when (router.profilePage) {
-            ProfilePage.ME -> MePage(me, totals, technique)
+            ProfilePage.ME -> MePage(me, totals, technique, all.filter { !it.isActive })
             ProfilePage.CREW -> CrewPage(me, totals?.collection)
-            ProfilePage.BADGES -> BadgesPage(totals, technique)
-            ProfilePage.SETTINGS -> SettingsScreen(embedded = true)
         }
     }
 }
@@ -197,13 +198,14 @@ private fun percent(v: Double) = "${(v * 100).roundToInt()} %"
 // MARK: Ich
 
 @Composable
-private fun MePage(card: CrewCard, totals: SeasonTotals?, technique: TechniqueTotals?) {
+private fun MePage(card: CrewCard, totals: SeasonTotals?, technique: TechniqueTotals?, allDays: List<com.greg.skitracker.core.store.DayRecord>) {
     val c = LocalContext.current.container
     val context = LocalContext.current
     val crew by c.crew.state.collectAsState()
     var editing by remember { mutableStateOf(false) }
     var name by remember(crew.myName) { mutableStateOf(crew.myName) }
     PageScroll {
+        com.greg.skitracker.features.history.SeasonPicker(allDays)
         AppCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 AvatarSticker(card.initial, card.color, 72.dp)
@@ -486,7 +488,7 @@ private class Medal(val id: String, val title: String, val detail: String, val i
 
 /** Abzeichen als Medaillen auf dunklem Grund (Bronze/Silber/Gold nach Fortschritt), wie ein Trophäenschrank. */
 @Composable
-private fun BadgesPage(totals: SeasonTotals?, technique: TechniqueTotals?) {
+fun BadgesPage(totals: SeasonTotals?, technique: TechniqueTotals?) {
     val medals = buildList {
         totals?.collection?.badges?.forEach { add(Medal(it.id, it.title, it.detail, Icons.Filled.EmojiEvents, if (it.achieved) 1.0 else it.progress ?: 0.0)) }
         val speed = (totals?.records?.entry(RecordBook.Entry.Kind.TOP_SPEED)?.value ?: 0.0) * 3.6

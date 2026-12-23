@@ -41,6 +41,8 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.LocationSearching
 import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Thermostat
@@ -178,7 +180,10 @@ fun TodayScreen() {
     LaunchedEffect(sunPreview == null) { if (sunPreview != null) minimized = true }
     Box(Modifier.fillMaxSize()) {
         val resort = c.defaultResort
-        if (resort != null) {
+        val plan = c.router.mapMode == com.greg.skitracker.app.AppRouter.MapMode.PLAN
+        if (resort != null && plan) {
+            com.greg.skitracker.features.mountain.PistePlanScreen(embedded = true, bare = true)
+        } else if (resort != null) {
             ResortMap(
                 resort, Modifier.fillMaxSize(), track = track, follow = follow,
                 onFollowChange = { follow = it },
@@ -202,12 +207,16 @@ fun TodayScreen() {
                 RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) })
                 if (resort != null) {
                     RoundIconButton(
+                        if (plan) Icons.Filled.Public else Icons.Filled.Map, if (plan) "Karte zeigen" else "Pistenplan zeigen",
+                        { c.router.mapMode = if (plan) com.greg.skitracker.app.AppRouter.MapMode.MAP else com.greg.skitracker.app.AppRouter.MapMode.PLAN },
+                    )
+                    if (!plan) RoundIconButton(
                         if (follow == FollowMode.FOLLOW) Icons.Filled.MyLocation else Icons.Filled.LocationSearching, "Standort",
                         { follow = if (follow == FollowMode.FOLLOW) FollowMode.OFF else FollowMode.FOLLOW },
                         tint = if (follow == FollowMode.FOLLOW) AppColors.accent else AppColors.textPrimary,
                     )
                     SunButton()
-                    Box {
+                    if (!plan) Box {
                         RoundIconButton(Icons.Filled.Route, "Track", { trackMenu = true })
                         DropdownMenu(expanded = trackMenu, onDismissRequest = { trackMenu = false }) {
                             DropdownMenuItem(text = { Text("Kein Track") }, onClick = { hideTrack = true; trackMenu = false })
@@ -300,7 +309,12 @@ fun TodayScreen() {
             title = { Text("Skitag beenden?") },
             text = { Text("Die Aufzeichnung wird gestoppt und unter „Verlauf“ gespeichert.") },
             confirmButton = {
-                TextButton(onClick = { confirmStop = false; c.stopDay() }) { Text("Beenden und speichern", color = AppColors.danger) }
+                TextButton(onClick = {
+                    confirmStop = false
+                    val id = c.store.activeDay()?.takeIf { it.mode == com.greg.skitracker.core.tracking.TrackingMode.SKI }?.id
+                    c.stopDay()
+                    id?.let { nav.push(Screen.DayRecap(it)) }
+                }) { Text("Beenden und speichern", color = AppColors.danger) }
             },
             dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Abbrechen") } },
         )

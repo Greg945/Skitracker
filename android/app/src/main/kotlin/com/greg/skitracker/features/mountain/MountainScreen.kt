@@ -98,6 +98,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.greg.skitracker.app.AppRouter
 import com.greg.skitracker.app.AppTab
 import com.greg.skitracker.app.MountainPage
 import com.greg.skitracker.app.Screen
@@ -193,19 +194,19 @@ fun MountainScreen() {
             "Berg", router.mountainPage,
             listOf(
                 TabOption(MountainPage.OVERVIEW, "Übersicht", Icons.Filled.Landscape),
-                TabOption(MountainPage.PISTES, "Pisten", Icons.Filled.SportsScore),
+                TabOption(MountainPage.PISTES, "Pisten & Lifte", Icons.Filled.SportsScore),
                 TabOption(MountainPage.NAVIGATE, "Navi", Icons.Filled.Navigation),
-                TabOption(MountainPage.LIFTS, "Lifte", Icons.Filled.Workspaces),
-                TabOption(MountainPage.PLAN, "Plan", Icons.Filled.Map),
             ),
             { router.mountainPage = it }, subtitle = resort.manifest.name, doodle = router.mountainPage.doodle, doodleBlob = AppColors.violetSoft,
         ) { RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) }, size = 40.dp) }
         when (router.mountainPage) {
             MountainPage.OVERVIEW -> OverviewPage(resort, totals)
-            MountainPage.PISTES -> PistesPage(resort, totals)
+            MountainPage.PISTES -> {
+                GroupPicker(router.showsLifts, listOf(false to "Pisten", true to "Lifte"), { router.showsLifts = it },
+                    Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs))
+                if (router.showsLifts) LiftsPage(resort, totals) else PistesPage(resort, totals)
+            }
             MountainPage.NAVIGATE -> NavigatePage(resort)
-            MountainPage.LIFTS -> LiftsPage(resort, totals)
-            MountainPage.PLAN -> PistePlanScreen(embedded = true)
         }
     }
 }
@@ -256,7 +257,7 @@ private fun OverviewPage(resort: Resort, totals: SeasonTotals?) {
                     }
                 }
             }
-            PlanCard(resort.id) { c.router.mountainPage = MountainPage.PLAN }
+            PlanCard(resort.id) { c.router.mapMode = AppRouter.MapMode.PLAN; c.router.tab = AppTab.Today }
             WeatherCard()
             Text(resort.manifest.attribution, fontSize = 11.sp, color = AppColors.textTertiary)
         }
@@ -269,7 +270,7 @@ private fun ProgressTiles(t: SeasonTotals) {
     val nav = navigator
     Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
         t.collection?.let { col ->
-            AppCard(Modifier.weight(1f).fillMaxHeight(), onClick = { c.router.mountainPage = MountainPage.PISTES }) {
+            AppCard(Modifier.weight(1f).fillMaxHeight(), onClick = { c.router.mountainPage = MountainPage.PISTES; c.router.showsLifts = false }) {
                 PercentRing(col.progress, 64.dp, 8.dp)
                 Text("Pisten", style = AppText.eyebrow, color = AppColors.textSecondary)
                 Text("${col.drivenCount} von ${col.items.size}", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
@@ -809,7 +810,7 @@ private fun HourBars(byHour: Map<Int, Double>) {
 
 /** Pistenplan als zoombares Bild, mit deinem Standort (Passpunkte aus `<id>.pistenplan.json`). */
 @Composable
-fun PistePlanScreen(embedded: Boolean = false) {
+fun PistePlanScreen(embedded: Boolean = false, bare: Boolean = false) {
     val context = LocalContext.current
     val c = context.container
     val nav = navigator
@@ -900,9 +901,11 @@ fun PistePlanScreen(embedded: Boolean = false) {
                     }
                 }
             }
-            Box(Modifier.align(Alignment.TopStart).padding(12.dp)) { SunChip() }
-            Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) { SunButton(dark = true) }
-            SunTimePanel(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(Spacing.m))
+            if (!bare) {
+                Box(Modifier.align(Alignment.TopStart).padding(12.dp)) { SunChip() }
+                Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) { SunButton(dark = true) }
+                SunTimePanel(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(Spacing.m))
+            }
         }
     }
 }

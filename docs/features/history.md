@@ -1,6 +1,6 @@
 # Skitage, Tagesdetail und Verlauf
 
-**Stand:** iOS ✅ seit 1.0, neu gegliedert seit 3.0 und 4.0 · Android ✅ seit 0.4 (Build 14): Verlauf, Berg, Profil und Tagesdetail im neuen Design, Aufteilung noch wie iOS 3.5
+**Stand:** iOS ✅ seit 1.0, neu gegliedert seit 3.0 und 4.0 · Android ✅ seit 0.4 (Build 14), Aufbau wie iOS 4.0 seit 1.1 (Build 30)
 
 ## Was es tut
 Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lifte.
@@ -28,7 +28,7 @@ Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lif
 - Tab **Profil**: **Ich** (Name, Farbe, Werte des Winters) und **Crew**.
 - Einstellungen nur noch über das Zahnrad.
 
-### Bis iOS 3.5 und auf Android
+### Bis iOS 3.5 (Android bis 1.0)
 Verlauf mit Tage · Rekorde · Trends · Sprünge, Tagesdetail mit Übersicht · Abfahrten · Schwünge · Sprünge · Gebiet, Berg mit
 Übersicht · Pisten · Navi · Lifte · Plan, Profil mit Ich · Crew · Abzeichen · Einstellungen.
 
@@ -38,5 +38,8 @@ Verlauf mit Tage · Rekorde · Trends · Sprünge, Tagesdetail mit Übersicht ·
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/store/`, `app/.../features/history/HistoryScreen.kt`, `DayDetailSheet.kt`, `DayDetailScreen.kt` (Fahrt-Detail), `app/.../features/mountain/MountainScreen.kt`, `app/.../features/profile/ProfileScreen.kt`
 
 ## Plattform-Unterschiede
+- Android: Die Unter-Teile (Pisten/Lifte, Rekorde/Trends/Sprünge/Abzeichen, Abfahrten/Schwünge/Sprünge/Pisten) wählt eine
+  kleine Auswahl oben auf der Seite. Der Rückblick ist eine eigene Seite, die nach „Beenden und speichern“ aufgeht.
+  Karte und Pistenplan wechselt auf Heute ein runder Knopf rechts oben.
 - Android: Das Blatt rastet bei 30 %, 58 % und 90 % ein (Ziehen mit Vibration), Datum und Zeiten in de-AT. Notiz und
   Löschen liegen im Menü oben rechts. Tage löschen im Verlauf mit langem Druck und Rückfrage.

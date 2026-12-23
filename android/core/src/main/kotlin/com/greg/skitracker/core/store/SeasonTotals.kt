@@ -25,28 +25,36 @@ class SeasonTotals(
     val inputs: List<DayInput>,
 ) {
     companion object {
-        fun compute(store: DayStore, resort: Resort?): SeasonTotals {
+        /**
+         * [include]: welche Tage Summen, Rekorde und Wartezeiten zählen (z. B. ein Winter). Der Pisten-Fortschritt
+         * zählt immer über alle Tage.
+         */
+        fun compute(store: DayStore, resort: Resort?, include: (DayRecord) -> Boolean = { true }): SeasonTotals {
             var days = 0
             var runs = 0
             var lifts = 0
             var distance = 0.0
             var descent = 0.0
             val inputs = mutableListOf<DayInput>()
+            val everything = mutableListOf<DayInput>()
             for (day in store.allDays().filter { !it.isActive }) {
                 if (day.mode != TrackingMode.SKI) continue
                 val segments = store.segments(day)
+                val input = DayInput(day.id, day.startDate, segments, day.maxAltitude, day.descent)
+                everything += input
+                if (!include(day)) continue
                 val summary = DaySummary(segments)
                 days++
                 runs += summary.runs.size
                 lifts += summary.lifts.size
                 distance += day.distance
                 descent += day.descent
-                inputs += DayInput(day.id, day.startDate, segments, day.maxAltitude, day.descent)
+                inputs += input
             }
             val records = RecordBook(inputs)
             return SeasonTotals(
                 days, runs, lifts, distance, descent, records,
-                resort?.let { PisteCollection(it, records) }, WaitTimes(inputs), inputs,
+                resort?.let { PisteCollection(it, if (everything.size == inputs.size) records else RecordBook(everything)) }, WaitTimes(inputs), inputs,
             )
         }
     }

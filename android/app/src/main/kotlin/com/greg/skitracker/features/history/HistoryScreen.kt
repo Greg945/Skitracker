@@ -1,5 +1,9 @@
 package com.greg.skitracker.features.history
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.greg.skitracker.core.analysis.SkiSeason
+import com.greg.skitracker.core.analysis.SeasonFilter
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -117,22 +121,26 @@ import kotlin.math.roundToInt
 
 /** Summen, Rekorde und Pisten-Sammlung, neu berechnet, sobald sich die Skitage ändern. */
 @Composable
-fun rememberSeasonTotals(): SeasonTotals? {
+fun rememberSeasonTotals(filter: SeasonFilter = SeasonFilter.All): SeasonTotals? {
     val c = LocalContext.current.container
     val days by c.store.days.collectAsState()
-    val key = days.filter { !it.isActive }.map { it.id to it.segmentsVersion }
-    val totals by produceState<SeasonTotals?>(null, key) {
-        value = withContext(Dispatchers.Default) { SeasonTotals.compute(c.store, c.defaultResort) }
+    val finished = days.filter { !it.isActive }
+    val key = finished.map { it.id to it.segmentsVersion }
+    val totals by produceState<SeasonTotals?>(null, key, filter) {
+        val seasons = SkiSeason.all(finished.map { it.startDate })
+        value = withContext(Dispatchers.Default) { SeasonTotals.compute(c.store, c.defaultResort) { filter.includes(it.startDate, seasons) } }
     }
     return totals
 }
 
 /** Technik über alle Skitage (liest die Trackpunkte, im Hintergrund). */
 @Composable
-fun rememberTechniqueTotals(): TechniqueTotals? {
+fun rememberTechniqueTotals(filter: SeasonFilter = SeasonFilter.All): TechniqueTotals? {
     val c = LocalContext.current.container
     val days by c.store.days.collectAsState()
-    val finished = days.filter { !it.isActive }
+    val all = days.filter { !it.isActive }
+    val seasons = SkiSeason.all(all.map { it.startDate })
+    val finished = all.filter { filter.includes(it.startDate, seasons) }
     val key = finished.map { it.id to it.segmentsVersion }
     val totals by produceState<TechniqueTotals?>(null, key) {
         value = withContext(Dispatchers.Default) { TechniqueTotals.compute(c.store, finished) }
@@ -151,12 +159,23 @@ private fun rememberReliefs(days: List<DayRecord>): Map<String, List<DayRelief.S
     return reliefs
 }
 
-fun seasonTitle(days: List<DayRecord>): String {
-    val first = days.firstOrNull()?.startDate ?: return "Deine Saison"
-    val d = Instant.ofEpochMilli((first * 1000).toLong()).atZone(ZoneId.systemDefault())
-    val start = if (d.monthValue >= 7) d.year else d.year - 1
-    return "Winter $start/${"%02d".format((start + 1) % 100)}"
+fun seasonTitle(days: List<DayRecord>, filter: SeasonFilter): String {
+    val seasons = SkiSeason.all(days.map { it.startDate })
+    if (seasons.isEmpty()) return "Deine Saison"
+    return filter.resolve(seasons)?.let { "Winter ${it.name}" } ?: "Alle Winter"
 }
+
+/** Auswahl des Winters; nur da, wenn es mehr als einen gibt. */
+@Composable
+fun SeasonPicker(days: List<DayRecord>) {
+    val router = LocalContext.current.container.router
+    val seasons = SkiSeason.all(days.map { it.startDate })
+    if (seasons.size < 2) return
+    val current: SkiSeason? = router.seasonFilter.resolve(seasons)
+    val options = seasons.map { it as SkiSeason? to it.name } + (null to "Alle Winter")
+    GroupPicker(current, options, { router.seasonFilter = if (it == null) SeasonFilter.All else SeasonFilter.Season(it) })
+}
+
 
 /**
  * Verlauf (früher „Saison“, wie `HistoryView.swift`): alle Skitage in vier Unter-Tabs. Tage (Saison-Gebirge und
@@ -168,20 +187,23 @@ fun HistoryScreen() {
     val nav = navigator
     val router = c.router
     val all by c.store.days.collectAsState()
-    val days = all.filter { !it.isActive }
-    val totals = rememberSeasonTotals()
-    val technique = rememberTechniqueTotals()
+    val finished = all.filter { !it.isActive }
+    val seasons = SkiSeason.all(finished.map { it.startDate })
+    val days = finished.filter { router.seasonFilter.includes(it.startDate, seasons) }
+    val totals = rememberSeasonTotals(router.seasonFilter)
+    val technique = rememberTechniqueTotals(router.seasonFilter)
+    val everything = rememberSeasonTotals()
+    val allTechnique = rememberTechniqueTotals()
     var pendingDelete by remember { mutableStateOf<DayRecord?>(null) }
+    var bestPart by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         TabHeader(
             "Verlauf", router.historyPage,
             listOf(
                 TabOption(HistoryPage.DAYS, "Tage", Icons.Filled.CalendarMonth),
-                TabOption(HistoryPage.RECORDS, "Rekorde", Icons.Filled.EmojiEvents),
-                TabOption(HistoryPage.TRENDS, "Trends", Icons.AutoMirrored.Filled.TrendingUp),
-                TabOption(HistoryPage.JUMPS, "Sprünge", Icons.Filled.ArrowOutward),
+                TabOption(HistoryPage.BEST, "Bestwerte", Icons.Filled.EmojiEvents),
             ),
-            { router.historyPage = it }, subtitle = seasonTitle(days), doodle = router.historyPage.doodle,
+            { router.historyPage = it }, subtitle = seasonTitle(finished, router.seasonFilter), doodle = router.historyPage.doodle,
         ) { RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) }, size = 40.dp) }
         if (days.isEmpty()) {
             PageScroll {
@@ -193,10 +215,17 @@ fun HistoryScreen() {
             return@Column
         }
         when (router.historyPage) {
-            HistoryPage.DAYS -> DaysPage(days, totals) { pendingDelete = it }
-            HistoryPage.RECORDS -> RecordsPage(totals, technique)
-            HistoryPage.TRENDS -> TrendsPage(technique)
-            HistoryPage.JUMPS -> JumpsPage(technique)
+            HistoryPage.DAYS -> DaysPage(days, totals, finished) { pendingDelete = it }
+            HistoryPage.BEST -> {
+                GroupPicker(bestPart, listOf(0 to "Rekorde", 1 to "Trends", 2 to "Sprünge", 3 to "Abzeichen"), { bestPart = it },
+                    Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs))
+                when (bestPart) {
+                    0 -> RecordsPage(totals, technique)
+                    1 -> TrendsPage(technique)
+                    2 -> JumpsPage(technique)
+                    else -> com.greg.skitracker.features.profile.BadgesPage(everything, allTechnique)
+                }
+            }
         }
     }
     pendingDelete?.let { day ->
@@ -213,10 +242,11 @@ fun HistoryScreen() {
 // MARK: Tage
 
 @Composable
-private fun DaysPage(days: List<DayRecord>, totals: SeasonTotals?, onDelete: (DayRecord) -> Unit) {
+private fun DaysPage(days: List<DayRecord>, totals: SeasonTotals?, allDays: List<DayRecord>, onDelete: (DayRecord) -> Unit) {
     val nav = navigator
     val reliefs = rememberReliefs(days)
     PageScroll(spacing = Spacing.m) {
+        SeasonPicker(allDays)
         SeasonHeader(totals, days, reliefs)
         Text("Alle Skitage", style = AppText.eyebrow, color = AppColors.textPrimary, modifier = Modifier.padding(top = Spacing.s))
         for (day in days) DayRow(day, reliefs[day.id].orEmpty(), { nav.push(Screen.DayDetail(day.id)) }) { onDelete(day) }
