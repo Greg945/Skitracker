@@ -8,13 +8,17 @@ Zeigt während eines Skitags auf dem Sperrbildschirm nur das Wichtigste: aktuell
 ## Verhalten
 - Erscheint, sobald ein Skitag läuft und die App dabei sichtbar ist; verschwindet mit „Skitag beenden“.
 - Inhalt: Auf der Piste / Im Lift / Pause, Tempo groß in ganzen km/h, Höchsttempo des Tages.
-- Neuer Wert etwa alle 3 s. Kommt 90 s lang keiner, wird das Tempo grau und es steht „Kein neuer Wert“.
+- Auf der Piste neuer Wert etwa alle 3 s, wenn sich das Tempo um mindestens 2 km/h ändert; im Lift und in der Pause höchstens
+  alle 20 s. Wechsel und neues Höchsttempo sofort. So bleibt die App unter der Grenze, ab der iOS drosselt (seit Build 32).
+- iOS beendet solche Anzeigen nach etwa 8 Stunden. Öffnet man die App nach mehr als 4 Stunden, beginnt sie von selbst neu.
+- Kommt 90 s lang keiner, wird das Tempo grau und es steht „Kein neuer Wert“.
 - Weggewischt heißt weg: Sie kommt an diesem Skitag nicht wieder.
 - Schalter „Tempo am Sperrbildschirm“ in den Einstellungen (Standard an).
 - Braucht kein Netz und keine zusätzlichen Sensoren.
 
 ## Referenz-Code
-- iOS: `ios/Shared/SkiDayActivity.swift`, `ios/SkitrackerWidgets/`, `Services/LiveActivityService.swift`
+- iOS: `ios/Shared/SkiDayActivity.swift`, `ios/SkitrackerWidgets/`, `Services/LiveActivityService.swift`,
+  `Core/Tracking/LockScreenPace.swift`
 - Android: `android/...` (noch nicht gebaut)
 
 ## Plattform-Unterschiede
@@ -24,5 +28,5 @@ Zeigt während eines Skitags auf dem Sperrbildschirm nur das Wichtigste: aktuell
 - Android: Der Vordergrunddienst zeigt schon eine dauerhafte Mitteilung; dort gehören die zwei Werte hinein.
 
 ## Tests
-Aussehen geprüft im Mac-Prüfstand. Offen am iPhone: wie oft iOS im Hintergrund wirklich erneuert, und ob die
+`LockScreenPaceTests`: Takt auf Piste, im Lift und in der Pause. Aussehen geprüft im Mac-Prüfstand. Offen am iPhone: wie oft iOS im Hintergrund wirklich erneuert, und ob die
 Erweiterung das Signieren mit kostenloser Apple-ID übersteht.

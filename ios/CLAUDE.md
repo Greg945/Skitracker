@@ -490,9 +490,9 @@ Harte Regeln:
   (`build/night/`, nicht im Repo: `macsync.py` ersetzt MapLibre durch die schematische Karte, `m.sh test -only-testing:SkitrackerTests`,
   `shots.sh` zeichnet Bildschirme per CPU in Dateien). Nur Ersatz, wenn das iPhone fehlt: Sensoren, Hintergrund, echte Karte und
   UI-Tests gehen dort nicht. In den Bildern fehlen Schalter und Menüs, Navigationstitel sind weiß (Eigenheit des Prüfstands).
-- 23.12.2026: **Version 4.1 (Build 31): Hütten als Ziel, Bestzeit-Vergleich, Heimweg ohne Fehlalarm.** `ResortPlace`
+- 23.12.2026: **Version 4.1 (Build 31/32): Hütten als Ziel, Bestzeit-Vergleich, Heimweg ohne Fehlalarm.** `ResortPlace`
   (`ischgl.pois.json`, neu holen mit `Tools/fetch_pois.py`), `NavigationService.nearest(of:)`, `Core/Analysis/PisteComparison`,
-  `AppEnvironment.startWayHome`. `TechniqueTotals.compute` und das automatische Backup rechnen abseits des Main Actors.
+  `AppEnvironment.startWayHome`, `LockScreenPace` (Takt am Sperrbildschirm). `TechniqueTotals.compute` und das automatische Backup rechnen abseits des Main Actors.
   Lehre: Die Entwicklungs-VM stürzt unter Last mit einer Kernel-Panik ab (`pmap_page_protect`, Prozess `bluetoothd`): Builds
   mit `-jobs 3` und `nice`, nur ein Lauf gleichzeitig, Zwischenstände früh sichern.
 

@@ -5,29 +5,35 @@ import Foundation
 /// Signier-Programme entfernen sie) oder sind Live-Aktivitäten ausgeschaltet, läuft die App normal weiter.
 /// DEVICE-VERIFY: wie oft iOS die Anzeige im Hintergrund wirklich erneuert.
 final class LiveActivityService {
-    /// Höchstens so oft aktualisieren, s. Etwas kürzer als der Herzschlag der Aufzeichnung (3 s), sonst fiele
-    /// durch kleine Schwankungen jeder zweite Wert aus.
-    static let updateInterval: TimeInterval = 2
     /// Danach gilt der Wert als alt (z. B. App beendet), s.
     static let staleAfter: TimeInterval = 90
 
     var isEnabled: () -> Bool = { true }
+    private let pace = LockScreenPace()
 
     private var activity: ActivityKit.Activity<SkiDayActivity>?
     private var lastState: SkiDayActivity.ContentState?
     private var lastUpdate = Date.distantPast
+    private var begun = Date.distantPast
+    /// Gerade ersetzte Anzeige: nicht versehentlich weiterverwenden.
+    private var replaced: String?
 
     /// Bei jedem Herzschlag der Aufzeichnung. Beginnt die Anzeige, sobald die App sichtbar ist (iOS erlaubt
     /// den Beginn nur dann).
     func update(_ state: SkiDayActivity.ContentState, start: Date, canStart: Bool, now: Date = .now) {
         guard isEnabled() else { end(); return }
-        guard now.timeIntervalSince(lastUpdate) >= Self.updateInterval else { return }
-        // Vom Nutzer weggewischt: nicht wieder aufdrängen.
-        if let activity, activity.activityState != .active, activity.activityState != .stale { return }
+        if let running = activity {
+            switch running.activityState {
+            // Vom Nutzer weggewischt: nicht wieder aufdrängen.
+            case .dismissed: return
+            // Nach 8 Stunden beendet iOS die Anzeige; neu beginnen geht nur mit offener App.
+            case .ended: guard canStart else { return }; replace(running)
+            default: if canStart, pace.shouldRenew(age: now.timeIntervalSince(begun)) { replace(running) }
+            }
+        }
+        guard pace.shouldUpdate(from: lastState.map(Self.value), to: Self.value(state), elapsed: now.timeIntervalSince(lastUpdate)) else { return }
         let content = ActivityContent(state: state, staleDate: now.addingTimeInterval(Self.staleAfter))
         if let activity {
-            // Unverändert nur ab und zu auffrischen, damit der Wert nicht als alt gilt.
-            guard state != lastState || now.timeIntervalSince(lastUpdate) > Self.staleAfter / 2 else { return }
             lastUpdate = now
             lastState = state
             Task { await activity.update(content) }
@@ -35,13 +41,27 @@ final class LiveActivityService {
             lastUpdate = now
             lastState = state
             // Übrig von einem Neustart der App: weiterverwenden statt eine zweite zu zeigen.
-            if let running = ActivityKit.Activity<SkiDayActivity>.activities.first(where: { $0.activityState == .active || $0.activityState == .stale }) {
+            if let running = ActivityKit.Activity<SkiDayActivity>.activities.first(where: { $0.id != replaced && ($0.activityState == .active || $0.activityState == .stale) }) {
                 activity = running
+                begun = start
                 Task { await running.update(content) }
             } else {
                 activity = try? ActivityKit.Activity.request(attributes: SkiDayActivity(start: start), content: content)
+                begun = now
             }
         }
+    }
+
+    private static func value(_ s: SkiDayActivity.ContentState) -> LockScreenPace.Value {
+        .init(speed: s.speed, maxSpeed: s.maxSpeed, isRun: s.activity == .run, activity: s.activity.rawValue)
+    }
+
+    /// Alte Anzeige weg, die nächste Meldung beginnt eine neue.
+    private func replace(_ old: ActivityKit.Activity<SkiDayActivity>) {
+        replaced = old.id
+        activity = nil
+        lastState = nil
+        Task { await old.end(nil, dismissalPolicy: .immediate) }
     }
 
     /// Skitag beendet: sofort weg. Räumt auch Reste einer früheren App-Sitzung auf.
