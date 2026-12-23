@@ -2,12 +2,17 @@ import Foundation
 import Observation
 
 /// Navigation auf der Piste: Netz einmal aufbauen, Route planen, unterwegs den Fortschritt halten und
-/// bei mehr als `offRouteLimit` Abstand neu planen. Läuft nur im Vordergrund und komplett offline.
+/// bei mehr als `offRouteLimit` Abstand neu planen. Läuft komplett offline; während einer Aufzeichnung auch
+/// in der Tasche, dann mit Ansagen. Heute geschlossene Lifte und Pisten werden gemieden, solange der Stand frisch ist.
 @Observable
 final class NavigationService {
     private(set) var network: SkiNetwork?
     var ability: SkiNetwork.Ability {
         didSet { defaults.set(ability.rawValue, forKey: "navigationAbility") }
+    }
+    /// Ansagen sprechen.
+    var speaks: Bool {
+        didSet { defaults.set(speaks, forKey: "navigationVoice"); if !speaks { voice.stop() } }
     }
     private(set) var route: SkiRoute?
     private(set) var goalKey: String?
@@ -22,6 +27,16 @@ final class NavigationService {
     /// Vorwarnung vor dem nächsten Schritt, m.
     static let cueDistance = 100.0
 
+    /// Heute geschlossen (`groupKey`), leer ohne frischen Stand.
+    @ObservationIgnored var closedGroups: () -> Set<String> = { [] }
+    /// Fester Zielpunkt statt Piste oder Lift (Freund, Treffpunkt).
+    @ObservationIgnored private var goalPoint: (point: GeoPoint, title: String)?
+    @ObservationIgnored private let voice = VoiceGuide()
+    @ObservationIgnored private var rerouting = false
+    @ObservationIgnored private var lastReroute = Date.distantPast
+    /// Höchstens so oft neu planen, s.
+    static let rerouteInterval: TimeInterval = 8
+    @ObservationIgnored private var saidArrived = false
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var resort: Resort?
     @ObservationIgnored private var lastCueStep = -1
@@ -31,6 +46,7 @@ final class NavigationService {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         ability = defaults.string(forKey: "navigationAbility").flatMap(SkiNetwork.Ability.init(rawValue:)) ?? .intermediate
+        speaks = defaults.object(forKey: "navigationVoice") as? Bool ?? true
     }
 
     var isActive: Bool { route != nil }
@@ -48,39 +64,70 @@ final class NavigationService {
         return net
     }
 
-    /// Route zu einer Piste (ihr Start) oder einem Lift (Talstation) planen. false, wenn es keinen Weg gibt.
-    @discardableResult
-    func navigate(to key: String, from start: GeoPoint, resort: Resort) async -> Bool {
+    /// Ziel einer Route: Piste (ihr Start), Lift (Talstation) oder ein fester Punkt.
+    enum Goal: Hashable {
+        case group(String)
+        case point(GeoPoint, title: String)
+    }
+
+    /// Nur planen, ohne zu starten.
+    func preview(to goal: Goal, from start: GeoPoint, resort: Resort) async -> SkiRoute? {
         let net = await prepare(resort: resort)
-        let ability = ability
-        let hops = await Task.detached(priority: .userInitiated) {
-            net.route(from: start, to: net.goalNodes(forGroup: key), ability: ability)
+        let ability = ability, closed = closedGroups()
+        let hops = await Task.detached(priority: .userInitiated) { () -> [SkiNetwork.Hop]? in
+            switch goal {
+            case .group(let key):
+                // Zum gewählten Ziel selbst darf man auch, wenn es zu ist.
+                return net.route(from: start, to: net.goalNodes(forGroup: key), ability: ability, avoiding: closed.subtracting([key]))
+            case .point(let p, _):
+                return net.route(from: start, to: net.near(p, radius: Self.pointGoalRadius), ability: ability, avoiding: closed)
+            }
         }.value
-        guard let hops else { return false }
-        route = SkiRoute(hops: hops, resort: resort, goalTitle: resort.title(forGroup: key))
-        goalKey = key
-        lastCueStep = -1
-        cuedAhead = false
-        progress = route?.progress(at: start)
-        cue += 1
+        let title = switch goal {
+        case .group(let key): resort.title(forGroup: key)
+        case .point(_, let title): title
+        }
+        return hops.map { SkiRoute(hops: $0, resort: resort, goalTitle: title) }
+    }
+
+    func preview(to key: String, from start: GeoPoint, resort: Resort) async -> SkiRoute? {
+        await preview(to: .group(key), from: start, resort: resort)
+    }
+
+    /// Umkreis, in dem ein Punkt neben der Piste noch als Ziel erreichbar ist, m.
+    nonisolated static let pointGoalRadius = 150.0
+
+    /// Route planen und starten. false, wenn es keinen Weg gibt.
+    @discardableResult
+    func navigate(to goal: Goal, from start: GeoPoint, resort: Resort) async -> Bool {
+        guard let new = await preview(to: goal, from: start, resort: resort) else { return false }
+        self.start(new, goal: goal, at: start)
         return true
     }
 
-    /// Nur planen, ohne zu starten (Vorschau im Berg-Tab).
-    func preview(to key: String, from start: GeoPoint, resort: Resort) async -> SkiRoute? {
-        let net = await prepare(resort: resort)
-        let ability = ability
-        let hops = await Task.detached(priority: .userInitiated) {
-            net.route(from: start, to: net.goalNodes(forGroup: key), ability: ability)
-        }.value
-        return hops.map { SkiRoute(hops: $0, resort: resort, goalTitle: resort.title(forGroup: key)) }
+    @discardableResult
+    func navigate(to key: String, from start: GeoPoint, resort: Resort) async -> Bool {
+        await navigate(to: .group(key), from: start, resort: resort)
     }
 
     func start(_ route: SkiRoute, goalKey: String, at location: GeoPoint?) {
+        start(route, goal: .group(goalKey), at: location)
+    }
+
+    func start(_ route: SkiRoute, goal: Goal, at location: GeoPoint?) {
+        set(route, goal: goal, at: location)
+        say(.start, step: route.steps.first)
+    }
+
+    private func set(_ route: SkiRoute, goal: Goal, at location: GeoPoint?) {
         self.route = route
-        self.goalKey = goalKey
-        lastCueStep = -1
+        switch goal {
+        case .group(let key): goalKey = key; goalPoint = nil
+        case .point(let p, let title): goalKey = nil; goalPoint = (p, title)
+        }
+        lastCueStep = 0
         cuedAhead = false
+        saidArrived = false
         progress = location.map { route.progress(at: $0) }
         cue += 1
     }
@@ -88,7 +135,9 @@ final class NavigationService {
     func stop() {
         route = nil
         goalKey = nil
+        goalPoint = nil
         progress = nil
+        voice.stop()
     }
 
     /// Neuer Standort: Fortschritt, Hinweise, bei Bedarf neu planen.
@@ -96,11 +145,38 @@ final class NavigationService {
         guard let route, let resort else { return }
         let p = route.progress(at: location, hint: progress?.along ?? 0)
         progress = p
-        if p.stepIndex != lastCueStep { lastCueStep = p.stepIndex; cuedAhead = false; cue += 1 }
-        if let next = p.toNext, next < Self.cueDistance, !cuedAhead { cuedAhead = true; cue += 1 }
-        if p.offRoute > Self.offRouteLimit, let goalKey {
-            reroutes += 1
-            Task { await navigate(to: goalKey, from: location, resort: resort) }
+        if p.arrived {
+            if !saidArrived { saidArrived = true; cue += 1; say(.arrived, step: nil) }
+            return
         }
+        if p.stepIndex != lastCueStep {
+            lastCueStep = p.stepIndex
+            cuedAhead = false
+            cue += 1
+            say(.now, step: route.steps.indices.contains(p.stepIndex) ? route.steps[p.stepIndex] : nil)
+        } else if let next = p.toNext, next < Self.cueDistance, !cuedAhead {
+            cuedAhead = true
+            cue += 1
+            say(.ahead(meters: next), step: route.steps.indices.contains(p.stepIndex + 1) ? route.steps[p.stepIndex + 1] : nil)
+        }
+        if p.offRoute > Self.offRouteLimit, !rerouting, Date.now.timeIntervalSince(lastReroute) >= Self.rerouteInterval {
+            let goal: Goal? = goalPoint.map { .point($0.point, title: $0.title) } ?? goalKey.map { .group($0) }
+            guard let goal else { return }
+            rerouting = true
+            lastReroute = .now
+            Task {
+                defer { rerouting = false }
+                guard let new = await preview(to: goal, from: location, resort: resort), self.route != nil else { return }
+                guard new != self.route else { return }
+                set(new, goal: goal, at: location)
+                reroutes += 1
+                say(.reroute, step: nil)
+            }
+        }
+    }
+
+    private func say(_ moment: NavigationVoice.Moment, step: SkiRoute.Step?) {
+        guard speaks else { return }
+        voice.say(NavigationVoice.text(moment, step: step, goal: route?.goalTitle ?? ""))
     }
 }

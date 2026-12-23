@@ -1,0 +1,195 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import Skitracker
+
+/// Update-Prüfung, Ansagen, Tageskorrektur, Rückblick, Backup, Stundenwetter, Treffpunkt.
+@MainActor
+struct NightFeatureTests {
+    // MARK: Update
+
+    private func releases(_ items: [String]) -> Data { Data("[\(items.joined(separator: ","))]".utf8) }
+    private func release(_ tag: String, name: String = "Skitracker 4.0", host: String = "github.com", draft: Bool = false, asset: String = "Skitracker.ipa") -> String {
+        """
+        {"tag_name":"\(tag)","name":"\(name)","body":"Neu:\\n- Eins\\n* Zwei\\nText","draft":\(draft),"prerelease":false,"published_at":"2026-12-23T06:00:00Z",
+        "html_url":"https://github.com/Greg945/Skitracker/releases/tag/\(tag)","assets":[{"name":"\(asset)","size":21000000,"browser_download_url":"https://\(host)/Greg945/Skitracker/releases/download/\(tag)/\(asset)"}]}
+        """
+    }
+
+    @Test func findsTheNewestIOSRelease() throws {
+        let r = try #require(try AppRelease.latest(in: releases([release("android-99", asset: "Skitracker.apk"), release("ios-30"), release("ios-31", name: "Skitracker 4.1"), release("ios-40", draft: true)])))
+        #expect(r.build == 31 && r.number == "4.1")
+        #expect(r.notes == ["Eins", "Zwei"])
+        #expect(r.sideStoreURL?.absoluteString.hasPrefix("sidestore://install?url=https") == true)
+        #expect(try AppRelease.latest(in: releases([])) == nil)
+        #expect(try AppRelease.latest(in: releases([release("ios-50", host: "evil.example")])) == nil)
+    }
+
+    // MARK: Ansagen
+
+    @Test func voiceReadsNumbersAndNames() {
+        #expect(NavigationVoice.spoken("14a Idjochabfahrt") == "Piste 14 a, Idjochabfahrt")
+        #expect(NavigationVoice.spoken("Piste 12") == "Piste 12")
+        #expect(NavigationVoice.spoken("B3 Idjochbahn") == "Idjochbahn")
+        #expect(NavigationVoice.spoken("Mia") == "Mia")
+        var step = SkiRoute.Step(index: 1, kind: .piste(difficulty: .easy), key: "piste:7", title: "Piste 7", distance: 100, time: 10, turn: .left, line: [], offset: 0)
+        #expect(NavigationVoice.text(.ahead(meters: 97), step: step, goal: "") == "In 100 Metern: Links auf Piste 7.")
+        step.kind = .lift; step.title = "B3 Idjochbahn"
+        #expect(NavigationVoice.text(.now, step: step, goal: "") == "Nimm den Lift Idjochbahn.")
+        #expect(NavigationVoice.text(.arrived, step: nil, goal: "Mia") == "Du bist da: Mia.")
+    }
+
+    // MARK: Tag korrigieren
+
+    private func recordedDay() async throws -> (DayRepository, SkiDayRecord) {
+        let repo = DayRepository(container: try PersistenceController.makeContainer(inMemory: true))
+        let item = try #require(ReplayCatalog().items().first { $0.url.lastPathComponent.contains("synthetic") })
+        let log = try await ReplayParser.load(contentsOf: item.url)
+        let service = TrackingService(repository: repo) { [ReplaySensorSource(log: log, speed: 0)] }
+        await service.start()
+        while service.state != .idle { try await Task.sleep(for: .milliseconds(50)) }
+        return (repo, try #require(try repo.allDays().first))
+    }
+
+    @Test func trimmingIsReversibleAndChangesTheTotals() async throws {
+        let (repo, day) = try await recordedDay()
+        let runs = day.runCount, distance = day.distance, descent = day.descent, start = day.startDate, end = day.endDate
+        let segments = repo.segments(of: day)
+        let cut = try #require(segments.filter { $0.kind == .run }.dropFirst(2).first).start
+        var edits = DayEdits()
+        edits.trimEnd = cut
+        try repo.setEdits(edits, for: day)
+        #expect(day.runCount == 2)
+        #expect(day.distance < distance * 0.7 && day.distance > 0)
+        #expect(day.descent < descent)
+        #expect(day.endDate! <= cut.addingTimeInterval(1))
+        #expect(repo.points(of: day).last!.timestamp <= cut)
+        #expect(repo.storedPoints(of: day).count > repo.points(of: day).count)
+        try repo.setEdits(DayEdits(), for: day)
+        #expect(day.runCount == runs && day.distance == distance && day.descent == descent && day.startDate == start && day.endDate == end)
+        #expect(day.editsData == nil)
+    }
+
+    @Test func swappingLiftAndRunSurvivesReanalysisAndBackup() async throws {
+        let (repo, day) = try await recordedDay()
+        let lifts = day.liftCount, runs = day.runCount
+        let lift = try #require(repo.segments(of: day).first { $0.kind == .lift })
+        var edits = DayEdits()
+        edits.setKind(.run, from: lift.start, to: lift.end)
+        try repo.setEdits(edits, for: day)
+        #expect(day.liftCount == lifts - 1 && day.runCount == runs + 1)
+        day.segmentsVersion = 0   // neue Erkennung: Korrektur bleibt
+        #expect(repo.segments(of: day).first { $0.start == lift.start }?.kind == .run)
+
+        let data = try BackupService(repository: repo).exportData(appVersion: "test")
+        let other = DayRepository(container: try PersistenceController.makeContainer(inMemory: true))
+        #expect(try BackupService(repository: other).importData(data) == 1)
+        let copy = try #require(try other.allDays().first)
+        #expect(copy.runCount == day.runCount && copy.liftCount == day.liftCount)
+        #expect(copy.edits.kinds == edits.kinds)
+    }
+
+    @Test func cuttingEverythingIsRefused() async throws {
+        let (repo, day) = try await recordedDay()
+        let distance = day.distance
+        var edits = DayEdits()
+        edits.trimEnd = day.startDate.addingTimeInterval(-60)
+        #expect(throws: DayRepository.EditError.self) { try repo.setEdits(edits, for: day) }
+        #expect(day.distance == distance && day.editsData == nil)
+    }
+
+    @Test func suggestsCuttingTheDriveHome() {
+        let t0 = Date(timeIntervalSince1970: 1_797_940_800)
+        func point(_ i: Int, _ lon: Double, _ speed: Double) -> TrackPoint {
+            TrackPoint(timestamp: t0.addingTimeInterval(Double(i)), coordinate: GeoPoint(latitude: 47, longitude: lon), altitude: 1400, speed: speed, horizontalAccuracy: 5)
+        }
+        let ski = (0..<300).map { point($0, 10.3, 10) }, drive = (300..<900).map { point($0, 10.6, 18) }
+        let run = Segment(kind: .run, start: ski[0].timestamp, end: ski[250].timestamp, startIndex: 0, endIndex: 250)
+        let inside: (GeoPoint) -> Bool = { $0.longitude < 10.5 }
+        #expect(DayEdits.suggestedEnd(points: ski + drive, segments: [run], isInside: inside) == run.end)
+        #expect(DayEdits.suggestedEnd(points: ski, segments: [run], isInside: inside) == nil)
+    }
+
+    // MARK: Rückblick
+
+    @Test func highlightsShowOnlyNewThings() {
+        func day(_ offset: Double, speed: Double, keys: [String]) -> RecordBook.DayInput {
+            let start = Date(timeIntervalSince1970: 1_797_940_800 + offset)
+            let run = Segment(kind: .run, start: start, end: start.addingTimeInterval(300), startIndex: 0, endIndex: 9, distance: 1500, descent: 400, maxSpeed: speed,
+                              matches: keys.map { ElementMatch(key: $0, startIndex: 0, endIndex: 9, distance: 500) })
+            return .init(id: UUID(), date: start, segments: [run], maxAltitude: 2500, descent: 400)
+        }
+        let first = day(0, speed: 15, keys: ["piste:1"]), second = day(86400, speed: 20, keys: ["piste:1", "piste:2", "piste:Skiweg"])
+        let h = DayHighlights.compute(day: second, before: [first], countedPistes: ["piste:1", "piste:2"])
+        #expect(h.records.map(\.kind) == [.topSpeed])
+        #expect(h.newPistes == ["piste:2"])
+        let start = DayHighlights.compute(day: first, before: [], countedPistes: ["piste:1"])
+        #expect(start.isFirstDay && start.records.isEmpty && start.newPistes == ["piste:1"])
+    }
+
+    // MARK: Backup
+
+    @Test func automaticBackupKeepsTheLastThree() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        for name in ["Skitracker-Auto-2026-01-01-1600.json", "Skitracker-Auto-2026-01-02-1600.json", "Skitracker-Auto-2026-01-03-1600.json", "Mein Backup.json"] {
+            try Data("alt".utf8).write(to: dir.appending(path: name))
+        }
+        let (repo, _) = try await recordedDay()
+        let auto = AutoBackupService(backup: BackupService(repository: repo), directory: dir, defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        await auto.run()
+        let files = try FileManager.default.contentsOfDirectory(atPath: dir.path).sorted()
+        #expect(files.count == 4 && files.contains("Mein Backup.json"))
+        #expect(!files.contains("Skitracker-Auto-2026-01-01-1600.json"))
+        #expect(auto.lastBackup != nil && auto.errorMessage == nil)
+        #expect(auto.needsExport(dayCount: 1) && !auto.needsExport(dayCount: 0))
+        auto.noteExport()
+        #expect(!auto.needsExport(dayCount: 1))
+    }
+
+    // MARK: Wetter
+
+    @Test func hourlyWeatherIsReadAndSummarised() throws {
+        let place = #"{"elevation":2800,"utc_offset_seconds":3600,"current":{"time":"2026-12-23T10:00","temperature_2m":-6,"weather_code":3,"wind_speed_10m":20,"wind_gusts_10m":40},"daily":{"time":[],"weather_code":[],"temperature_2m_max":[],"temperature_2m_min":[],"snowfall_sum":[],"sunshine_duration":[],"wind_gusts_10m_max":[]},"hourly":{"time":["2026-12-23T09:00","2026-12-23T10:00","2026-12-23T11:00","2026-12-23T12:00"],"temperature_2m":[-7,-6,-5,null],"weather_code":[3,3,73,73],"wind_gusts_10m":[30,40,72,50],"snowfall":[0,0,1.4,2],"visibility":[20000,8000,300,300],"freezing_level_height":[900,1000,1100,1100]}}"#
+        let w = try OpenMeteo.parse(Data("[\(place),\(place)]".utf8))
+        let now = ISO8601DateFormatter().date(from: "2026-12-23T10:20:00+01:00")!
+        let hours = w.summit.nextHours(from: now)
+        #expect(hours.count == 2)                       // 10 und 11 Uhr; ohne Temperatur fällt 12 weg
+        #expect(hours.last?.visibility == 300 && hours.last?.snowfall == 1.4)
+        let night = ISO8601DateFormatter().date(from: "2026-12-22T22:30:00+01:00")!
+        #expect(w.summit.nextHours(from: night).count == 3)                     // nachts: der nächste Skitag
+        #expect(w.summit.nextHours(from: now.addingTimeInterval(9 * 3600)).isEmpty)
+        let hint = MountainOutlook.hint(hours, elevation: 2800) { _ in "11:00" }
+        #expect(hint == "Ab 11:00 Böen bis 72 km/h, Lifte können stehen.")
+        #expect(MountainOutlook.hint([], elevation: 2800) { _ in "" } == nil)
+    }
+
+    // MARK: Crew
+
+    @Test func newestMeetingPointWinsAndCanBeCleared() {
+        let now = Date(timeIntervalSince1970: 1_797_940_800), p = GeoPoint(latitude: 46.98, longitude: 10.31)
+        let old = CrewMeetingPoint(set: now.addingTimeInterval(-600), point: p, title: "Idalp")
+        let new = CrewMeetingPoint(set: now, point: p, title: "Alp Trida", at: now.addingTimeInterval(3600))
+        #expect(CrewMeetingPoint.current([old, new], now: now) == new)
+        #expect(CrewMeetingPoint.current([old, CrewMeetingPoint(set: now, point: nil, title: "")], now: now) == nil)
+        #expect(CrewMeetingPoint.current([old], now: now.addingTimeInterval(11 * 3600)) == nil)
+        #expect(CrewMeetingPoint.current([], now: now) == nil)
+    }
+
+    /// Ältere Versionen und Android kennen die neuen Felder nicht; umgekehrt fehlen sie bei uns.
+    @Test func crewDataStaysCompatible() throws {
+        struct OldProfile: Codable { var name: String; var color: String }
+        let p = CrewProfile(name: "Mia", color: "#0E9F73", meet: CrewMeetingPoint(set: .now, point: GeoPoint(latitude: 46.98, longitude: 10.31), title: "Idalp"))
+        let old = try JSONDecoder().decode(OldProfile.self, from: JSONEncoder().encode(p))
+        #expect(old.name == "Mia")
+        #expect(try JSONDecoder().decode(CrewProfile.self, from: JSONEncoder().encode(old)).meet == nil)
+        // Verschlüsselt muss es in das Limit des Servers passen (1400 Zeichen)
+        let long = CrewProfile(name: String(repeating: "ä", count: 40), color: "#0E9F73",
+                               meet: CrewMeetingPoint(set: .now, point: GeoPoint(latitude: 46.98123, longitude: 10.31456), title: String(repeating: "ö", count: 60), at: .now))
+        let seal = try #require(CrewSeal(membership: .founding()))
+        #expect(try seal.seal(long, kind: .profile, member: "a").count < 1400)
+        let position = CrewPosition(time: .now, point: GeoPoint(latitude: 46.98, longitude: 10.31), speed: 3, activity: .idle)
+        #expect(!String(decoding: try JSONEncoder().encode(position), as: UTF8.self).contains("fall"))
+    }
+}

@@ -2,16 +2,18 @@ import Charts
 import SwiftData
 import SwiftUI
 
-/// Verlauf (früher „Saison“): alle Skitage und was daraus folgt, in vier Unter-Tabs.
-/// Tage (Saison-Gebirge und Liste), Rekorde (große Bestwert-Karten und Lifttickets),
-/// Trends (Werte über die Tage mit Trendlinie) und Sprünge (Punkte je Tag).
+/// Verlauf: alle Skitage eines Winters und was daraus folgt. „Tage“ (Winter-Gebirge und Liste) und
+/// „Bestwerte“ (Rekorde, Technik, Trends, Sprünge, Abzeichen). Welcher Winter zählt, steht oben und lässt
+/// sich dort wechseln, sobald es mehr als einen gibt.
 struct HistoryView: View {
     typealias Page = AppRouter.HistoryPage
 
     @Environment(AppEnvironment.self) private var environment
     @Query(filter: #Predicate<SkiDayRecord> { !$0.isActive }, sort: \SkiDayRecord.startDate, order: .reverse)
-    private var days: [SkiDayRecord]
+    private var allDays: [SkiDayRecord]
     @State private var totals: SeasonTotals?
+    /// Über alle Winter, für die Abzeichen.
+    @State private var overall: SeasonTotals?
     @State private var technique: TechniqueTotals?
     /// Tage, die nach Rückfrage gelöscht werden.
     @State private var pendingDelete: [SkiDayRecord] = []
@@ -19,17 +21,21 @@ struct HistoryView: View {
     @State private var path = NavigationPath()
 
     private var page: Page { environment.router.historyPage }
+    private var seasons: [SkiSeason] { SkiSeason.all(in: allDays.map(\.startDate)) }
+    /// Tage des gewählten Winters.
+    private var days: [SkiDayRecord] {
+        let seasons = seasons, filter = environment.router.season
+        return allDays.filter { filter.includes($0.startDate, seasons: seasons) }
+    }
 
     var body: some View {
         @Bindable var router = environment.router
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
-                TabHeader(title: String(localized: "Verlauf"), subtitle: seasonTitle,
+                TabHeader(title: String(localized: "Verlauf"),
                           doodle: router.historyPage.doodle, page: $router.historyPage,
                           pages: [(.days, String(localized: "Tage"), "calendar"),
-                                  (.records, String(localized: "Rekorde"), "trophy.fill"),
-                                  (.trends, String(localized: "Trends"), "chart.line.uptrend.xyaxis"),
-                                  (.jumps, String(localized: "Sprünge"), "arrow.up.forward.circle.fill")],
+                                  (.best, String(localized: "Bestwerte"), "trophy.fill")],
                           identifier: "history.tabs") {
                     HStack(spacing: Spacing.s) {
                         if !days.isEmpty && page == .days {
@@ -38,23 +44,26 @@ struct HistoryView: View {
                             } label: {
                                 Image(systemName: editMode.isEditing ? "checkmark" : "pencil")
                             }
-                            .buttonStyle(RoundIconButtonStyle(size: 40))
+                            .buttonStyle(RoundIconButtonStyle())
                             .accessibilityLabel(editMode.isEditing ? "Fertig" : "Bearbeiten")
                             .accessibilityIdentifier("history.edit")
                         }
                         SettingsButton(floating: true)
                     }
                 }
+                if !allDays.isEmpty {
+                    SeasonPicker(seasons: seasons, selection: $router.season)
+                        .padding(.horizontal, Spacing.l)
+                        .padding(.vertical, Spacing.xs)
+                }
                 Group {
-                    if days.isEmpty {
+                    if allDays.isEmpty {
                         PlaceholderView(title: "Noch keine Skitage", systemImage: "calendar",
                                         message: "Starte unter „Heute“ deinen ersten Skitag. Danach siehst du hier jeden Tag, deine Summen, Rekorde und Trends.")
                     } else {
                         switch page {
                         case .days: daysPage
-                        case .records: recordsPage
-                        case .trends: trendsPage
-                        case .jumps: jumpsPage
+                        case .best: bestPage
                         }
                     }
                 }
@@ -76,21 +85,15 @@ struct HistoryView: View {
                 Text("Alle Fahrten und Trackpunkte dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).")
             }
             .navigationDestination(for: UUID.self) { id in
-                if let day = days.first(where: { $0.id == id }) { DayDetailView(day: day) }
+                if let day = allDays.first(where: { $0.id == id }) { DayDetailView(day: day) }
             }
             .task(id: days.map(\.id)) {
                 totals = SeasonTotals.compute(days: days, environment: environment)
+                overall = days.count == allDays.count ? totals : SeasonTotals.compute(days: allDays, environment: environment)
                 await Task.yield()
                 technique = TechniqueTotals.compute(days: days, environment: environment)
             }
         }
-    }
-
-    private var seasonTitle: String {
-        guard let first = days.first?.startDate else { return String(localized: "Deine Saison") }
-        let c = Calendar.current.dateComponents([.year, .month], from: first)
-        let y = c.year ?? 2026, startYear = (c.month ?? 1) >= 7 ? y : y - 1
-        return String(localized: "Winter \(String(startYear))/\(String((startYear + 1) % 100))")
     }
 
     // MARK: Tage
@@ -99,7 +102,7 @@ struct HistoryView: View {
         List {
             Section {
             } header: {
-                SeasonHeader(totals: totals, days: days).heroHeader()
+                SeasonHeader(totals: totals, days: days, season: environment.router.season.resolve(in: seasons)).heroHeader()
             }
             Section {
                 ForEach(days) { day in
@@ -128,108 +131,79 @@ struct HistoryView: View {
         .environment(\.editMode, $editMode)
     }
 
-    // MARK: Rekorde (P10)
-
-    private var recordsPage: some View {
-        PageScroll {
-            if let t = technique, t.hasTechnique {
-                SectionTitle(title: "Technik-Bestwerte", systemImage: "bolt.fill")
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: Spacing.m), GridItem(.flexible(), spacing: Spacing.m)],
-                          spacing: Spacing.m) {
-                    if let b = t.hardestTurn {
-                        RecordSticker(title: "Härtester Schwung", value: b.value.formatted(.number.precision(.fractionLength(2))),
-                                      unit: "G", note: "dein stärkster Schwung", best: b, systemImage: "bolt.fill", fill: Theme.markerSoft)
-                    }
-                    if let b = t.deepestLean {
-                        RecordSticker(title: "Tiefste Kurvenlage", value: b.value.formatted(.number.precision(.fractionLength(1))),
-                                      unit: "°", note: "am tiefsten gelegen", best: b, systemImage: "angle", fill: Theme.violetSoft)
-                    }
-                    if let b = t.longestJump {
-                        RecordSticker(title: "Längster Sprung", value: b.value.formatted(.number.precision(.fractionLength(1))),
-                                      unit: "s", note: "in der Luft", best: b, systemImage: "airplane", fill: Theme.cobaltSoft)
-                    }
-                    if let b = t.highestJump, b.value > 0 {
-                        RecordSticker(title: "Höchster Sprung", value: b.value.formatted(.number.precision(.fractionLength(1))),
-                                      unit: "m", note: "über dem Schnee", best: b, systemImage: "arrow.up.to.line", fill: Theme.cobaltSoft)
-                    }
-                }
-            }
-            if let totals, !totals.records.orderedEntries.isEmpty {
-                SectionTitle(title: "Lifttickets deiner Rekorde", systemImage: "ticket.fill")
-                ForEach(totals.records.orderedEntries) { entry in
-                    NavigationLink(value: entry.dayID) {
-                        RecordTicket(entry: entry)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityIdentifier("stats.record.\(entry.kind.rawValue)")
-                }
-            } else {
-                Text("Rekorde gibt es nach dem ersten Skitag (Testtage beim Gehen zählen nicht)")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.textSecondary)
-            }
-        }
-    }
-
-    // MARK: Trends
+    // MARK: Bestwerte (P10, P31)
 
     @State private var trendMetric: TrendMetric = .descent
 
-    private var trendsPage: some View {
+    private var bestPage: some View {
         PageScroll {
-            if let t = technique, t.days.count >= 1 {
-                GroupPicker(selection: $trendMetric, options: TrendMetric.allCases
-                    .filter { t.hasTechnique || !$0.needsMotion }
-                    .map { ($0, $0.title) })
-                    .accessibilityIdentifier("trends.metric")
-                TrendCard(metric: trendMetric, days: t.days)
-                if let g = t.days.compactMap(\.maxG).max() {
-                    ForceScale(value: g)
+            if let totals, !totals.records.orderedEntries.isEmpty {
+                SectionTitle(title: "Rekorde", systemImage: "trophy.fill")
+                VStack(spacing: Spacing.m) {
+                    ForEach(totals.records.orderedEntries) { entry in
+                        NavigationLink(value: entry.dayID) { RecordTicket(entry: entry) }
+                            .buttonStyle(.pressable)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityIdentifier("stats.record.\(entry.kind.rawValue)")
+                    }
                 }
-                SketchSkier()
-                    .frame(width: 160, height: 120)
-                    .frame(maxWidth: .infinity)
-            } else {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 200)
+            } else if totals != nil {
+                Text("Rekorde gibt es nach dem ersten Skitag. Testtage beim Gehen zählen nicht.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textSecondary)
             }
-        }
-    }
-
-    // MARK: Sprünge (P31)
-
-    private var jumpsPage: some View {
-        PageScroll {
             if let t = technique {
-                TileGrid(columns: 2) {
-                    StatTile(title: "Sprünge", value: "\(t.totalJumps)", systemImage: "arrow.up.forward",
-                             chart: .bars(t.days.map { Double($0.jumps.count) }))
-                    StatTile(title: "Airtime gesamt", value: t.totalAirtime.formatted(.number.precision(.fractionLength(1))) + " s",
-                             systemImage: "timer")
-                    StatTile(title: "Längster", value: (t.longestJump?.value ?? 0).formatted(.number.precision(.fractionLength(1))) + " s",
-                             systemImage: "airplane")
-                    StatTile(title: "Höchster", value: (t.highestJump?.value ?? 0).formatted(.number.precision(.fractionLength(1))) + " m",
-                             systemImage: "arrow.up.to.line")
-                }
-                VStack(alignment: .leading, spacing: Spacing.m) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("Sprünge je Tag").appText(.eyebrow).foregroundStyle(Theme.textPrimary)
-                        Spacer()
-                        if t.totalJumps > 0 { SketchNote(text: "dein bester Tag!", arrow: false) }
+                if t.hasTechnique {
+                    SectionTitle(title: "Technik", systemImage: "bolt.fill")
+                    TileLayout(columns: 2, spacing: Spacing.m) {
+                        if let b = t.hardestTurn {
+                            RecordSticker(title: "Härtester Schwung", value: b.value.formatted(.number.precision(.fractionLength(2))),
+                                          unit: "G", note: "dein stärkster Schwung", best: b, systemImage: "bolt.fill", fill: Theme.markerSoft)
+                        }
+                        if let b = t.deepestLean {
+                            RecordSticker(title: "Tiefste Kurvenlage", value: b.value.formatted(.number.precision(.fractionLength(1))),
+                                          unit: "°", note: "am tiefsten gelegen", best: b, systemImage: "angle", fill: Theme.violetSoft)
+                        }
+                        if let b = t.longestJump {
+                            RecordSticker(title: "Längster Sprung", value: b.value.formatted(.number.precision(.fractionLength(1))),
+                                          unit: "s", note: "in der Luft", best: b, systemImage: "airplane", fill: Theme.cobaltSoft)
+                        }
+                        if let b = t.highestJump, b.value > 0 {
+                            RecordSticker(title: "Höchster Sprung", value: b.value.formatted(.number.precision(.fractionLength(1))),
+                                          unit: "m", note: "über dem Schnee", best: b, systemImage: "arrow.up.to.line", fill: Theme.cobaltSoft)
+                        }
                     }
-                    JumpDotChart(days: t.days.map { .init(id: $0.id, date: $0.date, jumps: $0.jumps.count) }) { id in
-                        path.append(id)
-                    }
                 }
-                .card()
-                if t.totalJumps == 0 {
-                    Banner(text: String(localized: "Sprünge erkennt die App mit Bewegungssensoren (Profil „Ausgewogen“ mit Technik-Analyse, „Technik“ oder „Maximal“)."),
-                           systemImage: "info.circle", tint: Theme.accentText)
+                if t.days.count >= 2 {
+                    SectionTitle(title: "Trend", systemImage: "chart.line.uptrend.xyaxis")
+                    GroupPicker(selection: $trendMetric, options: TrendMetric.allCases
+                        .filter { t.hasTechnique || !$0.needsMotion }
+                        .map { ($0, $0.title) })
+                        .accessibilityIdentifier("trends.metric")
+                    TrendCard(metric: trendMetric, days: t.days)
+                    if trendMetric == .force, let g = t.days.compactMap(\.maxG).max() { ForceScale(value: g) }
+                }
+                // Ohne Sprünge kein leeres Diagramm
+                if t.totalJumps > 0 {
+                    VStack(alignment: .leading, spacing: Spacing.m) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Sprünge je Tag").appText(.eyebrow).foregroundStyle(Theme.textPrimary)
+                            Spacer()
+                            Text("\(t.totalJumps) Sprünge · \(t.totalAirtime.formatted(.number.precision(.fractionLength(1)))) s in der Luft")
+                                .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.textSecondary)
+                        }
+                        JumpDotChart(days: t.days.map { .init(id: $0.id, date: $0.date, jumps: $0.jumps.count) }) { id in
+                            path.append(id)
+                        }
+                    }
+                    .card()
+                    .accessibilityIdentifier("history.jumps")
                 }
             } else {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 200)
+                ProgressView().frame(maxWidth: .infinity, minHeight: 120)
             }
+            BadgesSection(collection: overall?.collection, technique: technique, totals: overall)
         }
     }
 }
@@ -410,7 +384,7 @@ private struct RecordSticker: View {
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(Theme.ink.opacity(0.6))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .card(padding: Spacing.m, radius: Radius.l, fill: fill)
         }
         .buttonStyle(.pressable)
@@ -419,10 +393,55 @@ private struct RecordSticker: View {
 
 // MARK: - Kopf
 
-/// Die Saison als Gebirge: die Reliefs der letzten Tage hintereinander, davor die Summen.
+/// „Winter 2026/27“: bei mehreren Wintern ein Menü zum Wechseln, sonst nur der Name.
+struct SeasonPicker: View {
+    let seasons: [SkiSeason]
+    @Binding var selection: SeasonFilter
+
+    private var title: String {
+        selection.resolve(in: seasons).map { String(localized: "Winter \($0.name)") } ?? String(localized: "Alle Winter")
+    }
+
+    var body: some View {
+        HStack {
+            if seasons.count > 1 {
+                Menu {
+                    ForEach(seasons) { season in
+                        Button { selection = .season(season) } label: {
+                            if selection.resolve(in: seasons) == season { Label("Winter \(season.name)", systemImage: "checkmark") }
+                            else { Text("Winter \(season.name)") }
+                        }
+                    }
+                    Divider()
+                    Button { selection = .all } label: {
+                        if selection == .all { Label("Alle Winter", systemImage: "checkmark") } else { Text("Alle Winter") }
+                    }
+                } label: {
+                    HStack(spacing: Spacing.xs) {
+                        Text(title)
+                        Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold))
+                    }
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Theme.accentText)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Winter wählen, \(title)")
+            } else {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityIdentifier("history.season")
+    }
+}
+
+/// Der Winter als Gebirge: die Reliefs der letzten Tage hintereinander, davor die Summen.
 private struct SeasonHeader: View {
     let totals: SeasonTotals?
     let days: [SkiDayRecord]
+    /// nil = alle Winter zusammen
+    let season: SkiSeason?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
@@ -435,13 +454,12 @@ private struct SeasonHeader: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 BigNumber(formatted: Format.altitude(totals?.descent ?? 0), style: .hero)
-                Text("bergab diese Saison")
+                Text(season.map { "bergab im Winter \($0.name)" } ?? "bergab in allen Wintern")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.textSecondary)
             }
             TileGrid(columns: 3) {
-                StatTile(title: "Abfahrten", value: "\(totals?.runs ?? 0)", systemImage: "figure.skiing.downhill",
-                         chart: .dots(filled: min(totals?.runs ?? 0, 14), total: 14))
+                StatTile(title: "Abfahrten", value: "\(totals?.runs ?? 0)", systemImage: "figure.skiing.downhill")
                     .accessibilityIdentifier("stats.runs")
                 StatTile(title: "Lifte", value: "\(totals?.lifts ?? 0)", systemImage: "cablecar")
                 StatTile(title: "Strecke", value: Format.distance(totals?.distance ?? 0), systemImage: "ruler")
@@ -516,12 +534,9 @@ private struct DayRow: View {
     }
 }
 
-/// Ein Rekord als Liftticket: Abriss links mit Symbol, rechts Titel, Wert und Datum.
-private struct RecordTicket: View {
-    let entry: RecordBook.Entry
-
-    private var title: String {
-        switch entry.kind {
+extension RecordBook.Entry.Kind {
+    var title: String {
+        switch self {
         case .topSpeed: "Höchstgeschwindigkeit"
         case .fastestRun: "Schnellste Abfahrt (Ø)"
         case .longestRun: "Längste Abfahrt"
@@ -531,15 +546,25 @@ private struct RecordTicket: View {
         case .highestPoint: "Höchster Punkt"
         }
     }
+}
 
-    private var value: String {
-        switch entry.kind {
-        case .topSpeed, .fastestRun: Format.speed(entry.value)
-        case .longestRun: Format.distance(entry.value)
-        case .biggestRunDescent, .mostDescentDay, .highestPoint: Format.altitude(entry.value)
-        case .mostRunsDay: "\(Int(entry.value))"
+extension RecordBook.Entry {
+    var formattedValue: String {
+        switch kind {
+        case .topSpeed, .fastestRun: Format.speed(value)
+        case .longestRun: Format.distance(value)
+        case .biggestRunDescent, .mostDescentDay, .highestPoint: Format.altitude(value)
+        case .mostRunsDay: "\(Int(value))"
         }
     }
+}
+
+/// Ein Rekord als Liftticket: Abriss links mit Symbol, rechts Titel, Wert und Datum.
+private struct RecordTicket: View {
+    let entry: RecordBook.Entry
+
+    private var title: String { entry.kind.title }
+    private var value: String { entry.formattedValue }
 
     private var icon: String {
         switch entry.kind {

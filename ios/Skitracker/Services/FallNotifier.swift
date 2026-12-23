@@ -19,4 +19,15 @@ enum FallNotifier {
     static func clear() {
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id])
     }
+
+    /// Ein Freund aus der Crew hat nach einem abrupten Halt nicht geantwortet.
+    static func notify(friend: String, time: Date) {
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "\(friend) meldet sich nicht")
+        content.body = String(localized: "Um \(time.formatted(date: .omitted, time: .shortened)) abrupt angehalten und nicht auf „Alles in Ordnung?“ geantwortet. Ruf kurz an. Der Ort steht auf der Karte.")
+        content.sound = .defaultCritical
+        content.interruptionLevel = .timeSensitive
+        let request = UNNotificationRequest(identifier: "friend.fall.\(friend).\(Int(time.timeIntervalSince1970))", content: content, trigger: nil)
+        Task { try? await UNUserNotificationCenter.current().add(request) }
+    }
 }

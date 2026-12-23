@@ -37,6 +37,16 @@ final class AppEnvironment {
     @ObservationIgnored private var crewUsesCompass = false
     /// Navigation auf der Piste.
     let navigation: NavigationService
+    /// Offene Lifte und Pisten, Lawinenstufe.
+    let status: ResortStatusService
+    /// Bis wann man für den Heimweg losmuss.
+    let wayHome: WayHomeService
+    /// Neue Versionen auf GitHub.
+    let updates: UpdateService
+    /// Sicherung nach jedem Skitag.
+    let autoBackup: AutoBackupService
+    /// Tempo auf dem Sperrbildschirm.
+    @ObservationIgnored let liveActivity = LiveActivityService()
     /// Sonne und Schatten auf den Pisten.
     @ObservationIgnored private(set) var sun: SunService!
     /// Aktueller Tab und Unter-Seiten.
@@ -77,6 +87,13 @@ final class AppEnvironment {
             return loaded.first { $0.manifest.contains(mid) }
         }
         backup = BackupService(repository: repository)
+        let settingsStore = inMemory ? Self.testDefaults() : defaults
+        autoBackup = AutoBackupService(backup: backup, directory: inMemory ? nil : FileManager.default
+            .urls(for: .documentDirectory, in: .userDomainMask).first?.appending(path: "Backups"), defaults: settingsStore)
+        status = ResortStatusService(hours: loaded.first.flatMap { loader.liftHours($0.id) },
+                                     cache: inMemory ? nil : ResortStatusService.defaultCache)
+        wayHome = WayHomeService(defaults: settingsStore)
+        updates = UpdateService(defaults: settingsStore, isEnabled: !inMemory)
         fusion = FusionService(repository: repository, directory: inMemory ? nil : replayCatalog.documentsDirectory)
         signature = SignatureService()
         weather = WeatherService(points: loaded.first.flatMap(WeatherPoints.init(resort:)))
@@ -136,9 +153,13 @@ final class AppEnvironment {
             guard sourceSettings.replayFileName == nil, raw, let dir = rawDirectory else { return nil }
             return try? RawSensorRecorder(directory: dir)
         }
-        tracking.onDayFinished = { [power] in
+        tracking.onDayFinished = { [weak self, power] _ in
             if power.power.maximumForDay != nil { power.power.maximumForDay = nil }
+            self?.liveActivity.end()
+            Task { await self?.autoBackup.run() }
         }
+        liveActivity.isEnabled = { [mapSettings] in mapSettings.lockScreen }
+        navigation.closedGroups = { [status] in status.fresh?.closedGroups ?? [] }
         tracking.fallDetector = FallDetector(resort: loaded.first)
         tracking.onFall = { alert in FallNotifier.notify(alert) }
         if ProcessInfo.processInfo.arguments.contains("-simulateFall") {   // UI-Test
@@ -156,9 +177,38 @@ final class AppEnvironment {
         live.isRecording = { [settings] in tracking.isRecording && settings.replayFileName == nil }
         live.currentPosition = { [weak self] in self?.sharedPosition }
         live.onStateChanged = { [weak self] in self?.updateCrewWatching() }
-        tracking.onHeartbeat = { live.tick() }
+        live.onFriendFall = { friend, time in FallNotifier.notify(friend: friend.name, time: time) }
+        crew.hasLiveCrew = { live.isMember }
+        tracking.onHeartbeat = { [weak self] in
+            live.tick()
+            self?.heartbeat()
+        }
         crew.onShownChanged = { [weak self] in self?.updateCrewWatching() }
         crew.onProfileChanged = { live.profileChanged() }
+    }
+
+    /// Alle paar Sekunden während der Aufzeichnung, auch in der Tasche: Sperrbildschirm, Navigation, Heimweg.
+    private func heartbeat() {
+        guard tracking.isRecording else { return }
+        let activity: SkiDayActivity.Activity = switch tracking.powerState {
+        case .moving: .run
+        case .lift: .lift
+        case .stationary: .pause
+        }
+        let speed = activity == .pause ? 0 : tracking.liveSpeed
+        liveActivity.update(.init(speed: Int((speed * 3.6).rounded()), maxSpeed: Int((tracking.liveMaxSpeed * 3.6).rounded()), activity: activity),
+                            start: tracking.activeDay?.startDate ?? .now, canStart: tracking.isUIVisible)
+        guard let point = tracking.latestLocation?.coordinate else { return }
+        // Bei sichtbarer Karte führt „Heute“ die Navigation mit jedem Punkt selbst.
+        if !tracking.isUIVisible { navigation.update(location: point) }
+        Task { await updateWayHome(location: point) }
+    }
+
+    /// Heimweg neu rechnen (der Dienst drosselt selbst).
+    func updateWayHome(location: GeoPoint?) async {
+        guard let resort = defaultResort else { return }
+        await wayHome.update(location: location, resort: resort, network: navigation.network, ability: navigation.ability,
+                             status: status.status, hours: status.hours, recording: tracking.isRecording && settings.replayFileName == nil)
     }
 
     /// Ansicht mit Freunden auf/zu, App sichtbar/unsichtbar, Crew gewechselt.
@@ -180,7 +230,8 @@ final class AppEnvironment {
             guard r.horizontalAccuracy <= 200, Date.now.timeIntervalSince(r.timestamp) <= (resting ? 7200 : 120) else { return nil }
             let speed = resting ? 0 : r.speed ?? 0
             let activity: CrewPosition.Activity = tracking.powerState == .lift ? .lift : speed >= 1.5 ? .run : .idle
-            return CrewPosition(time: resting ? .now : r.timestamp, point: r.coordinate, speed: speed, activity: activity)
+            return CrewPosition(time: resting ? .now : r.timestamp, point: r.coordinate, speed: speed, activity: activity,
+                                fall: tracking.unansweredFall)
         }
         guard let p = compass.location, let updated = compass.updated, let accuracy = compass.accuracy,
               accuracy <= 200, Date.now.timeIntervalSince(updated) <= 120 else { return nil }
@@ -210,6 +261,7 @@ final class AppEnvironment {
         await tracking.restoreIfNeeded()
         await autoStart.refresh()
         await signature.scheduleReminder()
+        if !tracking.isRecording { liveActivity.end() }   // Rest einer beendeten Sitzung
         // Navigationsnetz und Beispielfreund im Hintergrund vorbereiten (offline, ein paar ms).
         if let resort = defaultResort {
             let network = await navigation.prepare(resort: resort)
@@ -219,6 +271,7 @@ final class AppEnvironment {
 
     /// App kommt in den Vordergrund: bei „Fusion nur beim Laden“ fehlende Abfahrten nachrechnen.
     func appBecameActive() {
+        Task { await updates.checkIfDue() }
         guard power.power.plan().fusionEnabled, power.power.plan().fusion == .whileCharging else { return }
         UIDevice.current.isBatteryMonitoringEnabled = true
         let state = UIDevice.current.batteryState
@@ -327,6 +380,12 @@ final class TrackingSourceSettings {
 final class MapSettings {
     @ObservationIgnored private let defaults: UserDefaults
     static let onlineKey = "mapOnlineDetail"
+    static let lockScreenKey = "lockScreenSpeed"
+
+    /// Tempo während der Aufzeichnung auf dem Sperrbildschirm zeigen.
+    var lockScreen: Bool {
+        didSet { defaults.set(lockScreen, forKey: Self.lockScreenKey) }
+    }
 
     /// Außerhalb der Offline-Daten (Ischgl genau, Alpenraum grob, Welt sehr grob) Details aus dem
     /// Netz laden (OpenFreeMap). Standard an; am Berg und beim Tracking spielt es keine Rolle,
@@ -338,5 +397,6 @@ final class MapSettings {
     init(defaults: UserDefaults) {
         self.defaults = defaults
         onlineDetail = defaults.object(forKey: Self.onlineKey) as? Bool ?? true
+        lockScreen = defaults.object(forKey: Self.lockScreenKey) as? Bool ?? true
     }
 }

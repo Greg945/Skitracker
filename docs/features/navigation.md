@@ -1,6 +1,6 @@
 # Navigation auf der Piste
 
-**Stand:** iOS ✅ seit 3.0 · Android ✅ seit 0.4 (Build 11)
+**Stand:** iOS ✅ seit 3.0, Ansagen und Ziele bei Freunden seit 4.0 · Android ✅ seit 0.4 (Build 11)
 
 ## Was es tut
 Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Nieve) und führt unterwegs auf Heute:
@@ -21,6 +21,11 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
 - Unterwegs (nur im Vordergrund): Standort aus der Aufnahme, sonst vom Kompass. Leiste oben auf Heute mit nächstem
   Schritt, Restweg und aufklappbarer Schrittliste. Haptik bei jedem neuen Schritt und 100 m davor; mehr als 40 m
   neben der Route → Neuplanung (Warn-Vibration). Unter 40 m Restweg: „Angekommen!“.
+- **Ansagen** (seit iOS 4.0, Knopf „Ansagen sprechen“ in der Navi, Standard an): beim Start, 100 m vor und bei jedem Schritt, bei
+  Neuplanung und am Ziel. Musik wird dabei leiser. Während einer Aufzeichnung auch bei gesperrtem iPhone.
+- **Weitere Ziele** (seit iOS 4.0): Freund auf der Karte, Treffpunkt der Crew, Heimweg. Ziel abseits der Piste = nächste
+  Stelle im Netz.
+- Geschlossene Pisten und Lifte (`resort-status.md`) werden umfahren, solange der Stand frisch ist.
 - Kein Weg (z. B. nur blau ins Tal): Hinweis „Kein Weg gefunden. Probier ein anderes Können.“
 
 ## Referenz-Code

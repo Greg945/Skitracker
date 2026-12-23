@@ -1,36 +1,36 @@
 # Skitage, Tagesdetail und Verlauf
 
-**Stand:** iOS ✅ seit 1.0, neu gegliedert seit 3.0 · Android ✅ seit 0.4 (Build 14): Verlauf, Berg, Profil und Tagesdetail im neuen Design
+**Stand:** iOS ✅ seit 1.0, neu gegliedert seit 3.0 und 4.0 · Android ✅ seit 0.4 (Build 14): Verlauf, Berg, Profil und Tagesdetail im neuen Design, Aufteilung noch wie iOS 3.5
 
 ## Was es tut
 Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lifte.
 
-## Verhalten
-- Tab **Verlauf** (bis 2.x „Saison“) mit Unter-Tabs:
-  - **Tage**: Saison-Gebirge aus den Tagesreliefs, Höhenmeter groß, Kacheln, Liste mit Datum-Sticker und Relief.
-  - **Rekorde**: Technik-Bestwerte als Sticker („Härtester Schwung x G“, „Tiefste Kurvenlage x°“, „Längster Sprung“,
-    „Höchster Sprung“, je mit Abfahrt und Datum, führt zum Tag), darunter die Rekorde als Lifttickets.
-  - **Trends**: Wert je Skitag (Höhenmeter, Tempo, Ø stärkste Kurvenlage, härtester Schwung) als Linie mit
-    gestrichelter Trendgerade (kleinste Quadrate), Chip „+16 %“ (Trend Anfang → Ende), Punkt antippen/ziehen zeigt
-    den Wert. G-Kraft-Skala „die meisten 0,3–0,6 G, du …“.
-  - **Sprünge**: Kacheln (Anzahl, Airtime gesamt, längster, höchster) und Punkte je Tag (ein Punkt = n Sprünge,
-    n so, dass höchstens 8 Punkte übereinander stehen), bester Tag mit Kringel.
-- Tagesdetail (seit 3.0 wie bei Nieve): Karte bildschirmfüllend mit dem Track, darüber ein ziehbares Blatt
-  (30 % / 58 % / 90 % der Höhe) mit Unter-Tabs **Übersicht** (Höhenmeter groß, Relief, Kacheln mit Mini-Grafik,
-  Balken je Abfahrt in Pistenfarbe, Tagesablauf, Höhenverlauf) · **Abfahrten** (Abfahrten/Lifte/Pisten als Karten)
-  · **Schwünge** (je Abfahrt Anzahl, tiefste Lage, G-Kraft; ohne Sensoren GPS-Schätzung) · **Sprünge** (bester
-  Sprung mit Airtime/Höhe/Landung, Punkte je Abfahrt, Liste) · **Gebiet** (Pisten als Chips, Lifte). Eine gewählte
-  Abfahrt (Balken antippen) wird auf der Karte als Heatmap hervorgehoben und schwebt oben als Karte mit
-  Höhenprofil und vier Werten; Wischen/Pfeile wechseln die Abfahrt, „Analyse öffnen“ führt zum Abfahrtsdetail.
-  Abspielen und große Karte als runde Knöpfe im Blattkopf, Teilen/Löschen oben.
+## Verhalten (iOS ab 4.0)
+- **Winter** zählen vom 1. Juli bis 30. Juni („Winter 2026/27“). Verlauf und Profil zeigen den neuesten Winter; mit mehr
+  als einem gibt es eine Auswahl (dazu „Alle Winter“). Pisten-Fortschritt und Abzeichen zählen immer über alle Winter.
+- Tab **Verlauf** mit zwei Unter-Tabs:
+  - **Tage**: Saison-Gebirge, Höhenmeter groß, Kacheln, Liste mit Datum-Sticker und Relief.
+  - **Bestwerte**: Rekorde als Lifttickets, Trend (Höhenmeter, Tempo, Technik), Sprünge, Abzeichen. Was leer wäre,
+    fehlt ganz.
+- **Tagesdetail**: Karte bildschirmfüllend, darüber ein ziehbares Blatt (30 % / 58 % / 90 %) mit zwei Unter-Tabs:
+  - **Tag**: Höhenmeter groß, Kacheln, wie die Zeit verging, Höhenverlauf.
+  - **Fahrten**: Balken je Abfahrt in Pistenfarbe, darunter Abfahrten, Lifte oder Pisten als Karten.
+  - Balken antippen hebt die Abfahrt auf der Karte hervor. Die Höhenmeter des Tages sind die Summe seiner Abfahrten,
+    überall gleich gerechnet.
+- **Abfahrt/Liftfahrt**: Karte, vier Werte, Höhenprofil. Technik, Schwünge, Sprünge, Bahn und alle Zahlen sind
+  zugeklappte Tafeln mit dem Ergebnis im Titel.
+- **Rückblick** nach „Skitag beenden“: Höhenmeter, Relief, drei Werte, neue Bestwerte und neue Pisten, Teilen. Gibt es
+  einen Vorschlag zum Abschneiden der Heimfahrt, steht er hier (`day-edit.md`).
 - Während der Aufnahme auf Heute: „Bisherige Fahrten“ (Auswertung auf Abruf, nichts gespeichert).
 - Tage löschen: Wischen, Kontextmenü, Bearbeiten; immer mit Rückfrage.
-- Tab **Berg** mit Unter-Tabs: Übersicht (Landschaft mit Wetter, Fortschritt, Wartezeit, Freund am Berg,
-  Pistenplan, Wetter), Pisten (siehe `run-analysis.md`), Navi (siehe `navigation.md`), Lifte (Wartezeiten, deine Lifte
-  mit Balken), Plan (Pistenplan mit Standort und Freunden).
-- Tab **Profil** (neu): Ich, Crew (siehe `crew.md`), Abzeichen (Medaillen in Bronze/Silber/Gold nach Fortschritt
-  auf dunklem Grund: Pisten-Abzeichen, Tempoteufel 100 km/h, Flugzeit 1,0 s, Carving-Maschine 300 Schwünge),
-  Einstellungen.
+- Tab **Berg** mit drei Unter-Tabs: **Übersicht** (offene Lifte und Pisten, Heimweg, Wetter, Lawinenstufe, Freund am
+  Berg, Pistenplan), **Pisten & Lifte** (Fortschritt, nächste neue Piste, Wartezeiten), **Navi**.
+- Tab **Profil**: **Ich** (Name, Farbe, Werte des Winters) und **Crew**.
+- Einstellungen nur noch über das Zahnrad.
+
+### Bis iOS 3.5 und auf Android
+Verlauf mit Tage · Rekorde · Trends · Sprünge, Tagesdetail mit Übersicht · Abfahrten · Schwünge · Sprünge · Gebiet, Berg mit
+Übersicht · Pisten · Navi · Lifte · Plan, Profil mit Ich · Crew · Abzeichen · Einstellungen.
 
 ## Referenz-Code
 - iOS: `Features/HistoryTab/` (`HistoryView`, `SeasonTotals`), `Features/History/` (`DayDetailView`, `TechniqueTotals`),

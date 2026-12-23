@@ -21,7 +21,8 @@ APP_BUILD=$(sed -n 's/.*static let build = \([0-9]*\).*/\1/p' Skitracker/App/App
 
 echo "▶︎ Archiv bauen (ohne Signatur, Version $APP_VERSION ($APP_BUILD)) …"
 # Bundle-ID fest auf Gregs ID: lokale Änderungen in Xcode (eigenes Team zum Testen am iPhone)
-# dürfen nie ins IPA gelangen, sonst sind die Daten der App weg.
+# dürfen nie ins IPA gelangen, sonst sind die Daten der App weg. BUNDLE_ID_SUFFIX ist nur am Widget-Ziel gesetzt
+# (.Widgets), die Erweiterung braucht eine eigene ID unterhalb der App.
 xcodebuild archive \
   -project Skitracker.xcodeproj \
   -scheme Skitracker \
@@ -29,7 +30,7 @@ xcodebuild archive \
   -destination 'generic/platform=iOS' \
   -archivePath "$ARCHIVE" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
-  PRODUCT_BUNDLE_IDENTIFIER=com.greg.Skitracker \
+  'PRODUCT_BUNDLE_IDENTIFIER=com.greg.Skitracker$(BUNDLE_ID_SUFFIX)' \
   MARKETING_VERSION="$APP_VERSION" CURRENT_PROJECT_VERSION="$APP_BUILD" \
   -quiet
 
@@ -46,6 +47,8 @@ VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/I
 BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")
 BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
 [ "$BUNDLE_ID" = "com.greg.Skitracker" ] || { echo "✗ Falsche Bundle-ID im IPA: $BUNDLE_ID"; exit 1; }
+WIDGET_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/PlugIns/SkitrackerWidgets.appex/Info.plist")
+[ "$WIDGET_ID" = "com.greg.Skitracker.Widgets" ] || { echo "✗ Falsche Bundle-ID der Erweiterung: $WIDGET_ID"; exit 1; }
 SIZE=$(du -h "$IPA" | cut -f1)
 echo "✓ $IPA  (Version $VERSION ($BUILD), $SIZE)"
 echo "  Weiter unter Windows: Sideloadly öffnen, IPA hineinziehen, Apple-ID eingeben, Start."

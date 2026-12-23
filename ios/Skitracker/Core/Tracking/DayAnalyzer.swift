@@ -40,6 +40,13 @@ nonisolated struct DayAnalyzer: Sendable {
         guard let resort = resortFor(points) else {
             return Result(segments: segments, altitudeSpans: vertical.spans, correctedElevation: elevation)
         }
+        segments = Self.match(segments, points: points, resort: resort)
+        return Result(segments: segments, resortID: resort.id, altitudeSpans: vertical.spans, correctedElevation: elevation)
+    }
+
+    /// Ordnet Abfahrten Pisten und Liftfahrten Lifte zu.
+    static func match(_ input: [Segment], points: [TrackPoint], resort: Resort) -> [Segment] {
+        var segments = input
         let pistes = MapMatcher.pistes(of: resort)
         let lifts = MapMatcher.lifts(of: resort)
         for i in segments.indices {
@@ -47,7 +54,7 @@ nonisolated struct DayAnalyzer: Sendable {
             switch segments[i].kind {
             case .run: segments[i].matches = pistes.match(points, range: range)
             case .lift: segments[i].matches = lifts.match(points, range: range)
-            default: break
+            default: segments[i].matches = nil
             }
             // Zeit und Tempo je Teil, für Bestwerte pro Piste
             segments[i].matches = segments[i].matches?.map { m in
@@ -61,6 +68,14 @@ nonisolated struct DayAnalyzer: Sendable {
                 return m
             }
         }
-        return Result(segments: segments, resortID: resort.id, altitudeSpans: vertical.spans, correctedElevation: elevation)
+        return segments
+    }
+
+    /// Nach einer Korrektur von Hand: nur geänderte Abschnitte neu zuordnen.
+    static func rematch(_ edited: [Segment], original: [Segment], points: [TrackPoint], resort: Resort) -> [Segment] {
+        guard let last = edited.last, last.endIndex < points.count else { return edited }
+        let changed = zip(edited, original).filter { $0.0.kind != $0.1.kind }.map(\.0)
+        let matched = match(changed, points: points, resort: resort)
+        return edited.map { s in matched.first { $0.startIndex == s.startIndex } ?? s }
     }
 }

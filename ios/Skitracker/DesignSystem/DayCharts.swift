@@ -121,44 +121,6 @@ struct RunsBarChart: View {
     }
 }
 
-// MARK: - Kacheln mit Mini-Grafik (P22, P24)
-
-/// Die Kennzahlen eines Tages als Kacheln, jede mit eigener kleiner Grafik.
-struct DayTiles: View {
-    let segments: [Segment]
-    let distance: Double
-    let descent: Double
-    let maxSpeed: Double?
-    var columns = 3
-    var onOpenRuns: (() -> Void)?
-
-    var body: some View {
-        let summary = DaySummary(segments: segments)
-        let runs = summary.runs
-        let cumulative = runs.reduce(into: [0.0]) { $0.append(($0.last ?? 0) + $1.distance) }
-        let fastest = runs.indices.max { runs[$0].maxSpeed < runs[$1].maxSpeed }
-        TileGrid(columns: columns) {
-            StatTile(title: "Bergab", value: Format.altitude(descent), systemImage: "arrow.down.right",
-                     chart: runs.count > 1 ? .bars(runs.map(\.descent), highlight: runs.indices.max { runs[$0].descent < runs[$1].descent }) : .none)
-            StatTile(title: "Strecke", value: Format.distance(distance), systemImage: "point.topleft.down.to.point.bottomright.curvepath",
-                     chart: cumulative.count > 2 ? .line(cumulative) : .none)
-            StatTile(title: "Abfahrten", value: "\(runs.count)", systemImage: "figure.skiing.downhill",
-                     chart: .dots(filled: runs.count, total: max(runs.count, 10)), action: onOpenRuns)
-                .accessibilityIdentifier("tile.runs")
-            StatTile(title: "Zeit", value: Format.duration(summary.time(.run) + summary.time(.lift) + summary.time(.queue) + summary.time(.pause)),
-                     systemImage: "clock",
-                     chart: .split([summary.time(.run), summary.time(.lift), summary.time(.queue) + summary.time(.pause)],
-                                   colors: [Theme.run, Theme.lift, Theme.pause]))
-            StatTile(title: "Spitze", value: Format.speed(maxSpeed), systemImage: "gauge.with.dots.needle.67percent",
-                     chart: runs.count > 1 ? .line(runs.map { $0.maxSpeed * 3.6 }, markMax: true) : .none,
-                     tint: Theme.cobaltDeep,
-                     detail: fastest.map { String(localized: "in Abfahrt \($0 + 1)") })
-            StatTile(title: "Lifte", value: "\(summary.lifts.count)", systemImage: "cablecar",
-                     chart: summary.lifts.count > 1 ? .bars(summary.lifts.map(\.ascent)) : .none, tint: Theme.lift)
-        }
-    }
-}
-
 // MARK: - Sprünge als Punkte (P31)
 
 /// Sprünge je Tag als Punktsäulen („ein Punkt = n Sprünge“), der beste Tag mit Skizzen-Kringel.

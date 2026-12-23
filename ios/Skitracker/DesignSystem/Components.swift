@@ -39,9 +39,10 @@ extension View {
             .listRowInsets(EdgeInsets(top: Spacing.s, leading: 0, bottom: Spacing.l, trailing: 0))
     }
 
-    /// Sticker-Tafel: weiß, Tinte-Rand, harter Versatz-Schatten (über Karte, Landschaft oder Seite).
-    func card(padding: CGFloat = Spacing.l, radius: CGFloat = Radius.l, fill: Color = Theme.surface) -> some View {
-        modifier(CardModifier(padding: padding, radius: radius, fill: fill))
+    /// Tafel: weiß mit Tinte-Rand. Den harten Schatten bekommt nur, was man antippen kann (in einem Knopf mit
+    /// `.pressable`, automatisch) oder was über der Karte schwebt (`raised: true`).
+    func card(padding: CGFloat = Spacing.l, radius: CGFloat = Radius.l, fill: Color = Theme.surface, raised: Bool? = nil) -> some View {
+        modifier(CardModifier(padding: padding, radius: radius, fill: fill, raised: raised))
     }
 
     /// Weiße Innenfläche in einer Tafel.
@@ -58,27 +59,38 @@ struct CardModifier: ViewModifier {
     let padding: CGFloat
     let radius: CGFloat
     var fill: Color = Theme.surface
+    var raised: Bool?
+    @Environment(\.isTappable) private var isTappable
 
     func body(content: Content) -> some View {
         content
+            .environment(\.isTappable, false)   // Tafeln in einer Tafel nicht auch noch anheben
             .padding(padding)
-            .background { StickerShape(radius: radius, fill: fill) }
+            .background { StickerShape(radius: radius, fill: fill, raised: raised ?? isTappable) }
     }
 }
 
-/// Fläche eines Stickers: Füllung, Tinte-Rand und dahinter eine versetzte Tinte-Kopie als harter Schatten.
+extension EnvironmentValues {
+    /// Steckt der Inhalt in einem Knopf? Dann bekommt seine Tafel den harten Schatten.
+    @Entry var isTappable = false
+}
+
+/// Fläche eines Stickers: Füllung, Tinte-Rand und (wenn antippbar) dahinter eine versetzte Tinte-Kopie als harter Schatten.
 /// Kein Blur: billig zu zeichnen, auch über der Karte.
 struct StickerShape: View {
     var radius: CGFloat = Radius.l
     var fill: Color = Theme.surface
     var offset: CGFloat = Sticker.offset
     var pressed = false
+    var raised = true
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         ZStack {
-            shape.fill(Theme.hardShadow)
-                .offset(x: pressed ? 1 : offset, y: pressed ? 1 : offset)
+            if raised {
+                shape.fill(Theme.hardShadow)
+                    .offset(x: pressed ? 1 : offset, y: pressed ? 1 : offset)
+            }
             shape.fill(fill)
                 .overlay(shape.strokeBorder(Theme.outline, lineWidth: Sticker.border))
         }
@@ -214,7 +226,13 @@ struct RoundIconButtonStyle: ButtonStyle {
             }
             .offset(x: configuration.isPressed ? 2 : 0, y: configuration.isPressed ? 2 : 0)
             .animation(Motion.press, value: configuration.isPressed)
+            .padding(max(0, (Self.minimumTarget - size) / 2))
+            .contentShape(Rectangle())
+            .padding(-max(0, (Self.minimumTarget - size) / 2))
     }
+
+    /// Kleinste Trefferfläche, auch wenn der Knopf kleiner aussieht (Handschuhe).
+    static let minimumTarget: CGFloat = 52
 }
 
 /// Hauptaktion eines Bildschirms: Kobalt-Sticker, drückt sich beim Antippen in den Schatten.
@@ -353,6 +371,7 @@ struct Banner: View {
         .padding(.horizontal, Spacing.m)
         .padding(.vertical, Spacing.s + 2)
         .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(tint.opacity(0.5), lineWidth: 1.5))
     }
 }

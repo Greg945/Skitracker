@@ -1,13 +1,17 @@
 # Wetter
 
-**Stand:** iOS ✅ seit 1.0 · Android ⏳
+**Stand:** iOS ✅ seit 1.0, Stundenwerte seit 4.0 · Android: siehe `README.md`, Stundenwerte ⏳
 
 ## Was es tut
 Zeigt das Wetter an tiefster Talstation und höchster Bergstation.
 
 ## Verhalten
 - Open-Meteo (ohne Schlüssel, CC BY 4.0), 3 Tage, stündlich neu, Cache-Datei; ohne Netz letzter Stand.
-- Karte auf Berg (Landschaft) bzw. Heute.
+- Heute: eine Zeile (Temperatur am Berg, Wind, Zustand). Berg → Übersicht: ganze Karte.
+- **Stunden am Berg** (seit 4.0): die Skistunden 8–17 Uhr eines Tages, abends und nachts die von morgen, mit Temperatur
+  und Böen. Dazu geringste Sicht, Nullgradgrenze und Neuschnee.
+- **Hinweis** nur, wenn es etwas zu sagen gibt, in dieser Reihenfolge: Böen ab 60 km/h („Lifte können stehen“), Sicht
+  unter 500 m, ab 3 cm Neuschnee.
 - Nie während der Aufzeichnung abrufen, wenn das den Akku belastet; kein WeatherKit.
 
 ## Referenz-Code

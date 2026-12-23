@@ -11,6 +11,11 @@ enum SunText {
 
     static func time(_ date: Date) -> String { date.formatted(timeFormat) }
 
+    /// Uhrzeit, für den nächsten Tag mit „morgen“ davor.
+    static func dayTime(_ date: Date) -> String {
+        SunService.calendar.isDateInToday(date) ? time(date) : String(localized: "morgen \(time(date))")
+    }
+
     /// „Sonnig 09:40–14:20 Uhr“, bei Unterbrechungen mehrere Zeiten.
     static func windows(_ day: SunDay) -> String {
         guard !day.windows.isEmpty else {
@@ -48,27 +53,6 @@ private struct SunUpdates: ViewModifier {
         content.task(id: active) {
             if active { await environment.sun.run() }
         }
-    }
-}
-
-/// Knopf „Sonne auf den Pisten“ (Karte und Pistenplan).
-struct SunButton: View {
-    @Environment(AppEnvironment.self) private var environment
-    var dark = false
-
-    var body: some View {
-        let sun = environment.sun!
-        Button {
-            sun.isOn.toggle()
-        } label: {
-            Image(systemName: sun.isOn ? "sun.max.fill" : "sun.max")
-                .foregroundStyle(dark ? (sun.isOn ? Theme.marker : Theme.onInk) : (sun.isOn ? Theme.accent : Theme.textPrimary))
-        }
-        .buttonStyle(RoundIconButtonStyle(dark: dark))
-        .sensoryFeedback(.selection, trigger: sun.isOn)
-        .accessibilityLabel("Sonne auf den Pisten")
-        .accessibilityValue(sun.isOn ? "an" : "aus")
-        .accessibilityIdentifier("map.sun")
     }
 }
 

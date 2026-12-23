@@ -12,7 +12,9 @@ struct CrewLiveSection: View {
     var body: some View {
         let live = environment.crewLive
         VStack(alignment: .leading, spacing: Spacing.m) {
+            FriendFallBanner()
             if live.isMember { memberList(live) } else { intro }
+            MeetingPointCard()
             Button { inviting = true } label: {
                 Label(live.isMember ? "Freund einladen" : "Freunde einladen", systemImage: "qrcode")
             }
@@ -27,6 +29,8 @@ struct CrewLiveSection: View {
                 Banner(text: text, systemImage: "info.circle", tint: Theme.accentText)
             }
         }
+        .onAppear { environment.compass.start() }
+        .onDisappear { environment.compass.stop() }
         .sheet(isPresented: $inviting) { CrewInviteSheet() }
         .confirmationDialog("Crew verlassen?", isPresented: $confirmLeave, titleVisibility: .visible) {
             Button("Verlassen", role: .destructive) { run { try await live.leave() } }
@@ -61,7 +65,7 @@ struct CrewLiveSection: View {
                 } label: {
                     Image(systemName: "ellipsis")
                 }
-                .buttonStyle(RoundIconButtonStyle(size: 36))
+                .buttonStyle(RoundIconButtonStyle(size: 40))
                 .accessibilityLabel("Mehr")
                 .accessibilityIdentifier("crewLive.menu")
             }
@@ -99,20 +103,40 @@ struct CrewLiveSection: View {
                     .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.textSecondary)
             }
             Spacer()
-            if live.isOwner {
-                Button { removing = friend } label: { Image(systemName: "person.badge.minus") }
-                    .buttonStyle(RoundIconButtonStyle(size: 36))
-                    .accessibilityLabel("\(friend.name) entfernen")
-            }
-            if shown {
-                Button { environment.router.tab = .today } label: { Image(systemName: "map.fill") }
-                    .buttonStyle(RoundIconButtonStyle(size: 36))
-                    .accessibilityLabel("\(friend.name) auf der Karte zeigen")
+            if shown || live.isOwner {
+                Menu {
+                    if shown {
+                        Button("Auf der Karte zeigen", systemImage: "map") { environment.router.mapMode = .map; environment.router.tab = .today }
+                        Button("Hinführen", systemImage: "location.north.line") { guide(to: friend) }
+                    }
+                    if live.isOwner {
+                        Button("Aus der Crew entfernen", systemImage: "person.badge.minus", role: .destructive) { removing = friend }
+                    }
+                } label: { Image(systemName: "ellipsis") }
+                    .buttonStyle(RoundIconButtonStyle(size: 40))
+                    .accessibilityLabel("Mehr zu \(friend.name)")
             }
         }
         .padding(.vertical, Spacing.s)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("crewLive.friend.\(friend.name)")
+    }
+
+    private func guide(to friend: CrewMember) {
+        message = nil
+        guard let resort = environment.defaultResort, let goal = friend.shownPosition(at: environment.crewLive.clock)?.point else { return }
+        guard let start = environment.ownLocation, resort.manifest.contains(start) else {
+            message = String(localized: "Zum Hinführen brauche ich deinen Standort im Skigebiet.")
+            return
+        }
+        Task {
+            if await environment.navigation.navigate(to: .point(goal, title: friend.name), from: start, resort: resort) {
+                environment.router.mapMode = .map
+                environment.router.tab = .today
+            } else {
+                message = String(localized: "Kein Weg zu \(friend.name) gefunden. Vielleicht neben der Piste oder ein schwererer Weg nötig.")
+            }
+        }
     }
 
     private func paste() {

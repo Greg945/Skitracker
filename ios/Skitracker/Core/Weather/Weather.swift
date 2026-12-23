@@ -8,6 +8,23 @@ nonisolated struct ResortWeather: Codable, Hashable, Sendable {
         var elevation: Double
         var current: Current
         var days: [Day]
+        /// Stundenwerte; fehlt in älteren Zwischenspeichern.
+        var hours: [Hour]?
+    }
+
+    struct Hour: Codable, Hashable, Sendable, Identifiable {
+        var time: Date
+        var temperature: Double
+        var code: Int
+        /// km/h
+        var gusts: Double
+        /// cm in dieser Stunde
+        var snowfall: Double
+        /// m
+        var visibility: Double?
+        /// m über Meer
+        var freezingLevel: Double?
+        var id: Date { time }
     }
 
     struct Current: Codable, Hashable, Sendable {
@@ -36,6 +53,40 @@ nonisolated struct ResortWeather: Codable, Hashable, Sendable {
     var fetched: Date
     var valley: Place
     var summit: Place
+}
+
+nonisolated extension ResortWeather.Place {
+    /// Stunden, in denen man Ski fährt (Ortszeit).
+    static let skiHours = 8...17
+
+    /// Die nächsten Skistunden ab jetzt (die laufende zählt mit), nur von einem Tag: abends und nachts der nächste.
+    func nextHours(from now: Date, count: Int = 10, timeZone: TimeZone = TimeZone(identifier: "Europe/Vienna") ?? .current) -> [ResortWeather.Hour] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let ahead = (hours ?? []).filter { $0.time > now.addingTimeInterval(-3600) && Self.skiHours.contains(calendar.component(.hour, from: $0.time)) }
+        guard let first = ahead.first else { return [] }
+        return Array(ahead.filter { calendar.isDate($0.time, inSameDayAs: first.time) }.prefix(count))
+    }
+}
+
+/// Was das Wetter fürs Skifahren heißt, in einem Satz (nur wenn es etwas zu sagen gibt).
+nonisolated enum MountainOutlook {
+    /// Unter dieser Sichtweite sieht man die nächste Pistenmarkierung kaum, m.
+    static let poorVisibility = 500.0
+    /// Ab diesen Böen stellen Seilbahnen oft auf langsam oder zu, km/h.
+    static let strongGusts = 60.0
+
+    static func hint(_ hours: [ResortWeather.Hour], elevation: Double, format: (Date) -> String) -> String? {
+        if let h = hours.first(where: { $0.gusts >= strongGusts }) {
+            return String(localized: "Ab \(format(h.time)) Böen bis \(Int((hours.map(\.gusts).max() ?? h.gusts).rounded())) km/h, Lifte können stehen.")
+        }
+        if let h = hours.first(where: { ($0.visibility ?? .infinity) < poorVisibility }) {
+            return String(localized: "Ab \(format(h.time)) schlechte Sicht am Berg (unter \(Int(poorVisibility)) m).")
+        }
+        let snow = hours.reduce(0) { $0 + $1.snowfall }
+        if snow >= 3 { return String(localized: "\(Int(snow.rounded())) cm Neuschnee bis zum Abend.") }
+        return nil
+    }
 }
 
 /// Wo das Wetter abgefragt wird: tiefste Talstation und höchste Bergstation des Skigebiets.
@@ -72,6 +123,7 @@ nonisolated enum OpenMeteo {
             .init(name: "elevation", value: "\(f(p.valleyElevation, 0)),\(f(p.summitElevation, 0))"),
             .init(name: "current", value: "temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m"),
             .init(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,sunshine_duration,wind_gusts_10m_max"),
+            .init(name: "hourly", value: "temperature_2m,weather_code,wind_gusts_10m,snowfall,visibility,freezing_level_height"),
             .init(name: "forecast_days", value: "3"),
             .init(name: "timezone", value: timeZone),
         ]
@@ -83,6 +135,16 @@ nonisolated enum OpenMeteo {
         var utc_offset_seconds: Int
         var current: RawCurrent
         var daily: RawDaily
+        var hourly: RawHourly?
+    }
+    private struct RawHourly: Decodable {
+        var time: [String]
+        var temperature_2m: [Double?]
+        var weather_code: [Int?]
+        var wind_gusts_10m: [Double?]
+        var snowfall: [Double?]
+        var visibility: [Double?]?
+        var freezing_level_height: [Double?]?
     }
     private struct RawCurrent: Decodable {
         var time: String
@@ -120,11 +182,20 @@ nonisolated enum OpenMeteo {
                              snowfall: d.snowfall_sum[i] ?? 0, sunshine: (d.sunshine_duration[i] ?? 0) / 3600,
                              maxGusts: d.wind_gusts_10m_max[i] ?? 0)
             }
+            let hours: [ResortWeather.Hour]? = r.hourly.map { h in
+                h.time.indices.compactMap { i in
+                    guard let time = minute.date(from: h.time[i]), i < h.temperature_2m.count, let t = h.temperature_2m[i] else { return nil }
+                    func value(_ list: [Double?]?) -> Double? { list.flatMap { i < $0.count ? $0[i] : nil } }
+                    return .init(time: time, temperature: t, code: (i < h.weather_code.count ? h.weather_code[i] : nil) ?? 0,
+                                 gusts: value(h.wind_gusts_10m) ?? 0, snowfall: value(h.snowfall) ?? 0,
+                                 visibility: value(h.visibility), freezingLevel: value(h.freezing_level_height))
+                }
+            }
             let c = r.current
             return .init(name: name, elevation: r.elevation,
                          current: .init(time: minute.date(from: c.time) ?? fetched, temperature: c.temperature_2m,
                                         code: c.weather_code, wind: c.wind_speed_10m, gusts: c.wind_gusts_10m),
-                         days: days)
+                         days: days, hours: hours)
         }
         return ResortWeather(fetched: fetched, valley: place(raws[0], "Tal"), summit: place(raws[1], "Berg"))
     }

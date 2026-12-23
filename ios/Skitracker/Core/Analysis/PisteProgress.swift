@@ -39,9 +39,10 @@ extension PisteCollection {
     }
 
     /// Nächstgelegene noch nicht gefahrene Piste (Abstand zum nächsten Punkt ihrer Linie).
-    func nearestUndriven(to point: GeoPoint, resort: Resort, levels allowed: Set<Level> = Set(Level.allCases)) -> (item: Item, distance: Double)? {
+    func nearestUndriven(to point: GeoPoint, resort: Resort, levels allowed: Set<Level> = Set(Level.allCases),
+                         excluding closed: Set<String> = []) -> (item: Item, distance: Double)? {
         var best: (Item, Double)?
-        let open = Dictionary(uniqueKeysWithValues: items.filter { !$0.driven && ($0.level.map(allowed.contains) ?? false) }.map { ($0.key, $0) })
+        let open = Dictionary(uniqueKeysWithValues: items.filter { !$0.driven && !closed.contains($0.key) && ($0.level.map(allowed.contains) ?? false) }.map { ($0.key, $0) })
         guard !open.isEmpty else { return nil }
         for piste in resort.pistes where !piste.isArea {
             guard let item = open[piste.groupKey] else { continue }

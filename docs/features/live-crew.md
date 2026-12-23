@@ -1,6 +1,6 @@
 # Live-Crew: Freunde live auf der Karte
 
-**Stand:** iOS ✅ seit 3.5 · Android ✅ seit 0.5 (am 23.12.2026 gleichzeitig gebaut, Gregs Wunsch)
+**Stand:** iOS ✅ seit 3.5, Treffpunkt und Sturz-Hinweis seit 4.0 (Android ⏳) · Android ✅ seit 0.5 (am 23.12.2026 gleichzeitig gebaut, Gregs Wunsch)
 
 ## Was es tut
 Freunde per QR-Code oder Link einladen und sich gegenseitig live auf Karte und Pistenplan sehen. Ohne Konto, ohne
@@ -27,6 +27,11 @@ E-Mail, zwischen iPhone und Android. Dahinter steht ein kleiner eigener Server (
   zu 2 h weiter.
 - **Anzeige:** bis 100 s alt „47 km/h“, „im Lift“ oder „macht Pause“, danach „vor 6 min“ bzw. „vor 3 h“, ab 24 h „kein
   Standort“. „Ist gerade am Berg“ nur bei Positionen unter 15 min im Skigebiet.
+- **Treffpunkt** (seit iOS 4.0): „Treffpunkt ausmachen“ an einer Talstation oder am eigenen Standort, auf Wunsch mit Uhrzeit.
+  Alle sehen ihn auf Karte und in der Crew und können sich hinführen lassen. Der zuletzt gesetzte gilt, jeder darf ihn
+  aufheben, nach 10 h verfällt er.
+- **Zum Freund:** Knopf an jedem Freund mit frischer Position startet die Navigation dorthin.
+- **Unbeantworteter Sturz-Hinweis** (seit iOS 4.0): siehe `fall-detection.md`. Wer unsichtbar ist, schickt auch das nicht.
 - **Unsichtbar** löscht die Position auch auf dem Server. Man sieht die anderen weiter.
 - **Entfernt oder Crew weg:** Die App vergisst die Crew und sagt es. Unklare Antworten (z. B. Anmeldeseite eines
   Hotel-WLANs) beenden die Mitgliedschaft nie.
@@ -48,6 +53,8 @@ E-Mail, zwischen iPhone und Android. Dahinter steht ein kleiner eigener Server (
   `app/.../infrastructure/CrewLocation.kt`, `app/.../features/crew/`
 
 ## Plattform-Unterschiede
+- Treffpunkt und Sturz reisen verschlüsselt in Profil und Position mit. Der Server merkt nichts davon, ein älteres Android
+  ignoriert beides.
 - QR-Code: iOS mit CoreImage, Android mit eigener Klasse (`QrCode.kt`), weil Android nichts Eingebautes hat.
 - Einfügen und Verlassen: iOS im Menü „…“, Android als zwei Knöpfe.
 - Universal Links/App Links gibt es nicht (kostenlose Apple-ID), deshalb der Umweg über die Webseite.

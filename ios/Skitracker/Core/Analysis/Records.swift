@@ -8,6 +8,9 @@ nonisolated struct RecordBook: Sendable {
         var date: Date
         var segments: [Segment]
         var maxAltitude: Double?
+        /// Höhenmeter bergab des ganzen Tages, wie sie überall in der App stehen (`SkiDayRecord.descent`).
+        /// nil = Summe der Abfahrten.
+        var descent: Double?
     }
 
     /// Ein Rekord mit dem Tag, an dem er aufgestellt wurde.
@@ -50,7 +53,7 @@ nonisolated struct RecordBook: Sendable {
         for day in days {
             let summary = DaySummary(segments: day.segments)
             runCount += summary.runs.count
-            let dayDescent = summary.runs.map(\.descent).reduce(0, +)
+            let dayDescent = day.descent ?? summary.runs.map(\.descent).reduce(0, +)
             totalDescent += dayDescent
             consider(.mostDescentDay, dayDescent, day)
             consider(.mostRunsDay, Double(summary.runs.count), day)

@@ -79,14 +79,27 @@ final class TrackingService {
     @ObservationIgnored private var lastAutoSaveCheck = Date.distantPast
     static let autoSaveInterval: TimeInterval = 60
     /// Wird nach dem Beenden eines Tages gerufen (z. B. „Maximal für heute“ zurücksetzen).
-    @ObservationIgnored var onDayFinished: (() -> Void)?
+    @ObservationIgnored var onDayFinished: ((UUID?) -> Void)?
+    /// Gerade beendeter Tag, für den Rückblick; die Oberfläche setzt ihn zurück.
+    var finishedDayID: UUID?
     /// Liefert die aktuellen Einstellungen (aus `PowerSettingsStore`).
     @ObservationIgnored var powerSettings: () -> PowerSettings = { .standard }
     @ObservationIgnored var automationSettings: () -> AutomationSettings = { .standard }
     /// Skigebiet für den Auto-Stopp (verlassen = Tag beenden).
     @ObservationIgnored var resortRegion: ResortRegion?
     /// Wahrscheinlicher Sturz; die Oberfläche fragt „Alles in Ordnung?“.
-    var fallAlert: FallDetector.Alert?
+    var fallAlert: FallDetector.Alert? {
+        didSet { fallRaised = fallAlert == nil ? nil : fallAlert == oldValue ? fallRaised : .now }
+    }
+    /// Seit wann der Sturz-Hinweis ohne Antwort offen ist.
+    @ObservationIgnored private(set) var fallRaised: Date?
+    /// So lange hat man Zeit zu antworten, bevor die Crew den Sturz sieht, s.
+    static let fallAnswerTime: TimeInterval = 90
+    /// Sturz, auf den niemand geantwortet hat (für die Crew).
+    var unansweredFall: Date? {
+        guard let alert = fallAlert, let raised = fallRaised, Date.now.timeIntervalSince(raised) >= Self.fallAnswerTime else { return nil }
+        return alert.time
+    }
     @ObservationIgnored var fallDetector = FallDetector()
     /// Wird bei einem Sturz-Hinweis aufgerufen (Mitteilung, falls die App im Hintergrund ist).
     @ObservationIgnored var onFall: ((FallDetector.Alert) -> Void)?
@@ -123,6 +136,9 @@ final class TrackingService {
     }
 
     var isRecording: Bool { state == .recording }
+    /// Tempo und Höchsttempo ungedrosselt, auch im Hintergrund (Sperrbildschirm), m/s.
+    var liveSpeed: Double { engine.metrics.currentSpeed }
+    var liveMaxSpeed: Double { engine.metrics.maxSpeed }
 
     /// Rohdaten-Dateien der laufenden Aufnahme (dürfen nicht gelöscht werden).
     var currentRawFiles: Set<URL> {
@@ -152,6 +168,7 @@ final class TrackingService {
         errorMessage = nil
         resumedAfterRestart = false
         autoStopReason = nil
+        finishedDayID = nil
         do {
             mode = trackingMode()
             let day = try repository.startDay(at: .now, mode: mode)
@@ -213,6 +230,9 @@ final class TrackingService {
         dayLocations = []
         dayAltitudes = []
         memoryImu = []
+        let finished = day?.id
+        // Ein Fehlstart ist kein Skitag: kein Rückblick auf leere Werte.
+        if mode == .ski, !segments.isEmpty || (day?.runCount ?? 0) > 0 { finishedDayID = finished }
         day = nil
         activeDayID = nil
         dayPoints = []
@@ -220,7 +240,7 @@ final class TrackingService {
         workingTechnique = LiveTechnique()
         state = .idle
         publish()
-        onDayFinished?()
+        onDayFinished?(finished)
     }
 
     /// Speichert sofort (z. B. wenn die App in den Hintergrund geht).

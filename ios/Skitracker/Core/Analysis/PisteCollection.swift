@@ -47,14 +47,21 @@ nonisolated struct PisteCollection: Sendable {
 
     func items(_ level: Level) -> [Item] { items.filter { $0.level == level } }
 
-    init(resort: Resort, records: RecordBook) {
-        // Eine Zeile je Pistennummer; Schwierigkeit vom längsten Weg der Gruppe.
+    /// Die Pisten, die überall in der App als „Pisten des Skigebiets“ gezählt werden: mit Nummer, ohne
+    /// Verbindungswege. Je Nummer der längste Weg.
+    static func numberedPistes(of resort: Resort) -> [String: Piste] {
         var byKey: [String: Piste] = [:]
         for p in resort.pistes where !p.isArea && !p.isConnection {
             guard let ref = p.ref, !ref.isEmpty else { continue }
             if let old = byKey[p.groupKey], old.length >= p.length { continue }
             byKey[p.groupKey] = p
         }
+        return byKey
+    }
+
+    init(resort: Resort, records: RecordBook) {
+        // Eine Zeile je Pistennummer; Schwierigkeit vom längsten Weg der Gruppe.
+        let byKey = Self.numberedPistes(of: resort)
         items = byKey.map { key, p in
             Item(key: key, ref: p.ref!, title: p.title, level: Level(p.difficulty), difficulty: p.difficulty,
                  count: records.pistes[key]?.count ?? 0)

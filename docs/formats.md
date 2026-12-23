@@ -94,6 +94,10 @@ Referenz: `ios/Skitracker/Infrastructure/Backup/BackupService.swift`.
 }
 ```
 
+Seit iOS 4.0 darf ein Tag `edits` haben (Korrekturen von Hand, `features/day-edit.md`):
+`{"trimStart": "<ISO 8601>", "trimEnd": "<ISO 8601>", "kinds": [{"start": "…", "end": "…", "kind": "run"}], "original": {…}}`.
+`points` bleibt dabei ungekürzt; die Kennzahlen des Tages sind schon die korrigierten, `original` enthält die davor.
+
 Daten ISO 8601, Schlüssel sortiert. `fusedRuns` (seit iOS 2.3) fehlt, wenn ein Tag keine fusionierte Abfahrt hat.
 Erkannte Abfahrten/Liftfahrten sind **nicht** im Backup, sie werden nach dem
 Einlesen aus den Punkten neu berechnet. Unbekannte Felder beim Lesen ignorieren, fehlende tolerant behandeln.
@@ -119,6 +123,8 @@ Referenz: `ios/Skitracker/Resources/Resorts/<id>/` (erzeugt mit `ios/Tools/fetch
 `<id>.resort.json` (Name, Grenzen, Teilgebiete), `<id>.runs.geojson`, `<id>.lifts.geojson` (OpenSkiMap, ODbL),
 `<id>.basemap.pmtiles`, `<id>.terrain.pmtiles`, `<id>.pistenplan.jpg` + `.json` (Passpunkte `points`,
 aufgemalte Pistennummern `labels` mit `ref`, `x`, `y` in Pixeln des Originalbilds; `labels` darf fehlen).
+`<id>.hours.json` (seit iOS 4.0, darf fehlen): übliche Betriebszeiten, `{"asOf": …, "source": …, "lifts": {"lift:A1": [510, 960]}}`,
+Minuten ab Mitternacht Ortszeit.
 Die Dateien sind plattformneutral. Android nutzt dieselben Dateien (beim ersten Sync entscheiden: aus
 `ios/` mit einbinden oder nach `shared/` verschieben).
 Seit iOS 3.0 liest die App aus `runs.geojson` auch die **Höhe je Punkt** (dritte Koordinate) für die Navigation
@@ -181,8 +187,12 @@ Die App findet sie auch mitten in einer Nachricht.
 **Verschlüsselt** (AES-256-GCM): `base64url(Nonce 12 Byte | Text | Prüfsumme 16 Byte)`, mitgeprüft wird
 `skitracker-crew-1|<crew>|<mitglied>|<profile oder position>`. Inhalt JSON:
 - Profil `{"name":"Zoë","color":"#7A5CFF"}` (Name höchstens 40 Zeichen)
+  - seit iOS 4.0 wahlweise `"meet":{"t":1797940800,"lat":46.98,"lon":10.31,"title":"Idalp","at":1797944400}`: Treffpunkt, `t` = gesetzt
+    am, `at` = ausgemachte Zeit (darf fehlen), Titel höchstens 40 Zeichen. Es gilt der neueste aller Mitglieder; ohne
+    `lat`/`lon` ist er aufgehoben. Verfällt 10 h nach `at` bzw. `t`.
 - Position `{"t":1797940800,"lat":46.98123,"lon":10.31456,"speed":13.4,"activity":"run"}`: `t` in s seit 1970, 5 Nachkommastellen,
   Tempo in m/s, `activity` = `run`, `lift` oder `idle` (Unbekanntes wie `idle` behandeln)
+  - seit iOS 4.0 wahlweise `"fall":1797940800`: unbeantworteter Sturz-Hinweis, Zeitpunkt in s seit 1970
 
 **Prüf-Datensatz** (in den Tests beider Apps, ergibt genau die zwei Beispiele oben): Crew `AQEBAQEBAQEBAQEBAQEBAQ`, Mitglied
 `AgICAgICAgICAgICAgICAg`, Schlüssel `AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`

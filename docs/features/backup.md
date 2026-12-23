@@ -1,6 +1,6 @@
 # Backup exportieren und einlesen
 
-**Stand:** iOS ✅ seit 1.0 · Android ⏳
+**Stand:** iOS ✅ seit 1.0, automatisch seit 4.0 · Android: siehe `README.md`, automatisch ⏳
 
 ## Was es tut
 Sichert alle Skitage in eine Datei und liest sie wieder ein (Pflicht, weil Daten nur lokal liegen).
@@ -9,6 +9,10 @@ Sichert alle Skitage in eine Datei und liest sie wieder ein (Pflicht, weil Daten
 - Einstellungen → Export: JSON-Datei über das Teilen-Menü / Dateien.
 - Import: Datei wählen, vorhandene Tage (gleiche ID) werden nicht doppelt angelegt.
 - Format in `docs/formats.md`; Abschnitte werden nach dem Import neu berechnet.
+- **Automatisch** (seit iOS 4.0, Standard an): nach jedem Skitag eine Datei nach „Auf meinem iPhone → Skitracker →
+  Backups“. Die letzten 3 bleiben, eigene Dateien dort werden nie angefasst.
+- Diese Dateien verschwinden mit der App. Deshalb erinnern die Einstellungen nach 14 Tagen ohne eigenen Export an eine
+  Kopie außerhalb des iPhones.
 - **Plattformübergreifend:** Ein iPhone-Backup muss auf Android lesbar sein und umgekehrt.
 
 ## Referenz-Code

@@ -11,8 +11,15 @@ final class CrewStore {
     var needsName: Bool { [String(localized: "Ich"), ""].contains(myName.trimmingCharacters(in: .whitespaces)) }
     /// Farbe deines Avatars.
     var myColor: String { didSet { save(); onProfileChanged?() } }
-    /// Beispielfreund anzeigen (Standard an).
-    var showDemoFriend: Bool { didSet { save() } }
+    /// Von Hand gewählt, ob der Beispielfreund mitfährt; nil = nur, solange es noch keine echte Crew gibt.
+    private var demoChoice: Bool? { didSet { save() } }
+    /// Ob es echte Freunde gibt (Live-Crew).
+    @ObservationIgnored var hasLiveCrew: () -> Bool = { false }
+    /// Beispielfreund anzeigen.
+    var showDemoFriend: Bool {
+        get { demoChoice ?? (friends.isEmpty && !hasLiveCrew()) }
+        set { demoChoice = newValue }
+    }
     private(set) var friends: [CrewCard] = []
     /// Live-Position des Beispielfreunds (alle paar Sekunden neu).
     private(set) var demoPosition: DemoFriend.Position?
@@ -32,7 +39,9 @@ final class CrewStore {
     private struct Stored: Codable {
         var myName: String
         var myColor: String
+        /// Bis Version 3.5 immer mitgespeichert, sagt also nichts über den Wunsch; nur noch für ältere Versionen geschrieben.
         var showDemoFriend: Bool
+        var demoChoice: Bool?
         var friends: [CrewCard]
     }
 
@@ -45,14 +54,14 @@ final class CrewStore {
         }
         myName = stored?.myName ?? String(localized: "Ich")
         myColor = stored?.myColor ?? Self.palette[0]
-        showDemoFriend = stored?.showDemoFriend ?? true
+        demoChoice = stored?.demoChoice
         friends = stored?.friends ?? []
     }
 
     private func save() {
         guard let file else { return }
         let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601
-        let stored = Stored(myName: myName, myColor: myColor, showDemoFriend: showDemoFriend, friends: friends)
+        let stored = Stored(myName: myName, myColor: myColor, showDemoFriend: demoChoice ?? true, demoChoice: demoChoice, friends: friends)
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? e.encode(stored).write(to: file, options: .atomic)
     }

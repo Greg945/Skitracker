@@ -51,10 +51,13 @@ extension BigNumber {
 /// Knopf, der beim Antippen nachgibt (Feder) und kurz vibriert. Für Karten und Kacheln.
 struct PressableStyle: ButtonStyle {
     var scale: CGFloat = 0.96
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? scale : 1)
+            .environment(\.isTappable, true)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
+            .opacity(configuration.isPressed && reduceMotion ? 0.7 : 1)
             .animation(Motion.press, value: configuration.isPressed)
             .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, new in new }
     }
@@ -66,7 +69,8 @@ extension ButtonStyle where Self == PressableStyle {
 
 // MARK: - Unter-Tabs
 
-/// Unter-Tabs als Pillen in einer waagerechten Leiste. Die Auswahl gleitet als Kobalt-Sticker.
+/// Unter-Tabs als Pillen nebeneinander, gleich breit verteilt. Ist wenig Platz (große Schrift), fallen zuerst
+/// die Symbole weg, erst danach lässt sich die Leiste schieben. Die Auswahl gleitet als Kobalt-Sticker.
 struct SegmentTabs<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(value: Value, title: String, systemImage: String?)]
@@ -74,52 +78,53 @@ struct SegmentTabs<Value: Hashable>: View {
     @Namespace private var ns
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Spacing.s) {
-                    ForEach(Array(options.enumerated()), id: \.offset) { index, option in
-                        let selected = option.value == selection
-                        Button {
-                            withAnimation(Motion.bouncy) { selection = option.value }
-                        } label: {
-                            HStack(spacing: Spacing.xs) {
-                                if let image = option.systemImage {
-                                    Image(systemName: image).font(.caption.weight(.bold))
-                                }
-                                Text(option.title)
-                                    .font(.system(.subheadline, weight: .bold))
-                                    .lineLimit(1)
-                            }
-                            .foregroundStyle(selected ? Theme.onAccent : Theme.textSecondary)
-                            .padding(.horizontal, Spacing.m + 2)
-                            .frame(height: 38)
-                            .background {
-                                if selected {
-                                    CapsuleSticker(fill: Theme.cobalt, offset: 2.5)
-                                        .matchedGeometryEffect(id: "pill", in: ns)
-                                } else {
-                                    Capsule().fill(Theme.surface)
-                                        .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1.5))
-                                }
-                            }
+        ViewThatFits(in: .horizontal) {
+            row(icons: true, fill: true)
+            row(icons: false, fill: true)
+            ScrollView(.horizontal, showsIndicators: false) { row(icons: false, fill: false) }
+        }
+        .padding(.vertical, Spacing.xs)
+        .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    private func row(icons: Bool, fill: Bool) -> some View {
+        HStack(spacing: Spacing.s) {
+            ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                let selected = option.value == selection
+                Button {
+                    withAnimation(Motion.bouncy) { selection = option.value }
+                } label: {
+                    HStack(spacing: Spacing.xs) {
+                        if icons, let image = option.systemImage {
+                            Image(systemName: image).font(.caption.weight(.bold))
                         }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel(option.title)
-                        .id(index)
-                        .accessibilityIdentifier("\(identifier).\(index)")
-                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        Text(option.title)
+                            .font(.system(.subheadline, weight: .bold))
+                            .lineLimit(1)
+                            .fixedSize()
                     }
+                    .foregroundStyle(selected ? Theme.onAccent : Theme.textSecondary)
+                    .padding(.horizontal, Spacing.m)
+                    .frame(maxWidth: fill ? .infinity : nil)
+                    .frame(height: 44)
+                    .background {
+                        if selected {
+                            CapsuleSticker(fill: Theme.cobalt, offset: 2.5)
+                                .matchedGeometryEffect(id: "pill", in: ns)
+                        } else {
+                            Capsule().fill(Theme.surface)
+                                .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1.5))
+                        }
+                    }
+                    .contentShape(Capsule())
                 }
-                .padding(.horizontal, Spacing.l)
-                .padding(.vertical, Spacing.xs)
-            }
-            .sensoryFeedback(.selection, trigger: selection)
-            .onChange(of: selection) { _, new in
-                if let i = options.firstIndex(where: { $0.value == new }) {
-                    withAnimation(Motion.enter) { proxy.scrollTo(i, anchor: .center) }
-                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(option.title)
+                .accessibilityIdentifier("\(identifier).\(index)")
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        .padding(.horizontal, Spacing.l)
     }
 }
 
@@ -256,23 +261,56 @@ struct StatTile: View {
                     .padding(.top, 2)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(Spacing.m)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5))
+        .background { StickerShape(radius: Radius.m, raised: action != nil) }
         .contentShape(RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
 
-/// Raster aus `StatTile`s.
+/// Raster aus `StatTile`s: gleich breite Spalten, alle Kacheln einer Zeile gleich hoch.
 struct TileGrid<Content: View>: View {
     var columns = 3
     @ViewBuilder let content: Content
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.s, alignment: .top), count: columns),
-                  spacing: Spacing.s) { content }
+        TileLayout(columns: columns, spacing: Spacing.s) { content }
+    }
+}
+
+/// Gleich breite Spalten; die höchste Kachel bestimmt die Höhe ihrer Zeile.
+struct TileLayout: Layout {
+    var columns: Int
+    var spacing: CGFloat
+
+    private func columnWidth(_ width: CGFloat) -> CGFloat {
+        max(0, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+    }
+
+    private func rowHeights(_ subviews: Subviews, width: CGFloat) -> [CGFloat] {
+        stride(from: 0, to: subviews.count, by: columns).map { first in
+            subviews[first..<min(first + columns, subviews.count)]
+                .map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }.max() ?? 0
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 0)).width
+        let rows = rowHeights(subviews, width: columnWidth(width))
+        return CGSize(width: width, height: rows.reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let width = columnWidth(bounds.width)
+        var y = bounds.minY
+        for (row, height) in rowHeights(subviews, width: width).enumerated() {
+            for column in 0..<columns where row * columns + column < subviews.count {
+                subviews[row * columns + column].place(at: CGPoint(x: bounds.minX + CGFloat(column) * (width + spacing), y: y),
+                                                       proposal: ProposedViewSize(width: width, height: height))
+            }
+            y += height + spacing
+        }
     }
 }
 
@@ -468,7 +506,7 @@ struct PageScroll<Content: View>: View {
 /// Wechsel zwischen Unter-Seiten: kurzes Einschieben von der Seite.
 extension AnyTransition {
     static var page: AnyTransition {
-        .asymmetric(insertion: .opacity.combined(with: .offset(x: 24)), removal: .opacity)
+        Motion.isReduced ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(x: 24)), removal: .opacity)
     }
 }
 

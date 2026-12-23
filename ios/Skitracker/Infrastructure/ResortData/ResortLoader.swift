@@ -66,6 +66,12 @@ nonisolated struct ResortLoader: Sendable {
         return try? JSONDecoder().decode(PisteVideoCatalog.self, from: data)
     }
 
+    /// Übliche Betriebszeiten der Lifte (`<id>.hours.json`), für den Heimweg ohne Netz.
+    func liftHours(_ id: String) -> LiftHours? {
+        guard let url = try? url(id, "hours.json"), let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(LiftHours.self, from: data)
+    }
+
     /// Das Skigebiet, in dem die Punkte (überwiegend) liegen.
     func resort(containing points: [TrackPoint]) -> Resort? {
         guard !points.isEmpty else { return nil }

@@ -15,7 +15,7 @@ struct FusionSection: View {
     @State private var failed = false
 
     var body: some View {
-        Section {
+        FoldCard("Bahn und Rohdaten", summary: fused == nil ? "nur GPS" : "GPS + Sensoren", identifier: "fusion.fold") {
             if let fused {
                 let q = fused.quality
                 LabeledContent {
@@ -76,8 +76,6 @@ struct FusionSection: View {
                         .font(.footnote).foregroundStyle(Theme.warning)
                 }
             }
-        } header: {
-            Text("Bahn")
         } footer: {
             Text(fused == nil
                  ? "Mit den Profilen „Technik“ oder „Maximal“ speichert die App Bewegungs-Rohdaten und rechnet GPS, Beschleunigung, Gyroskop und Barometer je Abfahrt zu einer geglätteten Bahn zusammen."
@@ -102,7 +100,7 @@ struct FusionSection: View {
 #Preview {
     let environment = AppEnvironment.preview
     let day = SkiDayRecord(startDate: .now)
-    return List {
+    return ScrollView {
         FusionSection(day: day, segment: Segment(kind: .run, start: .now, end: .now + 60, startIndex: 0, endIndex: 1),
                       fused: nil)
     }

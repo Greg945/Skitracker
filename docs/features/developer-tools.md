@@ -6,6 +6,7 @@
 Hilft beim Prüfen ohne echten Skitag.
 
 ## Verhalten
+- Seit iOS 4.0 ist der Abschnitt „Entwickler“ versteckt: siebenmal auf die Version tippen blendet ihn ein und aus.
 - Einstellungen → Entwickler → **Sensoren live**: Rohwerte aller Sensoren mit Rate, Alter, Zählern.
 - **Sensor-Labor** (wie phyphox): 10 Sensoren mit Live-Kurven, CSV-Export, Experimente Hangneigung und Höhen-Vergleich.
 - **Replay-Diagnose / Testmodus**: `.skireplay` in die echte Pipeline einspeisen, Tempo bis 300× oder sofort.

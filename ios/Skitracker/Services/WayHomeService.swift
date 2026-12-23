@@ -1,0 +1,98 @@
+import Foundation
+import Observation
+import UserNotifications
+
+/// „Spätestens 15:20 los“: rechnet aus Netz, Betriebszeiten und Können, bis wann der Heimweg noch klappt.
+/// Rechnet ohne Netz mit den üblichen Zeiten; ein frischer Stand von heute geht vor.
+@Observable
+final class WayHomeService {
+    struct Info: Hashable {
+        /// Späteste Abfahrt.
+        var latest: Date
+        var base: WayHome.Base
+        /// Der Lift, der knapp wird; nil = man kommt ohne Lift ins Tal.
+        var lift: String?
+        /// Zeiten vom heutigen Stand (sonst aus dem Paket).
+        var isLive: Bool
+
+        func remaining(at now: Date) -> TimeInterval { latest.timeIntervalSince(now) }
+    }
+
+    private(set) var info: Info?
+    /// Es gibt heute keinen Weg mehr mit Lift und Ski (nur wenn der Standort im Gebiet liegt).
+    private(set) var isStranded = false
+
+    var base: WayHome.Base { didSet { defaults.set(base.rawValue, forKey: "homeBase"); reset() } }
+    /// Mitteilung, wenn es während der Aufzeichnung knapp wird.
+    var remind: Bool { didSet { defaults.set(remind, forKey: "homeReminder") } }
+
+    /// So viel vorher kommt die Mitteilung, s.
+    static let reminderLead: TimeInterval = 30 * 60
+    static let notificationID = "wayhome.reminder"
+    static let updateInterval: TimeInterval = 60
+
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var model: WayHome?
+    @ObservationIgnored private var modelKey: Key?
+    @ObservationIgnored private var lastUpdate = Date.distantPast
+    @ObservationIgnored private var updating = false
+    @ObservationIgnored private var remindedOn: Date?
+
+    private struct Key: Hashable {
+        var base: WayHome.Base
+        var ability: SkiNetwork.Ability
+        var statusTime: Date?
+    }
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        base = defaults.string(forKey: "homeBase").flatMap(WayHome.Base.init(rawValue:)) ?? .ischgl
+        remind = defaults.object(forKey: "homeReminder") as? Bool ?? true
+    }
+
+    private func reset() {
+        model = nil; modelKey = nil; info = nil; isStranded = false
+        lastUpdate = .distantPast
+    }
+
+    /// Neu rechnen, höchstens einmal pro Minute. `location` nil = kein Standort im Gebiet.
+    func update(location: GeoPoint?, resort: Resort, network: SkiNetwork?, ability: SkiNetwork.Ability,
+                status: ResortStatus?, hours: LiftHours?, now: Date = .now, recording: Bool) async {
+        guard let network, let hours, !updating, abs(now.timeIntervalSince(lastUpdate)) >= Self.updateInterval else { return }
+        guard let location, resort.manifest.contains(location) else { info = nil; isStranded = false; return }
+        updating = true
+        defer { updating = false }
+        lastUpdate = now
+        let live = status.flatMap { SunService.calendar.isDate($0.asOf, inSameDayAs: now) ? $0 : nil }
+        let key = Key(base: base, ability: ability, statusTime: live?.fetched)
+        if modelKey != key || model == nil {
+            let base = base
+            let closing = hours.updated(with: live), closed = live?.closedGroups ?? []
+            model = await Task.detached(priority: .utility) {
+                WayHome(network: network, resort: resort, base: base, closing: closing, closedPistes: closed, ability: ability)
+            }.value
+            modelKey = key
+        }
+        let midnight = SunService.calendar.startOfDay(for: now)
+        guard let answer = model?.latestDeparture(from: location) else { info = nil; isStranded = true; return }
+        isStranded = false
+        let new = Info(latest: midnight.addingTimeInterval(answer.latest), base: base,
+                       lift: answer.criticalLift.map(resort.title(forGroup:)), isLive: live != nil)
+        if new != info { info = new }
+        if recording { remindIfNeeded(new, now: now) }
+    }
+
+    private func remindIfNeeded(_ info: Info, now: Date) {
+        guard remind, let lift = info.lift else { return }
+        let left = info.remaining(at: now)
+        guard left > 0, left <= Self.reminderLead else { return }
+        if let last = remindedOn, SunService.calendar.isDate(last, inSameDayAs: now) { return }
+        remindedOn = now
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Zeit für den Heimweg")
+        content.body = String(localized: "Fahr spätestens um \(SunText.time(info.latest)) Uhr los, sonst wird \(lift) knapp für den Weg nach \(info.base.title).")
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        Task { try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.notificationID, content: content, trigger: nil)) }
+    }
+}

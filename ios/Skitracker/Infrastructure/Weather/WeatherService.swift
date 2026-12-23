@@ -22,6 +22,7 @@ final class WeatherService {
         self.session = session
         if sample {
             weather = try? OpenMeteo.parse(Data(WeatherSample.json.utf8), fetched: .now)
+            weather?.summit.hours = WeatherSample.hours()
         } else if let cacheURL, let data = try? Data(contentsOf: cacheURL) {
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601

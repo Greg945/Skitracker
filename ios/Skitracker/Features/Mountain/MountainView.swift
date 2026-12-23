@@ -1,10 +1,9 @@
 import SwiftData
 import SwiftUI
-import UIKit
 
-/// Berg: das Skigebiet und was du dort schon kennst, in fünf Unter-Tabs. Übersicht (Landschaft mit
-/// Wetter, Fortschritt, Pistenplan), Pisten (Fortschritt in Prozent, nächste offene Piste), Navi
-/// (Route zu Lift oder Piste), Lifte (Wartezeiten, deine Lifte) und Plan (Pistenplan mit Standort).
+/// Berg: das Skigebiet in drei Unter-Tabs. Übersicht (was heute zählt: offen, Wetter, Lawinen, Heimweg, Freunde),
+/// Pisten & Lifte (dein Fortschritt und deine Lifte mit Wartezeiten) und Navi (Route zu Lift oder Piste).
+/// Der Pistenplan liegt auf „Heute“ neben der Karte.
 struct MountainView: View {
     typealias Page = AppRouter.MountainPage
 
@@ -25,10 +24,8 @@ struct MountainView: View {
                         TabHeader(title: String(localized: "Berg"), subtitle: resort.manifest.name,
                                   doodle: router.mountainPage.doodle, doodleBlob: Theme.violetSoft, page: $router.mountainPage,
                                   pages: [(.overview, String(localized: "Übersicht"), "mountain.2.fill"),
-                                          (.pistes, String(localized: "Pisten"), "flag.checkered"),
-                                          (.navigate, String(localized: "Navi"), "location.north.line.fill"),
-                                          (.lifts, String(localized: "Lifte"), "cablecar.fill"),
-                                          (.plan, String(localized: "Plan"), "map.fill")],
+                                          (.pistes, String(localized: "Pisten & Lifte"), "flag.checkered"),
+                                          (.navigate, String(localized: "Navi"), "location.north.line.fill")],
                                   identifier: "mountain.tabs") {
                             SettingsButton(floating: true)
                         }
@@ -37,8 +34,6 @@ struct MountainView: View {
                             case .overview: overview(resort)
                             case .pistes: PistesPage(resort: resort, totals: totals) { selection = $0 }
                             case .navigate: NavigatePage(resort: resort)
-                            case .lifts: liftsPage(resort)
-                            case .plan: PistePlanView(resortID: resort.id)
                             }
                         }
                         .transition(.page)
@@ -54,6 +49,7 @@ struct MountainView: View {
             }
             .background { AppBackground() }
             .toolbar(.hidden, for: .navigationBar)
+            .task { await environment.status.refresh() }
             .task(id: days.map(\.id)) { totals = SeasonTotals.compute(days: days, environment: environment) }
         }
         .accessibilityIdentifier("mountain.screen")
@@ -62,190 +58,67 @@ struct MountainView: View {
     // MARK: Übersicht
 
     private func overview(_ resort: Resort) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                hero(resort)
-                VStack(alignment: .leading, spacing: Spacing.l) {
-                    if let totals { progressTiles(totals, resort) }
-                    if let pin = environment.friendsOnMountain.first {
-                        Button { environment.router.tab = .today } label: {
-                            HStack(spacing: Spacing.m) {
-                                AvatarSticker(initial: pin.initial, color: pin.color, size: 40)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(pin.name) ist gerade am Berg").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                                    Text(pin.detail).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary).lineLimit(1)
-                                }
-                                Spacer()
-                                Image(systemName: "map.fill").font(.footnote.weight(.bold)).foregroundStyle(Theme.ink)
-                            }
-                            .card(padding: Spacing.m)
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityIdentifier("mountain.friend")
-                    }
-                    PlanCard(resortID: resort.id)
-                    if environment.weather.isAvailable { WeatherCard() }
-                }
-                .padding(.horizontal, Spacing.l)
-                .padding(.top, -Spacing.xxl)
-                .padding(.bottom, Spacing.xxl * 2)
-            }
-        }
-        .onAppear { environment.crew.startLive() }
-        .onDisappear { environment.crew.stopLive() }
-    }
-
-    private func hero(_ resort: Resort) -> some View {
-        AlpineScene(showRun: true, peaksTrailing: true)
-            .frame(height: 300)
-            .overlay(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: Spacing.s) {
-                    StickerChip(text: subtitle(resort), systemImage: "snowflake", fill: .white)
-                    if let w = environment.weather.weather {
-                        StickerChip(text: "\(Int(w.valley.current.temperature.rounded()))° im Tal", systemImage: "thermometer.medium", fill: .white)
-                        StickerChip(text: "\(Int(w.summit.current.temperature.rounded()))° am Berg", systemImage: "thermometer.snowflake", fill: Theme.marker)
-                    }
-                }
-                .padding(.horizontal, Spacing.l)
-                .padding(.top, Spacing.l)
-            }
-    }
-
-    private func subtitle(_ resort: Resort) -> String {
-        let pistes = Set(resort.pistes.filter { !$0.isArea }.map(\.groupKey)).count
-        let lifts = Set(resort.lifts.map(\.groupKey)).count
-        return String(localized: "\(pistes) Pisten · \(lifts) Lifte · offline")
-    }
-
-    private func progressTiles(_ t: SeasonTotals, _ resort: Resort) -> some View {
-        HStack(alignment: .top, spacing: Spacing.m) {
-            if let collection = t.collection {
-                Button {
-                    environment.router.mountainPage = .pistes
-                } label: {
-                    VStack(alignment: .leading, spacing: Spacing.m) {
-                        PercentRing(progress: collection.progress, size: 64, lineWidth: 8)
-                        VStack(alignment: .leading, spacing: Spacing.xxs) {
-                            Text("Pisten").appText(.eyebrow).foregroundStyle(Theme.textSecondary)
-                            Text("\(collection.drivenCount) von \(collection.items.count)")
-                                .font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
-                    .card(radius: Radius.l)
-                }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier("stats.collection")
-            }
-            if t.waits.liftRides > 0 {
-                NavigationLink {
-                    WaitTimesView(waits: t.waits, resort: resort)
-                } label: {
-                    VStack(alignment: .leading, spacing: Spacing.m) {
-                        BigNumber(formatted: Format.duration(t.waits.total), style: .metric)
-                            .frame(height: 64, alignment: .bottomLeading)
-                        VStack(alignment: .leading, spacing: Spacing.xxs) {
-                            Text("Wartezeit").appText(.eyebrow).foregroundStyle(Theme.textSecondary)
-                            Text("an \(t.waits.liftRides) Liftfahrten")
-                                .font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
-                    .card(radius: Radius.l, fill: Theme.markerSoft)
-                }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier("stats.waits")
-            }
-        }
-    }
-
-    // MARK: Lifte
-
-    private func liftsPage(_ resort: Resort) -> some View {
         PageScroll {
-            if let t = totals {
-                if t.waits.liftRides > 0 {
-                    NavigationLink {
-                        WaitTimesView(waits: t.waits, resort: resort)
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: Spacing.xs) {
-                                Text("Wartezeiten").appText(.eyebrow).foregroundStyle(Theme.ink.opacity(0.7))
-                                BigNumber(formatted: Format.duration(t.waits.total), style: .metric)
-                                Text("an \(t.waits.liftRides) Liftfahrten angestanden").font(.footnote.weight(.semibold))
-                            }
-                            Spacer()
-                            Image(systemName: "hourglass").font(.system(size: 34, weight: .heavy))
-                        }
-                        .foregroundStyle(Theme.ink)
-                        .card(fill: Theme.violetSoft)
-                    }
-                    .buttonStyle(.pressable)
-                }
-                let rows = t.records.lifts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }
-                SectionTitle(title: "Deine Lifte", systemImage: "cablecar.fill")
-                if rows.isEmpty {
-                    DoodleEmptyState(doodle: .gondola, title: "Noch keine Liftfahrt",
-                                     message: "Nach dem ersten Lift steht er hier mit Zählstrich.", blob: Theme.violetSoft)
-                } else {
-                    let maxCount = rows.map(\.value).max() ?? 1
-                    VStack(spacing: Spacing.s) {
-                        ForEach(rows, id: \.key) { key, count in
-                            Button {
-                                if let lift = resort.lift(forGroup: key) { selection = .lift(lift) }
-                            } label: {
-                                HStack(spacing: Spacing.m) {
-                                    Image(systemName: "cablecar.fill").font(.footnote.weight(.bold)).foregroundStyle(Theme.ink)
-                                        .frame(width: 30, height: 30)
-                                        .background(Circle().fill(Theme.cobaltSoft))
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(resort.title(forGroup: key)).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                                        GeometryReader { geo in
-                                            Capsule().fill(Theme.cobalt)
-                                                .frame(width: max(6, geo.size.width * Double(count) / Double(maxCount)), height: 6)
-                                        }
-                                        .frame(height: 6)
-                                    }
-                                    Text("\(count)×").font(.subheadline.weight(.heavy)).monospacedDigit().foregroundStyle(Theme.textPrimary)
-                                }
-                            }
-                            .buttonStyle(.pressable)
-                        }
+            ResortStatusCard(resort: resort)
+            WayHomeRow()
+            if environment.weather.isAvailable { WeatherCard() }
+            AvalancheRow()
+            if let pin = environment.friendsOnMountain.first {
+                Button { environment.router.tab = .today } label: {
+                    HStack {
+                        FriendRow(pin: pin)
+                        Image(systemName: "map.fill").font(.footnote.weight(.bold)).foregroundStyle(Theme.ink)
                     }
                     .card(padding: Spacing.m)
                 }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("mountain.friend")
             }
+            Button {
+                environment.router.mapMode = .plan
+                environment.router.tab = .today
+            } label: { Label("Pistenplan öffnen", systemImage: "map") }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityIdentifier("mountain.plan")
+            Text(subtitle(resort)).font(.caption).foregroundStyle(Theme.textTertiary)
         }
+        .onAppear { environment.crew.startLive(); environment.compass.start() }
+        .onDisappear { environment.crew.stopLive(); environment.compass.stop() }
+        .task(id: environment.compass.location) { await environment.updateWayHome(location: environment.ownLocation) }
+    }
+
+    /// Dieselbe Zählung wie im Fortschritt: Pisten mit Nummer.
+    private func subtitle(_ resort: Resort) -> String {
+        let pistes = PisteCollection.numberedPistes(of: resort).count
+        let lifts = Set(resort.lifts.map(\.groupKey)).count
+        return String(localized: "Karte offline an Bord: \(pistes) Pisten mit Nummer, \(lifts) Lifte")
     }
 }
 
 // MARK: - Pisten (P1)
 
-/// Pisten-Fortschritt wie bei Nieve: großer Ring, „109 von 322 Pisten“, „noch 52 bis 50 %“, Balken je Farbe,
-/// die nächste offene Piste in deiner Nähe und alle Pisten zum Abhaken.
+/// Pisten: Fortschritt über alle Winter, die nächste Piste in deiner Nähe und alle zum Abhaken.
+/// Lifte: wie oft du welchen genommen hast und wie lange du angestanden bist.
 private struct PistesPage: View {
     @Environment(AppEnvironment.self) private var environment
     let resort: Resort
     let totals: SeasonTotals?
     let onSelect: (MapSelection) -> Void
     @State private var level: PisteCollection.Level = .blue
+    @State private var showsLifts = false
 
     var body: some View {
         PageScroll {
             if let collection = totals?.collection, let totals {
+                GroupPicker(selection: $showsLifts, options: [(false, String(localized: "Pisten")), (true, String(localized: "Lifte"))])
+                    .accessibilityIdentifier("pistes.group")
+                if showsLifts { lifts(totals) } else {
                 progressCard(collection)
                 nextPiste(collection)
-                NavigationLink {
-                    PisteCollectionView(collection: collection, records: totals.records)
-                        .navigationTitle("Pisten-Sammlung")
-                } label: {
-                    Label("Sammlung und Abzeichen", systemImage: "seal.fill")
-                }
-                .buttonStyle(SecondaryButtonStyle())
-                .accessibilityIdentifier("pistes.collection")
                 let levels = collection.levels.map(\.level)
                 GroupPicker(selection: $level, options: levels.map { ($0, $0.title) })
                 checklist(collection.items(levels.contains(level) ? level : levels.first ?? .blue), totals: totals)
+                }
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 200)
             }
@@ -254,21 +127,67 @@ private struct PistesPage: View {
         .onDisappear { environment.compass.stop() }
     }
 
+    @ViewBuilder
+    private func lifts(_ t: SeasonTotals) -> some View {
+        if t.waits.liftRides > 0, t.waits.total > 0 {
+            NavigationLink { WaitTimesView(waits: t.waits, resort: resort) } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
+                        Text("Insgesamt angestanden").appText(.eyebrow).foregroundStyle(Theme.textSecondary)
+                        BigNumber(formatted: Format.duration(t.waits.total), style: .metric)
+                        Text("bei \(t.waits.liftRides) Liftfahrten").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                }
+                .card()
+            }
+            .buttonStyle(.pressable)
+            .accessibilityIdentifier("stats.waits")
+        }
+        let rows = t.records.lifts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }
+        if rows.isEmpty {
+            DoodleEmptyState(doodle: .gondola, title: "Noch keine Liftfahrt",
+                             message: "Nach dem ersten Lift steht er hier, mit Anzahl und Wartezeit.", blob: Theme.violetSoft)
+        } else {
+            let maxCount = rows.map(\.value).max() ?? 1
+            VStack(spacing: 0) {
+                ForEach(rows, id: \.key) { key, count in
+                    Button {
+                        if let lift = resort.lift(forGroup: key) { onSelect(.lift(lift)) }
+                    } label: {
+                        HStack(spacing: Spacing.m) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(resort.title(forGroup: key)).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                                GeometryReader { geo in
+                                    Capsule().fill(Theme.cobalt)
+                                        .frame(width: max(6, geo.size.width * Double(count) / Double(maxCount)), height: 6)
+                                }
+                                .frame(height: 6)
+                            }
+                            Text("\(count)×").font(.subheadline.weight(.heavy)).monospacedDigit().foregroundStyle(Theme.textPrimary)
+                        }
+                        .padding(.vertical, Spacing.s)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .card(padding: Spacing.m)
+        }
+    }
+
     private func progressCard(_ c: PisteCollection) -> some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: Spacing.xxs) {
-                    Text(resort.manifest.name).appText(.title).foregroundStyle(Theme.textPrimary).lineLimit(2)
-                    Label("Österreich · Schweiz", systemImage: "mappin.and.ellipse")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                    Text("\(c.drivenCount) von \(c.items.count)").appText(.title).monospacedDigit().foregroundStyle(Theme.textPrimary)
+                    Text("Pisten mit Nummer gefahren").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                 }
                 Spacer()
                 PercentRing(progress: c.progress, size: 88, lineWidth: 11)
             }
             HStack(alignment: .firstTextBaseline) {
-                Text("\(c.drivenCount)").font(.system(.title, weight: .heavy).width(.expanded)).foregroundStyle(Theme.textPrimary)
-                Text("von \(c.items.count) Pisten").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textSecondary)
-                Spacer()
                 if let next = c.nextMilestone {
                     Text("noch \(next.missing) bis \(Int(next.target * 100)) %")
                         .font(.subheadline.weight(.bold))
@@ -289,11 +208,11 @@ private struct PistesPage: View {
     private func nextPiste(_ c: PisteCollection) -> some View {
         let here = environment.compass.location.flatMap { resort.manifest.contains($0) ? $0 : nil }
             ?? resort.lifts.first { $0.groupKey == "lift:A1" }?.line.last
-        if let here, let next = c.nearestUndriven(to: here, resort: resort) {
+        if let here, let next = c.nearestUndriven(to: here, resort: resort, excluding: environment.status.fresh?.closedGroups ?? []) {
             VStack(alignment: .leading, spacing: Spacing.m) {
                 HStack(spacing: Spacing.s) {
                     Image(systemName: "flag.fill").font(.footnote.weight(.bold))
-                    Text("Nächste offene Piste").appText(.eyebrow)
+                    Text("Noch nicht gefahren, am nächsten").appText(.eyebrow)
                 }
                 .foregroundStyle(Color.white.opacity(0.75))
                 HStack(spacing: Spacing.m) {
@@ -425,6 +344,9 @@ struct NavigatePage: View {
                 .padding(Spacing.m)
                 .background(Theme.surface, in: Capsule())
                 .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1.5))
+                Toggle(isOn: $nav.speaks) { Label("Ansagen sprechen", systemImage: "speaker.wave.2.fill").font(.subheadline.weight(.semibold)) }
+                    .tint(Theme.cobalt)
+                    .accessibilityIdentifier("navigate.voice")
                 if failed {
                     Banner(text: String(localized: "Kein Weg gefunden. Probier ein anderes Können."), systemImage: "exclamationmark.triangle", tint: Theme.danger)
                 }
@@ -438,7 +360,12 @@ struct NavigatePage: View {
                                 } else {
                                     PisteDot(color: d.color, size: 16).frame(width: 30)
                                 }
-                                Text(d.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(d.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                                    if let state = environment.status.fresh?.state(forGroup: d.key), state != .open {
+                                        Text(StatusText.title(state)).font(.caption.weight(.semibold)).foregroundStyle(Theme.danger)
+                                    }
+                                }
                                 Spacer()
                                 if planning && goal == d.key { ProgressView() } else {
                                     Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
@@ -594,60 +521,6 @@ extension SkiRoute.Step {
             case .right: String(localized: "Rechts auf")
             case .straight: String(localized: "Weiter auf")
             }
-        }
-    }
-}
-
-/// Vorschau des Pistenplans; führt zum zoombaren Plan mit Standort.
-private struct PlanCard: View {
-    let resortID: String
-    @State private var thumbnail: UIImage?
-
-    var body: some View {
-        NavigationLink {
-            PistePlanView(resortID: resortID)
-                .navigationTitle("Pistenplan")
-                .navigationBarTitleDisplayMode(.inline)
-        } label: {
-            VStack(alignment: .leading, spacing: Spacing.m) {
-                Group {
-                    if let thumbnail {
-                        Image(uiImage: thumbnail)
-                            .resizable()
-                            .scaledToFill()
-                    } else {
-                        Theme.field
-                    }
-                }
-                .frame(height: 176)
-                .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: Radius.l - Spacing.s, style: .continuous))
-                HStack {
-                    VStack(alignment: .leading, spacing: Spacing.xxs) {
-                        Text("Pistenplan").font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                        Text("Zoombar, mit deinem Standort und deiner Crew")
-                            .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
-                    }
-                    Spacer()
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(Theme.marker)
-                        .frame(width: 40, height: 40)
-                        .background(Circle().fill(Theme.ink))
-                }
-                .padding(.horizontal, Spacing.xs)
-            }
-            .card(padding: Spacing.s, radius: Radius.l)
-        }
-        .buttonStyle(.pressable)
-        .accessibilityIdentifier("mountain.plan")
-        .task(id: resortID) {
-            guard thumbnail == nil,
-                  let url = Bundle.main.url(forResource: "\(resortID).pistenplan", withExtension: "jpg"),
-                  let image = UIImage(contentsOfFile: url.path) else { return }
-            let width: CGFloat = 900
-            let size = CGSize(width: width, height: width * image.size.height / max(image.size.width, 1))
-            thumbnail = await image.byPreparingThumbnail(ofSize: size)
         }
     }
 }

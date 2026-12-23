@@ -1,28 +1,17 @@
 import SwiftUI
 
-/// Genauigkeit & Akku (FUSION_PLAN 3.4): Vorlagen mit gemessenem Verbrauch, aufgelöster Plan
-/// („Details“), eigener Plan, „Maximal für heute“ und Speicher der Rohdaten.
+/// Genauigkeit & Akku (FUSION_PLAN 3.4): drei Vorlagen mit gemessenem Verbrauch und „Maximal für heute“.
+/// Alles Weitere (Maximal auf Dauer, eigener Plan, Drosselung, Rohdaten) steht unter „Erweitert“.
 struct PowerSettingsSection: View {
     @Environment(AppEnvironment.self) private var environment
-    @State private var showsDetails = false
-    @State private var usage = RawDataStore.Usage()
-    @State private var confirmDelete = false
 
     var body: some View {
-        @Bindable var store = environment.power
+        let store = environment.power
         let active = store.power.activeProfile()
         Section {
-            ForEach(PowerProfile.templates + [.custom]) { profile in
-                ProfileRow(profile: profile, selected: store.power.profile == profile,
-                           perHour: store.battery.perHour(profile, plan: store.power.plan(for: profile))) {
-                    if profile == .custom, store.power.customPlan == nil {
-                        store.power.customPlan = store.power.plan(for: store.power.profile)
-                    }
-                    store.power.profile = profile
-                }
-            }
-        } header: {
-            Text("Genauigkeit & Akku")
+            ForEach(Self.simple) { row($0) }
+            // Wer ein anderes Profil gewählt hat, sieht es auch hier.
+            if !Self.simple.contains(store.power.profile) { row(store.power.profile) }
         } footer: {
             Text(active.explanation + " " + rawHint(store.power.plan()))
         }
@@ -36,6 +25,53 @@ struct PowerSettingsSection: View {
         } footer: {
             Text("Stellt nur für heute auf „Maximal“ und fällt nach dem Skitag auf „\(store.power.profile.title)“ zurück.")
         }
+
+        Section {
+            NavigationLink("Erweitert") { SettingsPage(title: "Erweitert") { PowerAdvancedSection() } }
+                .accessibilityIdentifier("settings.powerAdvanced")
+        }
+        .onChange(of: store.power) { environment.tracking.settingsChanged() }
+    }
+
+    private static let simple: [PowerProfile] = [.batterySaver, .balanced, .technique]
+
+    private func row(_ profile: PowerProfile) -> some View {
+        let store = environment.power
+        return ProfileRow(profile: profile, selected: store.power.profile == profile,
+                          perHour: store.battery.perHour(profile, plan: store.power.plan(for: profile))) {
+            store.power.profile = profile
+        }
+    }
+
+    private func rawHint(_ plan: SensorPlan) -> String {
+        guard plan.motion.storesRaw else { return "" }
+        let mb = plan.rawMegabytesPerHour.formatted(.number.precision(.fractionLength(0)))
+        return String(localized: "Speichert etwa \(mb) MB Rohdaten pro Stunde Fahrt (im Lift pausiert).")
+    }
+}
+
+/// Für alle, die es genau wissen wollen: Maximal auf Dauer, eigener Plan, Technik-Analyse, Rohdaten.
+struct PowerAdvancedSection: View {
+    @Environment(AppEnvironment.self) private var environment
+    @State private var showsDetails = false
+    @State private var usage = RawDataStore.Usage()
+    @State private var confirmDelete = false
+
+    var body: some View {
+        @Bindable var store = environment.power
+        Section("Weitere Profile") {
+            ForEach([PowerProfile.precise, .custom]) { profile in
+                ProfileRow(profile: profile, selected: store.power.profile == profile,
+                           perHour: store.battery.perHour(profile, plan: store.power.plan(for: profile))) {
+                    if profile == .custom, store.power.customPlan == nil {
+                        store.power.customPlan = store.power.plan(for: store.power.profile)
+                    }
+                    store.power.profile = profile
+                }
+            }
+        }
+
+        MotionAnalysisSection()
 
         Section {
             if store.power.profile == .custom {
@@ -85,12 +121,6 @@ struct PowerSettingsSection: View {
             }
         }
         .onChange(of: store.power) { environment.tracking.settingsChanged() }
-    }
-
-    private func rawHint(_ plan: SensorPlan) -> String {
-        guard plan.motion.storesRaw else { return "" }
-        let mb = plan.rawMegabytesPerHour.formatted(.number.precision(.fractionLength(0)))
-        return String(localized: "Speichert etwa \(mb) MB Rohdaten pro Stunde Fahrt (im Lift pausiert).")
     }
 }
 

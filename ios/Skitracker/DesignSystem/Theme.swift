@@ -7,6 +7,8 @@ import SwiftUI
 // - Violett: Abfahrten, zweite Tafelfarbe, Abwechslung.
 // - Marker (Gletscher-Mint): Kontrast für Markierungen, Bestwerte, Sticker. Nur als Füllung mit Tinte darauf,
 //   nie als Schrift auf Papier; als Schrift `markerInk`.
+// - Regel: Gewählt ist immer Kobalt. Mint heißt „besonders gut“ (Bestwert, neu), nie „gewählt“.
+//   Den harten Schatten hat nur, was man antippen kann.
 // Tinte ist ein dunkles Navy für Text, Ränder, Lifte und dunkle Flächen. Auf Kobalt und Violett steht Weiß.
 // Pistenfarben bleiben echt (blau, rot, schwarz). Alle Farben, Abstände, Radien, Textstile kommen von hier.
 
@@ -72,10 +74,12 @@ enum Theme {
     static let run = violet
     static let lift = Color(hex: 0x14182E)
     static let pause = Color(hex: 0xB3B7C7)
-    static let queue = Color(hex: 0xD9363E)
+    /// Anstehen: Beere, damit es nicht wie eine rote Piste oder eine Warnung aussieht.
+    static let queue = Color(hex: 0xB8408F)
     static let walk = Color(hex: 0x2E8A57)
     static let success = Color(hex: 0x2E8A57)
-    static let warning = Color(hex: 0xB86A00)
+    /// Achtung, aber kein Notfall: dunkle Beere (kein Orange, das gehört den Skirouten).
+    static let warning = Color(hex: 0x9A2F7A)
     static let danger = Color(hex: 0xD9363E)
     /// Bestwerte als Schrift (dunkler Marker); als Fläche `marker`.
     static let record = markerInk
@@ -116,10 +120,14 @@ enum Radius {
 
 /// Bewegung: kurz für Rückmeldung, Feder für Erscheinen und Antippen (verspielt, mit leichtem Nachfedern).
 enum Motion {
+    /// „Bewegung reduzieren“ in den iPhone-Einstellungen: nur kurz überblenden, nichts federt.
+    static var isReduced: Bool { UIAccessibility.isReduceMotionEnabled }
+    private static func unlessReduced(_ animation: Animation) -> Animation { isReduced ? .easeOut(duration: 0.15) : animation }
+
     static let quick = Animation.easeOut(duration: 0.18)
-    static let enter = Animation.spring(response: 0.38, dampingFraction: 0.78)
-    static let press = Animation.spring(response: 0.22, dampingFraction: 0.6)
-    static let bouncy = Animation.spring(response: 0.45, dampingFraction: 0.62)
+    static var enter: Animation { unlessReduced(.spring(response: 0.38, dampingFraction: 0.78)) }
+    static var press: Animation { unlessReduced(.spring(response: 0.22, dampingFraction: 0.6)) }
+    static var bouncy: Animation { unlessReduced(.spring(response: 0.45, dampingFraction: 0.62)) }
 }
 
 /// Sticker-Maße: Randstärke und Versatz des harten Schattens.

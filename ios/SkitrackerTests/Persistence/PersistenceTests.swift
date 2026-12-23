@@ -105,4 +105,49 @@ struct PersistenceTests {
         #expect(day.runCount == 0)
         #expect(day.segmentsData == nil)
     }
+
+    /// Speicher aus Version 3.5 (Schema V4) mit Punkten und fusionierter Abfahrt: nichts geht verloren,
+    /// und der Tag lässt sich danach korrigieren.
+    @Test func storeFromSchemaV4KeepsPointsAndFusedRuns() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appending(path: "Skitracker.store")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let id = UUID(), start = Date(timeIntervalSince1970: 1_797_940_800)
+        // Groß genug, dass SwiftData die Blöcke in eigene Dateien auslagert
+        let points = (0..<6000).map { i in
+            TrackPoint(timestamp: start.addingTimeInterval(Double(i)), coordinate: GeoPoint(latitude: 46.98 + Double(i) * 1e-6, longitude: 10.31),
+                       altitude: 2500 - Double(i) * 0.1, speed: 8, horizontalAccuracy: 5)
+        }
+        let payload = TrackPointCodec.encode(points), fused = Data(repeating: 7, count: 300_000)
+        do {
+            let schema = Schema(versionedSchema: SkitrackerSchemaV4.self)
+            let context = ModelContext(try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url)]))
+            let day = SkitrackerSchemaV4.SkiDayRecord(id: id, startDate: start, isActive: false)
+            day.distance = 48_000; day.descent = 600; day.pointCount = points.count; day.note = "Pulver"
+            context.insert(day)
+            let chunk = SkitrackerSchemaV4.TrackChunkRecord(index: 0, startDate: start, pointCount: points.count, payload: payload)
+            chunk.day = day
+            context.insert(chunk)
+            let run = SkitrackerSchemaV4.FusedRunRecord(startDate: start, endDate: start.addingTimeInterval(60), algorithmVersion: 5, payload: fused)
+            run.day = day
+            context.insert(run)
+            try context.save()
+        }
+        do {
+            let repo = DayRepository(container: try PersistenceController.makeContainer(url: url))
+            let day = try #require(try repo.day(id: id))
+            #expect(day.distance == 48_000 && day.descent == 600 && day.note == "Pulver" && day.edits.isEmpty)
+            #expect(repo.storedPoints(of: day) == TrackPointCodec.decode(payload))
+            #expect(day.fusedRuns.map(\.payload) == [fused])
+            var edits = DayEdits()
+            edits.trimEnd = start.addingTimeInterval(3000)
+            try repo.setEdits(edits, for: day)
+        }
+        // Noch einmal öffnen: Die Korrektur ist gespeichert, die Punkte sind vollständig.
+        let repo = DayRepository(container: try PersistenceController.makeContainer(url: url))
+        let day = try #require(try repo.day(id: id))
+        #expect(day.edits.isTrimmed)
+        #expect(repo.storedPoints(of: day).count == points.count)
+    }
 }

@@ -14,7 +14,8 @@ Pistenplan zu sehen.
   (mit „Aufholen“ → Berg → Pisten). Kopf an Kopf mit Punktestand (Pisten %, Höhenmeter, Höchsttempo, Abfahrten, dazu
   längster Sprung und Kurvenlage, wenn einer der beiden sie hat); je Wert ein Balken zur Seite des Führenden.
   Rangliste nach Pisten / Höhenmeter / Tempo / Fahrten. Liste „Crew-Karten“, „Entfernen“, Import einer Karte über die
-  Dateiauswahl. Schalter „Beispielfreund Alex fährt mit“ (Standard an).
+  Dateiauswahl. Schalter „Beispielfreund Alex fährt mit“ (Standard an; seit iOS 4.0
+  von selbst aus, sobald man in einer echten Crew ist, außer man schaltet ihn bewusst ein).
 - Beispielfreund: Runde über echte Pisten und Lifte (Talstationen B3 → B4 → A3 → B5 → B2 → B3, Können „bis rot“),
   geplant mit dem Navigationsnetz, endlos wiederholt (~72 min). Position hängt nur von der Uhrzeit ab, alle 3 s neu,
   nur solange eine Karte ihn zeigt. Seine Karte liegt knapp vor dir (mind. 35 % der Pisten bzw. 3 mehr als du).

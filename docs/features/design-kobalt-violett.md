@@ -58,11 +58,19 @@ Verworfen wurden ein dunkelblaues Glas-Design und die Farben Tangerine/Orange mi
   - Antippen federt (0,96) und vibriert leicht.
   - Unter-Tabs gleiten mit einer Feder, Zahlen zählen hoch.
   - Diagramme sind antippbar.
-- Gliederung:
-  - **Heute**: Karte, Tafel mit Live · Fahrten · Technik.
-  - **Berg**: Übersicht · Pisten · Navi · Lifte · Plan.
-  - **Verlauf** (bisher „Saison“): Tage · Rekorde · Trends · Sprünge.
-  - **Profil**: Ich · Crew · Abzeichen · Einstellungen.
+- Einheitliche Regeln (seit iOS 4.0):
+  - Auswahl ist immer Kobalt, Mint heißt Bestwert.
+  - Nur was man antippen kann, hat einen Schatten.
+  - Kacheln einer Reihe sind gleich groß. Leere Bereiche fehlen ganz.
+  - Knöpfe mindestens 52 pt hoch (Handschuhe).
+  - Anstehen ist Beere `#B8408F`, Warnungen dunkle Beere `#9A2F7A`; Rot nur für rote Pisten und Notfälle.
+  - „Bewegung reduzieren“ schaltet Federn und Schieben ab.
+- Gliederung iOS ab 4.0 (Android noch wie 3.5, siehe `history.md`):
+  - **Heute**: Karte oder Pistenplan. Vor dem Start nur Wetter, Crew und Start; bei der Aufnahme Tempo groß und drei
+    Werte, der Rest beim Hochziehen.
+  - **Berg**: Übersicht · Pisten & Lifte · Navi.
+  - **Verlauf**: Tage · Bestwerte.
+  - **Profil**: Ich · Crew.
 - Alle Werte in den Theme-Dateien, keine festen Farben/Größen in Bildschirmen.
 
 ## Referenz-Code

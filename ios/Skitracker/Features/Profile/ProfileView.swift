@@ -2,39 +2,41 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Profil: du selbst (Avatar, Summen, Bestwerte), deine Crew (Freunde, Rangliste, Kopf an Kopf),
-/// Abzeichen und die Einstellungen, je als Unter-Tab.
+/// Profil: du selbst (Name, Farbe, dein Winter) und deine Crew (Freunde, Rangliste, Kopf an Kopf).
 struct ProfileView: View {
     typealias Page = AppRouter.ProfilePage
 
     @Environment(AppEnvironment.self) private var environment
     @Query(filter: #Predicate<SkiDayRecord> { !$0.isActive && $0.trackingMode == "ski" }, sort: \SkiDayRecord.startDate, order: .reverse)
-    private var days: [SkiDayRecord]
+    private var allDays: [SkiDayRecord]
     @State private var totals: SeasonTotals?
+    /// Über alle Winter: Pisten-Fortschritt.
+    @State private var overall: SeasonTotals?
     @State private var technique: TechniqueTotals?
 
     private var page: Page { environment.router.profilePage }
+    private var seasons: [SkiSeason] { SkiSeason.all(in: allDays.map(\.startDate)) }
+    private var season: SkiSeason? { environment.router.season.resolve(in: seasons) }
+    private var days: [SkiDayRecord] {
+        let seasons = seasons, filter = environment.router.season
+        return allDays.filter { filter.includes($0.startDate, seasons: seasons) }
+    }
 
     var body: some View {
         @Bindable var router = environment.router
         NavigationStack {
             VStack(spacing: 0) {
-                TabHeader(title: String(localized: "Profil"), subtitle: environment.crew.myName,
+                TabHeader(title: String(localized: "Profil"), subtitle: environment.crew.needsName ? nil : environment.crew.myName,
                           doodle: router.profilePage.doodle, doodleBlob: Theme.cobaltSoft, page: $router.profilePage,
                           pages: [(.me, String(localized: "Ich"), "person.fill"),
-                                  (.crew, String(localized: "Crew"), "person.3.fill"),
-                                  (.badges, String(localized: "Abzeichen"), "medal.fill"),
-                                  (.settings, String(localized: "Einstellungen"), "gearshape.fill")],
+                                  (.crew, String(localized: "Crew"), "person.3.fill")],
                           identifier: "profile.tabs") {
-                    AvatarSticker(initial: environment.crew.myName.first.map { String($0).uppercased() } ?? "?",
-                                  color: environment.crew.myColor, size: 48)
+                    SettingsButton(floating: true)
                 }
                 Group {
                     switch page {
-                    case .me: MePage(card: myCard, totals: totals, technique: technique)
-                    case .crew: CrewPage(me: myCard, collection: totals?.collection)
-                    case .badges: BadgesPage(collection: totals?.collection, technique: technique, totals: totals)
-                    case .settings: SettingsView(embedded: true)
+                    case .me: MePage(card: myCard, season: season)
+                    case .crew: CrewPage(me: myCard, collection: overall?.collection)
                     }
                 }
                 .transition(.page)
@@ -44,6 +46,7 @@ struct ProfileView: View {
             .toolbar(.hidden, for: .navigationBar)
             .task(id: days.map(\.id)) {
                 totals = SeasonTotals.compute(days: days, environment: environment)
+                overall = days.count == allDays.count ? totals : SeasonTotals.compute(days: allDays, environment: environment)
                 await Task.yield()
                 technique = TechniqueTotals.compute(days: days, environment: environment)
             }
@@ -60,8 +63,10 @@ struct ProfileView: View {
             card.descent = t.descent
             card.distance = t.distance
             card.topSpeed = t.records.entry(.topSpeed)?.value ?? 0
-            card.pistes = t.collection?.items.filter(\.driven).map(\.key) ?? []
-            card.pisteTotal = t.collection?.items.count ?? 0
+        }
+        if let c = overall?.collection {
+            card.pistes = c.items.filter(\.driven).map(\.key)
+            card.pisteTotal = c.items.count
         }
         card.longestAirtime = technique?.longestJump?.value
         card.maxLean = technique?.deepestLean?.value
@@ -98,8 +103,7 @@ struct AvatarSticker: View {
 private struct MePage: View {
     @Environment(AppEnvironment.self) private var environment
     let card: CrewCard
-    let totals: SeasonTotals?
-    let technique: TechniqueTotals?
+    let season: SkiSeason?
     @State private var editingName = false
 
     var body: some View {
@@ -126,7 +130,7 @@ private struct MePage: View {
                             .buttonStyle(.pressable)
                             .accessibilityIdentifier("profile.editName")
                         }
-                        Text(card.days == 1 ? "1 Skitag diese Saison" : "\(card.days) Skitage diese Saison")
+                        Text(card.days == 1 ? "1 Skitag" : "\(card.days) Skitage")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Theme.textSecondary)
                     }
@@ -135,56 +139,33 @@ private struct MePage: View {
                     ForEach(CrewStore.palette, id: \.self) { hex in
                         Button { withAnimation(Motion.bouncy) { crew.myColor = hex } } label: {
                             Circle().fill(Color(hexString: hex))
-                                .frame(width: 28, height: 28)
+                                .frame(width: 32, height: 32)
                                 .overlay(Circle().strokeBorder(Theme.outline, lineWidth: hex == crew.myColor ? 3 : 1))
                                 .scaleEffect(hex == crew.myColor ? 1.15 : 1)
                         }
+                        .frame(minWidth: 44, minHeight: 44)
                         .buttonStyle(.pressable)
                         .accessibilityLabel("Farbe")
+                        .accessibilityAddTraits(hex == crew.myColor ? .isSelected : [])
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
 
-            SectionTitle(title: "Deine Saison", systemImage: "snowflake")
+            Text(season.map { "Winter \($0.name)" } ?? "Alle Winter").appText(.title).foregroundStyle(Theme.textPrimary)
             TileGrid(columns: 2) {
                 StatTile(title: "Bergab", value: Format.altitude(card.descent), systemImage: "arrow.down.right")
                 StatTile(title: "Strecke", value: Format.distance(card.distance), systemImage: "ruler")
-                StatTile(title: "Abfahrten", value: "\(card.runs)", systemImage: "figure.skiing.downhill",
-                         chart: .dots(filled: min(card.runs, 14), total: 14))
+                StatTile(title: "Abfahrten", value: "\(card.runs)", systemImage: "figure.skiing.downhill")
                 StatTile(title: "Spitze", value: Format.speed(card.topSpeed), systemImage: "gauge.with.dots.needle.67percent")
             }
-            if let collection = totals?.collection {
-                Button {
-                    environment.router.tab = .mountain
-                    environment.router.mountainPage = .pistes
-                } label: {
-                    HStack(spacing: Spacing.l) {
-                        PercentRing(progress: collection.progress, size: 72, lineWidth: 9)
-                        VStack(alignment: .leading, spacing: Spacing.xs) {
-                            Text("\(collection.drivenCount) von \(collection.items.count) Pisten")
-                                .font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                            if let next = collection.nextMilestone {
-                                Text("noch \(next.missing) bis \(Int(next.target * 100)) %")
-                                    .font(.subheadline.weight(.bold)).foregroundStyle(Theme.accentText)
-                            }
-                        }
-                        Spacer()
-                        Image(systemName: "arrow.up.right").font(.footnote.weight(.bold))
-                    }
-                    .card()
-                }
-                .buttonStyle(.pressable)
-            }
-            if let t = technique, t.hasTechnique {
-                SectionTitle(title: "Bestwerte", systemImage: "bolt.fill")
-                TileGrid(columns: 3) {
-                    StatTile(title: "Schwung", value: (t.hardestTurn?.value ?? 0).formatted(.number.precision(.fractionLength(2))), unit: "G")
-                    StatTile(title: "Lage", value: (t.deepestLean?.value ?? 0).formatted(.number.precision(.fractionLength(0))), unit: "°")
-                    StatTile(title: "Sprung", value: (t.longestJump?.value ?? 0).formatted(.number.precision(.fractionLength(1))), unit: "s")
-                }
-            }
+            Button {
+                environment.router.historyPage = .best
+                environment.router.tab = .history
+            } label: { Label("Bestwerte und Abzeichen", systemImage: "trophy.fill") }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityIdentifier("profile.best")
             ShareCardButton(card: card)
         }
     }
@@ -251,9 +232,9 @@ private struct CrewPage: View {
                         environment.router.tab = .mountain
                         environment.router.mountainPage = .pistes
                     }
-                    .font(.caption.weight(.bold))
+                    .font(.subheadline.weight(.bold))
                     .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, Spacing.m).frame(height: 32)
+                    .padding(.horizontal, Spacing.m).frame(height: 44)
                     .background { CapsuleSticker(fill: .white, offset: 2) }
                     .buttonStyle(.pressable)
                 }
@@ -271,11 +252,11 @@ private struct CrewPage: View {
                                 Button { withAnimation(Motion.bouncy) { opponentID = f.id } } label: {
                                     HStack(spacing: Spacing.xs) {
                                         AvatarSticker(initial: f.initial, color: f.color, size: 26)
-                                        Text(f.name).font(.caption.weight(.bold)).foregroundStyle(Theme.ink)
+                                        Text(f.name).font(.caption.weight(.bold)).foregroundStyle(f.id == opponent.id ? Theme.onAccent : Theme.ink)
                                     }
                                     .padding(.trailing, Spacing.s)
                                     .padding(4)
-                                    .background(Capsule().fill(f.id == opponent.id ? Theme.marker : Theme.surface)
+                                    .background(Capsule().fill(f.id == opponent.id ? Theme.cobalt : Theme.surface)
                                         .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1.5)))
                                 }
                                 .buttonStyle(.pressable)
@@ -285,7 +266,8 @@ private struct CrewPage: View {
                 }
             }
 
-            SectionTitle(title: "Rangliste \(environment.defaultResort?.manifest.name ?? "")", systemImage: "list.number")
+            if !friends.isEmpty {
+            SectionTitle(title: "Rangliste", systemImage: "list.number")
             GroupPicker(selection: $metric, options: [(.completion, String(localized: "Pisten")), (.descent, String(localized: "Höhenmeter")),
                                                       (.topSpeed, String(localized: "Tempo")), (.runs, String(localized: "Fahrten"))])
                 .accessibilityIdentifier("crew.metric")
@@ -311,7 +293,7 @@ private struct CrewPage: View {
                             } label: {
                                 Image(systemName: "map.fill")
                             }
-                            .buttonStyle(RoundIconButtonStyle(size: 36))
+                            .buttonStyle(RoundIconButtonStyle(size: 40))
                             .accessibilityLabel("Auf der Karte zeigen")
                             .accessibilityIdentifier("crew.showOnMap")
                         } else {
@@ -320,7 +302,7 @@ private struct CrewPage: View {
                             } label: {
                                 Image(systemName: "ellipsis")
                             }
-                            .buttonStyle(RoundIconButtonStyle(size: 36))
+                            .buttonStyle(RoundIconButtonStyle(size: 40))
                         }
                     }
                     .padding(.vertical, Spacing.s)
@@ -328,6 +310,7 @@ private struct CrewPage: View {
                 }
             }
             .card(padding: Spacing.m)
+            }
             Toggle(isOn: Bindable(environment.crew).showDemoFriend) {
                 Label("Beispielfreund Alex fährt mit", systemImage: "figure.skiing.downhill")
                     .font(.subheadline.weight(.semibold))
@@ -494,134 +477,6 @@ private struct LeaderboardCard: View {
         case .airtime: (c.longestAirtime ?? 0).formatted(.number.precision(.fractionLength(1))) + " s"
         case .lean: "\(Int((c.maxLean ?? 0).rounded()))°"
         }
-    }
-}
-
-// MARK: - Abzeichen
-
-/// Abzeichen als Medaillen auf dunklem Grund (Bronze/Silber/Gold nach Fortschritt), wie ein Trophäenschrank.
-private struct BadgesPage: View {
-    let collection: PisteCollection?
-    let technique: TechniqueTotals?
-    let totals: SeasonTotals?
-
-    struct Medal: Identifiable {
-        var id: String
-        var title: String
-        var detail: String
-        var systemImage: String
-        /// 0…1
-        var progress: Double
-        var tier: Int { progress >= 1 ? 3 : progress >= 0.5 ? 2 : progress > 0 ? 1 : 0 }
-    }
-
-    private var medals: [Medal] {
-        var out: [Medal] = (collection?.badges ?? []).map {
-            Medal(id: $0.id, title: $0.title, detail: $0.detail, systemImage: $0.systemImage,
-                  progress: $0.achieved ? 1 : ($0.progress ?? 0))
-        }
-        let speed = (totals?.records.entry(.topSpeed)?.value ?? 0) * 3.6
-        out.append(Medal(id: "speed", title: String(localized: "Tempoteufel"), detail: String(localized: "100 km/h erreichen"),
-                         systemImage: "bolt.fill", progress: min(1, speed / 100)))
-        let air = technique?.longestJump?.value ?? 0
-        out.append(Medal(id: "hang", title: String(localized: "Flugzeit"), detail: String(localized: "1,0 s in der Luft"),
-                         systemImage: "airplane", progress: min(1, air / 1.0)))
-        let turns = technique?.days.map(\.turns).max() ?? 0
-        out.append(Medal(id: "carve", title: String(localized: "Carving-Maschine"), detail: String(localized: "300 Schwünge an einem Tag"),
-                         systemImage: "point.topleft.down.to.point.bottomright.curvepath", progress: min(1, Double(turns) / 300)))
-        return out
-    }
-
-    var body: some View {
-        let medals = medals
-        PageScroll {
-            VStack(alignment: .leading, spacing: Spacing.m) {
-                Text("Hol dir Gold")
-                    .appText(.display)
-                    .foregroundStyle(.white)
-                Text("Bronze, Silber und Gold für Pisten, Tempo, Sprünge und Technik")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.75))
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: Spacing.m), GridItem(.flexible(), spacing: Spacing.m)], spacing: Spacing.m) {
-                    ForEach(medals) { MedalTile(medal: $0) }
-                }
-                Text("\(medals.filter { $0.tier == 3 }.count) von \(medals.count) in Gold")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(Theme.marker)
-            }
-            .card(fill: Theme.ink)
-            .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("badges.cabinet")
-        }
-    }
-}
-
-private struct MedalTile: View {
-    let medal: BadgesPage.Medal
-    @State private var flipped = false
-
-    private var tierColor: Color {
-        switch medal.tier {
-        case 3: Color(hex: 0xE8B931)
-        case 2: Color(hex: 0xC9CED6)
-        case 1: Color(hex: 0xC27C4A)
-        default: Color(hex: 0x3B342C)
-        }
-    }
-
-    var body: some View {
-        Button { withAnimation(Motion.bouncy) { flipped.toggle() } } label: {
-            VStack(spacing: Spacing.s) {
-                ZStack {
-                    MedalShape(sides: medal.id.count % 3 + 5)
-                        .fill(tierColor)
-                        .overlay(MedalShape(sides: medal.id.count % 3 + 5).stroke(.white.opacity(0.85), lineWidth: 2))
-                        .frame(width: 64, height: 64)
-                    Image(systemName: medal.systemImage)
-                        .font(.system(size: 24, weight: .heavy))
-                        .foregroundStyle(medal.tier == 0 ? .white.opacity(0.4) : Theme.ink)
-                }
-                .rotation3DEffect(.degrees(flipped ? 360 : 0), axis: (x: 0, y: 1, z: 0))
-                Text(medal.title)
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                if flipped || medal.tier < 3 {
-                    ProgressView(value: medal.progress)
-                        .tint(medal.tier == 3 ? Theme.marker : Theme.cobalt)
-                    Text(medal.detail)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.7))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .padding(Spacing.m)
-            .background(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).fill(.white.opacity(0.06))
-                .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(.white.opacity(0.15), lineWidth: 1)))
-        }
-        .buttonStyle(.pressable)
-        .sensoryFeedback(.impact(weight: .medium), trigger: flipped)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Vieleckige Medaille (Fünf-, Sechs- oder Siebeneck).
-private struct MedalShape: Shape {
-    let sides: Int
-
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        let c = CGPoint(x: rect.midX, y: rect.midY), r = min(rect.width, rect.height) / 2
-        for k in 0..<sides {
-            let a = Double(k) / Double(sides) * 2 * .pi - .pi / 2
-            let pt = CGPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r)
-            k == 0 ? p.move(to: pt) : p.addLine(to: pt)
-        }
-        p.closeSubpath()
-        return p
     }
 }
 

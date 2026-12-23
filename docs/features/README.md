@@ -34,7 +34,15 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Design „Kobalt & Violett“](design-kobalt-violett.md) | ✅ | ✅ |
 | [Navigation auf der Piste](navigation.md) | ✅ | ✅ |
 | [Crew-Karten, Rangliste und Beispielfreund](crew.md) | ✅ | ✅ |
-| [Live-Crew: Freunde live auf der Karte](live-crew.md) | ✅ | ✅ |
+| [Live-Crew: Freunde live auf der Karte](live-crew.md) | ✅ | 🟡 |
+| [Tempo am Sperrbildschirm](lock-screen.md) | ✅ | ⏳ |
+| [Offene Lifte und Pisten, Lawinenstufe](resort-status.md) | ✅ | ⏳ |
+| [Letzter Heimweg](way-home.md) | ✅ | ⏳ |
+| [Skitag korrigieren](day-edit.md) | ✅ | ⏳ |
+| [App aktualisieren](app-update.md) | ✅ | ⏳ |
+
+iOS 4.0 (23.12.2026) hat außerdem den Aufbau gestrafft und bekannte Funktionen erweitert (Stundenwetter, automatisches Backup,
+Ansagen, Treffpunkt, Winter-Auswahl). Auf Android fehlt das noch; es steht je Datei unter „seit iOS 4.0“.
 
 Android-Stand 0.4 (Build 11, 22.12.2026): auf iOS-Stand 3.1 gebracht (Sensorfusion, Höhe, Akku-Pläne, Navi, Crew,
 neues Design). Offen: Tagesdetail und Heute-Tafel im neuen Design, einige Entwickler-Werkzeuge, ein echter Tag am Berg.

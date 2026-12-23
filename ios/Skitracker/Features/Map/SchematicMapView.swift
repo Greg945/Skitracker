@@ -51,6 +51,10 @@ struct SchematicMapView: View {
                     ctx.stroke(path, with: .color(.white), lineWidth: 4)
                     ctx.stroke(path, with: .color(.black), lineWidth: 1.5)
                 }
+                for line in overlays.closed {
+                    ctx.stroke(polyline(line, toScreen), with: .color(.white.opacity(0.78)),
+                               style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                }
                 if let track, track.points.count >= 2 {
                     let parts = track.parts()
                     for f in parts.segments {

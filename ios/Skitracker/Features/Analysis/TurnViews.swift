@@ -40,7 +40,7 @@ struct TurnAnalysisSection: View {
     }
 
     var body: some View {
-        Section {
+        FoldCard("Schwünge", summary: "\(report.turns.count) · \(report.style.title)", identifier: "turns.fold") {
             StatGroup(title: "Schwünge", systemImage: "arrow.triangle.swap") {
                 StatCell(title: "Anzahl", value: "\(report.turns.count)",
                          detail: "\(report.leftCount) links · \(report.rightCount) rechts")
@@ -83,10 +83,8 @@ struct TurnAnalysisSection: View {
                 }
             }
             .accessibilityIdentifier("turns.list")
-        } header: {
-            Text("Schwünge (GPS + Sensoren, maßgeblich)")
         } footer: {
-            Text("Aus der geglätteten Bahn: Kantenwechsel, wo die Kurve die Seite wechselt; Radius im Scheitel; Kurvenlage tan φ = v · ω / g (mit Höhenmodell gegen die Hangneigung), Gegenprobe aus der Querkraft der Bewegungssensoren. Diese Werte gelten; die Live-Werte auf „Heute“ sind eine Schätzung. Das iPhone am Rumpf misst die Lage des Körpers, nicht den Kantwinkel der Ski; Hüftknick, Knie und die Verteilung auf Innen- und Außenski sind mit einem Gerät nicht messbar. Werte gelten nur, wenn das iPhone fest am Körper sitzt (enge Brust- oder Hüfttasche) und in der Abfahrt nicht umgesteckt wird.")
+            Text("Aus der geglätteten Bahn von GPS und Sensoren. Gemessen wird die Lage deines Körpers, nicht der Kantwinkel der Ski. Genau ist das nur, wenn das iPhone fest am Körper sitzt.")
         }
     }
 
@@ -218,6 +216,6 @@ private func previewTurn(_ i: Int) -> Turn {
     let report = TurnReport(turns: turns, rhythm: 92, style: .medium, strongShare: 0.6, leftCount: 6, rightCount: 6,
                             leftLean: 43, rightLean: 42, leftRadius: 13, rightRadius: 13, leftDuration: 2, rightDuration: 2,
                             leanTrack: [])
-    List { TurnAnalysisSection(report: report, selection: $selection) }
+    ScrollView { TurnAnalysisSection(report: report, selection: $selection) }
         .environment(AppEnvironment.preview)
 }

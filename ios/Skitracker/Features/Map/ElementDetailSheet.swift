@@ -30,6 +30,7 @@ struct ElementDetailSheet: View {
                     .heroHeader()
                 }
                 Group {
+                    todayStatus
                     if let sunDay { SunSection(day: sunDay) }
                     switch selection {
                     case .piste(let p): piste(p, facts)
@@ -61,6 +62,7 @@ struct ElementDetailSheet: View {
                     video = nil
                 }
             }
+            .task { await environment.status.refresh() }
             .task(id: selection.id) {
                 guard case .piste(let p) = selection else { sunDay = nil; return }
                 sunDay = await environment.sun.today(forGroup: p.groupKey)
@@ -87,6 +89,33 @@ struct ElementDetailSheet: View {
         switch selection {
         case .piste(let p): resort.facts(forPisteGroup: p.groupKey)
         case .lift(let l): resort.facts(forLiftGroup: l.groupKey)
+        }
+    }
+
+    // MARK: Heute offen?
+
+    /// Offen oder zu laut Skigebiet, beim Lift mit Betriebszeit. Ohne frischen Stand steht hier nichts.
+    @ViewBuilder
+    private var todayStatus: some View {
+        if let s = environment.status.fresh, let state = s.state(forGroup: key) {
+            Section {
+                LabeledContent {
+                    if let h = s.lifts[key]?.hours, state != .closed {
+                        Text("\(StatusText.clock(h.opens))–\(StatusText.clock(h.closes))").monospacedDigit()
+                    }
+                } label: {
+                    Label {
+                        Text(state == .open ? "Heute offen" : state == .partly ? "Heute teilweise offen" : "Heute geschlossen").fontWeight(.semibold)
+                    } icon: {
+                        Image(systemName: state == .closed ? "xmark.circle.fill" : "checkmark.circle.fill")
+                            .foregroundStyle(state == .closed ? Theme.danger : Theme.success)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("map.detail.today")
+            } footer: {
+                Text("\(StatusText.asOf(s.asOf)) · \(ResortStatus.source)")
+            }
         }
     }
 

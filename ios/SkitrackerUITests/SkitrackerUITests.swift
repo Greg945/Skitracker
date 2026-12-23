@@ -9,7 +9,7 @@ final class SkitrackerUITests: XCTestCase {
     @MainActor
     func testReplayRunsInDiagnostics() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting", "YES", "-trackingReplay", ""]
+        app.launchArguments = ["-uiTesting", "YES", "-showDeveloperTools", "YES", "-trackingReplay", ""]
         app.launch()
 
         XCTAssertTrue(app.tabBars.buttons["Heute"].waitForExistence(timeout: 5))
@@ -61,7 +61,7 @@ final class SkitrackerUITests: XCTestCase {
 
         stop.tap()
         app.buttons["today.confirmStop"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["today.start"].waitForExistence(timeout: 10))
+        finishDay(app)
 
         app.tabBars.buttons["Verlauf"].tap()
         let firstDay = firstDay(app)
@@ -85,7 +85,6 @@ final class SkitrackerUITests: XCTestCase {
         sleep(30)   // ~30 Minuten Skitag bei 60×: mindestens eine Abfahrt
 
         app.buttons["today.expand"].tap()
-        app.buttons["Fahrten"].firstMatch.tap()
         let live = app.buttons["today.liveRuns"]
         let board = app.descendants(matching: .any)["today.board"].firstMatch
         for _ in 0..<3 where !live.isHittable { board.swipeUp() }
@@ -132,10 +131,7 @@ final class SkitrackerUITests: XCTestCase {
         let start = app.buttons["today.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         start.tap()
-        // Das Replay endet von selbst, danach ist der Tag gespeichert.
-        let finished = NSPredicate(format: "exists == true")
-        expectation(for: finished, evaluatedWith: app.buttons["today.start"])
-        waitForExpectations(timeout: 30)
+        finishDay(app)   // Das Replay endet von selbst, danach ist der Tag gespeichert.
 
         app.tabBars.buttons["Verlauf"].tap()
         let firstDay = firstDay(app)
@@ -161,13 +157,12 @@ final class SkitrackerUITests: XCTestCase {
         app.launchArguments = ["-uiTesting", "YES",
                                "-trackingReplay", "ischgl_fusion_demo.skireplay",
                                "-trackingReplaySpeed", "0",
-                               "-powerProfile", "technique"]
+                               "-powerProfile", "technique", "-showDeveloperTools", "YES"]
         app.launch()
         let start = app.buttons["today.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         start.tap()
-        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.buttons["today.start"])
-        waitForExpectations(timeout: 30)
+        finishDay(app)
 
         app.tabBars.buttons["Verlauf"].tap()
         let day = firstDay(app)
@@ -176,7 +171,7 @@ final class SkitrackerUITests: XCTestCase {
         runInDetail(app).tap()
         XCTAssertTrue(app.navigationBars["Abfahrt 1"].waitForExistence(timeout: 5))
         let status = app.descendants(matching: .any)["fusion.status"].firstMatch
-        for _ in 0..<6 where !status.exists { app.swipeUp() }
+        unfold(app, "fusion.fold")
         XCTAssertTrue(status.waitForExistence(timeout: 5))
         // Die Fusion läuft nach dem Ende im Hintergrund; die Ansicht lädt neu, sobald sie fertig ist.
         expectation(for: NSPredicate(format: "label CONTAINS 'GPS + Sensoren'"), evaluatedWith: status)
@@ -184,7 +179,7 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "F1-Fusion-Abfahrt")
         // Schwünge (Phase 4) und Einfärbung nach Kurvenlage
         let count = app.descendants(matching: .any)["turns.count"].firstMatch
-        for _ in 0..<6 where !count.exists { app.swipeUp() }
+        unfold(app, "turns.fold")
         XCTAssertTrue(count.waitForExistence(timeout: 10))
         XCTAssertTrue(count.label.contains("5"), "Schwünge: \(count.label)")
         attachScreenshot(app, name: "F2-Schwuenge")
@@ -228,8 +223,6 @@ final class SkitrackerUITests: XCTestCase {
             let start = app.buttons["today.start"]
             XCTAssertTrue(start.waitForExistence(timeout: 5))
             start.tap()
-            expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.buttons["today.start"])
-            waitForExpectations(timeout: 30)
 
             // Das Blatt öffnet sich auf „Heute“, sobald der Tag gespeichert ist.
             let status = app.descendants(matching: .any)["map.detail.status"].firstMatch
@@ -296,11 +289,7 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(chip.label.contains("Uhr") && !chip.label.contains("11:00"), chip.label)
         attachScreenshot(app, name: "S5-Zeitregler-Karte")
 
-        app.tabBars.buttons["Berg"].tap()
-        let tab = app.buttons["mountain.tabs.4"]
-        XCTAssertTrue(tab.waitForExistence(timeout: 5))
-        app.buttons["mountain.tabs.2"].swipeLeft()
-        tab.tap()
+        app.buttons["Pistenplan"].firstMatch.tap()
         XCTAssertTrue(slider.waitForExistence(timeout: 10))
         slider.adjust(toNormalizedSliderPosition: 0.15)
         sleep(2)
@@ -318,19 +307,14 @@ final class SkitrackerUITests: XCTestCase {
         let chip = app.descendants(matching: .any)["map.sunChip"].firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 20))
         XCTAssertTrue(chip.label.contains("sonnig"), chip.label)
-        app.buttons["today.minimize"].tap()
         sleep(4)   // Kacheln rendern
         attachScreenshot(app, name: "S1-Karte-Sonne")
-        app.buttons["map.sun"].tap()
+        toggleSun(app)
         XCTAssertTrue(chip.waitForNonExistence(timeout: 5))
-        app.buttons["map.sun"].tap()
+        toggleSun(app)
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
 
-        app.tabBars.buttons["Berg"].tap()
-        let tab = app.buttons["mountain.tabs.4"]
-        XCTAssertTrue(tab.waitForExistence(timeout: 5))
-        app.buttons["mountain.tabs.2"].swipeLeft()   // „Plan“ liegt rechts außerhalb
-        tab.tap()
+        app.buttons["Pistenplan"].firstMatch.tap()
         let plan = app.descendants(matching: .any)["map.plan"].firstMatch
         XCTAssertTrue(plan.waitForExistence(timeout: 10))
         XCTAssertTrue(chip.waitForExistence(timeout: 10))
@@ -357,7 +341,7 @@ final class SkitrackerUITests: XCTestCase {
     func testWorldMapLocationAndPlanMarker() throws {
         let app = XCUIApplication()
         // Fester Standort auf der Idalp, Blick nach Südosten (Richtung Greitspitze).
-        app.launchArguments = ["-uiTesting", "YES", "-planLocation", "46.9800,10.3215,140", "-mapZoom", "3.5"]
+        app.launchArguments = ["-uiTesting", "YES", "-showDeveloperTools", "YES", "-planLocation", "46.9800,10.3215,140", "-mapZoom", "3.5"]
         addUIInterruptionMonitor(withDescription: "Standort") { alert in
             for label in ["Beim Verwenden der App erlauben", "Allow While Using App", "Einmal erlauben", "Allow Once"]
             where alert.buttons[label].exists {
@@ -417,15 +401,14 @@ final class SkitrackerUITests: XCTestCase {
         let start = app.buttons["today.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         start.tap()
-        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.buttons["today.start"])
-        waitForExpectations(timeout: 30)
+        finishDay(app)
 
         app.tabBars.buttons["Verlauf"].tap()
         firstDay(app).tap()
         XCTAssertTrue(app.descendants(matching: .any)["detail.runCount"].waitForExistence(timeout: 10))
         runInDetail(app).tap()
         let lean = app.descendants(matching: .any)["motion.maxLean"].firstMatch
-        for _ in 0..<6 where !lean.isHittable { app.swipeUp() }
+        unfold(app, "motion.fold")
         XCTAssertTrue(lean.waitForExistence(timeout: 5))
         sleep(1)
         attachScreenshot(app, name: "T1-Winkel-und-Kurven")
@@ -440,10 +423,12 @@ final class SkitrackerUITests: XCTestCase {
         sleep(3)
         attachScreenshot(app, name: "T3-Heatmap-Sprung")
 
-        // Eigener Schalter auf der Einstellungen-Startseite
+        // Schalter unter „Genauigkeit & Akku → Erweitert“
         openSettings(app)
+        app.buttons["settings.power"].tap()
+        app.buttons["settings.powerAdvanced"].tap()
         let toggle = app.switches["settings.motionAnalysis"]
-        for _ in 0..<3 where !toggle.isHittable { app.swipeUp() }
+        for _ in 0..<5 where !toggle.isHittable { app.swipeUp() }
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         attachScreenshot(app, name: "T4-Einstellungen-Technik")
         closeSettings(app)
@@ -477,7 +462,6 @@ final class SkitrackerUITests: XCTestCase {
         let expand = app.buttons["today.expand"]
         XCTAssertTrue(expand.waitForExistence(timeout: 10))
         expand.tap()
-        app.buttons["Technik"].firstMatch.tap()
         let card = app.descendants(matching: .any)["today.technique"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 15))
         // Warten, bis eine Abfahrt läuft (Winkel wird angezeigt)
@@ -511,18 +495,12 @@ final class SkitrackerUITests: XCTestCase {
         let start = app.buttons["today.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         start.tap()
-        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.buttons["today.start"])
-        waitForExpectations(timeout: 30)
+        finishDay(app)
 
         sleep(5)   // Kacheln rendern
         attachScreenshot(app, name: "8-Karte")
         XCTAssertTrue(app.descendants(matching: .any)["map.attribution"].waitForExistence(timeout: 10))
-        // Tafel einklappen: Karte groß, Start-Schieber bleibt
-        app.buttons["today.minimize"].tap()
-        sleep(1)
         XCTAssertTrue(app.buttons["today.start"].exists)
-        attachScreenshot(app, name: "8c-Karte-gross")
-        app.buttons["today.minimize"].tap()
 
         app.tabBars.buttons["Berg"].tap()
         let plan = app.buttons["mountain.plan"]
@@ -536,7 +514,6 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["map.plan"].waitForExistence(timeout: 10))
         sleep(1)
         attachScreenshot(app, name: "9-Pistenplan")
-        app.navigationBars.buttons.firstMatch.tap()
 
         // Pisten im Tagesdetail
         app.tabBars.buttons["Verlauf"].tap()
@@ -547,11 +524,10 @@ final class SkitrackerUITests: XCTestCase {
         let firstRun = runInDetail(app)
         attachScreenshot(app, name: "10a-Abfahrten-im-Tag")
         firstRun.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["segment.elements"].waitForExistence(timeout: 5))
-        attachScreenshot(app, name: "11-Abfahrt-Pisten")
         // Heatmap und Höhenprofil (Phase 4)
         XCTAssertTrue(app.descendants(matching: .any)["run.heatmap"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["speed.legend"].firstMatch.exists)
+        attachScreenshot(app, name: "11-Abfahrt")
         app.swipeUp()
         let profile = app.descendants(matching: .any)["run.profile"].firstMatch
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
@@ -574,24 +550,20 @@ final class SkitrackerUITests: XCTestCase {
         }
         XCTAssertTrue(app.descendants(matching: .any)["stats.runs"].waitForExistence(timeout: 10))
         attachScreenshot(app, name: "13-Saison")
-        app.buttons["Rekorde"].firstMatch.tap()
+        app.buttons["Bestwerte"].firstMatch.tap()
         let records = app.descendants(matching: .any)["stats.record.topSpeed"].firstMatch
         for _ in 0..<4 where !records.isHittable { app.swipeUp() }
         XCTAssertTrue(records.exists)
-        attachScreenshot(app, name: "14-Rekorde")
-        app.tabBars.buttons["Berg"].tap()
-        let collection = app.buttons["stats.collection"]
-        for _ in 0..<4 where !collection.isHittable { app.swipeUp() }
-        collection.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["pistes.progress"].firstMatch.waitForExistence(timeout: 5))
-        attachScreenshot(app, name: "15a-Pisten-Fortschritt")
-        let list = app.buttons["pistes.collection"]
-        for _ in 0..<4 where !list.isHittable { app.swipeUp() }
-        list.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["collection.progress"].firstMatch.waitForExistence(timeout: 5))
-        attachScreenshot(app, name: "15-Pisten-Sammlung")
-        app.swipeUp()
+        attachScreenshot(app, name: "14-Bestwerte")
+        let cabinet = app.descendants(matching: .any)["badges.cabinet"].firstMatch
+        for _ in 0..<8 where !cabinet.exists { app.swipeUp() }
+        XCTAssertTrue(cabinet.exists)
         attachScreenshot(app, name: "16-Abzeichen")
+
+        app.tabBars.buttons["Berg"].tap()
+        app.buttons["Pisten & Lifte"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pistes.progress"].firstMatch.waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "15-Pisten-Fortschritt")
     }
 
     /// Sensor-Labor (wie phyphox): Liste, Live-Kurven eines Sensors, CSV-Export nach Pause,
@@ -599,7 +571,7 @@ final class SkitrackerUITests: XCTestCase {
     @MainActor
     func testSensorLab() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting", "YES"]
+        app.launchArguments = ["-uiTesting", "YES", "-showDeveloperTools", "YES"]
         app.launch()
         openSettings(app)
         let lab = app.buttons["settings.lab"]
@@ -640,7 +612,7 @@ final class SkitrackerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "YES",
                                "-trackingReplay", "ischgl_synthetic_day.skireplay",
-                               "-trackingReplaySpeed", "60"]
+                               "-trackingReplaySpeed", "60", "-showDeveloperTools", "YES"]
         app.launch()
         openSettings(app)
         let powerPage = app.buttons["settings.power"]
@@ -650,14 +622,18 @@ final class SkitrackerUITests: XCTestCase {
         let profile = app.buttons["settings.profile.batterySaver"]
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["settings.profile.technique"].exists)
-        XCTAssertTrue(app.buttons["settings.profile.precise"].exists)
+        XCTAssertFalse(app.buttons["settings.profile.precise"].exists, "Maximal liegt unter „Erweitert“")
         profile.tap()
         XCTAssertTrue(profile.isSelected)
         attachScreenshot(app, name: "17-Akku-Einstellungen")
+        app.buttons["settings.powerAdvanced"].tap()
+        XCTAssertTrue(app.buttons["settings.profile.precise"].waitForExistence(timeout: 5))
         let details = app.descendants(matching: .any)["settings.details"].firstMatch
         for _ in 0..<3 where !details.isHittable { app.swipeUp() }
         if details.exists { details.tap() }
         attachScreenshot(app, name: "17b-Plan-Details")
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["settings.automation"].tap()
         let autoStop = app.switches["settings.autoStop"]
@@ -698,8 +674,7 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "20-Signatur-Warnung")
 
         app.buttons["today.start"].tap()
-        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.buttons["today.start"])
-        waitForExpectations(timeout: 30)
+        finishDay(app)
 
         app.tabBars.buttons["Verlauf"].tap()
         firstDay(app).tap()
@@ -750,10 +725,12 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "26-Wetter")
 
         app.buttons["today.start"].tap()
-        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.buttons["today.start"])
-        waitForExpectations(timeout: 30)
+        finishDay(app)
 
         app.tabBars.buttons["Berg"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["mountain.weather"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Pisten & Lifte"].firstMatch.tap()
+        app.buttons["Lifte"].firstMatch.tap()
         let waits = app.buttons["stats.waits"]
         for _ in 0..<5 where !waits.isHittable { app.swipeUp() }
         waits.tap()
@@ -765,7 +742,7 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["detail.runCount"].waitForExistence(timeout: 10))
         runInDetail(app).tap()
         let style = app.descendants(matching: .any)["technique.style"].firstMatch
-        for _ in 0..<8 where !style.exists { app.swipeUp() }
+        unfold(app, "technique.fold")
         XCTAssertTrue(style.waitForExistence(timeout: 5))
         for _ in 0..<3 where !style.isHittable { app.swipeUp() }
         attachScreenshot(app, name: "28-Technik")
@@ -779,8 +756,7 @@ final class SkitrackerUITests: XCTestCase {
                                "-trackingReplaySpeed", "0"]
         app.launch()
         app.buttons["today.start"].tap()
-        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.buttons["today.start"])
-        waitForExpectations(timeout: 30)
+        finishDay(app)
         attachScreenshot(app, name: "N1-Heute")
 
         // Tagesdetail: Unter-Tabs
@@ -792,6 +768,7 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "N3-Tag-Uebersicht")
         detailPanel(app).swipeUp()
         attachScreenshot(app, name: "N3a-Tag-Kacheln")
+        app.buttons["detail.tabs.1"].tap()
         let bar = app.buttons["runsChart.bar.2"]
         for _ in 0..<4 where !bar.isHittable { detailPanel(app).swipeUp() }
         if bar.isHittable {
@@ -799,19 +776,11 @@ final class SkitrackerUITests: XCTestCase {
             sleep(1)
             attachScreenshot(app, name: "N3b-Abfahrt-schwebt")
         }
-        for (i, name) in [(2, "N4-Tag-Schwuenge"), (3, "N5-Tag-Spruenge"), (4, "N6-Tag-Gebiet")] {
-            app.buttons["detail.tabs.\(i)"].tap()
-            sleep(1)
-            attachScreenshot(app, name: name)
-        }
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
-        // Verlauf: Rekorde, Trends, Sprünge
-        for (tab, name) in [("Rekorde", "N7-Rekorde"), ("Trends", "N8-Trends"), ("Sprünge", "N9-Spruenge")] {
-            app.buttons[tab].firstMatch.tap()
-            sleep(2)
-            attachScreenshot(app, name: name)
-        }
+        app.buttons["Bestwerte"].firstMatch.tap()
+        sleep(2)
+        attachScreenshot(app, name: "N7-Bestwerte")
 
         // Profil mit Crew
         app.tabBars.buttons["Profil"].tap()
@@ -822,14 +791,11 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "N11-Crew")
         app.swipeUp()
         attachScreenshot(app, name: "N12-Rangliste")
-        app.buttons["Abzeichen"].firstMatch.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["badges.cabinet"].firstMatch.waitForExistence(timeout: 5))
-        attachScreenshot(app, name: "N13-Abzeichen")
 
         // Berg: Pisten-Fortschritt und Navigation
         app.tabBars.buttons["Berg"].tap()
         attachScreenshot(app, name: "N14-Berg")
-        app.buttons["Pisten"].firstMatch.tap()
+        app.buttons["Pisten & Lifte"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["pistes.progress"].firstMatch.waitForExistence(timeout: 10))
         attachScreenshot(app, name: "N15-Pisten")
         app.buttons["Navi"].firstMatch.tap()
@@ -847,11 +813,32 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "N17-Navigation-Heute")
         app.buttons["nav.stop"].tap()
 
-        app.tabBars.buttons["Berg"].tap()
-        app.buttons["Plan"].firstMatch.tap()
+        app.buttons["Pistenplan"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["map.plan"].firstMatch.waitForExistence(timeout: 10))
         sleep(4)
         attachScreenshot(app, name: "N18-Plan-mit-Freund")
+    }
+
+    /// Skitag ist zu Ende: Rückblick abwarten und schließen, danach steht „Heute“ wieder bereit.
+    private func finishDay(_ app: XCUIApplication) {
+        let done = app.buttons["finished.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 30), "Rückblick fehlt")
+        for _ in 0..<3 where !done.isHittable { app.swipeUp() }
+        done.tap()
+        XCTAssertTrue(app.buttons["today.start"].waitForExistence(timeout: 10))
+    }
+
+    /// Zugeklappte Tafel suchen und öffnen.
+    private func unfold(_ app: XCUIApplication, _ identifier: String) {
+        let fold = app.buttons[identifier].firstMatch
+        for _ in 0..<8 where !(fold.exists && fold.isHittable) { app.swipeUp() }
+        fold.tap()
+    }
+
+    /// Sonne im Ebenen-Menü der Karte an- oder ausschalten.
+    private func toggleSun(_ app: XCUIApplication) {
+        app.buttons["map.layers"].firstMatch.tap()
+        app.buttons["Sonne auf den Pisten"].firstMatch.tap()
     }
 
     /// Einstellungen über das Zahnrad öffnen (kein eigener Tab mehr).

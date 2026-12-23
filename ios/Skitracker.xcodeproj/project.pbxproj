@@ -8,9 +8,17 @@
 
 /* Begin PBXBuildFile section */
 		5A1B2C3D4E5F600000000001 /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1B2C3D4E5F600000000002 /* MapLibre */; };
+		5B1B2C3D4E5F600000000001 /* SkitrackerWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5B1B2C3D4E5F600000000002 /* SkitrackerWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		5B1B2C3D4E5F600000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 74AA60EA30C4859600BF60A3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5B1B2C3D4E5F600000000004;
+			remoteInfo = SkitrackerWidgets;
+		};
 		74AA610230C4859700BF60A3 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 74AA60EA30C4859600BF60A3 /* Project object */;
@@ -27,13 +35,51 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		5B1B2C3D4E5F600000000005 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5B1B2C3D4E5F600000000001 /* SkitrackerWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		5B1B2C3D4E5F600000000002 /* SkitrackerWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SkitrackerWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		74AA60F230C4859600BF60A3 /* Skitracker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Skitracker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		74AA610130C4859700BF60A3 /* SkitrackerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SkitrackerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		74AA610B30C4859800BF60A3 /* SkitrackerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SkitrackerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		5B1B2C3D4E5F600000000006 /* Exceptions for "SkitrackerWidgets" folder in "SkitrackerWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 5B1B2C3D4E5F600000000004 /* SkitrackerWidgets */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		5B1B2C3D4E5F600000000007 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		5B1B2C3D4E5F600000000008 /* SkitrackerWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				5B1B2C3D4E5F600000000006 /* Exceptions for "SkitrackerWidgets" folder in "SkitrackerWidgets" target */,
+			);
+			path = SkitrackerWidgets;
+			sourceTree = "<group>";
+		};
 		74AA60F430C4859600BF60A3 /* Skitracker */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Skitracker;
@@ -52,6 +98,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		5B1B2C3D4E5F600000000009 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		74AA60EF30C4859600BF60A3 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -81,6 +134,8 @@
 			isa = PBXGroup;
 			children = (
 				74AA60F430C4859600BF60A3 /* Skitracker */,
+				5B1B2C3D4E5F600000000007 /* Shared */,
+				5B1B2C3D4E5F600000000008 /* SkitrackerWidgets */,
 				74AA610430C4859700BF60A3 /* SkitrackerTests */,
 				74AA610E30C4859800BF60A3 /* SkitrackerUITests */,
 				74AA60F330C4859600BF60A3 /* Products */,
@@ -91,6 +146,7 @@
 			isa = PBXGroup;
 			children = (
 				74AA60F230C4859600BF60A3 /* Skitracker.app */,
+				5B1B2C3D4E5F600000000002 /* SkitrackerWidgets.appex */,
 				74AA610130C4859700BF60A3 /* SkitrackerTests.xctest */,
 				74AA610B30C4859800BF60A3 /* SkitrackerUITests.xctest */,
 			);
@@ -100,6 +156,29 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		5B1B2C3D4E5F600000000004 /* SkitrackerWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5B1B2C3D4E5F60000000000D /* Build configuration list for PBXNativeTarget "SkitrackerWidgets" */;
+			buildPhases = (
+				5B1B2C3D4E5F60000000000B /* Sources */,
+				5B1B2C3D4E5F600000000009 /* Frameworks */,
+				5B1B2C3D4E5F60000000000A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5B1B2C3D4E5F600000000007 /* Shared */,
+				5B1B2C3D4E5F600000000008 /* SkitrackerWidgets */,
+			);
+			name = SkitrackerWidgets;
+			packageProductDependencies = (
+			);
+			productName = SkitrackerWidgets;
+			productReference = 5B1B2C3D4E5F600000000002 /* SkitrackerWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		74AA60F130C4859600BF60A3 /* Skitracker */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 74AA611530C4859800BF60A3 /* Build configuration list for PBXNativeTarget "Skitracker" */;
@@ -107,12 +186,15 @@
 				74AA60EE30C4859600BF60A3 /* Sources */,
 				74AA60EF30C4859600BF60A3 /* Frameworks */,
 				74AA60F030C4859600BF60A3 /* Resources */,
+				5B1B2C3D4E5F600000000005 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5B1B2C3D4E5F60000000000C /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				5B1B2C3D4E5F600000000007 /* Shared */,
 				74AA60F430C4859600BF60A3 /* Skitracker */,
 			);
 			name = Skitracker;
@@ -179,6 +261,9 @@
 				LastSwiftUpdateCheck = 2660;
 				LastUpgradeCheck = 2660;
 				TargetAttributes = {
+					5B1B2C3D4E5F600000000004 = {
+						CreatedOnToolsVersion = 26.6;
+					};
 					74AA60F130C4859600BF60A3 = {
 						CreatedOnToolsVersion = 26.6;
 					};
@@ -210,6 +295,7 @@
 			projectRoot = "";
 			targets = (
 				74AA60F130C4859600BF60A3 /* Skitracker */,
+				5B1B2C3D4E5F600000000004 /* SkitrackerWidgets */,
 				74AA610030C4859700BF60A3 /* SkitrackerTests */,
 				74AA610A30C4859800BF60A3 /* SkitrackerUITests */,
 			);
@@ -217,6 +303,13 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		5B1B2C3D4E5F60000000000A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		74AA60F030C4859600BF60A3 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -241,6 +334,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		5B1B2C3D4E5F60000000000B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		74AA60EE30C4859600BF60A3 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -265,6 +365,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		5B1B2C3D4E5F60000000000C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5B1B2C3D4E5F600000000004 /* SkitrackerWidgets */;
+			targetProxy = 5B1B2C3D4E5F600000000003 /* PBXContainerItemProxy */;
+		};
 		74AA610330C4859700BF60A3 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 74AA60F130C4859600BF60A3 /* Skitracker */;
@@ -278,6 +383,60 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		5B1B2C3D4E5F60000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SkitrackerWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Skitracker;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				BUNDLE_ID_SUFFIX = .Widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = com.greg.Skitracker.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5B1B2C3D4E5F60000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SkitrackerWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Skitracker;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				BUNDLE_ID_SUFFIX = .Widgets;
+				PRODUCT_BUNDLE_IDENTIFIER = com.greg.Skitracker.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 		74AA611330C4859800BF60A3 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -550,6 +709,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		5B1B2C3D4E5F60000000000D /* Build configuration list for PBXNativeTarget "SkitrackerWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5B1B2C3D4E5F60000000000E /* Debug */,
+				5B1B2C3D4E5F60000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		74AA60ED30C4859600BF60A3 /* Build configuration list for PBXProject "Skitracker" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

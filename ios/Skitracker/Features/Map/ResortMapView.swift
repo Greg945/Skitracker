@@ -138,8 +138,8 @@ struct ResortMapView: UIViewRepresentable {
         }
         context.coordinator.installTapRecognizer(on: map)
         if follow != nil {
-            // Maßstab unter die Chips oben links (Temperatur, GPS)
-            map.scaleBarMargins = CGPoint(x: 20, y: 150)
+            // Maßstab unter den Umschalter Karte/Pistenplan und die Chips
+            map.scaleBarMargins = CGPoint(x: 20, y: 160)
         }
         if follow != nil {
             // MapLibre zeichnet Punkt, Genauigkeitskreis und Blickrichtung (Kompass) selbst und
@@ -369,6 +369,7 @@ struct ResortMapView: UIViewRepresentable {
             liftLine.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 1.2, 16, 2.5])
             style.addLayer(liftLine)
 
+            addClosedLayer(to: style)
             for layer in labelLayers { style.addLayer(layer) }
 
             let liftLabels = MLNSymbolStyleLayer(identifier: "lifts-label", source: lifts)
@@ -537,6 +538,36 @@ struct ResortMapView: UIViewRepresentable {
             source.shape = lines.isEmpty ? nil : MLNMultiPolyline(polylines: lines)
         }
 
+        // MARK: Geschlossene Anlagen
+
+        private var closedSource: MLNShapeSource?
+        private var shownClosed: [[GeoPoint]]?
+
+        /// Heller Strich über den Linien: Geschlossenes tritt zurück, die Nummern bleiben lesbar.
+        private func addClosedLayer(to style: MLNStyle) {
+            let source = MLNShapeSource(identifier: "closed", shape: nil, options: nil)
+            style.addSource(source)
+            closedSource = source
+            shownClosed = nil
+            let line = MLNLineStyleLayer(identifier: "closed-line", source: source)
+            line.lineColor = NSExpression(forConstantValue: UIColor.white)
+            line.lineOpacity = NSExpression(forConstantValue: 0.78)
+            line.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 3, 15, 5.5, 17, 9])
+            line.lineCap = NSExpression(forConstantValue: "round")
+            line.lineJoin = NSExpression(forConstantValue: "round")
+            style.addLayer(line)
+        }
+
+        private func updateClosed() {
+            guard let source = closedSource, parent.overlays.closed != shownClosed else { return }
+            shownClosed = parent.overlays.closed
+            let lines = parent.overlays.closed.map { points -> MLNPolyline in
+                var coords = points.map(\.clLocation)
+                return MLNPolyline(coordinates: &coords, count: UInt(coords.count))
+            }
+            source.shape = lines.isEmpty ? nil : MLNMultiPolyline(polylines: lines)
+        }
+
         // MARK: Route und Freunde
 
         private var routeSource: MLNShapeSource?
@@ -592,6 +623,7 @@ struct ResortMapView: UIViewRepresentable {
 
         func updateOverlays() {
             updateSun()
+            updateClosed()
             guard routeSource != nil, parent.overlays != shownOverlays else { return }
             shownOverlays = parent.overlays
             let o = parent.overlays

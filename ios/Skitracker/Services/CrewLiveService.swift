@@ -28,6 +28,11 @@ final class CrewLiveService {
     private(set) var lastSync: Date?
     /// Die letzten Versuche sind gescheitert (Funkloch).
     private(set) var isOffline = false
+    /// Zuletzt von dir gesetzter (oder aufgehobener) Treffpunkt.
+    private(set) var myMeet: CrewMeetingPoint?
+    /// Ein Freund hat auf den Sturz-Hinweis nicht geantwortet (einmal je Sturz).
+    @ObservationIgnored var onFriendFall: ((CrewMember, Date) -> Void)?
+    @ObservationIgnored private var knownFalls: Set<String> = []
     /// Hinweis, der stehen bleibt (z. B. aus der Crew entfernt).
     var notice: String?
     /// Aus einem Link geöffnete Einladung; die Ansicht fragt nach, bevor etwas geteilt wird.
@@ -70,6 +75,7 @@ final class CrewLiveService {
         var membership: CrewMembership?
         var members: [CrewMember]
         var isHidden: Bool
+        var myMeet: CrewMeetingPoint?
     }
 
     init(directory: URL?, membership: CrewMembership? = nil, transport: any CrewTransport = HTTPCrewTransport(), policy: CrewSyncPolicy = .init(),
@@ -82,6 +88,7 @@ final class CrewLiveService {
             self.membership = s.membership
             members = s.members
             isHidden = s.isHidden
+            myMeet = s.myMeet
         } else {
             self.membership = membership
         }
@@ -91,6 +98,39 @@ final class CrewLiveService {
     /// Alle außer dir.
     var friends: [CrewMember] { members.filter { $0.id != membership?.memberID } }
     var isOwner: Bool { members.first { $0.id == membership?.memberID }?.isOwner ?? false }
+
+    // MARK: Treffpunkt
+
+    /// Der gültige Treffpunkt der Crew, egal wer ihn gesetzt hat.
+    var meetingPoint: CrewMeetingPoint? {
+        guard isMember else { return nil }
+        return CrewMeetingPoint.current(friends.compactMap(\.meet) + [myMeet].compactMap { $0 }, now: clock)
+    }
+
+    /// Wer den gültigen Treffpunkt gesetzt hat; nil = du.
+    var meetingHost: CrewMember? {
+        guard let m = meetingPoint, m != myMeet else { return nil }
+        return friends.first { $0.meet == m }
+    }
+
+    func setMeetingPoint(_ point: GeoPoint, title: String, at time: Date?) {
+        myMeet = CrewMeetingPoint(set: nextMeetStamp, point: point, title: title, at: time)
+        save()
+        syncNow()
+    }
+
+    /// Hebt den Treffpunkt für alle auf (ein neuerer, leerer Eintrag).
+    func clearMeetingPoint() {
+        myMeet = CrewMeetingPoint(set: nextMeetStamp, point: nil, title: "")
+        save()
+        syncNow()
+    }
+
+    /// Immer neuer als alle bekannten, auch wenn die Uhr eines Freundes vorgeht.
+    private var nextMeetStamp: Date {
+        let newest = friends.compactMap(\.meet?.t).max() ?? 0
+        return Date(timeIntervalSince1970: max(now().timeIntervalSince1970, newest + 1))
+    }
 
     // MARK: Crew
 
@@ -201,7 +241,8 @@ final class CrewLiveService {
             } else if let p = currentPosition() {
                 body["position"] = try seal.seal(p, kind: .position, member: m.memberID)
             }
-            let profile = profile()
+            var profile = profile()
+            profile.meet = myMeet
             if profile != sentProfile { body["profile"] = try seal.seal(profile, kind: .profile, member: m.memberID) }
 
             let data = try await request("POST", "/sync", m, body: body)
@@ -214,6 +255,7 @@ final class CrewLiveService {
             lastSync = now()
             let updated = reply.members.map { $0.member(seal: seal, now: now(), old: members) }
             if updated != members { members = updated; save() }
+            reportFalls()
         } catch Failure.notMember {
             guard membership == m else { return }
             forget(m)
@@ -221,6 +263,13 @@ final class CrewLiveService {
         } catch {
             failures += 1
             isOffline = failures >= 2
+        }
+    }
+
+    private func reportFalls() {
+        for f in friends {
+            guard let t = f.fallTime(at: now()) else { continue }
+            if knownFalls.insert("\(f.id)|\(t.timeIntervalSince1970)").inserted { onFriendFall?(f, t) }
         }
     }
 
@@ -240,7 +289,8 @@ final class CrewLiveService {
                 let same = position != nil && position == known?.position
                 return CrewMember(id: id, name: p?.name ?? known?.name ?? "?", color: p?.color ?? known?.color ?? "#7A5CFF",
                                   isOwner: owner, position: position,
-                                  updated: position == nil ? nil : same ? known?.updated : age.map { now.addingTimeInterval(-$0) })
+                                  updated: position == nil ? nil : same ? known?.updated : age.map { now.addingTimeInterval(-$0) },
+                                  meet: p == nil ? known?.meet : p?.meet)
             }
         }
         var watched: Bool
@@ -275,6 +325,7 @@ final class CrewLiveService {
 
     private func adopt(_ m: CrewMembership) {
         membership = m
+        myMeet = nil
         let p = profile()
         members = [CrewMember(id: m.memberID, name: p.name, color: p.color, isOwner: false, position: nil, updated: nil)]
         notice = nil
@@ -289,6 +340,7 @@ final class CrewLiveService {
     private func forget(_ m: CrewMembership) {
         guard membership == m else { return }
         membership = nil
+        myMeet = nil
         members = []
         lastSync = nil
         save()
@@ -296,7 +348,7 @@ final class CrewLiveService {
 
     private func save() {
         guard var file else { return }
-        let stored = Stored(membership: membership, members: members, isHidden: isHidden)
+        let stored = Stored(membership: membership, members: members, isHidden: isHidden, myMeet: myMeet)
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         // Lesbar ab dem ersten Entsperren: Im Hintergrund ist das iPhone meist gesperrt.
         try? JSONEncoder().encode(stored).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])

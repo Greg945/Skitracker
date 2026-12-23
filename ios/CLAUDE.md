@@ -32,8 +32,8 @@ Texte in der App auf Deutsch über `Localizable.xcstrings`.
 - **Installation ohne bezahltes Entwicklerkonto**: `Tools/build_ipa.sh` baut ein unsigniertes
   IPA (`generic/platform=iOS`, `CODE_SIGNING_ALLOWED=NO`), Greg signiert es unter Windows
   (Sideloadly, kostenlose Apple-ID). Folgen: Signatur hält 7 Tage, Bundle-ID
-  `com.greg.Skitracker` nie ändern, **keine App-Erweiterungen** ohne Rückfrage (Widgets,
-  Live-Aktivitäten), keine Berechtigungen außer Info.plist-Einträgen (kein HealthKit, iCloud,
+  `com.greg.Skitracker` nie ändern, App-Erweiterungen nur nach Rückfrage (einzige bisher: `SkitrackerWidgets` für das Tempo
+  am Sperrbildschirm, Gregs Wunsch 22.12.2026; die App muss auch ohne sie laufen), keine Berechtigungen außer Info.plist-Einträgen (kein HealthKit, iCloud,
   Push, WeatherKit). Details: `Docs/PLAN.md` Abschnitt 2.1.
 - Akku hat Vorrang, Genauigkeit direkt danach.
 - **Komplett offline**: Tracking, Karte (Basiskarte, Gelände, Pisten, Lifte) und Pistenplan
@@ -121,6 +121,10 @@ Harte Regeln:
 - Zur Laufzeit beim Tracking keine Netzabfragen, außer für die Live-Crew (Gregs Wunsch 22.12.2026, dritte Ausnahme):
   eigener Server in `../server`, verschlüsselt, nur mit Crew und eingeschaltetem Teilen. `../docs/features/live-crew.md`.
 
+- Weitere Netzabrufe (Gregs Wunsch 22.12.2026, vierte Ausnahme), alle nur bei offener App, ohne Angaben über den Nutzer und nie für
+  das Tracking nötig: offene Lifte/Pisten von ischgl.com und Lawinenstufe (höchstens alle 15 min, wenn eine Ansicht danach fragt,
+  `../docs/features/resort-status.md`), Suche nach Updates auf GitHub (höchstens täglich, `../docs/features/app-update.md`).
+
 ## Arbeitsablauf für Claude
 
 - **Apple-Skills immer nutzen (Plugin `apple-skills`).** Bei jeder Arbeit an der App vor dem
@@ -166,11 +170,12 @@ Harte Regeln:
 - Neue Logik in `Core/` immer mit Tests. Für Erkennungslogik Golden-Tests mit Replay-Fixtures.
 - Jede SwiftUI-Ansicht bekommt eine `#Preview` mit `AppEnvironment.preview`.
 - Außer MapLibre keine externen Abhängigkeiten (Swift Packages) ohne Rückfrage bei Greg.
-- Kleine, thematische Commits. Repo: github.com/Greg945/Skitracker (privat), Branch `main`.
+- Kleine, thematische Commits. Repo: github.com/Greg945/Skitracker (**öffentlich**, von Greg am 23.12.2026 so bestätigt, auch mit Pistenplan), Branch `main`.
   **Automatisch committen und auf `main` pushen** (Gregs Wunsch vom 6.12.2026): sobald ein
   Feature oder eine Änderung fertig ist und Build + Tests grün sind, ohne nachzufragen. Nie mit
   roten Tests pushen. Danach **automatisch das IPA bauen** (`Tools/build_ipa.sh` →
-  `build/Skitracker.ipa`) und Greg den Pfad nennen.
+  `build/Skitracker.ipa`) und Greg den Pfad nennen. Für Freunde und den Update-Knopf zusätzlich als GitHub-Release
+  veröffentlichen, wenn Greg das will (Etikett `ios-<build>`, Regeln in `../docs/features/app-update.md`).
 - Annahmen, die nur am echten Gerät prüfbar sind (Akku, Hintergrundverhalten, Sensorrauschen),
   im Code mit `// DEVICE-VERIFY:` markieren und in `Docs/PLAN.md` unter Risiken ergänzen.
 
@@ -472,6 +477,19 @@ Harte Regeln:
   Hintergrund kommt aus `TrackingService.onHeartbeat` (alle 3 s), die Position aus `AppEnvironment.sharedPosition` (nie aus einem
   Replay). URL-Schema `skitracker` in `Config/Info.plist`. UI-Test-Argument `-crewSample` (Beispiel-Server in der App).
   DEVICE-VERIFY: Senden mit gesperrtem Bildschirm über Stunden, Link nach dem Signieren mit Sideloadly.
+
+- 23.12.2026: **Version 4.0 (Build 30): aufgeräumt, 25 Verbesserungen, Sperrbildschirm, Update-Knopf.** Aufbau: Berg = Übersicht /
+  Pisten & Lifte / Navi, Verlauf = Tage / Bestwerte (mit Winter-Auswahl, `SkiSeason`), Profil = Ich / Crew, Pistenplan auf Heute
+  (`AppRouter.mapMode`), Einstellungen nur über das Zahnrad, Entwickler-Werkzeuge nach 7× Tippen auf die Version
+  (Startargument `-showDeveloperTools YES`). Neu: `Core/Status` (ischgl.com, Lawinen), `Core/Routing/WayHome`, `NavigationVoice`,
+  `Core/Update`, `DayEdits` (Schema V5), `AutoBackupService`, `FinishedDayView`, Treffpunkt und Sturz in den verschlüsselten
+  Crew-Daten, Ziel `SkitrackerWidgets` mit `Shared/` (Live-Aktivität). Bausteine: `FoldCard`, `.pressable` (nur Antippbares hat einen
+  Schatten). Unit-Tests auf dem Mac gelaufen (siehe nächster Punkt), UI-Tests nur angepasst und kompiliert.
+  DEVICE-VERIFY: Signieren mit Erweiterung, Takt am Sperrbildschirm, Ansagen in der Tasche, blasse Linien auf der echten Karte.
+- 23.12.2026: **Unit-Tests ohne iPhone und ohne Simulator:** Eine Kopie des Projekts läuft als Mac-Catalyst-App
+  (`build/night/`, nicht im Repo: `macsync.py` ersetzt MapLibre durch die schematische Karte, `m.sh test -only-testing:SkitrackerTests`,
+  `shots.sh` zeichnet Bildschirme per CPU in Dateien). Nur Ersatz, wenn das iPhone fehlt: Sensoren, Hintergrund, echte Karte und
+  UI-Tests gehen dort nicht. In den Bildern fehlen Schalter und Menüs, Navigationstitel sind weiß (Eigenheit des Prüfstands).
 
 ## Offene Fragen
 

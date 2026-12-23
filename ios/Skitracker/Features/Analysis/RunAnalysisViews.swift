@@ -159,13 +159,16 @@ struct DayProfileChart: View {
     }
 }
 
-/// Heatmap-Karte, Legende und Höhenprofil einer Abfahrt, mit gemeinsamer Auswahl.
-struct RunAnalysisSection: View {
+/// Eine Abfahrt oder Liftfahrt: Karte und vier Werte zuerst, darunter Höhenprofil und Technik.
+/// Im Höhenprofil tippen zeigt die Stelle auf der Karte.
+struct RunAnalysisSection<Figures: View>: View {
     @Environment(AppEnvironment.self) private var environment
     let day: SkiDayRecord
     let segment: Segment
     /// Punkte und Abschnitte direkt (laufende Aufnahme); sonst aus dem Speicher.
     var data: TrackData?
+    /// Die wichtigsten Werte, direkt unter der Karte.
+    @ViewBuilder let figures: Figures
     @State private var points: [TrackPoint] = []
     @State private var daySegments: [Segment] = []
     @State private var samples: [ElevationProfile.Sample] = []
@@ -179,7 +182,7 @@ struct RunAnalysisSection: View {
     @State private var selectedTurn: Int?
 
     var body: some View {
-        Section {
+        VStack(alignment: .leading, spacing: Spacing.s) {
             if let resort = environment.resort(id: data?.resortID ?? day.resortID) ?? environment.defaultResort,
                points.indices.contains(segment.endIndex) {
                 ResortMap(resort: resort,
@@ -187,39 +190,28 @@ struct RunAnalysisSection: View {
                           fitToTrack: true,
                           marker: selection.map { points[$0.index].coordinate },
                           embedded: true)
-                    .frame(height: 300)
-                    .listRowInsets(EdgeInsets())
+                    .frame(height: 280)
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.l, style: .continuous).strokeBorder(Theme.outline, lineWidth: Sticker.border))
+                    .overlay(alignment: .topTrailing) {
+                        NavigationLink { DayMapView(day: day, highlight: segment, data: data) } label: {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        }
+                        .buttonStyle(RoundIconButtonStyle())
+                        .padding(Spacing.m)
+                        .accessibilityLabel("Große Karte")
+                        .accessibilityIdentifier("segment.map")
+                    }
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("run.heatmap")
-            }
-            if fused != nil {
-                Picker("Farbe", selection: $coloring) {
-                    Text("Tempo").tag(MapTrack.Coloring.speed)
-                    Text("Kurvenlage").tag(MapTrack.Coloring.lean)
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("run.coloring")
-            }
-            if segment.kind == .run {
-                Group {
+                if segment.kind == .run {
                     if coloring == .lean, fused != nil { LeanLegend() } else { SpeedLegend() }
                 }
-                    .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
-                if let fastest, points.indices.contains(fastest) {
-                    LabeledContent {
-                        Text("\(Format.speed(points[fastest].speed)) · \(Format.altitude(points[fastest].altitude))")
-                    } label: {
-                        Label("Schnellster Punkt", systemImage: "bolt.fill").foregroundStyle(Theme.record)
-                    }
+                if fused != nil {
+                    GroupPicker(selection: $coloring, options: [(.speed, String(localized: "Tempo")), (.lean, String(localized: "Kurvenlage"))])
+                        .accessibilityIdentifier("run.coloring")
                 }
             }
-            if samples.count > 2 {
-                RunProfileChart(samples: samples, fastest: fastest, selection: $selection)
-                    .padding(.top, 24)
-            }
-        } header: {
-            Text(segment.kind == .run ? "Heatmap & Höhenprofil" : "Höhenprofil")
-        } footer: {
-            Text("Karte mit zwei Fingern verschieben, zoomen und drehen, doppelt tippen zum Hineinzoomen. Im Profil tippen oder ziehen, um die Stelle auf der Karte zu sehen.")
         }
         .task(id: segment.id) {
             points = data?.points ?? environment.repository.points(of: day)
@@ -238,15 +230,31 @@ struct RunAnalysisSection: View {
                 ? MotionTechnique.analyze(points[range], tuning: mode.trackingTuning.motion) : nil
             if let fused { motion?.refineJumps(with: fused) }
         }
+        figures
+        if samples.count > 2 {
+            VStack(alignment: .leading, spacing: Spacing.s) {
+                HStack {
+                    Text("Höhenprofil").font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                    Spacer()
+                    if let fastest, points.indices.contains(fastest) {
+                        Label("\(Format.speed(points[fastest].speed)) auf \(Format.altitude(points[fastest].altitude))", systemImage: "bolt.fill")
+                            .font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.record)
+                            .accessibilityLabel("Schnellster Punkt \(Format.speed(points[fastest].speed))")
+                    }
+                }
+                RunProfileChart(samples: samples, fastest: fastest, selection: $selection).padding(.top, Spacing.l)
+            }
+            .card()
+        }
+        // Technik: die beste vorhandene Quelle zuerst, die anderen nur, wenn sie etwas Eigenes sagen.
+        let hasTurns = !(turns?.turns.isEmpty ?? true)
+        if let turns, hasTurns { TurnAnalysisSection(report: turns, selection: $selectedTurn) }
+        if let m = motion { MotionTechniqueSection(technique: m, superseded: hasTurns) }
+        if let t = technique, motion == nil, !hasTurns { TechniqueSection(analysis: t) }
         if segment.kind == .run, data == nil {
             FusionSection(day: day, segment: segment, fused: fused) { loadFused() }
                 .task(id: environment.fusion.revision) { loadFused() }
-            if let turns, !turns.turns.isEmpty {
-                TurnAnalysisSection(report: turns, selection: $selectedTurn)
-            }
         }
-        if let m = motion { MotionTechniqueSection(technique: m, superseded: !(turns?.turns.isEmpty ?? true)) }
-        if let t = technique { TechniqueSection(analysis: t) }
     }
 }
 
@@ -277,7 +285,7 @@ struct TechniqueSection: View {
     let analysis: TurnAnalysis
 
     var body: some View {
-        Section {
+        FoldCard("Technik (GPS-Schätzung)", summary: "\(analysis.turns) Schwünge", identifier: "technique.fold") {
             LabeledContent {
                 Text(analysis.style.title).appText(.headline).foregroundStyle(Theme.textPrimary)
             } label: {
@@ -310,8 +318,6 @@ struct TechniqueSection: View {
                 StatCell(title: "Gerade gefahren",
                          value: analysis.straightShare.formatted(.percent.precision(.fractionLength(0))))
             }
-        } header: {
-            Text("Technik")
         } footer: {
             Text("Geschätzt aus dem GPS-Track (1 Punkt pro Sekunde). Bei kurzen, schnellen Schwüngen zählt die App eher zu wenig.")
         }
@@ -327,7 +333,7 @@ struct MotionTechniqueSection: View {
     private func degrees(_ v: Double) -> String { "\(Int(v.rounded()))°" }
 
     var body: some View {
-        Section {
+        FoldCard(superseded ? "Live gemessen" : "Technik", summary: "\(degrees(technique.maxLean)) Lage", identifier: "motion.fold") {
             StatGroup(title: "Aufkanten", systemImage: "angle") {
                 StatCell(title: "Maximal", value: degrees(technique.maxLean), highlight: Theme.record)
                     .accessibilityIdentifier("motion.maxLean")
@@ -366,12 +372,10 @@ struct MotionTechniqueSection: View {
                     StatCell(title: "Weite ca.", value: Format.distance(j.distance))
                 }
             }
-        } header: {
-            Text(superseded ? "Technik live (Schätzung)" : "Technik (Bewegungssensoren)")
         } footer: {
             Text(superseded
-                 ? "So wurde es live gemessen: aus der Drehrate des iPhones und dem Tempo. Maßgeblich sind die Schwünge aus der fusionierten Bahn oben. Sprünge: Flugzeit, solange der Beschleunigungssensor fast 0 g misst."
-                 : "Aufkantwinkel geschätzt aus Drehrate (Gyroskop) und Tempo: tan φ = v · ω / g. Sprünge: Flugzeit, solange der Beschleunigungssensor fast 0 g misst. Bei kurzen Schwüngen dreht der Körper weniger als die Ski, der Winkel ist dann eher zu klein; nach der ersten fusionierten Abfahrt des Tages gleicht die App das live aus.")
+                 ? "Während der Fahrt geschätzt. Genauer sind die Schwünge oben."
+                 : "Geschätzt aus Drehrate und Tempo. Bei kurzen Schwüngen ist der Winkel eher zu klein.")
         }
     }
 }

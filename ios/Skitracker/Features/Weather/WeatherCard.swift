@@ -1,6 +1,21 @@
 import SwiftUI
 
-/// Wetter kurz auf der Tafel von „Heute“: Tal und Berg nebeneinander.
+/// Wettersymbol in Farben, die auf Weiß lesbar sind (die mehrfarbigen Symbole von Apple haben weiße Wolken).
+struct WeatherIcon: View {
+    let code: Int
+
+    var body: some View {
+        Image(systemName: WeatherCode.symbol(code))
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(primary, secondary)
+            .accessibilityLabel(WeatherCode.title(code))
+    }
+
+    private var primary: Color { code <= 1 ? Theme.markerInk : Theme.pause }
+    private var secondary: Color { code <= 3 ? Theme.markerInk : Theme.cobalt }
+}
+
+/// Wetter kurz auf „Heute“: nur der Berg, und was sich in den nächsten Stunden ändert.
 struct WeatherStrip: View {
     @Environment(AppEnvironment.self) private var environment
 
@@ -8,112 +23,113 @@ struct WeatherStrip: View {
         let service = environment.weather
         Group {
             if let w = service.weather {
-                HStack(spacing: Spacing.m) {
-                    place(w.valley)
-                    Rectangle().fill(Theme.stroke).frame(width: 1, height: 40)
-                    place(w.summit)
+                let c = w.summit.current
+                let hint = MountainOutlook.hint(w.summit.nextHours(from: .now), elevation: w.summit.elevation, format: SunText.dayTime)
+                    ?? w.summit.days.first.flatMap(WeatherCode.hint)
+                HStack(alignment: .center, spacing: Spacing.m) {
+                    WeatherIcon(code: c.code).font(.title2).frame(width: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(Int(c.temperature.rounded()))° am Berg · Wind \(Int(c.wind.rounded())) km/h")
+                            .font(.headline.weight(.bold)).monospacedDigit().foregroundStyle(Theme.textPrimary)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                        Text(hint ?? WeatherCode.title(c.code))
+                            .font(.subheadline).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
                 }
-            } else if let error = service.errorMessage {
-                Text(error).font(.footnote).foregroundStyle(Theme.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Text("Wetter wird geladen …").font(.footnote).foregroundStyle(Theme.textSecondary)
+                Text(service.errorMessage ?? String(localized: "Wetter wird geladen …"))
+                    .font(.subheadline).foregroundStyle(Theme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .insetPanel(padding: Spacing.m)
-        .accessibilityElement(children: .contain)
+        .padding(.horizontal, Spacing.xs)
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("today.weather")
         .task { await service.refresh() }
     }
-
-    private func place(_ p: ResortWeather.Place) -> some View {
-        HStack(spacing: Spacing.s) {
-            Image(systemName: WeatherCode.symbol(p.current.code))
-                .symbolRenderingMode(.multicolor)
-                .font(.title3)
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 0) {
-                Text("\(Int(p.current.temperature.rounded()))° · \(p.name)")
-                    .font(.subheadline.weight(.medium))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                Text("\(WeatherCode.title(p.current.code)) · Wind \(Int(p.current.wind.rounded())) km/h")
-                    .font(.caption)
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
 }
 
-/// Wetter am Skigebiet ausführlich: jetzt im Tal und am Berg, dazu drei Tage am Berg.
+/// Wetter am Skigebiet: jetzt, die nächsten Stunden am Berg und drei Tage.
 struct WeatherCard: View {
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
         let service = environment.weather
         VStack(alignment: .leading, spacing: Spacing.m) {
-            HStack {
-                SectionTitle(title: "Wetter")
-                if service.loading { ProgressView().controlSize(.small).tint(Theme.accent) }
-            }
             if let w = service.weather {
                 HStack(alignment: .top, spacing: Spacing.m) {
-                    now(w.valley)
-                    Rectangle().fill(Theme.stroke).frame(width: 1)
                     now(w.summit)
+                    now(w.valley)
                 }
+                let hours = w.summit.nextHours(from: .now)
+                if let hint = MountainOutlook.hint(hours, elevation: w.summit.elevation, format: SunText.dayTime)
+                    ?? w.summit.days.first.flatMap(WeatherCode.hint) {
+                    Banner(text: hint, systemImage: "exclamationmark.triangle")
+                }
+                if let first = hours.first {
+                    if !SunService.calendar.isDateInToday(first.time) {
+                        Text("Morgen am Berg").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                    }
+                    HourStrip(hours: hours)
+                }
+                facts(hours)
+                Divider().overlay(Theme.stroke)
                 HStack(spacing: Spacing.s) {
                     ForEach(w.summit.days) { day($0) }
                 }
-                if let hint = w.summit.days.first.flatMap(WeatherCode.hint) {
-                    Banner(text: hint, systemImage: "exclamationmark.triangle")
-                }
-                Text("Stand \(w.fetched.formatted(date: .omitted, time: .shortened)) · \(OpenMeteo.attribution)")
+                Text("\(StatusText.asOf(w.fetched)) · \(OpenMeteo.attribution)")
                     .font(.caption2).foregroundStyle(Theme.textTertiary)
-            } else if let error = service.errorMessage {
-                Text(error).font(.footnote).foregroundStyle(Theme.textSecondary)
             } else {
-                Text("Wird geladen …").font(.footnote).foregroundStyle(Theme.textSecondary)
+                Text(service.errorMessage ?? String(localized: "Wetter wird geladen …"))
+                    .font(.footnote).foregroundStyle(Theme.textSecondary)
             }
         }
-        .card(radius: Radius.xl)
+        .card()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("mountain.weather")
         .task { await service.refresh() }
     }
 
     private func now(_ p: ResortWeather.Place) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
+        VStack(alignment: .leading, spacing: Spacing.xxs) {
             Text("\(p.name) · \(Format.altitude(p.elevation))")
-                .font(.caption)
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.textSecondary)
-                .lineLimit(1)
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
-                Text("\(Int(p.current.temperature.rounded()))°")
-                    .appText(.hero)
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.textPrimary)
-                Image(systemName: WeatherCode.symbol(p.current.code))
-                    .symbolRenderingMode(.multicolor)
-                    .font(.title2)
+            HStack(alignment: .center, spacing: Spacing.s) {
+                Text("\(Int(p.current.temperature.rounded()))°").appText(.metric).monospacedDigit().foregroundStyle(Theme.textPrimary)
+                WeatherIcon(code: p.current.code).font(.title2)
             }
-            Text("\(WeatherCode.title(p.current.code)) · Wind \(Int(p.current.wind.rounded())) km/h")
-                .font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
+            Text("Wind \(Int(p.current.wind.rounded())), Böen \(Int(p.current.gusts.rounded())) km/h")
+                .font(.caption).monospacedDigit().foregroundStyle(Theme.textSecondary)
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Sicht, Nullgradgrenze und Neuschnee der nächsten Stunden, wenn bekannt.
+    @ViewBuilder
+    private func facts(_ hours: [ResortWeather.Hour]) -> some View {
+        let sight = hours.compactMap(\.visibility).min(), freezing = hours.first?.freezingLevel
+        if sight != nil || freezing != nil {
+            HStack(alignment: .top, spacing: Spacing.m) {
+                if let sight {
+                    FigureLabel(value: sight >= 10_000 ? "> 10 km" : Format.distance(sight), title: "Sicht mind.")
+                }
+                if let freezing { FigureLabel(value: Format.altitude((freezing / 100).rounded() * 100), title: "Nullgrad") }
+                FigureLabel(value: "\(hours.reduce(0) { $0 + $1.snowfall }.formatted(.number.precision(.fractionLength(0...1)))) cm", title: "Neuschnee")
+            }
+        }
     }
 
     private func day(_ d: ResortWeather.Day) -> some View {
         VStack(spacing: Spacing.xs) {
             Text(d.date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "de_AT"))))
-                .font(.caption.weight(.medium)).foregroundStyle(Theme.textPrimary)
-            Image(systemName: WeatherCode.symbol(d.code)).symbolRenderingMode(.multicolor)
-            Text("\(temp(d.minTemperature)) / \(temp(d.maxTemperature))").font(.caption2).monospacedDigit()
+                .font(.caption.weight(.bold)).foregroundStyle(Theme.textPrimary)
+            WeatherIcon(code: d.code)
+            Text("\(Int(d.minTemperature.rounded()))° / \(Int(d.maxTemperature.rounded()))°").font(.caption).monospacedDigit()
                 .foregroundStyle(Theme.textPrimary)
             Label(d.snowfall >= 0.5 ? "\(Int(d.snowfall.rounded())) cm" : "\(Int(d.sunshine.rounded())) h",
                   systemImage: d.snowfall >= 0.5 ? "snowflake" : "sun.max")
@@ -121,9 +137,43 @@ struct WeatherCard: View {
                 .font(.caption2).foregroundStyle(Theme.textSecondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, Spacing.s)
-        .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Stunden am Berg nebeneinander: Uhrzeit, Symbol, Temperatur, Böen.
+private struct HourStrip: View {
+    let hours: [ResortWeather.Hour]
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Spacing.l) {
+                ForEach(hours) { h in
+                    VStack(spacing: Spacing.xs) {
+                        Text(h.time.formatted(hourFormat)).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                        WeatherIcon(code: h.code).frame(height: 20)
+                        Text("\(Int(h.temperature.rounded()))°").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                        Text("\(Int(h.gusts.rounded()))")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(h.gusts >= MountainOutlook.strongGusts ? Theme.danger : Theme.textTertiary)
+                    }
+                    .monospacedDigit()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(h.time.formatted(hourFormat)) Uhr, \(Int(h.temperature.rounded())) Grad, \(WeatherCode.title(h.code)), Böen \(Int(h.gusts.rounded())) Kilometer pro Stunde")
+                }
+            }
+        }
+        Text("Unten: Böen in km/h").font(.caption2).foregroundStyle(Theme.textTertiary).accessibilityHidden(true)
     }
 
-    private func temp(_ t: Double) -> String { "\(Int(t.rounded()))°" }
+    private var hourFormat: Date.FormatStyle {
+        var f = Date.FormatStyle.dateTime.hour(.twoDigits(amPM: .omitted)).locale(Locale(identifier: "de_AT"))
+        f.timeZone = SunService.timeZone
+        return f
+    }
+}
+
+#Preview {
+    ScrollView { WeatherCard().padding() }
+        .environment(AppEnvironment.preview)
 }

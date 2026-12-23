@@ -95,12 +95,12 @@ struct GroupPicker<Value: Hashable>: View {
                         .font(.system(.footnote, weight: .bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                        .foregroundStyle(selected ? Theme.ink : Theme.textSecondary)
+                        .foregroundStyle(selected ? Theme.onAccent : Theme.textSecondary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 34)
+                        .frame(height: 40)
                         .background {
                             if selected {
-                                Capsule().fill(Theme.marker)
+                                Capsule().fill(Theme.cobalt)
                                     .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1.5))
                                     .matchedGeometryEffect(id: "sel", in: ns)
                             }

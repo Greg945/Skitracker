@@ -28,7 +28,8 @@ struct SeasonTotals {
             t.lifts += summary.lifts.count
             t.distance += day.distance
             t.descent += day.descent
-            inputs.append(.init(id: day.id, date: day.startDate, segments: segments, maxAltitude: day.maxAltitude))
+            inputs.append(.init(id: day.id, date: day.startDate, segments: segments, maxAltitude: day.maxAltitude,
+                                descent: day.descent))
         }
         t.records = RecordBook(days: inputs)
         t.waits = WaitTimes(days: inputs)

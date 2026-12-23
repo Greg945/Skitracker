@@ -201,7 +201,8 @@ nonisolated struct SkiNetwork: Sendable {
     // MARK: Suche
 
     /// Schnellster Weg vom Standort zu einem der Zielknoten. nil, wenn kein Weg existiert.
-    func route(from start: GeoPoint, to goals: [Int], ability: Ability) -> [Hop]? {
+    /// `avoiding`: heute geschlossene Lifte und Pisten (`groupKey`).
+    func route(from start: GeoPoint, to goals: [Int], ability: Ability, avoiding closed: Set<String> = []) -> [Hop]? {
         let goalSet = Set(goals)
         guard !goalSet.isEmpty else { return nil }
         var best = [Double](repeating: .infinity, count: nodes.count)
@@ -218,7 +219,11 @@ nonisolated struct SkiNetwork: Sendable {
             guard cost <= best[node] else { continue }
             if goalSet.contains(node) { reached = node; break }
             for e in edges[node] {
-                if case .piste(_, let d) = e.kind, !ability.allows(d) { continue }
+                switch e.kind {
+                case .piste(let key, let d): if !ability.allows(d) || closed.contains(key) { continue }
+                case .lift(let key): if closed.contains(key) { continue }
+                case .walk: break
+                }
                 let c = cost + e.time
                 if c < best[e.to] {
                     best[e.to] = c; prev[e.to] = node; prevEdge[e.to] = e

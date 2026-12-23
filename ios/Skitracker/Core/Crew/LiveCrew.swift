@@ -78,17 +78,58 @@ nonisolated struct CrewProfile: Codable, Equatable, Sendable {
     static let maxName = 40
     var name: String
     var color: String
+    /// Von diesem Mitglied gesetzter Treffpunkt. In der Crew gilt der zuletzt gesetzte.
+    var meet: CrewMeetingPoint?
 
-    init(name: String, color: String) {
+    init(name: String, color: String, meet: CrewMeetingPoint? = nil) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         self.name = trimmed.isEmpty ? "?" : String(trimmed.prefix(Self.maxName))
         self.color = color
+        self.meet = meet
     }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(name: try c.decode(String.self, forKey: .name),
-                  color: try c.decodeIfPresent(String.self, forKey: .color) ?? "#3A5BF0")
+                  color: try c.decodeIfPresent(String.self, forKey: .color) ?? "#3A5BF0",
+                  meet: (try? c.decodeIfPresent(CrewMeetingPoint.self, forKey: .meet)) ?? nil)
+    }
+}
+
+/// Treffpunkt der Crew. Steckt verschlüsselt im Profil dessen, der ihn gesetzt hat; der Server merkt nichts davon.
+nonisolated struct CrewMeetingPoint: Codable, Equatable, Sendable {
+    static let maxTitle = 40
+    /// Wann gesetzt, s seit 1970. Der neueste gilt.
+    var t: Double
+    /// Ort; fehlt er, ist der Treffpunkt aufgehoben.
+    var lat: Double?
+    var lon: Double?
+    var title: String
+    /// Ausgemachte Uhrzeit, s seit 1970.
+    var at: Double?
+
+    /// So lange bleibt ein Treffpunkt stehen, wenn ihn niemand aufhebt.
+    static let maxAge: TimeInterval = 10 * 3600
+
+    init(set now: Date, point: GeoPoint?, title: String, at: Date? = nil) {
+        t = now.timeIntervalSince1970.rounded()
+        lat = point.map { ($0.latitude * 1e5).rounded() / 1e5 }
+        lon = point.map { ($0.longitude * 1e5).rounded() / 1e5 }
+        self.title = String(title.prefix(Self.maxTitle))
+        self.at = at?.timeIntervalSince1970.rounded()
+    }
+
+    var point: GeoPoint? {
+        guard let lat, let lon, (-90...90).contains(lat), (-180...180).contains(lon) else { return nil }
+        return GeoPoint(latitude: lat, longitude: lon)
+    }
+    var time: Date? { at.map(Date.init(timeIntervalSince1970:)) }
+
+    /// Der gültige Treffpunkt aus allen, die Mitglieder gesetzt haben.
+    static func current(_ all: [CrewMeetingPoint], now: Date) -> CrewMeetingPoint? {
+        guard let newest = all.max(by: { $0.t < $1.t }), newest.point != nil else { return nil }
+        let start = max(newest.t, newest.at ?? 0)
+        return now.timeIntervalSince1970 - start < maxAge ? newest : nil
     }
 }
 
@@ -103,8 +144,11 @@ nonisolated struct CrewPosition: Codable, Equatable, Sendable {
     /// m/s
     var speed: Double
     var activity: Activity
+    /// Unbeantworteter Sturz-Hinweis: Zeitpunkt, s seit 1970. Fehlt im Normalfall.
+    var fall: Double?
 
-    init(time: Date, point: GeoPoint, speed: Double, activity: Activity) {
+    init(time: Date, point: GeoPoint, speed: Double, activity: Activity, fall: Date? = nil) {
+        self.fall = fall?.timeIntervalSince1970.rounded()
         t = time.timeIntervalSince1970.rounded()
         lat = (point.latitude * 1e5).rounded() / 1e5
         lon = (point.longitude * 1e5).rounded() / 1e5
@@ -119,6 +163,7 @@ nonisolated struct CrewPosition: Codable, Equatable, Sendable {
         lon = try c.decode(Double.self, forKey: .lon)
         speed = try c.decodeIfPresent(Double.self, forKey: .speed) ?? 0
         activity = (try? c.decode(Activity.self, forKey: .activity)) ?? .idle
+        fall = (try? c.decodeIfPresent(Double.self, forKey: .fall)) ?? nil
         guard (-90...90).contains(lat), (-180...180).contains(lon) else {
             throw DecodingError.dataCorruptedError(forKey: .lat, in: c, debugDescription: "Koordinate")
         }
@@ -167,6 +212,7 @@ nonisolated struct CrewMember: Codable, Equatable, Sendable, Identifiable {
     var position: CrewPosition?
     /// Wann die Position beim Server ankam (in der Uhr dieses iPhones).
     var updated: Date?
+    var meet: CrewMeetingPoint?
 
     /// Bis zu diesem Alter gilt eine Position als live (gesendet wird mindestens jede Minute).
     static let liveAge: TimeInterval = 100
@@ -176,6 +222,11 @@ nonisolated struct CrewMember: Codable, Equatable, Sendable, Identifiable {
 
     func age(at now: Date) -> TimeInterval? { updated.map { max(0, now.timeIntervalSince($0)) } }
     func isLive(at now: Date) -> Bool { position != nil && (age(at: now) ?? .infinity) <= Self.liveAge }
+    /// Sturz, auf dessen „Alles in Ordnung?“ niemand geantwortet hat; alte Meldungen zählen nicht mehr.
+    func fallTime(at now: Date) -> Date? {
+        guard let t = position?.fall, let age = age(at: now), age < 3600 else { return nil }
+        return Date(timeIntervalSince1970: t)
+    }
     /// Auch ohne Netz nie älter als einen Tag anzeigen.
     func shownPosition(at now: Date) -> CrewPosition? { (age(at: now) ?? .infinity) < Self.maxAge ? position : nil }
 }

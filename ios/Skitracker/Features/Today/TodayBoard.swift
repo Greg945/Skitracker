@@ -1,0 +1,324 @@
+import SwiftUI
+
+/// Tafel auf „Heute“. Ein Bedienweg: der Griff oben (tippen oder ziehen).
+/// Klein = eine Zeile, normal = das Wichtigste, groß = alle Werte, Fahrten und Technik zum Scrollen.
+struct TodayBoard: View {
+    enum Size: Int, Comparable {
+        case small, normal, large
+        static func < (a: Size, b: Size) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    @Environment(AppEnvironment.self) private var environment
+    @Binding var size: Size
+    let maxHeight: CGFloat
+    let attribution: String?
+    let onStop: () -> Void
+    let onOpenRuns: () -> Void
+    @State private var selectedRun: Int?
+
+    private var tracking: TrackingService { environment.tracking }
+    private var isRecording: Bool { tracking.state == .recording }
+
+    var body: some View {
+        VStack(spacing: Spacing.m) {
+            grabber
+            if isRecording {
+                switch size {
+                case .small: compactLive
+                case .normal:
+                    notes
+                    liveContent
+                    stopButton
+                case .large:
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Spacing.m) {
+                            notes
+                            liveContent
+                            moreContent
+                        }
+                        .padding(.horizontal, 1)
+                    }
+                    .scrollIndicators(.hidden)
+                    .frame(maxHeight: maxHeight)
+                    stopButton
+                }
+            } else {
+                if size != .small { idleContent }
+                startControl
+            }
+            if let attribution {
+                Text(attribution)
+                    .font(.caption2)
+                    .foregroundStyle(Theme.textTertiary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityIdentifier("map.attribution")
+            }
+        }
+        .padding(.top, -Spacing.s)
+        .card(padding: Spacing.m, radius: Radius.xl, raised: true)
+        .gesture(DragGesture(minimumDistance: 12).onEnded { v in
+            if v.translation.height > 40 { step(-1) } else if v.translation.height < -40 { step(1) }
+        })
+        .animation(Motion.enter, value: size)
+        .sensoryFeedback(.selection, trigger: size)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today.board")
+    }
+
+    /// Vor dem Start gibt es nur klein und normal.
+    private var largest: Size { isRecording ? .large : .normal }
+
+    private func step(_ delta: Int) {
+        let next = Size(rawValue: min(max(size.rawValue + delta, 0), largest.rawValue)) ?? .normal
+        withAnimation(Motion.enter) { size = next }
+    }
+
+    private var grabber: some View {
+        Button {
+            // Hinauf, bis alles zu sehen ist, dann wieder auf normal.
+            withAnimation(Motion.enter) { size = size == largest ? (largest == .large ? .normal : .small) : Size(rawValue: size.rawValue + 1)! }
+        } label: {
+            HStack(spacing: Spacing.xs) {
+                if isRecording, size != .small {
+                    Text(size == .large ? "Weniger" : "Mehr")
+                    Image(systemName: size == .large ? "chevron.down" : "chevron.up")
+                } else {
+                    Capsule().fill(Theme.ink).frame(width: 40, height: 5)
+                }
+            }
+            .font(.footnote.weight(.bold))
+            .foregroundStyle(Theme.accentText)
+            .frame(maxWidth: .infinity)
+            .frame(height: 32)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(size == largest ? "Tafel verkleinern" : "Tafel vergrößern")
+        .accessibilityIdentifier("today.expand")
+    }
+
+    // MARK: Vor dem Start
+
+    private var idleContent: some View {
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            notes
+            if environment.weather.isAvailable { WeatherStrip() }
+            ForEach(environment.friendsOnMountain.prefix(2)) { FriendRow(pin: $0) }
+            if environment.friendsOnMountain.count > 2 {
+                Text("und \(environment.friendsOnMountain.count - 2) weitere am Berg")
+                    .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var startControl: some View {
+        if tracking.state == .starting {
+            HStack(spacing: Spacing.s) {
+                ProgressView().tint(Theme.accent)
+                Text("Starte …").foregroundStyle(Theme.textSecondary)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 56)
+        } else {
+            SwipeStartButton(title: "Skitag starten", identifier: "today.start") {
+                Task { await tracking.start() }
+            }
+        }
+    }
+
+    // MARK: Aufnahme
+
+    /// Eine Zeile: Tempo, Tätigkeit und Abfahrten.
+    private var compactLive: some View {
+        let kmh = Int((tracking.metrics.currentSpeed * 3.6).rounded())
+        return HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+            activityDot
+            Text("\(kmh)")
+                .font(.system(.title, weight: .heavy).width(.expanded))
+                .monospacedDigit()
+                .foregroundStyle(Theme.textPrimary)
+                .contentTransition(.numericText(value: Double(kmh)))
+            Text("km/h").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textSecondary)
+            Spacer()
+            Text("\(tracking.summary.runs.count) Abfahrten · \(Format.altitude(tracking.metrics.descent))")
+                .font(.subheadline)
+                .monospacedDigit()
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, Spacing.xs)
+        .contentShape(Rectangle())
+        .onTapGesture { step(1) }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("today.compact")
+    }
+
+    private var activityDot: some View {
+        Circle().fill(tracking.currentActivity?.color ?? Theme.danger)
+            .frame(width: 10, height: 10)
+            .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1.5))
+    }
+
+    /// Das Wichtigste auf einen Blick: was gerade passiert, Tempo, drei Tageswerte.
+    private var liveContent: some View {
+        let m = tracking.metrics
+        return VStack(alignment: .leading, spacing: Spacing.s) {
+            HStack(spacing: Spacing.s) {
+                activityDot
+                Text(tracking.currentActivity?.activityTitle ?? String(localized: "Aufzeichnung läuft"))
+                    .foregroundStyle(Theme.textPrimary)
+                    .contentTransition(.opacity)
+                    .accessibilityIdentifier("today.activity")
+                Spacer()
+                Text(Format.duration(m.elapsed))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .font(.subheadline.weight(.bold))
+            SpeedReadout(speed: m.currentSpeed, maxSpeed: m.maxSpeed)
+            HStack(alignment: .top, spacing: Spacing.m) {
+                FigureLabel(value: "\(tracking.summary.runs.count)", title: "Abfahrten")
+                    .accessibilityIdentifier("today.runs")
+                FigureLabel(value: Format.altitude(m.descent), title: "Bergab")
+                FigureLabel(value: Format.distance(m.distance), title: "Strecke")
+                    .accessibilityIdentifier("today.distance")
+            }
+        }
+        .padding(.horizontal, Spacing.xs)
+    }
+
+    /// Alles Weitere beim Hochziehen, von oben nach unten.
+    @ViewBuilder
+    private var moreContent: some View {
+        let m = tracking.metrics, summary = tracking.summary
+        WayHomeRow()
+        Grid(alignment: .leading, horizontalSpacing: Spacing.m, verticalSpacing: Spacing.m) {
+            GridRow {
+                FigureLabel(value: "\(summary.lifts.count)", title: "Lifte")
+                FigureLabel(value: Format.altitude(m.ascent), title: "Bergauf")
+                FigureLabel(value: Format.altitude(m.currentAltitude), title: "Höhe")
+            }
+            GridRow {
+                FigureLabel(value: Format.speed(m.averageMovingSpeed), title: "Ø in Bewegung")
+                FigureLabel(value: Format.duration(m.movingTime), title: "In Bewegung")
+                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+            }
+        }
+        .insetPanel(padding: Spacing.m)
+        if !summary.runs.isEmpty {
+            RunsBarChart(runs: summary.runs, resort: environment.defaultResort, selected: $selectedRun) { _ in onOpenRuns() }
+                .insetPanel(padding: Spacing.m)
+            LiveRunsCard()
+        }
+        if tracking.technique.hasData { LiveTechniqueCard() }
+        Label("\(tracking.powerState.title) · \(environment.power.power.activeProfile().title)",
+              systemImage: tracking.powerState.systemImage)
+            .font(.caption)
+            .foregroundStyle(Theme.textTertiary)
+            .accessibilityIdentifier("today.power")
+    }
+
+    private var stopButton: some View {
+        Button(role: .destructive, action: onStop) {
+            Label("Skitag beenden", systemImage: "stop.fill")
+        }
+        .buttonStyle(SecondaryButtonStyle(tint: Theme.danger))
+        .accessibilityIdentifier("today.stop")
+    }
+
+    // MARK: Hinweise
+
+    /// Nur was jetzt wichtig ist, je eine Zeile.
+    @ViewBuilder
+    private var notes: some View {
+        if let profile = environment.signature.profile, profile.needsWarning() {
+            Banner(text: profile.warningText, systemImage: "clock.badge.exclamationmark")
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("today.signatureWarning")
+        }
+        FriendFallBanner()
+        if let info = environment.wayHome.info, info.lift != nil, (0...3600).contains(info.remaining(at: .now)), isRecording, size == .normal {
+            WayHomeRow()
+        }
+        if isRecording ? tracking.mode == .walkingTest : environment.settings.walkingTest {
+            Banner(text: String(localized: "Testmodus Gehen: Gehen zählt als Abfahrt, bergauf als Lift"),
+                   systemImage: "figure.walk", tint: Theme.accent)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("today.walkingTest")
+        }
+        if !isRecording, let replay = environment.settings.replayFileName {
+            Banner(text: String(localized: "Testmodus: Replay „\(replay)“ statt echter Sensoren"), systemImage: "testtube.2", tint: Theme.accent)
+        }
+        if let reason = tracking.savingReason {
+            Banner(text: reason.text, systemImage: "battery.25percent", tint: Theme.warning)
+                .accessibilityIdentifier("today.autoSave")
+        }
+        if tracking.resumedAfterRestart && isRecording {
+            Banner(text: String(localized: "Aufzeichnung nach Neustart fortgesetzt"),
+                   systemImage: "arrow.clockwise", tint: Theme.accent)
+        }
+        if let storage = environment.storageError {
+            Banner(text: String(localized: "Speicher nicht verfügbar, Skitage werden nicht gesichert: \(storage)"),
+                   systemImage: "externaldrive.badge.exclamationmark", tint: Theme.danger)
+        }
+        if let error = tracking.errorMessage {
+            Banner(text: error, systemImage: "exclamationmark.triangle", tint: Theme.danger)
+        }
+        if let reason = tracking.autoStopReason, tracking.state == .idle {
+            Banner(text: reason == .leftResort ? String(localized: "Skitag automatisch beendet: Skigebiet verlassen")
+                                               : String(localized: "Skitag automatisch beendet: lange keine Bewegung"),
+                   systemImage: "stop.circle", tint: Theme.textSecondary)
+        }
+    }
+}
+
+/// Ein Freund am Berg in einer Zeile.
+struct FriendRow: View {
+    let pin: FriendPin
+
+    var body: some View {
+        HStack(spacing: Spacing.m) {
+            AvatarSticker(initial: pin.initial, color: pin.color, size: 32)
+            Text(pin.name).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+            Text(pin.detail).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.textSecondary)
+            Spacer(minLength: 0)
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Ein Freund hat nach einem Sturz nicht geantwortet: deutlich, mit Weg dorthin.
+struct FriendFallBanner: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        let live = environment.crewLive
+        ForEach(live.friends.filter { $0.fallTime(at: live.clock) != nil }) { friend in
+            VStack(alignment: .leading, spacing: Spacing.s) {
+                Banner(text: String(localized: "\(friend.name) hat um \(friend.fallTime(at: live.clock)!.formatted(date: .omitted, time: .shortened)) abrupt angehalten und antwortet nicht. Ruf kurz an."),
+                       systemImage: "figure.fall", tint: Theme.danger)
+                if let p = friend.position?.point { GuideButton(title: "Hinführen", point: p, name: friend.name) }
+            }
+            .accessibilityIdentifier("today.friendFall")
+        }
+    }
+}
+
+extension PowerSettings.AutoSave.Reason {
+    var text: String {
+        switch self {
+        case .lowBattery(let p): String(localized: "Gespart wegen Akku unter \(p) %")
+        case .lowPowerMode: String(localized: "Gespart wegen Stromsparmodus")
+        }
+    }
+}
+
+#Preview {
+    TodayBoard(size: .constant(.normal), maxHeight: 400, attribution: "© OpenStreetMap", onStop: {}, onOpenRuns: {})
+        .padding()
+        .environment(AppEnvironment.preview)
+}

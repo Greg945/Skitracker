@@ -1,0 +1,30 @@
+# App aktualisieren
+
+**Stand:** iOS ✅ seit 4.0 · Android ⏳
+
+## Was es tut
+Sucht auf GitHub nach einer neueren Version und führt zur Installation.
+
+## Verhalten
+- Einstellungen, ganz oben: „Nach Update suchen“. Von selbst höchstens einmal am Tag, nur mit offener App.
+- Gibt es eine neuere: Versionsnummer, was neu ist, Größe und die Knöpfe.
+  - **SideStore auf dem iPhone:** „Installieren“ öffnet SideStore mit der Datei. Ohne Computer.
+  - **Sonst:** „Neue Version laden“ öffnet den Download für Sideloadly am PC.
+- Eine iPhone-App kann sich nicht selbst installieren; das lässt iOS nicht zu.
+- Verglichen wird nur die Build-Nummer. Es zählen nur Dateien aus dem eigenen Repo auf github.com.
+- Es geht nichts über den Nutzer hinaus. Kein Zugangsschlüssel in der App, das Repo ist öffentlich.
+
+## Neue Version veröffentlichen
+Etikett `ios-<build>` (z. B. `ios-30`), Titel mit Versionsnummer („Skitracker 4.0 (Build 30)“), Beschreibung mit einer
+Zeile je Neuerung („- …“), Datei `Skitracker.ipa` aus `ios/Tools/build_ipa.sh`. Entwürfe und Vorabversionen zählen nicht.
+
+## Referenz-Code
+- iOS: `Core/Update/AppRelease.swift`, `Services/UpdateService.swift`, `UpdateSection` in `Features/Settings/`
+- Android: `android/...` (noch nicht gebaut)
+
+## Plattform-Unterschiede
+Android kann ein APK nach Rückfrage selbst installieren. Eigenes Etikett nehmen (`android-<build>`), damit sich die
+Versionen nicht vermischen.
+
+## Tests
+`StatusTests`/`NightFeatureTests`: neueste Version, fremde Etiketten, Entwürfe, fremde Adressen.

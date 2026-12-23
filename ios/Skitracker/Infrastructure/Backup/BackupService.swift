@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftData
 
 /// Sichert alle Skitage in eine JSON-Datei und liest sie wieder ein.
@@ -26,6 +27,8 @@ nonisolated struct BackupFile: Codable, Sendable {
         var points: Data
         /// Fusionierte Abfahrten (`FusedRunCodec`); fehlt in älteren Backups.
         var fusedRuns: [FusedRun]? = nil
+        /// Korrekturen von Hand; fehlt in älteren Backups und bei unveränderten Tagen.
+        var edits: DayEdits? = nil
     }
 
     struct FusedRun: Codable, Sendable {
@@ -61,7 +64,8 @@ final class BackupService {
                 fusedRuns: day.fusedRuns.isEmpty ? nil : day.fusedRuns.sorted { $0.startDate < $1.startDate }.map {
                     BackupFile.FusedRun(startDate: $0.startDate, endDate: $0.endDate,
                                         algorithmVersion: $0.algorithmVersion, payload: $0.payload)
-                })
+                },
+                edits: day.edits.isEmpty ? nil : day.edits)
         }
         let file = BackupFile(version: BackupFile.currentVersion, exportedAt: .now,
                               appVersion: appVersion, days: days)
@@ -105,8 +109,9 @@ final class BackupService {
                 context.insert(record)
                 record.day = day
             }
+            day.editsData = try d.edits.map { try JSONEncoder().encode($0) }
             // Abschnitte werden nicht gesichert, sondern aus den Punkten neu berechnet.
-            try repository.store(repository.analyzer(for: day).analyze(points), in: day)
+            try repository.store(repository.analyzer(for: day).analyze(d.edits?.trim(points) ?? points), in: day)
             imported += 1
         }
         try context.save()
@@ -115,5 +120,79 @@ final class BackupService {
 
     static func suggestedFileName(date: Date = .now) -> String {
         "Skitracker-Backup-\(date.formatted(.iso8601.year().month().day()))"
+    }
+}
+
+/// Sichert nach jedem Skitag von selbst in „Dateien → Skitracker → Backups“ und behält die letzten Stände.
+/// Schützt vor Verlust in der App; gegen ein verlorenes iPhone hilft nur eine Kopie woanders.
+@Observable
+final class AutoBackupService {
+    /// So viele Stände bleiben liegen.
+    nonisolated static let keep = 3
+    /// Danach erinnern die Einstellungen an eine Kopie außerhalb des iPhones.
+    static let exportReminder: TimeInterval = 14 * 24 * 3600
+
+    var isEnabled: Bool { didSet { defaults.set(isEnabled, forKey: "autoBackup") } }
+    private(set) var lastBackup: Date?
+    /// Letztes Mal von Hand exportiert (Datei außerhalb der App).
+    private(set) var lastExport: Date?
+    private(set) var errorMessage: String?
+
+    @ObservationIgnored private let backup: BackupService
+    @ObservationIgnored private let directory: URL?
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(backup: BackupService, directory: URL?, defaults: UserDefaults) {
+        self.backup = backup
+        self.directory = directory
+        self.defaults = defaults
+        isEnabled = defaults.object(forKey: "autoBackup") as? Bool ?? true
+        lastBackup = defaults.object(forKey: "autoBackupDate") as? Date
+        lastExport = defaults.object(forKey: "exportDate") as? Date
+    }
+
+    func noteExport() {
+        lastExport = .now
+        defaults.set(lastExport, forKey: "exportDate")
+    }
+
+    func needsExport(dayCount: Int, now: Date = .now) -> Bool {
+        dayCount > 0 && now.timeIntervalSince(lastExport ?? .distantPast) > Self.exportReminder
+    }
+
+    /// Nach dem Beenden eines Skitags. Schreibt erst vollständig, räumt danach alte Stände weg.
+    func run() async {
+        guard isEnabled, let directory else { return }
+        do {
+            let data = try backup.exportData()
+            let name = Self.fileName(for: .now)
+            try await Task.detached(priority: .utility) {
+                let files = FileManager.default
+                try files.createDirectory(at: directory, withIntermediateDirectories: true)
+                try data.write(to: directory.appending(path: name), options: .atomic)
+                for old in Self.outdated(try files.contentsOfDirectory(atPath: directory.path)) {
+                    try? files.removeItem(at: directory.appending(path: old))
+                }
+            }.value
+            lastBackup = .now
+            defaults.set(lastBackup, forKey: "autoBackupDate")
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    nonisolated static let prefix = "Skitracker-Auto-"
+
+    nonisolated static func fileName(for date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd-HHmm"
+        return "\(prefix)\(f.string(from: date)).json"
+    }
+
+    /// Nur eigene Dateien, die ältesten zuerst; der Name sortiert nach Datum.
+    nonisolated static func outdated(_ names: [String]) -> [String] {
+        Array(names.filter { $0.hasPrefix(prefix) && $0.hasSuffix(".json") }.sorted().dropLast(keep))
     }
 }

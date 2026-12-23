@@ -1,6 +1,6 @@
 # Sturz-Hinweis
 
-**Stand:** iOS ✅ seit 1.0 · Android ⏳
+**Stand:** iOS ✅ seit 1.0, Crew-Hinweis seit 4.0 · Android: siehe `README.md`, Crew-Hinweis ⏳
 
 ## Was es tut
 Fragt nach einem möglichen Sturz „Alles in Ordnung?“ und bietet Notrufnummern und Standort-Teilen an.
@@ -10,6 +10,9 @@ Fragt nach einem möglichen Sturz „Alles in Ordnung?“ und bietet Notrufnumme
   Mit Bewegungssensoren zusätzlich Stoß ≥ 1,5 g nötig.
 - Blatt mit 112 / 140 (Bergrettung AT) / 1414 (Rega CH), Standort teilen; im Hintergrund als Mitteilung.
 - Schalter „Sturz-Hinweis“ (Standard an).
+- **Crew Bescheid geben** (seit iOS 4.0): Antwortet man 90 s lang nicht und teilt gerade seine Position mit einer Crew,
+  bekommen die anderen beim nächsten Abgleich „X hat um 14:05 abrupt angehalten und antwortet nicht“ mit Weg dorthin. „Mir geht's gut“ nimmt
+  es zurück. Nur mit Netz auf beiden Seiten, ersetzt keinen Notruf; das steht auch so in der App.
 
 ## Referenz-Code
 - iOS: `Core/Safety/FallDetector.swift`, `Features/Safety/FallAlertView.swift`, `Services/FallNotifier.swift`

@@ -11,22 +11,19 @@ struct SettingsView: View {
     @State private var backupMessage: String?
 
     private static let speeds: [(String, Double)] = [("1×", 1), ("60×", 60), ("300×", 300), ("Sofort", 0)]
-    /// Im Profil-Tab eingebettet: ohne eigenen Navigationsstapel und ohne „Fertig“.
-    var embedded = false
+    /// Entwickler-Werkzeuge: erst nach siebenmal Tippen auf die Version.
+    @AppStorage("showDeveloperTools") private var showDeveloperTools = false
+    @State private var versionTaps = 0
 
     var body: some View {
-        if embedded {
+        NavigationStack {
             form
-        } else {
-            NavigationStack {
-                form
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Fertig") { dismiss() }
-                                .accessibilityIdentifier("settings.done")
-                        }
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Fertig") { dismiss() }
+                            .accessibilityIdentifier("settings.done")
                     }
-            }
+                }
         }
     }
 
@@ -34,24 +31,50 @@ struct SettingsView: View {
         @Bindable var settings = environment.settings
         return Form {
                 Group {
+                    UpdateSection()
+
                     Section("Aufzeichnung") {
                         NavigationLink {
-                            SettingsPage(title: "Akku & GPS") { PowerSettingsSection() }
+                            SettingsPage(title: "Genauigkeit & Akku") { PowerSettingsSection() }
                         } label: {
-                            SettingsRow(title: "Akku & GPS", systemImage: "battery.75percent", tint: Theme.success,
-                                        value: environment.power.power.profile.title)
+                            SettingsRow(title: "Genauigkeit & Akku", systemImage: "battery.75percent", tint: Theme.success,
+                                        value: environment.power.power.activeProfile().title)
                         }
                         .accessibilityIdentifier("settings.power")
                         NavigationLink {
-                            SettingsPage(title: "Automatik") { AutomationSettingsSection() }
+                            SettingsPage(title: "Automatik & Sicherheit") { AutomationSettingsSection() }
                         } label: {
-                            SettingsRow(title: "Automatik", systemImage: "wand.and.stars", tint: Theme.accent,
+                            SettingsRow(title: "Automatik & Sicherheit", systemImage: "wand.and.stars", tint: Theme.accent,
                                         value: automationSummary)
                         }
                         .accessibilityIdentifier("settings.automation")
+                        Toggle(isOn: Bindable(environment.mapSettings).lockScreen) {
+                            SettingsToggleLabel(title: "Tempo am Sperrbildschirm", systemImage: "lock.iphone", tint: Theme.accent)
+                        }
+                        .accessibilityIdentifier("settings.lockScreen")
                     }
 
-                    MotionAnalysisSection()
+                    Section {
+                        Picker(selection: Bindable(environment.wayHome).base) {
+                            ForEach(WayHome.Base.allCases) { Text($0.title).tag($0) }
+                        } label: {
+                            SettingsToggleLabel(title: "Zuhause ist", systemImage: "house.fill", tint: Theme.accent)
+                        }
+                        .accessibilityIdentifier("settings.homeBase")
+                        Toggle(isOn: Bindable(environment.wayHome).remind) {
+                            SettingsToggleLabel(title: "An den Heimweg erinnern", systemImage: "bell.fill", tint: Theme.accent)
+                        }
+                        .accessibilityIdentifier("settings.homeReminder")
+                        Toggle(isOn: Bindable(environment.navigation).speaks) {
+                            SettingsToggleLabel(title: "Navi spricht", systemImage: "speaker.wave.2.fill", tint: Theme.accent)
+                        }
+                    } header: {
+                        Text("Am Berg")
+                    } footer: {
+                        Text("Während der Aufzeichnung kommt eine halbe Stunde, bevor der letzte Weg nach Hause schließt, eine Mitteilung.")
+                    }
+
+                    BackupSection(message: $backupMessage, onExport: exportBackup) { showImporter = true }
 
                     Section {
                         Toggle(isOn: Bindable(environment.mapSettings).onlineDetail) {
@@ -61,50 +84,40 @@ struct SettingsView: View {
                     } header: {
                         Text("Karte")
                     } footer: {
-                        Text("Offline an Bord: Ischgl im Detail, Alpenraum und die ganze Welt grob. Mit „Weltkarte online“ lädt die Karte außerhalb davon Straßen und Orte aus dem Netz (OpenFreeMap); angesehene Gebiete bleiben im Zwischenspeicher. Die Aufzeichnung braucht nie Netz.")
+                        Text("Ischgl ist ganz an Bord und braucht nie Netz. Eingeschaltet lädt die Karte außerhalb davon Straßen und Orte nach.")
                     }
 
-                    Section {
-                        Button("Backup exportieren", systemImage: "square.and.arrow.up", action: exportBackup)
-                        Button("Backup importieren", systemImage: "square.and.arrow.down") { showImporter = true }
-                        if let backupMessage {
-                            Text(backupMessage).font(.footnote).foregroundStyle(.secondary)
+                    if showDeveloperTools {
+                        Section {
+                            NavigationLink { SensorLabView() } label: {
+                                SettingsRow(title: "Sensor-Labor", systemImage: "chart.xyaxis.line", tint: Theme.accent)
+                            }
+                            .accessibilityIdentifier("settings.lab")
+                            NavigationLink { SensorInspectorView() } label: {
+                                SettingsRow(title: "Sensoren live", systemImage: "waveform.path.ecg", tint: Theme.accent)
+                            }
+                            .accessibilityIdentifier("settings.sensors")
+                            NavigationLink { SensorDebugView() } label: {
+                                SettingsRow(title: "Replay-Diagnose", systemImage: "play.rectangle", tint: Theme.lift)
+                            }
+                            .accessibilityIdentifier("settings.diagnostics")
+                            NavigationLink { FusionCompareView() } label: {
+                                SettingsRow(title: "Fusion A/B", systemImage: "point.3.filled.connected.trianglepath.dotted", tint: Theme.accent)
+                            }
+                            .accessibilityIdentifier("settings.fusionCompare")
+                            NavigationLink {
+                                SettingsPage(title: "Testmodus") { testModeSection }
+                            } label: {
+                                SettingsRow(title: "Testmodus", systemImage: "testtube.2", tint: Theme.warning,
+                                            value: settings.replayFileName != nil ? "Replay"
+                                                : settings.walkingTest ? "Gehen" : "Aus")
+                            }
+                            .accessibilityIdentifier("settings.testMode")
+                        } header: {
+                            Text("Entwickler")
+                        } footer: {
+                            Text("Sensor-Labor: jeder Sensor einzeln mit Live-Kurven und CSV-Export (wie phyphox). Sensoren live: was die Aufzeichnung bekommt. Fusion A/B: echte Abfahrten mit Apple-Lage und mit Gyroskop rechnen und vergleichen. Dazu Replays und Testdaten.")
                         }
-                    } header: {
-                        Text("Daten")
-                    } footer: {
-                        Text("Sichere deine Skitage vor dem Neu-Signieren der App. Die Datei landet z. B. in der Dateien-App.")
-                    }
-
-                    Section {
-                        NavigationLink { SensorLabView() } label: {
-                            SettingsRow(title: "Sensor-Labor", systemImage: "chart.xyaxis.line", tint: Theme.accent)
-                        }
-                        .accessibilityIdentifier("settings.lab")
-                        NavigationLink { SensorInspectorView() } label: {
-                            SettingsRow(title: "Sensoren live", systemImage: "waveform.path.ecg", tint: Theme.accent)
-                        }
-                        .accessibilityIdentifier("settings.sensors")
-                        NavigationLink { SensorDebugView() } label: {
-                            SettingsRow(title: "Replay-Diagnose", systemImage: "play.rectangle", tint: Theme.lift)
-                        }
-                        .accessibilityIdentifier("settings.diagnostics")
-                        NavigationLink { FusionCompareView() } label: {
-                            SettingsRow(title: "Fusion A/B", systemImage: "point.3.filled.connected.trianglepath.dotted", tint: Theme.accent)
-                        }
-                        .accessibilityIdentifier("settings.fusionCompare")
-                        NavigationLink {
-                            SettingsPage(title: "Testmodus") { testModeSection }
-                        } label: {
-                            SettingsRow(title: "Testmodus", systemImage: "testtube.2", tint: Theme.warning,
-                                        value: settings.replayFileName != nil ? "Replay"
-                                            : settings.walkingTest ? "Gehen" : "Aus")
-                        }
-                        .accessibilityIdentifier("settings.testMode")
-                    } header: {
-                        Text("Entwickler")
-                    } footer: {
-                        Text("Sensor-Labor: jeder Sensor einzeln mit Live-Kurven und CSV-Export (wie phyphox). Sensoren live: was die Aufzeichnung bekommt. Fusion A/B: echte Abfahrten mit Apple-Lage und mit Gyroskop rechnen und vergleichen. Dazu Replays und Testdaten.")
                     }
 
                     Section("Info") {
@@ -112,28 +125,21 @@ struct SettingsView: View {
                                        value: environment.signature.profile?.expirationDate
                                            .formatted(date: .abbreviated, time: .shortened) ?? "unbekannt")
                             .accessibilityIdentifier("settings.signature")
-                        Text("Kartendaten © OpenStreetMap-Mitwirkende, aufbereitet von OpenSkiMap (ODbL).")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-
-                    Section {
-                        VStack(alignment: .leading, spacing: Spacing.s) {
-                            HStack {
-                                Text("Version \(AppVersion.display)").appText(.headline).foregroundStyle(Theme.textPrimary)
-                                Spacer()
-                                Text(AppVersion.date).font(.footnote).foregroundStyle(Theme.textSecondary)
+                        LabeledContent("Version", value: AppVersion.display)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                versionTaps += 1
+                                if versionTaps >= 7 { versionTaps = 0; showDeveloperTools.toggle() }
                             }
-                            .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("settings.version")
-                            ForEach(AppVersion.changes, id: \.self) { change in
-                                Label(change, systemImage: "checkmark")
-                                    .font(.footnote)
-                                    .foregroundStyle(Theme.textSecondary)
+                        NavigationLink("Was ist neu") {
+                            SettingsPage(title: "Was ist neu") {
+                                Section("Version \(AppVersion.display), \(AppVersion.date)") {
+                                    ForEach(AppVersion.changes, id: \.self) { Text($0).font(.subheadline) }
+                                }
                             }
                         }
-                        .padding(.vertical, Spacing.xs)
-                    } header: {
-                        Text("Diese Version")
+                        NavigationLink("Quellen und Lizenzen") { SourcesView() }
                     }
                 }
                 .themedRow()
@@ -144,7 +150,7 @@ struct SettingsView: View {
             .fileExporter(isPresented: $showExporter, document: exportDocument,
                           contentType: .json, defaultFilename: BackupService.suggestedFileName()) { result in
                 if case .failure(let error) = result { backupMessage = error.localizedDescription }
-                else { backupMessage = "Backup gespeichert." }
+                else { backupMessage = "Backup gespeichert."; environment.autoBackup.noteExport() }
             }
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
                 importBackup(result)
@@ -216,7 +222,24 @@ struct SettingsView: View {
     }
 }
 
-/// Zeile der Einstellungen: Symbol, Titel und aktueller Wert rechts.
+/// Woher Karte, Wetter, Lawinenstufe und Betriebsstatus kommen.
+struct SourcesView: View {
+    var body: some View {
+        SettingsPage(title: "Quellen und Lizenzen") {
+            Section("Karte") {
+                Text("Kartendaten © OpenStreetMap-Mitwirkende, aufbereitet von OpenSkiMap (ODbL).")
+                Text(PistePlanView.attribution())
+            }
+            Section("Aktuelles") {
+                Text(OpenMeteo.attribution)
+                Link("Lawinenstufe: \(AvalancheBulletin.attribution)", destination: AvalancheBulletin.page)
+                Link("Offene Lifte und Pisten: ischgl.com, ohne Gewähr", destination: ResortStatus.page)
+            }
+        }
+        .font(.subheadline)
+    }
+}
+
 /// Eigener Schalter für die Technik-Analyse (Gyroskop + Beschleunigung), weil sie Akku kostet.
 struct MotionAnalysisSection: View {
     @Environment(AppEnvironment.self) private var environment
@@ -318,6 +341,104 @@ extension Bundle {
         let version = infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let build = infoDictionary?["CFBundleVersion"] as? String ?? "?"
         return "\(version) (\(build))"
+    }
+}
+
+/// Sichern: automatisch nach jedem Skitag, dazu eine Kopie nach draußen.
+private struct BackupSection: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Binding var message: String?
+    let onExport: () -> Void
+    let onImport: () -> Void
+    @State private var dayCount = 0
+
+    var body: some View {
+        let auto = environment.autoBackup
+        Section {
+            Toggle(isOn: Bindable(auto).isEnabled) {
+                SettingsToggleLabel(title: "Nach jedem Skitag sichern", systemImage: "externaldrive.fill.badge.checkmark", tint: Theme.success)
+            }
+            .accessibilityIdentifier("settings.autoBackup")
+            if let date = auto.lastBackup {
+                LabeledContent("Zuletzt gesichert", value: date.formatted(date: .abbreviated, time: .shortened))
+            }
+            if auto.needsExport(dayCount: dayCount) {
+                Banner(text: String(localized: "Seit über zwei Wochen keine Kopie außerhalb des iPhones. Geht es verloren, sind die Skitage weg."),
+                       systemImage: "exclamationmark.triangle")
+            }
+            Button("Kopie sichern oder verschicken", systemImage: "square.and.arrow.up", action: onExport)
+            Button("Backup einspielen", systemImage: "square.and.arrow.down", action: onImport)
+            if let text = message ?? auto.errorMessage {
+                Text(text).font(.footnote).foregroundStyle(Theme.textSecondary)
+            }
+        } header: {
+            Text("Deine Skitage sichern")
+        } footer: {
+            Text("Automatische Backups liegen in „Dateien → Auf meinem iPhone → Skitracker → Backups“ (die letzten \(AutoBackupService.keep)). Sie verschwinden, wenn du die App löschst.")
+        }
+        .task { dayCount = ((try? environment.repository.allDays()) ?? []).count }
+    }
+}
+
+/// Neue Version auf GitHub: nachsehen, was neu ist, und installieren.
+struct UpdateSection: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let service = environment.updates
+        Section {
+            switch service.state {
+            case .available(let release):
+                VStack(alignment: .leading, spacing: Spacing.m) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Version \(release.number) ist da").appText(.headline).foregroundStyle(Theme.textPrimary)
+                        Spacer()
+                        if let size = release.size {
+                            Text(size.formatted(.byteCount(style: .file))).font(.footnote).foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                    ForEach(release.notes.prefix(6), id: \.self) { note in
+                        Label(note, systemImage: "plus").font(.footnote).foregroundStyle(Theme.textSecondary)
+                    }
+                    if canUseSideStore, let url = release.sideStoreURL {
+                        Button { openURL(url) } label: { Label("Installieren", systemImage: "arrow.down.app.fill") }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .accessibilityIdentifier("update.install")
+                    } else {
+                        Button { openURL(release.download) } label: { Label("Neue Version laden", systemImage: "arrow.down.circle.fill") }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .accessibilityIdentifier("update.download")
+                    }
+                }
+                .padding(.vertical, Spacing.xs)
+            case .checking:
+                HStack(spacing: Spacing.m) { ProgressView(); Text("Suche nach einer neuen Version …") }
+            default:
+                Button { Task { await service.check() } } label: {
+                    SettingsRow(title: "Nach Update suchen", systemImage: "arrow.triangle.2.circlepath", tint: Theme.accent, value: result(service.state))
+                }
+                .accessibilityIdentifier("update.check")
+            }
+        } header: {
+            Text("Update")
+        } footer: {
+            if case .available = service.state, !canUseSideStore {
+                Text("iOS lässt eine App sich nicht selbst installieren. Lade die Datei und installiere sie am Computer mit Sideloadly, ohne die alte App zu löschen. Mit der App SideStore geht es direkt am iPhone, dann steht hier „Installieren“.")
+            }
+        }
+    }
+
+    private var canUseSideStore: Bool {
+        URL(string: "sidestore://").map { UIApplication.shared.canOpenURL($0) } ?? false
+    }
+
+    private func result(_ state: UpdateService.State) -> String? {
+        switch state {
+        case .upToDate: String(localized: "Aktuell")
+        case .failed: String(localized: "Nicht erreichbar")
+        default: AppVersion.number
+        }
     }
 }
 

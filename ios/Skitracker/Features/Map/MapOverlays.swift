@@ -6,6 +6,8 @@ struct MapOverlays: Equatable {
     var friends: [FriendPin] = []
     /// Pistenstücke in der Sonne; nil = Ebene aus.
     var sun: SunSnapshot?
+    /// Linien der heute geschlossenen Pisten und Lifte; auf der Karte blass.
+    var closed: [[GeoPoint]] = []
 
     static let none = MapOverlays()
 }
@@ -30,8 +32,21 @@ extension Color {
 }
 
 extension AppEnvironment {
-    /// Alle Freunde mit bekannter Position: deine Live-Crew und der Beispielfreund.
-    var friendPins: [FriendPin] { livePins(crewLive.friends) + demoPins }
+    /// Alle Freunde mit bekannter Position (deine Live-Crew und der Beispielfreund) und der Treffpunkt.
+    var friendPins: [FriendPin] { livePins(crewLive.friends) + demoPins + meetingPins }
+
+    private var meetingPins: [FriendPin] {
+        guard let m = crewLive.meetingPoint, let p = m.point else { return [] }
+        return [FriendPin(id: "meet", initial: "T", name: String(localized: "Treffpunkt"), point: p, color: "#14182E",
+                          detail: m.time.map { String(localized: "\(SunText.time($0)) Uhr · \(m.title)") } ?? m.title)]
+    }
+
+    /// Linien der heute geschlossenen Anlagen, nur bei frischem Stand.
+    func closedLines(_ resort: Resort) -> [[GeoPoint]] {
+        guard let closed = status.fresh?.closedGroups, !closed.isEmpty else { return [] }
+        return resort.pistes.filter { !$0.isArea && closed.contains($0.groupKey) }.map(\.line)
+            + resort.lifts.filter { closed.contains($0.groupKey) }.map(\.line)
+    }
 
     /// Freunde, die gerade wirklich im Skigebiet sind (nicht daheim, nicht von heute früh).
     var friendsOnMountain: [FriendPin] {

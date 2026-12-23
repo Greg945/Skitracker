@@ -35,8 +35,12 @@ final class DayRepository {
     }
 
     /// Alle Punkte eines Tages in zeitlicher Reihenfolge, Höhe nachträglich geprüft (`VerticalReanalysis`).
-    func points(of day: SkiDayRecord) -> [TrackPoint] {
-        VerticalReanalysis.analyze(storedPoints(of: day)).points
+    /// Ohne das, was von Hand abgeschnitten wurde (`DayEdits`).
+    func points(of day: SkiDayRecord) -> [TrackPoint] { vertical(of: day).points }
+
+    /// Wie `points(of:)`, dazu die Zeiträume mit Höhe aus dem GPS.
+    func vertical(of day: SkiDayRecord) -> VerticalReanalysis.Result {
+        VerticalReanalysis.analyze(day.edits.trim(storedPoints(of: day)))
     }
 
     /// Punkte so, wie sie gespeichert sind (Backup).
@@ -55,7 +59,7 @@ final class DayRepository {
         if let stored = storedSegments(of: day) { return stored }
         let result = analyzer(for: day).analyze(points(of: day))
         try? store(result, in: day)
-        return result.segments
+        return storedSegments(of: day) ?? day.edits.apply(to: result.segments)
     }
 
     /// Auswertung mit den Schwellwerten des Tages (Skitag oder Testmodus Gehen).
@@ -102,9 +106,43 @@ final class DayRepository {
         try store(analyzer(for: day).analyze(points(of: day)), in: day)
     }
 
+    // MARK: Korrekturen von Hand
+
+    /// Übernimmt Korrekturen und rechnet den Tag neu. Leere Korrekturen stellen die alten Werte wieder her.
+    func setEdits(_ new: DayEdits, for day: SkiDayRecord) throws {
+        let old = day.edits
+        var edits = new
+        let original = old.original ?? DayEdits.Totals(
+            startDate: day.startDate, endDate: day.endDate, distance: day.distance, movingTime: day.movingTime,
+            maxSpeed: day.maxSpeed, ascent: day.ascent, descent: day.descent, maxAltitude: day.maxAltitude, minAltitude: day.minAltitude)
+        edits.original = original
+        let trimmed = edits.trim(storedPoints(of: day))
+        guard trimmed.count >= 2 else { throw EditError.nothingLeft }
+        day.editsData = edits.isEmpty ? nil : try JSONEncoder().encode(edits)
+        let analyzer = analyzer(for: day)
+        let totals = edits.isTrimmed
+            ? DayEdits.totals(of: VerticalReanalysis.analyze(trimmed).points, tuning: analyzer.tuning,
+                              end: edits.trimEnd == nil ? original.endDate : nil) ?? original
+            : original
+        day.startDate = totals.startDate; day.endDate = totals.endDate
+        day.distance = totals.distance; day.movingTime = totals.movingTime; day.maxSpeed = totals.maxSpeed
+        day.ascent = totals.ascent; day.descent = totals.descent
+        day.maxAltitude = totals.maxAltitude; day.minAltitude = totals.minAltitude
+        day.pointCount = trimmed.count
+        try store(analyzer.analyze(trimmed), in: day)
+    }
+
+    enum EditError: LocalizedError {
+        case nothingLeft
+        var errorDescription: String? { String(localized: "So bliebe vom Skitag nichts übrig.") }
+    }
+
     /// Speichert Abschnitte und die Zähler für die Liste.
     func store(_ result: DayAnalyzer.Result, in day: SkiDayRecord) throws {
-        let segments = result.segments
+        var segments = day.edits.apply(to: result.segments)
+        if segments != result.segments, let resort = result.resortID.flatMap({ _ in analyzer.resortFor(points(of: day)) }) {
+            segments = DayAnalyzer.rematch(segments, original: result.segments, points: points(of: day), resort: resort)
+        }
         if let id = result.resortID { day.resortID = id }
         day.segmentsData = try JSONEncoder().encode(segments)
         day.segmentsVersion = DayAnalyzer.version

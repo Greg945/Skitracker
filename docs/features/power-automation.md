@@ -16,7 +16,9 @@ Spart Akku durch angepasste GPS-Raten und startet/stoppt optional automatisch.
     Rohdaten behalten.
   - **Benutzerdefiniert**: jeder Wert einzeln (Feinsteuerung Genauigkeit ↔ Akku); Start ist „Ausgewogen“.
   - Rohdaten (`.skimotion`) werden nach 14 Tagen gelöscht (außer Maximal); Speicherplatz steht in den Einstellungen.
-- **„Maximal für heute“**: Schalter auf Heute und in den Einstellungen, gilt bis Mitternacht, danach wieder das
+- Seit iOS 4.0 zeigen die Einstellungen nur Akku-Sparer, Ausgewogen und Technik; Maximal, Benutzerdefiniert und alle
+  Einzelwerte liegen unter „Erweitert“.
+- **„Maximal für heute“**: Schalter in den Einstellungen (bis iOS 3.5 auch auf Heute), gilt bis Mitternacht, danach wieder das
   gewählte Profil.
 - **Automatisch sparen** (Standard aus): unter einer Akku-Grenze (%) und/oder im Stromsparmodus auf ein
   Sparprofil wechseln (Standard Akku-Sparer, „Maximal für heute“ endet dann). Prüfung höchstens 1× pro Minute;

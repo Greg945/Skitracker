@@ -31,43 +31,26 @@ struct PlanSunMarker: Equatable {
 struct PistePlanView: View {
     @Environment(AppEnvironment.self) private var environment
     let resortID: String
+    /// Zählt hoch, wenn zum eigenen Standort gesprungen werden soll (Knopf auf „Heute“).
+    var centerRequest = 0
+    var onSelect: (MapSelection) -> Void = { _ in }
     @State private var projection: PlanProjection?
     @State private var image: UIImage?
-    @State private var centerRequest = 0
-    @State private var selection: MapSelection?
 
     var body: some View {
         Group {
             if let image {
-                VStack(spacing: 0) {
-                    ZStack(alignment: .bottomTrailing) {
-                        ZoomableImage(image: image, marker: marker, friends: friendMarkers, sunny: sunMarkers,
-                                      centerRequest: centerRequest, onTap: select)
-                            .accessibilityIdentifier("map.plan")
-                            .overlay(alignment: .topLeading) { SunChip().padding(12) }
-                        VStack(alignment: .trailing, spacing: 8) {
-                            if let hint { Banner(text: hint, systemImage: "location.slash") }
-                            SunButton(dark: true)
-                            if marker != nil {
-                                Button {
-                                    centerRequest += 1
-                                } label: {
-                                    Image(systemName: "location.fill")
-                                }
-                                .buttonStyle(RoundIconButtonStyle(dark: true))
-                                .accessibilityLabel("Zu meinem Standort")
-                                .accessibilityIdentifier("plan.locate")
-                            }
-                            SunTimePanel()
+                ZoomableImage(image: image, marker: marker, friends: friendMarkers, sunny: sunMarkers, closed: closedMarkers,
+                              centerRequest: centerRequest, onTap: select)
+                    .accessibilityIdentifier("map.plan")
+                    .overlay {
+                        if let hint {
+                            Banner(text: hint, systemImage: "location.slash")
+                                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+                                .padding(.horizontal, Spacing.xl)
+                                .allowsHitTesting(false)
                         }
-                        .padding(12)
-                        .animation(Motion.enter, value: environment.sun.preview == nil)
                     }
-                    Text("Pistenplan © Silvrettaseilbahn AG / Bergbahnen Samnaun – nur für private Nutzung")
-                        .font(.system(size: 9))
-                        .foregroundStyle(.secondary)
-                        .padding(4)
-                }
             } else {
                 PlaceholderView(title: "Kein Pistenplan", systemImage: "photo",
                                 message: "Für dieses Skigebiet ist kein Pistenplan hinterlegt.")
@@ -75,11 +58,6 @@ struct PistePlanView: View {
         }
         .task(id: resortID) { load() }
         .sunUpdates()
-        .sheet(item: $selection) { item in
-            if let resort = environment.resort(id: resortID) {
-                ElementDetailSheet(resort: resort, selection: item).presentationDetents([.medium, .large])
-            }
-        }
         .onAppear { environment.compass.start(); environment.crew.startLive() }
         .onDisappear { environment.compass.stop(); environment.crew.stopLive() }
     }
@@ -93,6 +71,16 @@ struct PistePlanView: View {
             .map { PlanSunMarker(x: $0.x * scale, y: $0.y * scale) }
     }
 
+    /// Nummern der heute ganz geschlossenen Pisten.
+    private var closedMarkers: [PlanSunMarker] {
+        guard let closed = environment.status.fresh?.closedGroups, let georeference = projection?.georeference, let image else { return [] }
+        let scale = Double(image.size.width) / georeference.width
+        return (georeference.labels ?? []).filter { closed.contains($0.groupKey) }
+            .map { PlanSunMarker(x: $0.x * scale, y: $0.y * scale) }
+    }
+
+    static func attribution() -> String { String(localized: "Pistenplan © Silvrettaseilbahn AG / Bergbahnen Samnaun, nur für private Nutzung") }
+
     /// Fangradius um eine Pistennummer, pt.
     private static let tapRadius = 30.0
 
@@ -102,7 +90,7 @@ struct PistePlanView: View {
         let scale = Double(image.size.width) / georeference.width
         guard let label = georeference.label(atX: point.x / scale, y: point.y / scale, radius: Self.tapRadius / zoom / scale),
               let piste = resort.piste(forGroup: label.groupKey) else { return }
-        selection = .piste(piste)
+        onSelect(.piste(piste))
     }
 
     /// Freunde mit Position auf dem Plan.
@@ -164,6 +152,7 @@ struct ZoomableImage: UIViewRepresentable {
     var marker: PlanMarker?
     var friends: [PlanFriendMarker] = []
     var sunny: [PlanSunMarker] = []
+    var closed: [PlanSunMarker] = []
     /// Zählt hoch, wenn auf die Markierung gezoomt werden soll.
     var centerRequest = 0
     /// Einfacher Tipp: Bildpunkt und aktueller Zoom.
@@ -180,6 +169,7 @@ struct ZoomableImage: UIViewRepresentable {
         scroll.addSubview(imageView)
         context.coordinator.imageView = imageView
         imageView.layer.addSublayer(context.coordinator.sunLayer)
+        imageView.layer.addSublayer(context.coordinator.closedLayer)
         let markerView = PlanMarkerView(frame: CGRect(x: 0, y: 0, width: 96, height: 96))
         markerView.isHidden = true
         markerView.isUserInteractionEnabled = false
@@ -202,8 +192,9 @@ struct ZoomableImage: UIViewRepresentable {
         c.marker = marker
         c.friends = friends
         c.onTap = onTap
-        if c.sunny != sunny {
+        if c.sunny != sunny || c.closed != closed {
             c.sunny = sunny
+            c.closed = closed
             c.drawSun(zoom: scroll.zoomScale)
         }
         c.layout(scroll)
@@ -223,6 +214,7 @@ struct ZoomableImage: UIViewRepresentable {
         var marker: PlanMarker?
         var friends: [PlanFriendMarker] = []
         var sunny: [PlanSunMarker] = []
+        var closed: [PlanSunMarker] = []
         var onTap: (CGPoint, CGFloat) -> Void = { _, _ in }
         /// Ringe um die Nummern sonniger Pisten, im Bild (wandern und zoomen mit).
         let sunLayer: CAShapeLayer = {
@@ -231,6 +223,14 @@ struct ZoomableImage: UIViewRepresentable {
             layer.fillColor = UIColor(Theme.sun).withAlphaComponent(0.72).cgColor
             layer.strokeColor = UIColor(Theme.ink).cgColor
             layer.fillRule = .evenOdd
+            return layer
+        }()
+        /// Kreuz über den Nummern geschlossener Pisten.
+        let closedLayer: CAShapeLayer = {
+            let layer = CAShapeLayer()
+            layer.fillColor = nil
+            layer.strokeColor = UIColor(Theme.ink).cgColor
+            layer.lineCap = .round
             return layer
         }()
         private var friendViews: [String: UIView] = [:]
@@ -268,6 +268,13 @@ struct ZoomableImage: UIViewRepresentable {
             CATransaction.setDisableActions(true)
             sunLayer.path = path
             sunLayer.lineWidth = 1.2 / zoom
+            let cross = CGMutablePath(), arm = max(22, 6 / zoom)
+            for m in closed {
+                cross.move(to: CGPoint(x: m.x - arm, y: m.y - arm)); cross.addLine(to: CGPoint(x: m.x + arm, y: m.y + arm))
+                cross.move(to: CGPoint(x: m.x + arm, y: m.y - arm)); cross.addLine(to: CGPoint(x: m.x - arm, y: m.y + arm))
+            }
+            closedLayer.path = cross
+            closedLayer.lineWidth = max(6, 2 / zoom)
             CATransaction.commit()
         }
 

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Register aller Tabs. Neuer Bildschirm = neuer Fall hier + Ordner in `Features/`.
-/// Vier Bereiche, jeder mit eigenen Unter-Tabs: Heute (Karte mit Live-Tafel), Berg (Skigebiet,
-/// Pisten, Navigation), Verlauf (Tage, Rekorde, Trends, Sprünge), Profil (Ich, Crew, Abzeichen, Einstellungen).
+/// Vier Bereiche: Heute (Karte oder Pistenplan mit Live-Tafel), Berg (Übersicht, Pisten & Lifte, Navi),
+/// Verlauf (Tage, Bestwerte), Profil (Ich, Crew). Einstellungen überall über das Zahnrad.
 enum AppTab: String, CaseIterable, Identifiable {
     case today, mountain, history, profile
 
@@ -46,9 +46,15 @@ final class AppRouter {
     var historyPage: HistoryPage = .days
     var profilePage: ProfilePage = .me
 
-    enum MountainPage: Hashable { case overview, pistes, navigate, lifts, plan }
-    enum HistoryPage: Hashable { case days, records, trends, jumps }
-    enum ProfilePage: Hashable { case me, crew, badges, settings }
+    /// Welcher Winter unter „Verlauf“ und „Profil“ zählt.
+    var season: SeasonFilter = .latest
+    /// „Heute“ zeigt die Karte oder den offiziellen Pistenplan.
+    var mapMode: MapMode = .map
+
+    enum MountainPage: Hashable { case overview, pistes, navigate }
+    enum HistoryPage: Hashable { case days, best }
+    enum ProfilePage: Hashable { case me, crew }
+    enum MapMode: Hashable { case map, plan }
 }
 
 // MARK: - Doodle je Unterseite (der Kopf wechselt beim Blättern sein Bild)
@@ -59,8 +65,6 @@ extension AppRouter.MountainPage {
         case .overview: .sun
         case .pistes: .peakFlag
         case .navigate: .skis
-        case .lifts: .gondola
-        case .plan: .snowflake
         }
     }
 }
@@ -69,9 +73,7 @@ extension AppRouter.HistoryPage {
     var doodle: DoodleKind {
         switch self {
         case .days: .squiggle
-        case .records: .star
-        case .trends: .peakFlag
-        case .jumps: .skis
+        case .best: .star
         }
     }
 }
@@ -81,8 +83,6 @@ extension AppRouter.ProfilePage {
         switch self {
         case .me: .goggles
         case .crew: .snowman
-        case .badges: .star
-        case .settings: .snowflake
         }
     }
 }
