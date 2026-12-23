@@ -32,4 +32,12 @@ enum Format {
         let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
     }
+
+    /// Längere Zeiträume → „3 h 40 min“, „3 h“ bzw. „40 min“ (auf Minuten gerundet)
+    static func hoursMinutes(_ seconds: TimeInterval) -> String {
+        let total = Int((seconds / 60).rounded())
+        let h = total / 60, m = total % 60
+        if h == 0 { return "\(m) min" }
+        return m == 0 ? "\(h) h" : "\(h) h \(m) min"
+    }
 }

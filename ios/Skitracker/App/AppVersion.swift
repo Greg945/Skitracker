@@ -5,10 +5,11 @@ import Foundation
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
     static let number = "3.5"
-    static let build = 28
+    static let build = 29
     static let date = "23.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "Build 29: Sonne: nachts kein Wolken-Hinweis mehr, Sonnendauer als „3 h 40 min“",
         "Build 28: Live-Crew: Freunde per QR-Code oder Link einladen und euch gegenseitig live auf Karte und Pistenplan sehen, auch mit Android, ohne Konto und verschlüsselt",
         "Build 27: Zeitregler für die Sonne: auf „Pisten sonnig“ tippen, Uhrzeit schieben und sehen, welche Pisten dann in der Sonne liegen",
         "Build 26: Sonne auf den Pisten: Karte und Pistenplan zeigen, wo gerade die Sonne scheint (mit Bergschatten, offline); Piste antippen zeigt die Sonnenzeiten",

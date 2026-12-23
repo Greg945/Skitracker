@@ -167,11 +167,12 @@ struct SunSection: View {
                     .foregroundStyle(Theme.textPrimary)
                     .accessibilityIdentifier("map.detail.sunStatus")
                 if !day.shares.isEmpty { SunDayBar(day: day, now: shown) }
-                if preview == nil, SunService.isOvercast(environment.weather.weather, now: now) {
+                // Nur wenn die Piste jetzt sonst in der Sonne läge (nachts oder im Schatten verdecken Wolken nichts)
+                if preview == nil, day.isSunny(at: now), SunService.isOvercast(environment.weather.weather, now: now) {
                     Banner(text: String(localized: "Gerade verdecken Wolken die Sonne."), systemImage: "cloud.fill", tint: Theme.accent)
                 }
                 StatGrid {
-                    StatCell(title: "Sonne heute", value: Format.duration(day.total))
+                    StatCell(title: "Sonne heute", value: Format.hoursMinutes(day.total))
                     StatCell(title: preview == nil ? "Jetzt in der Sonne" : "Dann in der Sonne",
                              value: "\(Int((day.share(at: shown) * 100).rounded())) %", detail: "der Pistenlänge")
                 }
