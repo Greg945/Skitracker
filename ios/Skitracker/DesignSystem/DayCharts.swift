@@ -29,7 +29,8 @@ struct RunsBarChart: View {
             }.count
             if n > 0 { out.append((level.color, title, n)) }
         }
-        let other = runs.count - out.map(\.2).reduce(0, +)
+        // Ohne Auswertung (`matches == nil`, z. B. die laufende Abfahrt) ist die Piste offen, nicht „abseits“.
+        let other = runs.count { $0.matches != nil } - out.map(\.2).reduce(0, +)
         if other > 0 { out.append((Theme.run, String(localized: "Abseits"), other)) }
         return out
     }

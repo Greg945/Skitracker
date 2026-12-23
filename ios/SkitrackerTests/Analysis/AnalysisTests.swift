@@ -56,6 +56,19 @@ struct AnalysisTests {
         #expect(i == 31)
     }
 
+    /// Die Markierung nennt dieselbe Zahl wie „Spitze“ der Abfahrt, nicht den höheren Einzelwert.
+    @Test func fastestPointShowsTheTopSpeedOfTheRun() throws {
+        var speeds = Array(repeating: 10.0, count: 50)
+        speeds[30...33] = [16.2, 16.6, 16.3, 15]
+        let points = line(speeds)
+        let i = try #require(SpeedHeatmap.fastestIndex(points, range: 0...49))
+        let run = SegmentDetector.makeSegment(.run, points, 0, 49, SegmentTuning())
+        #expect(i == 31)
+        #expect(SpeedHeatmap.held(points, i) == run.maxSpeed)
+        #expect(SpeedHeatmap.held(points, 0) == 10)
+        #expect(SpeedHeatmap.held(points, 49) == 10)
+    }
+
     @Test func profileIsThinnedButKeepsEnds() {
         let points = line(Array(repeating: 12, count: 1000))
         let samples = ElevationProfile.samples(points, range: 0...999, maxSamples: 100)
@@ -65,6 +78,34 @@ struct AnalysisTests {
         #expect(abs(samples.last!.distance - 9990) < 20)
         #expect(zip(samples, samples.dropFirst()).allSatisfy { $0.distance < $1.distance })
         #expect(ElevationProfile.nearest(samples, toDistance: 5000).map { abs($0.distance - 5000) < 120 } == true)
+    }
+
+    /// Während der Aufnahme bekommen fertige Abfahrten dieselbe Piste wie am Tagesende, die laufende noch keine.
+    @Test func finishedRunsGetTheirPisteWhileRecording() async throws {
+        let (points, analyzed, resort) = try await realDay()
+        let runs = analyzed.filter { $0.kind == .run }
+        let third = try #require(runs.dropFirst(2).first)
+        let middle = (third.startIndex + third.endIndex) / 2
+        let soFar = Array(points[0...middle])
+        let segments = SegmentDetector.detect(soFar)
+        #expect(segments.last?.kind == .run)
+
+        let matches = DayAnalyzer.matchFinishedRuns(segments, known: [:], points: soFar, resort: resort)
+        let live = segments.filter { $0.kind == .run }
+        #expect(live.count == 3)
+        #expect(matches.count == 2)
+        for (run, final) in zip(live.dropLast(), runs) {
+            var run = run
+            run.matches = matches[run.start]?.matches
+            #expect(run.primaryKey == final.primaryKey)
+            #expect(run.primaryKey != nil)
+        }
+        // Bekanntes bleibt unverändert
+        let marked = matches.mapValues { DayAnalyzer.FinishedRun(end: $0.end, matches: []) }
+        #expect(DayAnalyzer.matchFinishedRuns(segments, known: marked, points: soFar, resort: resort) == marked)
+        // Nach einem Halt weitergefahren: Das Ende ist neu, also neu zuordnen
+        let old = matches.mapValues { DayAnalyzer.FinishedRun(end: $0.end.addingTimeInterval(-60), matches: []) }
+        #expect(DayAnalyzer.matchFinishedRuns(segments, known: old, points: soFar, resort: resort) == matches)
     }
 
     // MARK: Rekorde und Sammlung

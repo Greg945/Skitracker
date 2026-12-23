@@ -5,10 +5,12 @@ import Foundation
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
     static let number = "4.1"
-    static let build = 34
+    static let build = 35
     static let date = "23.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.1: Heutige Fahrten zeigen schon unterwegs die richtige Piste statt „Abseits“",
+        "4.1: Datumsangaben überall auf Deutsch; Spitze und schnellster Punkt einer Abfahrt zeigen dieselbe Zahl",
         "4.1: Texte bei nur einer Abfahrt richtig („1 Abfahrt“ statt „1 Abfahrten“)",
         "4.1: Navi zu Hütten, „Nächste Hütte“ und „Nächstes WC“; Hütten auch als Treffpunkt der Crew",
         "4.1: Abfahrt im Vergleich mit deiner Bestzeit auf derselben Piste",

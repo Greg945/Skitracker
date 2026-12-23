@@ -28,5 +28,7 @@ Zeigt während eines Skitags auf dem Sperrbildschirm nur das Wichtigste: aktuell
 - Android: Der Vordergrunddienst zeigt schon eine dauerhafte Mitteilung; dort gehören die zwei Werte hinein.
 
 ## Tests
-`LockScreenPaceTests`: Takt auf Piste, im Lift und in der Pause. Aussehen geprüft im Mac-Prüfstand. Offen am iPhone: wie oft iOS im Hintergrund wirklich erneuert, und ob die
-Erweiterung das Signieren mit kostenloser Apple-ID übersteht.
+`LockScreenPaceTests`: Takt auf Piste, im Lift und in der Pause. UI-Test `testLockScreenShowsSpeed` liest die Anzeige
+in der Mitteilungszentrale: Am iPhone 14 (iOS 27.2.1, 23.12.2026) kam mit Replay etwa alle 3 s ein neuer Wert. Per Xcode mit
+kostenloser Apple-ID signiert läuft die Erweiterung. Offen: Takt über Stunden mit gesperrtem Bildschirm in der Tasche und ob
+Sideloadly/SideStore die Erweiterung behalten.

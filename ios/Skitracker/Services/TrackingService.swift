@@ -165,6 +165,17 @@ final class TrackingService {
         return TrackData(points: points, segments: result.segments, resortID: result.resortID)
     }
 
+    /// Pisten der fertigen Abfahrten für „Heutige Fahrten“, abseits des Main Actors. Schon Zugeordnetes in `known`
+    /// wird nicht noch einmal gerechnet.
+    func matchFinishedRuns(known: [Date: DayAnalyzer.FinishedRun], resort: Resort) async
+        -> [Date: DayAnalyzer.FinishedRun] {
+        guard state == .recording else { return known }
+        let points = dayPoints, segments = segments
+        return await Task.detached(priority: .utility) {
+            DayAnalyzer.matchFinishedRuns(segments, known: known, points: points, resort: resort)
+        }.value
+    }
+
     // MARK: Steuerung
 
     func start() async {

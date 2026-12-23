@@ -15,22 +15,25 @@ struct MapTrack: Equatable {
     /// Was die Farbe der Heatmap zeigt. Bei `.lean` steht im Tempo-Feld der Punkte die Kurvenlage,
     /// umgerechnet auf die Tempo-Skala (0–60° ↔ 0–80 km/h), siehe `MapTrack.fused`.
     var coloring: Coloring = .speed
+    /// Höchstgeschwindigkeit der Abfahrt aus der Auswertung. Die fusionierte Bahn misst etwas anders;
+    /// die Karte soll trotzdem dieselbe Zahl nennen wie die Werte darunter.
+    var topSpeed: Double?
 
     enum Coloring: Equatable { case speed, lean }
 
     static func == (a: MapTrack, b: MapTrack) -> Bool {
         a.revision == b.revision && a.points.count == b.points.count && a.highlight == b.highlight
-            && a.heatmap == b.heatmap && a.coloring == b.coloring && a.points.first?.timestamp == b.points.first?.timestamp
+            && a.heatmap == b.heatmap && a.coloring == b.coloring && a.topSpeed == b.topSpeed && a.points.first?.timestamp == b.points.first?.timestamp
     }
 
     /// Kurvenlage in Grad, die auf den Höchstwert der Tempo-Skala fällt.
     static let leanScaleMax = 60.0
 
     /// Beschriftung des markierten Punkts (schnellster bzw. stärkste Kurvenlage).
-    func label(of p: TrackPoint) -> String {
+    func label(at index: Int) -> String {
         switch coloring {
-        case .speed: Format.speed(p.speed)
-        case .lean: "\(Int((p.speed / (SpeedScale.maxKmh / 3.6) * Self.leanScaleMax).rounded()))°"
+        case .speed: Format.speed(topSpeed ?? SpeedHeatmap.held(points, index))
+        case .lean: "\(Int((points[index].speed / (SpeedScale.maxKmh / 3.6) * Self.leanScaleMax).rounded()))°"
         }
     }
 
@@ -465,7 +468,7 @@ struct ResortMapView: UIViewRepresentable {
             trackPointFeatures = parts.fastest.map { i in
                 let f = MLNPointFeature()
                 f.coordinate = track.points[i].coordinate.clLocation
-                f.attributes = ["role": "fastest", "label": track.label(of: track.points[i])]
+                f.attributes = ["role": "fastest", "label": track.label(at: i)]
                 return [f]
             } ?? []
             trackPointFeatures += parts.jumps.map { i in

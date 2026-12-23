@@ -237,9 +237,9 @@ struct RunAnalysisSection<Figures: View>: View {
                     Text("Höhenprofil").font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                     Spacer()
                     if let fastest, points.indices.contains(fastest) {
-                        Label("\(Format.speed(points[fastest].speed)) auf \(Format.altitude(points[fastest].altitude))", systemImage: "bolt.fill")
+                        Label("\(Format.speed(segment.maxSpeed)) auf \(Format.altitude(points[fastest].altitude))", systemImage: "bolt.fill")
                             .font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.record)
-                            .accessibilityLabel("Schnellster Punkt \(Format.speed(points[fastest].speed))")
+                            .accessibilityLabel("Schnellster Punkt \(Format.speed(segment.maxSpeed))")
                     }
                 }
                 RunProfileChart(samples: samples, fastest: fastest, selection: $selection).padding(.top, Spacing.l)
@@ -272,8 +272,10 @@ extension RunAnalysisSection {
     fileprivate var mapTrack: MapTrack {
         if let fused {
             let turn = selectedTurn.flatMap { i in turns?.turns.first { $0.index == i } }
-            return MapTrack.fused(fused, lean: turns?.leanTrack, coloring: coloring,
-                                  highlight: turn.map { $0.startSample...$0.endSample })
+            var track = MapTrack.fused(fused, lean: turns?.leanTrack, coloring: coloring,
+                                       highlight: turn.map { $0.startSample...$0.endSample })
+            if turn == nil { track.topSpeed = segment.maxSpeed }
+            return track
         }
         return MapTrack(points: points, segments: daySegments, revision: points.count,
                         highlight: segment.startIndex...segment.endIndex, heatmap: segment.kind == .run)

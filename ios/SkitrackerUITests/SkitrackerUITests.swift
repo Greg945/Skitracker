@@ -174,8 +174,9 @@ final class SkitrackerUITests: XCTestCase {
         unfold(app, "fusion.fold")
         XCTAssertTrue(status.waitForExistence(timeout: 5))
         // Die Fusion läuft nach dem Ende im Hintergrund; die Ansicht lädt neu, sobald sie fertig ist.
-        expectation(for: NSPredicate(format: "label CONTAINS 'GPS + Sensoren'"), evaluatedWith: status)
-        waitForExpectations(timeout: 60)
+        let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'GPS + Sensoren'"), object: status)
+        XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: 60), .completed,
+                       "Nicht fusioniert: \(status.label), \(heat) (ab Stufe 2 rechnet die App absichtlich nicht)")
         attachScreenshot(app, name: "F1-Fusion-Abfahrt")
         // Schwünge (Phase 4) und Einfärbung nach Kurvenlage
         let count = app.descendants(matching: .any)["turns.count"].firstMatch
@@ -228,7 +229,7 @@ final class SkitrackerUITests: XCTestCase {
 
             // Das Blatt öffnet sich auf „Heute“, sobald der Tag gespeichert ist.
             let status = app.descendants(matching: .any)["map.detail.status"].firstMatch
-            XCTAssertTrue(status.waitForExistence(timeout: 10), key)
+            XCTAssertTrue(status.waitForExistence(timeout: 30), "\(key), \(heat)")
             XCTAssertTrue(status.label.contains("Schon gefahren"), "\(key): \(status.label)")
             let count = app.descendants(matching: .any)["map.detail.count"].firstMatch
             XCTAssertTrue(count.label.contains("2"), "\(key): \(count.label)")
@@ -486,6 +487,10 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(estimate.label.hasPrefix("Schätzung (live)"), estimate.label)
         let flash = app.descendants(matching: .any)["today.technique.jumpFlash"].firstMatch
         if flash.waitForExistence(timeout: 60) { attachScreenshot(app, name: "L2-Sprung-live") }
+        // Fertige Abfahrten stehen schon unterwegs auf ihrer Piste.
+        let caption = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Fahrt' AND label CONTAINS 'Piste'")).firstMatch
+        XCTAssertTrue(caption.waitForExistence(timeout: 30), "Pisten der bisherigen Fahrten fehlen")
+        attachScreenshot(app, name: "L3-Heutige-Fahrten")
         app.buttons["today.stop"].tap()
         app.buttons["today.confirmStop"].firstMatch.tap()
     }
@@ -822,6 +827,62 @@ final class SkitrackerUITests: XCTestCase {
         sleep(4)
         attachScreenshot(app, name: "N18-Plan-mit-Freund")
     }
+
+    /// Sperrbildschirm: Die Live-Aktivität erscheint und ändert sich mit dem Tempo. Die Mitteilungszentrale ist
+    /// dieselbe Ansicht wie der Sperrbildschirm. Kein Bild vom ganzen Bildschirm: Dort stehen private Mitteilungen.
+    func testLockScreenShowsSpeed() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES",
+                               "-trackingReplay", "ischgl_real_day.skireplay",
+                               "-trackingReplaySpeed", "20"]
+        app.launch()
+        let start = app.buttons["today.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(app.buttons["today.stop"].waitForExistence(timeout: 10))
+        sleep(8)
+
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.002))
+            .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.9)))
+        let speed = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Geschwindigkeit' AND label CONTAINS 'Höchsttempo'")).firstMatch
+        XCTAssertTrue(speed.waitForExistence(timeout: 15), "Live-Aktivität fehlt")
+        let whole = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Geschwindigkeit' AND label CONTAINS 'Höchsttempo'"))
+            .allElementsBoundByIndex.max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height } ?? speed
+        print("LOCKSCREEN frame \(whole.frame) in \(springboard.frame)")
+        // Nur die Anzeige ausschneiden (Bildschirmfoto in Pixeln, Rahmen in Punkten)
+        let full = XCUIScreen.main.screenshot().image
+        // Der gemeldete Rahmen umfasst nur die erste Zeile; die Tafel reicht bis zum rechten Rand.
+        let cut = CGRect(x: whole.frame.minX, y: whole.frame.minY, width: springboard.frame.width - 2 * whole.frame.minX, height: 108)
+        let image = UIGraphicsImageRenderer(size: cut.size).image { _ in full.draw(at: CGPoint(x: -cut.minX, y: -cut.minY)) }
+        let picture = XCTAttachment(image: image)
+        picture.name = "LS-Sperrbildschirm"
+        picture.lifetime = .keepAlways
+        add(picture)
+
+        var seen: [String] = []
+        let begin = Date()
+        while Date().timeIntervalSince(begin) < 40 {
+            let label = speed.label
+            if label != seen.last {
+                seen.append(label)
+                print("LOCKSCREEN \(Int(Date().timeIntervalSince(begin))) s: \(label)")
+            }
+            usleep(500_000)
+        }
+        XCTAssertGreaterThan(seen.count, 2, "Anzeige ändert sich nicht")
+
+        app.activate()
+        sleep(2)   // Die Mitteilungszentrale gleitet erst weg und schluckt so lange Tipps.
+        app.buttons["today.stop"].tap()
+        app.buttons["today.confirmStop"].firstMatch.tap()
+        finishDay(app)
+    }
+
+    /// Wärme des iPhones für Fehlermeldungen: Nach langen Testreihen drosselt iOS, und die Fusion pausiert.
+    private var heat: String { "Temperaturstufe \(ProcessInfo.processInfo.thermalState.rawValue) von 3" }
 
     /// Skitag ist zu Ende: Rückblick abwarten und schließen, danach steht „Heute“ wieder bereit.
     private func finishDay(_ app: XCUIApplication) {

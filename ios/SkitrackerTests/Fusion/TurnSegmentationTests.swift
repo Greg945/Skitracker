@@ -117,8 +117,8 @@ struct TurnSegmentationTests {
         // Karte: Einfärbung nach Kurvenlage
         let track = MapTrack.fused(run, lean: report.leanTrack, coloring: .lean)
         #expect(track.points.count > 100)
-        let strongest = try #require(track.points.max { $0.speed < $1.speed })
-        #expect(track.label(of: strongest).hasSuffix("°"))
+        let strongest = try #require(track.points.indices.max { track.points[$0].speed < track.points[$1].speed })
+        #expect(track.label(at: strongest).hasSuffix("°"))
         let one = try #require(report.turns.dropFirst(5).first)
         let highlighted = MapTrack.fused(run, lean: report.leanTrack, coloring: .lean,
                                          highlight: one.startSample...one.endSample)

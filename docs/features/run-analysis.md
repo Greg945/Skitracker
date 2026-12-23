@@ -21,6 +21,9 @@ Zeigt je Abfahrt Heatmap und Höhenprofil, sammelt Rekorde und gefahrene Pisten.
 - **Abfahrten des Tages (seit 3.0)**: ein Balken je Abfahrt, Höhe = Höhenmeter, Farbe = Piste (Hauptpiste der
   Abfahrt, sonst Violett), Legende „Blau 6 · Rot 8 …“ und „18 Fahrten auf 11 Pisten“. Antippen wählt (Marker-Rand,
   Kurzinfo), zweites Antippen öffnet. Auf Heute (Tafel → Fahrten) und im Tagesdetail.
+  Auf Heute bekommt jede fertige Abfahrt ihre Piste schon unterwegs (iOS seit Build 35, gerechnet nur bei offener Tafel). Die
+  laufende bleibt ohne Farbe und zählt nicht als „Abseits“; das steht nur bei Abfahrten, die wirklich neben den Pisten lagen.
+- **Höchsttempo einer Abfahrt**: „Spitze“, Höhenprofil und Kartenmarke nennen dieselbe Zahl (drei Messungen lang gehalten).
 - **Kacheln mit Mini-Grafik (seit 3.0, auf iOS bis 3.5)**: Bergab (Balken je Abfahrt, höchste hervorgehoben), Strecke (kumulierte
   Linie), Abfahrten (Punktreihe), Zeit (geteilt Piste/Lift/Pause), Spitze (Linie, höchster Punkt markiert,
   „in Abfahrt n“), Lifte (Balken Höhenmeter je Liftfahrt).

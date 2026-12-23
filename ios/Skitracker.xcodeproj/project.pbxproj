@@ -278,10 +278,10 @@
 				};
 			};
 			buildConfigurationList = 74AA60ED30C4859600BF60A3 /* Build configuration list for PBXProject "Skitracker" */;
-			developmentRegion = en;
+			developmentRegion = de;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				en,
+				de,
 				Base,
 			);
 			mainGroup = 74AA60E930C4859600BF60A3;

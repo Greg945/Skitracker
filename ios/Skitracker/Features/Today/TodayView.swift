@@ -119,8 +119,7 @@ struct TodayView: View {
                 // Ohne Aufnahme liefert der Kompass den Standort für die Führung.
                 if active { environment.compass.start() } else { environment.compass.stop() }
             }
-            .onAppear { applyTestSelection(resort) }
-            .onChange(of: days.count) { applyTestSelection(resort) }
+            .onChange(of: finishedDay?.id) { applyTestSelection(resort) }
             .sheet(item: $selection) { item in
                 ElementDetailSheet(resort: resort, selection: item).presentationDetents([.medium, .large])
             }
@@ -216,8 +215,8 @@ struct TodayView: View {
     }
 
     private func applyTestSelection(_ resort: Resort) {
-        // Erst wenn ein Skitag gespeichert ist, damit das Blatt Fahrten zeigen kann.
-        guard !didApplyTestSelection, !days.isEmpty,
+        // Erst wenn der Skitag fertig ist: Dann zeigt das Blatt Fahrten, und es ersetzt den Rückblick.
+        guard !didApplyTestSelection, finishedDay != nil,
               let key = UserDefaults.standard.string(forKey: "mapSelect") else { return }
         didApplyTestSelection = true
         tracking.finishedDayID = nil   // sonst liegt der Rückblick darüber

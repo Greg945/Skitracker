@@ -76,7 +76,7 @@ struct SchematicMapView: View {
                     if let i = parts.fastest {
                         let c = toScreen(track.points[i].coordinate)
                         dot(ctx, c, .red)
-                        ctx.draw(Text(track.label(of: track.points[i])).font(.caption.bold()).foregroundStyle(.black),
+                        ctx.draw(Text(track.label(at: i)).font(.caption.bold()).foregroundStyle(.black),
                                  at: CGPoint(x: c.x, y: c.y - 16))
                     }
                     for i in parts.jumps {

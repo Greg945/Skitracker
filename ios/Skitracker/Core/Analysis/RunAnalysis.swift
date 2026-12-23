@@ -80,8 +80,11 @@ nonisolated enum SpeedHeatmap {
         }
     }
 
-    private static func held(_ p: [TrackPoint], _ i: Int) -> Double {
-        min(p[i - 1].speed, p[i].speed, p[i + 1].speed)
+    /// Tempo, das um diesen Punkt drei Messungen lang gehalten wurde. Am schnellsten Punkt ist das genau die
+    /// Höchstgeschwindigkeit der Abfahrt (`Segment.maxSpeed`), damit beide Anzeigen dieselbe Zahl nennen.
+    static func held(_ p: [TrackPoint], _ i: Int) -> Double {
+        guard p.indices.contains(i - 1), p.indices.contains(i + 1) else { return p[i].speed }
+        return min(p[i - 1].speed, p[i].speed, p[i + 1].speed)
     }
 }
 

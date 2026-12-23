@@ -3,7 +3,7 @@ import Foundation
 
 /// Hält die Anzeige auf dem Sperrbildschirm aktuell, solange ein Skitag läuft. Fehlt die Erweiterung (manche
 /// Signier-Programme entfernen sie) oder sind Live-Aktivitäten ausgeschaltet, läuft die App normal weiter.
-/// DEVICE-VERIFY: wie oft iOS die Anzeige im Hintergrund wirklich erneuert.
+/// DEVICE-VERIFY: Takt über Stunden mit gesperrtem Bildschirm (in der Mitteilungszentrale kommt alle 3 s ein Wert).
 final class LiveActivityService {
     /// Danach gilt der Wert als alt (z. B. App beendet), s.
     static let staleAfter: TimeInterval = 90

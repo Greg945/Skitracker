@@ -503,7 +503,11 @@ Harte Regeln:
   darf niemand das iPhone benutzen (Tipps gehen verloren, Videos nehmen fremde Apps auf). `GroupPicker` ist kein
   `segmentedControl`; optionale Schritte (`if x.exists`) im Test immer mit einer Prüfung absichern. Im UI-Test ist der Abruf von
   ischgl.com aus (`-statusSample` zeigt Beispielwerte).
-  Offen: `developmentRegion` ist noch `en`, dadurch schreibt iOS manche Daten englisch („25. Dec 2026 at 18:45“).
+- 23.12.2026: **Build 35:** Grundsprache des Projekts ist Deutsch (`developmentRegion = de`; vorher schrieb iOS „25. Dec 2026 at
+  18:45“). Geteiltes Scheme `Skitracker`, automatische Schemes aus: Xcode hatte sonst `SkitrackerWidgets` gestartet („Failed to
+  show Widget“, die Erweiterung hat nur die Live-Aktivität). „Spitze“ und schnellster Punkt nennen dieselbe Zahl
+  (`SpeedHeatmap.held`, `MapTrack.topSpeed`). Live-Aktivität am iPhone geprüft (`testLockScreenShowsSpeed`), ischgl.com und
+  Lawinenstufe am iPhone mit echten Daten abgerufen.
 
 ## Offene Fragen
 

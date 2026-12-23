@@ -71,6 +71,22 @@ nonisolated struct DayAnalyzer: Sendable {
         return segments
     }
 
+    /// Zuordnung einer fertigen Abfahrt während der Aufnahme. Gilt nur bis zu diesem Ende: Nach einem kurzen Halt
+    /// kann dieselbe Abfahrt weitergehen.
+    struct FinishedRun: Equatable, Sendable {
+        var end: Date
+        var matches: [ElementMatch]
+    }
+
+    /// Während der Aufnahme: nur fertige Abfahrten, die noch keine Zuordnung haben. Die laufende bleibt offen
+    /// (`matches == nil`), sonst stünde sie nach den ersten Metern auf der falschen Piste.
+    static func matchFinishedRuns(_ segments: [Segment], known: [Date: FinishedRun], points: [TrackPoint],
+                                  resort: Resort) -> [Date: FinishedRun] {
+        let new = segments.dropLast().filter { $0.kind == .run && known[$0.start]?.end != $0.end && $0.endIndex < points.count }
+        guard !new.isEmpty else { return known }
+        return match(new, points: points, resort: resort).reduce(into: known) { $0[$1.start] = FinishedRun(end: $1.end, matches: $1.matches ?? []) }
+    }
+
     /// Nach einer Korrektur von Hand: nur geänderte Abschnitte neu zuordnen.
     static func rematch(_ edited: [Segment], original: [Segment], points: [TrackPoint], resort: Resort) -> [Segment] {
         guard let last = edited.last, last.endIndex < points.count else { return edited }

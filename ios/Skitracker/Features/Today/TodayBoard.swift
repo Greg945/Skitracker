@@ -15,6 +15,8 @@ struct TodayBoard: View {
     let onStop: () -> Void
     let onOpenRuns: () -> Void
     @State private var selectedRun: Int?
+    /// Pisten der fertigen Abfahrten, je Startzeit.
+    @State private var runMatches: [Date: DayAnalyzer.FinishedRun] = [:]
 
     private var tracking: TrackingService { environment.tracking }
     private var isRecording: Bool { tracking.state == .recording }
@@ -209,8 +211,17 @@ struct TodayBoard: View {
         }
         .insetPanel(padding: Spacing.m)
         if !summary.runs.isEmpty {
-            RunsBarChart(runs: summary.runs, resort: environment.defaultResort, selected: $selectedRun) { _ in onOpenRuns() }
+            RunsBarChart(runs: summary.runs.map { run in
+                var run = run
+                if let known = runMatches[run.start], known.end == run.end { run.matches = known.matches }
+                return run
+            }, resort: environment.defaultResort, selected: $selectedRun) { _ in onOpenRuns() }
                 .insetPanel(padding: Spacing.m)
+                .task(id: tracking.segments.dropLast().count { $0.kind == .run }) {
+                    guard let resort = environment.defaultResort else { return }
+                    let matches = await tracking.matchFinishedRuns(known: runMatches, resort: resort)
+                    if !Task.isCancelled { runMatches = matches }
+                }
             LiveRunsCard()
         }
         if tracking.technique.hasData { LiveTechniqueCard() }
