@@ -518,6 +518,12 @@ Harte Regeln:
   (`NavigationService.origin`, nil = eigener Standort; `StartPicker`, `SkiNetwork.entry(near:)`).
 - 23.12.2026: **Build 37:** Update-Knopf bietet immer das Neueste: Jeder Build wird mit `Tools/publish_release.py` veröffentlicht,
   die App sieht beim Öffnen der Einstellungen frisch nach.
+- 23.12.2026: **Version 4.3 (Build 38): Profile der Freunde, App-Symbol.** Freund antippen → `FriendProfileView` (heute, Winter, Kopf an
+  Kopf). Werte als `CrewStats` verschlüsselt im `CrewProfile` (Server unverändert), berechnet in
+  `AppEnvironment.refreshCrewStats`, live ergänzt in `ownCrewStats`. Crew-Karten (`.skicrew`) sind entfallen. App-Symbol „Berg mit
+  Spur“ (Gregs Wahl) aus `Tools/make_app_icon.swift` als lose Dateien in `Resources/AppIcon` + `CFBundleIcons`.
+  Lehre: Kein Symbol in den Asset-Katalog legen. `actool` startet dafür `AssetCatalogSimulatorAgent`, und Simulator-Programme
+  hängen auf dieser VM beim Laden für immer (auch der Signatur-Dienst und das Veröffentlichen blieben dann stehen).
 
 ## Offene Fragen
 

@@ -151,7 +151,9 @@ Optional im Skigebiets-Paket, höchstens ein Eintrag je Pistennummer. Verhalten:
 `ref` = Pistennummer wie in `runs.geojson`, `video` = YouTube-ID, `start`/`end` in ganzen Sekunden (`end` fehlt = bis zum
 Schluss), `coverage` = `full` oder `partial` (nur ein Teil der Piste), `checked` = Tag der letzten Prüfung.
 
-## Crew-Karte `.skicrew` (JSON, Format 1, seit iOS 3.0)
+## Crew-Karte `.skicrew` (JSON, Format 1, iOS 3.0 bis 4.2)
+
+**Auf iOS seit 4.3 entfallen**, die Werte kommen über die Live-Crew (`stats`, unten). Android hat sie noch bis zum nächsten Sync.
 
 Visitenkarte eines Fahrers zum Tauschen ohne Server (AirDrop, Nachricht, Dateien). Referenz: `ios/Skitracker/Core/Crew/Crew.swift`.
 Datumswerte ISO-8601 (ganze Sekunden), Einheiten SI wie im Backup.
@@ -189,10 +191,15 @@ Die App findet sie auch mitten in einer Nachricht.
 
 **Verschlüsselt** (AES-256-GCM): `base64url(Nonce 12 Byte | Text | Prüfsumme 16 Byte)`, mitgeprüft wird
 `skitracker-crew-1|<crew>|<mitglied>|<profile oder position>`. Inhalt JSON:
-- Profil `{"name":"Zoë","color":"#7A5CFF"}` (Name höchstens 40 Zeichen)
+- Profil `{"name":"Zoë","color":"#7A5CFF"}` (Name höchstens 40 Zeichen und 160 Byte)
   - seit iOS 4.0 wahlweise `"meet":{"t":1797940800,"lat":46.98,"lon":10.31,"title":"Idalp","at":1797944400}`: Treffpunkt, `t` = gesetzt
-    am, `at` = ausgemachte Zeit (darf fehlen), Titel höchstens 40 Zeichen. Es gilt der neueste aller Mitglieder; ohne
+    am, `at` = ausgemachte Zeit (darf fehlen), Titel höchstens 40 Zeichen und 160 Byte. Es gilt der neueste aller Mitglieder; ohne
     `lat`/`lon` ist er aufgehoben. Verfällt 10 h nach `at` bzw. `t`.
+  - seit iOS 4.3 wahlweise `"stats":{"winter":2026,"days":7,"runs":88,"descent":41300,"distance":212000,"top":22.4,"pistes":31,"of":77,
+    "air":0.9,"lean":52,"today":{"day":"2026-12-23","runs":9,"descent":4120,"top":20.1}}`: Werte des neuesten Winters
+    (`winter` = Startjahr), Pisten über alle Winter (`pistes` von `of`), Strecken in m, Tempo in m/s, Sprung in s, Kurvenlage
+    in Grad. `air`, `lean` und `today` dürfen fehlen; `today` gilt nur am genannten Kalendertag. Leser begrenzen die
+    Werte. Das verschlüsselte Profil darf höchstens 1400 Zeichen haben.
 - Position `{"t":1797940800,"lat":46.98123,"lon":10.31456,"speed":13.4,"activity":"run"}`: `t` in s seit 1970, 5 Nachkommastellen,
   Tempo in m/s, `activity` = `run`, `lift` oder `idle` (Unbekanntes wie `idle` behandeln)
   - seit iOS 4.0 wahlweise `"fall":1797940800`: unbeantworteter Sturz-Hinweis, Zeitpunkt in s seit 1970

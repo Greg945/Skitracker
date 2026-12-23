@@ -1,6 +1,6 @@
 # Live-Crew: Freunde live auf der Karte
 
-**Stand:** iOS ✅ seit 3.5, Treffpunkt und Sturz-Hinweis seit 4.0 (Android seit 1.0) · Android ✅ seit 0.5 (am 23.12.2026 gleichzeitig gebaut, Gregs Wunsch)
+**Stand:** iOS ✅ seit 3.5, Treffpunkt und Sturz-Hinweis seit 4.0 (Android seit 1.0), Profile mit Werten seit 4.3 (Android ⏳) · Android ✅ seit 0.5 (am 23.12.2026 gleichzeitig gebaut, Gregs Wunsch)
 
 ## Was es tut
 Freunde per QR-Code oder Link einladen und sich gegenseitig live auf Karte und Pistenplan sehen. Ohne Konto, ohne
@@ -32,13 +32,16 @@ E-Mail, zwischen iPhone und Android. Dahinter steht ein kleiner eigener Server (
   Alle sehen ihn auf Karte und in der Crew und können sich hinführen lassen. Der zuletzt gesetzte gilt, jeder darf ihn
   aufheben, nach 10 h verfällt er.
 - **Zum Freund:** Knopf an jedem Freund mit frischer Position startet die Navigation dorthin.
+- **Profil eines Freunds** (seit iOS 4.3): Freund antippen, siehe `crew.md`. Winter- und Tageswerte reisen verschlüsselt im
+  Profil mit, sobald sich etwas ändert, im selben Takt wie die Position. Schalter **„Meine Werte zeigen“** (Standard an),
+  unabhängig von der Position. Ein Replay oder der Testmodus Gehen zählt nie.
 - **Unbeantworteter Sturz-Hinweis** (seit iOS 4.0): siehe `fall-detection.md`. Wer unsichtbar ist, schickt auch das nicht.
 - **Unsichtbar** löscht die Position auch auf dem Server. Man sieht die anderen weiter.
 - **Entfernt oder Crew weg:** Die App vergisst die Crew und sagt es. Unklare Antworten (z. B. Anmeldeseite eines
   Hotel-WLANs) beenden die Mitgliedschaft nie.
 
 ## Datenschutz
-- Name, Farbe und Position werden auf dem Handy verschlüsselt (AES-256-GCM). Der Schlüssel steht nur im Link hinter `#`,
+- Name, Farbe, Werte (seit iOS 4.3) und Position werden auf dem Handy verschlüsselt (AES-256-GCM). Der Schlüssel steht nur im Link hinter `#`,
   und diesen Teil schicken Browser nicht an den Server.
 - Der Server kennt nur zufällige Kennungen und die Zeiten, behält je Mitglied **eine** Position und löscht sie nach 24 h.
   Eine Crew ohne Nutzung wird nach einem Jahr gelöscht. Keine Verläufe, keine Protokolle.

@@ -66,26 +66,51 @@ struct RoutingAndCrewTests {
 
     // MARK: Crew
 
-    @Test func crewCardRoundTripAndHeadToHead() throws {
-        var me = CrewCard(name: "Greg", color: "#FF7A1A", resortID: "ischgl")
-        me.descent = 12_000; me.topSpeed = 20; me.runs = 30; me.pistes = ["piste:1", "piste:2"]; me.pisteTotal = 10
-        // ISO-8601 speichert ganze Sekunden
-        var friend = CrewCard(name: "Alex", color: "#7A5CFF", updated: Date(timeIntervalSince1970: 1_800_000_000), resortID: "ischgl")
-        friend.descent = 9_000; friend.topSpeed = 22; friend.runs = 30; friend.pistes = ["piste:1", "piste:2", "piste:3"]; friend.pisteTotal = 10
-        let decoded = try CrewCard.decode(friend.encoded())
-        #expect(decoded == friend)
-        let h2h = HeadToHead(me: me, friend: friend)
-        #expect(h2h.myScore == 1)       // Höhenmeter
-        #expect(h2h.theirScore == 2)    // Pisten, Tempo; Abfahrten gleich
-        #expect(CrewRanking.ahead(of: me, in: [friend]).map(\.name) == ["Alex"])
-        #expect(CrewRanking.ranked([me, friend], by: .descent).first?.name == "Greg")
+    private func stats(winter: Int = 2026, runs: Int = 30, descent: Double, top: Double, pistes: Int) -> CrewStats {
+        var s = CrewStats(winter: winter)
+        (s.days, s.runs, s.descent, s.topSpeed, s.pistes, s.pisteTotal) = (5, runs, descent, top, pistes, 10)
+        return s
     }
 
-    @Test func crewCardDecodesToleratesMissingFields() throws {
-        let json = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","name":"Sam"}"#
-        let card = try CrewCard.decode(Data(json.utf8))
-        #expect(card.name == "Sam")
-        #expect(card.pistes.isEmpty && card.completion == 0)
+    @Test func headToHeadAndRanking() {
+        let mine = stats(descent: 12_000, top: 20, pistes: 2), theirs = stats(descent: 9_000, top: 22, pistes: 3)
+        let h2h = HeadToHead(me: mine, friend: theirs)
+        #expect(h2h.myScore == 1)       // Höhenmeter
+        #expect(h2h.theirScore == 2)    // Pisten, Tempo; Abfahrten gleich
+        let me = CrewRider(id: CrewRider.me, name: "Greg", color: "#3A5BF0", stats: mine)
+        let alex = CrewRider(id: "a", name: "Alex", color: "#7A5CFF", stats: theirs)
+        let old = CrewRider(id: "b", name: "Ben", color: "#7A5CFF", stats: stats(winter: 2025, descent: 90_000, top: 30, pistes: 1))
+        let silent = CrewRider(id: "c", name: "Cem", color: "#7A5CFF")
+        #expect(CrewRanking.ahead(of: me, in: [alex, old, silent]).map(\.name) == ["Alex"])
+        // Ohne Werte oder mit Werten vom letzten Winter steht niemand in der Rangliste
+        #expect(CrewRanking.ranked([silent, old, alex, me], by: .descent).map(\.name) == ["Greg", "Alex"])
+    }
+
+    @Test func statsAreCompactTolerantAndBounded() throws {
+        var s = stats(descent: 41_300, top: 22.4, pistes: 7)
+        s.maxLean = 52; s.longestAirtime = 0.9
+        s.today = .init(date: .now, runs: 9, descent: 4_120.4, topSpeed: 20.123)
+        let data = try JSONEncoder().encode(s)
+        #expect(data.count < 260)
+        #expect(try JSONDecoder().decode(CrewStats.self, from: data) == s)
+        #expect(s.today?.descent == 4_120 && s.today?.topSpeed == 20.12)
+        let odd = try JSONDecoder().decode(CrewStats.self, from: Data(#"{"winter":2026,"runs":1e300,"descent":-5,"top":9999,"pistes":"viele","today":7}"#.utf8))
+        #expect(odd.runs == 1_000_000 && odd.descent == 0 && odd.topSpeed == 100 && odd.pistes == 0 && odd.today == nil && odd.completion == 0)
+    }
+
+    @Test func liveDayIsAddedOnce() throws {
+        let now = try #require(ISO8601DateFormatter().date(from: "2026-12-23T12:00:00+01:00"))
+        let base = stats(runs: 30, descent: 10_000, top: 20, pistes: 2)
+        let first = base.adding(live: now, runs: 4, descent: 1_500, distance: 9_000, topSpeed: 18)
+        #expect(first.days == 6 && first.runs == 34 && first.descent == 11_500 && first.topSpeed == 20)
+        #expect(first.today(at: now)?.runs == 4 && first.today(at: now)?.topSpeed == 18)
+        // Zweite Aufzeichnung am selben Tag: kein neuer Skitag, heute zählt beides
+        let second = first.adding(live: now, runs: 2, descent: 500, distance: 1_000, topSpeed: 25)
+        #expect(second.days == 6 && second.today(at: now)?.runs == 6 && second.today(at: now)?.descent == 2_000 && second.topSpeed == 25)
+        #expect(second.today(at: now + 86_400) == nil)
+        // Neuer Winter beginnt bei null, die Pisten-Sammlung bleibt
+        let next = second.adding(live: now + 340 * 86_400, runs: 1, descent: 300, distance: 900, topSpeed: 10)
+        #expect(next.winter == 2027 && next.days == 1 && next.runs == 1 && next.pistes == 2)
     }
 
     @Test func demoFriendLoopsOverRealPistesAndLifts() throws {

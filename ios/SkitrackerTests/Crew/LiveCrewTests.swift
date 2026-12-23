@@ -79,6 +79,42 @@ struct LiveCrewTests {
         for secret in ["Anna", "Greg", "46.98", greg.membership!.key] { #expect(!seen.contains(secret)) }
     }
 
+    @Test func friendsSeeStatsUntilTheyAreSwitchedOff() async throws {
+        let server = MemoryCrewServer()
+        let greg = service(server, "Greg"), anna = service(server, "Anna")
+        var stats: CrewStats? = CrewStats(winter: 2026)
+        stats?.runs = 88
+        anna.profile = { CrewProfile(name: "Anna", color: "#0E9F73", stats: stats) }
+        try await anna.join(greg.makeInvite())
+        await greg.sync()
+        #expect(greg.friends.first?.stats?.runs == 88)
+        stats?.runs = 89
+        await anna.sync(); await greg.sync()
+        #expect(greg.friends.first?.stats?.runs == 89)
+        stats = nil
+        await anna.sync(); await greg.sync()
+        #expect(greg.friends.first?.stats == nil && greg.friends.first?.name == "Anna")
+        #expect(await !server.log.contains("winter"))
+    }
+
+    /// Der Server nimmt höchstens 1400 Zeichen je Profil (`BLOB` in server/src/index.ts), auch wenn alles darin so lang wie möglich ist.
+    @Test func longestProfileFitsTheServer() async throws {
+        let server = MemoryCrewServer()
+        let greg = service(server, "Greg"), anna = service(server, "Anna")
+        let long = String(repeating: "👨‍👩‍👧‍👦", count: 40)
+        var stats = CrewStats(winter: 2026).adding(live: .now, runs: 999_999, descent: 99_999, distance: 99_999_999, topSpeed: 33.33)
+        (stats.descent, stats.pistes, stats.pisteTotal, stats.longestAirtime, stats.maxLean) = (9_999_999, 999, 999, 12.3, 88)
+        anna.profile = { CrewProfile(name: long, color: "#0E9F73", stats: stats) }
+        try await anna.join(greg.makeInvite())
+        anna.setMeetingPoint(spot.point, title: long, at: .now)
+        try await Task.sleep(for: .milliseconds(100))
+        await anna.sync()
+        await greg.sync()
+        let seen = try #require(greg.friends.first)
+        #expect(!seen.name.isEmpty && long.hasPrefix(seen.name) && seen.stats == stats && seen.meet != nil)
+        #expect(await server.longestProfile <= 1400)
+    }
+
     @Test func hidingDeletesThePosition() async throws {
         let server = MemoryCrewServer()
         let greg = service(server, "Greg"), anna = service(server, "Anna")
@@ -181,12 +217,16 @@ private actor MemoryCrewServer: CrewTransport {
     private var fixed: (Int, Data)?
     private(set) var log = ""
     private(set) var syncs = 0
+    private(set) var longestProfile = 0
 
     func loseNextAnswer() { dropAnswer = true }
     func answerEverything(with reply: (Int, Data)) { fixed = reply }
 
     func send(_ method: String, _ path: String, authorization: String, body: Data?) async throws -> (status: Int, data: Data) {
         log += path + (body.map { String(decoding: $0, as: UTF8.self) } ?? "")
+        if let body, let input = try? JSONSerialization.jsonObject(with: body) as? [String: Any], let p = input["profile"] as? String {
+            longestProfile = max(longestProfile, p.count)
+        }
         if let fixed { return fixed }
         let (status, json) = answer(method, path, authorization, body)
         if dropAnswer { dropAnswer = false; throw URLError(.timedOut) }

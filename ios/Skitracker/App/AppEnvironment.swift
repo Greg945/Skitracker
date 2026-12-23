@@ -161,7 +161,10 @@ final class AppEnvironment {
         tracking.onDayFinished = { [weak self, power] _ in
             if power.power.maximumForDay != nil { power.power.maximumForDay = nil }
             self?.liveActivity.end()
-            Task { await self?.autoBackup.run() }
+            Task {
+                await self?.refreshCrewStats()
+                await self?.autoBackup.run()
+            }
         }
         liveActivity.isEnabled = { [mapSettings] in mapSettings.lockScreen }
         navigation.closedGroups = { [status] in status.fresh?.closedGroups ?? [] }
@@ -179,7 +182,9 @@ final class AppEnvironment {
 
     private func connectCrew() {
         let crew = crew, tracking = tracking!, live = crewLive
-        live.profile = { CrewProfile(name: crew.myName, color: crew.myColor) }
+        live.profile = { [weak self] in
+            CrewProfile(name: crew.myName, color: crew.myColor, stats: crew.sharesStats ? self?.ownCrewStats : nil)
+        }
         live.isRecording = { [settings] in tracking.isRecording && settings.replayFileName == nil }
         live.currentPosition = { [weak self] in self?.sharedPosition }
         live.onStateChanged = { [weak self] in self?.updateCrewWatching() }
@@ -280,6 +285,7 @@ final class AppEnvironment {
         await autoStart.refresh()
         await signature.scheduleReminder()
         if !tracking.isRecording { liveActivity.end() }   // Rest einer beendeten Sitzung
+        if crewLive.isMember { await refreshCrewStats() }
         // Navigationsnetz und Beispielfreund im Hintergrund vorbereiten (offline, ein paar ms).
         if let resort = defaultResort {
             let network = await navigation.prepare(resort: resort)

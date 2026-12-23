@@ -73,26 +73,34 @@ nonisolated struct CrewInvite: Equatable, Sendable, Identifiable {
     }
 }
 
-/// Name und Farbe eines Mitglieds.
+/// Name, Farbe und Werte eines Mitglieds.
 nonisolated struct CrewProfile: Codable, Equatable, Sendable {
     static let maxName = 40
+    /// Ein Familien-Emoji braucht 25 Byte; das ganze verschlüsselte Profil darf beim Server nur 1400 Zeichen haben.
+    static let maxNameBytes = 160
     var name: String
     var color: String
     /// Von diesem Mitglied gesetzter Treffpunkt. In der Crew gilt der zuletzt gesetzte.
     var meet: CrewMeetingPoint?
+    /// Winter- und Tageswerte (seit iOS 4.3); nil = nicht geteilt oder ältere Version.
+    var stats: CrewStats?
 
-    init(name: String, color: String, meet: CrewMeetingPoint? = nil) {
+    init(name: String, color: String, meet: CrewMeetingPoint? = nil, stats: CrewStats? = nil) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.name = trimmed.isEmpty ? "?" : String(trimmed.prefix(Self.maxName))
+        var name = trimmed.prefix(Self.maxName)
+        while name.utf8.count > Self.maxNameBytes { name.removeLast() }
+        self.name = name.isEmpty ? "?" : String(name)
         self.color = color
         self.meet = meet
+        self.stats = stats
     }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(name: try c.decode(String.self, forKey: .name),
                   color: try c.decodeIfPresent(String.self, forKey: .color) ?? "#3A5BF0",
-                  meet: (try? c.decodeIfPresent(CrewMeetingPoint.self, forKey: .meet)) ?? nil)
+                  meet: (try? c.decodeIfPresent(CrewMeetingPoint.self, forKey: .meet)) ?? nil,
+                  stats: (try? c.decodeIfPresent(CrewStats.self, forKey: .stats)) ?? nil)
     }
 }
 
@@ -115,7 +123,9 @@ nonisolated struct CrewMeetingPoint: Codable, Equatable, Sendable {
         t = now.timeIntervalSince1970.rounded()
         lat = point.map { ($0.latitude * 1e5).rounded() / 1e5 }
         lon = point.map { ($0.longitude * 1e5).rounded() / 1e5 }
-        self.title = String(title.prefix(Self.maxTitle))
+        var title = title.prefix(Self.maxTitle)
+        while title.utf8.count > CrewProfile.maxNameBytes { title.removeLast() }
+        self.title = String(title)
         self.at = at?.timeIntervalSince1970.rounded()
     }
 
@@ -213,6 +223,7 @@ nonisolated struct CrewMember: Codable, Equatable, Sendable, Identifiable {
     /// Wann die Position beim Server ankam (in der Uhr dieses iPhones).
     var updated: Date?
     var meet: CrewMeetingPoint?
+    var stats: CrewStats?
 
     /// Bis zu diesem Alter gilt eine Position als live (gesendet wird mindestens jede Minute).
     static let liveAge: TimeInterval = 100

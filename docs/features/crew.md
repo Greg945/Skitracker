@@ -1,38 +1,46 @@
-# Crew-Karten, Rangliste und Beispielfreund
+# Freunde-Profile, Rangliste und Beispielfreund
 
-**Stand:** iOS ✅ seit 3.0 (ohne Server) · Android ✅ seit 0.4 (Build 11, ohne Server)
+**Stand:** iOS ✅ Profile seit 4.3 (Rangliste seit 3.0) · Android 🟡 seit 0.4 (Build 11): Rangliste und Vergleich noch über Crew-Karten zum
+Verschicken, Profile ⏳
 
 ## Was es tut
-Freunde vergleichen wie bei Nieve: Kopf an Kopf, Rangliste je Skigebiet, „Alex hat dich überholt“. Dieser Teil
-läuft ohne Server; echte Freunde live auf der Karte: [`live-crew.md`](live-crew.md). Ein Beispielfreund „Alex“ fährt live in Ischgl und ist auf Karte und
-Pistenplan zu sehen.
+Einen Freund antippen und sein Profil sehen: wo er gerade ist, sein heutiger Tag, sein Winter und der Vergleich mit dir.
+Die Freunde kommen aus der [Live-Crew](live-crew.md); ein Beispielfreund „Alex“ fährt live in Ischgl.
 
 ## Verhalten
-- Profil → **Ich**: Name (antippen zum Ändern, Standard „Ich“), Farbe des Avatars (6 Farben), Saisonwerte, Bestwerte,
-  **„Meine Crew-Karte teilen“** erzeugt eine `.skicrew`-Datei (Teilen-Menü, z. B. AirDrop).
-- Profil → **Crew**: Banner „X hat dich überholt“, wenn ein Freund im selben Skigebiet mehr Prozent der Pisten hat
-  (mit „Aufholen“ → Berg → Pisten). Kopf an Kopf mit Punktestand (Pisten %, Höhenmeter, Höchsttempo, Abfahrten, dazu
-  längster Sprung und Kurvenlage, wenn einer der beiden sie hat); je Wert ein Balken zur Seite des Führenden.
-  Rangliste nach Pisten / Höhenmeter / Tempo / Fahrten. Liste „Crew-Karten“, „Entfernen“, Import einer Karte über die
-  Dateiauswahl. Schalter „Beispielfreund Alex fährt mit“ (Standard an; seit iOS 4.0
-  von selbst aus, sobald man in einer echten Crew ist, außer man schaltet ihn bewusst ein).
+- Profil → **Ich**: Name (antippen zum Ändern, Standard „Ich“), Farbe des Avatars (6 Farben), Winterwerte, Bestwerte.
+- Profil → **Crew**: Freunde mit Stand. **Antippen öffnet das Profil**, ebenso in der Rangliste.
+- **Profil eines Freunds:**
+  - Kopf mit Avatar, Name, Status („im Lift“, „vor 6 min“); mit bekannter Position „Zur Karte“ und „Hinführen“.
+  - **Heute** (nur wenn er heute gefahren ist): Abfahrten, bergab, Spitze. Während seines Skitags laufend aktuell, Abfahrten in
+    der Tasche nach jeder Abfahrt.
+  - **Winter:** Skitage, Abfahrten, bergab, Strecke, Spitze, Pisten „31 von 77“ (über alle Winter), dazu längster Sprung und
+    Kurvenlage, wenn er sie hat.
+  - **Kopf an Kopf** mit Punktestand und je Wert ein Balken zur Seite des Führenden, nur bei gleichem Winter.
+  - Noch keine Werte (ältere Version oder dort ausgeschaltet): ein kurzer Hinweis, woran es liegt.
+- Die Werte kommen von selbst, nichts muss verschickt werden. Jeder kann seine mit „Meine Werte zeigen“ ausschalten.
+- Banner „X hat dich überholt“, wenn ein Freund mehr Prozent der Pisten hat (mit „Aufholen“ → Berg → Pisten).
+- Rangliste nach Pisten / Höhenmeter / Tempo / Fahrten; nur wer Werte aus dem neuesten Winter hat.
+- **Entfallen seit iOS 4.3** (Gregs Wunsch): Crew-Karten teilen und importieren.
+- Schalter „Beispielfreund Alex fährt mit“ (Standard an; seit iOS 4.0 von selbst aus, sobald man in einer echten Crew ist, außer
+  man schaltet ihn bewusst ein).
 - Beispielfreund: Runde über echte Pisten und Lifte (Talstationen B3 → B4 → A3 → B5 → B2 → B3, Können „bis rot“),
   geplant mit dem Navigationsnetz, endlos wiederholt (~72 min). Position hängt nur von der Uhrzeit ab, alle 3 s neu,
-  nur solange eine Karte ihn zeigt. Seine Karte liegt knapp vor dir (mind. 35 % der Pisten bzw. 3 mehr als du).
+  nur solange eine Karte ihn zeigt. Seine Werte liegen knapp vor deinen (mind. 35 % der Pisten bzw. 3 mehr als du).
 - Karte (Heute) und Pistenplan zeigen Freunde als Kreis in ihrer Farbe mit Anfangsbuchstabe, darunter Name und
   „im Lift · …“ bzw. „47 km/h · Piste 12“.
-- Daten lokal in `Application Support/crew.json`.
+- Name, Farbe und eigene Werte lokal in `Application Support/crew.json`.
 
 ## Referenz-Code
-- iOS: `Core/Crew/Crew.swift` (`CrewCard`, `HeadToHead`, `CrewRanking`), `Core/Crew/DemoFriend.swift`,
-  `Services/CrewStore.swift`, `Features/Profile/ProfileView.swift`, `Features/Map/MapOverlays.swift`,
-  Freunde auf dem Pistenplan in `Features/Map/PistePlanView.swift`
+- iOS: `Core/Crew/Crew.swift` (`CrewStats`, `CrewRider`, `HeadToHead`, `CrewRanking`), `Core/Crew/DemoFriend.swift`,
+  `Services/CrewStore.swift`, `Features/Profile/FriendProfileView.swift` (auch das Zusammenzählen der eigenen Werte),
+  `Features/Profile/ProfileView.swift`, `Features/Map/MapOverlays.swift`, Freunde auf dem Pistenplan in `Features/Map/PistePlanView.swift`
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/crew/` (`Crew.kt`, `CrewStore.kt`, `DemoFriend.kt`), `app/.../features/profile/ProfileScreen.kt`, `app/.../features/crew/FriendPins.kt`
 
 ## Plattform-Unterschiede
-- Android teilt die Karte über das Teilen-Menü (`.skicrew` als Datei) und importiert über die Dateiauswahl.
-
-Sonst keine. Format der Karte in `../formats.md` (Crew-Karte), damit Karten zwischen iPhone und Android tauschbar sind.
+Bis zum nächsten Sync teilt Android noch Crew-Karten (`.skicrew`), die iOS seit 4.3 nicht mehr liest. Freunde mit Android
+erscheinen auf iOS so lange ohne Werte. Format der Werte in `../formats.md` (Live-Crew, `stats`).
 
 ## Tests
-`RoutingAndCrewTests` (Karte hin und zurück, fehlende Felder, Kopf an Kopf, Beispielfreund fährt echte Pisten und Lifte).
+`RoutingAndCrewTests` (Kopf an Kopf, Rangliste, Werte kompakt und begrenzt, laufender Tag, Beispielfreund fährt echte Pisten und
+Lifte), `LiveCrewTests` (Werte kommen an, abschaltbar, längstes Profil passt), UI-Tests `testFriendProfile`, `testNewTabsCrewAndNavigation`.

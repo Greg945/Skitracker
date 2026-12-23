@@ -23,7 +23,7 @@ nonisolated struct DemoFriend: Sendable {
     private var steps: [SkiRoute.Step] = []
     /// Dauer einer Runde, s.
     private(set) var cycle: Double = 0
-    /// Gefahrene Pisten der Runde (für die Crew-Karte).
+    /// Gefahrene Pisten der Runde.
     private(set) var pisteKeys: [String] = []
 
     var isEmpty: Bool { points.count < 2 }
@@ -87,39 +87,23 @@ nonisolated struct DemoFriend: Sendable {
         return Position(point: p, onLift: step.kind == .lift, title: step.title, speed: speed)
     }
 
-    /// Crew-Karte des Beispielfreunds: Werte so gewählt, dass er knapp vor dir liegt (Wettkampf!).
-    static func card(resort: Resort, collection: PisteCollection?, me: CrewCard, loopPistes: [String]) -> CrewCard {
-        var card = CrewCard(id: UUID(uuidString: "A1E0A1E0-0000-4000-8000-00000000A1E0")!, name: "Alex",
-                            color: "#7A5CFF", updated: .now, resortID: resort.id)
-        card.isDemo = true
-        let all = collection?.items.map(\.key) ?? []
-        card.pisteTotal = all.count
-        // Etwa 35 % der Pisten oder 3 mehr als du, je nachdem was größer ist.
-        let target = min(all.count, max(Int(Double(all.count) * 0.35), me.pistes.count + 3))
-        var keys = loopPistes.filter { all.contains($0) }
-        for key in all where keys.count < target && !keys.contains(key) {
-            // Fester, gestreuter Teil der Liste (jede dritte Piste), damit es nach echtem Fahren aussieht.
-            if abs(key.hashValueStable) % 3 == 0 { keys.append(key) }
-        }
-        for key in all where keys.count < target && !keys.contains(key) { keys.append(key) }
-        card.pistes = keys
-        card.days = max(4, me.days + 1)
-        card.runs = max(42, me.runs + 5)
-        card.descent = max(18_400, me.descent * 0.9)
-        card.distance = max(96_000, me.distance * 0.95)
-        card.topSpeed = 77.1 / 3.6
-        card.longestAirtime = 1.2
-        card.maxLean = 48
-        card.maxG = 1.31
-        return card
-    }
-}
+    static let id = "demo"
 
-private extension String {
-    /// Stabiler Hash (Swift-`hashValue` ändert sich je Start).
-    nonisolated var hashValueStable: Int {
-        var h = 5381
-        for b in utf8 { h = (h &* 33) &+ Int(b) }
-        return h
+    /// Werte des Beispielfreunds, so gewählt, dass er knapp vor dir liegt (Wettkampf!).
+    static func rider(me: CrewStats?, pisteTotal: Int) -> CrewRider {
+        let mine = me ?? CrewStats(winter: SkiSeason(containing: .now).startYear)
+        var s = CrewStats(winter: mine.winter)
+        s.pisteTotal = pisteTotal
+        // Etwa 35 % der Pisten oder 3 mehr als du, je nachdem was größer ist.
+        s.pistes = min(pisteTotal, max(Int(Double(pisteTotal) * 0.35), mine.pistes + 3))
+        s.days = max(4, mine.days + 1)
+        s.runs = max(42, mine.runs + 5)
+        s.descent = max(18_400, (mine.descent * 0.9).rounded())
+        s.distance = max(96_000, (mine.distance * 0.95).rounded())
+        s.topSpeed = 77.1 / 3.6
+        s.longestAirtime = 1.2
+        s.maxLean = 48
+        s.today = .init(date: .now, runs: 6, descent: 2_900, topSpeed: 19.2)
+        return CrewRider(id: id, name: "Alex", color: "#7A5CFF", stats: s, isDemo: true)
     }
 }

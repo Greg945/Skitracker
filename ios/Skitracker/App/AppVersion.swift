@@ -4,11 +4,14 @@ import Foundation
 /// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
-    static let number = "4.2"
-    static let build = 37
+    static let number = "4.3"
+    static let build = 38
     static let date = "23.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.3: Freunde antippen und ihr Profil sehen: heute, Winterwerte und Kopf an Kopf",
+        "4.3: Crew-Karten hin- und herschicken entfällt, die Werte kommen von selbst (abschaltbar mit „Meine Werte zeigen“)",
+        "4.3: Eigenes App-Symbol: Berg mit Skispur",
         "4.2: Der Update-Knopf bietet immer die neueste Version an (sieht beim Öffnen der Einstellungen nach)",
         "4.2: Karte und Pistenplan im Vollbild (Knopf neben dem Umschalter)",
         "4.2: Sonne wieder mit eigenem Knopf direkt auf Karte und Pistenplan",

@@ -144,6 +144,9 @@ final class TrackingService {
     /// Tempo und Höchsttempo ungedrosselt, auch im Hintergrund (Sperrbildschirm), m/s.
     var liveSpeed: Double { engine.metrics.currentSpeed }
     var liveMaxSpeed: Double { engine.metrics.maxSpeed }
+    var liveMetrics: TrackingMetrics { engine.metrics }
+    /// Abfahrten bis jetzt; in der Tasche bei jeder Liftfahrt neu gezählt.
+    @ObservationIgnored private(set) var liveRuns = 0
 
     /// Rohdaten-Dateien der laufenden Aufnahme (dürfen nicht gelöscht werden).
     var currentRawFiles: Set<URL> {
@@ -315,6 +318,7 @@ final class TrackingService {
         state = .recording
         lastFlush = .now
         lastDetection = .distantPast
+        liveRuns = 0
         publish()
         consumer = Task { [weak self] in
             for await event in stream {
@@ -369,7 +373,10 @@ final class TrackingService {
             let wasMoving = powerState == .moving
             powerState = policy.state
             updateMotionPause()
-            if wasMoving, powerState == .lift { fuseFinishedRun(at: event.timestamp) }
+            if wasMoving, powerState == .lift {
+                if !isUIVisible { liveRuns = SegmentDetector.detect(dayPoints, tuning: mode.segmentTuning).count { $0.kind == .run } }
+                fuseFinishedRun(at: event.timestamp)
+            }
         }
         if let point = engine.process(event) {
             dayPoints.append(point)
@@ -477,6 +484,7 @@ final class TrackingService {
         lastPublish = .now
         if state == .recording, lastPublish.timeIntervalSince(lastDetection) >= Self.detectionInterval {
             segments = SegmentDetector.detect(dayPoints, tuning: mode.segmentTuning)
+            liveRuns = segments.count { $0.kind == .run }
             lastDetection = lastPublish
             trackRevision += 1
         }

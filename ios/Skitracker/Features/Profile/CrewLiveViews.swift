@@ -89,6 +89,16 @@ struct CrewLiveSection: View {
             .tint(Theme.cobalt)
             .padding(.top, Spacing.m)
             .accessibilityIdentifier("crewLive.share")
+            Toggle(isOn: Bindable(environment.crew).sharesStats) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Meine Werte zeigen").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                    Text("Skitage, Abfahrten, Tempo und Pisten in deinem Profil")
+                        .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .tint(Theme.cobalt)
+            .padding(.top, Spacing.m)
+            .accessibilityIdentifier("crewLive.shareStats")
         }
         .card(padding: Spacing.m)
     }
@@ -96,13 +106,7 @@ struct CrewLiveSection: View {
     private func row(_ friend: CrewMember, _ live: CrewLiveService) -> some View {
         let shown = friend.shownPosition(at: live.clock) != nil
         return HStack(spacing: Spacing.m) {
-            AvatarSticker(initial: friend.initial, color: friend.color, size: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(friend.name).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                Text(friend.statusText(at: live.clock))
-                    .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.textSecondary)
-            }
-            Spacer()
+            FriendLink(id: friend.id, name: friend.name, initial: friend.initial, color: friend.color, status: friend.statusText(at: live.clock))
             if shown || live.isOwner {
                 Menu {
                     if shown {
@@ -124,19 +128,8 @@ struct CrewLiveSection: View {
 
     private func guide(to friend: CrewMember) {
         message = nil
-        guard let resort = environment.defaultResort, let goal = friend.shownPosition(at: environment.crewLive.clock)?.point else { return }
-        guard let start = environment.ownLocation, resort.manifest.contains(start) else {
-            message = String(localized: "Zum Hinführen brauche ich deinen Standort im Skigebiet.")
-            return
-        }
-        Task {
-            if await environment.navigation.navigate(to: .point(goal, title: friend.name), from: start, resort: resort) {
-                environment.router.mapMode = .map
-                environment.router.tab = .today
-            } else {
-                message = String(localized: "Kein Weg zu \(friend.name) gefunden. Vielleicht neben der Piste oder ein schwererer Weg nötig.")
-            }
-        }
+        guard let goal = friend.shownPosition(at: environment.crewLive.clock)?.point else { return }
+        Task { message = await environment.guide(to: goal, name: friend.name) }
     }
 
     private func paste() {
@@ -151,6 +144,36 @@ struct CrewLiveSection: View {
         Task {
             do { try await action() } catch { message = error.localizedDescription }
         }
+    }
+}
+
+/// Zeile eines Freunds: Antippen öffnet sein Profil.
+struct FriendLink: View {
+    let id: String
+    let name: String
+    let initial: String
+    let color: String
+    let status: String
+
+    var body: some View {
+        NavigationLink { FriendProfileView(friendID: id) } label: {
+            HStack(spacing: Spacing.m) {
+                AvatarSticker(initial: initial, color: color, size: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: Spacing.xs) {
+                        Text(name).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                        Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                    }
+                    Text(status).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.textSecondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Öffnet das Profil")
+        .accessibilityIdentifier("crew.profile.\(name)")
     }
 }
 
@@ -288,7 +311,7 @@ struct CrewJoinSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.l) {
                 Text("Komm in die Crew").appText(.title).foregroundStyle(Theme.textPrimary)
-                Text("Alle in der Crew sehen dann deinen Namen und deine Position, solange dein Skitag läuft oder du die Karte offen hast. Du siehst ihre. Ausschalten geht jederzeit.")
+                Text("Alle in der Crew sehen dann deinen Namen, deine Werte vom Winter und deine Position, solange dein Skitag läuft oder du die Karte offen hast. Du siehst ihre. Ausschalten geht jederzeit.")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.textSecondary)
                 CrewNameField(name: $name)

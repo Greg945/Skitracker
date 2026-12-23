@@ -45,6 +45,35 @@ final class CrewLiveUITests: XCTestCase {
         attach(app, "L5-Berg")
     }
 
+    /// Freund antippen öffnet sein Profil; wer noch nichts schickt, bekommt eine Erklärung.
+    @MainActor
+    func testFriendProfile() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES", "-crewSample"]
+        app.launch()
+        app.tabBars.buttons["Profil"].tap()
+        app.buttons["Crew"].firstMatch.tap()
+        let mia = app.buttons["crew.profile.Mia"].firstMatch
+        XCTAssertTrue(mia.waitForExistence(timeout: 15))
+        attach(app, "F1-Crew")
+        mia.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["friend.stats"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["friend.today"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["friend.map"].exists)
+        attach(app, "F2-Mia")
+        app.swipeUp()
+        XCTAssertTrue(app.descendants(matching: .any)["crew.score"].firstMatch.waitForExistence(timeout: 5))
+        attach(app, "F3-Mia-Vergleich")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let jonas = app.buttons["crew.profile.Jonas"].firstMatch
+        XCTAssertTrue(jonas.waitForExistence(timeout: 5))
+        jonas.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["friend.noStats"].firstMatch.waitForExistence(timeout: 5))
+        attach(app, "F4-Jonas-ohne-Werte")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.switches["crewLive.shareStats"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     /// Einladungslink: Nachfrage, bevor etwas geteilt wird.
     @MainActor
     func testInviteLinkAsksBeforeJoining() throws {

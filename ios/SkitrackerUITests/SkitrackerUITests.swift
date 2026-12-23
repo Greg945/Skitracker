@@ -796,10 +796,17 @@ final class SkitrackerUITests: XCTestCase {
         sleep(1)
         attachScreenshot(app, name: "N10-Profil")
         app.buttons["Crew"].firstMatch.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["crew.score"].firstMatch.waitForExistence(timeout: 10))
+        let alex = app.buttons["crew.rank.Alex"].firstMatch
+        XCTAssertTrue(alex.waitForExistence(timeout: 10))
+        for _ in 0..<3 where !alex.isHittable { app.swipeUp() }
         attachScreenshot(app, name: "N11-Crew")
+        alex.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["friend.stats"].firstMatch.waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "N12-Profil-Alex")
         app.swipeUp()
-        attachScreenshot(app, name: "N12-Rangliste")
+        XCTAssertTrue(app.descendants(matching: .any)["crew.score"].firstMatch.waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "N12b-Kopf-an-Kopf")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
 
         // Berg: Pisten-Fortschritt und Navigation
         app.tabBars.buttons["Berg"].tap()

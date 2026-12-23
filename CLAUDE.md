@@ -39,7 +39,7 @@ relativ zum jeweiligen Ordner (z. B. `Tools/build_ipa.sh` heißt vom Hauptordner
    Feature-Datei unter „Plattform-Unterschiede“ festhalten, damit beim Sync niemand versucht, sie 1:1 zu kopieren.
 
 7. **Ausnahme von „offline, nur lokal, kein Netz beim Tracking“** (Gregs Wunsch vom 22.12.2026): Die Live-Crew schickt
-   Name und Position verschlüsselt an den eigenen Server, auch im Hintergrund während eines Skitags, aber nur, wenn man in
+   Name, Position und (seit 23.12.2026, Gregs Wunsch, abschaltbar) Winterwerte verschlüsselt an den eigenen Server, auch im Hintergrund während eines Skitags, aber nur, wenn man in
    einer Crew ist und das Teilen an ist. Alles andere muss weiter ganz ohne Netz funktionieren.
 
 ## Antworten an Greg und selbstständiges Arbeiten (Gregs Wunsch vom 23.12.2026)

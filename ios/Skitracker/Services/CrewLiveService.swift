@@ -185,7 +185,7 @@ final class CrewLiveService {
         syncNow()
     }
 
-    /// Name oder Farbe geändert.
+    /// Name, Farbe oder eigene Werte geändert.
     func profileChanged() { if isMember, isWatching { syncNow() } }
 
     /// Link aus einer Nachricht, dem Browser oder von der Kamera.
@@ -290,7 +290,7 @@ final class CrewLiveService {
                 return CrewMember(id: id, name: p?.name ?? known?.name ?? "?", color: p?.color ?? known?.color ?? "#7A5CFF",
                                   isOwner: owner, position: position,
                                   updated: position == nil ? nil : same ? known?.updated : age.map { now.addingTimeInterval(-$0) },
-                                  meet: p == nil ? known?.meet : p?.meet)
+                                  meet: p == nil ? known?.meet : p?.meet, stats: p == nil ? known?.stats : p?.stats)
             }
         }
         var watched: Bool
