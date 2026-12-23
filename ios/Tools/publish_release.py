@@ -64,13 +64,15 @@ def version(commit):
 
 
 def build_ipa(commit, target):
-    # Below ios/build like all other build products: it is ignored by git and not under /private/tmp.
-    parent = ROOT / "ios/build"
-    parent.mkdir(exist_ok=True)
+    # Not on the Desktop: Xcode's shared asset tool (ibtoold) may have been started by a background service that
+    # macOS keeps out of the Desktop, and then every build there fails with "Operation not permitted".
+    parent = Path.home() / ".skitracker-local/release"
+    parent.mkdir(parents=True, exist_ok=True)
     copy = Path(tempfile.mkdtemp(prefix="release-", dir=parent)) / "src"
     try:
         git("worktree", "add", "--detach", str(copy), commit)
         subprocess.run(["nice", "-n", "10", "Tools/build_ipa.sh"], cwd=copy / "ios", check=True)
+        target.parent.mkdir(exist_ok=True)
         shutil.copy2(copy / "ios/build/Skitracker.ipa", target)
     finally:
         subprocess.run(["git", "worktree", "remove", "--force", str(copy)], cwd=ROOT, capture_output=True)
