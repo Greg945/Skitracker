@@ -13,6 +13,9 @@ import com.greg.skitracker.designsystem.Format
  * Alle Freunde mit bekannter Position: deine Live-Crew und der Beispielfreund.
  * [onMountain]: nur, wer gerade wirklich im Skigebiet ist (nicht daheim, nicht von heute früh).
  */
+/** Kennung des Treffpunkts unter den Pins. */
+const val MEET_ID = "crew-meet"
+
 @Composable
 fun rememberFriendPins(onMountain: Boolean = false): List<FriendPin> {
     val c = LocalContext.current.container
@@ -24,6 +27,11 @@ fun rememberFriendPins(onMountain: Boolean = false): List<FriendPin> {
             val p = f.shownPosition(live.clock) ?: continue
             if (onMountain && ((f.age(live.clock) ?: 0.0) >= 15 * 60 || c.defaultResort?.manifest?.contains(p.point) != true)) continue
             add(FriendPin(f.id, f.initial, f.name, p.point, f.color, f.statusText(live.clock)))
+        }
+        live.meetingPoint?.let { m ->
+            val p = m.point ?: return@let
+            val at = m.at?.let { " um ${Format.time(it)}" } ?: ""
+            add(FriendPin(MEET_ID, "⚑", m.title.ifBlank { "Treffpunkt" }, p, "#FF7A1A", "Treffpunkt$at"))
         }
         demo?.takeIf { crew.showDemoFriend }?.let { p ->
             val detail = if (p.onLift) "im Lift ${p.title}" else "${p.title} · ${Format.speed(p.speed)}"

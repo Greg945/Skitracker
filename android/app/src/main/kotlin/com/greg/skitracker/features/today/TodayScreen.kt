@@ -256,6 +256,7 @@ fun TodayScreen() {
                     val content: @Composable () -> Unit = {
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                             Notes(live, source.walkingTest, c.resortError)
+                            com.greg.skitracker.features.crew.CrewNotes()
                             when (live.state) {
                                 TrackingSession.State.RECORDING -> {
                                     ActivityRow(live)

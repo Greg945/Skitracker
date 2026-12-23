@@ -66,16 +66,64 @@ data class CrewInvite(val crewID: String, val key: String, val code: String) {
 
 /** Name und Farbe eines Mitglieds. */
 @Serializable
-data class CrewProfile(val name: String, val color: String = "#3A5BF0") {
+data class CrewProfile(
+    val name: String,
+    val color: String = "#3A5BF0",
+    /** Von diesem Mitglied gesetzter Treffpunkt. In der Crew gilt der zuletzt gesetzte. */
+    val meet: CrewMeetingPoint? = null,
+) {
     companion object {
         const val MAX_NAME = 40
-        fun of(name: String, color: String) = CrewProfile(name.trim().take(MAX_NAME).ifEmpty { "?" }, color)
+        fun of(name: String, color: String, meet: CrewMeetingPoint? = null) = CrewProfile(name.trim().take(MAX_NAME).ifEmpty { "?" }, color, meet)
+    }
+}
+
+/** Treffpunkt der Crew. Steckt verschlüsselt im Profil dessen, der ihn gesetzt hat; der Server merkt nichts davon. */
+@Serializable
+data class CrewMeetingPoint(
+    /** Wann gesetzt, s seit 1970. Der neueste gilt. */
+    val t: Double,
+    /** Ort; fehlt er, ist der Treffpunkt aufgehoben. */
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val title: String = "",
+    /** Ausgemachte Uhrzeit, s seit 1970. */
+    val at: Double? = null,
+) {
+    val point: GeoPoint?
+        get() {
+            val la = lat ?: return null
+            val lo = lon ?: return null
+            return if (la in -90.0..90.0 && lo in -180.0..180.0) GeoPoint(la, lo) else null
+        }
+
+    companion object {
+        const val MAX_TITLE = 40
+        /** So lange bleibt ein Treffpunkt stehen, wenn ihn niemand aufhebt, s. */
+        const val MAX_AGE = 10 * 3600.0
+
+        fun set(now: Double, point: GeoPoint?, title: String, at: Double? = null) = CrewMeetingPoint(
+            round(now), point?.let { round(it.latitude * 1e5) / 1e5 }, point?.let { round(it.longitude * 1e5) / 1e5 },
+            title.take(MAX_TITLE), at?.let { round(it) },
+        )
+
+        /** Der gültige Treffpunkt aus allen, die Mitglieder gesetzt haben. */
+        fun current(all: List<CrewMeetingPoint>, now: Double): CrewMeetingPoint? {
+            val newest = all.maxByOrNull { it.t } ?: return null
+            if (newest.point == null) return null
+            val start = max(newest.t, newest.at ?: 0.0)
+            return if (now - start < MAX_AGE) newest else null
+        }
     }
 }
 
 /** Eine geteilte Position. [t] = Zeitpunkt der Messung (s seit 1970), [speed] in m/s, [activity] = run, lift oder idle. */
 @Serializable
-data class CrewPosition(val t: Double, val lat: Double, val lon: Double, val speed: Double = 0.0, val activity: String = IDLE) {
+data class CrewPosition(
+    val t: Double, val lat: Double, val lon: Double, val speed: Double = 0.0, val activity: String = IDLE,
+    /** Unbeantworteter Sturz-Hinweis: Zeitpunkt, s seit 1970. Fehlt im Normalfall. */
+    val fall: Double? = null,
+) {
     val point: GeoPoint get() = GeoPoint(lat, lon)
 
     companion object {
@@ -83,8 +131,9 @@ data class CrewPosition(val t: Double, val lat: Double, val lon: Double, val spe
         const val LIFT = "lift"
         const val IDLE = "idle"
 
-        fun of(time: Double, point: GeoPoint, speed: Double, activity: String) = CrewPosition(
+        fun of(time: Double, point: GeoPoint, speed: Double, activity: String, fall: Double? = null) = CrewPosition(
             round(time), round(point.latitude * 1e5) / 1e5, round(point.longitude * 1e5) / 1e5, round(max(0.0, speed) * 10) / 10, activity,
+            fall?.let { round(it) },
         )
     }
 }
@@ -115,13 +164,13 @@ class CrewSeal(membership: CrewMembership) {
 
     fun sealProfile(p: CrewProfile, member: String) = seal(p, CrewProfile.serializer(), "profile", member)
     fun sealPosition(p: CrewPosition, member: String) = seal(p, CrewPosition.serializer(), "position", member)
-    fun openProfile(blob: String, member: String) = open(blob, CrewProfile.serializer(), "profile", member)?.let { CrewProfile.of(it.name, it.color) }
+    fun openProfile(blob: String, member: String) = open(blob, CrewProfile.serializer(), "profile", member)?.let { CrewProfile.of(it.name, it.color, it.meet) }
     fun openPosition(blob: String, member: String) = open(blob, CrewPosition.serializer(), "position", member)
         ?.takeIf { it.lat in -90.0..90.0 && it.lon in -180.0..180.0 }
 
-    private companion object {
+    internal companion object {
         val random = SecureRandom()
-        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false; coerceInputValues = true }
     }
 }
 
@@ -136,7 +185,15 @@ data class CrewMember(
     val position: CrewPosition? = null,
     /** Wann die Position beim Server ankam (in der Uhr dieses Handys), s. */
     val updated: Double? = null,
+    val meet: CrewMeetingPoint? = null,
 ) {
+    /** Sturz, auf dessen „Alles in Ordnung?“ niemand geantwortet hat; alte Meldungen zählen nicht mehr. */
+    fun fallTime(now: Double): Double? {
+        val t = position?.fall ?: return null
+        val age = age(now) ?: return null
+        return if (age < 3600) t else null
+    }
+
     val initial: String get() = name.firstOrNull()?.uppercase() ?: "?"
     fun age(now: Double): Double? = updated?.let { max(0.0, now - it) }
 

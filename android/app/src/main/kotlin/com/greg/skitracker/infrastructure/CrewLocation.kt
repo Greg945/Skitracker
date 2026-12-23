@@ -63,6 +63,9 @@ class CrewLocation(
         }
     }
 
+    /** Letzter bekannter eigener Ort (für „Treffpunkt bei mir“). */
+    fun lastPoint() = reading?.coordinate
+
     private fun position(): CrewPosition? {
         val now = System.currentTimeMillis() / 1000.0
         val recorded = if (isReplay()) null else tracking.latestLocation()
@@ -73,7 +76,7 @@ class CrewLocation(
             if (r.horizontalAccuracy > MAX_ACCURACY || now - r.timestamp > (if (resting) 7200.0 else MAX_AGE)) return null
             val speed = if (resting) 0.0 else r.speed ?: 0.0
             val activity = if (state == PowerPolicy.State.LIFT) CrewPosition.LIFT else activity(speed)
-            return CrewPosition.of(if (resting) now else r.timestamp, r.coordinate, speed, activity)
+            return CrewPosition.of(if (resting) now else r.timestamp, r.coordinate, speed, activity, tracking.unansweredFall())
         }
         val r = reading ?: return null
         if (r.horizontalAccuracy > MAX_ACCURACY || now - r.timestamp > MAX_AGE) return null

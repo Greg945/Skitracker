@@ -45,7 +45,12 @@ class AppRouter {
     var historyPage by mutableStateOf(HistoryPage.DAYS)
     var profilePage by mutableStateOf(ProfilePage.ME)
     /** Ziel, das ein anderer Bildschirm für „Navi“ vorgibt (z. B. „Hinführen“ zur nächsten Piste). */
-    var pendingGoal by mutableStateOf<String?>(null)
+    var pendingGoal by mutableStateOf<com.greg.skitracker.core.routing.NavigationService.Goal?>(null)
+
+    /** Öffnet „Navi“ mit diesem Ziel. */
+    fun guide(goal: com.greg.skitracker.core.routing.NavigationService.Goal) {
+        pendingGoal = goal; mountainPage = MountainPage.NAVIGATE; tab = AppTab.Mountain
+    }
 
     /** Doodle je Unterseite: der Kopf wechselt beim Blättern sein Bild. */
     enum class MountainPage(val doodle: DoodleKind) {

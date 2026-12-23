@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material.icons.filled.QrCode
@@ -112,7 +113,7 @@ fun CrewLiveSection() {
                 }
                 if (live.friends.isEmpty()) Note("Noch bist du allein. Zeig den QR-Code oder schick den Link.")
                 for (f in live.friends) {
-                    FriendRow(f, live, onRemove = { removing = f }, onShow = { c.router.tab = AppTab.Today })
+                    FriendRow(f, live, onRemove = { removing = f }, onShow = { c.router.tab = AppTab.Today }, onGuide = { p -> c.router.guide(com.greg.skitracker.core.routing.NavigationService.Goal.Point(p, f.name)) })
                     HorizontalDivider(color = AppColors.stroke)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -129,6 +130,7 @@ fun CrewLiveSection() {
                 Note("Lade deine Freunde ein, dann seht ihr euch gegenseitig live auf der Karte und im Pistenplan. Ohne Konto, mit iPhone und Android.")
             }
         }
+        if (live.isMember) MeetingPointCard()
         PrimaryButton(if (live.isMember) "Freund einladen" else "Freunde einladen", Modifier.fillMaxWidth(), Icons.Filled.QrCode) { inviting = true }
         if (!live.isMember) SecondaryButton("Einladung einfügen", Modifier.fillMaxWidth(), Icons.Filled.ContentPaste) { paste() }
         (message ?: live.notice)?.let { Banner(it, AppColors.accentText, Icons.Filled.Info) }
@@ -152,7 +154,7 @@ fun CrewLiveSection() {
 private fun Note(text: String) = Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
 
 @Composable
-private fun FriendRow(f: CrewMember, live: CrewLive.State, onRemove: () -> Unit, onShow: () -> Unit) {
+private fun FriendRow(f: CrewMember, live: CrewLive.State, onRemove: () -> Unit, onShow: () -> Unit, onGuide: (com.greg.skitracker.core.domain.GeoPoint) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
         AvatarSticker(f.initial, f.color, 36.dp)
         Column(Modifier.weight(1f)) {
@@ -160,7 +162,10 @@ private fun FriendRow(f: CrewMember, live: CrewLive.State, onRemove: () -> Unit,
             Text(f.statusText(live.clock), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
         }
         if (live.isOwner) RoundIconButton(Icons.Filled.PersonRemove, "${f.name} entfernen", onRemove, size = 36.dp)
-        if (f.shownPosition(live.clock) != null) RoundIconButton(Icons.Filled.Map, "${f.name} auf der Karte zeigen", onShow, size = 36.dp)
+        f.shownPosition(live.clock)?.let { p ->
+            RoundIconButton(Icons.Filled.Navigation, "Zu ${f.name} hinführen", { onGuide(p.point) }, size = 36.dp)
+            RoundIconButton(Icons.Filled.Map, "${f.name} auf der Karte zeigen", onShow, size = 36.dp)
+        }
     }
 }
 

@@ -205,6 +205,7 @@ class AppContainer(val context: Context) {
         tracking.onFall = { alert -> Notifications.fall(context, alert) }
         tracking.onFallCleared = { Notifications.clearFall(context) }
         navigation.closedGroups = { resortStatus.closedGroups }
+        crewLive.onFriendFall = { friend, time -> Notifications.friendFall(context, friend.name, time) }
         navigation.speak = { text -> voice.say(text) }
         navigation.stopSpeaking = { voice.stop() }
         tracking.battery = AndroidBatteryMeter(context, settings)

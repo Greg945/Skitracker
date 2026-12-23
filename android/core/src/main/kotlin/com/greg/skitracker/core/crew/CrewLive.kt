@@ -1,6 +1,7 @@
 package com.greg.skitracker.core.crew
 
 import kotlinx.coroutines.CoroutineDispatcher
+import com.greg.skitracker.core.domain.GeoPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,14 +64,31 @@ class CrewLive(
         val pendingInvite: CrewInvite? = null,
         /** Uhr für „vor 3 min“, läuft mit jedem Versuch weiter. */
         val clock: Double = 0.0,
+        /** Von dir gesetzter (oder aufgehobener) Treffpunkt. */
+        val myMeet: CrewMeetingPoint? = null,
     ) {
+        /** Der gültige Treffpunkt der Crew, egal wer ihn gesetzt hat. */
+        val meetingPoint: CrewMeetingPoint?
+            get() = if (!isMember) null else CrewMeetingPoint.current(friends.mapNotNull { it.meet } + listOfNotNull(myMeet), clock)
+
+        /** Wer den gültigen Treffpunkt gesetzt hat; null = du. */
+        val meetingHost: CrewMember?
+            get() {
+                val m = meetingPoint ?: return null
+                if (m == myMeet) return null
+                return friends.firstOrNull { it.meet == m }
+            }
+
         val isMember: Boolean get() = membership != null
         val friends: List<CrewMember> get() = members.filter { it.id != membership?.memberID }
         val isOwner: Boolean get() = members.firstOrNull { it.id == membership?.memberID }?.isOwner ?: false
     }
 
     @Serializable
-    private data class Stored(val membership: CrewMembership? = null, val members: List<CrewMember> = emptyList(), val isHidden: Boolean = false)
+    private data class Stored(
+        val membership: CrewMembership? = null, val members: List<CrewMember> = emptyList(), val isHidden: Boolean = false,
+        val myMeet: CrewMeetingPoint? = null,
+    )
 
     @Serializable
     private data class SyncReply(val watched: Boolean, val members: List<Member>) {
@@ -168,6 +186,33 @@ class CrewLive(
     }
 
     /** Name oder Farbe geändert. */
+    /** Ein Freund antwortet nicht auf seinen Sturz-Hinweis (Freund, Zeitpunkt). */
+    @Volatile var onFriendFall: ((CrewMember, Double) -> Unit)? = null
+    private val knownFalls = HashSet<String>()
+
+    fun setMeetingPoint(point: GeoPoint, title: String, at: Double?) {
+        _state.update { it.copy(myMeet = CrewMeetingPoint.set(nextMeetStamp(), point, title, at)) }
+        save()
+        scope.launch(thread) { syncNow() }
+    }
+
+    /** Hebt den Treffpunkt für alle auf (ein neuerer, leerer Eintrag). */
+    fun clearMeetingPoint() {
+        _state.update { it.copy(myMeet = CrewMeetingPoint.set(nextMeetStamp(), null, "")) }
+        save()
+        scope.launch(thread) { syncNow() }
+    }
+
+    /** Immer neuer als alle bekannten, auch wenn die Uhr eines Freundes vorgeht. */
+    private fun nextMeetStamp(): Double = maxOf(now(), (_state.value.friends.mapNotNull { it.meet?.t }.maxOrNull() ?: 0.0) + 1)
+
+    private fun reportFalls() {
+        for (f in _state.value.friends) {
+            val t = f.fallTime(now()) ?: continue
+            if (knownFalls.add("${f.id}|$t")) onFriendFall?.invoke(f, t)
+        }
+    }
+
     fun profileChanged() { if (isWatching) scope.launch(thread) { syncNow() } }
 
     /** Link aus einer Nachricht, dem Browser oder von der Kamera. */
@@ -204,7 +249,7 @@ class CrewLive(
         lastAttempt = now()
         try {
             val hidden = _state.value.isHidden
-            val profile = profile()
+            val profile = profile().copy(meet = _state.value.myMeet)
             val position = if (hidden) null else currentPosition()
             val text = request("POST", "/sync", m) {
                 put("watching", isWatching)
@@ -221,6 +266,7 @@ class CrewLive(
             val members = reply.members.map { member(it, seal, old) }
             _state.update { it.copy(members = members, isOffline = false) }
             if (members != old) save()
+            reportFalls()
         } catch (e: Failure) {
             if (e.problem == Problem.NOT_MEMBER) {
                 if (_state.value.membership == m) {
@@ -247,6 +293,7 @@ class CrewLive(
         return CrewMember(
             r.id, p?.name ?: known?.name ?: "?", p?.color ?: known?.color ?: "#7A5CFF", r.owner, position,
             if (position == null) null else if (same) known.updated else r.age?.let { now() - it },
+            if (p == null) known?.meet else p.meet,
         )
     }
 
@@ -288,13 +335,13 @@ class CrewLive(
 
     private fun forget(m: CrewMembership) {
         if (_state.value.membership != m) return
-        _state.update { it.copy(membership = null, members = emptyList()) }
+        _state.update { it.copy(membership = null, members = emptyList(), myMeet = null) }
         save()
     }
 
     private fun load(): State {
         val s = file?.let { runCatching { json.decodeFromString(Stored.serializer(), it.readText()) }.getOrNull() } ?: return State(clock = now())
-        return State(s.membership, s.members, s.isHidden, clock = now())
+        return State(s.membership, s.members, s.isHidden, clock = now(), myMeet = s.myMeet)
     }
 
     private fun save() {
@@ -303,7 +350,7 @@ class CrewLive(
         runCatching {
             f.parentFile?.mkdirs()
             val tmp = File(f.parentFile, f.name + ".tmp")
-            tmp.writeText(json.encodeToString(Stored.serializer(), Stored(s.membership, s.members, s.isHidden)))
+            tmp.writeText(json.encodeToString(Stored.serializer(), Stored(s.membership, s.members, s.isHidden, s.myMeet)))
             Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }

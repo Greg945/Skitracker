@@ -26,6 +26,7 @@ object Notifications {
     private const val FALL_ID = 2
     private const val AUTOSTART_ID = 3
     private const val WAYHOME_ID = 4
+    private const val FRIEND_FALL_ID = 5
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -63,6 +64,24 @@ object Notifications {
     }
 
     fun clearFall(context: Context) = NotificationManagerCompat.from(context).cancel(FALL_ID)
+
+    /** Ein Freund aus der Crew hat abrupt angehalten und antwortet nicht. */
+    @SuppressLint("MissingPermission")
+    fun friendFall(context: Context, name: String, time: Double) {
+        if (!allowed(context)) return
+        val text = "$name hat um ${Format.time(time)} abrupt angehalten und antwortet nicht. Ruf kurz an."
+        val n = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("$name antwortet nicht")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setAutoCancel(true)
+            .setContentIntent(openApp(context))
+            .build()
+        NotificationManagerCompat.from(context).notify(FRIEND_FALL_ID + name.hashCode() % 1000, n)
+    }
 
     /** „Zeit für den Heimweg“ (wie iOS, einmal am Tag während der Aufzeichnung). */
     @SuppressLint("MissingPermission")

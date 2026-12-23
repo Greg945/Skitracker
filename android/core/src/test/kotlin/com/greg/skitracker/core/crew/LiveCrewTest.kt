@@ -39,6 +39,57 @@ class LiveCrewTest {
         CrewLive(file, CoroutineScope(SupervisorJob() + Dispatchers.Default), transport, now = now).apply { profile = { CrewProfile.of(name, "#0E9F73") } }
 
     @Test
+    fun newestMeetingPointWinsAndExpires() {
+        val a = CrewMeetingPoint.set(1000.0, GeoPoint(47.0, 10.3), "Pardatschgrat")
+        val b = CrewMeetingPoint.set(2000.0, GeoPoint(47.01, 10.29), "Idalp", at = 5000.0)
+        assertEquals(b, CrewMeetingPoint.current(listOf(a, b), 3000.0))
+        // Ein neuerer, leerer Eintrag hebt ihn auf
+        val cleared = CrewMeetingPoint.set(2500.0, null, "")
+        assertNull(CrewMeetingPoint.current(listOf(a, b, cleared), 3000.0))
+        // Nach 10 h (ab der ausgemachten Uhrzeit) ist er weg
+        assertNotNull(CrewMeetingPoint.current(listOf(b), 5000.0 + 9 * 3600))
+        assertNull(CrewMeetingPoint.current(listOf(b), 5000.0 + 10 * 3600))
+        assertEquals(40, CrewMeetingPoint.set(0.0, GeoPoint(47.0, 10.0), "x".repeat(80)).title.length)
+    }
+
+    @Test
+    fun meetingPointAndFallTravelEncrypted() {
+        val seal = CrewSeal(vector)
+        val meet = CrewMeetingPoint.set(1_797_940_800.0, GeoPoint(46.98, 10.31), "Idalp")
+        val profile = CrewProfile.of("Greg", "#0E9F73", meet)
+        assertEquals(profile, seal.openProfile(seal.sealProfile(profile, vector.memberID), vector.memberID))
+        val fallen = CrewPosition.of(1_797_940_800.0, GeoPoint(46.98, 10.31), 0.0, CrewPosition.IDLE, fall = 1_797_940_700.4)
+        assertEquals(1_797_940_700.0, seal.openPosition(seal.sealPosition(fallen, vector.memberID), vector.memberID)?.fall)
+        // Ohne Treffpunkt und Sturz fehlen die Felder ganz (wie auf iOS)
+        assertFalse(CrewSeal.json.encodeToString(CrewPosition.serializer(), spot).contains("fall"))
+        assertFalse(CrewSeal.json.encodeToString(CrewProfile.serializer(), CrewProfile.of("A", "#000000")).contains("meet"))
+    }
+
+    @Test
+    fun crewSeesMeetingPointAndFall() = runBlocking {
+        val server = MemoryCrewServer()
+        val greg = live(server, "Greg")
+        val anna = live(server, "Anna")
+        anna.join(greg.makeInvite())
+        var falls = 0
+        greg.onFriendFall = { _, _ -> falls++ }
+        greg.setMeetingPoint(GeoPoint(46.98, 10.31), "Idalp", null)
+        delay(400)
+        anna.currentPosition = { spot.copy(fall = spot.t - 120) }
+        anna.sync()
+        greg.sync()
+        greg.sync()
+        assertEquals("Idalp", anna.state.value.meetingPoint?.title)
+        assertEquals("Greg", anna.state.value.meetingHost?.name)
+        assertNull(greg.state.value.meetingHost)
+        assertEquals(1, falls)
+        anna.clearMeetingPoint()
+        delay(400)
+        greg.sync()
+        assertNull(greg.state.value.meetingPoint)
+    }
+
+    @Test
     fun opensSharedTestVector() {
         val seal = CrewSeal(vector)
         assertEquals(CrewProfile("Zoë", "#7A5CFF"), seal.openProfile(profileBlob, vector.memberID))

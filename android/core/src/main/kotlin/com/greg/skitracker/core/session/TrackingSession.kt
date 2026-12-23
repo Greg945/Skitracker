@@ -166,6 +166,23 @@ class TrackingSession(
     private var resumed = false
     private var autoStopReason: AutoStopRule.Reason? = null
     private var fallAlert: FallDetector.Alert? = null
+        set(value) {
+            if (value == null) fallRaised = null else if (value != field) fallRaised = now()
+            field = value
+        }
+    private var fallRaised: Double? = null
+
+    /** Sturz, auf den niemand geantwortet hat (für die Crew); null während man gerade wieder losfährt. */
+    fun unansweredFall(): Double? = synchronized(lock) {
+        val alert = fallAlert ?: return null
+        val raised = fallRaised ?: return null
+        if (now() - raised < FALL_ANSWER_TIME) return null
+        // Gerade wieder in Fahrt: noch nichts melden, der Hinweis verschwindet gleich von selbst.
+        latestLocation?.let { r ->
+            if (r.horizontalAccuracy <= 30 && (r.speed ?: 0.0) >= fallDetector.tuning.recoveredSpeed && now() - r.timestamp < 15) return null
+        }
+        alert.time
+    }
     private var recorder: RawSensorRecorder? = null
     private val autoStop = AutoStopRule()
     private var lastMovement: Time? = null
@@ -552,6 +569,8 @@ class TrackingSession(
     }
 
     companion object {
+        /** So lange darf man auf „Alles in Ordnung?“ antworten, bevor die Crew davon erfährt, s. */
+        const val FALL_ANSWER_TIME = 90.0
         /** Live-Erkennung höchstens so oft, s. */
         const val DETECTION_INTERVAL = 3.0
         /** Speichern spätestens nach so vielen Sekunden bzw. Punkten. */

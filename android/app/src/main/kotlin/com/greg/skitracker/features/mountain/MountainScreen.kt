@@ -392,7 +392,7 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                         PrimaryButton("Hinführen", Modifier.weight(1f), Icons.Filled.Navigation, fill = AppColors.marker) {
-                            c.router.pendingGoal = item.key
+                            c.router.pendingGoal = NavigationService.Goal.Group(item.key)
                             c.router.mountainPage = MountainPage.NAVIGATE
                         }
                         SecondaryButton("Details", Modifier.weight(1f), Icons.Filled.Info) { nav.push(Screen.Element(item.key)) }

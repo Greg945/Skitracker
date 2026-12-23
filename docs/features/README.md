@@ -34,7 +34,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Design „Kobalt & Violett“](design-kobalt-violett.md) | ✅ | ✅ |
 | [Navigation auf der Piste](navigation.md) | ✅ | ✅ |
 | [Crew-Karten, Rangliste und Beispielfreund](crew.md) | ✅ | ✅ |
-| [Live-Crew: Freunde live auf der Karte](live-crew.md) | ✅ | 🟡 |
+| [Live-Crew: Freunde live auf der Karte](live-crew.md) | ✅ | ✅ |
 | [Tempo am Sperrbildschirm](lock-screen.md) | ✅ | ✅ |
 | [Offene Lifte und Pisten, Lawinenstufe](resort-status.md) | ✅ | ✅ |
 | [Letzter Heimweg](way-home.md) | ✅ | ✅ |
