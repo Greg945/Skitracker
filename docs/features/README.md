@@ -33,14 +33,14 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Entwickler-Werkzeuge](developer-tools.md) | ✅ | 🟡 |
 | [Design „Kobalt & Violett“](design-kobalt-violett.md) | ✅ | ✅ |
 | [Navigation auf der Piste](navigation.md) | ✅ | ✅ |
-| [Freunde-Profile, Rangliste und Beispielfreund](crew.md) | ✅ | 🟡 |
+| [Freunde-Profile, Rangliste und Beispielfreund](crew.md) | ✅ | ✅ |
 | [Live-Crew: Freunde live auf der Karte](live-crew.md) | ✅ | ✅ |
 | [Tempo am Sperrbildschirm](lock-screen.md) | ✅ | ✅ |
 | [Offene Lifte und Pisten, Lawinenstufe](resort-status.md) | ✅ | ✅ |
 | [Letzter Heimweg](way-home.md) | ✅ | ✅ |
 | [Skitag korrigieren](day-edit.md) | ✅ | ✅ |
 | [App aktualisieren](app-update.md) | ✅ | ✅ |
-| [App-Symbol](app-icon.md) | ✅ | ⏳ |
+| [App-Symbol](app-icon.md) | ✅ | ✅ |
 
 Android-Stand 1.1 (Build 31, 23.12.2026): auf iOS-Stand 4.1 gebracht, mit dem gestrafften Aufbau von iOS 4.0, Stundenwetter,
 automatischem Backup, Ansagen, Treffpunkt und Winter-Auswahl. Offen: Sensor-Labor, Replay-Diagnose, geschlossene Lifte blass

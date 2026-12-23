@@ -71,10 +71,31 @@ data class CrewProfile(
     val color: String = "#3A5BF0",
     /** Von diesem Mitglied gesetzter Treffpunkt. In der Crew gilt der zuletzt gesetzte. */
     val meet: CrewMeetingPoint? = null,
+    /** Winter- und Tageswerte (seit iOS 4.3); null = nicht geteilt oder ältere Version. */
+    val stats: CrewStats? = null,
 ) {
     companion object {
         const val MAX_NAME = 40
-        fun of(name: String, color: String, meet: CrewMeetingPoint? = null) = CrewProfile(name.trim().take(MAX_NAME).ifEmpty { "?" }, color, meet)
+        /** Ein Familien-Emoji braucht 25 Byte; das ganze verschlüsselte Profil darf beim Server nur 1400 Zeichen haben. */
+        const val MAX_NAME_BYTES = 160
+
+        fun of(name: String, color: String, meet: CrewMeetingPoint? = null, stats: CrewStats? = null) =
+            CrewProfile(limit(name.trim(), MAX_NAME).ifEmpty { "?" }, color, meet, stats)
+
+        /**
+         * Höchstens [count] Zeichen (wie Swift: ein Emoji mit allem Drum und Dran zählt als eins) und höchstens
+         * [MAX_NAME_BYTES] Byte UTF-8, ohne ein Zeichen zu zerteilen.
+         */
+        fun limit(text: String, count: Int): String {
+            val it = java.text.BreakIterator.getCharacterInstance()
+            it.setText(text)
+            val ends = ArrayList<Int>()
+            var end = it.next()
+            while (end != java.text.BreakIterator.DONE && ends.size < count) { ends += end; end = it.next() }
+            var k = ends.size
+            while (k > 0 && text.substring(0, ends[k - 1]).toByteArray().size > MAX_NAME_BYTES) k--
+            return if (k == 0) "" else text.substring(0, ends[k - 1])
+        }
     }
 }
 
@@ -104,7 +125,7 @@ data class CrewMeetingPoint(
 
         fun set(now: Double, point: GeoPoint?, title: String, at: Double? = null) = CrewMeetingPoint(
             round(now), point?.let { round(it.latitude * 1e5) / 1e5 }, point?.let { round(it.longitude * 1e5) / 1e5 },
-            title.take(MAX_TITLE), at?.let { round(it) },
+            CrewProfile.limit(title, MAX_TITLE), at?.let { round(it) },
         )
 
         /** Der gültige Treffpunkt aus allen, die Mitglieder gesetzt haben. */
@@ -164,7 +185,7 @@ class CrewSeal(membership: CrewMembership) {
 
     fun sealProfile(p: CrewProfile, member: String) = seal(p, CrewProfile.serializer(), "profile", member)
     fun sealPosition(p: CrewPosition, member: String) = seal(p, CrewPosition.serializer(), "position", member)
-    fun openProfile(blob: String, member: String) = open(blob, CrewProfile.serializer(), "profile", member)?.let { CrewProfile.of(it.name, it.color, it.meet) }
+    fun openProfile(blob: String, member: String) = open(blob, CrewProfile.serializer(), "profile", member)?.let { CrewProfile.of(it.name, it.color, it.meet, it.stats) }
     fun openPosition(blob: String, member: String) = open(blob, CrewPosition.serializer(), "position", member)
         ?.takeIf { it.lat in -90.0..90.0 && it.lon in -180.0..180.0 }
 
@@ -186,6 +207,7 @@ data class CrewMember(
     /** Wann die Position beim Server ankam (in der Uhr dieses Handys), s. */
     val updated: Double? = null,
     val meet: CrewMeetingPoint? = null,
+    val stats: CrewStats? = null,
 ) {
     /** Sturz, auf dessen „Alles in Ordnung?“ niemand geantwortet hat; alte Meldungen zählen nicht mehr. */
     fun fallTime(now: Double): Double? {

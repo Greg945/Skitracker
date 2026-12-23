@@ -294,6 +294,7 @@ class CrewLive(
             r.id, p?.name ?: known?.name ?: "?", p?.color ?: known?.color ?: "#7A5CFF", r.owner, position,
             if (position == null) null else if (same) known.updated else r.age?.let { now() - it },
             if (p == null) known?.meet else p.meet,
+            if (p == null) known?.stats else p.stats,
         )
     }
 

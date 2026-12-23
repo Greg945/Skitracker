@@ -6,7 +6,8 @@ import com.greg.skitracker.core.analysis.RecordBook
 import com.greg.skitracker.core.analysis.levels
 import com.greg.skitracker.core.analysis.nearestUndriven
 import com.greg.skitracker.core.analysis.nextMilestone
-import com.greg.skitracker.core.crew.CrewCard
+import com.greg.skitracker.core.crew.CrewRider
+import com.greg.skitracker.core.crew.CrewStats
 import com.greg.skitracker.core.crew.CrewRanking
 import com.greg.skitracker.core.crew.DemoFriend
 import com.greg.skitracker.core.crew.HeadToHead
@@ -16,6 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.test.assertNull
 
 /** Navigation auf der Piste, Pisten-Fortschritt und Crew (wie `RoutingAndCrewTests.swift`). */
 class RoutingAndCrewTest {
@@ -100,28 +102,59 @@ class RoutingAndCrewTest {
         assertTrue(nearest.second < 1500)
     }
 
+    private fun stats(winter: Int = 2026, runs: Int = 30, descent: Double, top: Double, pistes: Int) =
+        CrewStats(winter, days = 5, runs = runs, descent = descent, topSpeed = top, pistes = pistes, pisteTotal = 10)
+
     @Test
-    fun crewCardRoundTripAndHeadToHead() {
-        val me = CrewCard.create("Greg", "#FF7A1A", 1_800_000_000.0, "ischgl")
-            .copy(descent = 12_000.0, topSpeed = 20.0, runs = 30, pistes = listOf("piste:1", "piste:2"), pisteTotal = 10)
-        val friend = CrewCard.create("Alex", "#7A5CFF", 1_800_000_000.0, "ischgl")
-            .copy(descent = 9_000.0, topSpeed = 22.0, runs = 30, pistes = listOf("piste:1", "piste:2", "piste:3"), pisteTotal = 10)
-        val text = String(friend.encoded())
-        assertTrue(text.contains("\"updated\" : \"2027-01-15T08:00:00Z\"") || text.contains("\"updated\": \"2027-01-15T08:00:00Z\""), text)
-        assertEquals(friend, CrewCard.decode(friend.encoded()))
-        val h2h = HeadToHead(me, friend)
+    fun headToHeadAndRanking() {
+        val mine = stats(descent = 12_000.0, top = 20.0, pistes = 2)
+        val theirs = stats(descent = 9_000.0, top = 22.0, pistes = 3)
+        val h2h = HeadToHead(mine, theirs)
         assertEquals(1, h2h.myScore)
         assertEquals(2, h2h.theirScore)
-        assertEquals(listOf("Alex"), CrewRanking.ahead(me, listOf(friend)).map { it.name })
-        assertEquals("Greg", CrewRanking.ranked(listOf(me, friend), HeadToHead.Metric.DESCENT).first().name)
+        val me = CrewRider(CrewRider.ME, "Greg", "#3A5BF0", mine)
+        val alex = CrewRider("a", "Alex", "#7A5CFF", theirs)
+        val old = CrewRider("b", "Ben", "#7A5CFF", stats(winter = 2025, descent = 90_000.0, top = 30.0, pistes = 1))
+        val silent = CrewRider("c", "Cem", "#7A5CFF", null)
+        assertEquals(listOf("Alex"), CrewRanking.ahead(me, listOf(alex, old, silent)).map { it.name })
+        // Ohne Werte oder mit Werten vom letzten Winter steht niemand in der Rangliste
+        assertEquals(listOf("Greg", "Alex"), CrewRanking.ranked(listOf(silent, old, alex, me), HeadToHead.Metric.DESCENT).map { it.name })
     }
 
     @Test
-    fun crewCardDecodesToleratesMissingFields() {
-        val card = CrewCard.decode("""{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","name":"Sam"}""".toByteArray())
-        assertEquals("Sam", card.name)
-        assertTrue(card.pistes.isEmpty() && card.completion == 0.0)
+    fun statsAreCompactTolerantAndBounded() {
+        val s = stats(descent = 41_300.0, top = 22.4, pistes = 7).copy(maxLean = 52.0, longestAirtime = 0.9, today = CrewStats.Day.of(1_797_940_800.0, 9, 4_120.4, 20.123))
+        val text = json.encodeToString(CrewStats.serializer(), s)
+        assertTrue(text.length < 260, text)
+        assertEquals(s, json.decodeFromString(CrewStats.serializer(), text))
+        assertEquals(4_120.0, s.today?.descent)
+        assertEquals(20.12, s.today?.topSpeed)
+        // Wie iOS es schreibt (ganze Zahlen ohne „.0“)
+        val ios = json.decodeFromString(CrewStats.serializer(), """{"winter":2026,"days":7,"runs":88,"descent":41300,"distance":212000,"top":22.4,"pistes":31,"of":77,"air":0.9,"lean":52,"today":{"day":"2026-12-23","runs":9,"descent":4120,"top":20.1}}""")
+        assertEquals(31, ios.pistes); assertEquals(77, ios.pisteTotal); assertEquals("2026-12-23", ios.today?.day); assertEquals(52.0, ios.maxLean)
+        val odd = json.decodeFromString(CrewStats.serializer(), """{"winter":2026,"runs":1e300,"descent":-5,"top":9999,"pistes":"viele","today":7}""")
+        assertEquals(1_000_000, odd.runs); assertEquals(0.0, odd.descent); assertEquals(100.0, odd.topSpeed)
+        assertEquals(0, odd.pistes); assertNull(odd.today); assertEquals(0.0, odd.completion)
     }
+
+    @Test
+    fun liveDayIsAddedOnce() {
+        val zone = java.time.ZoneId.of("Europe/Vienna")
+        val now = java.time.ZonedDateTime.of(2026, 12, 23, 12, 0, 0, 0, zone).toEpochSecond().toDouble()
+        val base = stats(runs = 30, descent = 10_000.0, top = 20.0, pistes = 2)
+        val first = base.addingLive(now, 4, 1_500.0, 9_000.0, 18.0, zone)
+        assertEquals(6, first.days); assertEquals(34, first.runs); assertEquals(11_500.0, first.descent); assertEquals(20.0, first.topSpeed)
+        assertEquals(4, first.today(now, zone)?.runs); assertEquals(18.0, first.today(now, zone)?.topSpeed)
+        // Zweite Aufzeichnung am selben Tag: kein neuer Skitag, heute zählt beides
+        val second = first.addingLive(now, 2, 500.0, 1_000.0, 25.0, zone)
+        assertEquals(6, second.days); assertEquals(6, second.today(now, zone)?.runs); assertEquals(2_000.0, second.today(now, zone)?.descent); assertEquals(25.0, second.topSpeed)
+        assertNull(second.today(now + 86_400, zone))
+        // Neuer Winter beginnt bei null, die Pisten-Sammlung bleibt
+        val next = second.addingLive(now + 340 * 86_400, 1, 300.0, 900.0, 10.0, zone)
+        assertEquals(2027, next.winter); assertEquals(1, next.days); assertEquals(1, next.runs); assertEquals(2, next.pistes)
+    }
+
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
     @Test
     fun demoFriendLoopsOverRealPistesAndLifts() {

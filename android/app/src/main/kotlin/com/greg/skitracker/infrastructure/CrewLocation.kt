@@ -11,6 +11,9 @@ import androidx.core.content.ContextCompat
 import com.greg.skitracker.core.crew.CrewLive
 import com.greg.skitracker.core.crew.CrewPosition
 import com.greg.skitracker.core.crew.CrewProfile
+import com.greg.skitracker.core.tracking.TrackingMode
+import com.greg.skitracker.core.analysis.SkiSeason
+import com.greg.skitracker.core.crew.CrewStats
 import com.greg.skitracker.core.crew.CrewStore
 import com.greg.skitracker.core.power.PowerPolicy
 import com.greg.skitracker.core.sensors.LocationReading
@@ -36,7 +39,7 @@ class CrewLocation(
         set(value) { field = value; update() }
 
     init {
-        live.profile = { crew.state.value.let { CrewProfile.of(it.myName, it.myColor) } }
+        live.profile = { crew.state.value.let { CrewProfile.of(it.myName, it.myColor, stats = if (it.sharesStats) ownStats() else null) } }
         live.isRecording = { tracking.isRecording && !isReplay() }
         live.currentPosition = { position() }
         tracking.onHeartbeat = { live.tick() }
@@ -61,6 +64,17 @@ class CrewLocation(
         } else {
             manager.removeUpdates(listener)
         }
+    }
+
+    /** Eigene Werte samt laufender Aufzeichnung (wie `ownCrewStats` auf iOS). Ein Replay oder der Testmodus Gehen zählt nicht. */
+    fun ownStats(): CrewStats? {
+        val stored = crew.state.value.stats
+        val l = tracking.live.value
+        if (!l.isRecording || isReplay() || l.mode != TrackingMode.SKI) return stored
+        val m = l.metrics
+        val now = System.currentTimeMillis() / 1000.0
+        return (stored ?: CrewStats(SkiSeason.containing(now).startYear))
+            .addingLive(m.startDate ?: now, l.summary.runs.size, m.descent, m.distance, m.maxSpeed)
     }
 
     /** Letzter bekannter eigener Ort (für „Treffpunkt bei mir“). */

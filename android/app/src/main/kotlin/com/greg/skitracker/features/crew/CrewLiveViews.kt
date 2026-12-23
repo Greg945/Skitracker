@@ -6,6 +6,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,6 +88,7 @@ fun CrewLiveSection() {
     val c = context.container
     val live by c.crewLive.state.collectAsState()
     val scope = rememberCoroutineScope()
+    val nav = com.greg.skitracker.app.navigator
     var inviting by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<CrewMember?>(null) }
@@ -113,7 +115,7 @@ fun CrewLiveSection() {
                 }
                 if (live.friends.isEmpty()) Note("Noch bist du allein. Zeig den QR-Code oder schick den Link.")
                 for (f in live.friends) {
-                    FriendRow(f, live, onRemove = { removing = f }, onShow = { c.router.tab = AppTab.Today }, onGuide = { p -> c.router.guide(com.greg.skitracker.core.routing.NavigationService.Goal.Point(p, f.name)) })
+                    FriendRow(f, live, onRemove = { removing = f }, onShow = { c.router.tab = AppTab.Today }, onOpen = { nav.push(com.greg.skitracker.app.Screen.FriendProfile(f.id)) }, onGuide = { p -> c.router.guide(com.greg.skitracker.core.routing.NavigationService.Goal.Point(p, f.name)) })
                     HorizontalDivider(color = AppColors.stroke)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -154,10 +156,10 @@ fun CrewLiveSection() {
 private fun Note(text: String) = Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
 
 @Composable
-private fun FriendRow(f: CrewMember, live: CrewLive.State, onRemove: () -> Unit, onShow: () -> Unit, onGuide: (com.greg.skitracker.core.domain.GeoPoint) -> Unit) {
+private fun FriendRow(f: CrewMember, live: CrewLive.State, onRemove: () -> Unit, onShow: () -> Unit, onOpen: () -> Unit, onGuide: (com.greg.skitracker.core.domain.GeoPoint) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
         AvatarSticker(f.initial, f.color, 36.dp)
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).clickable(onClick = onOpen)) {
             Text(f.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1)
             Text(f.statusText(live.clock), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
         }

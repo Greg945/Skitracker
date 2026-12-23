@@ -90,6 +90,39 @@ class LiveCrewTest {
     }
 
     @Test
+    fun friendsSeeStatsUntilTheyAreSwitchedOff() = runBlocking {
+        val server = MemoryCrewServer()
+        val greg = live(server, "Greg")
+        val anna = live(server, "Anna")
+        var stats: CrewStats? = CrewStats(2026, runs = 88)
+        anna.profile = { CrewProfile.of("Anna", "#0E9F73", stats = stats) }
+        anna.join(greg.makeInvite())
+        greg.sync()
+        assertEquals(88, greg.state.value.friends.first().stats?.runs)
+        stats = stats!!.copy(runs = 89)
+        anna.sync(); greg.sync()
+        assertEquals(89, greg.state.value.friends.first().stats?.runs)
+        stats = null
+        anna.sync(); greg.sync()
+        assertNull(greg.state.value.friends.first().stats)
+        assertEquals("Anna", greg.state.value.friends.first().name)
+    }
+
+    /** Der Server nimmt höchstens 1400 Zeichen je Profil, auch wenn alles darin so lang wie möglich ist. */
+    @Test
+    fun longestProfileFitsTheServer() {
+        val seal = CrewSeal(vector)
+        val long = "👨‍👩‍👧‍👦".repeat(40)
+        val stats = CrewStats(2026).addingLive(1_797_940_800.0, 999_999, 99_999.0, 99_999_999.0, 33.33)
+            .copy(descent = 9_999_999.0, pistes = 999, pisteTotal = 999, longestAirtime = 12.3, maxLean = 88.0)
+        val profile = CrewProfile.of(long, "#0E9F73", CrewMeetingPoint.set(1_797_940_800.0, GeoPoint(46.98, 10.31), long, 1_797_944_400.0), stats)
+        assertTrue(profile.name.toByteArray().size <= 160 && long.startsWith(profile.name))
+        val blob = seal.sealProfile(profile, vector.memberID)
+        assertTrue(blob.length <= 1400, "${blob.length}")
+        assertEquals(profile, seal.openProfile(blob, vector.memberID))
+    }
+
+    @Test
     fun opensSharedTestVector() {
         val seal = CrewSeal(vector)
         assertEquals(CrewProfile("Zoë", "#7A5CFF"), seal.openProfile(profileBlob, vector.memberID))

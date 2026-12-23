@@ -1,7 +1,6 @@
 # Freunde-Profile, Rangliste und Beispielfreund
 
-**Stand:** iOS ✅ Profile seit 4.3 (Rangliste seit 3.0) · Android 🟡 seit 0.4 (Build 11): Rangliste und Vergleich noch über Crew-Karten zum
-Verschicken, Profile ⏳
+**Stand:** iOS ✅ Profile seit 4.3 (Rangliste seit 3.0) · Android ✅ Profile seit 4.3 (Build 38, Rangliste seit 0.4)
 
 ## Was es tut
 Einen Freund antippen und sein Profil sehen: wo er gerade ist, sein heutiger Tag, sein Winter und der Vergleich mit dir.
@@ -35,11 +34,11 @@ Die Freunde kommen aus der [Live-Crew](live-crew.md); ein Beispielfreund „Alex
 - iOS: `Core/Crew/Crew.swift` (`CrewStats`, `CrewRider`, `HeadToHead`, `CrewRanking`), `Core/Crew/DemoFriend.swift`,
   `Services/CrewStore.swift`, `Features/Profile/FriendProfileView.swift` (auch das Zusammenzählen der eigenen Werte),
   `Features/Profile/ProfileView.swift`, `Features/Map/MapOverlays.swift`, Freunde auf dem Pistenplan in `Features/Map/PistePlanView.swift`
-- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/crew/` (`Crew.kt`, `CrewStore.kt`, `DemoFriend.kt`), `app/.../features/profile/ProfileScreen.kt`, `app/.../features/crew/FriendPins.kt`
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/crew/` (`Crew.kt`, `CrewStore.kt`, `DemoFriend.kt`), `app/.../features/profile/ProfileScreen.kt`, `FriendProfileScreen.kt`, `app/.../features/crew/FriendPins.kt`, eigene Werte in `AppContainer.refreshCrewStats` und `CrewLocation.ownStats`
 
 ## Plattform-Unterschiede
-Bis zum nächsten Sync teilt Android noch Crew-Karten (`.skicrew`), die iOS seit 4.3 nicht mehr liest. Freunde mit Android
-erscheinen auf iOS so lange ohne Werte. Format der Werte in `../formats.md` (Live-Crew, `stats`).
+Keine im Verhalten. Android zeigt das Freundes-Profil als eigene Seite mit Zurück-Knopf; „Meine Werte zeigen“ und der Schalter für
+den Beispielfreund stehen unten auf Profil → Crew. Format der Werte in `../formats.md` (Live-Crew, `stats`).
 
 ## Tests
 `RoutingAndCrewTests` (Kopf an Kopf, Rangliste, Werte kompakt und begrenzt, laufender Tag, Beispielfreund fährt echte Pisten und

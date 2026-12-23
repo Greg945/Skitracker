@@ -36,6 +36,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DownhillSkiing
@@ -94,7 +96,8 @@ import com.greg.skitracker.core.analysis.PisteCollection
 import com.greg.skitracker.core.analysis.RecordBook
 import com.greg.skitracker.core.analysis.TechniqueTotals
 import com.greg.skitracker.core.analysis.nextMilestone
-import com.greg.skitracker.core.crew.CrewCard
+import com.greg.skitracker.core.crew.CrewRider
+import com.greg.skitracker.core.crew.CrewStats
 import com.greg.skitracker.core.crew.CrewRanking
 import com.greg.skitracker.core.crew.CrewStore
 import com.greg.skitracker.core.crew.DemoFriend
@@ -148,7 +151,6 @@ fun ProfileScreen() {
     val all by c.store.days.collectAsState()
     val totals = rememberSeasonTotals(router.seasonFilter)
     val technique = rememberTechniqueTotals(router.seasonFilter)
-    val me = myCard(crew, c.defaultResort?.id ?: "", totals, technique)
     val nav = navigator
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         TabHeader(
@@ -160,24 +162,10 @@ fun ProfileScreen() {
             { router.profilePage = it }, subtitle = crew.myName, doodle = router.profilePage.doodle, doodleBlob = AppColors.cobaltSoft,
         ) { RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) }, size = 40.dp) }
         when (router.profilePage) {
-            ProfilePage.ME -> MePage(me, totals, technique, all.filter { !it.isActive })
-            ProfilePage.CREW -> CrewPage(me, totals?.collection)
+            ProfilePage.ME -> MePage(totals, technique, all.filter { !it.isActive })
+            ProfilePage.CREW -> CrewPage()
         }
     }
-}
-
-/** Deine eigene Crew-Karte aus den Saisonwerten. */
-private fun myCard(crew: CrewStore.State, resortID: String, totals: SeasonTotals?, technique: TechniqueTotals?): CrewCard {
-    var card = CrewCard(id = crew.myID, name = crew.myName, color = crew.myColor, resortID = resortID, updated = System.currentTimeMillis() / 1000.0)
-    if (totals != null) {
-        card = card.copy(
-            days = totals.days, runs = totals.runs, descent = totals.descent, distance = totals.distance,
-            topSpeed = totals.records.entry(RecordBook.Entry.Kind.TOP_SPEED)?.value ?: 0.0,
-            pistes = totals.collection?.items?.filter { it.driven }?.map { it.key } ?: emptyList(),
-            pisteTotal = totals.collection?.items?.size ?: 0,
-        )
-    }
-    return card.copy(longestAirtime = technique?.longestJump?.value, maxLean = technique?.deepestLean?.value, maxG = technique?.hardestTurn?.value)
 }
 
 /** Runder Sticker mit Anfangsbuchstabe in der Farbe des Fahrers. */
@@ -193,22 +181,23 @@ fun AvatarSticker(initial: String, color: String, size: Dp = 44.dp) {
     }
 }
 
-private fun percent(v: Double) = "${(v * 100).roundToInt()} %"
+internal fun percent(v: Double) = "${(v * 100).roundToInt()} %"
 
 // MARK: Ich
 
 @Composable
-private fun MePage(card: CrewCard, totals: SeasonTotals?, technique: TechniqueTotals?, allDays: List<com.greg.skitracker.core.store.DayRecord>) {
+private fun MePage(totals: SeasonTotals?, technique: TechniqueTotals?, allDays: List<com.greg.skitracker.core.store.DayRecord>) {
     val c = LocalContext.current.container
-    val context = LocalContext.current
     val crew by c.crew.state.collectAsState()
+    val days = totals?.days ?: 0
+    val topSpeed = totals?.records?.entry(RecordBook.Entry.Kind.TOP_SPEED)?.value ?: 0.0
     var editing by remember { mutableStateOf(false) }
     var name by remember(crew.myName) { mutableStateOf(crew.myName) }
     PageScroll {
         com.greg.skitracker.features.history.SeasonPicker(allDays)
         AppCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                AvatarSticker(card.initial, card.color, 72.dp)
+                AvatarSticker(crew.myName.firstOrNull()?.uppercase() ?: "?", crew.myColor, 72.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                     if (editing) {
                         BasicTextField(
@@ -220,11 +209,11 @@ private fun MePage(card: CrewCard, totals: SeasonTotals?, technique: TechniqueTo
                         )
                     } else {
                         Row(Modifier.pressable { editing = true }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            Text(card.name, style = AppText.title, color = AppColors.textPrimary)
+                            Text(crew.myName, style = AppText.title, color = AppColors.textPrimary)
                             Icon(Icons.Filled.Edit, "Name ändern", tint = AppColors.textTertiary, modifier = Modifier.size(14.dp))
                         }
                     }
-                    Text(if (card.days == 1) "1 Skitag diese Saison" else "${card.days} Skitage diese Saison", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                    Text(if (days == 1) "1 Skitag diesen Winter" else "$days Skitage diesen Winter", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -238,14 +227,14 @@ private fun MePage(card: CrewCard, totals: SeasonTotals?, technique: TechniqueTo
                 }
             }
         }
-        SectionTitle("Deine Saison")
+        SectionTitle("Dein Winter")
         TileGrid(
             2,
             listOf(
-                { m -> StatTile("Bergab", Format.altitude(card.descent), m, icon = Icons.Filled.SouthEast) },
-                { m -> StatTile("Strecke", Format.distance(card.distance), m, icon = Icons.Filled.Straighten) },
-                { m -> StatTile("Abfahrten", "${card.runs}", m, icon = Icons.Filled.DownhillSkiing, chart = MiniChart.Dots(min(card.runs, 14), 14)) },
-                { m -> StatTile("Spitze", Format.speed(card.topSpeed), m, icon = Icons.Filled.Speed) },
+                { m -> StatTile("Bergab", Format.altitude(totals?.descent ?: 0.0), m, icon = Icons.Filled.SouthEast) },
+                { m -> StatTile("Strecke", Format.distance(totals?.distance ?: 0.0), m, icon = Icons.Filled.Straighten) },
+                { m -> StatTile("Abfahrten", "${totals?.runs ?: 0}", m, icon = Icons.Filled.DownhillSkiing, chart = MiniChart.Dots(min(totals?.runs ?: 0, 14), 14)) },
+                { m -> StatTile("Spitze", Format.speed(topSpeed), m, icon = Icons.Filled.Speed) },
             ),
         )
         totals?.collection?.let { collection ->
@@ -273,132 +262,86 @@ private fun MePage(card: CrewCard, totals: SeasonTotals?, technique: TechniqueTo
                 ),
             )
         }
-        PrimaryButton("Meine Crew-Karte teilen", Modifier.fillMaxWidth(), Icons.Filled.Share) { shareCard(context, card) }
     }
-}
-
-/** Teilt deine Crew-Karte als `.skicrew`-Datei über das Android-Teilen-Menü. */
-private fun shareCard(context: Context, card: CrewCard) {
-    val dir = File(context.cacheDir, "share").apply { mkdirs() }
-    val file = File(dir, "${card.name.replace("/", "-")}.${CrewCard.FILE_EXTENSION}")
-    file.writeBytes(card.encoded())
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "application/json"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(send, "Crew-Karte teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 // MARK: Crew
 
 @Composable
-private fun CrewPage(me: CrewCard, collection: PisteCollection?) {
+private fun CrewPage() {
     val c = LocalContext.current.container
-    val context = LocalContext.current
+    val nav = navigator
     val crew by c.crew.state.collectAsState()
-    val demo by c.crew.demoPosition.collectAsState()
+    val live by c.crewLive.state.collectAsState()
     var metric by remember { mutableStateOf(HeadToHead.Metric.COMPLETION) }
-    var opponentID by remember { mutableStateOf<String?>(null) }
-    var importMessage by remember { mutableStateOf<String?>(null) }
-    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        importMessage = runCatching {
-            val data = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-            "${c.crew.importCard(data).name} ist jetzt in deiner Crew."
-        }.getOrElse { it.message ?: "Die Datei ist keine Crew-Karte." }
-    }
     DisposableEffect(Unit) {
         c.crew.startLive()
         onDispose { c.crew.stopLive() }
     }
-    val resort = c.defaultResort
-    val friends = buildList {
-        if (crew.showDemoFriend && resort != null) add(DemoFriend.card(resort, collection, me, c.crew.demoLoopPistes, System.currentTimeMillis() / 1000.0))
-        addAll(crew.friends)
-    }
-    val opponent = friends.firstOrNull { it.id == opponentID } ?: friends.firstOrNull()
+    val me = rememberCrewMe()
+    val riders = rememberCrewRiders()
     PageScroll {
         CrewLiveSection()
-        CrewRanking.ahead(me, friends).firstOrNull()?.let { ahead ->
-            AppCard(padding = Spacing.m, fill = AppColors.markerSoft) {
+        CrewRanking.ahead(me, riders).firstOrNull()?.let { ahead ->
+            AppCard(padding = Spacing.m, fill = AppColors.markerSoft, onClick = { nav.push(Screen.FriendProfile(ahead.id)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                     AvatarSticker(ahead.initial, ahead.color, 40.dp)
                     Column(Modifier.weight(1f)) {
                         Text("${ahead.name} hat dich überholt", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.ink)
-                        Text("${percent(ahead.completion)} gegen deine ${percent(me.completion)} der Pisten", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.ink.copy(alpha = 0.7f))
+                        Text("${percent(ahead.stats?.completion ?: 0.0)} gegen deine ${percent(me.stats?.completion ?: 0.0)} der Pisten", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.ink.copy(alpha = 0.7f))
                     }
                     Box(
-                        Modifier.pressable { c.router.tab = AppTab.Mountain; c.router.mountainPage = MountainPage.PISTES }
+                        Modifier.pressable { c.router.tab = AppTab.Mountain; c.router.mountainPage = MountainPage.PISTES; c.router.showsLifts = false }
                             .background(Color.White, CircleShape).border(1.5.dp, AppColors.outline, CircleShape).padding(horizontal = Spacing.m, vertical = 7.dp),
                     ) { Text("Aufholen", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.ink) }
                 }
             }
         }
-        if (opponent != null) {
-            HeadToHeadCard(me, opponent)
-            if (friends.size > 1) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    for (f in friends) {
-                        Row(
-                            Modifier.pressable { opponentID = f.id }
-                                .background(if (f.id == opponent.id) AppColors.marker else AppColors.surface, CircleShape)
-                                .border(1.5.dp, AppColors.outline, CircleShape).padding(4.dp).padding(end = Spacing.s),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                        ) {
-                            AvatarSticker(f.initial, f.color, 26.dp)
-                            Text(f.name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.ink)
-                        }
-                    }
-                }
-            }
+        val ranked = CrewRanking.ranked(riders + me, metric)
+        if (ranked.size > 1) {
+            SectionTitle("Rangliste")
+            GroupPicker(
+                metric,
+                listOf(HeadToHead.Metric.COMPLETION to "Pisten", HeadToHead.Metric.DESCENT to "Höhenmeter", HeadToHead.Metric.TOP_SPEED to "Tempo", HeadToHead.Metric.RUNS to "Fahrten"),
+                { metric = it },
+            )
+            LeaderboardCard(ranked, CrewRider.ME, metric) { id -> if (id != CrewRider.ME) nav.push(Screen.FriendProfile(id)) }
         }
-        SectionTitle("Rangliste ${resort?.manifest?.name ?: ""}")
-        GroupPicker(
-            metric,
-            listOf(HeadToHead.Metric.COMPLETION to "Pisten", HeadToHead.Metric.DESCENT to "Höhenmeter", HeadToHead.Metric.TOP_SPEED to "Tempo", HeadToHead.Metric.RUNS to "Fahrten"),
-            { metric = it },
-        )
-        LeaderboardCard(CrewRanking.ranked(friends + me, metric), me.id, metric)
-        SectionTitle("Crew-Karten")
-        AppCard(padding = Spacing.m) {
-            friends.forEachIndexed { i, f ->
+        riders.firstOrNull { it.isDemo }?.let { demo ->
+            AppCard(padding = Spacing.m, onClick = { nav.push(Screen.FriendProfile(demo.id)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                    AvatarSticker(f.initial, f.color, 36.dp)
+                    AvatarSticker(demo.initial, demo.color, 36.dp)
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            Text(f.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-                            if (f.isDemo) Box(Modifier.scale(0.85f)) { StickerChip("Beispiel", fill = AppColors.cobaltSoft) }
+                            Text(demo.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                            Box(Modifier.scale(0.85f)) { StickerChip("Beispiel", fill = AppColors.cobaltSoft) }
                         }
-                        val status = if (f.isDemo) demo?.let { if (it.onLift) "live: im Lift ${it.title}" else "live: ${it.title}" } ?: "fährt gerade in ${resort?.manifest?.name ?: "der Nähe"}"
-                        else "Stand ${shortDate(f.updated)}"
-                        Text(status, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary, maxLines = 1)
+                        Text(demoStatus(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary, maxLines = 1)
                     }
-                    if (f.isDemo) RoundIconButton(Icons.Filled.Map, "Auf der Karte zeigen", { c.router.tab = AppTab.Today }, size = 36.dp)
-                    else RoundIconButton(Icons.Filled.Delete, "Entfernen", { c.crew.remove(f) }, tint = AppColors.danger, size = 36.dp)
+                    Icon(Icons.Filled.ChevronRight, null, tint = AppColors.textTertiary)
                 }
-                if (i < friends.lastIndex) HorizontalDivider(color = AppColors.stroke)
             }
-            if (friends.isEmpty()) Text("Noch keine Crew-Karten.", fontSize = 13.sp, color = AppColors.textSecondary)
         }
         AppCard(padding = Spacing.m) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                Icon(Icons.Filled.BarChart, null, tint = AppColors.textPrimary, modifier = Modifier.size(18.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Meine Werte zeigen", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+                    Text("Winter und heutiger Tag, verschlüsselt für deine Crew", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                }
+                Switch(crew.sharesStats, { c.crew.setSharesStats(it) }, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
+            }
+            HorizontalDivider(color = AppColors.stroke)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 Icon(Icons.Filled.DownhillSkiing, null, tint = AppColors.textPrimary, modifier = Modifier.size(18.dp))
                 Text("Beispielfreund Alex fährt mit", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
-                Switch(crew.showDemoFriend, { c.crew.setShowDemoFriend(it) }, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
+                Switch(c.crew.showsDemo(live.isMember), { c.crew.setShowDemoFriend(it) }, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
             }
         }
-        SecondaryButton("Crew-Karte eines Freunds importieren", Modifier.fillMaxWidth(), Icons.Filled.Download) { importer.launch(arrayOf("*/*")) }
-        importMessage?.let { Banner(it, AppColors.accentText, Icons.Filled.Info) }
-        Text(
-            "Für Rangliste und Kopf an Kopf: Freunde schicken dir ihre Crew-Karte (Profil → Ich → „Meine Crew-Karte teilen“), du importierst sie hier.",
-            fontSize = 13.sp, color = AppColors.textSecondary,
-        )
     }
 }
 
-private fun HeadToHead.Metric.title() = when (this) {
+internal fun HeadToHead.Metric.title() = when (this) {
     HeadToHead.Metric.COMPLETION -> "Pisten"
     HeadToHead.Metric.DESCENT -> "Höhenmeter"
     HeadToHead.Metric.TOP_SPEED -> "Höchsttempo"
@@ -407,7 +350,7 @@ private fun HeadToHead.Metric.title() = when (this) {
     HeadToHead.Metric.LEAN -> "Kurvenlage"
 }
 
-private fun HeadToHead.Metric.format(v: Double) = when (this) {
+internal fun HeadToHead.Metric.format(v: Double) = when (this) {
     HeadToHead.Metric.COMPLETION -> percent(v)
     HeadToHead.Metric.DESCENT -> Format.altitude(v)
     HeadToHead.Metric.TOP_SPEED -> Format.speed(v)
@@ -418,8 +361,8 @@ private fun HeadToHead.Metric.format(v: Double) = when (this) {
 
 /** Kopf an Kopf: Punktestand oben, je Wert ein Balken zur Seite des Führenden. */
 @Composable
-private fun HeadToHeadCard(me: CrewCard, friend: CrewCard) {
-    val h2h = HeadToHead(me, friend)
+internal fun HeadToHeadCard(me: CrewRider, mine: CrewStats, friend: CrewRider, theirs: CrewStats) {
+    val h2h = HeadToHead(mine, theirs)
     AppCard {
         Text("Kopf an Kopf", style = AppText.eyebrow, color = AppColors.textSecondary)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -458,11 +401,11 @@ private fun HeadToHeadCard(me: CrewCard, friend: CrewCard) {
 
 /** Rangliste mit Podest-Farben; du bist hervorgehoben. */
 @Composable
-private fun LeaderboardCard(entries: List<CrewCard>, meID: String, metric: HeadToHead.Metric) {
+private fun LeaderboardCard(entries: List<CrewRider>, meID: String, metric: HeadToHead.Metric, onOpen: (String) -> Unit) {
     AppCard(padding = Spacing.m) {
         entries.forEachIndexed { i, card ->
             Row(
-                Modifier.fillMaxWidth().background(if (card.id == meID) AppColors.cobaltSoft else Color.Transparent, RoundedCornerShape(Radius.s))
+                Modifier.fillMaxWidth().pressable { onOpen(card.id) }.background(if (card.id == meID) AppColors.cobaltSoft else Color.Transparent, RoundedCornerShape(Radius.s))
                     .padding(horizontal = Spacing.s, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m),
             ) {
@@ -473,7 +416,7 @@ private fun LeaderboardCard(entries: List<CrewCard>, meID: String, metric: HeadT
                 ) { Text("${i + 1}", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = if (i == 1) AppColors.onAccent else AppColors.ink) }
                 AvatarSticker(card.initial, card.color, 30.dp)
                 Text(if (card.id == meID) "Du" else card.name, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-                Text(metric.format(CrewRanking.value(card, metric)), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary)
+                Text(metric.format(CrewRanking.value(card.stats!!, metric)), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary)
             }
         }
     }

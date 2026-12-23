@@ -1,6 +1,6 @@
 # Live-Crew: Freunde live auf der Karte
 
-**Stand:** iOS ✅ seit 3.5, Treffpunkt und Sturz-Hinweis seit 4.0 (Android seit 1.0), Profile mit Werten seit 4.3 (Android ⏳) · Android ✅ seit 0.5 (am 23.12.2026 gleichzeitig gebaut, Gregs Wunsch)
+**Stand:** iOS ✅ seit 3.5, Treffpunkt und Sturz-Hinweis seit 4.0 (Android seit 1.0), Profile mit Werten seit 4.3 (Android seit 4.3) · Android ✅ seit 0.5 (am 23.12.2026 gleichzeitig gebaut, Gregs Wunsch)
 
 ## Was es tut
 Freunde per QR-Code oder Link einladen und sich gegenseitig live auf Karte und Pistenplan sehen. Ohne Konto, ohne

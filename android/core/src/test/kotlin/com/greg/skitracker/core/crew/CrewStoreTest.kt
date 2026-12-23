@@ -5,32 +5,33 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
-/** Crew-Speicher: Name, Farbe und Freunde bleiben erhalten; ein neuer Stand ersetzt den alten. */
+/** Crew-Speicher: Name, Farbe, eigene Werte und die Wahl zum Beispielfreund bleiben erhalten. */
 class CrewStoreTest {
     @Test
-    fun persistsAndReplacesFriendCards() = runBlocking {
+    fun persistsProfileAndStats() = runBlocking {
         val file = Files.createTempFile("crew", ".json").toFile().apply { delete() }
         val store = CrewStore(file, this) { 1_000.0 }
+        var changes = 0
+        store.onProfileChanged = { changes++ }
+        assertTrue(store.showsDemo(inLiveCrew = false))
+        assertFalse(store.showsDemo(inLiveCrew = true))   // von selbst aus in einer echten Crew
         store.setName("Greg")
         store.setColor(CrewStore.PALETTE[2])
-        store.setShowDemoFriend(false)
-        val card = CrewCard.create("Mia", "#0E9F73", 900.0, "ischgl").copy(runs = 3, isDemo = true)
-        store.importCard(card.encoded())
-        store.importCard(card.copy(runs = 9).encoded())
-        assertEquals(1, store.state.value.friends.size)
-        assertEquals(9, store.state.value.friends[0].runs)
-        assertFalse(store.state.value.friends[0].isDemo)
+        store.setShowDemoFriend(true)
+        assertTrue(store.showsDemo(inLiveCrew = true))    // bewusst eingeschaltet
+        store.setStats(CrewStats(2026, runs = 9))
+        store.setStats(CrewStats(2026, runs = 9))          // gleich: keine Änderung
+        store.setSharesStats(false)
+        assertEquals(4, changes)
 
-        val reopened = CrewStore(file, this) { 1_000.0 }
-        val s = reopened.state.value
+        val s = CrewStore(file, this) { 1_000.0 }.state.value
         assertEquals("Greg", s.myName)
         assertEquals(CrewStore.PALETTE[2], s.myColor)
-        assertFalse(s.showDemoFriend)
-        assertEquals(store.state.value.myID, s.myID)
-        assertEquals("Mia", s.friends.single().name)
-        reopened.remove(s.friends.single())
-        assertEquals(0, reopened.state.value.friends.size)
+        assertEquals(9, s.stats?.runs)
+        assertFalse(s.sharesStats)
+        assertEquals(true, s.demoChoice)
         file.delete()
         Unit
     }

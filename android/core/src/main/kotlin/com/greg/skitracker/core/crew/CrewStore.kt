@@ -13,11 +13,10 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.util.UUID
 
 /**
- * Der Teil der Crew ohne Server (wie `CrewStore.swift`, live: [CrewLive]): dein Profil (Name, Farbe), importierte Crew-Karten deiner Freunde
- * und der Beispielfreund „Alex“, der live mitfährt. Gespeichert als `crew.json`.
+ * Dein Teil der Crew (wie `CrewStore.swift`): Name, Farbe, eigene Werte für dein Profil und der Beispielfreund „Alex“,
+ * der live mitfährt. Freunde kommen aus [CrewLive]. Gespeichert als `crew.json`.
  */
 class CrewStore(private val file: File?, private val scope: CoroutineScope, private val now: () -> Double = { System.currentTimeMillis() / 1000.0 }) {
     @Serializable
@@ -25,9 +24,12 @@ class CrewStore(private val file: File?, private val scope: CoroutineScope, priv
         val myName: String = "Ich",
         val myColor: String = PALETTE[0],
         val showDemoFriend: Boolean = true,
-        val friends: List<CrewCard> = emptyList(),
-        /** Feste ID deiner eigenen Karte, damit Freunde dich beim nächsten Import wiedererkennen. */
-        val myID: String = UUID.randomUUID().toString().uppercase(),
+        /** Bewusst gewählt: Beispielfreund an oder aus. null = von selbst (an, bis man in einer echten Crew ist). */
+        val demoChoice: Boolean? = null,
+        /** Deine Werte aus gespeicherten Skitagen, gemerkt für Abgleiche gleich nach dem Start. */
+        val stats: CrewStats? = null,
+        /** Ob deine Crew deine Werte sieht. */
+        val sharesStats: Boolean = true,
     )
 
     private val _state = MutableStateFlow(load())
@@ -43,10 +45,8 @@ class CrewStore(private val file: File?, private val scope: CoroutineScope, priv
     /** Ob gerade eine Ansicht Freunde zeigt (Karte, Pistenplan, Crew). */
     val isShown: Boolean @Synchronized get() = users > 0
     var onShownChanged: (() -> Unit)? = null
-    /** Name oder Farbe geändert. */
+    /** Name, Farbe oder eigene Werte geändert. */
     var onProfileChanged: (() -> Unit)? = null
-
-    val demoLoopPistes: List<String> get() = demo?.pisteKeys ?: emptyList()
 
     private fun load(): State {
         val f = file ?: return State()
@@ -71,21 +71,18 @@ class CrewStore(private val file: File?, private val scope: CoroutineScope, priv
 
     fun setName(name: String) { update { it.copy(myName = name) }; onProfileChanged?.invoke() }
     fun setColor(color: String) { update { it.copy(myColor = color) }; onProfileChanged?.invoke() }
-    fun setShowDemoFriend(on: Boolean) = update { it.copy(showDemoFriend = on) }
+    fun setShowDemoFriend(on: Boolean) = update { it.copy(showDemoFriend = on, demoChoice = on) }
 
-    /** Karte eines Freunds importieren (ersetzt einen älteren Stand desselben Freunds). */
-    fun importCard(data: ByteArray): CrewCard {
-        val card = CrewCard.decode(data).copy(isDemo = false)
-        update { s ->
-            val list = s.friends.toMutableList()
-            val i = list.indexOfFirst { it.id == card.id }
-            if (i >= 0) list[i] = card else list += card
-            s.copy(friends = list)
-        }
-        return card
+    /** Ob der Beispielfreund mitfährt: wie gewählt, sonst nur ohne echte Crew (wie iOS 4.0). */
+    fun showsDemo(inLiveCrew: Boolean): Boolean = _state.value.demoChoice ?: !inLiveCrew
+
+    fun setStats(stats: CrewStats?) {
+        if (stats == _state.value.stats) return
+        update { it.copy(stats = stats) }
+        onProfileChanged?.invoke()
     }
 
-    fun remove(card: CrewCard) = update { s -> s.copy(friends = s.friends.filter { it.id != card.id }) }
+    fun setSharesStats(on: Boolean) { update { it.copy(sharesStats = on) }; onProfileChanged?.invoke() }
 
     /** Beispielfreund für ein Skigebiet aufbauen (Routenplanung, im Hintergrund aufrufen). */
     fun prepareDemo(network: SkiNetwork, resort: Resort) {

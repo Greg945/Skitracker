@@ -97,18 +97,19 @@ class DemoFriend(network: SkiNetwork, resort: Resort, ability: SkiNetwork.Abilit
         const val DEMO_ID = "A1E0A1E0-0000-4000-8000-00000000A1E0"
 
         /** Crew-Karte des Beispielfreunds: Werte so gewählt, dass er knapp vor dir liegt. */
-        fun card(resort: Resort, collection: PisteCollection?, me: CrewCard, loopPistes: List<String>, now: Time): CrewCard {
-            val all = collection?.items?.map { it.key } ?: emptyList()
-            val target = min(all.size, max((all.size * 0.35).toInt(), me.pistes.size + 3))
-            val keys = loopPistes.filter { it in all }.toMutableList()
-            for (key in all) if (keys.size < target && key !in keys && abs(stableHash(key)) % 3 == 0L) keys += key
-            for (key in all) if (keys.size < target && key !in keys) keys += key
-            return CrewCard(
-                id = DEMO_ID, name = "Alex", color = "#7A5CFF", updated = now, resortID = resort.id, isDemo = true,
-                pisteTotal = all.size, pistes = keys, days = max(4, me.days + 1), runs = max(42, me.runs + 5),
-                descent = max(18_400.0, me.descent * 0.9), distance = max(96_000.0, me.distance * 0.95),
-                topSpeed = 77.1 / 3.6, longestAirtime = 1.2, maxLean = 48.0, maxG = 1.31,
+        /** Werte des Beispielfreunds, so gewählt, dass er knapp vor dir liegt (Wettkampf!). */
+        fun rider(me: CrewStats?, pisteTotal: Int, now: Time): CrewRider {
+            val mine = me ?: CrewStats(com.greg.skitracker.core.analysis.SkiSeason.containing(now).startYear)
+            val s = CrewStats(
+                winter = mine.winter, pisteTotal = pisteTotal,
+                // Etwa 35 % der Pisten oder 3 mehr als du, je nachdem was größer ist.
+                pistes = min(pisteTotal, max((pisteTotal * 0.35).toInt(), mine.pistes + 3)),
+                days = max(4, mine.days + 1), runs = max(42, mine.runs + 5),
+                descent = max(18_400.0, kotlin.math.round(mine.descent * 0.9)), distance = max(96_000.0, kotlin.math.round(mine.distance * 0.95)),
+                topSpeed = 77.1 / 3.6, longestAirtime = 1.2, maxLean = 48.0,
+                today = CrewStats.Day.of(now, 6, 2_900.0, 19.2),
             )
+            return CrewRider(DEMO_ID, "Alex", "#7A5CFF", s, isDemo = true)
         }
 
         /** Stabiler Hash wie auf iOS (djb2 über UTF-8, 64 Bit mit Überlauf). */

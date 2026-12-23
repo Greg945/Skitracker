@@ -52,6 +52,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.io.File
 
 /** Einstieg der App: baut beim Start die [AppContainer] (wie `AppEnvironment.live` auf iOS). */
@@ -321,6 +326,40 @@ class AppContainer(val context: Context) {
         scope.launch { cleanRawData() }
         // Navigationsnetz und Beispielfreund im Hintergrund vorbereiten (offline).
         defaultResort?.let { r -> scope.launch { runCatching { crew.prepareDemo(navigation.prepare(r), r) } } }
+        // Eigene Werte für das Crew-Profil: nach dem Start und bei jeder Änderung der Skitage (Ende, Korrektur, Löschen).
+        scope.launch {
+            store.days.map { days -> days.filter { !it.isActive }.map { Triple(it.id, it.segmentsVersion, it.edits) } }
+                .distinctUntilChanged().collectLatest { delay(1500); runCatching { refreshCrewStats() } }
+        }
+    }
+
+    /** Eigene Werte neu zusammenzählen: neuester Winter und heute (wie `refreshCrewStats` auf iOS). */
+    suspend fun refreshCrewStats() = withContext(Dispatchers.Default) {
+        val all = store.allDays().filter { !it.isActive && it.mode == com.greg.skitracker.core.tracking.TrackingMode.SKI }
+        val overall = com.greg.skitracker.core.store.SeasonTotals.compute(store, defaultResort)
+        val now = System.currentTimeMillis() / 1000.0
+        val winter = com.greg.skitracker.core.analysis.SkiSeason.all(all.map { it.startDate }).maxOrNull()
+            ?: com.greg.skitracker.core.analysis.SkiSeason.containing(now)
+        val days = all.filter { com.greg.skitracker.core.analysis.SkiSeason.containing(it.startDate) == winter }
+        val totals = if (days.size == all.size) overall
+            else com.greg.skitracker.core.store.SeasonTotals.compute(store, defaultResort) { com.greg.skitracker.core.analysis.SkiSeason.containing(it.startDate) == winter }
+        val technique = com.greg.skitracker.core.analysis.TechniqueTotals.compute(store, days)
+        val todayKey = com.greg.skitracker.core.crew.CrewStats.Day.key(now)
+        val today = days.filter { com.greg.skitracker.core.crew.CrewStats.Day.key(it.startDate) == todayKey }
+        val s = com.greg.skitracker.core.crew.CrewStats(
+            winter = winter.startYear,
+            days = days.map { com.greg.skitracker.core.crew.CrewStats.Day.key(it.startDate) }.toSet().size,
+            runs = totals.runs, descent = kotlin.math.round(totals.descent), distance = kotlin.math.round(totals.distance),
+            topSpeed = kotlin.math.round((totals.records.entry(com.greg.skitracker.core.analysis.RecordBook.Entry.Kind.TOP_SPEED)?.value ?: 0.0) * 100) / 100,
+            pistes = overall.collection?.items?.count { it.driven } ?: 0,
+            pisteTotal = overall.collection?.items?.size ?: 0,
+            longestAirtime = technique.longestJump?.let { kotlin.math.round(it.value * 10) / 10 },
+            maxLean = technique.deepestLean?.let { kotlin.math.round(it.value) },
+            today = if (today.isEmpty()) null else com.greg.skitracker.core.crew.CrewStats.Day.of(
+                now, today.sumOf { it.runCount }, today.sumOf { it.descent }, today.maxOf { it.maxSpeed },
+            ),
+        )
+        crew.setStats(s)
     }
 }
 

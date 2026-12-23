@@ -153,7 +153,7 @@ Schluss), `coverage` = `full` oder `partial` (nur ein Teil der Piste), `checked`
 
 ## Crew-Karte `.skicrew` (JSON, Format 1, iOS 3.0 bis 4.2)
 
-**Auf iOS seit 4.3 entfallen**, die Werte kommen über die Live-Crew (`stats`, unten). Android hat sie noch bis zum nächsten Sync.
+**Seit 4.3 entfallen** (iOS und Android), die Werte kommen über die Live-Crew (`stats`, unten).
 
 Visitenkarte eines Fahrers zum Tauschen ohne Server (AirDrop, Nachricht, Dateien). Referenz: `ios/Skitracker/Core/Crew/Crew.swift`.
 Datumswerte ISO-8601 (ganze Sekunden), Einheiten SI wie im Backup.
