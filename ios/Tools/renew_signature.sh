@@ -89,6 +89,20 @@ read_store() { # <Zielordner>
 }
 other_build_running() { pgrep -x xcodebuild >/dev/null; }
 
+# Xcode lässt nach einem Build "ibtoold" laufen, und alle Builds teilen sich diesen Prozess. Hat ihn dieser Dienst
+# gestartet, fehlt ihm der Zugriff auf den Schreibtisch, und Builds von dort scheitern mit "Operation not permitted".
+# Deshalb am Ende den selbst gestarteten beenden, aber nie, während ein anderer Build ihn benutzen könnte.
+end_own_ibtoold() {
+  [[ -n "$ibtoold_before" ]] || return 0
+  local try pid
+  for try in {1..60}; do other_build_running || break; sleep 10; done
+  other_build_running && { say "  ibtoold läuft weiter, ein anderer Build ist aktiv"; return 0; }
+  for pid in $(pgrep -U $UID -x ibtoold); do
+    [[ " $ibtoold_before " == *" $pid "* ]] || kill "$pid" 2>/dev/null
+  done
+  ibtoold_before=""
+}
+
 # --- Bauen und signieren --------------------------------------------------------------------------------------
 
 build() {
@@ -174,6 +188,7 @@ run_once() {
     fi
   fi
 
+  ibtoold_before="vorher: $(pgrep -U $UID -x ibtoold | tr '\n' ' ')"
   build || { fail "Build fehlgeschlagen, siehe build.log."; return 1; }
   other_build_running && { fail "Ein anderer Xcode-Build läuft gerade."; return 1; }
   renew_profiles || { fail "Neue Signatur nicht bekommen, siehe build.log."; return 1; }
@@ -265,15 +280,16 @@ show_status() {
 
 SELF="${0:A}"
 manual=0
+ibtoold_before=""
 case "${1:-}" in
   --install) install_agent "$SELF" ;;
   --uninstall) launchctl bootout gui/$UID/$LABEL 2>/dev/null; rm -f "$PLIST" "$CLICK"; print "Dienst entfernt." ;;
   --status) show_status ;;
   --now) run_now ;;
   "") mkdir -p "$STATE" "$BACKUPS"
-      run_once
+      run_once; end_own_ibtoold
       # Ein Handstart während des Durchlaufs wird gleich danach erledigt.
-      [[ -e "$STATE/now" ]] && run_once
+      [[ -e "$STATE/now" ]] && { run_once; end_own_ibtoold; }
       exit 0 ;;
   *) sed -n '2,8p' "$SELF"; exit 1 ;;
 esac
