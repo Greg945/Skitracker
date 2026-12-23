@@ -19,6 +19,12 @@ import com.greg.skitracker.core.session.FusionService
 import com.greg.skitracker.core.crew.CrewLive
 import com.greg.skitracker.core.crew.CrewStore
 import com.greg.skitracker.core.routing.NavigationService
+import com.greg.skitracker.core.routing.WayHome
+import com.greg.skitracker.core.status.ResortStatusService
+import com.greg.skitracker.core.status.WayHomeService
+import com.greg.skitracker.core.domain.ResortPlace
+import com.greg.skitracker.core.domain.GeoPoint
+import com.greg.skitracker.infrastructure.VoiceGuide
 import com.greg.skitracker.core.routing.SkiNetwork
 import com.greg.skitracker.core.replay.RawSensorRecorder
 import com.greg.skitracker.core.replay.ReplaySensorSource
@@ -114,14 +120,66 @@ class AppContainer(val context: Context) {
     /** Live-Positionen der Crew über den eigenen Server. */
     val crewLive = CrewLive(File(context.filesDir, "crew-live.json"), scope)
 
+    private val navPrefs = context.getSharedPreferences("navigation", Context.MODE_PRIVATE)
+
     /** Navigation auf der Piste (offline). */
     val navigation = NavigationService(
         scope,
-        context.getSharedPreferences("navigation", Context.MODE_PRIVATE).getString("ability", null)
-            ?.let { a -> SkiNetwork.Ability.entries.firstOrNull { it.name == a } } ?: SkiNetwork.Ability.INTERMEDIATE,
-    ) { a -> context.getSharedPreferences("navigation", Context.MODE_PRIVATE).edit().putString("ability", a.name).apply() }
+        navPrefs.getString("ability", null)?.let { a -> SkiNetwork.Ability.entries.firstOrNull { it.name == a } } ?: SkiNetwork.Ability.INTERMEDIATE,
+        saveAbility = { a -> navPrefs.edit().putString("ability", a.name).apply() },
+        initialSpeaks = navPrefs.getBoolean("voice", true),
+        saveSpeaks = { on -> navPrefs.edit().putBoolean("voice", on).apply() },
+    )
 
     val tracking = TrackingSession(store, scope, { makeTrackingSources() })
+
+    /** Offene Lifte und Pisten, Lawinenstufe (nur auf Nachfrage geladen). */
+    val resortStatus = ResortStatusService(defaultResort?.let { assets.liftHours(it.id) }, File(context.cacheDir, "resort-status.json"))
+
+    /** Hütten, WCs und Pistenrettung des Skigebiets. */
+    val places: List<ResortPlace> by lazy { defaultResort?.let { assets.places(it.id) } ?: emptyList() }
+
+    private val homePrefs = context.getSharedPreferences("wayhome", Context.MODE_PRIVATE)
+
+    /** „Spätestens 15:20 los“. */
+    val wayHome = WayHomeService(
+        WayHome.Base.fromRaw(homePrefs.getString("base", null)) ?: WayHome.Base.ISCHGL,
+        homePrefs.getBoolean("remind", true),
+        save = { base, remind -> homePrefs.edit().putString("base", base.raw).putBoolean("remind", remind).apply() },
+        notify = { title, text -> Notifications.wayHome(context, title, text) },
+    )
+
+    private val voice = VoiceGuide(context)
+
+    /** Heimweg starten: zur schnellsten Talstation im Ort, nie nur zu einer Mittelstation. */
+    suspend fun startWayHome(from: GeoPoint): Boolean {
+        val resort = defaultResort ?: return false
+        val stations = WayHome.valleyStations(wayHome.base, resort).map { NavigationService.Place(it, wayHome.base.title) }
+        val (goal, route) = navigation.nearest(stations, from, resort) ?: return false
+        navigation.start(route, goal, from)
+        return true
+    }
+
+    /** Heimweg neu rechnen (höchstens einmal pro Minute, siehe [WayHomeService]). */
+    suspend fun updateWayHome(location: GeoPoint?) {
+        val resort = defaultResort ?: return
+        val net = runCatching { navigation.prepare(resort) }.getOrNull()
+        wayHome.update(location, resort, net, navigation.state.value.ability, resortStatus.status.value, resortStatus.hours, recording = tracking.live.value.isRecording)
+    }
+
+    @Volatile private var lastPocketTick = 0.0
+
+    /** Während der Aufzeichnung, auch in der Tasche: Navi mit Ansagen und Heimweg-Erinnerung. */
+    private fun pocketTick() {
+        val t = System.currentTimeMillis() / 1000.0
+        if (t - lastPocketTick < 3) return
+        lastPocketTick = t
+        scope.launch {
+            val location = tracking.latestLocation()?.first?.coordinate ?: return@launch
+            if (navigation.state.value.isActive) navigation.update(location)
+            updateWayHome(location)
+        }
+    }
 
     /** Die zuletzt erzeugte Replay-Quelle (für die Fortschrittsanzeige). */
     @Volatile var currentReplay: ReplaySensorSource? = null
@@ -140,6 +198,9 @@ class AppContainer(val context: Context) {
         tracking.fallDetector = FallDetector(liftBases = defaultResort?.lifts?.mapNotNull { it.line.firstOrNull() } ?: emptyList())
         tracking.onFall = { alert -> Notifications.fall(context, alert) }
         tracking.onFallCleared = { Notifications.clearFall(context) }
+        navigation.closedGroups = { resortStatus.closedGroups }
+        navigation.speak = { text -> voice.say(text) }
+        navigation.stopSpeaking = { voice.stop() }
         tracking.battery = AndroidBatteryMeter(context, settings)
         tracking.makeRecorder = {
             val s = settings.source.value
@@ -162,7 +223,10 @@ class AppContainer(val context: Context) {
     }
 
     /** Eigener Standort und Anschluss der Live-Crew. */
-    val crewLocation = CrewLocation(context, crew, crewLive, tracking) { settings.source.value.replayFileName != null }
+    val crewLocation = CrewLocation(context, crew, crewLive, tracking) { settings.source.value.replayFileName != null }.also {
+        val crewTick = tracking.onHeartbeat
+        tracking.onHeartbeat = { crewTick?.invoke(); pocketTick() }
+    }
 
     /** Echte Sensoren. `motion`: Bewegungssensoren laut Plan (Rate, Rohdaten). */
     fun makeLiveSources(configuration: LocationConfiguration, motion: SensorPlan.MotionLevel): List<SensorSource> {

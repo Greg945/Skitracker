@@ -188,8 +188,9 @@ class SkiNetwork(resort: Resort, val tuning: Tuning = Tuning()) {
 
     data class Hop(val from: GeoPoint, val to: GeoPoint, val kind: EdgeKind, val distance: Double, val time: Double)
 
-    /** Schnellster Weg vom Standort zu einem der Zielknoten. null, wenn kein Weg existiert. */
-    fun route(start: GeoPoint, goals: List<Int>, ability: Ability): List<Hop>? {
+    /** Schnellster Weg vom Standort zu einem der Zielknoten. null, wenn kein Weg existiert.
+     *  [avoiding]: heute geschlossene Lifte und Pisten (`groupKey`). */
+    fun route(start: GeoPoint, goals: List<Int>, ability: Ability, avoiding: Set<String> = emptySet()): List<Hop>? {
         val goalSet = goals.toHashSet()
         if (goalSet.isEmpty()) return null
         val best = DoubleArray(nodes.size) { Double.POSITIVE_INFINITY }
@@ -208,7 +209,11 @@ class SkiNetwork(resort: Resort, val tuning: Tuning = Tuning()) {
             if (node in goalSet) { reached = node; break }
             for (e in edges[node]) {
                 val k = e.kind
-                if (k is EdgeKind.Piste && !ability.allows(k.difficulty)) continue
+                when (k) {
+                    is EdgeKind.Piste -> if (!ability.allows(k.difficulty) || k.key in avoiding) continue
+                    is EdgeKind.Lift -> if (k.key in avoiding) continue
+                    EdgeKind.Walk -> {}
+                }
                 val c = cost + e.time
                 if (c < best[e.to]) {
                     best[e.to] = c; prev[e.to] = node; prevEdge[e.to] = e

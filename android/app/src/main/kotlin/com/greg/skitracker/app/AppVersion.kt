@@ -7,12 +7,13 @@ package com.greg.skitracker.app
  * Welcher iOS-Stand portiert ist, steht in SYNC.md im Hauptordner.
  */
 object AppVersion {
-    const val NUMBER = "0.7"
-    const val BUILD = 26
+    const val NUMBER = "0.8"
+    const val BUILD = 27
     const val DATE = "23.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Berg: offene Lifte und Pisten, Lawinenstufe, letzter Heimweg mit Erinnerung; Navi mit Ansagen, nächste Hütte/WC, meidet Geschlossenes",
         "Skitag korrigieren: Anfang/Ende abschneiden, Abschnitte umstellen; Pisten der fertigen Abfahrten schon während der Aufnahme; Sturz-Hinweis verschwindet beim Weiterfahren; neu gewähltes Navi-Ziel bleibt; „1 Abfahrt“ in der Einzahl",
         "Pisten-Video zeigt jetzt das Bild (vorher nur Ton, der Player war 0 Pixel hoch)",
         "Sonne: nachts kein Wolken-Hinweis mehr, Sonnendauer als „3 h 40 min“",

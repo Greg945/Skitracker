@@ -25,6 +25,7 @@ object Notifications {
     const val CHANNEL_ALERTS = "alerts"
     private const val FALL_ID = 2
     private const val AUTOSTART_ID = 3
+    private const val WAYHOME_ID = 4
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -62,6 +63,22 @@ object Notifications {
     }
 
     fun clearFall(context: Context) = NotificationManagerCompat.from(context).cancel(FALL_ID)
+
+    /** „Zeit für den Heimweg“ (wie iOS, einmal am Tag während der Aufzeichnung). */
+    @SuppressLint("MissingPermission")
+    fun wayHome(context: Context, title: String, text: String) {
+        if (!allowed(context)) return
+        val n = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openApp(context))
+            .build()
+        NotificationManagerCompat.from(context).notify(WAYHOME_ID, n)
+    }
 
     /** Auto-Start: „Skitag starten?“ mit Knopf. */
     @SuppressLint("MissingPermission")

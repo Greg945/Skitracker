@@ -1,6 +1,6 @@
 # Letzter Heimweg
 
-**Stand:** iOS ✅ seit 4.0 · Android ⏳
+**Stand:** iOS ✅ seit 4.0 · Android ✅ seit 0.8 (Build 27), Anzeige auf Heute ⏳
 
 ## Was es tut
 Sagt am Berg, bis wann man spätestens losfahren muss, um mit den letzten Liften noch nach Hause zu kommen.
@@ -25,10 +25,10 @@ Sagt am Berg, bis wann man spätestens losfahren muss, um mit den letzten Liften
 ## Referenz-Code
 - iOS: `Core/Routing/WayHome.swift`, `Services/WayHomeService.swift`, `WayHomeRow` in
   `Features/Mountain/MountainStatusViews.swift`
-- Android: `android/...` (noch nicht gebaut)
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/routing/WayHome.kt`, `core/.../core/status/StatusServices.kt` (`WayHomeService`), `WayHomeRow` in `app/.../features/mountain/StatusViews.kt`
 
 ## Plattform-Unterschiede
 Keine geplant.
 
 ## Tests
-`StatusTests` mit dem Ischgl-Paket, auch: kein Fehlalarm mitten im Lift, Ziel ist das Tal.
+iOS `StatusTests`, Android `StatusTest` mit dem Ischgl-Paket, auch: kein Fehlalarm mitten im Lift, Ziel ist das Tal.

@@ -36,6 +36,14 @@ class AppAssets(private val context: Context) {
     /** Pisten-Videos (`<id>.videos.json`), null wenn das Paket keine hat. */
     fun videos(id: String): PisteVideoCatalog? = runCatching { PisteVideoCatalog.parse(text("Resorts/$id/$id.videos.json")) }.getOrNull()
 
+    /** Übliche Betriebszeiten der Lifte (`<id>.hours.json`). */
+    fun liftHours(id: String): com.greg.skitracker.core.status.LiftHours? =
+        runCatching { com.greg.skitracker.core.status.LiftHours.parse(text("Resorts/$id/$id.hours.json")) }.getOrNull()
+
+    /** Hütten, WCs, Pistenrettung (`<id>.pois.json`). */
+    fun places(id: String): List<com.greg.skitracker.core.domain.ResortPlace> =
+        runCatching { com.greg.skitracker.core.domain.ResortPlace.parse(text("Resorts/$id/$id.pois.json")).places }.getOrDefault(emptyList())
+
     /** Pistenplan-Bild als Datei (wird beim ersten Mal aus den Assets kopiert). */
     fun pistePlanImage(id: String): File? = runCatching { copy("Resorts/$id/$id.pistenplan.jpg") }.getOrNull()
 

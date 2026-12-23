@@ -1,6 +1,6 @@
 # Navigation auf der Piste
 
-**Stand:** iOS ✅ seit 3.0, Ansagen und Ziele bei Freunden seit 4.0 · Android ✅ seit 0.4 (Build 11)
+**Stand:** iOS ✅ seit 3.0, Ansagen und Ziele bei Freunden seit 4.0 · Android ✅ seit 0.4 (Build 11), Ansagen, Hütten/WCs, Heimweg und Umfahren von Geschlossenem seit 0.8 (Build 27), Ziele bei Freunden ⏳
 
 ## Was es tut
 Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Nieve) und führt unterwegs auf Heute:
@@ -37,6 +37,8 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
 
 ## Plattform-Unterschiede
 - Android: Vibration über die Compose-Haptik (bei jedem neuen Schritt, kurz davor, stärker beim Neuplanen).
+- Android: Ansagen mit der deutschen Stimme des Systems (TextToSpeech). In der Tasche läuft die Navi über den Herzschlag der
+  Aufzeichnung (alle 3 s). Hütten stehen in der Suche statt in einer eigenen Liste.
 
 Sonst keine. Braucht die Höhen je Punkt aus dem Skigebiets-Paket (`runs.geojson` hat sie als dritte Koordinate).
 

@@ -18,7 +18,7 @@ class NavigationServiceTest {
     @Test
     fun previewStartFollowAndStop() = runBlocking {
         var saved: SkiNetwork.Ability? = null
-        val nav = NavigationService(this, SkiNetwork.Ability.INTERMEDIATE) { saved = it }
+        val nav = NavigationService(this, SkiNetwork.Ability.INTERMEDIATE, saveAbility = { saved = it })
         val start = resort.lifts.first { it.groupKey == "lift:A2" }.line.first()
         val route = assertNotNull(nav.preview("lift:B4", start, resort))
         assertFalse(nav.state.value.isActive)
@@ -33,6 +33,7 @@ class NavigationServiceTest {
         assertEquals(0, nav.state.value.reroutes)
         // Weit daneben: neu planen.
         nav.update(GeoMath.destination(route.line[route.line.size / 2], 90.0, 400.0))
+        coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.join() }
         assertEquals(1, nav.state.value.reroutes)
         // Außerhalb des Skigebiets (daheim): Fortschritt bleibt, kein Neuplanen.
         val before = nav.state.value.progress
@@ -56,5 +57,15 @@ class NavigationServiceTest {
         val (c, d) = assertNotNull(TechniqueTotals.trend(listOf(3.0, 3.0, 3.0)))
         assertEquals(3.0, c, 1e-9)
         assertEquals(3.0, d, 1e-9)
+    }
+}
+
+class NavigationVoiceTest {
+    @Test
+    fun spokenNamesReadWell() {
+        kotlin.test.assertEquals("Piste 14 a, Idjochabfahrt", NavigationVoice.spoken("14a Idjochabfahrt"))
+        kotlin.test.assertEquals("Piste 1", NavigationVoice.spoken("Piste 1"))
+        kotlin.test.assertEquals("Idjochbahn", NavigationVoice.spoken("B3 Idjochbahn"))
+        kotlin.test.assertEquals("Du bist da: Ischgl.", NavigationVoice.text(NavigationVoice.Moment.Arrived, null, "Ischgl"))
     }
 }

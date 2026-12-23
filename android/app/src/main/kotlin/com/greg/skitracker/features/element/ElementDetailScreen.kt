@@ -17,6 +17,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -95,6 +97,7 @@ fun ElementDetailScreen(groupKey: String) {
                     )
                 }
             }
+            TodayStateRow(groupKey)
             AppCard {
                 SectionTitle(if (isLift) "Lift" else "Piste")
                 StatGrid(
@@ -166,3 +169,21 @@ fun ElementDetailScreen(groupKey: String) {
 }
 
 private const val RIDE_LIMIT = 20
+
+/** „Heute offen“ bzw. „Heute geschlossen“ mit Betriebszeit, nur mit frischem Stand. */
+@Composable
+private fun TodayStateRow(groupKey: String) {
+    val c = LocalContext.current.container
+    val status by c.resortStatus.status.collectAsState()
+    LaunchedEffect(Unit) { c.resortStatus.refresh() }
+    val s = status?.takeIf { it.isFresh(System.currentTimeMillis() / 1000.0) } ?: return
+    val state = s.state(groupKey) ?: return
+    val hours = s.lifts[groupKey]?.hours
+    val text = when (state) {
+        com.greg.skitracker.core.status.ResortStatus.State.OPEN -> "Heute offen" + (hours?.let { " · ${com.greg.skitracker.features.mountain.StatusText.clock(it.opens)}–${com.greg.skitracker.features.mountain.StatusText.clock(it.closes)}" } ?: "")
+        com.greg.skitracker.core.status.ResortStatus.State.CLOSED -> "Heute geschlossen"
+        com.greg.skitracker.core.status.ResortStatus.State.PARTLY -> "Heute teilweise offen"
+    }
+    val color = if (state == com.greg.skitracker.core.status.ResortStatus.State.CLOSED) AppColors.danger else AppColors.success
+    com.greg.skitracker.designsystem.Banner("$text (${com.greg.skitracker.features.mountain.StatusText.asOf(s.asOf)}, ischgl.com)", color)
+}

@@ -116,6 +116,11 @@ import com.greg.skitracker.core.map.MapOverlays
 import com.greg.skitracker.core.map.MapTrack
 import com.greg.skitracker.core.routing.SkiNetwork
 import com.greg.skitracker.core.routing.SkiRoute
+import com.greg.skitracker.core.routing.NavigationService
+import com.greg.skitracker.core.domain.ResortPlace
+import com.greg.skitracker.core.status.ResortStatus
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Wc
 import com.greg.skitracker.core.store.SeasonTotals
 import com.greg.skitracker.core.tracking.TrackPoint
 import com.greg.skitracker.designsystem.AlpineScene
@@ -235,6 +240,9 @@ private fun OverviewPage(resort: Resort, totals: SeasonTotals?) {
             Modifier.padding(horizontal = Spacing.l).offset(y = -Spacing.xxl).padding(bottom = Spacing.l),
             verticalArrangement = Arrangement.spacedBy(Spacing.l),
         ) {
+            ResortStatusCard(resort)
+            WayHomeRow()
+            AvalancheRow()
             totals?.let { ProgressTiles(it) }
             pins.firstOrNull()?.let { pin ->
                 AppCard(padding = Spacing.m, onClick = { c.router.tab = AppTab.Today }) {
@@ -441,25 +449,37 @@ private fun NavigatePage(resort: Resort) {
     val me = rememberMyLocation(context)
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
-    var goal by remember { mutableStateOf<String?>(null) }
+    var goal by remember { mutableStateOf<NavigationService.Goal?>(null) }
     var route by remember { mutableStateOf<SkiRoute?>(null) }
     var planning by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    val status by c.resortStatus.status.collectAsState()
+    LaunchedEffect(Unit) { c.resortStatus.refresh() }
     val isHere = me != null && resort.manifest.contains(me)
     val start = if (isHere) me!! else fallbackStart(resort)
-    fun plan(key: String) {
-        goal = key; planning = true; failed = false
+    fun plan(new: NavigationService.Goal) {
+        goal = new; planning = true; failed = false
         scope.launch {
-            val r = c.navigation.preview(key, start, resort)
-            if (goal != key) return@launch   // inzwischen anderes Ziel angetippt
+            val r = c.navigation.preview(new, start, resort)
+            if (goal != new) return@launch   // inzwischen anderes Ziel angetippt
             planning = false
             route = r
             failed = r == null
             if (r == null) goal = null
         }
     }
+    fun plan(key: String) = plan(NavigationService.Goal.Group(key))
+    fun nearest(kind: ResortPlace.Kind) {
+        planning = true; failed = false; goal = null
+        scope.launch {
+            val found = c.navigation.nearest(c.places.filter { it.kind == kind }.map { NavigationService.Place(it.point, it.title) }, start, resort)
+            if (goal != null) return@launch   // inzwischen selbst ein Ziel angetippt
+            planning = false
+            goal = found?.first; route = found?.second; failed = found == null
+        }
+    }
     LaunchedEffect(Unit) { c.router.pendingGoal?.let { c.router.pendingGoal = null; plan(it) } }
-    LaunchedEffect(state.ability) { goal?.let { if (route != null) plan(it) } }
+    LaunchedEffect(state.ability) { goal?.let { g -> if (route != null) plan(g) } }
     val destinations = remember(resort, query) {
         val seen = HashSet<String>()
         val out = ArrayList<Destination>()
@@ -469,7 +489,10 @@ private fun NavigatePage(resort: Resort) {
         for (p in resort.pistes.filter { !it.isArea && !it.ref.isNullOrEmpty() }.sortedWith { a, b -> PisteCollection.naturalCompare(a.ref ?: "", b.ref ?: "") }) {
             if (seen.add(p.groupKey)) out += Destination(p.groupKey, p.title, false, p.difficulty.color)
         }
-        if (query.isBlank()) out else out.filter { it.title.contains(query.trim(), ignoreCase = true) }
+        for (h in c.places.filter { it.kind == ResortPlace.Kind.HUT }.sortedBy { it.title }) {
+            out += Destination("place:${h.id}", h.title, false, AppColors.marker, h)
+        }
+        if (query.isBlank()) out.filter { it.place == null } else out.filter { it.title.contains(query.trim(), ignoreCase = true) }
     }
     PageScroll(spacing = Spacing.m) {
         if (state.isActive) Banner("Navigation läuft: ${state.route?.goalTitle ?: ""}", AppColors.accentText, Icons.Filled.Navigation)
@@ -496,26 +519,44 @@ private fun NavigatePage(resort: Resort) {
             ) {
                 Icon(Icons.Filled.Search, null, tint = AppColors.textTertiary)
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text("Lift oder Piste suchen", color = AppColors.textTertiary, fontSize = 16.sp)
+                    if (query.isEmpty()) Text("Lift, Piste oder Hütte suchen", color = AppColors.textTertiary, fontSize = 16.sp)
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(fontSize = 16.sp, color = AppColors.textPrimary), modifier = Modifier.fillMaxWidth())
                 }
             }
             if (failed) Banner("Kein Weg gefunden. Probier ein anderes Können.", AppColors.danger, Icons.Filled.Warning)
+            if (c.places.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    SecondaryButton("Nächste Hütte", Modifier.weight(1f), icon = Icons.Filled.Restaurant) { if (!planning) nearest(ResortPlace.Kind.HUT) }
+                    SecondaryButton("Nächstes WC", Modifier.weight(1f), icon = Icons.Filled.Wc) { if (!planning) nearest(ResortPlace.Kind.TOILET) }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Ansagen sprechen", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+                androidx.compose.material3.Switch(state.speaks, { c.navigation.setSpeaks(it) })
+            }
             for (d in destinations) {
                 val shape = RoundedCornerShape(Radius.m)
                 Row(
-                    Modifier.fillMaxWidth().height(52.dp).pressable { plan(d.key) }.background(AppColors.surface, shape).border(1.5.dp, AppColors.stroke, shape).padding(horizontal = Spacing.m),
+                    Modifier.fillMaxWidth().height(52.dp).pressable { plan(d.goal) }.background(AppColors.surface, shape).border(1.5.dp, AppColors.stroke, shape).padding(horizontal = Spacing.m),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m),
                 ) {
                     Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-                        if (d.isLift) {
+                        if (d.place != null) {
+                            Box(Modifier.size(30.dp).background(AppColors.cobaltSoft, CircleShape), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.Restaurant, null, tint = AppColors.accentText, modifier = Modifier.size(16.dp))
+                            }
+                        } else if (d.isLift) {
                             Box(Modifier.size(30.dp).background(AppColors.marker, CircleShape), contentAlignment = Alignment.Center) {
                                 Icon(Icons.Filled.Workspaces, null, tint = AppColors.ink, modifier = Modifier.size(16.dp))
                             }
                         } else PisteDot(d.color, 16.dp)
                     }
-                    Text(d.title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1)
-                    if (planning && goal == d.key) CircularProgressIndicator(Modifier.size(18.dp), color = AppColors.cobalt, strokeWidth = 2.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(d.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1)
+                        val st = status?.takeIf { it.isFresh(System.currentTimeMillis() / 1000.0) }?.state(d.key)
+                        if (st != null && st != ResortStatus.State.OPEN) Text(StatusText.title(st), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.danger)
+                    }
+                    if (planning && goal == d.goal) CircularProgressIndicator(Modifier.size(18.dp), color = AppColors.cobalt, strokeWidth = 2.dp)
                     else Icon(Icons.Filled.ChevronRight, null, tint = AppColors.textTertiary)
                 }
             }
@@ -523,7 +564,9 @@ private fun NavigatePage(resort: Resort) {
     }
 }
 
-private class Destination(val key: String, val title: String, val isLift: Boolean, val color: Color)
+private class Destination(val key: String, val title: String, val isLift: Boolean, val color: Color, val place: ResortPlace? = null) {
+    val goal: NavigationService.Goal get() = place?.let { NavigationService.Goal.Point(it.point, it.title) } ?: NavigationService.Goal.Group(key)
+}
 
 /** Vorschau einer Route: Karte mit der Linie, Zusammenfassung und die Schritte. */
 @Composable

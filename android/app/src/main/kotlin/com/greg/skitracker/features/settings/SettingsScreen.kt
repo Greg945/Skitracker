@@ -435,6 +435,16 @@ private fun AutomationPage() {
         ToggleRow("Auto-Stopp", automation.autoStop) { on -> c.settings.updateAutomation { it.copy(autoStop = on) } }
         ToggleRow("Sturz-Hinweis", automation.fallHint) { on -> c.settings.updateAutomation { it.copy(fallHint = on) } }
     }
+    var homeBase by remember { mutableStateOf(c.wayHome.base) }
+    var homeRemind by remember { mutableStateOf(c.wayHome.remind) }
+    Group(
+        "Am Berg",
+        footer = "Für den letzten Heimweg: Skitracker rechnet aus Betriebszeiten und Pisten, bis wann du spätestens los musst. " +
+            "Die Erinnerung kommt 30 Minuten vorher, nur während einer Aufzeichnung.",
+    ) {
+        PickerRow("Zuhause", com.greg.skitracker.core.routing.WayHome.Base.entries, homeBase, { it.title }) { b -> homeBase = b; c.wayHome.base = b }
+        ToggleRow("Heimweg-Erinnerung", homeRemind) { on -> homeRemind = on; c.wayHome.remind = on }
+    }
 }
 
 private val speeds = listOf("1×" to 1.0, "60×" to 60.0, "300×" to 300.0, "Sofort" to 0.0)
