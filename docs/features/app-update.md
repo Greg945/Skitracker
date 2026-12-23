@@ -8,7 +8,7 @@ Sucht auf GitHub nach einer neueren Version und führt zur Installation.
 ## Verhalten
 - Einstellungen, ganz oben: „Nach Update suchen“. Seit iOS 4.2 (Build 37) sieht die App beim Öffnen der
   Einstellungen frisch nach (höchstens einmal pro Minute), sonst beim Öffnen der App höchstens stündlich (vorher täglich),
-  nie während einer Aufzeichnung. Der Knopf bietet damit immer die neueste Version an. Android ⏳ (täglich). Ein Mint-Punkt am Zahnrad zeigt, dass es etwas Neues gibt (seit iOS 4.1).
+  nie während einer Aufzeichnung. Der Knopf bietet damit immer die neueste Version an. Android seit 4.2 (Build 37) genauso. Ein Mint-Punkt am Zahnrad zeigt, dass es etwas Neues gibt (seit iOS 4.1).
 - Gibt es eine neuere: Versionsnummer, was neu ist, Größe und die Knöpfe.
   - **SideStore auf dem iPhone:** „Installieren“ öffnet SideStore mit der Datei. Ohne Computer.
   - **Sonst:** „Neue Version laden“ öffnet den Download für Sideloadly am PC.

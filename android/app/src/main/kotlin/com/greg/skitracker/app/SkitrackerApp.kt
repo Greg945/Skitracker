@@ -317,6 +317,7 @@ class AppContainer(val context: Context) {
         if (store.activeDay() != null) TrackingForegroundService.start(context)
         AutoStart.refresh(context)
         scope.launch { weather.refresh() }
+        scope.launch { updates.check(recording = store.activeDay() != null) }
         scope.launch { cleanRawData() }
         // Navigationsnetz und Beispielfreund im Hintergrund vorbereiten (offline).
         defaultResort?.let { r -> scope.launch { runCatching { crew.prepareDemo(navigation.prepare(r), r) } } }

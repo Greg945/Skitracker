@@ -9,13 +9,14 @@ package com.greg.skitracker.app
  */
 object AppVersion {
     const val NUMBER = "4.2"
-    const val BUILD = 36
+    const val BUILD = 37
     /** Reine Android-Änderungen seit dem letzten Sync. */
     const val PATCH = 0
     const val DATE = "23.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Update-Suche: beim Öffnen der Einstellungen frisch, beim App-Start stündlich; eine gefundene Version bleibt stehen",
         "Wie iOS 4.2: Vollbild auf Heute, Startort fürs Navi frei wählbar (Station, Piste oben, Hütte); Versionsnummern jetzt gleich wie auf iOS",
         "Heimweg-Hinweis auch auf Heute",
         "Aufbau wie iOS 4.0: weniger Unterseiten, Winter-Auswahl, Rückblick nach dem Skitag, Pistenplan auf Heute",

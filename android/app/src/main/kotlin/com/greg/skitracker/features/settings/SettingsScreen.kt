@@ -164,7 +164,7 @@ private fun MainPage(open: (Page) -> Unit) {
 
     val update by c.updates.state.collectAsState()
     val recording by c.tracking.live.collectAsState()
-    LaunchedEffect(Unit) { c.updates.check(recording = recording.isRecording) }
+    LaunchedEffect(Unit) { c.updates.check(recording = recording.isRecording, interval = com.greg.skitracker.infrastructure.UpdateService.SETTINGS_INTERVAL) }
     Group(
         "App",
         footer = "Sucht auf GitHub nach einer neueren Android-Version (höchstens einmal am Tag, nie während einer Aufzeichnung). " +
