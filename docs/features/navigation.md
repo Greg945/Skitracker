@@ -23,6 +23,8 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
   neben der Route → Neuplanung (Warn-Vibration). Unter 40 m Restweg: „Angekommen!“.
 - **Ansagen** (seit iOS 4.0, Knopf „Ansagen sprechen“ in der Navi, Standard an): beim Start, 100 m vor und bei jedem Schritt, bei
   Neuplanung und am Ziel. Musik wird dabei leiser. Während einer Aufzeichnung auch bei gesperrtem iPhone.
+- **Hütten** (seit iOS 4.1): eigene Liste neben Lifte und Pisten, die Suche geht über alles. „Nächste Hütte“ und
+  „Nächstes WC“ planen zu jedem Ort und nehmen den schnellsten Weg, nicht die Luftlinie.
 - **Weitere Ziele** (seit iOS 4.0): Freund auf der Karte, Treffpunkt der Crew, Heimweg. Ziel abseits der Piste = nächste
   Stelle im Netz.
 - Geschlossene Pisten und Lifte (`resort-status.md`) werden umfahren, solange der Stand frisch ist.
@@ -39,5 +41,5 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
 Sonst keine. Braucht die Höhen je Punkt aus dem Skigebiets-Paket (`runs.geojson` hat sie als dritte Koordinate).
 
 ## Tests
-`RoutingAndCrewTests`: Ischgl → Greitspitzlift nur blau, Pisten nur bergab, Fortschritt und Abweichung.
+`PlacesTests`: Hütten erreichbar, nächste = schnellste. `RoutingAndCrewTests`: Ischgl → Greitspitzlift nur blau, Pisten nur bergab, Fortschritt und Abweichung.
 UI-Test `testNewTabsCrewAndNavigation` (Route planen, starten, Leiste auf Heute).

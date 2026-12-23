@@ -27,7 +27,8 @@ E-Mail, zwischen iPhone und Android. Dahinter steht ein kleiner eigener Server (
   zu 2 h weiter.
 - **Anzeige:** bis 100 s alt „47 km/h“, „im Lift“ oder „macht Pause“, danach „vor 6 min“ bzw. „vor 3 h“, ab 24 h „kein
   Standort“. „Ist gerade am Berg“ nur bei Positionen unter 15 min im Skigebiet.
-- **Treffpunkt** (seit iOS 4.0): „Treffpunkt ausmachen“ an einer Talstation oder am eigenen Standort, auf Wunsch mit Uhrzeit.
+- **Treffpunkt** (seit iOS 4.0): „Treffpunkt ausmachen“ an einer Hütte (seit iOS 4.1), einer
+  Talstation oder am eigenen Standort, auf Wunsch mit Uhrzeit.
   Alle sehen ihn auf Karte und in der Crew und können sich hinführen lassen. Der zuletzt gesetzte gilt, jeder darf ihn
   aufheben, nach 10 h verfällt er.
 - **Zum Freund:** Knopf an jedem Freund mit frischer Position startet die Navigation dorthin.

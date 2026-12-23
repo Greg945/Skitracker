@@ -119,7 +119,7 @@ nonisolated struct WayHome: Sendable {
         return kind == .gondola || kind == .cableCar
     }
 
-    /// Späteste Abfahrt von hier. nil: nicht im Netz oder kein Weg (mehr).
+    /// Späteste Abfahrt von hier. nil: nicht im Netz (`isOnNetwork`) oder kein Weg (mehr).
     func latestDeparture(from p: GeoPoint) -> Answer? {
         var best: Answer?
         for i in network.near(p, radius: tuning.startRadius) where latest[i].isFinite {
@@ -127,6 +127,17 @@ nonisolated struct WayHome: Sendable {
             if t > best?.latest ?? -.infinity { best = Answer(latest: t, criticalLift: critical[i]) }
         }
         return best
+    }
+
+    /// Ob hier überhaupt Pisten oder Stationen sind. Mitten auf einer Liftfahrt oder im Gelände nicht; dann lässt sich
+    /// nichts sagen, auch nicht „kein Weg mehr“.
+    func isOnNetwork(_ p: GeoPoint) -> Bool { !network.near(p, radius: tuning.startRadius).isEmpty }
+
+    /// Talstationen im Ort (je Lift die unterste).
+    static func valleyStations(_ base: Base, _ resort: Resort) -> [GeoPoint] {
+        base.liftKeys.compactMap { key in
+            resort.lifts.filter { $0.groupKey == key }.min { ($0.bottomElevation ?? .infinity) < ($1.bottomElevation ?? .infinity) }?.line.first
+        }
     }
 
     private struct MaxHeap {

@@ -37,6 +37,8 @@ final class AppEnvironment {
     @ObservationIgnored private var crewUsesCompass = false
     /// Navigation auf der Piste.
     let navigation: NavigationService
+    /// Hütten, WCs und Pistenrettung im Skigebiet.
+    let places: [ResortPlace]
     /// Offene Lifte und Pisten, Lawinenstufe.
     let status: ResortStatusService
     /// Bis wann man für den Heimweg losmuss.
@@ -45,6 +47,8 @@ final class AppEnvironment {
     let updates: UpdateService
     /// Sicherung nach jedem Skitag.
     let autoBackup: AutoBackupService
+    /// Technik-Werte je Skitag, damit Verlauf und Profil sofort da sind.
+    @ObservationIgnored let techniqueCache = TechniqueTotals.Cache()
     /// Tempo auf dem Sperrbildschirm.
     @ObservationIgnored let liveActivity = LiveActivityService()
     /// Sonne und Schatten auf den Pisten.
@@ -90,6 +94,7 @@ final class AppEnvironment {
         let settingsStore = inMemory ? Self.testDefaults() : defaults
         autoBackup = AutoBackupService(backup: backup, directory: inMemory ? nil : FileManager.default
             .urls(for: .documentDirectory, in: .userDomainMask).first?.appending(path: "Backups"), defaults: settingsStore)
+        places = loaded.first.map { loader.places($0.id) } ?? []
         status = ResortStatusService(hours: loaded.first.flatMap { loader.liftHours($0.id) },
                                      cache: inMemory ? nil : ResortStatusService.defaultCache)
         wayHome = WayHomeService(defaults: settingsStore)
@@ -204,11 +209,23 @@ final class AppEnvironment {
         Task { await updateWayHome(location: point) }
     }
 
-    /// Heimweg neu rechnen (der Dienst drosselt selbst).
+    /// Heimweg neu rechnen (der Dienst drosselt selbst). Auf der Liftfahrt gilt der Stand von der Talstation weiter:
+    /// Umkehren kann man dort nicht, und unter dem Lift liegen fremde Pisten.
     func updateWayHome(location: GeoPoint?) async {
-        guard let resort = defaultResort else { return }
+        guard let resort = defaultResort, !(tracking.isRecording && tracking.powerState == .lift) else { return }
         await wayHome.update(location: location, resort: resort, network: navigation.network, ability: navigation.ability,
                              status: status.status, hours: status.hours, recording: tracking.isRecording && settings.replayFileName == nil)
+    }
+
+    /// Führt ins Tal zur schnellsten Talstation im Ort (nie nur zur Mittelstation).
+    func startWayHome(from point: GeoPoint) async -> Bool {
+        guard let resort = defaultResort else { return false }
+        let stations = WayHome.valleyStations(wayHome.base, resort).enumerated().map { i, p in
+            ResortPlace(id: "home/\(i)", kind: .hut, name: wayHome.base.title, lat: p.latitude, lon: p.longitude)
+        }
+        guard let best = await navigation.nearest(of: stations, from: point, resort: resort) else { return false }
+        navigation.start(best.route, goal: best.goal, at: point)
+        return true
     }
 
     /// Ansicht mit Freunden auf/zu, App sichtbar/unsichtbar, Crew gewechselt.
@@ -271,7 +288,7 @@ final class AppEnvironment {
 
     /// App kommt in den Vordergrund: bei „Fusion nur beim Laden“ fehlende Abfahrten nachrechnen.
     func appBecameActive() {
-        Task { await updates.checkIfDue() }
+        if !tracking.isRecording { Task { await updates.checkIfDue() } }   // am Berg kein Netz für so etwas
         guard power.power.plan().fusionEnabled, power.power.plan().fusion == .whileCharging else { return }
         UIDevice.current.isBatteryMonitoringEnabled = true
         let state = UIDevice.current.batteryState

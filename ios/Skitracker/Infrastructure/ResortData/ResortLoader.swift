@@ -72,6 +72,13 @@ nonisolated struct ResortLoader: Sendable {
         return try? JSONDecoder().decode(LiftHours.self, from: data)
     }
 
+    /// Hütten, WCs und Pistenrettung (`<id>.pois.json`), nach Namen sortiert; leer, wenn das Paket keine hat.
+    func places(_ id: String) -> [ResortPlace] {
+        guard let url = try? url(id, "pois.json"), let data = try? Data(contentsOf: url),
+              let file = try? JSONDecoder().decode(ResortPlace.File.self, from: data) else { return [] }
+        return file.places.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
     /// Das Skigebiet, in dem die Punkte (überwiegend) liegen.
     func resort(containing points: [TrackPoint]) -> Resort? {
         guard !points.isEmpty else { return nil }

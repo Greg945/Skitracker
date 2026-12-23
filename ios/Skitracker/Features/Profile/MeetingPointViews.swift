@@ -56,6 +56,10 @@ struct MeetingPointSheet: View {
         Date(timeIntervalSince1970: ((Date.now.timeIntervalSince1970 + 1800) / 900).rounded(.up) * 900)
     }
 
+    private var huts: [ResortPlace] {
+        environment.places.filter { $0.kind == .hut && (query.isEmpty || $0.title.localizedCaseInsensitiveContains(query)) }
+    }
+
     private var stations: [Lift] {
         var seen = Set<String>()
         let all = (environment.defaultResort?.lifts ?? [])
@@ -79,6 +83,17 @@ struct MeetingPointSheet: View {
                             }
                         }
                     }
+                    if !huts.isEmpty {
+                        Section("An einer Hütte") {
+                            ForEach(huts) { hut in
+                                Button { choose(hut.point, hut.title) } label: {
+                                    Label { Text(hut.title) } icon: { Image(systemName: hut.systemImage).foregroundStyle(Theme.accentText) }
+                                        .foregroundStyle(Theme.textPrimary)
+                                        .frame(minHeight: 32)
+                                }
+                            }
+                        }
+                    }
                     Section("An einer Talstation") {
                         ForEach(stations) { lift in
                             Button {
@@ -96,7 +111,7 @@ struct MeetingPointSheet: View {
                 .themedRow()
             }
             .appScreen()
-            .searchable(text: $query, prompt: "Lift suchen")
+            .searchable(text: $query, prompt: "Hütte oder Lift suchen")
             .navigationTitle("Treffpunkt")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }

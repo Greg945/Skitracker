@@ -90,8 +90,7 @@ struct HistoryView: View {
             .task(id: days.map(\.id)) {
                 totals = SeasonTotals.compute(days: days, environment: environment)
                 overall = days.count == allDays.count ? totals : SeasonTotals.compute(days: allDays, environment: environment)
-                await Task.yield()
-                technique = TechniqueTotals.compute(days: days, environment: environment)
+                technique = await TechniqueTotals.compute(days: days, environment: environment)
             }
         }
     }

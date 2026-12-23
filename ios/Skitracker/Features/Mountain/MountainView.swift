@@ -278,17 +278,29 @@ private struct PistesPage: View {
 
 // MARK: - Navi (P4)
 
-/// Ziel wählen (Lift oder Piste), Können wählen, Route ansehen und starten. Die Führung läuft auf „Heute“.
+/// Ziel wählen (Lift, Piste oder Hütte), Können wählen, Route ansehen und starten. Die Führung läuft auf „Heute“.
 struct NavigatePage: View {
     @Environment(AppEnvironment.self) private var environment
     let resort: Resort
     @State private var query = ""
-    @State private var goal: String?
+    @State private var list = ListKind.lifts
+    @State private var goal: NavigationService.Goal?
     @State private var route: SkiRoute?
     @State private var planning = false
     @State private var failed = false
     /// Ziel, das ein anderer Bildschirm vorgibt (z. B. „Hinführen“ zur nächsten Piste).
     static var pendingGoal: String?
+
+    private enum ListKind: Hashable { case lifts, pistes, huts }
+
+    private struct Destination: Identifiable {
+        var id: String
+        var goal: NavigationService.Goal
+        var title: String
+        /// Pistenfarbe; nil = Symbol.
+        var piste: Color?
+        var systemImage = "cablecar.fill"
+    }
 
     private var start: (point: GeoPoint, isHere: Bool) {
         if let l = environment.compass.location, resort.manifest.contains(l) { return (l, true) }
@@ -297,19 +309,34 @@ struct NavigatePage: View {
         return (fallback, false)
     }
 
-    private var destinations: [(key: String, title: String, isLift: Bool, color: Color)] {
+    private var lifts: [Destination] {
         var seen = Set<String>()
-        var out: [(String, String, Bool, Color)] = []
-        for l in resort.lifts.sorted(by: { $0.title.localizedStandardCompare($1.title) == .orderedAscending }) where seen.insert(l.groupKey).inserted {
-            out.append((l.groupKey, resort.title(forGroup: l.groupKey), true, Theme.lift))
+        return resort.lifts.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+            .filter { seen.insert($0.groupKey).inserted }
+            .map { Destination(id: $0.groupKey, goal: .group($0.groupKey), title: resort.title(forGroup: $0.groupKey)) }
+    }
+
+    private var pistes: [Destination] {
+        var seen = Set<String>()
+        return resort.pistes.filter { !$0.isArea && $0.ref?.isEmpty == false }
+            .sorted { ($0.ref ?? "").localizedStandardCompare($1.ref ?? "") == .orderedAscending }
+            .filter { seen.insert($0.groupKey).inserted }
+            .map { Destination(id: $0.groupKey, goal: .group($0.groupKey), title: $0.title, piste: $0.difficulty.mapColor) }
+    }
+
+    private var huts: [Destination] {
+        environment.places.filter { $0.kind != .toilet }
+            .map { Destination(id: $0.id, goal: .point($0.point, title: $0.title), title: $0.title, systemImage: $0.systemImage) }
+    }
+
+    /// Mit Suchtext über alles, sonst nur die gewählte Liste.
+    private var destinations: [Destination] {
+        guard query.isEmpty else { return (lifts + huts + pistes).filter { $0.title.localizedCaseInsensitiveContains(query) } }
+        return switch list {
+        case .lifts: lifts
+        case .pistes: pistes
+        case .huts: huts
         }
-        for p in resort.pistes.filter({ !$0.isArea && $0.ref?.isEmpty == false })
-            .sorted(by: { ($0.ref ?? "").localizedStandardCompare($1.ref ?? "") == .orderedAscending })
-            where seen.insert(p.groupKey).inserted {
-            out.append((p.groupKey, p.title, false, p.difficulty.mapColor))
-        }
-        guard !query.isEmpty else { return out }
-        return out.filter { $0.1.localizedCaseInsensitiveContains(query) }
     }
 
     var body: some View {
@@ -322,13 +349,27 @@ struct NavigatePage: View {
             GroupPicker(selection: $nav.ability, options: [(.easy, String(localized: "Nur blau")), (.intermediate, String(localized: "Bis rot")),
                                                            (.expert, String(localized: "Alle"))])
                 .accessibilityIdentifier("navigate.ability")
-            Label(start.isHere ? String(localized: "Start: dein Standort") : String(localized: "Start: Idalp (du bist gerade nicht im Skigebiet)"),
-                  systemImage: start.isHere ? "location.fill" : "mappin")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Theme.textSecondary)
+            HStack {
+                Label(start.isHere ? String(localized: "Start: dein Standort") : String(localized: "Start: Idalp (du bist gerade nicht im Skigebiet)"),
+                      systemImage: start.isHere ? "location.fill" : "mappin")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.textSecondary)
+                Spacer(minLength: Spacing.s)
+                Button { nav.speaks.toggle() } label: {
+                    Image(systemName: nav.speaks ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(nav.speaks ? Theme.accentText : Theme.textTertiary)
+                        .frame(width: 52, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Ansagen sprechen")
+                .accessibilityValue(nav.speaks ? "an" : "aus")
+                .accessibilityIdentifier("navigate.voice")
+            }
             if let route, let goal {
                 RoutePreview(resort: resort, route: route) {
-                    environment.navigation.start(route, goalKey: goal, at: start.isHere ? start.point : nil)
+                    environment.navigation.start(route, goal: goal, at: start.isHere ? start.point : nil)
                     environment.router.tab = .today
                 } onClose: {
                     withAnimation(Motion.enter) { self.route = nil; self.goal = nil }
@@ -337,37 +378,45 @@ struct NavigatePage: View {
             } else {
                 HStack(spacing: Spacing.s) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Theme.textTertiary)
-                    TextField("Lift oder Piste suchen", text: $query)
+                    TextField("Lift, Piste oder Hütte suchen", text: $query)
                         .textFieldStyle(.plain)
                         .accessibilityIdentifier("navigate.search")
                 }
                 .padding(Spacing.m)
                 .background(Theme.surface, in: Capsule())
                 .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1.5))
-                Toggle(isOn: $nav.speaks) { Label("Ansagen sprechen", systemImage: "speaker.wave.2.fill").font(.subheadline.weight(.semibold)) }
-                    .tint(Theme.cobalt)
-                    .accessibilityIdentifier("navigate.voice")
                 if failed {
                     Banner(text: String(localized: "Kein Weg gefunden. Probier ein anderes Können."), systemImage: "exclamationmark.triangle", tint: Theme.danger)
                 }
+                if !environment.places.isEmpty {
+                    HStack(spacing: Spacing.s) {
+                        nearest(.hut, "Nächste Hütte", "fork.knife")
+                        nearest(.toilet, "Nächstes WC", "toilet.fill")
+                    }
+                }
+                if query.isEmpty {
+                    GroupPicker(selection: $list, options: [(.lifts, String(localized: "Lifte")), (.pistes, String(localized: "Pisten"))]
+                        + (huts.isEmpty ? [] : [(.huts, String(localized: "Hütten"))]))
+                        .accessibilityIdentifier("navigate.list")
+                }
                 LazyVStack(spacing: Spacing.s) {
-                    ForEach(destinations, id: \.key) { d in
-                        Button { plan(to: d.key) } label: {
+                    ForEach(destinations) { d in
+                        Button { plan(to: d.goal) } label: {
                             HStack(spacing: Spacing.m) {
-                                if d.isLift {
-                                    Image(systemName: "cablecar.fill").font(.footnote.weight(.bold)).foregroundStyle(Theme.ink)
-                                        .frame(width: 30, height: 30).background(Circle().fill(Theme.marker))
+                                if let color = d.piste {
+                                    PisteDot(color: color, size: 16).frame(width: 30)
                                 } else {
-                                    PisteDot(color: d.color, size: 16).frame(width: 30)
+                                    Image(systemName: d.systemImage).font(.footnote.weight(.bold)).foregroundStyle(Theme.accentText)
+                                        .frame(width: 30, height: 30).background(Circle().fill(Theme.cobaltSoft))
                                 }
                                 VStack(alignment: .leading, spacing: 0) {
                                     Text(d.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                                    if let state = environment.status.fresh?.state(forGroup: d.key), state != .open {
+                                    if let state = environment.status.fresh?.state(forGroup: d.id), state != .open {
                                         Text(StatusText.title(state)).font(.caption.weight(.semibold)).foregroundStyle(Theme.danger)
                                     }
                                 }
                                 Spacer()
-                                if planning && goal == d.key { ProgressView() } else {
+                                if planning && goal == d.goal { ProgressView() } else {
                                     Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
                                 }
                             }
@@ -377,25 +426,42 @@ struct NavigatePage: View {
                             .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(Theme.stroke, lineWidth: 1.5))
                         }
                         .buttonStyle(.pressable)
-                        .accessibilityIdentifier("navigate.goal.\(d.key)")
+                        .accessibilityIdentifier("navigate.goal.\(d.id)")
                     }
                 }
             }
         }
         .onAppear {
             environment.compass.start()
-            if let pending = Self.pendingGoal { Self.pendingGoal = nil; plan(to: pending) }
+            if let pending = Self.pendingGoal { Self.pendingGoal = nil; plan(to: .group(pending)) }
         }
         .onDisappear { environment.compass.stop() }
         .onChange(of: environment.navigation.ability) { if let goal { plan(to: goal) } }
     }
 
-    private func plan(to key: String) {
-        goal = key
+    private func nearest(_ kind: ResortPlace.Kind, _ title: LocalizedStringKey, _ image: String) -> some View {
+        Button {
+            planning = true
+            failed = false
+            Task {
+                let found = await environment.navigation.nearest(of: environment.places.filter { $0.kind == kind }, from: start.point, resort: resort)
+                planning = false
+                withAnimation(Motion.bouncy) { goal = found?.goal; route = found?.route; failed = found == nil }
+            }
+        } label: {
+            Label(title, systemImage: image).frame(maxWidth: .infinity)
+        }
+        .buttonStyle(SecondaryButtonStyle())
+        .disabled(planning)
+        .accessibilityIdentifier("navigate.nearest.\(kind.rawValue)")
+    }
+
+    private func plan(to new: NavigationService.Goal) {
+        goal = new
         planning = true
         failed = false
         Task {
-            let r = await environment.navigation.preview(to: key, from: start.point, resort: resort)
+            let r = await environment.navigation.preview(to: new, from: start.point, resort: resort)
             planning = false
             withAnimation(Motion.bouncy) { route = r; failed = r == nil }
             if r == nil { goal = nil }

@@ -9,6 +9,9 @@ Zeigt je Abfahrt Heatmap und Höhenprofil, sammelt Rekorde und gefahrene Pisten.
 - Heatmap: Track nach Tempo eingefärbt (feste Skala 0–80 km/h, `SpeedScale`), schnellster Punkt markiert
   (über 3 Punkte gehalten), Legende, Sprünge als violette Punkte.
 - Höhenprofil nach Strecke; Tippen markiert die Stelle auf der Karte. Tagesdetail: Höhenverlauf des Tages.
+- **Vergleich mit der Bestzeit** (seit iOS 4.1): unter den vier Werten einer Abfahrt „Deine schnellste Fahrt auf Piste 13“ oder
+  „0:12 hinter deiner Bestzeit“ mit Platz und Datum. Verglichen wird die Zeit auf der Hauptpiste, nur mit Fahrten, deren
+  Strecke darauf höchstens 12 % abweicht, und ab 300 m. Ohne zweite vergleichbare Fahrt steht nichts da.
 - Rekorde (Saison): längster Tag, Höchsttempo, meiste Höhenmeter usw., führen zum Tag; Darstellung als Lifttickets.
 - Pisten-Sammlung: nummerierte Pisten je Farbe und Teilgebiet, Abzeichen.
 - **Pisten-Fortschritt (seit 3.0, Berg → Pisten)**: Ring mit Prozent, „9 von 77 Pisten“, „noch N bis X %“ zur nächsten
@@ -18,7 +21,7 @@ Zeigt je Abfahrt Heatmap und Höhenprofil, sammelt Rekorde und gefahrene Pisten.
 - **Abfahrten des Tages (seit 3.0)**: ein Balken je Abfahrt, Höhe = Höhenmeter, Farbe = Piste (Hauptpiste der
   Abfahrt, sonst Violett), Legende „Blau 6 · Rot 8 …“ und „18 Fahrten auf 11 Pisten“. Antippen wählt (Marker-Rand,
   Kurzinfo), zweites Antippen öffnet. Auf Heute (Tafel → Fahrten) und im Tagesdetail.
-- **Kacheln mit Mini-Grafik (seit 3.0)**: Bergab (Balken je Abfahrt, höchste hervorgehoben), Strecke (kumulierte
+- **Kacheln mit Mini-Grafik (seit 3.0, auf iOS bis 3.5)**: Bergab (Balken je Abfahrt, höchste hervorgehoben), Strecke (kumulierte
   Linie), Abfahrten (Punktreihe), Zeit (geteilt Piste/Lift/Pause), Spitze (Linie, höchster Punkt markiert,
   „in Abfahrt n“), Lifte (Balken Höhenmeter je Liftfahrt).
 

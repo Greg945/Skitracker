@@ -1,0 +1,157 @@
+{
+ "asOf": "2026-12-23",
+ "source": "OpenStreetMap (ODbL)",
+ "places": [
+  {
+   "id": "node/14076757644",
+   "kind": "hut",
+   "lat": 46.98598,
+   "lon": 10.38541,
+   "name": "Alp Bella"
+  },
+  {
+   "id": "way/138957789",
+   "kind": "hut",
+   "lat": 46.97867,
+   "lon": 10.37304,
+   "name": "Alp Trida"
+  },
+  {
+   "id": "way/51031836",
+   "kind": "hut",
+   "lat": 46.98214,
+   "lon": 10.31598,
+   "name": "Alpenhaus"
+  },
+  {
+   "id": "node/428167851",
+   "kind": "hut",
+   "lat": 46.96738,
+   "lon": 10.28509,
+   "name": "Berghotel Bodenalpe"
+  },
+  {
+   "id": "way/246634811",
+   "kind": "hut",
+   "lat": 46.9533,
+   "lon": 10.28297,
+   "name": "Bergrestaurant Gampenalpe"
+  },
+  {
+   "id": "node/1647173135",
+   "kind": "hut",
+   "lat": 46.96714,
+   "lon": 10.28577,
+   "name": "Bodenalp-Kiosk"
+  },
+  {
+   "id": "node/14078067783",
+   "kind": "hut",
+   "lat": 46.94215,
+   "lon": 10.358,
+   "name": "Camona"
+  },
+  {
+   "id": "node/247908421",
+   "kind": "hut",
+   "lat": 46.97489,
+   "lon": 10.31204,
+   "name": "Höllboden"
+  },
+  {
+   "id": "way/51031829",
+   "kind": "hut",
+   "lat": 46.98246,
+   "lon": 10.31741,
+   "name": "Idalp-Panorama"
+  },
+  {
+   "id": "node/363928790",
+   "kind": "hut",
+   "lat": 46.95679,
+   "lon": 10.28154,
+   "name": "Ischgl Slope Food"
+  },
+  {
+   "id": "node/249309600",
+   "kind": "hut",
+   "lat": 46.99104,
+   "lon": 10.32385,
+   "name": "Pardorama"
+  },
+  {
+   "id": "way/51030778",
+   "kind": "hut",
+   "lat": 46.9716,
+   "lon": 10.29237,
+   "name": "Paznauner Thaya"
+  },
+  {
+   "id": "way/138957448",
+   "kind": "hut",
+   "lat": 46.97005,
+   "lon": 10.35301,
+   "name": "Salaas"
+  },
+  {
+   "id": "way/138957834",
+   "kind": "hut",
+   "lat": 46.96995,
+   "lon": 10.36709,
+   "name": "Sattel"
+  },
+  {
+   "id": "node/14078067771",
+   "kind": "hut",
+   "lat": 46.94166,
+   "lon": 10.35684,
+   "name": "Schmuggler-Alm"
+  },
+  {
+   "id": "node/323992146",
+   "kind": "hut",
+   "lat": 46.96132,
+   "lon": 10.31893,
+   "name": "Schwarzwand"
+  },
+  {
+   "id": "node/324007508",
+   "kind": "hut",
+   "lat": 46.97855,
+   "lon": 10.3749,
+   "name": "Skihaus Alp Trida"
+  },
+  {
+   "id": "way/246649713",
+   "kind": "hut",
+   "lat": 46.98069,
+   "lon": 10.31421,
+   "name": "Vider Alp"
+  },
+  {
+   "id": "node/10594952415",
+   "kind": "rescue",
+   "lat": 46.98065,
+   "lon": 10.31652,
+   "name": "Pisten- & Rettungsdienst"
+  },
+  {
+   "id": "node/10272913850",
+   "kind": "toilet",
+   "lat": 46.97151,
+   "lon": 10.29255
+  },
+  {
+   "id": "node/4796435221",
+   "kind": "toilet",
+   "lat": 46.945,
+   "lon": 10.29436
+  },
+  {
+   "id": "node/4796445922",
+   "kind": "toilet",
+   "lat": 46.95684,
+   "lon": 10.28164
+  }
+ ]
+}

@@ -197,11 +197,10 @@ struct WayHomeRow: View {
                         Text(detail(info)).font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                     Spacer(minLength: 0)
-                    if let key = info.base.liftKeys.first, let point = environment.ownLocation {
+                    if let point = environment.ownLocation {
                         Button {
                             Task {
-                                guard let resort = environment.defaultResort else { return }
-                                if await environment.navigation.navigate(to: key, from: point, resort: resort) { environment.router.tab = .today }
+                                if await environment.startWayHome(from: point) { environment.router.tab = .today }
                             }
                         } label: { Image(systemName: "location.north.line.fill") }
                             .buttonStyle(RoundIconButtonStyle())
@@ -214,7 +213,11 @@ struct WayHomeRow: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("wayHome")
         } else if service.isStranded {
-            Banner(text: String(localized: "Mit Ski und Lift geht es heute von hier nicht mehr nach \(service.base.title)."), systemImage: "house.slash", tint: Theme.danger)
+            Banner(text: service.needsHarderPistes
+                   ? String(localized: "Nach \(service.base.title) geht es von hier nur über schwarze Pisten oder Skirouten. In der Navi „Alle“ wählen.")
+                   : String(localized: "Mit Ski und Lift geht es heute von hier nicht mehr nach \(service.base.title)."),
+                   systemImage: service.needsHarderPistes ? "exclamationmark.triangle" : "house.slash",
+                   tint: service.needsHarderPistes ? Theme.warning : Theme.danger)
         }
     }
 

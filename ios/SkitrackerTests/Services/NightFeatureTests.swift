@@ -192,4 +192,46 @@ struct NightFeatureTests {
         let position = CrewPosition(time: .now, point: GeoPoint(latitude: 46.98, longitude: 10.31), speed: 3, activity: .idle)
         #expect(!String(decoding: try JSONEncoder().encode(position), as: UTF8.self).contains("fall"))
     }
+
+    // MARK: Vergleich mit der Bestzeit
+
+    private func ride(_ minute: Double, _ duration: Double, distance: Double = 1000, key: String = "piste:11") -> Segment {
+        let start = Date(timeIntervalSince1970: 1_797_940_800 + minute * 60)
+        return Segment(kind: .run, start: start, end: start.addingTimeInterval(duration), startIndex: 0, endIndex: 1, distance: distance,
+                       matches: [ElementMatch(key: key, startIndex: 0, endIndex: 1, distance: distance, duration: duration, maxSpeed: 15)])
+    }
+
+    @Test func runIsComparedWithSimilarRunsOnly() throws {
+        let slow = ride(0, 90), fast = ride(20, 70), short = ride(40, 30, distance: 500), other = ride(60, 50, key: "piste:7")
+        let day = RecordBook.DayInput(id: UUID(), date: slow.start, segments: [slow, fast, short, other])
+        let c = try #require(PisteComparison(run: slow, days: [day]))
+        #expect(c.rank == 2 && c.count == 2 && c.gap == 20 && !c.isBest && c.bestOther == 70)
+        let best = try #require(PisteComparison(run: fast, days: [day]))
+        #expect(best.isBest && best.gap == -20)
+        #expect(PisteComparison(run: short, days: [day]) == nil)    // kürzeres Stück: kein fairer Vergleich
+        #expect(PisteComparison(run: other, days: [day]) == nil)    // erste Fahrt auf dieser Piste
+    }
+
+    // MARK: Technik-Zwischenspeicher
+
+    @Test func techniqueTotalsFollowCorrections() async throws {
+        let env = AppEnvironment(inMemory: true)
+        let item = try #require(ReplayCatalog().items().first { $0.url.lastPathComponent.contains("technique_demo") })
+        let log = try await ReplayParser.load(contentsOf: item.url)
+        let service = TrackingService(repository: env.repository) { [ReplaySensorSource(log: log, speed: 0)] }
+        await service.start()
+        while service.state != .idle { try await Task.sleep(for: .milliseconds(50)) }
+        let days = try env.repository.allDays(), day = try #require(days.first)
+        let first = await TechniqueTotals.compute(days: days, environment: env)
+        #expect(first.hasTechnique && first.days.count == 1)
+        let again = await TechniqueTotals.compute(days: days, environment: env)
+        #expect(again.totalJumps == first.totalJumps && again.deepestLean?.value == first.deepestLean?.value)
+        // Letzte Abfahrt abschneiden: Der gemerkte Stand gilt nicht mehr.
+        let last = try #require(env.repository.segments(of: day).last { $0.kind == .run })
+        var edits = DayEdits()
+        edits.trimEnd = last.start.addingTimeInterval(-1)
+        try env.repository.setEdits(edits, for: day)
+        let after = await TechniqueTotals.compute(days: days, environment: env)
+        #expect(after.days[0].runs == first.days[0].runs - 1)
+    }
 }

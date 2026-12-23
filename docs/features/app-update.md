@@ -6,7 +6,8 @@
 Sucht auf GitHub nach einer neueren Version und führt zur Installation.
 
 ## Verhalten
-- Einstellungen, ganz oben: „Nach Update suchen“. Von selbst höchstens einmal am Tag, nur mit offener App.
+- Einstellungen, ganz oben: „Nach Update suchen“. Von selbst höchstens einmal am Tag, nur mit offener App
+  und nie während einer Aufzeichnung. Ein Mint-Punkt am Zahnrad zeigt, dass es etwas Neues gibt (seit iOS 4.1).
 - Gibt es eine neuere: Versionsnummer, was neu ist, Größe und die Knöpfe.
   - **SideStore auf dem iPhone:** „Installieren“ öffnet SideStore mit der Datei. Ohne Computer.
   - **Sonst:** „Neue Version laden“ öffnet den Download für Sideloadly am PC.

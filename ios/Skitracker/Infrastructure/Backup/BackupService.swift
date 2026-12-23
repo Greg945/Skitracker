@@ -53,6 +53,11 @@ final class BackupService {
 
     /// Alle abgeschlossenen Skitage als JSON.
     func exportData(appVersion: String = Bundle.main.versionString) throws -> Data {
+        try Self.encode(makeFile(appVersion: appVersion))
+    }
+
+    /// Inhalt des Backups. Das Schreiben als JSON dauert bei einer ganzen Saison am längsten und darf neben den Hauptthread.
+    func makeFile(appVersion: String = Bundle.main.versionString) throws -> BackupFile {
         let days = try repository.allDays().filter { !$0.isActive }.map { day in
             BackupFile.Day(
                 id: day.id, startDate: day.startDate, endDate: day.endDate, resortID: day.resortID,
@@ -67,8 +72,10 @@ final class BackupService {
                 },
                 edits: day.edits.isEmpty ? nil : day.edits)
         }
-        let file = BackupFile(version: BackupFile.currentVersion, exportedAt: .now,
-                              appVersion: appVersion, days: days)
+        return BackupFile(version: BackupFile.currentVersion, exportedAt: .now, appVersion: appVersion, days: days)
+    }
+
+    nonisolated static func encode(_ file: BackupFile) throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
@@ -164,12 +171,12 @@ final class AutoBackupService {
     func run() async {
         guard isEnabled, let directory else { return }
         do {
-            let data = try backup.exportData()
+            let file = try backup.makeFile()
             let name = Self.fileName(for: .now)
             try await Task.detached(priority: .utility) {
                 let files = FileManager.default
                 try files.createDirectory(at: directory, withIntermediateDirectories: true)
-                try data.write(to: directory.appending(path: name), options: .atomic)
+                try BackupService.encode(file).write(to: directory.appending(path: name), options: .atomic)
                 for old in Self.outdated(try files.contentsOfDirectory(atPath: directory.path)) {
                     try? files.removeItem(at: directory.appending(path: old))
                 }

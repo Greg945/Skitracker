@@ -14,7 +14,12 @@ Sagt am Berg, bis wann man spätestens losfahren muss, um mit den letzten Liften
 - Reserve (`WayHome.Tuning`): 10 min je Lift, Fahrzeiten × 1,3, Pisten nur bis 17:00. Das Können aus der Navi gilt auch hier.
 - Betriebszeiten vom heutigen Stand (`resort-status.md`), sonst die üblichen aus dem Paket. Welche es sind, steht dabei.
 - Mitteilung „Zeit für den Heimweg“ 30 min vorher, nur während einer Aufzeichnung, einmal am Tag, abschaltbar.
-- Nur im Skigebiet und höchstens 300 m vom Pistennetz; sonst steht nichts da.
+- Nur im Skigebiet und höchstens 300 m vom Pistennetz; sonst steht nichts da. Auch nichts, wenn man schon im Ort ist
+  (500 m um eine Talstation).
+- Auf der Liftfahrt gilt der Stand von der Talstation weiter, neu gerechnet wird erst oben.
+- „Geht heute nicht mehr“ steht nur da, wenn es im Netz wirklich keinen Weg gibt. Reicht nur das gewählte Können nicht,
+  heißt es „nur über schwarze Pisten oder Skirouten“.
+- Der Knopf führt zur schnellsten Talstation im Ort, nie nur zu einer Mittelstation.
 - Es bleibt eine Schätzung: Kurzfristige Sperren durch Wind kennt sie erst mit dem nächsten Stand.
 
 ## Referenz-Code
@@ -26,4 +31,4 @@ Sagt am Berg, bis wann man spätestens losfahren muss, um mit den letzten Liften
 Keine geplant.
 
 ## Tests
-`NightFeatureTests` mit dem Ischgl-Paket.
+`StatusTests` mit dem Ischgl-Paket, auch: kein Fehlalarm mitten im Lift, Ziel ist das Tal.

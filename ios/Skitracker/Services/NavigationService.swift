@@ -90,6 +90,18 @@ final class NavigationService {
         return hops.map { SkiRoute(hops: $0, resort: resort, goalTitle: title) }
     }
 
+    /// Schnellster Weg zu einem dieser Orte (nächste Hütte, nächstes WC). Luftlinie sagt am Berg wenig, deshalb wird
+    /// zu jedem geplant.
+    func nearest(of places: [ResortPlace], from start: GeoPoint, resort: Resort) async -> (goal: Goal, route: SkiRoute)? {
+        var best: (goal: Goal, route: SkiRoute)?
+        for place in places {
+            let goal = Goal.point(place.point, title: place.title)
+            guard let route = await preview(to: goal, from: start, resort: resort) else { continue }
+            if route.time < best?.route.time ?? .infinity { best = (goal, route) }
+        }
+        return best
+    }
+
     func preview(to key: String, from start: GeoPoint, resort: Resort) async -> SkiRoute? {
         await preview(to: .group(key), from: start, resort: resort)
     }

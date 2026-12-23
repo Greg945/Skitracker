@@ -692,11 +692,15 @@ struct SegmentDetailView: View {
     let wait: TimeInterval?
     /// Punkte und Abschnitte direkt (laufende Aufnahme); sonst aus dem Speicher.
     var data: TrackData?
+    @State private var comparison: PisteComparison?
 
     var body: some View {
         let resort = environment.resort(id: data?.resortID ?? day.resortID) ?? (data != nil ? environment.defaultResort : nil)
         PageScroll(spacing: Spacing.m) {
-            RunAnalysisSection(day: day, segment: segment, data: data) { figures }
+            RunAnalysisSection(day: day, segment: segment, data: data) {
+                figures
+                if let comparison, let resort { PisteComparisonRow(comparison: comparison, title: resort.title(forGroup: comparison.key)) }
+            }
             if let resort, let matches = segment.matches, !matches.isEmpty { elements(matches, resort) }
             FoldCard("Alle Zahlen", identifier: "segment.numbers") { numbers } footer: { Text("\(segment.pointCount) GPS-Punkte") }
         }
@@ -704,6 +708,16 @@ struct SegmentDetailView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("segment.detail")
+        .task(id: segment.start) { comparison = compare() }
+    }
+
+    private func compare() -> PisteComparison? {
+        guard segment.kind == .run else { return nil }
+        let repository = environment.repository
+        let days = ((try? repository.allDays()) ?? []).filter { !$0.isActive && $0.mode == .ski }
+        var inputs = days.map { RecordBook.DayInput(id: $0.id, date: $0.startDate, segments: repository.segments(of: $0)) }
+        if let data { inputs.append(.init(id: UUID(), date: segment.start, segments: data.segments)) }   // läuft gerade
+        return PisteComparison(run: segment, days: inputs)
     }
 
     /// Vier Werte, die jeder sehen will.
@@ -752,6 +766,40 @@ struct SegmentDetailView: View {
                 StatCell(title: "Gegenanstiege", value: Format.altitude(segment.ascent))
             }
         }
+    }
+}
+
+/// „Deine schnellste von 6 Fahrten“ bzw. „0:12 hinter deiner Bestzeit“, auf derselben Piste.
+struct PisteComparisonRow: View {
+    let comparison: PisteComparison
+    let title: String
+
+    var body: some View {
+        let c = comparison
+        HStack(spacing: Spacing.m) {
+            Image(systemName: c.isBest ? "trophy.fill" : "stopwatch")
+                .font(.headline).foregroundStyle(c.isBest ? Theme.markerInk : Theme.accentText)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(c.isBest ? "Deine schnellste Fahrt auf \(title)" : "\(Format.duration(c.gap)) hinter deiner Bestzeit auf \(title)")
+                    .font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                Text(detail).font(.footnote).monospacedDigit().foregroundStyle(Theme.textSecondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(Spacing.m)
+        .background(c.isBest ? Theme.markerSoft : Theme.cobaltSoft, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("run.comparison")
+    }
+
+    private var detail: String {
+        let c = comparison
+        let day = c.bestOtherDate.formatted(.dateTime.day().month(.abbreviated).year().locale(Locale(identifier: "de_AT")))
+        return c.isBest
+            ? String(localized: "\(Format.duration(c.duration)), bisher \(Format.duration(c.bestOther)) am \(day)")
+            : String(localized: "\(Format.duration(c.duration)), Platz \(c.rank) von \(c.count). Bestzeit \(Format.duration(c.bestOther)) am \(day)")
     }
 }
 

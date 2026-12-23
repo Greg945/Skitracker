@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 /// Technik über alle Skitage: je Tag Sprünge, Kurvenlage, G-Kraft und Tempo, dazu die Bestwerte
 /// („Härtester Schwung“, „Tiefste Kurvenlage“, „Längster Sprung“) für Rekorde, Trends und Sprünge.
@@ -39,44 +40,73 @@ struct TechniqueTotals {
     var totalAirtime: Double { days.reduce(0) { $0 + $1.jumps.reduce(0) { $0 + $1.airtime } } }
     var hasTechnique: Bool { days.contains { $0.maxLean != nil || !$0.jumps.isEmpty } }
 
+    /// Rechnet nur Tage, die noch nicht im `cache` stehen, und das neben dem Hauptthread: Ein voller Skitag hat über
+    /// 20 000 Punkte. Tage ohne Bewegungssensoren kosten nur das Einlesen.
     @MainActor
-    static func compute(days records: [SkiDayRecord], environment: AppEnvironment) -> TechniqueTotals {
+    static func compute(days records: [SkiDayRecord], environment: AppEnvironment) async -> TechniqueTotals {
         var t = TechniqueTotals()
-        for record in records.reversed() where record.mode == .ski {
-            let segments = environment.repository.segments(of: record)
+        let cache = environment.techniqueCache, repository = environment.repository
+        for record in records.reversed() where record.mode == .ski && record.modelContext != nil {
+            let segments = repository.segments(of: record)
             let runs = DaySummary(segments: segments).runs
-            var day = Day(id: record.id, date: record.startDate, runs: runs.count, descent: record.descent,
-                          topSpeed: record.maxSpeed ?? 0)
-            let points = environment.repository.points(of: record)
-            var leans: [Double] = []
-            for (i, run) in runs.enumerated() where run.endIndex < points.count {
-                guard let tech = MotionTechnique.analyze(points[run.startIndex...run.endIndex]) else { continue }
-                day.jumps += tech.jumps
-                day.turns += tech.turns
-                if tech.maxLean > 0 {
-                    leans.append(tech.maxLean)
-                    day.maxLean = max(day.maxLean ?? 0, tech.maxLean)
-                    t.deepestLean = better(t.deepestLean, tech.maxLean, record, i)
-                }
-                if tech.maxG > 0 {
-                    day.maxG = max(day.maxG ?? 0, tech.maxG)
-                    t.hardestTurn = better(t.hardestTurn, tech.maxG, record, i)
-                }
-                for jump in tech.jumps {
-                    t.longestJump = better(t.longestJump, jump.airtime, record, i)
-                    t.highestJump = better(t.highestJump, jump.height, record, i)
-                    if let g = jump.landingG { t.hardestLanding = better(t.hardestLanding, g, record, i) }
-                }
+            let key = Cache.Key(points: record.pointCount, runs: runs.map { [$0.startIndex, $0.endIndex] }, edits: record.editsData)
+            let id = record.id
+            var day = Day(id: id, date: record.startDate, runs: runs.count, descent: record.descent, topSpeed: record.maxSpeed)
+            let techniques: [MotionTechnique?]
+            if let known = cache.days[id], known.key == key {
+                techniques = known.techniques
+            } else {
+                let points = record.edits.trim(repository.storedPoints(of: record))
+                techniques = await Task.detached(priority: .userInitiated) {
+                    runs.map { $0.endIndex < points.count ? MotionTechnique.analyze(points[$0.startIndex...$0.endIndex]) : nil }
+                }.value
+                guard !Task.isCancelled else { return t }
+                cache.days[id] = (key, techniques)
             }
-            if !leans.isEmpty { day.averageLean = leans.reduce(0, +) / Double(leans.count) }
+            t.add(techniques, to: &day)
             t.days.append(day)
         }
         return t
     }
 
-    private static func better(_ old: Best?, _ value: Double, _ day: SkiDayRecord, _ run: Int) -> Best? {
+    private mutating func add(_ techniques: [MotionTechnique?], to day: inout Day) {
+        var leans: [Double] = []
+        for (i, tech) in techniques.enumerated() {
+            guard let tech else { continue }
+            day.jumps += tech.jumps
+            day.turns += tech.turns
+            if tech.maxLean > 0 {
+                leans.append(tech.maxLean)
+                day.maxLean = max(day.maxLean ?? 0, tech.maxLean)
+                deepestLean = Self.better(deepestLean, tech.maxLean, day, i)
+            }
+            if tech.maxG > 0 {
+                day.maxG = max(day.maxG ?? 0, tech.maxG)
+                hardestTurn = Self.better(hardestTurn, tech.maxG, day, i)
+            }
+            for jump in tech.jumps {
+                longestJump = Self.better(longestJump, jump.airtime, day, i)
+                highestJump = Self.better(highestJump, jump.height, day, i)
+                if let g = jump.landingG { hardestLanding = Self.better(hardestLanding, g, day, i) }
+            }
+        }
+        if !leans.isEmpty { day.averageLean = leans.reduce(0, +) / Double(leans.count) }
+    }
+
+    /// Fertig gerechnete Tage, solange die App läuft. Ändern sich Punkte, Fahrten oder Korrekturen, zählt der Eintrag nicht mehr.
+    @MainActor
+    final class Cache {
+        struct Key: Hashable {
+            var points: Int
+            var runs: [[Int]]
+            var edits: Data?
+        }
+        fileprivate(set) var days: [UUID: (key: Key, techniques: [MotionTechnique?])] = [:]
+    }
+
+    private static func better(_ old: Best?, _ value: Double, _ day: Day, _ run: Int) -> Best? {
         guard value > (old?.value ?? -.infinity) else { return old }
-        return Best(value: value, dayID: day.id, date: day.startDate, run: run + 1)
+        return Best(value: value, dayID: day.id, date: day.date, run: run + 1)
     }
 
     /// Gerade durch die Werte (kleinste Quadrate): Steigung je Tag und Wert am Anfang/Ende.

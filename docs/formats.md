@@ -125,6 +125,9 @@ Referenz: `ios/Skitracker/Resources/Resorts/<id>/` (erzeugt mit `ios/Tools/fetch
 aufgemalte Pistennummern `labels` mit `ref`, `x`, `y` in Pixeln des Originalbilds; `labels` darf fehlen).
 `<id>.hours.json` (seit iOS 4.0, darf fehlen): übliche Betriebszeiten, `{"asOf": …, "source": …, "lifts": {"lift:A1": [510, 960]}}`,
 Minuten ab Mitternacht Ortszeit.
+`<id>.pois.json` (seit iOS 4.1, darf fehlen; `ios/Tools/fetch_pois.py`): Orte am Berg aus OpenStreetMap (ODbL),
+`{"asOf": …, "source": …, "places": [{"id": "way/1", "kind": "hut", "name": "Alp Trida", "lat": 46.9, "lon": 10.3}]}`, `kind` = `hut`, `toilet` oder
+`rescue`, `name` darf fehlen.
 Die Dateien sind plattformneutral. Android nutzt dieselben Dateien (beim ersten Sync entscheiden: aus
 `ios/` mit einbinden oder nach `shared/` verschieben).
 Seit iOS 3.0 liest die App aus `runs.geojson` auch die **Höhe je Punkt** (dritte Koordinate) für die Navigation

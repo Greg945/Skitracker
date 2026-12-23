@@ -146,6 +146,48 @@ struct StatusTests {
         #expect(home.latestDeparture(from: GeoPoint(latitude: 48.2, longitude: 16.4)) == nil)
     }
 
+    /// Mitten auf einer Liftfahrt oder daheim im Ort darf nie „kein Weg mehr“ stehen.
+    @Test func neverClaimsStrandedWithoutKnowing() async throws {
+        let resort = try ResortLoader().load("ischgl"), net = SkiNetwork(resort: resort)
+        let hours = try #require(ResortLoader().liftHours("ischgl"))
+        let noon = try #require(ISO8601DateFormatter().date(from: "2026-12-23T12:00:00+01:00"))
+        func service(at p: GeoPoint, ability: SkiNetwork.Ability = .intermediate, status: ResortStatus? = nil) async -> WayHomeService {
+            let s = WayHomeService(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+            await s.update(location: p, resort: resort, network: net, ability: ability, status: status, hours: hours, now: noon, recording: false)
+            return s
+        }
+        let (home, _) = try home()
+        // Punkte ohne Netz ringsum, aber im Skigebiet (über Tälern und Graten)
+        var offNetwork = 0
+        for lift in resort.lifts where lift.length > 1500 {
+            let a = lift.line.first!, b = lift.line.last!
+            let mid = GeoPoint(latitude: (a.latitude + b.latitude) / 2, longitude: (a.longitude + b.longitude) / 2)
+            guard !home.isOnNetwork(mid) else { continue }
+            offNetwork += 1
+            let s = await service(at: mid)
+            #expect(!s.isStranded && s.info == nil, "\(lift.title)")
+        }
+        #expect(offNetwork > 0)
+        let valley = try #require(WayHome.valleyStations(.ischgl, resort).first)
+        #expect(await service(at: valley).info == nil)
+        // Alle Lifte zu: in Samnaun wirklich gestrandet, auch für Könner.
+        let closed = ResortStatus(fetched: noon, updated: noon, lifts: hours.lifts.mapValues { _ in .init(isOpen: false, hours: nil) }, pistes: [:])
+        let samnaun = try bottom("lift:M2", resort)
+        let stranded = await service(at: samnaun, status: closed)
+        #expect(stranded.isStranded && !stranded.needsHarderPistes)
+    }
+
+    /// „Heimweg starten“ führt ganz ins Tal, nicht nur zur Mittelstation.
+    @Test func wayHomeLeadsToTheValley() async throws {
+        let env = AppEnvironment(inMemory: true)
+        let resort = try #require(env.defaultResort)
+        let start = try top("lift:A2", resort)
+        #expect(await env.startWayHome(from: start))
+        let end = try #require(env.navigation.route?.line.last)
+        #expect(WayHome.valleyStations(.ischgl, resort).contains { GeoMath.distance($0, end) < 200 })
+        #expect(env.navigation.route?.goalTitle == "Ischgl")
+    }
+
     @Test func closedLiftsOfTodayOverrideTheUsualHours() throws {
         let hours = LiftHours(asOf: "2026-12-23", source: "", lifts: ["lift:A1": [510, 960], "lift:B1": [540, 960]])
         let status = ResortStatus(fetched: .now, updated: nil, lifts: ["lift:A1": .init(isOpen: false, hours: nil),
