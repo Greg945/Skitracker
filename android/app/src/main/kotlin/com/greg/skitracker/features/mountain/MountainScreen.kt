@@ -99,6 +99,15 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.greg.skitracker.app.AppRouter
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import com.greg.skitracker.core.geo.GeoMath
+import com.greg.skitracker.core.routing.topOfPiste
+import com.greg.skitracker.core.routing.station
+import com.greg.skitracker.core.routing.StationEnd
+import com.greg.skitracker.core.routing.NavigationOrigin
 import com.greg.skitracker.app.AppTab
 import com.greg.skitracker.app.MountainPage
 import com.greg.skitracker.app.Screen
@@ -457,7 +466,9 @@ private fun NavigatePage(resort: Resort) {
     val status by c.resortStatus.status.collectAsState()
     LaunchedEffect(Unit) { c.resortStatus.refresh() }
     val isHere = me != null && resort.manifest.contains(me)
-    val start = if (isHere) me!! else fallbackStart(resort)
+    val origin by c.navigation.origin.collectAsState()
+    var pickingStart by remember { mutableStateOf(false) }
+    val start = origin?.point ?: if (isHere) me!! else fallbackStart(resort)
     fun plan(new: NavigationService.Goal) {
         goal = new; planning = true; failed = false
         scope.launch {
@@ -480,7 +491,7 @@ private fun NavigatePage(resort: Resort) {
         }
     }
     LaunchedEffect(Unit) { c.router.pendingGoal?.let { c.router.pendingGoal = null; plan(it) } }
-    LaunchedEffect(state.ability) { goal?.let { g -> if (route != null) plan(g) } }
+    LaunchedEffect(state.ability, origin) { goal?.let { g -> if (route != null) plan(g) } }
     val destinations = remember(resort, query) {
         val seen = HashSet<String>()
         val out = ArrayList<Destination>()
@@ -495,6 +506,7 @@ private fun NavigatePage(resort: Resort) {
         }
         if (query.isBlank()) out.filter { it.place == null } else out.filter { it.title.contains(query.trim(), ignoreCase = true) }
     }
+    if (pickingStart) StartPicker(resort) { pickingStart = false }
     PageScroll(spacing = Spacing.m) {
         if (state.isActive) Banner("Navigation läuft: ${state.route?.goalTitle ?: ""}", AppColors.accentText, Icons.Filled.Navigation)
         GroupPicker(
@@ -502,9 +514,24 @@ private fun NavigatePage(resort: Resort) {
             listOf(SkiNetwork.Ability.EASY to "Nur blau", SkiNetwork.Ability.INTERMEDIATE to "Bis rot", SkiNetwork.Ability.EXPERT to "Alle"),
             { c.navigation.setAbility(it) },
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Icon(if (isHere) Icons.Filled.MyLocation else Icons.Filled.Place, null, tint = AppColors.textSecondary, modifier = Modifier.size(14.dp))
-            Text(if (isHere) "Start: dein Standort" else "Start: Idalp (du bist gerade nicht im Skigebiet)", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+        Row(
+            Modifier.fillMaxWidth().clickable { pickingStart = true }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            Icon(if (origin == null && isHere) Icons.Filled.MyLocation else Icons.Filled.Place, null, tint = AppColors.textSecondary, modifier = Modifier.size(14.dp))
+            Text(
+                when {
+                    origin != null -> "Start: ${origin!!.title}"
+                    isHere -> "Start: dein Standort"
+                    else -> "Start: Idalp (du bist gerade nicht im Skigebiet)"
+                },
+                Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary,
+            )
+            Text("Ändern", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AppColors.cobalt)
+        }
+        val o = origin
+        if (o != null && isHere && GeoMath.distance(me!!, o.point) > 200) {
+            Text("Unterwegs zählt dein echter Standort: Die Führung plant ab dort neu.", fontSize = 12.sp, color = AppColors.textTertiary)
         }
         val r = route
         val g = goal
@@ -563,6 +590,46 @@ private fun NavigatePage(resort: Resort) {
             }
         }
     }
+}
+
+/** Startort wählen: eigener Standort, Tal- oder Bergstation, oben an einer Piste oder eine Hütte (wie `StartPicker.swift`). */
+@Composable
+private fun StartPicker(resort: Resort, onDismiss: () -> Unit) {
+    val c = LocalContext.current.container
+    var query by remember { mutableStateOf("") }
+    val all = remember(resort) {
+        buildList {
+            for (key in resort.lifts.map { it.groupKey }.distinct().sortedWith { a, b -> PisteCollection.naturalCompare(resort.titleForGroup(a), resort.titleForGroup(b)) }) {
+                val title = resort.titleForGroup(key)
+                resort.station(StationEnd.BOTTOM, key)?.let { add(NavigationOrigin(it, "Talstation $title")) }
+                resort.station(StationEnd.TOP, key)?.let { add(NavigationOrigin(it, "Bergstation $title")) }
+            }
+            for (key in resort.pistes.filter { !it.isArea && !it.ref.isNullOrEmpty() }.map { it.groupKey }.distinct()
+                .sortedWith { a, b -> PisteCollection.naturalCompare(resort.titleForGroup(a), resort.titleForGroup(b)) }) {
+                resort.topOfPiste(key)?.let { add(NavigationOrigin(it, "Oben an ${resort.titleForGroup(key)}")) }
+            }
+            for (h in c.places.filter { it.kind == ResortPlace.Kind.HUT && it.name != null }.sortedBy { it.title }) add(NavigationOrigin(h.point, h.title))
+        }
+    }
+    val shown = if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), ignoreCase = true) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onDismiss) { Text("Abbrechen") } },
+        title = { Text("Start wählen") },
+        text = {
+            Column(Modifier.heightIn(max = 480.dp)) {
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text("Lift, Piste oder Hütte") }, singleLine = true)
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("Mein Standort", Modifier.fillMaxWidth().clickable { c.navigation.setOrigin(null); onDismiss() }.padding(vertical = 10.dp),
+                        fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.cobalt)
+                    for (o in shown.take(150)) {
+                        Text(o.title, Modifier.fillMaxWidth().clickable { c.navigation.setOrigin(o); onDismiss() }.padding(vertical = 8.dp),
+                            fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary, maxLines = 1)
+                    }
+                }
+            }
+        },
+    )
 }
 
 private class Destination(val key: String, val title: String, val isLift: Boolean, val color: Color, val place: ResortPlace? = null) {

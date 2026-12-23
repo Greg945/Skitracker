@@ -22,6 +22,31 @@ class RoutingAndCrewTest {
     private val resort get() = Fixtures.ischgl
     private val net by lazy { SkiNetwork(resort) }
 
+    /** Von jeder wählbaren Station und jeder Piste oben kommt man ins Netz (Startort, wie iOS 4.2). */
+    @Test
+    fun everySelectableStartIsOnTheNetwork() {
+        for (key in resort.lifts.map { it.groupKey }.toSet()) {
+            for (end in StationEnd.entries) {
+                val p = assertNotNull(resort.station(end, key), "$key ohne Station")
+                assertTrue(net.near(p, net.tuning.startRadius).isNotEmpty(), "$key $end")
+            }
+        }
+        for (key in resort.pistes.filter { !it.isArea && !it.ref.isNullOrEmpty() }.map { it.groupKey }.toSet()) {
+            val p = assertNotNull(resort.topOfPiste(key), "$key ohne Anfang")
+            assertTrue(net.near(p, net.tuning.startRadius).isNotEmpty(), key)
+        }
+    }
+
+    /** Mehrere Sektionen: Tal ganz unten in Ischgl, Berg ganz oben auf der Idalp. */
+    @Test
+    fun stationsSpanAllSections() {
+        val sections = resort.lifts.filter { it.groupKey == "lift:A1" }
+        assertTrue(sections.size > 1)
+        val bottom = assertNotNull(resort.station(StationEnd.BOTTOM, "lift:A1"))
+        val top = assertNotNull(resort.station(StationEnd.TOP, "lift:A1"))
+        assertTrue(sections.all { GeoMath.distance(bottom, top) >= GeoMath.length(it.line) * 0.9 })
+    }
+
     @Test
     fun pistesHaveElevationsFromThePackage() {
         assertTrue(resort.pistes.count { it.elevations != null } > resort.pistes.size / 2)

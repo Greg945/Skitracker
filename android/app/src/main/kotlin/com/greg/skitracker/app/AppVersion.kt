@@ -1,18 +1,22 @@
 package com.greg.skitracker.app
 
 /**
- * Versionsstand der Android-App (eigene Zählung, unabhängig von iOS).
- * Bei JEDEM Commit unter android/ erhöhen: `build` +1, `number` bei neuen Funktionen, `date` und `changes` anpassen,
- * und `versionCode`/`versionName` in app/build.gradle.kts gleich halten.
- * Welcher iOS-Stand portiert ist, steht in SYNC.md im Hauptordner.
+ * Versionsstand der Android-App. Seit 23.12.2026 (Gregs Wunsch) **gleich wie iOS**: `NUMBER` und `BUILD` sind die des
+ * iOS-Commits, auf dessen Stand Android gerade ist (beim Sync je übernommenem Commit dessen iOS-Nummern).
+ * Reine Android-Commits zwischen zwei Syncs zählen `PATCH` hoch (Anzeige „Build 39.1“); ein Sync setzt `PATCH` auf 0.
+ * `versionCode` in app/build.gradle.kts = BUILD * 100 + PATCH, damit jedes Update größer ist; `versionName` = NUMBER.
+ * Bei JEDEM Commit unter android/ anpassen, dazu `date` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "1.1"
-    const val BUILD = 31
+    const val NUMBER = "4.2"
+    const val BUILD = 36
+    /** Reine Android-Änderungen seit dem letzten Sync. */
+    const val PATCH = 0
     const val DATE = "23.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Wie iOS 4.2: Vollbild auf Heute, Startort fürs Navi frei wählbar (Station, Piste oben, Hütte); Versionsnummern jetzt gleich wie auf iOS",
         "Heimweg-Hinweis auch auf Heute",
         "Aufbau wie iOS 4.0: weniger Unterseiten, Winter-Auswahl, Rückblick nach dem Skitag, Pistenplan auf Heute",
         "Crew-Treffpunkt und Hinweis, wenn ein Freund nach einem Sturz nicht antwortet",
@@ -47,5 +51,5 @@ object AppVersion {
         "Einstellungen: Akku-Profile, Auto-Start per Mitteilung, Auto-Stopp, Testmodus, Sensoren live",
     )
 
-    val display: String get() = "$NUMBER (Build $BUILD)"
+    val display: String get() = "$NUMBER (Build $BUILD" + (if (PATCH > 0) ".$PATCH" else "") + ")"
 }

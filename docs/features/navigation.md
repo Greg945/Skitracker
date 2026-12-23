@@ -1,6 +1,6 @@
 # Navigation auf der Piste
 
-**Stand:** iOS ✅ seit 3.0, Ansagen und Ziele bei Freunden seit 4.0, Startort wählen seit 4.2 · Android ✅ seit 0.4 (Build 11), Ansagen, Hütten/WCs, Heimweg und Umfahren von Geschlossenem seit 0.8 (Build 27), Ziele bei Freunden und Startort ⏳
+**Stand:** iOS ✅ seit 3.0, Ansagen und Ziele bei Freunden seit 4.0, Startort wählen seit 4.2 · Android ✅ seit 0.4 (Build 11), Ansagen, Hütten/WCs, Heimweg und Umfahren von Geschlossenem seit 0.8 (Build 27), Ziele bei Freunden (Hinführen) seit 1.0, Startort seit 4.2 (Build 36, ohne Punkt auf der Karte)
 
 ## Was es tut
 Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Nieve) und führt unterwegs auf Heute:
@@ -41,6 +41,7 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/routing/` (`SkiRouter.kt`, `NavigationService.kt`), `app/.../features/mountain/MountainScreen.kt` (Navi), `app/.../features/today/NavigationBanner.kt`
 
 ## Plattform-Unterschiede
+- Android: Startort aus einer Liste (Stationen, Piste oben, Hütten, mit Suche); einen Punkt auf der Karte antippen geht noch nicht.
 - Android: Vibration über die Compose-Haptik (bei jedem neuen Schritt, kurz davor, stärker beim Neuplanen).
 - Android: Ansagen mit der deutschen Stimme des Systems (TextToSpeech). In der Tasche läuft die Navi über den Herzschlag der
   Aufzeichnung (alle 3 s). Hütten stehen in der Suche statt in einer eigenen Liste.

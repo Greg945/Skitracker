@@ -114,8 +114,10 @@ app/    com.greg.skitracker.app            Einstieg (SkitrackerApp/AppContainer)
 - **Signaturschlüssel**: Updates einer installierten APK gehen nur mit demselben Schlüssel. Der Schlüssel liegt nie
   im Repo (`*.jks`, `*.keystore` sind ignoriert). Vor der ersten Installation mit Greg klären, auf welchem Rechner
   gebaut wird.
-- **Versionsnummer bei jedem Commit unter `android/` erhöhen**: `app/AppVersion.kt` und `versionCode`/`versionName`
-  in `app/build.gradle.kts`.
+- **Versionsnummer bei jedem Commit unter `android/` anpassen**: `app/AppVersion.kt` und `versionCode`/`versionName`
+  in `app/build.gradle.kts`. Seit 23.12.2026 gleich wie iOS: `NUMBER`/`BUILD` = Nummern des iOS-Commits, auf dessen Stand
+  Android ist; reine Android-Commits zählen `PATCH` (Anzeige „Build 39.1“); `versionCode` = BUILD × 100 + PATCH.
+  Einzelheiten: `../SYNC.md` → „Versionsnummern“.
 
 ## Offene Fragen an Greg
 

@@ -68,7 +68,7 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
             Scaffold(
                 containerColor = AppColors.page,
                 bottomBar = {
-                    NavigationBar(containerColor = AppColors.surfaceRaised) {
+                    if (!(router.fullscreen && router.tab == AppTab.Today)) NavigationBar(containerColor = AppColors.surfaceRaised) {
                         AppTab.entries.forEach { tab ->
                             NavigationBarItem(
                                 selected = tab == router.tab,

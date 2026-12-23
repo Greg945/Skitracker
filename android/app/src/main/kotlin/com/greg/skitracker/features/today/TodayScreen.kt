@@ -41,6 +41,8 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.LocationSearching
 import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
@@ -204,8 +206,13 @@ fun TodayScreen() {
             }
             Spacer(Modifier.weight(1f))
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), horizontalAlignment = Alignment.End) {
-                RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) })
+                val full = c.router.fullscreen
+                if (!full) RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) })
                 if (resort != null) {
+                    RoundIconButton(
+                        if (full) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, if (full) "Vollbild beenden" else "Vollbild",
+                        { c.router.fullscreen = !full },
+                    )
                     RoundIconButton(
                         if (plan) Icons.Filled.Public else Icons.Filled.Map, if (plan) "Karte zeigen" else "Pistenplan zeigen",
                         { c.router.mapMode = if (plan) com.greg.skitracker.app.AppRouter.MapMode.MAP else com.greg.skitracker.app.AppRouter.MapMode.PLAN },
@@ -235,8 +242,10 @@ fun TodayScreen() {
         if (navState.isActive) NavigationBanner(Modifier.padding(horizontal = Spacing.m))
         }
 
+        // Start und Ende eines Skitags beenden das Vollbild.
+        LaunchedEffect(live.isRecording) { c.router.fullscreen = false }
         // Zeitregler der Sonne und Tafel
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        if (!c.router.fullscreen) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
         SunTimePanel(Modifier.fillMaxWidth().padding(horizontal = Spacing.m))
         Surface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s)

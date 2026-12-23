@@ -27,6 +27,14 @@ class NavigationService(
     private val saveSpeaks: (Boolean) -> Unit = {},
     private val now: () -> Double = { System.currentTimeMillis() / 1000.0 },
 ) {
+    /**
+     * Selbst gewählter Start für die Planung; null = eigener Standort. Gilt bis zum Beenden der App, damit morgen
+     * niemand versehentlich von der Hütte von gestern losgeschickt wird.
+     */
+    private val _origin = kotlinx.coroutines.flow.MutableStateFlow<NavigationOrigin?>(null)
+    val origin: kotlinx.coroutines.flow.StateFlow<NavigationOrigin?> = _origin
+    fun setOrigin(o: NavigationOrigin?) { _origin.value = o }
+
     /** Ziel einer Route: Piste (ihr Start), Lift (Talstation) oder ein fester Punkt. */
     sealed interface Goal {
         data class Group(val key: String) : Goal

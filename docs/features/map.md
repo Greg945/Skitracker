@@ -18,7 +18,7 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
   Sonne wieder ihren eigenen Knopf (`sun.md`); ein Knopf wählt, welcher Skitag auf der Karte liegt. Geschlossene Pisten und Lifte sind auf der Karte blass (`resort-status.md`).
 - Sonnige Pisten sind auf Karte und Pistenplan markiert (`sun.md`); auf dem Pistenplan öffnet Antippen einer
   Pistennummer das Detailblatt (Fangradius 30 pt).
-- **Vollbild** (seit iOS 4.2, Android ⏳): Knopf neben dem Umschalter. Tafel, Tab-Leiste und Zahnrad verschwinden, Umschalter,
+- **Vollbild** (seit iOS 4.2, Android 4.2): Knopf neben dem Umschalter. Tafel, Tab-Leiste und Zahnrad verschwinden, Umschalter,
   Sonne, Standort, Navigationsleiste und Quellenangabe bleiben. Derselbe Knopf führt zurück; Start und Ende eines
   Skitags beenden das Vollbild.
 - Ohne GPU (Simulator/VM) vereinfachte schematische Karte.

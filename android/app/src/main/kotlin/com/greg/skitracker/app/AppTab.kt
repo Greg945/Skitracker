@@ -46,6 +46,8 @@ class AppRouter {
     var profilePage by mutableStateOf(ProfilePage.ME)
     /** „Heute“ zeigt die Karte oder den Pistenplan. */
     var mapMode by mutableStateOf(MapMode.MAP)
+    /** Vollbild auf Heute: Tafel, Tab-Leiste und Zahnrad weg. */
+    var fullscreen by mutableStateOf(false)
     /** Welcher Winter in Verlauf und Profil zählt. */
     var seasonFilter by mutableStateOf<com.greg.skitracker.core.analysis.SeasonFilter>(com.greg.skitracker.core.analysis.SeasonFilter.Latest)
     /** Unter „Pisten & Lifte“: Lifte statt Pisten. */

@@ -6,6 +6,18 @@ Ablauf: siehe [`CLAUDE.md`](CLAUDE.md) → „Sync“. Was fehlt, zeigt `scripts
 **Sync-Punkt** = der letzte Commit der Quellplattform, der vollständig erledigt ist (übernommen oder bewusst
 ausgelassen). Alles danach unter `ios/` bzw. `android/` ist noch offen.
 
+## Versionsnummern (Gregs Wunsch vom 23.12.2026)
+
+Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stände vergleichen kann:
+
+- Beim Sync bekommt jeder Android-Commit die Nummern des iOS-Commits, den er übernimmt (z. B. iOS 4.4, Build 39 →
+  Android 4.4, Build 39). Nach dem Sync steht Android auf den Nummern des Sync-Punkts.
+- Reine Android-Änderungen zwischen zwei Syncs (Fehlerbehebungen) zählen nur `PATCH` hoch: Anzeige „4.4 (Build 39.1)“.
+  Der nächste Sync setzt `PATCH` wieder auf 0.
+- `versionCode` = Build × 100 + PATCH (Build 39 → 3900, 39.1 → 3901). So ist jedes Update größer als das vorige, auch
+  gegenüber den alten Android-Nummern bis Build 31, und die App muss nie deinstalliert werden.
+- iOS zählt weiter selbst (`ios/CLAUDE.md`); iOS übernimmt keine Android-Nummern.
+
 ## Aktuelle Sync-Punkte
 
 | Richtung | Sync-Punkt | Stand Quelle | Stand Ziel | Bemerkung |
