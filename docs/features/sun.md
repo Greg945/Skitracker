@@ -25,7 +25,8 @@ sonnig ist.
   in 72 Richtungen bis 25 km, aus dem Offline-Gelände: 30-m-Raster im Skigebiet (Zoom 12), 150-m-Raster ringsum
   (Zoom 9, sonst 8, 7), 2 m Augenhöhe, Erdkrümmung berücksichtigt.
 - Alles offline. Wolken kennt die Rechnung nicht; nur wenn das gespeicherte Wetter jünger als 2 h ist und am Berg
-  Wettercode ≥ 3 meldet, erscheint der Hinweis.
+  Wettercode ≥ 3 meldet, erscheint der Hinweis; im Pistenblatt nur, wenn die Piste gerade sonst in der Sonne läge
+  (nachts und im Bergschatten nicht). Die Sonnendauer steht als „3 h 40 min“ (iOS 3.5 Build 29, Android 0.6 Build 24).
 - Uhrzeiten und Kalendertag in Europe/Vienna, unabhängig von der Zeitzone des Geräts.
 - Akku: Aufbau einmal je App-Start, danach alle 5 min neu, nur bei sichtbarer Karte bzw. sichtbarem Plan und im Vordergrund.
 
