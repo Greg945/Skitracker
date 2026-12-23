@@ -33,7 +33,7 @@ struct StopSkiDayIntent: AppIntent {
         let summary = tracking.summary
         let descent = tracking.metrics.descent
         tracking.stop()
-        return .result(dialog: "Skitag gespeichert: \(summary.runs.count) Abfahrten, \(Format.altitude(descent)) bergab.")
+        return .result(dialog: "Skitag gespeichert: \(Format.runs(summary.runs.count)), \(Format.altitude(descent)) bergab.")
     }
 }
 
@@ -47,7 +47,7 @@ struct SkiDayStatusIntent: AppIntent {
         guard tracking.isRecording else { return .result(dialog: "Gerade läuft kein Skitag.") }
         let m = tracking.metrics
         let runs = SegmentDetector.detect(tracking.livePoints).filter { $0.kind == .run }.count
-        return .result(dialog: "\(runs) Abfahrten, \(Format.altitude(m.descent)) bergab, Höchsttempo \(Format.speed(m.maxSpeed)).")
+        return .result(dialog: "\(Format.runs(runs)), \(Format.altitude(m.descent)) bergab, Höchsttempo \(Format.speed(m.maxSpeed)).")
     }
 }
 

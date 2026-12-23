@@ -513,7 +513,7 @@ private struct DayRow: View {
                         Text("Test beim Gehen").font(.caption.weight(.bold)).foregroundStyle(Theme.accentText)
                     }
                 }
-                Text("\(day.runCount) Abfahrten · \(Format.altitude(day.descent))")
+                Text("\(Format.runs(day.runCount)) · \(Format.altitude(day.descent))")
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(Theme.textSecondary)

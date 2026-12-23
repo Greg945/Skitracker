@@ -40,7 +40,7 @@ struct RunsBarChart: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).appText(.eyebrow).foregroundStyle(Theme.textPrimary)
                 Spacer()
-                Text("\(runs.count) Fahrten auf \(pisteCount) Pisten")
+                Text(Format.rides(runs.count, pistes: pisteCount))
                     .font(.caption.weight(.bold))
                     .foregroundStyle(Theme.textSecondary)
             }

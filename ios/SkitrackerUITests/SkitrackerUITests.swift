@@ -183,11 +183,13 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(count.waitForExistence(timeout: 10))
         XCTAssertTrue(count.label.contains("5"), "Schwünge: \(count.label)")
         attachScreenshot(app, name: "F2-Schwuenge")
-        for _ in 0..<8 where !app.segmentedControls["run.coloring"].isHittable { app.swipeDown() }
+        let lean = app.buttons["Kurvenlage"].firstMatch
+        for _ in 0..<8 where !(lean.exists && lean.isHittable) { app.swipeDown() }
         sleep(2)   // Karte fertig zeichnen lassen
         attachScreenshot(app, name: "F3-Karte-Tempo")
-        let lean = app.segmentedControls["run.coloring"].buttons["Kurvenlage"]
-        if lean.exists { lean.tap() }
+        lean.tap()
+        let legend = app.descendants(matching: .any)["Farbskala Kurvenlage von 0 bis 60 Grad"].firstMatch
+        XCTAssertTrue(legend.waitForExistence(timeout: 5), "Legende der Kurvenlage fehlt")
         sleep(2)
         attachScreenshot(app, name: "F4-Karte-Kurvenlage")
 
@@ -458,12 +460,14 @@ final class SkitrackerUITests: XCTestCase {
                                "-trackingReplay", "ischgl_technique_demo.skireplay",
                                "-trackingReplaySpeed", "40"]
         app.launch()
-        app.buttons["today.start"].tap()
-        let expand = app.buttons["today.expand"]
-        XCTAssertTrue(expand.waitForExistence(timeout: 10))
-        expand.tap()
+        let start = app.buttons["today.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(app.buttons["today.stop"].waitForExistence(timeout: 10), "Aufzeichnung läuft nicht")
+        app.buttons["today.expand"].tap()
         let card = app.descendants(matching: .any)["today.technique"].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        // Die Karte erscheint erst mit den ersten Technik-Werten, also nach der Liftfahrt am Anfang.
+        XCTAssertTrue(card.waitForExistence(timeout: 90))
         // Warten, bis eine Abfahrt läuft (Winkel wird angezeigt)
         let lean = app.descendants(matching: .any)["today.technique.lean"].firstMatch
         var inRun = false
@@ -856,11 +860,10 @@ final class SkitrackerUITests: XCTestCase {
     /// Von einer Unterseite zurück und das Einstellungen-Blatt schließen.
     private func closeSettings(_ app: XCUIApplication) {
         let done = app.buttons["settings.done"]
-        // Zurück-Knopf heißt wie die Startseite; das Zahnrad trägt dieselbe Beschriftung, daher ohne dessen ID.
-        let back = app.navigationBars.buttons.matching(
-            NSPredicate(format: "label == 'Einstellungen' AND identifier != 'open.settings'")).firstMatch
-        for _ in 0..<4 where !done.isHittable && back.exists {
-            back.tap()
+        // Das Blatt liegt zuoberst: Nur sein Zurück-Knopf ist antippbar, auch aus tieferen Unterseiten.
+        let backs = app.navigationBars.buttons.matching(identifier: "BackButton")
+        for _ in 0..<4 where !(done.exists && done.isHittable) {
+            backs.allElementsBoundByIndex.last { $0.isHittable }?.tap()
             sleep(1)
         }
         done.tap()

@@ -21,6 +21,18 @@ enum Format {
         return m.formatted(.number.precision(.fractionLength(0))) + " m"
     }
 
+    /// „1 Abfahrt“, „5 Abfahrten“
+    static func runs(_ count: Int) -> String {
+        count == 1 ? String(localized: "1 Abfahrt") : String(localized: "\(count) Abfahrten")
+    }
+
+    /// „1 Fahrt auf 1 Piste“, „18 Fahrten auf 11 Pisten“; ohne erkannte Piste nur „1 Fahrt“.
+    static func rides(_ count: Int, pistes: Int) -> String {
+        let rides = count == 1 ? String(localized: "1 Fahrt") : String(localized: "\(count) Fahrten")
+        guard pistes > 0 else { return rides }
+        return rides + " " + (pistes == 1 ? String(localized: "auf 1 Piste") : String(localized: "auf \(pistes) Pisten"))
+    }
+
     /// Flugzeit → „Sprung 0,6 s“
     static func jump(_ airtime: Double) -> String {
         String(localized: "Sprung") + " " + airtime.formatted(.number.precision(.fractionLength(1))) + " s"

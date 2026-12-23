@@ -497,6 +497,14 @@ Harte Regeln:
   Lehre: Die Entwicklungs-VM stürzt unter Last mit einer Kernel-Panik ab (`pmap_page_protect`, Prozess `bluetoothd`): Builds
   mit `-jobs 3` und `nice`, nur ein Lauf gleichzeitig, Zwischenstände früh sichern.
 
+- 23.12.2026: **Build 34: 4.x am iPhone getestet.** 293 Unit-Tests grün, jeder UI-Test auf 4.1 mindestens einmal grün (in drei
+  Läufen, danach nur Texte und Tests geändert). Texte mit Anzahl über `Format.runs`/`Format.rides` („1 Abfahrt“).
+  Lehren: Vor UI-Tests fragt iOS am iPhone nach dem Code („Timed out while enabling automation mode“). Während der UI-Tests
+  darf niemand das iPhone benutzen (Tipps gehen verloren, Videos nehmen fremde Apps auf). `GroupPicker` ist kein
+  `segmentedControl`; optionale Schritte (`if x.exists`) im Test immer mit einer Prüfung absichern. Im UI-Test ist der Abruf von
+  ischgl.com aus (`-statusSample` zeigt Beispielwerte).
+  Offen: `developmentRegion` ist noch `en`, dadurch schreibt iOS manche Daten englisch („25. Dec 2026 at 18:45“).
+
 ## Offene Fragen
 
 Derzeit keine. Gregs Antworten vom 5.12.2026 stehen in `Docs/PLAN.md` Abschnitt 11.

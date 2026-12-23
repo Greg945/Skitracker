@@ -142,7 +142,7 @@ struct TodayBoard: View {
                 .contentTransition(.numericText(value: Double(kmh)))
             Text("km/h").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textSecondary)
             Spacer()
-            Text("\(tracking.summary.runs.count) Abfahrten · \(Format.altitude(tracking.metrics.descent))")
+            Text("\(Format.runs(tracking.summary.runs.count)) · \(Format.altitude(tracking.metrics.descent))")
                 .font(.subheadline)
                 .monospacedDigit()
                 .foregroundStyle(Theme.textSecondary)
