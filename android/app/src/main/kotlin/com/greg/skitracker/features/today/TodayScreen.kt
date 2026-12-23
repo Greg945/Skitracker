@@ -389,7 +389,16 @@ private fun ActivityRow(live: TrackingSession.Live) {
 /** Fahrten-Seite der Tafel: Balken je Abfahrt (Farbe der Piste) und die Liste. */
 @Composable
 private fun RunsContent(live: TrackingSession.Live, resort: com.greg.skitracker.core.domain.Resort?, selected: Int?, onSelect: (Int?) -> Unit) {
-    val runs = live.summary.runs
+    val tracking = LocalContext.current.container.tracking
+    // Pisten der fertigen Abfahrten, je Startzeit (die laufende bleibt offen)
+    var runMatches by remember { mutableStateOf<Map<Double, com.greg.skitracker.core.tracking.DayAnalyzer.FinishedRun>>(emptyMap()) }
+    val finished = live.segments.dropLast(1).count { it.kind == com.greg.skitracker.core.domain.SegmentKind.RUN }
+    LaunchedEffect(finished, resort) {
+        if (resort != null) runMatches = tracking.matchFinishedRuns(runMatches, resort)
+    }
+    val runs = live.summary.runs.map { run ->
+        runMatches[run.start]?.takeIf { it.end == run.end }?.let { run.copy(matches = it.matches) } ?: run
+    }
     if (runs.isEmpty()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
             Doodle(DoodleKind.SKIS, 48.dp, blob = AppColors.cobaltSoft)
@@ -474,7 +483,7 @@ private fun CompactLive(live: TrackingSession.Live, onClick: () -> Unit) {
         Text("${(live.metrics.currentSpeed * 3.6).roundToInt()}", style = MaterialTheme.typography.headlineMedium, color = AppColors.textPrimary)
         Text("km/h", color = AppColors.textSecondary)
         Spacer(Modifier.weight(1f))
-        Text("${live.summary.runs.size} Abfahrten · ${Format.altitude(live.metrics.descent)}", color = AppColors.textSecondary, maxLines = 1)
+        Text("${Format.runs(live.summary.runs.size)} · ${Format.altitude(live.metrics.descent)}", color = AppColors.textSecondary, maxLines = 1)
     }
 }
 

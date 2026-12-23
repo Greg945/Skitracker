@@ -139,6 +139,7 @@ class AppContainer(val context: Context) {
         tracking.resortRegion = region
         tracking.fallDetector = FallDetector(liftBases = defaultResort?.lifts?.mapNotNull { it.line.firstOrNull() } ?: emptyList())
         tracking.onFall = { alert -> Notifications.fall(context, alert) }
+        tracking.onFallCleared = { Notifications.clearFall(context) }
         tracking.battery = AndroidBatteryMeter(context, settings)
         tracking.makeRecorder = {
             val s = settings.source.value

@@ -1,6 +1,6 @@
 # Skitag korrigieren
 
-**Stand:** iOS ✅ seit 4.0 · Android ⏳
+**Stand:** iOS ✅ seit 4.0 · Android ✅ seit 0.7 (Build 26)
 
 ## Was es tut
 Bringt einen falsch aufgezeichneten Tag in Ordnung, z. B. wenn die Heimfahrt im Auto mitgezählt hat.
@@ -17,10 +17,10 @@ Bringt einen falsch aufgezeichneten Tag in Ordnung, z. B. wenn die Heimfahrt im 
 
 ## Referenz-Code
 - iOS: `Core/Tracking/DayEdits.swift`, `DayRepository.setEdits`, `Features/History/DayEditView.swift`
-- Android: `android/...` (noch nicht gebaut)
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/tracking/DayEdits.kt`, `DayStore.setEdits`, `app/.../features/history/DayEditScreen.kt`
 
 ## Plattform-Unterschiede
-Bis Android die Korrekturen kennt, zeigt es einen importierten Tag unkorrigiert.
+Android: Anfang und Ende mit einem Doppelregler statt zwei Reglern. Der Einstieg aus dem Rückblick nach dem Skitag kommt mit dem neuen Aufbau.
 
 ## Tests
-`NightFeatureTests`: abschneiden und zurücknehmen, Lift/Abfahrt tauschen, Neuberechnung, Backup hin und zurück.
+iOS `NightFeatureTests`, Android `DayEditsTest`: abschneiden und zurücknehmen, Lift/Abfahrt tauschen, Neuberechnung, Backup hin und zurück.

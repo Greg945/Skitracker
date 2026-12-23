@@ -25,6 +25,10 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
         val cooldown: Double = 600.0,
         val minImpact: Double = 1.5,
         val impactWindow: Double = 5.0,
+        /** Wer danach so weit weg (m) und so lange (s) so schnell (m/s) fährt, dem geht es gut: Hinweis zurücknehmen. */
+        val recoveredDistance: Double = 100.0,
+        val recoveredSpeed: Double = 4.0,
+        val recoveredFor: Double = 5.0,
     )
 
     data class Alert(val time: Time, val coordinate: GeoPoint, val speedBefore: Double)
@@ -35,6 +39,24 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
     private var candidate: Candidate? = null
     private var lastAlert: Time? = null
     private val impacts = mutableListOf<Pair<Time, Double>>()
+    /** Seit wann nach einem Hinweis wieder gefahren wird. */
+    private var ridingSince: Time? = null
+
+    /** Fährt nach dem Hinweis [alert] wieder jemand weiter? Dann war es kein Sturz, oder er ist glimpflich ausgegangen. */
+    fun hasRecovered(alert: Alert, r: LocationReading): Boolean {
+        val v = r.speed
+        if (r.horizontalAccuracy > 30 || v == null || v < tuning.recoveredSpeed ||
+            GeoMath.distance(alert.coordinate, r.coordinate) < tuning.recoveredDistance
+        ) {
+            ridingSince = null
+            return false
+        }
+        val since = ridingSince ?: r.timestamp
+        ridingSince = since
+        if (r.timestamp - since < tuning.recoveredFor) return false
+        ridingSince = null
+        return true
+    }
 
     /** Merkt sich die Stöße der Bewegungssensoren. */
     fun noteMotion(m: MotionReading) {

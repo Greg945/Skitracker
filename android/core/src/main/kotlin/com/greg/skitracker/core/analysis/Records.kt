@@ -43,7 +43,7 @@ class RecordBook(days: List<DayInput>) {
         for (day in days) {
             val summary = DaySummary(day.segments)
             runCount += summary.runs.size
-            val dayDescent = summary.runs.sumOf { it.descent }
+            val dayDescent = day.descent ?: summary.runs.sumOf { it.descent }
             totalDescent += dayDescent
             consider(Entry.Kind.MOST_DESCENT_DAY, dayDescent, day)
             consider(Entry.Kind.MOST_RUNS_DAY, summary.runs.size.toDouble(), day)
@@ -134,13 +134,7 @@ class PisteCollection(resort: Resort, records: RecordBook) {
     fun items(level: Level) = items.filter { it.level == level }
 
     init {
-        val byKey = mutableMapOf<String, com.greg.skitracker.core.domain.Piste>()
-        for (p in resort.pistes) {
-            if (p.isArea || p.isConnection || p.ref.isNullOrEmpty()) continue
-            val old = byKey[p.groupKey]
-            if (old != null && old.length >= p.length) continue
-            byKey[p.groupKey] = p
-        }
+        val byKey = numberedPistes(resort)
         items = byKey.map { (key, p) ->
             Item(key, p.ref!!, p.title, Level.of(p.difficulty), p.difficulty, records.pistes[key]?.count ?: 0)
         }.sortedWith { a, b -> naturalCompare(a.ref, b.ref) }
@@ -202,6 +196,21 @@ class PisteCollection(resort: Resort, records: RecordBook) {
     }
 
     companion object {
+        /**
+         * Die Pisten, die überall in der App als „Pisten des Skigebiets“ gezählt werden: mit Nummer, ohne
+         * Verbindungswege. Je Nummer der längste Weg.
+         */
+        fun numberedPistes(resort: Resort): Map<String, com.greg.skitracker.core.domain.Piste> {
+            val byKey = mutableMapOf<String, com.greg.skitracker.core.domain.Piste>()
+            for (p in resort.pistes) {
+                if (p.isArea || p.isConnection || p.ref.isNullOrEmpty()) continue
+                val old = byKey[p.groupKey]
+                if (old != null && old.length >= p.length) continue
+                byKey[p.groupKey] = p
+            }
+            return byKey
+        }
+
         /** Wie `localizedStandardCompare`: Zahlen in Texten als Zahlen vergleichen („2“ < „10“). */
         fun naturalCompare(a: String, b: String): Int {
             val re = Regex("""\d+|\D+""")

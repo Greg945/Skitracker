@@ -37,8 +37,10 @@ val PisteCollection.nextMilestone: Milestone?
 /** Nächstgelegene noch nicht gefahrene Piste (Abstand zum nächsten Punkt ihrer Linie). */
 fun PisteCollection.nearestUndriven(
     point: GeoPoint, resort: Resort, allowed: Set<PisteCollection.Level> = PisteCollection.Level.entries.toSet(),
+    /** Heute geschlossene Pisten (`groupKey`). */
+    excluding: Set<String> = emptySet(),
 ): Pair<PisteCollection.Item, Double>? {
-    val open = items.filter { !it.driven && it.level != null && it.level in allowed }.associateBy { it.key }
+    val open = items.filter { !it.driven && it.key !in excluding && it.level != null && it.level in allowed }.associateBy { it.key }
     if (open.isEmpty()) return null
     var best: Pair<PisteCollection.Item, Double>? = null
     for (piste in resort.pistes) {

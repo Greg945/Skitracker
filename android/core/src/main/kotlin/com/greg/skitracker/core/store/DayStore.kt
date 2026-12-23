@@ -5,6 +5,7 @@ import com.greg.skitracker.core.domain.Time
 import com.greg.skitracker.core.fusion.FusedRun
 import com.greg.skitracker.core.fusion.FusedRunCodec
 import com.greg.skitracker.core.tracking.DayAnalyzer
+import com.greg.skitracker.core.tracking.DayEdits
 import com.greg.skitracker.core.tracking.Segment
 import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.tracking.TrackPoint
@@ -54,6 +55,8 @@ data class DayRecord(
     val chunkCount: Int = 0,
     /** Name der Rohdatei des Tages (`.skireplay` + `.skimotion`), falls aufgezeichnet. */
     val rawReplayName: String? = null,
+    /** Korrekturen von Hand; null = unverändert. Schreiben nur über [DayStore.setEdits]. */
+    val edits: DayEdits? = null,
 ) {
     val mode: TrackingMode get() = TrackingMode.fromRaw(trackingMode) ?: TrackingMode.SKI
 }
@@ -84,8 +87,12 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
 
     fun day(id: String): DayRecord? = _days.value.firstOrNull { it.id.equals(id, ignoreCase = true) }
 
-    /** Alle Punkte eines Tages in zeitlicher Reihenfolge, Höhe nachträglich geprüft ([VerticalReanalysis]). */
-    fun points(day: DayRecord): List<TrackPoint> = VerticalReanalysis.analyze(storedPoints(day)).points
+    /** Alle Punkte eines Tages in zeitlicher Reihenfolge, Höhe nachträglich geprüft ([VerticalReanalysis]),
+     *  ohne das, was von Hand abgeschnitten wurde ([DayEdits]). */
+    fun points(day: DayRecord): List<TrackPoint> = VerticalReanalysis.analyze(trimmedPoints(day)).points
+
+    /** Gespeicherte Punkte ohne das Abgeschnittene. */
+    fun trimmedPoints(day: DayRecord): List<TrackPoint> = day.edits?.trim(storedPoints(day)) ?: storedPoints(day)
 
     /** Punkte so, wie sie gespeichert sind (Backup). */
     @Synchronized
@@ -111,9 +118,9 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
     /** Abschnitte eines Tages; berechnet und speichert sie neu, wenn sie fehlen oder veraltet sind. */
     fun segments(day: DayRecord): List<Segment> {
         storedSegments(day)?.let { return it }
-        val result = analyzer(day.mode).analyze(storedPoints(day))
-        runCatching { store(result, day) }
-        return result.segments
+        val result = analyzer(day.mode).analyze(trimmedPoints(day))
+        val stored = runCatching { store(result, day) }.isSuccess
+        return if (stored) storedSegments(day(day.id) ?: day) ?: result.segments else result.segments
     }
 
     /** Zeiträume mit Höhe aus dem GPS (aus der letzten Auswertung). */
@@ -232,7 +239,11 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
     @Synchronized
     fun store(result: DayAnalyzer.Result, day: DayRecord): DayRecord {
         val current = day(day.id) ?: day
-        val segments = result.segments
+        var segments = current.edits?.apply(result.segments) ?: result.segments
+        if (segments != result.segments) {
+            val resort = analyzer.resortFor(result.points)
+            if (resort != null) segments = DayAnalyzer.rematch(segments, result.segments, result.points, resort)
+        }
         writeAtomic(
             File(dir(current.id), SEGMENTS),
             json.encodeToString(ListSerializer(Segment.serializer()), segments).toByteArray(),
@@ -252,6 +263,35 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
         )
         save(updated)
         return updated
+    }
+
+    /** Übernimmt Korrekturen und rechnet den Tag neu. Leere Korrekturen stellen die alten Werte wieder her. */
+    @Synchronized
+    fun setEdits(new: DayEdits, day: DayRecord): DayRecord {
+        val current = day(day.id) ?: day
+        val original = current.edits?.original ?: DayEdits.Totals(
+            startDate = current.startDate, endDate = current.endDate, distance = current.distance,
+            movingTime = current.movingTime, maxSpeed = current.maxSpeed, ascent = current.ascent,
+            descent = current.descent, maxAltitude = current.maxAltitude, minAltitude = current.minAltitude,
+        )
+        val edits = new.copy(original = original)
+        val trimmed = edits.trim(storedPoints(current))
+        require(trimmed.size >= 2) { "So bliebe vom Skitag nichts übrig." }
+        val analyzer = analyzer(current.mode)
+        val totals = if (edits.isTrimmed) {
+            DayEdits.totals(VerticalReanalysis.analyze(trimmed).points, analyzer.tuning,
+                if (edits.trimEnd == null) original.endDate else null) ?: original
+        } else original
+        val updated = current.copy(
+            edits = if (edits.isEmpty) null else edits,
+            startDate = totals.startDate, endDate = totals.endDate, distance = totals.distance,
+            movingTime = totals.movingTime, maxSpeed = totals.maxSpeed, ascent = totals.ascent, descent = totals.descent,
+            maxAltitude = totals.maxAltitude, minAltitude = totals.minAltitude, pointCount = trimmed.size,
+        )
+        save(updated)
+        val result = analyzer.analyze(trimmed)
+        // Korrigierte Höhenmeter nicht über die Werte aus dem Zuschnitt legen
+        return store(result.copy(correctedElevation = if (edits.isTrimmed) null else result.correctedElevation), updated)
     }
 
     @Synchronized
@@ -279,6 +319,7 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
                 descent = d.descent, maxAltitude = d.maxAltitude, minAltitude = d.minAltitude,
                 pointCount = d.pointCount, mode = if (d.mode == TrackingMode.SKI) null else d.trackingMode,
                 points = storedPoints(d),
+                edits = d.edits?.takeIf { !it.isEmpty },
                 fusedRuns = fusedEntries(d).sortedBy { it.startDate }.mapNotNull { e ->
                     File(dir(d.id), "fused/${e.file}").takeIf { it.exists() }?.let {
                         BackupFile.FusedRun(e.startDate, e.endDate, e.algorithmVersion, it.readBytes())
@@ -300,6 +341,7 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
                 maxSpeed = d.maxSpeed, ascent = d.ascent, descent = d.descent, maxAltitude = d.maxAltitude,
                 minAltitude = d.minAltitude, pointCount = d.pointCount,
                 trackingMode = (TrackingMode.fromRaw(d.mode) ?: TrackingMode.SKI).raw,
+                edits = d.edits?.takeIf { !it.isEmpty },
             )
             val dir = dir(day.id)
             if (d.points.isNotEmpty()) {
@@ -310,7 +352,7 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
             // Fusionierte Abfahrten mitsichern: Die Rohdaten werden nach einiger Zeit gelöscht.
             for (f in d.fusedRuns) storeFusedPayload(f.payload, f.startDate, f.endDate, f.algorithmVersion, day)
             // Abschnitte werden nicht gesichert, sondern aus den Punkten neu berechnet.
-            store(analyzer(day.mode).analyze(d.points), day)
+            store(analyzer(day.mode).analyze(d.edits?.trim(d.points) ?: d.points), day)
             imported++
         }
         return imported

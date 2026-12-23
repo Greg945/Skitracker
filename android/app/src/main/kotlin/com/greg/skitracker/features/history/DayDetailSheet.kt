@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
@@ -199,6 +200,7 @@ fun DayDetailScreen(dayID: String) {
                 Box {
                     RoundIconButton(Icons.Filled.MoreVert, "Mehr", { menu = true }, size = 40.dp)
                     DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem(text = { Text("Tag korrigieren") }, leadingIcon = { Icon(Icons.Filled.ContentCut, null) }, onClick = { menu = false; nav.push(Screen.DayEdit(dayID)) })
                         DropdownMenuItem(text = { Text("Notiz bearbeiten") }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menu = false; editNote = true })
                         DropdownMenuItem(text = { Text("Skitag löschen", color = AppColors.danger) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = AppColors.danger) }, onClick = { menu = false; confirmDelete = true })
                     }

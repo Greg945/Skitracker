@@ -451,6 +451,7 @@ private fun NavigatePage(resort: Resort) {
         goal = key; planning = true; failed = false
         scope.launch {
             val r = c.navigation.preview(key, start, resort)
+            if (goal != key) return@launch   // inzwischen anderes Ziel angetippt
             planning = false
             route = r
             failed = r == null

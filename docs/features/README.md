@@ -38,7 +38,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Tempo am Sperrbildschirm](lock-screen.md) | ✅ | ⏳ |
 | [Offene Lifte und Pisten, Lawinenstufe](resort-status.md) | ✅ | ⏳ |
 | [Letzter Heimweg](way-home.md) | ✅ | ⏳ |
-| [Skitag korrigieren](day-edit.md) | ✅ | ⏳ |
+| [Skitag korrigieren](day-edit.md) | ✅ | ✅ |
 | [App aktualisieren](app-update.md) | ✅ | ⏳ |
 
 iOS 4.0 (23.12.2026) hat außerdem den Aufbau gestrafft und bekannte Funktionen erweitert (Stundenwetter, automatisches Backup,

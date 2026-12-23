@@ -1,0 +1,25 @@
+package com.greg.skitracker.core.safety
+
+import com.greg.skitracker.core.domain.GeoPoint
+import com.greg.skitracker.core.sensors.LocationReading
+import kotlin.test.Test
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class FallRecoveryTest {
+    private val at = GeoPoint(46.98, 10.31)
+    private fun r(t: Double, dLat: Double, speed: Double) =
+        LocationReading(timestamp = t, coordinate = GeoPoint(46.98 + dLat, 10.31), altitude = 2000.0, horizontalAccuracy = 5.0, verticalAccuracy = 5.0, speed = speed)
+
+    @Test fun ridingOnWithdrawsTheAlert() {
+        val d = FallDetector()
+        val alert = FallDetector.Alert(0.0, at, 12.0)
+        assertFalse(d.hasRecovered(alert, r(1.0, 0.0005, 6.0)))   // 55 m: noch zu nah
+        assertFalse(d.hasRecovered(alert, r(2.0, 0.0011, 6.0)))   // 120 m, Beginn
+        assertFalse(d.hasRecovered(alert, r(5.0, 0.0013, 6.0)))
+        assertTrue(d.hasRecovered(alert, r(7.0, 0.0015, 6.0)))    // 5 s schnell und weit weg
+        // Langsam (Bergrettung trägt ab) zählt nicht
+        val e = FallDetector()
+        for (t in 0..20) assertFalse(e.hasRecovered(alert, r(t.toDouble(), 0.002, 2.0)))
+    }
+}

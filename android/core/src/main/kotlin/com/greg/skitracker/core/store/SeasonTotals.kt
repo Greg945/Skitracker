@@ -41,7 +41,7 @@ class SeasonTotals(
                 lifts += summary.lifts.size
                 distance += day.distance
                 descent += day.descent
-                inputs += DayInput(day.id, day.startDate, segments, day.maxAltitude)
+                inputs += DayInput(day.id, day.startDate, segments, day.maxAltitude, day.descent)
             }
             val records = RecordBook(inputs)
             return SeasonTotals(

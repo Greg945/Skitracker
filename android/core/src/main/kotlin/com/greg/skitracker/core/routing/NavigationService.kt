@@ -45,6 +45,8 @@ class NavigationService(
     private var lastCueStep = -1
     private var cuedAhead = false
     private var rerouting = false
+    /** Zählt hoch, wenn jemand eine Route startet oder beendet. */
+    @Volatile private var startCount = 0
 
     fun setAbility(a: SkiNetwork.Ability) {
         _state.value = _state.value.copy(ability = a)
@@ -79,6 +81,7 @@ class NavigationService(
     }
 
     fun start(route: SkiRoute, goalKey: String, location: GeoPoint?) {
+        startCount++
         lastCueStep = -1
         cuedAhead = false
         val s = _state.value
@@ -86,6 +89,7 @@ class NavigationService(
     }
 
     fun stop() {
+        startCount++
         _state.value = _state.value.copy(route = null, goalKey = null, progress = null)
     }
 
@@ -107,8 +111,13 @@ class NavigationService(
         if (p.offRoute > SkiRoute.OFF_ROUTE_LIMIT && goal != null && !rerouting) {
             reroutes++
             rerouting = true
+            val started = startCount
             scope.launch {
-                try { navigate(goal, location, resort) } finally { rerouting = false }
+                try {
+                    val new = preview(goal, location, resort) ?: return@launch
+                    // Inzwischen beendet oder ein anderes Ziel gewählt: Die neue Wahl gilt.
+                    if (_state.value.route != null && startCount == started) start(new, goal, location)
+                } finally { rerouting = false }
             }
         }
         _state.value = s.copy(progress = p, cue = cue, reroutes = reroutes)

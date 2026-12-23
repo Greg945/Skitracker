@@ -1,5 +1,7 @@
 package com.greg.skitracker.core.session
 
+import com.greg.skitracker.core.domain.Resort
+import com.greg.skitracker.core.tracking.DayAnalyzer
 import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.domain.Time
 import com.greg.skitracker.core.analysis.LiveTechnique
@@ -108,6 +110,8 @@ class TrackingSession(
     var resortRegion: ResortRegion? = null
     var fallDetector = FallDetector()
     var onFall: ((FallDetector.Alert) -> Unit)? = null
+    /** Weitergefahren, ohne zu antworten: Der Hinweis ist hinfällig. */
+    var onFallCleared: (() -> Unit)? = null
     var onStopped: (() -> Unit)? = null
     var battery: BatteryMeter? = null
     var makeRecorder: () -> RawSensorRecorder? = { null }
@@ -187,6 +191,15 @@ class TrackingSession(
 
     /** Alle Punkte des laufenden Tages (Kopie, für die Karte). */
     fun livePoints(): List<TrackPoint> = synchronized(lock) { dayPoints.toList() }
+
+    /** Pisten der fertigen Abfahrten während der Aufnahme; die laufende bleibt offen (wie iOS). */
+    suspend fun matchFinishedRuns(known: Map<Double, DayAnalyzer.FinishedRun>, resort: Resort): Map<Double, DayAnalyzer.FinishedRun> {
+        val (points, segments) = synchronized(lock) {
+            if (state != State.RECORDING) return known
+            dayPoints.toList() to segments
+        }
+        return withContext(Dispatchers.Default) { DayAnalyzer.matchFinishedRuns(segments, known, points, resort) }
+    }
 
     /** Wertet die laufende Aufnahme komplett aus (Abschnitte und Pisten), ohne etwas zu speichern. */
     suspend fun analyzeLiveDay(): TrackData? {
@@ -415,6 +428,12 @@ class TrackingSession(
         if (event is SensorEvent.Location) {
             latestAccuracy = event.reading.horizontalAccuracy
             latestLocation = event.reading
+            fallAlert?.let { alert ->
+                if (fallDetector.hasRecovered(alert, event.reading)) {
+                    fallAlert = null
+                    onFallCleared?.invoke()
+                }
+            }
             if (mode.usesSkiSafetyRules && automationSettings().fallHint) {
                 fallDetector.process(event.reading)?.let { alert ->
                     fallAlert = alert

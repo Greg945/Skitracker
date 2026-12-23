@@ -60,7 +60,7 @@ fun RunsBarChart(
         Row(verticalAlignment = Alignment.Bottom) {
             Text(title, style = AppText.eyebrow, color = AppColors.textPrimary)
             Spacer(Modifier.weight(1f))
-            Text("${runs.size} Fahrten auf $pisteCount Pisten", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
+            Text(Format.rides(runs.size, pisteCount), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
         }
         Row(Modifier.fillMaxWidth().height(104.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(if (runs.size > 24) 2.dp else 4.dp)) {
             runs.forEachIndexed { i, run ->
@@ -115,7 +115,8 @@ private fun legend(runs: List<Segment>, resort: Resort?): List<Triple<Color, Str
         val n = runs.count { r -> r.primaryKey?.let { resort?.pisteForGroup(it) }?.difficulty?.let { PisteCollection.Level.of(it) } == level }
         if (n > 0) out += Triple(colors.getValue(level), title, n)
     }
-    val other = runs.size - out.sumOf { it.third }
+    // Ohne Auswertung (`matches == null`, z. B. die laufende Abfahrt) ist die Piste offen, nicht „abseits“.
+    val other = runs.count { it.matches != null } - out.sumOf { it.third }
     if (other > 0) out += Triple(AppColors.run, "Abseits", other)
     return out
 }

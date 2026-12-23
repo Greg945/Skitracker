@@ -286,34 +286,61 @@ class DayAnalyzer(
         val segments = SegmentDetector.detect(points, tuning).toMutableList()
         val elevation = if (vertical.corrected) elevation(points, tuning) else null
         val resort = resortFor(points) ?: return Result(segments, null, vertical.spans, elevation, points)
-        val pistes = MapMatcher.pistes(resort)
-        val lifts = MapMatcher.lifts(resort)
-        for (i in segments.indices) {
-            val range = segments[i].startIndex..segments[i].endIndex
-            val matches = when (segments[i].kind) {
-                SegmentKind.RUN -> pistes.match(points, range)
-                SegmentKind.LIFT -> lifts.match(points, range)
-                else -> null
-            } ?: continue
-            segments[i] = segments[i].copy(matches = matches.map { m -> withTiming(m, points) })
-        }
-        return Result(segments, resort.id, vertical.spans, elevation, points)
+        return Result(match(segments, points, resort), resort.id, vertical.spans, elevation, points)
     }
 
-    /** Zeit und Tempo je Teil, für Bestwerte pro Piste. */
-    private fun withTiming(m: ElementMatch, points: List<TrackPoint>): ElementMatch {
-        val lo = max(m.startIndex, 0)
-        val hi = min(m.endIndex, points.size - 1)
-        if (hi < lo) return m
-        val maxSpeed = if (hi - lo >= 2) {
-            (lo + 1..hi - 1).maxOf { minOf(points[it - 1].speed, points[it].speed, points[it + 1].speed) }
-        } else {
-            (lo..hi).maxOf { points[it].speed }
-        }
-        return m.copy(duration = points[hi].timestamp - points[lo].timestamp, maxSpeed = maxSpeed)
-    }
+    /** Zuordnung einer fertigen Abfahrt während der Aufnahme. Gilt nur bis zu diesem Ende: Nach einem kurzen Halt
+     *  kann dieselbe Abfahrt weitergehen. */
+    data class FinishedRun(val end: Time, val matches: List<ElementMatch>)
 
     companion object {
+        /** Zeit und Tempo je Teil, für Bestwerte pro Piste. */
+        private fun withTiming(m: ElementMatch, points: List<TrackPoint>): ElementMatch {
+            val lo = max(m.startIndex, 0)
+            val hi = min(m.endIndex, points.size - 1)
+            if (hi < lo) return m
+            val maxSpeed = if (hi - lo >= 2) {
+                (lo + 1..hi - 1).maxOf { minOf(points[it - 1].speed, points[it].speed, points[it + 1].speed) }
+            } else {
+                (lo..hi).maxOf { points[it].speed }
+            }
+            return m.copy(duration = points[hi].timestamp - points[lo].timestamp, maxSpeed = maxSpeed)
+        }
+
+        /** Ordnet Abfahrten Pisten und Liftfahrten Lifte zu. */
+        fun match(input: List<Segment>, points: List<TrackPoint>, resort: Resort): List<Segment> {
+            val pistes = MapMatcher.pistes(resort)
+            val lifts = MapMatcher.lifts(resort)
+            return input.map { s ->
+                val range = s.startIndex..s.endIndex
+                val matches = when (s.kind) {
+                    SegmentKind.RUN -> pistes.match(points, range)
+                    SegmentKind.LIFT -> lifts.match(points, range)
+                    else -> null
+                }
+                s.copy(matches = matches?.map { m -> withTiming(m, points) })
+            }
+        }
+
+        /** Während der Aufnahme: nur fertige Abfahrten, die noch keine Zuordnung haben. Die laufende bleibt offen
+         *  (`matches == null`), sonst stünde sie nach den ersten Metern auf der falschen Piste. */
+        fun matchFinishedRuns(
+            segments: List<Segment>, known: Map<Time, FinishedRun>, points: List<TrackPoint>, resort: Resort,
+        ): Map<Time, FinishedRun> {
+            val new = segments.dropLast(1).filter { it.kind == SegmentKind.RUN && known[it.start]?.end != it.end && it.endIndex < points.size }
+            if (new.isEmpty()) return known
+            return known + match(new, points, resort).associate { it.start to FinishedRun(it.end, it.matches ?: emptyList()) }
+        }
+
+        /** Nach einer Korrektur von Hand: nur geänderte Abschnitte neu zuordnen. */
+        fun rematch(edited: List<Segment>, original: List<Segment>, points: List<TrackPoint>, resort: Resort): List<Segment> {
+            val last = edited.lastOrNull() ?: return edited
+            if (last.endIndex >= points.size) return edited
+            val changed = edited.zip(original).filter { it.first.kind != it.second.kind }.map { it.first }
+            val matched = match(changed, points, resort)
+            return edited.map { s -> matched.firstOrNull { it.startIndex == s.startIndex } ?: s }
+        }
+
         /** Bei Änderungen an Erkennung, Zuordnung oder Skigebietsdaten erhöhen (wie iOS). 5: Höhe nachträglich geprüft. */
         const val VERSION = 5
 

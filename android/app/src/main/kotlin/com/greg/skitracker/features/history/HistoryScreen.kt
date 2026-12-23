@@ -285,7 +285,7 @@ private fun DayRow(day: DayRecord, relief: List<DayRelief.Sample>, onClick: () -
                 Text(d.dayOfWeek.getDisplayName(TextStyle.FULL, deAT), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
                 if (day.mode == TrackingMode.WALKING_TEST) Text("Test beim Gehen", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.accentText)
             }
-            Text("${day.runCount} Abfahrten · ${Format.altitude(day.descent)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary, maxLines = 1)
+            Text("${Format.runs(day.runCount)} · ${Format.altitude(day.descent)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary, maxLines = 1)
             Text(Format.speed(day.maxSpeed), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.accentText)
         }
         DayReliefView(relief, Modifier.width(84.dp).height(40.dp), lineWidth = 1.8.dp)

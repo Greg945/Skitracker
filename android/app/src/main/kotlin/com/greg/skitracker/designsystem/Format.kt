@@ -67,6 +67,16 @@ object Format {
     }
 
     /** Ganze Zahl mit Tausenderpunkt. */
+    /** „1 Abfahrt“, „5 Abfahrten“ */
+    fun runs(count: Int): String = if (count == 1) "1 Abfahrt" else "$count Abfahrten"
+
+    /** „1 Fahrt auf 1 Piste“, „18 Fahrten auf 11 Pisten“; ohne erkannte Piste nur „1 Fahrt“. */
+    fun rides(count: Int, pistes: Int): String {
+        val rides = if (count == 1) "1 Fahrt" else "$count Fahrten"
+        if (pistes <= 0) return rides
+        return rides + " " + if (pistes == 1) "auf 1 Piste" else "auf $pistes Pisten"
+    }
+
     fun integer(v: Double): String = number(v, 0)
 
     fun decimal(v: Double, digits: Int = 1): String = number(v, digits)

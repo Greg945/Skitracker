@@ -88,7 +88,14 @@ object SpeedHeatmap {
         return (r.first + 1..r.last - 1).maxByOrNull { held(points, it) }
     }
 
-    private fun held(p: List<TrackPoint>, i: Int) = minOf(p[i - 1].speed, p[i].speed, p[i + 1].speed)
+    /**
+     * Tempo, das um diesen Punkt drei Messungen lang gehalten wurde. Am schnellsten Punkt ist das genau die
+     * Höchstgeschwindigkeit der Abfahrt (`Segment.maxSpeed`), damit beide Anzeigen dieselbe Zahl nennen.
+     */
+    fun held(p: List<TrackPoint>, i: Int): Double {
+        if (i - 1 !in p.indices || i + 1 !in p.indices) return p[i].speed
+        return minOf(p[i - 1].speed, p[i].speed, p[i + 1].speed)
+    }
 }
 
 internal fun clamp(range: IntRange, size: Int): IntRange =
@@ -130,4 +137,6 @@ data class DayInput(
     val date: Double,
     val segments: List<Segment>,
     val maxAltitude: Double?,
+    /** Höhenmeter bergab des ganzen Tages, wie sie überall in der App stehen (`DayRecord.descent`); null = Summe der Abfahrten. */
+    val descent: Double? = null,
 )

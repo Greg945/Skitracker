@@ -48,6 +48,8 @@ data class BackupFile(
         val points: List<TrackPoint>,
         /** Fusionierte Abfahrten ([com.greg.skitracker.core.fusion.FusedRunCodec]); fehlt in älteren Backups. */
         val fusedRuns: List<FusedRun> = emptyList(),
+        /** Korrekturen von Hand; fehlt in älteren Backups und bei unveränderten Tagen. */
+        val edits: com.greg.skitracker.core.tracking.DayEdits? = null,
     )
 
     data class FusedRun(val startDate: Time, val endDate: Time, val algorithmVersion: Int, val payload: ByteArray)
@@ -59,6 +61,7 @@ data class BackupFile(
                 put("ascent", d.ascent)
                 put("descent", d.descent)
                 put("distance", d.distance)
+                d.edits?.let { put("edits", it.toJson()) }
                 d.endDate?.let { put("endDate", iso(it)) }
                 if (d.fusedRuns.isNotEmpty()) put("fusedRuns", buildJsonArray {
                     for (f in d.fusedRuns) add(buildJsonObject {
@@ -119,6 +122,7 @@ data class BackupFile(
                             payload = Base64.getDecoder().decode(f.str("payload") ?: ""),
                         )
                     } ?: emptyList(),
+                    edits = (d["edits"] as? JsonObject)?.let { com.greg.skitracker.core.tracking.DayEdits.fromJson(it) },
                 )
             }
             return BackupFile(
