@@ -41,11 +41,9 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Skitag korrigieren](day-edit.md) | ✅ | ✅ |
 | [App aktualisieren](app-update.md) | ✅ | ✅ |
 
-iOS 4.0 (23.12.2026) hat außerdem den Aufbau gestrafft und bekannte Funktionen erweitert (Stundenwetter, automatisches Backup,
-Ansagen, Treffpunkt, Winter-Auswahl). Auf Android fehlt das noch; es steht je Datei unter „seit iOS 4.0“.
-
-Android-Stand 0.4 (Build 11, 22.12.2026): auf iOS-Stand 3.1 gebracht (Sensorfusion, Höhe, Akku-Pläne, Navi, Crew,
-neues Design). Offen: Tagesdetail und Heute-Tafel im neuen Design, einige Entwickler-Werkzeuge, ein echter Tag am Berg.
+Android-Stand 1.1 (Build 31, 23.12.2026): auf iOS-Stand 4.1 gebracht, mit dem gestrafften Aufbau von iOS 4.0, Stundenwetter,
+automatischem Backup, Ansagen, Treffpunkt und Winter-Auswahl. Offen: Sensor-Labor, Replay-Diagnose, geschlossene Lifte blass
+auf der Karte, ein echter Tag am Berg.
 Was fehlt oder anders ist, steht in der jeweiligen Datei unter „Plattform-Unterschiede“ und in [`../../SYNC.md`](../../SYNC.md).
 
 Gemeinsame Dateiformate: [`../formats.md`](../formats.md).

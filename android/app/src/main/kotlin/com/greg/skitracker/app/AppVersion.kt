@@ -8,11 +8,12 @@ package com.greg.skitracker.app
  */
 object AppVersion {
     const val NUMBER = "1.1"
-    const val BUILD = 30
+    const val BUILD = 31
     const val DATE = "23.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Heimweg-Hinweis auch auf Heute",
         "Aufbau wie iOS 4.0: weniger Unterseiten, Winter-Auswahl, Rückblick nach dem Skitag, Pistenplan auf Heute",
         "Crew-Treffpunkt und Hinweis, wenn ein Freund nach einem Sturz nicht antwortet",
         "Stundenwetter am Berg mit Hinweis (Böen, Sicht, Neuschnee); Bestzeit-Vergleich je Piste; automatisches Backup nach Downloads/Skitracker; Update-Suche; Tempo und Spitze in der Mitteilung",

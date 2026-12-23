@@ -266,6 +266,7 @@ fun TodayScreen() {
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                             Notes(live, source.walkingTest, c.resortError)
                             com.greg.skitracker.features.crew.CrewNotes()
+                            if (live.isRecording) com.greg.skitracker.features.mountain.WayHomeRow()
                             when (live.state) {
                                 TrackingSession.State.RECORDING -> {
                                     ActivityRow(live)
