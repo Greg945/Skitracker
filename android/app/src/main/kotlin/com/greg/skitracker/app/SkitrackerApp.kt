@@ -151,6 +151,12 @@ class AppContainer(val context: Context) {
 
     private val voice = VoiceGuide(context)
 
+    /** Neue Version auf GitHub. */
+    val updates = com.greg.skitracker.infrastructure.UpdateService(context)
+
+    /** Sichert nach jedem Skitag in „Downloads/Skitracker“. */
+    val autoBackup = com.greg.skitracker.infrastructure.AutoBackupService(context, store)
+
     /** Heimweg starten: zur schnellsten Talstation im Ort, nie nur zu einer Mittelstation. */
     suspend fun startWayHome(from: GeoPoint): Boolean {
         val resort = defaultResort ?: return false
@@ -213,7 +219,10 @@ class AppContainer(val context: Context) {
         }
         tracking.fusion = fusion
         tracking.deviceState = { deviceState() }
-        tracking.onDayFinished = { settings.updatePower { it.copy(maximumForDay = null) } }
+        tracking.onDayFinished = {
+            settings.updatePower { it.copy(maximumForDay = null) }
+            scope.launch { autoBackup.run() }
+        }
         fusion.onComputed = { seconds -> settings.updateBattery { it.recordingFusion(seconds) } }
         fusion.onFused = { dayID, run -> run.quality.bodyTurnRatio?.let { tracking.addBodyTurnRatio(it, dayID) } }
         fusion.terrainFor = { id -> terrain(id) }

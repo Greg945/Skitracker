@@ -22,7 +22,40 @@ import kotlin.math.roundToInt
 @Serializable
 data class ResortWeather(val fetched: Time, val valley: Place, val summit: Place) {
     @Serializable
-    data class Place(val name: String, val elevation: Double, val current: Current, val days: List<Day>)
+    data class Place(
+        val name: String, val elevation: Double, val current: Current, val days: List<Day>,
+        /** Stundenwerte; fehlt in älteren Zwischenspeichern. */
+        val hours: List<Hour> = emptyList(),
+    ) {
+        /** Die nächsten Skistunden ab jetzt (die laufende zählt mit), nur von einem Tag: abends und nachts der nächste. */
+        fun nextHours(now: Time, count: Int = 10, zone: java.time.ZoneId = java.time.ZoneId.of("Europe/Vienna")): List<Hour> {
+            fun local(t: Time) = java.time.Instant.ofEpochSecond(t.toLong()).atZone(zone)
+            val ahead = hours.filter { it.time > now - 3600 && local(it.time).hour in SKI_HOURS }
+            val first = ahead.firstOrNull() ?: return emptyList()
+            val day = local(first.time).toLocalDate()
+            return ahead.filter { local(it.time).toLocalDate() == day }.take(count)
+        }
+
+        companion object {
+            /** Stunden, in denen man Ski fährt (Ortszeit). */
+            val SKI_HOURS = 8..17
+        }
+    }
+
+    @Serializable
+    data class Hour(
+        val time: Time,
+        val temperature: Double,
+        val code: Int,
+        /** km/h */
+        val gusts: Double,
+        /** cm in dieser Stunde */
+        val snowfall: Double,
+        /** m */
+        val visibility: Double? = null,
+        /** m über Meer */
+        val freezingLevel: Double? = null,
+    )
 
     @Serializable
     data class Current(
@@ -78,6 +111,7 @@ object OpenMeteo {
             "longitude" to "${f(p.valley.longitude)},${f(p.summit.longitude)}",
             "elevation" to "${f(p.valleyElevation, 0)},${f(p.summitElevation, 0)}",
             "current" to "temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m",
+            "hourly" to "temperature_2m,weather_code,wind_gusts_10m,snowfall,visibility,freezing_level_height",
             "daily" to "weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,sunshine_duration,wind_gusts_10m_max",
             "forecast_days" to "3",
             "timezone" to timeZone,
@@ -109,11 +143,24 @@ object OpenMeteo {
             val time = runCatching {
                 LocalDateTime.parse(c["time"]!!.jsonPrimitive.content).toEpochSecond(offset).toDouble()
             }.getOrDefault(fetched)
+            val hours = (r["hourly"] as? JsonObject)?.let { h ->
+                fun list(k: String) = h[k] as? kotlinx.serialization.json.JsonArray
+                fun value(k: String, i: Int) = list(k)?.getOrNull(i)?.let { (it as? JsonPrimitive)?.doubleOrNull }
+                val ht = list("time") ?: return@let emptyList()
+                ht.indices.mapNotNull { i ->
+                    val t = runCatching { LocalDateTime.parse(ht[i].jsonPrimitive.content).toEpochSecond(offset).toDouble() }.getOrNull() ?: return@mapNotNull null
+                    val temp = value("temperature_2m", i) ?: return@mapNotNull null
+                    ResortWeather.Hour(
+                        t, temp, value("weather_code", i)?.toInt() ?: 0, value("wind_gusts_10m", i) ?: 0.0,
+                        value("snowfall", i) ?: 0.0, value("visibility", i), value("freezing_level_height", i),
+                    )
+                }
+            } ?: emptyList()
             return ResortWeather.Place(
                 name, r["elevation"]!!.jsonPrimitive.doubleOrNull ?: 0.0,
                 ResortWeather.Current(time, cv("temperature_2m"), c["weather_code"]!!.jsonPrimitive.intOrNull ?: 0,
                     cv("wind_speed_10m"), cv("wind_gusts_10m")),
-                days,
+                days, hours,
             )
         }
         return ResortWeather(fetched, place(raws[0].jsonObject, "Tal"), place(raws[1].jsonObject, "Berg"))
@@ -159,3 +206,23 @@ object WeatherCode {
     }
 }
 
+
+/** Was das Wetter fürs Skifahren heißt, in einem Satz (nur wenn es etwas zu sagen gibt; wie iOS). */
+object MountainOutlook {
+    /** Unter dieser Sichtweite sieht man die nächste Pistenmarkierung kaum, m. */
+    const val POOR_VISIBILITY = 500.0
+    /** Ab diesen Böen stellen Seilbahnen oft auf langsam oder zu, km/h. */
+    const val STRONG_GUSTS = 60.0
+
+    fun hint(hours: List<ResortWeather.Hour>, format: (Time) -> String): String? {
+        hours.firstOrNull { it.gusts >= STRONG_GUSTS }?.let { h ->
+            return "Ab ${format(h.time)} Böen bis ${Math.round(hours.maxOf { it.gusts })} km/h, Lifte können stehen."
+        }
+        hours.firstOrNull { (it.visibility ?: Double.POSITIVE_INFINITY) < POOR_VISIBILITY }?.let { h ->
+            return "Ab ${format(h.time)} schlechte Sicht am Berg (unter ${POOR_VISIBILITY.toInt()} m)."
+        }
+        val snow = hours.sumOf { it.snowfall }
+        if (snow >= 3) return "${Math.round(snow)} cm Neuschnee bis zum Abend."
+        return null
+    }
+}

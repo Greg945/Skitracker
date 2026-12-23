@@ -1,6 +1,6 @@
 # App aktualisieren
 
-**Stand:** iOS ✅ seit 4.0 · Android ⏳
+**Stand:** iOS ✅ seit 4.0 · Android ✅ seit 0.9 (Build 28), noch keine Android-Version veröffentlicht
 
 ## Was es tut
 Sucht auf GitHub nach einer neueren Version und führt zur Installation.
@@ -21,11 +21,12 @@ Zeile je Neuerung („- …“), Datei `Skitracker.ipa` aus `ios/Tools/build_ipa
 
 ## Referenz-Code
 - iOS: `Core/Update/AppRelease.swift`, `Services/UpdateService.swift`, `UpdateSection` in `Features/Settings/`
-- Android: `android/...` (noch nicht gebaut)
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/update/AppRelease.kt`, `app/.../infrastructure/UpdateService.kt`, Gruppe „App“ in `app/.../features/settings/SettingsScreen.kt`
 
 ## Plattform-Unterschiede
-Android kann ein APK nach Rückfrage selbst installieren. Eigenes Etikett nehmen (`android-<build>`), damit sich die
-Versionen nicht vermischen.
+Android: eigenes Etikett `android-<build>`, Datei `Skitracker.apk`. „Neue Version laden“ lädt das APK im Browser, antippen
+installiert es. Das klappt nur mit demselben Signaturschlüssel wie die installierte App; deshalb wird erst veröffentlicht,
+wenn feststeht, wo die Alltags-APK gebaut wird (`android/CLAUDE.md`).
 
 ## Tests
 `StatusTests`/`NightFeatureTests`: neueste Version, fremde Etiketten, Entwürfe, fremde Adressen.

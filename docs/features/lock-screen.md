@@ -1,6 +1,6 @@
 # Tempo am Sperrbildschirm
 
-**Stand:** iOS ✅ seit 4.0 · Android ⏳
+**Stand:** iOS ✅ seit 4.0 · Android ✅ seit 0.9 (Build 28), als dauerhafte Mitteilung
 
 ## Was es tut
 Zeigt während eines Skitags auf dem Sperrbildschirm nur das Wichtigste: aktuelles Tempo und Höchsttempo.
@@ -19,13 +19,15 @@ Zeigt während eines Skitags auf dem Sperrbildschirm nur das Wichtigste: aktuell
 ## Referenz-Code
 - iOS: `ios/Shared/SkiDayActivity.swift`, `ios/SkitrackerWidgets/`, `Services/LiveActivityService.swift`,
   `Core/Tracking/LockScreenPace.swift`
-- Android: `android/...` (noch nicht gebaut)
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/tracking/DayEdits.kt` (`LockScreenPace`), `TrackingSession.paceValue`, `app/.../services/TrackingForegroundService.kt`
 
 ## Plattform-Unterschiede
 - iOS: Live-Aktivität in einer App-Erweiterung (`com.greg.Skitracker.Widgets`). Ein normales Sperrbildschirm-Widget
   darf iOS nur selten erneuern und wäre für Tempo unbrauchbar. Entfernt ein Signier-Programm die Erweiterung, läuft die
   App ohne die Anzeige weiter.
-- Android: Der Vordergrunddienst zeigt schon eine dauerhafte Mitteilung; dort gehören die zwei Werte hinein.
+- Android: Der Vordergrunddienst zeigt schon eine dauerhafte Mitteilung; dort stehen die zwei Werte im Titel („42 km/h · Spitze 68 km/h“),
+  darunter Piste/Lift/Pause, Abfahrten und Höhenmeter. Kein eigener Schalter und kein Wegwischen: Die Mitteilung gehört zur
+  Aufzeichnung. Ob sie auf dem Sperrbildschirm steht, regelt Android (Einstellungen → Mitteilungen).
 
 ## Tests
 `LockScreenPaceTests`: Takt auf Piste, im Lift und in der Pause. UI-Test `testLockScreenShowsSpeed` liest die Anzeige

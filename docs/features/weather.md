@@ -1,6 +1,6 @@
 # Wetter
 
-**Stand:** iOS ✅ seit 1.0, Stundenwerte seit 4.0 · Android: siehe `README.md`, Stundenwerte ⏳
+**Stand:** iOS ✅ seit 1.0, Stundenwerte seit 4.0 · Android: siehe `README.md`, Stundenwerte ✅ seit 0.9 (Build 28)
 
 ## Was es tut
 Zeigt das Wetter an tiefster Talstation und höchster Bergstation.

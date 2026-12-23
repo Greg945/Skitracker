@@ -39,6 +39,7 @@ import com.greg.skitracker.core.tracking.TrackingTuning
 import com.greg.skitracker.core.tracking.VerticalTuning
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -191,6 +192,20 @@ class TrackingSession(
 
     /** Alle Punkte des laufenden Tages (Kopie, für die Karte). */
     fun livePoints(): List<TrackPoint> = synchronized(lock) { dayPoints.toList() }
+
+    /** Wert für die Tempo-Mitteilung, auch im Hintergrund frisch (Tempo, Höchsttempo, Piste/Lift/Pause), plus Zeit der
+     *  letzten Messung; null ohne Aufzeichnung. */
+    fun paceValue(): Pair<com.greg.skitracker.core.tracking.LockScreenPace.Value, Double?>? = synchronized(lock) {
+        if (state != State.RECORDING) return null
+        val m = engine.metrics
+        val speed = (m.currentSpeed * 3.6).roundToInt()
+        val activity = when {
+            policy.state == com.greg.skitracker.core.power.PowerPolicy.State.LIFT -> "lift"
+            policy.state == com.greg.skitracker.core.power.PowerPolicy.State.STATIONARY || speed < 3 -> "pause"
+            else -> "run"
+        }
+        com.greg.skitracker.core.tracking.LockScreenPace.Value(speed, (m.maxSpeed * 3.6).roundToInt(), activity == "run", activity) to latestLocation?.timestamp
+    }
 
     /** Pisten der fertigen Abfahrten während der Aufnahme; die laufende bleibt offen (wie iOS). */
     suspend fun matchFinishedRuns(known: Map<Double, DayAnalyzer.FinishedRun>, resort: Resort): Map<Double, DayAnalyzer.FinishedRun> {

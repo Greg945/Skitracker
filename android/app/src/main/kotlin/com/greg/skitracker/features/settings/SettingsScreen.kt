@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Sensors
@@ -142,6 +143,7 @@ private fun MainPage(open: (Page) -> Unit) {
                 runCatching {
                     val text = c.store.exportBackup(AppVersion.display, System.currentTimeMillis() / 1000.0).encode()
                     context.contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) }
+                    c.autoBackup.noteExport()
                     "Backup gespeichert."
                 }.getOrElse { "Export fehlgeschlagen: ${it.message}" }
             }
@@ -156,6 +158,33 @@ private fun MainPage(open: (Page) -> Unit) {
                     val count = c.store.importBackup(BackupFile.decode(text))
                     "$count Skitag(e) importiert."
                 }.getOrElse { "Import fehlgeschlagen: ${it.message}" }
+            }
+        }
+    }
+
+    val update by c.updates.state.collectAsState()
+    val recording by c.tracking.live.collectAsState()
+    LaunchedEffect(Unit) { c.updates.check(recording = recording.isRecording) }
+    Group(
+        "App",
+        footer = "Sucht auf GitHub nach einer neueren Android-Version (höchstens einmal am Tag, nie während einer Aufzeichnung). " +
+            "Das APK lädt der Browser; antippen installiert es. Ein Update geht nur mit demselben Signaturschlüssel wie die installierte App.",
+    ) {
+        val u = update.newer
+        if (u != null) {
+            Text("Neu: ${u.number} (Build ${u.build})" + (u.size?.let { " · ${com.greg.skitracker.designsystem.Format.bytes(it)}" } ?: ""),
+                style = MaterialTheme.typography.bodyMedium, color = AppColors.textPrimary)
+            for (n in u.notes.take(6)) Text("• $n", style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
+            ActionRow("Neue Version laden", Icons.Filled.Download) {
+                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(u.download)))
+            }
+        } else {
+            ActionRow(if (update.checking) "Suche …" else "Nach Update suchen", Icons.Filled.Refresh) { scope.launch { c.updates.check(force = true) } }
+            update.checked?.let {
+                Text(
+                    if (update.failed) "Gerade nicht erreichbar." else "Aktuell (geprüft ${com.greg.skitracker.designsystem.Format.shortDay(it)}, ${com.greg.skitracker.designsystem.Format.time(it)}).",
+                    style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary,
+                )
             }
         }
     }
@@ -189,7 +218,19 @@ private fun MainPage(open: (Page) -> Unit) {
         ToggleRow("Weltkarte online", source.mapOnlineDetail, icon = Icons.Filled.Public) { on -> c.settings.updateSource { it.copy(mapOnlineDetail = on) } }
     }
 
-    Group("Daten", footer = "Sichere deine Skitage, bevor du die App neu installierst. Das Backup-Format ist dasselbe wie auf dem iPhone.") {
+    val auto by c.autoBackup.state.collectAsState()
+    val days by c.store.days.collectAsState()
+    Group(
+        "Daten",
+        footer = "Automatisch: nach jedem Skitag ein Backup in „Downloads/Skitracker“, die letzten drei bleiben (übersteht auch ein Löschen der App). " +
+            "Gegen ein verlorenes Handy hilft nur eine Kopie woanders: ab und zu exportieren, z. B. in Google Drive. Das Format ist dasselbe wie auf dem iPhone.",
+    ) {
+        ToggleRow("Automatisches Backup", auto.enabled, icon = Icons.Filled.Upload) { on -> c.autoBackup.setEnabled(on) }
+        auto.lastBackup?.let { ValueLine("Letztes automatisches", com.greg.skitracker.designsystem.Format.shortDay(it) + ", " + com.greg.skitracker.designsystem.Format.time(it)) }
+        auto.error?.let { Text("Automatisches Backup fehlgeschlagen: $it", style = MaterialTheme.typography.bodySmall, color = AppColors.danger) }
+        if (c.autoBackup.needsExport(days.count { !it.isActive })) {
+            Text("Seit über 14 Tagen keine Kopie außerhalb des Handys. Exportiere ein Backup, z. B. in Google Drive.", style = MaterialTheme.typography.bodySmall, color = AppColors.warning)
+        }
         ActionRow("Backup exportieren", Icons.Filled.Upload) {
             exporter.launch("Skitracker-Backup-${LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)}.json")
         }

@@ -35,6 +35,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -167,6 +169,15 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
         ) {
             val names = segment.matches?.mapNotNull { m -> m.key?.let { resort?.titleForGroup(it) } }?.distinct().orEmpty()
             if (names.isNotEmpty()) Text(names.joinToString(" → "), fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
+            val comparison by produceState<com.greg.skitracker.core.analysis.PisteComparison?>(null, dayID, segmentIndex) {
+                if (!isRun) return@produceState
+                value = withContext(Dispatchers.Default) {
+                    val days = c.store.allDays().filter { !it.isActive && it.mode == com.greg.skitracker.core.tracking.TrackingMode.SKI }
+                    val inputs = days.map { com.greg.skitracker.core.analysis.DayInput(it.id, it.startDate, c.store.segments(it), it.maxAltitude) }
+                    com.greg.skitracker.core.analysis.PisteComparison.of(segment, inputs)
+                }
+            }
+            comparison?.let { cmp -> if (resort != null) PisteComparisonRow(cmp, resort.titleForGroup(cmp.key)) }
             if (resort != null) {
                 Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(Radius.l))) {
                     ResortMap(
@@ -337,5 +348,27 @@ fun ElevationChart(samples: List<ElevationProfile.Sample>, cursor: ElevationProf
         Text(Format.altitude(minA), style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary)
         Spacer(Modifier.weight(1f))
         Text("${Format.altitude(maxA)} · ${Format.distance(maxD)}", style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary)
+    }
+}
+
+/** „Deine schnellste von 6 Fahrten“ bzw. „0:12 hinter deiner Bestzeit“, auf derselben Piste (wie iOS). */
+@Composable
+fun PisteComparisonRow(c: com.greg.skitracker.core.analysis.PisteComparison, title: String) {
+    val day = java.time.format.DateTimeFormatter.ofPattern("d. MMM yyyy", java.util.Locale.forLanguageTag("de-AT"))
+        .format(java.time.Instant.ofEpochSecond(c.bestOtherDate.toLong()).atZone(java.time.ZoneId.systemDefault()))
+    val detail = if (c.isBest) "${Format.duration(c.duration)}, bisher ${Format.duration(c.bestOther)} am $day"
+    else "${Format.duration(c.duration)}, Platz ${c.rank} von ${c.count}. Bestzeit ${Format.duration(c.bestOther)} am $day"
+    Row(
+        Modifier.fillMaxWidth().background(if (c.isBest) AppColors.markerSoft else AppColors.cobaltSoft, RoundedCornerShape(Radius.m)).padding(Spacing.m),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+    ) {
+        Icon(if (c.isBest) Icons.Filled.EmojiEvents else Icons.Filled.Timer, null, tint = if (c.isBest) AppColors.ink else AppColors.accentText)
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (c.isBest) "Deine schnellste Fahrt auf $title" else "${Format.duration(c.gap)} hinter deiner Bestzeit auf $title",
+                fontWeight = FontWeight.Bold, color = AppColors.textPrimary, style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
+        }
     }
 }

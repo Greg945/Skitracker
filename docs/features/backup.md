@@ -1,6 +1,6 @@
 # Backup exportieren und einlesen
 
-**Stand:** iOS ✅ seit 1.0, automatisch seit 4.0 · Android: siehe `README.md`, automatisch ⏳
+**Stand:** iOS ✅ seit 1.0, automatisch seit 4.0 · Android: siehe `README.md`, automatisch ✅ seit 0.9 (Build 28)
 
 ## Was es tut
 Sichert alle Skitage in eine Datei und liest sie wieder ein (Pflicht, weil Daten nur lokal liegen).
@@ -22,3 +22,5 @@ Sichert alle Skitage in eine Datei und liest sie wieder ein (Pflicht, weil Daten
 ## Plattform-Unterschiede
 Android: Export und Import über die System-Dateiauswahl (`CreateDocument`/`OpenDocument`). Gleiches JSON-Format,
 ein Backup vom iPhone lässt sich auf Android einlesen und umgekehrt (Test `backupRoundTripBetweenStores`).
+Android: Das automatische Backup liegt in „Downloads/Skitracker“ (MediaStore) und übersteht damit auch ein Löschen der
+App (`app/.../infrastructure/AutoBackupService.kt`, Regeln in `core/.../core/backup/AutoBackup.kt`).

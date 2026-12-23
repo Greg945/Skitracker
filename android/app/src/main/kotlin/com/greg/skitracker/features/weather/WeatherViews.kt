@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.greg.skitracker.app.container
 import com.greg.skitracker.core.weather.OpenMeteo
+import com.greg.skitracker.core.weather.MountainOutlook
 import com.greg.skitracker.core.weather.ResortWeather
 import com.greg.skitracker.core.weather.WeatherCode
 import com.greg.skitracker.designsystem.AppCard
@@ -129,10 +130,27 @@ fun WeatherCard() {
             NowPlace(w.valley, Modifier.weight(1f))
             NowPlace(w.summit, Modifier.weight(1f))
         }
+        val hours = w.summit.nextHours(System.currentTimeMillis() / 1000.0)
+        val outlook = MountainOutlook.hint(hours) { t -> Format.time(t) }
+        if (outlook != null) Banner(outlook, icon = Icons.Filled.Warning)
+        if (hours.isNotEmpty()) {
+            val first = hours.first()
+            val today = Instant.ofEpochSecond(first.time.toLong()).atZone(ZoneId.systemDefault()).toLocalDate() == java.time.LocalDate.now()
+            Text(if (today) "Stunden am Berg" else "Morgen am Berg", style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary)
+            HourStrip(hours)
+            val sight = hours.mapNotNull { it.visibility }.minOrNull()
+            val freezing = first.freezingLevel
+            val snow = hours.sumOf { it.snowfall }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
+                sight?.let { Fact(if (it >= 1000) "${Format.decimal(it / 1000, 0)} km" else "${it.roundToInt()} m", "Sicht", Modifier.weight(1f)) }
+                freezing?.let { Fact(Format.altitude(it), "Nullgradgrenze", Modifier.weight(1f)) }
+                Fact("${Format.decimal(snow, if (snow < 10) 1 else 0)} cm", "Neuschnee", Modifier.weight(1f))
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             for (d in w.summit.days) DayTile(d, Modifier.weight(1f))
         }
-        w.summit.days.firstOrNull()?.let { WeatherCode.hint(it) }?.let { Banner(it, icon = Icons.Filled.Warning) }
+        if (outlook == null) w.summit.days.firstOrNull()?.let { WeatherCode.hint(it) }?.let { Banner(it, icon = Icons.Filled.Warning) }
         Text("Stand ${Format.time(w.fetched)} · ${OpenMeteo.ATTRIBUTION}", style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary)
     }
 }
@@ -165,5 +183,34 @@ private fun DayTile(d: ResortWeather.Day, modifier: Modifier) {
         Icon(symbol.icon(), null, Modifier.size(22.dp), tint = symbol.tint())
         Text("${d.maxTemperature.roundToInt()}° / ${d.minTemperature.roundToInt()}°", style = MaterialTheme.typography.bodySmall, color = AppColors.textPrimary)
         if (d.snowfall >= 0.5) Text("${d.snowfall.roundToInt()} cm", style = MaterialTheme.typography.labelSmall, color = Color(0xFF5AA9E6))
+    }
+}
+
+/** Stunden am Berg nebeneinander: Uhrzeit, Symbol, Temperatur, Böen. */
+@Composable
+private fun HourStrip(hours: List<ResortWeather.Hour>) {
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        items(hours.size) { i ->
+            val h = hours[i]
+            val symbol = WeatherCode.symbol(h.code)
+            Column(
+                Modifier.clip(RoundedCornerShape(Radius.s)).background(AppColors.field).padding(horizontal = Spacing.s, vertical = Spacing.xs),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+            ) {
+                Text(Format.time(h.time).substringBefore(':'), style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary)
+                Icon(symbol.icon(), null, Modifier.size(20.dp), tint = symbol.tint())
+                Text("${h.temperature.roundToInt()}°", style = MaterialTheme.typography.bodySmall, color = AppColors.textPrimary)
+                Text("${h.gusts.roundToInt()}", style = MaterialTheme.typography.labelSmall,
+                    color = if (h.gusts >= MountainOutlook.STRONG_GUSTS) AppColors.danger else AppColors.textTertiary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Fact(value: String, title: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(value, style = MaterialTheme.typography.titleSmall, color = AppColors.textPrimary)
+        Text(title, style = MaterialTheme.typography.labelSmall, color = AppColors.textSecondary)
     }
 }
