@@ -130,14 +130,17 @@ struct PowerPolicyTests {
 
     /// Mit Akku-Sparer liefert das echte GPS weniger Punkte. Hier wird der `distanceFilter` nachgebildet:
     /// Die Erkennung muss trotzdem dieselben Abfahrten und Liftfahrten finden.
-    @Test(arguments: replays)
-    func detectionSurvivesThrottledGPS(file: String) async throws {
+    /// Auch mit ausgeschaltetem Barometer (Höhe nur aus dem GPS).
+    @Test(arguments: replays, [true, false])
+    func detectionSurvivesThrottledGPS(file: String, usesBarometer: Bool) async throws {
         let log = try await load(file)
         let expected = try #require(log.header.expected)
         var settings = PowerSettings.standard
         settings.profile = .batterySaver
         var policy = PowerPolicy(settings: settings)
         var engine = TrackingEngine()
+        policy.tuning.vertical.usesBarometer = usesBarometer
+        engine.tuning.vertical.usesBarometer = usesBarometer
         var lastDelivered: GeoPoint?
         var kept = 0, total = 0
         for entry in log.entries {
@@ -152,7 +155,7 @@ struct PowerPolicyTests {
             _ = engine.process(entry.event)
         }
         let points = engine.drainPoints()
-        let segments = SegmentDetector.detect(points)
+        let segments = DayAnalyzer.liveSegments(points)
         let summary = DaySummary(segments: segments)
 
         print(file, "GPS-Punkte behalten:", kept, "von", total)

@@ -66,6 +66,8 @@ nonisolated struct VerticalTuning: Codable, Hashable, Sendable {
     /// Das Barometer hat in der letzten Aufnahme nicht reagiert: gleich mit der GPS-Höhe beginnen, statt den Ausfall
     /// jedes Mal neu zu suchen. Misst es wieder richtig, wechselt die laufende Prüfung zurück.
     var barometerSuspect = false
+    /// Schalter „Barometer benutzen“: aus = Höhe nur aus dem GPS, wie auf einem Handy ohne Barometer.
+    var usesBarometer = true
 
     static let standard = VerticalTuning()
 
@@ -105,6 +107,7 @@ nonisolated struct VerticalTuning: Codable, Hashable, Sendable {
         t.transitionTime = value(.transitionTime, t.transitionTime)
         t.gpsHysteresis = value(.gpsHysteresis, t.gpsHysteresis)
         t.barometerSuspect = value(.barometerSuspect, t.barometerSuspect)
+        t.usesBarometer = value(.usesBarometer, t.usesBarometer)
         self = t
     }
 
@@ -316,6 +319,7 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
     mutating func addBarometer(_ relative: Double, at date: Date, tuning: VerticalTuning) {
         let t = date.timeIntervalSinceReferenceDate
         tick(t)
+        guard tuning.usesBarometer else { return dropBarometer(at: t, tuning: tuning) }
         if !hasBarometer {
             hasBarometer = true
             // Erstes Barometer: Modus Barometer (Startzustand plausibel, außer es fiel zuletzt aus). Versatz so, dass es stetig weitergeht;
@@ -351,6 +355,7 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         // Höhe vor diesem Fix: Daran schließt ein Moduswechsel an, sonst ginge das Rauschen des Fixes als Sprung ein
         let before = self.altitude
         tick(t)
+        if !tuning.usesBarometer { dropBarometer(at: t, tuning: tuning) }
         if kfH == nil { lastRawGPS = z }
         if mode == nil { setMode(hasBarometer && !tuning.barometerSuspect ? .barometer : .gps, at: t, from: nil, tuning: tuning) }
         guard tuning.isReliable(verticalAccuracy: verticalAccuracy), let vAcc = verticalAccuracy else { return }
@@ -386,6 +391,23 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
     }
 
     // MARK: Intern
+
+    /// Barometer in den Einstellungen ausgeschaltet: ohne Sprung auf GPS-Höhe wechseln und alles vergessen,
+    /// was vom Barometer kommt. Wird es wieder eingeschaltet, beginnt es wie beim ersten Wert.
+    private mutating func dropBarometer(at t: Double, tuning: VerticalTuning) {
+        guard hasBarometer else { return }
+        if mode == .barometer { setMode(.gps, at: t, from: altitude, tuning: tuning) }
+        hasBarometer = false
+        rel = nil
+        offset = nil
+        offsetFinal = false
+        lastOffsetUpdate = nil
+        startFixes = []
+        baroHistory = []
+        pairs = []
+        pendingSince = nil
+        lastCheck = nil
+    }
 
     private mutating func tick(_ t: Double) {
         lastTime = max(lastTime ?? t, t)

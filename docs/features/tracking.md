@@ -33,7 +33,7 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - Barometer: Luftdruck in hPa wird in kPa umgerechnet, relative Höhe über die Standard-Atmosphäre. Geräte ohne
   Barometer (z. B. Redmi Note 10 Pro): nur GPS-Höhe. Dann zählen Höhenmeter im GPS-Modus erst ab 4 m Änderung statt 2 m
   (siehe `altitude.md`), weil GPS-Höhe um mehrere Meter rauscht.
-  Auf iOS nicht nötig, jedes iPhone hat ein Barometer.
+  Jedes iPhone hat ein Barometer; seit iOS 4.4 lässt es sich in den Einstellungen ausschalten (`altitude.md`).
 - Beschleunigung/Gyroskop werden auf die iOS-Konvention umgerechnet (Einheit g, Vorzeichen wie Core Motion), damit
   Replays und Schwellwerte gleich bleiben.
 - Speicher: Dateien je Tag (`day.json`, Trackpunkt-Blöcke im selben Binärformat) statt SwiftData.

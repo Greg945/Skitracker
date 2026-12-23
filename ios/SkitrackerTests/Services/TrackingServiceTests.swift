@@ -69,6 +69,32 @@ struct TrackingServiceTests {
         #expect(onlyGPS.count { $0 } == 1)
     }
 
+    /// Schalter „Barometer benutzen“ aus: Der ganze Tag hat GPS-Höhe, das gemerkte Urteil bleibt unberührt.
+    @Test func switchedOffBarometerRecordsGPSAltitudeOnly() async throws {
+        let (service, repo, log) = try await makeService()
+        service.usesBarometer = { false }
+        var verdicts = 0
+        service.onBarometerVerdict = { _ in verdicts += 1 }
+        await service.start()
+        for _ in 0..<200 where service.state != .idle { try await Task.sleep(for: .milliseconds(50)) }
+        let day = try #require(try repo.allDays().first)
+        #expect(repo.storedPoints(of: day).allSatisfy { $0.altitudeSource == .gps })
+        #expect(day.runCount == log.header.expected?.runs)
+        #expect(day.liftCount == log.header.expected?.lifts)
+        #expect(verdicts == 0)
+    }
+
+    @Test func barometerSwitchIsOnByDefaultAndSaved() throws {
+        let name = "barometer-switch-test"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = TrackingSourceSettings(defaults: defaults)
+        #expect(settings.usesBarometer)
+        settings.usesBarometer = false
+        #expect(!TrackingSourceSettings(defaults: defaults).usesBarometer)
+    }
+
     @Test func restoreResumesActiveDay() async throws {
         let (service, repo, _) = try await makeService()
         let day = try repo.startDay(at: .now)   // simuliert: App wurde während der Aufnahme beendet

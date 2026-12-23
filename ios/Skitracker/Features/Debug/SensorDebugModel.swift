@@ -54,6 +54,7 @@ final class SensorDebugModel {
     func start(mode: Mode, environment: AppEnvironment) async {
         stop()
         reset()
+        working.sensors.verticalTuning.usesBarometer = environment.settings.usesBarometer
         errorMessage = nil
         let sources: [any SensorSource]
         switch mode {

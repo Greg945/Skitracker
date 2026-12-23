@@ -19,7 +19,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Abfahrts-Analyse, Rekorde, Pisten-Fortschritt](run-analysis.md) | ✅ | ✅ |
 | [Technik-Analyse](technique.md) | ✅ | ✅ |
 | [Sensorfusion und Schwung-Analyse](sensor-fusion.md) | ✅ | ✅ |
-| [Höhe und Barometer-Prüfung](altitude.md) | ✅ | ✅ |
+| [Höhe und Barometer-Prüfung](altitude.md) | ✅ | 🟡 |
 | [Akku-Profile und Automatik](power-automation.md) | ✅ | ✅ |
 | [Skitage, Tagesdetail, Verlauf und Profil](history.md) | ✅ | ✅ |
 | [Backup](backup.md) | ✅ | ✅ |

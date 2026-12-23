@@ -33,7 +33,7 @@ struct SettingsView: View {
                 Group {
                     UpdateSection()
 
-                    Section("Aufzeichnung") {
+                    Section {
                         NavigationLink {
                             SettingsPage(title: "Genauigkeit & Akku") { PowerSettingsSection() }
                         } label: {
@@ -52,6 +52,17 @@ struct SettingsView: View {
                             SettingsToggleLabel(title: "Tempo am Sperrbildschirm", systemImage: "lock.iphone", tint: Theme.accent)
                         }
                         .accessibilityIdentifier("settings.lockScreen")
+                        Toggle(isOn: $settings.usesBarometer) {
+                            SettingsToggleLabel(title: "Barometer benutzen", systemImage: "barometer", tint: Theme.accent)
+                        }
+                        .accessibilityIdentifier("settings.usesBarometer")
+                        .onChange(of: settings.usesBarometer) { environment.tracking.settingsChanged() }
+                    } header: {
+                        Text("Aufzeichnung")
+                    } footer: {
+                        Text(settings.usesBarometer
+                             ? "Misst das Barometer falsch, schalte es aus. Dann kommt die Höhe nur aus dem GPS, wie bei Android-Handys ohne Barometer."
+                             : "Die Höhe kommt nur aus dem GPS. Höhenmeter sind etwas ungenauer, Lifte werden ein paar Sekunden später erkannt.")
                     }
 
                     Section {

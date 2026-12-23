@@ -129,6 +129,7 @@ final class AppEnvironment {
         tracking.trackingMode = { modeSettings.walkingTest ? .walkingTest : .ski }
         // Replays bringen ihr eigenes Barometer mit und sagen nichts über dieses iPhone
         tracking.barometerSuspect = { modeSettings.replayFileName == nil && modeSettings.barometerSuspect }
+        tracking.usesBarometer = { modeSettings.usesBarometer }
         tracking.onBarometerVerdict = { works in
             if modeSettings.replayFileName == nil { modeSettings.barometerSuspect = !works }
         }
@@ -136,6 +137,7 @@ final class AppEnvironment {
         tracking.resortRegion = region
         tracking.battery = BatteryMeter(store: power)
         tracking.fusion = fusion
+        fusion.usesBarometer = { modeSettings.usesBarometer }
         fusion.onComputed = { [power] seconds in power.battery.recordFusion(seconds: seconds) }
         fusion.tuning = { modeSettings.walkingTest ? TrackingMode.walkingTest.trackingTuning.fusion : TrackingMode.ski.trackingTuning.fusion }
         fusion.turnTuning = { modeSettings.walkingTest ? TrackingMode.walkingTest.trackingTuning.turns : TrackingMode.ski.trackingTuning.turns }
@@ -359,6 +361,7 @@ final class TrackingSourceSettings {
     static let recordRawKey = "recordRawData"
     static let walkingTestKey = "walkingTest"
     static let barometerSuspectKey = "barometerSuspect"
+    static let usesBarometerKey = "usesBarometer"
 
     /// Dateiname eines Replays oder nil für Live-Sensoren.
     var replayFileName: String? {
@@ -382,6 +385,11 @@ final class TrackingSourceSettings {
     var barometerSuspect: Bool {
         didSet { if !isolated { defaults.set(barometerSuspect, forKey: Self.barometerSuspectKey) } }
     }
+    /// Barometer benutzen (Standard). Aus: Höhe nur aus dem GPS, für ein defektes Barometer oder zum Vergleich mit
+    /// Handys ohne Barometer.
+    var usesBarometer: Bool {
+        didSet { if !isolated { defaults.set(usesBarometer, forKey: Self.usesBarometerKey) } }
+    }
     @ObservationIgnored private let isolated: Bool
 
     /// `isolated` (UI-Tests): Testmodus Gehen nur per Startargument `-walkingTest YES`, nie vom Gerät übernommen
@@ -393,6 +401,7 @@ final class TrackingSourceSettings {
             ? ProcessInfo.processInfo.arguments.contains("-walkingTest") && defaults.bool(forKey: Self.walkingTestKey)
             : defaults.bool(forKey: Self.walkingTestKey)
         barometerSuspect = isolated ? false : defaults.bool(forKey: Self.barometerSuspectKey)
+        usesBarometer = isolated ? true : defaults.object(forKey: Self.usesBarometerKey) as? Bool ?? true
         replayFileName = defaults.string(forKey: Self.replayKey).flatMap { $0.isEmpty ? nil : $0 }
         replaySpeed = defaults.object(forKey: Self.speedKey) != nil ? defaults.double(forKey: Self.speedKey) : 60
         recordRawData = defaults.object(forKey: Self.recordRawKey) as? Bool ?? true

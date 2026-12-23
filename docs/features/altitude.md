@@ -1,6 +1,7 @@
 # Höhe und Barometer-Prüfung
 
-**Stand:** iOS ✅ seit 3.1 (Build 21), Gedächtnis für ein ausgefallenes Barometer seit Build 24 · Android ✅ seit 0.3 (Build 6)
+**Stand:** iOS ✅ seit 3.1 (Build 21), Gedächtnis für ein ausgefallenes Barometer seit Build 24, Schalter „Barometer benutzen“
+seit 4.4 (Build 39) · Android ✅ seit 0.3 (Build 6), Schalter ⏳
 
 ## Was es tut
 Die Höhe kommt aus dem Barometer, solange es zum GPS passt. Reagiert das Barometer nicht (z. B. Öffnung in einer
@@ -25,6 +26,13 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
   Barometer nicht reagiert, beginnt die nächste Aufnahme gleich im GPS-Modus, statt den Ausfall erst nach einigen
   Minuten zu finden. Misst es wieder, wechselt die laufende Prüfung zurück (etwa 2–3 min im ersten Lift).
   Replays ändern das Urteil nicht.
+- **Schalter „Barometer benutzen“** (Einstellungen → Aufzeichnung, Standard an; seit iOS 4.4): Ausgeschaltet kommt die
+  Höhe nur aus dem GPS, genau wie auf einem Handy ohne Barometer. Barometer und Apples absolute Höhe werden dann weder für
+  Höhenmeter noch für Lift-Erkennung, Auto-Pause oder Sensorfusion benutzt, und es gibt keine Prüfung und kein Zurückwechseln.
+  - Gilt sofort, auch mitten im Skitag und nach einem Neustart der App; der Wechsel geht ohne Sprung in der Höhe.
+  - Das Gedächtnis (oben) bleibt unberührt und gilt wieder, sobald der Schalter an ist.
+  - Rohdaten enthalten die Barometer-Werte weiter. Wird eine Abfahrt von Hand neu gerechnet, zählt der Schalter von jetzt.
+  - Gilt auch für Replays.
 - **Barometer-Modus**: Höhe = Barometer + Versatz. Der Versatz startet beim Median der ersten 10 GPS-Fixes und folgt
   dem GPS danach langsam (0,3 %/s). Apples absolute Höhe ist nur ein Startwert, bis 10 Fixes da sind; ihre Sprünge
   beim Neukalibrieren (±4 m) zählen nicht. Ohne Barometer gilt die absolute Höhe direkt.
@@ -33,6 +41,10 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
 - **Höhenmeter**: Hysterese 2 m im Barometer-Modus und 4 m im GPS-Modus. Beim Moduswechsel wird der Zähler neu
   angesetzt, damit der Wechsel selbst keine Höhenmeter zählt. Im GPS-Modus zählt im Stand (< 1 m/s) nichts, weil die
   GPS-Höhe dort wandert; echte Änderungen zählen beim nächsten Fix in Bewegung (seit iOS 3.1 Build 22, Android 0.4 Build 18).
+- **Stand-Punkte im GPS-Modus** (seit iOS 4.4): Schweigt das GPS, steht auch die GPS-Höhe still. Stand-Punkte (`tracking.md`)
+  entstehen deshalb nur, wenn der letzte GPS-Fix schon stand (< 1 m/s). Vorher teilte ein Funkloch im Lift ihn in zwei.
+- **Zählung während der Aufnahme** (seit iOS 4.4): Abfahrten und Lifte auf „Heute“ werden bei GPS-Höhe mit derselben Glättung
+  erkannt wie am Tagesende, sonst zeigt die Anzeige bei gedrosseltem GPS zu viele Lifte.
 - **Anschluss beim Moduswechsel**: an die Höhe vor dem auslösenden GPS-Fix, damit dessen Rauschen nicht als Sprung
   erscheint (seit iOS 3.1 Build 22, Android 0.4 Build 18).
 - **Lift-Erkennung (Akku-Steuerung)** nutzt dieselbe Höhe. Im GPS-Modus gelten längere Fenster: Lift ab 60 s Steigen,
@@ -47,7 +59,7 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
   Höhe.
 - **Tagesdetail**: Unter „Höhenverlauf“ steht ein Hinweis, z. B. „Höhe aus GPS (10:12–11:40), Barometer reagierte
   nicht (k = 0,0).“, kam die Höhe den ganzen Tag
-  aus dem GPS: „Höhe aus GPS: Barometer fehlt oder reagiert nicht.“
+  aus dem GPS: „Höhe aus GPS: Barometer ist aus, fehlt oder reagiert nicht.“
 - **Sensoren live** (Entwickler): Gruppe „Höhe für die Auswertung“ mit Quelle, k, Restfehler und Höhe.
 - **Sensorfusion**: Das Barometer geht nur in die Fusion ein, wo es plausibel ist (Anteil „Barometer genutzt“ in der
   Bahn-Qualität). Auf der Abfahrt stützt zusätzlich das Geländemodell die Höhe (Gelände + 1 m,
@@ -67,6 +79,11 @@ Schwellwerte: `VerticalTuning` in `TrackingTuning.vertical` und `PowerPolicy.Tun
 - Android-Geräte ohne Barometer: dort ist die Höhe immer aus dem GPS (Quelle „GPS“, Hinweis „kein Barometer“).
   Die Hysterese von 4 m im GPS-Modus ersetzt die bisherigen 8 m auf Android.
   Die Replays liegen damit auf Android in denselben Toleranzen wie auf iOS (`:core:test`).
+- Der Schalter „Barometer benutzen“ fehlt auf Android noch (dort laufen Handys ohne Barometer von selbst nur mit GPS).
+- Android hat die Regel für Stand-Punkte im GPS-Modus und die geglättete Live-Zählung noch nicht (nächster Sync). Die Stand-Punkte
+  betreffen dort nur Handys mit einem Barometer, das nicht reagiert; ohne Barometer gibt es keine.
+- Bekannte Grenze: nur GPS-Höhe und gedrosseltes GPS („Ausgewogen“) können einen Lift bei starkem GPS-Rauschen in zwei teilen
+  (`ischgl_hard_day`: 6 statt 5 Lifte).
 - Trackpunkte speichern Quelle und GPS-Höhe (Codec v4/v5, `../formats.md`). Android liest und schreibt v4/v5 (iOS-Backups ab 3.1 lassen sich importieren).
 
 ## Tests
@@ -75,6 +92,8 @@ nicht im Repo.
 - Blockiertes Barometer: Wechsel ≤ 120 s nach 8 m, Höhenmeter ± 20 %, Lifte und Abfahrten erkannt; dazu Tagesreplays
   mit konstantem Barometer.
 - Gesund mit +8 m/h Drift und vAcc 5 m: bleibt im Barometer-Modus, Höhenmeter ± 5 %; die drei Tagesreplays ohne Wechsel.
+- Schalter aus: nie Barometer, Höhenmeter wie ganz ohne Barometer, Umschalten mitten am Tag ohne Sprung; die drei
+  Tagesreplays mit denselben Abfahrten und Liften, Höhenmeter ± 20 %.
 - Hängt 10 min: Wechsel zu GPS und zurück ohne Sprung > 1 m.
 - Apple-Neukalibrierung ±4 m: keine Höhenmeter.
 - Lift mit blockiertem Barometer (Profil Technik): Lift erkannt, Sensoren ≤ 20 s nach Beginn der Abfahrt an.

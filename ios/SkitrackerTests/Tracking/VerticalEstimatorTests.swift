@@ -90,8 +90,9 @@ struct VerticalEstimatorTests {
     }
 
     /// `switches`: Moduswechsel ab 5 s nach dem ersten Ereignis (davor kommt oft GPS vor dem ersten Barometer).
-    static func run(_ events: [SensorEvent], suspect: Bool = false) -> Run {
+    static func run(_ events: [SensorEvent], suspect: Bool = false, usesBarometer: Bool = true) -> Run {
         var tuning = TrackingTuning.standard
+        tuning.vertical.usesBarometer = usesBarometer
         tuning.vertical.barometerSuspect = suspect
         var r = Run(engine: TrackingEngine(tuning: tuning))
         var mode: AltitudeSource?
@@ -151,6 +152,58 @@ struct VerticalEstimatorTests {
         #expect(e.barometerWorks(tuning: .standard) == nil)
     }
 
+    // MARK: Schalter „Barometer benutzen“
+
+    /// Ausgeschaltet zählt nur das GPS, auch wenn das Barometer und Apples absolute Höhe gute Werte liefern:
+    /// dieselben Höhenmeter wie ganz ohne Barometer.
+    @Test func switchedOffBarometerIsNeverUsed() {
+        let day = Self.day(baro: .healthy(driftPerHour: 2), recalibrations: true)
+        let off = Self.run(day.events, usesBarometer: false)
+        #expect(off.switches.isEmpty)
+        #expect(off.points.allSatisfy { $0.altitudeSource == .gps })
+        #expect(!off.engine.verticalEstimator.hasBarometer)
+        #expect(off.engine.verticalEstimator.barometerWorks(tuning: .standard) == nil)
+        #expect(Self.relativeError(off.engine.metrics.ascent, day.ascent) < 0.1)
+        let gpsOnly = Self.run(day.events.filter { if case .location = $0 { true } else { false } })
+        #expect(abs(off.engine.metrics.ascent - gpsOnly.engine.metrics.ascent) < 5)
+    }
+
+    /// Umschalten mitten im Skitag: Die Höhe springt nicht, und danach gilt sofort die neue Quelle.
+    @Test func switchingDuringTheDayDoesNotJump() {
+        let day = Self.day(baro: .healthy(driftPerHour: 2))
+        var engine = TrackingEngine()
+        var before: Double?, sources: [Int: AltitudeSource] = [:]
+        for e in day.events {
+            let t = Int(e.timestamp.timeIntervalSince(Self.t0))
+            engine.tuning.vertical.usesBarometer = !(1200..<2400).contains(t)
+            engine.process(e)
+            let now = engine.metrics.currentAltitude ?? 0
+            if let before, before > 0, [1200, 2400].contains(t) { #expect(abs(now - before) < 6) }
+            before = now
+            sources[t] = engine.metrics.altitudeSource
+        }
+        #expect(sources[1100] == .barometer)
+        #expect(sources[1200] == .gps && sources[2399] == .gps)
+        #expect(sources[2401] == .barometer && sources[4000] == .barometer)
+        #expect(Self.relativeError(engine.metrics.ascent, day.ascent) < 0.1)
+    }
+
+    /// Tagesreplays mit ausgeschaltetem Barometer: Abfahrten und Lifte stimmen, Höhenmeter ± 20 %. Der schwierige Tag
+    /// hat ein Funkloch im Lift: Die stehende GPS-Höhe darf ihn nicht in zwei Lifte teilen.
+    @Test(arguments: ["ischgl_synthetic_day.skireplay", "ischgl_hard_day.skireplay", "ischgl_real_day.skireplay"])
+    func replaysWithSwitchedOffBarometer(file: String) async throws {
+        let item = try #require(ReplayCatalog().items().first { $0.url.lastPathComponent == file })
+        let log = try await ReplayParser.load(contentsOf: item.url)
+        let expected = try #require(log.header.expected)
+        let r = Self.run(log.entries.map(\.event), usesBarometer: false)
+        let result = DayAnalyzer().analyze(r.points)
+        let summary = DaySummary(segments: result.segments)
+        #expect(summary.runs.count == expected.runs)
+        #expect(summary.lifts.count == expected.lifts)
+        let corrected = try #require(result.correctedElevation)
+        #expect(Self.relativeError(corrected.descent, expected.descent) < 0.2)
+    }
+
     // MARK: 1. Barometer blockiert
 
     @Test func blockedBarometerSwitchesToGPSAndCountsElevation() {
@@ -174,7 +227,7 @@ struct VerticalEstimatorTests {
 
     /// Mitgelieferte Tagesreplays mit konstantem Barometer (±0,3 m Rauschen): gleiche Abfahrten und Lifte wie
     /// mit gesundem Barometer, Höhenmeter innerhalb von 20 %.
-    @Test(arguments: ["ischgl_synthetic_day.skireplay", "ischgl_real_day.skireplay"])
+    @Test(arguments: ["ischgl_synthetic_day.skireplay", "ischgl_hard_day.skireplay", "ischgl_real_day.skireplay"])
     func replayWithBlockedBarometer(file: String) async throws {
         let item = try #require(ReplayCatalog().items().first { $0.url.lastPathComponent == file })
         let log = try await ReplayParser.load(contentsOf: item.url)

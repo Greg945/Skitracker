@@ -518,4 +518,15 @@ struct FusionTests {
         #expect(run.date(of: run.samples.first!) >= start.addingTimeInterval(-0.1))
         #expect(run.date(of: run.samples.last!) <= end.addingTimeInterval(0.1))
     }
+
+    /// Schalter „Barometer benutzen“ aus: Die Bahn entsteht trotzdem, ohne eine einzige Barometer-Messung.
+    @Test func serviceIgnoresSwitchedOffBarometer() async throws {
+        let demo = try await Self.loadDemo()
+        let results = FusionService.fuse(runs: [(demo.start + 23, demo.start + 149)],
+                                         source: .memory(locations: demo.locations, altitudes: demo.altitudes,
+                                                         batches: demo.batches, imuFiles: []),
+                                         tuning: .standard, usesBarometer: false)
+        let run = try #require(results.first?.2)
+        #expect(run.quality.baroUsable == nil)
+    }
 }

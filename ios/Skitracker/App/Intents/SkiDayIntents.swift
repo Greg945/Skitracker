@@ -46,7 +46,7 @@ struct SkiDayStatusIntent: AppIntent {
         let tracking = AppEnvironment.live.tracking!
         guard tracking.isRecording else { return .result(dialog: "Gerade läuft kein Skitag.") }
         let m = tracking.metrics
-        let runs = SegmentDetector.detect(tracking.livePoints).filter { $0.kind == .run }.count
+        let runs = DayAnalyzer.liveSegments(tracking.livePoints).filter { $0.kind == .run }.count
         return .result(dialog: "\(Format.runs(runs)), \(Format.altitude(m.descent)) bergab, Höchsttempo \(Format.speed(m.maxSpeed)).")
     }
 }

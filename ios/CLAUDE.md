@@ -524,6 +524,12 @@ Harte Regeln:
   Spur“ (Gregs Wahl) aus `Tools/make_app_icon.swift` als lose Dateien in `Resources/AppIcon` + `CFBundleIcons`.
   Lehre: Kein Symbol in den Asset-Katalog legen. `actool` startet dafür `AssetCatalogSimulatorAgent`, und Simulator-Programme
   hängen auf dieser VM beim Laden für immer (auch der Signatur-Dienst und das Veröffentlichen blieben dann stehen).
+- 23.12.2026: **Version 4.4 (Build 39): Schalter „Barometer benutzen“** (Einstellungen → Aufzeichnung, Standard an).
+  `VerticalTuning.usesBarometer` in Engine, `PowerPolicy` und `SensorSnapshot`, gesetzt in `TrackingService.applyBarometerSetting`
+  (auch mitten am Tag), dazu `FusionService.usesBarometer`. Barometer-Ereignisse laufen weiter als Takt für Stand-Punkte, ihre
+  Werte zählen nicht. Dabei behoben (betraf auch ein Barometer, das nicht reagiert): Stand-Punkte im Funkloch teilten einen Lift,
+  und die Live-Zählung nahm ungeglättete GPS-Höhe (jetzt `DayAnalyzer.liveSegments`). Verhalten: `../docs/features/altitude.md`.
+  Tests und Bild nur in der Mac-Variante, am iPhone noch offen.
 
 ## Offene Fragen
 

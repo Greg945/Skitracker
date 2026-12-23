@@ -251,8 +251,10 @@ nonisolated struct PowerPolicy: Sendable {
             vertical.addBarometer(r.relativeAltitude, at: time, tuning: tuning.vertical)
             recordAltitude(at: time)
         case .absoluteAltitude(let r):
-            vertical.addAbsolute(altitude: r.altitude, accuracy: r.accuracy, at: time,
-                                 maxAccuracy: tuning.maxAbsoluteAltitudeAccuracy)
+            if tuning.vertical.usesBarometer {
+                vertical.addAbsolute(altitude: r.altitude, accuracy: r.accuracy, at: time,
+                                     maxAccuracy: tuning.maxAbsoluteAltitudeAccuracy)
+            }
         case .activity(let r):
             // Der Bewegungs-Coprozessor merkt Gehen sofort, auch ohne GPS-Punkte.
             if state == .stationary, r.confidence != .low,

@@ -116,6 +116,7 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
             updateVertical { $0.addBarometer(r.relativeAltitude, at: r.timestamp, tuning: t) }
             return holdPointIfStill(at: r.timestamp)
         case .absoluteAltitude(let r):
+            guard tuning.vertical.usesBarometer else { return nil }   // beruht auf demselben Barometer
             let limit = tuning.maxAbsoluteAltitudeAccuracy
             updateVertical { $0.addAbsolute(altitude: r.altitude, accuracy: r.accuracy, at: r.timestamp, maxAccuracy: limit) }
             return nil
@@ -194,7 +195,10 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     }
 
     private mutating func holdPointIfStill(at time: Date) -> TrackPoint? {
-        guard let alt = vertical?.altitude else { return nil }
+        guard let v = vertical, let alt = v.altitude else { return nil }
+        // Ohne GPS steht auch die GPS-Höhe still, z. B. im Funkloch mitten im Lift. Nur ein Fix, der selbst schon
+        // stand, belegt dann eine Pause; sonst zerteilen die Stand-Punkte den Lift.
+        if v.mode == .gps, v.isMoving { return nil }
         if let ref = stillAltitude, abs(alt - ref) <= Self.heldPointMaxAltitudeChange {
             // ruhig
         } else {

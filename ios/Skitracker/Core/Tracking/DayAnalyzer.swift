@@ -32,6 +32,13 @@ nonisolated struct DayAnalyzer: Sendable {
         return (counter.ascent, counter.descent)
     }
 
+    /// Abschnitte des laufenden Tages. Höhe aus dem GPS wird vorher geglättet wie am Tagesende, sonst teilt ihr
+    /// Rauschen Lifte bei gedrosseltem GPS in mehrere.
+    static func liveSegments(_ points: [TrackPoint], tuning: SegmentTuning = .standard) -> [Segment] {
+        guard points.contains(where: { $0.altitudeSource == .gps }) else { return SegmentDetector.detect(points, tuning: tuning) }
+        return SegmentDetector.detect(VerticalReanalysis.analyze(points, checksBarometer: false).points, tuning: tuning)
+    }
+
     func analyze(_ input: [TrackPoint]) -> Result {
         let vertical = VerticalReanalysis.analyze(input)
         let points = vertical.points

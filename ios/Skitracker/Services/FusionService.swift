@@ -25,6 +25,8 @@ final class FusionService {
     @ObservationIgnored private let repository: DayRepository
     @ObservationIgnored private let directory: URL?
     @ObservationIgnored var tuning: () -> FusionTuning = { .standard }
+    /// Schalter „Barometer benutzen“; aus = Höhe der Bahn nur aus GPS und Geländemodell.
+    @ObservationIgnored var usesBarometer: () -> Bool = { true }
     /// Wird je gerechneter Abfahrt mit der Rechenzeit (s) gerufen (Akku-Statistik).
     @ObservationIgnored var onComputed: ((Double) -> Void)?
     /// Je gespeicherter Abfahrt (Tag, Ergebnis): z. B. das Verhältnis der Drehraten für die Live-Kurvenlage.
@@ -78,10 +80,10 @@ final class FusionService {
         b.attitudeSource = .gyro
         let turns = turnTuning(), source = Source.files(rawFiles(for: day))
         let runs = [(segment.start, segment.end)]
-        let terrain = terrainFor(day.resortID)
+        let terrain = terrainFor(day.resortID), baro = usesBarometer()
         let result = await Task.detached(priority: .userInitiated) {
-            (Self.fuse(runs: runs, source: source, tuning: a, turns: turns, terrain: terrain).first?.2,
-             Self.fuse(runs: runs, source: source, tuning: b, turns: turns, terrain: terrain).first?.2)
+            (Self.fuse(runs: runs, source: source, tuning: a, turns: turns, terrain: terrain, usesBarometer: baro).first?.2,
+             Self.fuse(runs: runs, source: source, tuning: b, turns: turns, terrain: terrain, usesBarometer: baro).first?.2)
         }.value
         guard let apple = result.0, let gyro = result.1 else { return nil }
         return (apple, gyro)
@@ -123,10 +125,10 @@ final class FusionService {
         }
         isRunning = true
         defer { isRunning = false }
-        let tuning = tuning(), turns = turnTuning(), terrain = terrainFor(day.resortID)
+        let tuning = tuning(), turns = turnTuning(), terrain = terrainFor(day.resortID), baro = usesBarometer()
         let started = Date()
         let results = await Task.detached(priority: .utility) {
-            Self.fuse(runs: runs, source: source, tuning: tuning, turns: turns, terrain: terrain)
+            Self.fuse(runs: runs, source: source, tuning: tuning, turns: turns, terrain: terrain, usesBarometer: baro)
         }.value
         var stored = 0
         for (start, end, run) in results {
@@ -153,7 +155,8 @@ final class FusionService {
 
     /// Reine Rechnung, ohne Main Actor: Rohdaten laden, je Abfahrt fusionieren, auf die Abfahrt kürzen.
     nonisolated static func fuse(runs: [(Date, Date)], source: Source, tuning: FusionTuning,
-                                 turns: TurnTuning = .standard, terrain: (any ElevationModel)? = nil) -> [(Date, Date, FusedRun?)] {
+                                 turns: TurnTuning = .standard, terrain: (any ElevationModel)? = nil,
+                                 usesBarometer: Bool = true) -> [(Date, Date, FusedRun?)] {
         var locations: [LocationReading] = [], altitudes: [AltitudeReading] = []
         var memoryBatches: [ImuBatch] = [], imuFiles: [URL] = []
         switch source {
@@ -172,6 +175,7 @@ final class FusionService {
                 if let imu = ReplayParser.imuURL(for: url, header: log.header) { imuFiles.append(imu) }
             }
         }
+        if !usesBarometer { altitudes = [] }
         // IMU-Dateien nur einblenden (nicht ganz lesen): je Abfahrt nur der nötige Ausschnitt
         let mapped = imuFiles.compactMap { try? Data(contentsOf: $0, options: .alwaysMapped) }
         return runs.map { start, end in

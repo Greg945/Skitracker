@@ -40,6 +40,8 @@ final class TrackingService {
     @ObservationIgnored private var workingTechnique = LiveTechnique()
     /// Ob das Barometer in der letzten Aufnahme nicht reagiert hat, und das neue Urteil am Ende einer Aufnahme.
     @ObservationIgnored var barometerSuspect: () -> Bool = { false }
+    /// Schalter „Barometer benutzen“; aus = Höhe nur aus dem GPS.
+    @ObservationIgnored var usesBarometer: () -> Bool = { true }
     @ObservationIgnored var onBarometerVerdict: ((_ works: Bool) -> Void)?
     /// Letzter Standort der laufenden Aufzeichnung (ungedrosselt, auch im Hintergrund), für die Live-Crew.
     @ObservationIgnored private(set) var latestLocation: LocationReading?
@@ -304,6 +306,7 @@ final class TrackingService {
         latestLocation = nil
         workingSensors = SensorSnapshot()
         workingSensors.verticalTuning.barometerSuspect = barometerSuspect()
+        applyBarometerSetting()   // auch nach einem Neustart der App: der gespeicherte Zustand kennt nur den alten Schalter
         recorder?.close()
         recorder = makeRecorder()
         if let recorder { repository.setRawReplay(recorder.url.lastPathComponent, for: day) }
@@ -336,7 +339,16 @@ final class TrackingService {
         let oldKey = policy.settings.batteryKey()
         if new.batteryKey() != oldKey { battery?.split(key: oldKey) }
         policy.settings = new
+        applyBarometerSetting()
         applyConfiguration(policy.configuration)
+    }
+
+    /// Gilt sofort, auch mitten im Skitag: Der Wechsel geht ohne Sprung in der Höhe (`VerticalEstimator`).
+    private func applyBarometerSetting() {
+        let uses = usesBarometer()
+        engine.tuning.vertical.usesBarometer = uses
+        policy.tuning.vertical.usesBarometer = uses
+        workingSensors.verticalTuning.usesBarometer = uses
     }
 
     private func applyConfiguration(_ c: LocationConfiguration) {
@@ -374,7 +386,7 @@ final class TrackingService {
             powerState = policy.state
             updateMotionPause()
             if wasMoving, powerState == .lift {
-                if !isUIVisible { liveRuns = SegmentDetector.detect(dayPoints, tuning: mode.segmentTuning).count { $0.kind == .run } }
+                if !isUIVisible { liveRuns = DayAnalyzer.liveSegments(dayPoints, tuning: mode.segmentTuning).count { $0.kind == .run } }
                 fuseFinishedRun(at: event.timestamp)
             }
         }
@@ -452,7 +464,7 @@ final class TrackingService {
     private func fuseFinishedRun(at time: Date) {
         let plan = policy.plan
         guard plan.fusionEnabled, plan.fusion == .afterRun, let fusion, let day else { return }
-        let segments = SegmentDetector.detect(dayPoints, tuning: mode.segmentTuning)
+        let segments = DayAnalyzer.liveSegments(dayPoints, tuning: mode.segmentTuning)
         guard let run = segments.last(where: { $0.kind == .run && $0.end < time }),
               !fusionTriggered.contains(run.start) else { return }
         fusionTriggered.insert(run.start)
@@ -483,7 +495,7 @@ final class TrackingService {
         if technique != workingTechnique { technique = workingTechnique }
         lastPublish = .now
         if state == .recording, lastPublish.timeIntervalSince(lastDetection) >= Self.detectionInterval {
-            segments = SegmentDetector.detect(dayPoints, tuning: mode.segmentTuning)
+            segments = DayAnalyzer.liveSegments(dayPoints, tuning: mode.segmentTuning)
             liveRuns = segments.count { $0.kind == .run }
             lastDetection = lastPublish
             trackRevision += 1

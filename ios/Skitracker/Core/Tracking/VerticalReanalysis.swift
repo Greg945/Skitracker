@@ -36,7 +36,8 @@ nonisolated enum VerticalReanalysis {
     /// Halbe Breite des gleitenden Mittels über die Median-Referenz, s.
     static let smoothingHalfWidth: TimeInterval = 10
 
-    static func analyze(_ input: [TrackPoint], tuning: VerticalTuning = .standard) -> Result {
+    /// `checksBarometer` false: nur Strecken glätten, die live schon aus dem GPS kamen (schnell, für die Live-Anzeige).
+    static func analyze(_ input: [TrackPoint], tuning: VerticalTuning = .standard, checksBarometer: Bool = true) -> Result {
         var points = input
         let fixes = points.indices.filter { tuning.isReliable(verticalAccuracy: points[$0].gpsVerticalAccuracy)
             && points[$0].gpsAltitude != nil }
@@ -56,7 +57,9 @@ nonisolated enum VerticalReanalysis {
             return smooth[a - 1] + (smooth[a] - smooth[a - 1]) * f
         }
 
-        let flag = implausibleBarometer(points, fixes: fixes, times: times, reference: reference, counts: counts, tuning: tuning)
+        let flag = checksBarometer
+            ? implausibleBarometer(points, fixes: fixes, times: times, reference: reference, counts: counts, tuning: tuning)
+            : [Bool](repeating: false, count: points.count)
 
         // Zu ersetzen: live GPS-Höhe und unplausible Barometer-Strecken, je ab Mindestdauer (der erste Punkt eines
         // Tages kommt oft aus dem GPS, weil das Barometer eine Sekunde später startet)
