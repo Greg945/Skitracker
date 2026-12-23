@@ -25,6 +25,48 @@ struct NightFeatureTests {
         #expect(try AppRelease.latest(in: releases([release("ios-50", host: "evil.example")])) == nil)
     }
 
+    /// Antwortet statt GitHub.
+    private final class FeedStub: URLProtocol {
+        nonisolated(unsafe) static var body: Data?
+        nonisolated(unsafe) static var requests = 0
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            Self.requests += 1
+            guard let body = Self.body, let url = request.url,
+                  let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) else {
+                client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)); return
+            }
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: body)
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    /// Liegt inzwischen etwas Neueres bereit, ersetzt es die gemerkte Version; ohne Netz bleibt sie stehen.
+    @Test func updateButtonAlwaysOffersTheNewest() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [FeedStub.self]
+        let session = URLSession(configuration: config)
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        FeedStub.requests = 0
+        FeedStub.body = releases([release("ios-36")])
+        let service = UpdateService(defaults: defaults, session: session, currentBuild: 35)
+        await service.checkIfDue()
+        #expect(service.available?.build == 36)
+        await service.checkIfDue()
+        #expect(FeedStub.requests == 1)   // eben erst nachgesehen
+        FeedStub.body = releases([release("ios-36"), release("ios-37")])
+        await service.checkIfDue(after: 0)
+        #expect(service.available?.build == 37)
+        FeedStub.body = nil
+        await service.check()
+        #expect(service.available?.build == 37)
+        // Nach dem Installieren der 37 ist alles aktuell, auch aus dem Gemerkten.
+        #expect(UpdateService(defaults: defaults, session: session, currentBuild: 37).available == nil)
+    }
+
     // MARK: Ansagen
 
     @Test func voiceReadsNumbersAndNames() {

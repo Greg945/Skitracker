@@ -5,10 +5,11 @@ import Foundation
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
     static let number = "4.2"
-    static let build = 36
+    static let build = 37
     static let date = "23.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.2: Der Update-Knopf bietet immer die neueste Version an (sieht beim Öffnen der Einstellungen nach)",
         "4.2: Karte und Pistenplan im Vollbild (Knopf neben dem Umschalter)",
         "4.2: Sonne wieder mit eigenem Knopf direkt auf Karte und Pistenplan",
         "4.2: Navi: Startort frei wählen (mein Standort, Punkt auf der Karte, Lift, Piste oder Hütte)",

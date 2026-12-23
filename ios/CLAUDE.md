@@ -123,7 +123,8 @@ Harte Regeln:
 
 - Weitere Netzabrufe (Gregs Wunsch 22.12.2026, vierte Ausnahme), alle nur bei offener App, ohne Angaben über den Nutzer und nie für
   das Tracking nötig: offene Lifte/Pisten von ischgl.com und Lawinenstufe (höchstens alle 15 min, wenn eine Ansicht danach fragt,
-  `../docs/features/resort-status.md`), Suche nach Updates auf GitHub (höchstens täglich, `../docs/features/app-update.md`).
+  `../docs/features/resort-status.md`), Suche nach Updates auf GitHub (höchstens stündlich, beim Öffnen der Einstellungen sofort,
+  `../docs/features/app-update.md`).
 
 ## Arbeitsablauf für Claude
 
@@ -177,8 +178,9 @@ Harte Regeln:
   **Automatisch committen und auf `main` pushen** (Gregs Wunsch vom 6.12.2026): sobald ein
   Feature oder eine Änderung fertig ist und Build + Tests grün sind, ohne nachzufragen. Nie mit
   roten Tests pushen. Danach **automatisch das IPA bauen** (`Tools/build_ipa.sh` →
-  `build/Skitracker.ipa`) und Greg den Pfad nennen. Für Freunde und den Update-Knopf zusätzlich als GitHub-Release
-  veröffentlichen, wenn Greg das will (Etikett `ios-<build>`, Regeln in `../docs/features/app-update.md`).
+  `build/Skitracker.ipa`) und Greg den Pfad nennen. **Jeden neuen Build danach veröffentlichen** (Gregs Wunsch vom
+  23.12.2026: Der Update-Knopf soll immer das Neueste anbieten): `Tools/publish_release.py` baut das IPA selbst, prüft es und
+  legt das GitHub-Release `ios-<build>` an (Regeln in `../docs/features/app-update.md`).
 - Annahmen, die nur am echten Gerät prüfbar sind (Akku, Hintergrundverhalten, Sensorrauschen),
   im Code mit `// DEVICE-VERIFY:` markieren und in `Docs/PLAN.md` unter Risiken ergänzen.
 
@@ -514,6 +516,8 @@ Harte Regeln:
 - 23.12.2026: **Version 4.2 (Build 36):** Sonnen-Knopf wieder direkt auf Karte und Pistenplan (`SunButton`, das Ebenen-Menü ist
   weg, geblieben ist die Wahl des Skitags), Vollbild auf Heute (`TodayView.fullScreen`), Startort der Navi frei wählbar
   (`NavigationService.origin`, nil = eigener Standort; `StartPicker`, `SkiNetwork.entry(near:)`).
+- 23.12.2026: **Build 37:** Update-Knopf bietet immer das Neueste: Jeder Build wird mit `Tools/publish_release.py` veröffentlicht,
+  die App sieht beim Öffnen der Einstellungen frisch nach.
 
 ## Offene Fragen
 

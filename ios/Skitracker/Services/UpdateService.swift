@@ -13,13 +13,16 @@ final class UpdateService {
     private(set) var state: State = .unknown
     private(set) var lastCheck: Date?
 
-    /// Von selbst höchstens einmal am Tag nachsehen.
-    static let automaticInterval: TimeInterval = 24 * 3600
+    /// Beim Öffnen der App höchstens einmal pro Stunde nachsehen.
+    static let automaticInterval: TimeInterval = 3600
+    /// Beim Öffnen der Einstellungen fast immer: Der Knopf soll die neueste Version laden, nicht die von gestern.
+    static let settingsInterval: TimeInterval = 60
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let session: URLSession
     @ObservationIgnored private let currentBuild: Int
     @ObservationIgnored private let isEnabled: Bool
+    @ObservationIgnored private var isChecking = false
 
     init(defaults: UserDefaults, session: URLSession = .shared, currentBuild: Int = AppVersion.build, isEnabled: Bool = true) {
         self.defaults = defaults
@@ -34,15 +37,17 @@ final class UpdateService {
 
     var available: AppRelease? { if case .available(let r) = state { r } else { nil } }
 
-    func checkIfDue() async {
-        guard isEnabled, Date.now.timeIntervalSince(lastCheck ?? .distantPast) >= Self.automaticInterval else { return }
+    func checkIfDue(after interval: TimeInterval = automaticInterval) async {
+        guard isEnabled, abs(Date.now.timeIntervalSince(lastCheck ?? .distantPast)) >= interval else { return }
         await check()
     }
 
     func check() async {
-        guard state != .checking else { return }
+        guard !isChecking else { return }
+        isChecking = true
+        defer { isChecking = false }
         let old = available
-        state = .checking
+        if old == nil { state = .checking }   // eine schon gefundene Version bleibt beim Nachsehen stehen
         var request = URLRequest(url: AppRelease.feed, cachePolicy: .reloadIgnoringLocalCacheData)
         request.timeoutInterval = 20
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")

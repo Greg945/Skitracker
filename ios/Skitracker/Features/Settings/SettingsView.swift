@@ -147,6 +147,10 @@ struct SettingsView: View {
             .appScreen()
             .navigationTitle("Einstellungen")
             .task { replays = environment.replayCatalog.items() }
+            .task {
+                guard !environment.tracking.isRecording else { return }
+                await environment.updates.checkIfDue(after: UpdateService.settingsInterval)
+            }
             .fileExporter(isPresented: $showExporter, document: exportDocument,
                           contentType: .json, defaultFilename: BackupService.suggestedFileName()) { result in
                 if case .failure(let error) = result { backupMessage = error.localizedDescription }
