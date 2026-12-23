@@ -120,6 +120,7 @@ struct ResortMapView: UIViewRepresentable {
     var follow: Binding<UserFollowMode>?
     /// Route (Navigation) und Freunde.
     var overlays: MapOverlays = .none
+    var onTap: ((GeoPoint) -> Void)?
     var onSelect: (MapSelection) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -677,6 +678,7 @@ struct ResortMapView: UIViewRepresentable {
             // DEVICE-VERIFY: 22 pt Fangradius fühlt sich am iPhone gut an (Finger, dünne Linien).
             let radius = 22 * map.metersPerPoint(atLatitude: coordinate.latitude)
             let geo = GeoPoint(latitude: coordinate.latitude, longitude: coordinate.longitude)
+            if let onTap = parent.onTap { onTap(geo); return }
             if let selection = picker.pick(at: geo, radius: radius) { parent.onSelect(selection) }
         }
     }

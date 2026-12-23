@@ -508,6 +508,9 @@ Harte Regeln:
   show Widget“, die Erweiterung hat nur die Live-Aktivität). „Spitze“ und schnellster Punkt nennen dieselbe Zahl
   (`SpeedHeatmap.held`, `MapTrack.topSpeed`). Live-Aktivität am iPhone geprüft (`testLockScreenShowsSpeed`), ischgl.com und
   Lawinenstufe am iPhone mit echten Daten abgerufen.
+- 23.12.2026: **Version 4.2 (Build 36):** Sonnen-Knopf wieder direkt auf Karte und Pistenplan (`SunButton`, das Ebenen-Menü ist
+  weg, geblieben ist die Wahl des Skitags), Vollbild auf Heute (`TodayView.fullScreen`), Startort der Navi frei wählbar
+  (`NavigationService.origin`, nil = eigener Standort; `StartPicker`, `SkiNetwork.entry(near:)`).
 
 ## Offene Fragen
 

@@ -14,17 +14,19 @@ struct ResortMap: View {
     var follow: Binding<UserFollowMode>?
     /// Route und Freunde über der Karte.
     var overlays: MapOverlays = .none
+    /// Freien Punkt wählen statt Pisten und Lifte zu öffnen.
+    var onTap: ((GeoPoint) -> Void)?
     var onSelect: (MapSelection) -> Void = { _ in }
 
     var body: some View {
         if MetalSupport.isUsable,
            let style = try? MapStyle.prepare(resortID: resort.id, online: environment.mapSettings.onlineDetail) {
             ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, marker: marker,
-                          embedded: embedded, follow: follow, overlays: overlays, onSelect: onSelect)
+                          embedded: embedded, follow: follow, overlays: overlays, onTap: onTap, onSelect: onSelect)
                 .ignoresSafeArea(edges: .bottom)
         } else {
             SchematicMapView(resort: resort, track: track, fitToTrack: fitToTrack, marker: marker,
-                             embedded: embedded, overlays: overlays, onSelect: onSelect)
+                             embedded: embedded, overlays: overlays, onTap: onTap, onSelect: onSelect)
         }
     }
 }

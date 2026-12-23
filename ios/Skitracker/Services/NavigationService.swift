@@ -14,6 +14,9 @@ final class NavigationService {
     var speaks: Bool {
         didSet { defaults.set(speaks, forKey: "navigationVoice"); if !speaks { voice.stop() } }
     }
+    /// Selbst gewählter Start für die Planung; nil = eigener Standort. Gilt bis zum Beenden der App, damit
+    /// morgen niemand versehentlich von der Hütte von gestern losgeschickt wird.
+    var origin: NavigationOrigin?
     private(set) var route: SkiRoute?
     private(set) var goalKey: String?
     private(set) var progress: SkiRoute.Progress?

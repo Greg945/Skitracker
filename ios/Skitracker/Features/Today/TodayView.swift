@@ -11,6 +11,8 @@ struct TodayView: View {
 
     @State private var confirmStop = false
     @State private var boardSize: TodayBoard.Size = .normal
+    /// Nur Karte bzw. Pistenplan mit ihren Knöpfen, ohne Tafel und Tab-Leiste.
+    @State private var fullScreen = false
     // Karte
     @State private var follow: UserFollowMode = .off
     @State private var planCenter = 0
@@ -44,17 +46,24 @@ struct TodayView: View {
                         SunTimePanel()
                             .padding(.horizontal, Spacing.m)
                             .padding(.bottom, Spacing.s)
-                        TodayBoard(size: $boardSize, maxHeight: geo.size.height * 0.62, attribution: attribution) {
-                            confirmStop = true
-                        } onOpenRuns: {
-                            openRuns = true
+                        if fullScreen {
+                            if let attribution { MapAttribution(text: attribution).padding(.horizontal, Spacing.m) }
+                        } else {
+                            TodayBoard(size: $boardSize, maxHeight: geo.size.height * 0.62, attribution: attribution) {
+                                confirmStop = true
+                            } onOpenRuns: {
+                                openRuns = true
+                            }
+                            .padding(.horizontal, Spacing.m)
+                            .padding(.bottom, Spacing.s)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
-                        .padding(.horizontal, Spacing.m)
-                        .padding(.bottom, Spacing.s)
                     }
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .toolbar(fullScreen ? .hidden : .automatic, for: .tabBar)
+            .sensoryFeedback(.selection, trigger: fullScreen)
             .navigationDestination(isPresented: $openRuns) { LiveDayView() }
             .animation(Motion.enter, value: environment.navigation.isActive)
             .animation(Motion.enter, value: environment.sun.preview == nil)
@@ -85,7 +94,8 @@ struct TodayView: View {
             } message: {
                 Text("Die Aufzeichnung wird gestoppt und unter „Verlauf“ gespeichert.")
             }
-            .onChange(of: tracking.state) { boardSize = .normal }
+            // Start und Ende eines Skitags gehören zur Tafel (auch wenn Siri oder die Automatik sie auslöst).
+            .onChange(of: tracking.state) { boardSize = .normal; fullScreen = false }
             .task { await environment.status.refresh() }
         }
     }
@@ -132,21 +142,27 @@ struct TodayView: View {
         HStack(alignment: .top, spacing: Spacing.m) {
             VStack(alignment: .leading, spacing: Spacing.s) {
                 if environment.defaultResort != nil {
-                    GroupPicker(selection: mode, options: [(.map, String(localized: "Karte")), (.plan, String(localized: "Pistenplan"))])
-                        .frame(maxWidth: 230)
-                        .background(Theme.surface, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: Sticker.border))
-                        .accessibilityIdentifier("today.mapMode")
+                    HStack(spacing: Spacing.s) {
+                        GroupPicker(selection: mode, options: [(.map, String(localized: "Karte")), (.plan, String(localized: "Pistenplan"))])
+                            .frame(maxWidth: 230)
+                            .background(Theme.surface, in: Capsule())
+                            .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: Sticker.border))
+                            .accessibilityIdentifier("today.mapMode")
+                        fullScreenButton
+                    }
+                    HStack(spacing: Spacing.s) {
+                        SunButton()
+                        SunChip()
+                    }
                 }
                 // Nur wenn es ein Problem gibt: gutes GPS ist keine Meldung wert.
                 if tracking.isRecording, let acc = tracking.lastAccuracy, acc > 30 {
                     FrostChip(text: "GPS ungenau (±\(Format.distance(acc)))", systemImage: "location.slash")
                 }
-                SunChip()
             }
             Spacer(minLength: 0)
             VStack(spacing: Spacing.m) {
-                SettingsButton(floating: true)
+                if !fullScreen { SettingsButton(floating: true) }
                 if environment.defaultResort != nil {
                     if environment.router.mapMode == .map {
                         LocateButton(mode: $follow)
@@ -156,7 +172,7 @@ struct TodayView: View {
                             .accessibilityLabel("Zu meinem Standort")
                             .accessibilityIdentifier("plan.locate")
                     }
-                    layersMenu
+                    if environment.router.mapMode == .map, tracking.isRecording || !days.isEmpty { trackMenu }
                 }
             }
         }
@@ -164,27 +180,31 @@ struct TodayView: View {
         .padding(.top, Spacing.s)
     }
 
-    /// Was auf der Karte liegt: Sonne, Freunde und welcher Tag. Ein Knopf statt drei.
-    private var layersMenu: some View {
-        Menu {
-            Toggle(isOn: Bindable(environment.sun!).isOn) { Label("Sonne auf den Pisten", systemImage: "sun.max") }
-            if environment.router.mapMode == .map {
-                Section("Track") {
-                    Picker("Track", selection: trackChoice) {
-                        if tracking.isRecording { Text("Heute (live)").tag(TrackChoice.automatic) }
-                        ForEach(days.prefix(10)) { day in
-                            Text(day.startDate.formatted(date: .abbreviated, time: .omitted)).tag(TrackChoice.day(day.id))
-                        }
-                        Text("Kein Track").tag(TrackChoice.none)
-                    }
-                }
-            }
-        } label: {
-            Image(systemName: "square.3.layers.3d")
+    private var fullScreenButton: some View {
+        Button { withAnimation(Motion.enter) { fullScreen.toggle() } } label: {
+            Image(systemName: fullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
         }
         .buttonStyle(RoundIconButtonStyle())
-        .accessibilityLabel("Ebenen")
-        .accessibilityIdentifier("map.layers")
+        .accessibilityLabel(fullScreen ? "Vollbild beenden" : "Vollbild")
+        .accessibilityIdentifier("map.fullScreen")
+    }
+
+    /// Welcher Skitag auf der Karte liegt.
+    private var trackMenu: some View {
+        Menu {
+            Picker("Skitag auf der Karte", selection: trackChoice) {
+                if tracking.isRecording { Text("Heute (live)").tag(TrackChoice.automatic) }
+                ForEach(days.prefix(10)) { day in
+                    Text(day.startDate.formatted(date: .abbreviated, time: .omitted)).tag(TrackChoice.day(day.id))
+                }
+                Text("Kein Skitag").tag(TrackChoice.none)
+            }
+        } label: {
+            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+        }
+        .buttonStyle(RoundIconButtonStyle())
+        .accessibilityLabel("Skitag auf der Karte")
+        .accessibilityIdentifier("map.track")
     }
 
     private enum TrackChoice: Hashable { case automatic, day(UUID), none }

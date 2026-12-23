@@ -9,7 +9,7 @@ sonnig ist.
 ## Verhalten
 - **Karte (Heute):** breiter Strich in Mint unter den Pistenlinien, genau dort, wo gerade die Sonne scheint (auch nur ein
   Teil einer Piste). **Pistenplan:** Ring in Mint um die Nummer jeder Piste, die überwiegend sonnig ist.
-- Runder Knopf mit Sonne schaltet beides ein und aus (Standard an, wird gespeichert).
+- Runder Knopf mit Sonne (auf Karte und Pistenplan, unter dem Umschalter) schaltet beides ein und aus (Standard an, wird gespeichert).
 - Hinweis oben links: „91 Pisten sonnig“; nach Sonnenuntergang „Sonne ist weg“; bei Wolken „Bewölkt, sonst 91 sonnig“.
 - **Zeitregler** (seit 3.4): Tippen auf den Hinweis öffnet einen Regler von Sonnenaufgang bis -untergang (heute, 5-min-Schritte).
   Karte und Plan zeigen sofort die Sonne zur gewählten Uhrzeit, der Hinweis „14:00 Uhr: 120 sonnig“. Er startet bei der

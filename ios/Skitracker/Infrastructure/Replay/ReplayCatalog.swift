@@ -28,6 +28,7 @@ nonisolated struct ReplayCatalog: Sendable {
             own = files.filter { $0.pathExtension == Self.fileExtension }
                 .map { Item(url: $0, isBundled: false) }
         }
-        return (bundled + own).sorted { $0.displayName < $1.displayName }
+        // Mitgelieferte zuerst, dann eigene Aufzeichnungen (Datum im Namen), neueste oben.
+        return bundled.sorted { $0.displayName < $1.displayName } + own.sorted { $0.displayName > $1.displayName }
     }
 }

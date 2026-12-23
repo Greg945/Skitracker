@@ -56,6 +56,24 @@ private struct SunUpdates: ViewModifier {
     }
 }
 
+/// Knopf auf Karte und Pistenplan: Sonne auf den Pisten an oder aus.
+struct SunButton: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        let sun = environment.sun!
+        Button { sun.isOn.toggle() } label: {
+            Image(systemName: sun.isOn ? "sun.max.fill" : "sun.max")
+                .foregroundStyle(sun.isOn ? Theme.accent : Theme.textPrimary)
+        }
+        .buttonStyle(RoundIconButtonStyle())
+        .sensoryFeedback(.selection, trigger: sun.isOn)
+        .accessibilityLabel("Sonne auf den Pisten")
+        .accessibilityValue(sun.isOn ? "an" : "aus")
+        .accessibilityIdentifier("map.sun")
+    }
+}
+
 /// „91 Pisten sonnig“, bei Wolken und nach Sonnenuntergang ein ehrlicher Hinweis. Antippen öffnet und
 /// schließt den Zeitregler; dann steht die gewählte Uhrzeit davor.
 struct SunChip: View {
@@ -78,14 +96,15 @@ struct SunChip: View {
         }
     }
 
-    private func label(_ s: SunSnapshot, preview: Date?) -> (text: String, image: String) {
+    /// Die Sonne selbst steht schon auf dem Knopf daneben.
+    private func label(_ s: SunSnapshot, preview: Date?) -> (text: String, image: String?) {
         let count = s.sunnyGroups.count
-        if let preview { return (String(localized: "\(SunText.time(preview)) Uhr: \(count) sonnig"), "sun.max.fill") }
+        if let preview { return (String(localized: "\(SunText.time(preview)) Uhr: \(count) sonnig"), nil) }
         if s.sun.elevation <= 0 { return (String(localized: "Sonne ist weg"), "moon.stars.fill") }
         if SunService.isOvercast(environment.weather.weather, now: environment.sun.now) {
             return (String(localized: "Bewölkt, sonst \(count) sonnig"), "cloud.fill")
         }
-        return (count == 1 ? String(localized: "1 Piste sonnig") : String(localized: "\(count) Pisten sonnig"), "sun.max.fill")
+        return (count == 1 ? String(localized: "1 Piste sonnig") : String(localized: "\(count) Pisten sonnig"), nil)
     }
 }
 

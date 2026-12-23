@@ -828,6 +828,82 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "N18-Plan-mit-Freund")
     }
 
+    /// Vollbild: Tafel und Tab-Leiste weg, Karte und Pistenplan bleiben umschaltbar, derselbe Knopf führt zurück.
+    func testFullScreenMapAndPlan() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES", "-sunTime", "2026-12-22T11:00:00+01:00"]
+        app.launch()
+        let start = app.buttons["today.start"], full = app.buttons["map.fullScreen"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        sleep(3)
+        attachScreenshot(app, name: "V1-Karte-normal")
+        full.tap()
+        XCTAssertTrue(start.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.tabBars.buttons["Berg"].isHittable)
+        XCTAssertTrue(app.descendants(matching: .any)["map.attribution"].firstMatch.exists)
+        sleep(2)
+        attachScreenshot(app, name: "V2-Karte-Vollbild")
+        app.buttons["Pistenplan"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["map.plan"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(start.exists)
+        toggleSun(app)
+        XCTAssertTrue(app.descendants(matching: .any)["map.sunChip"].firstMatch.waitForNonExistence(timeout: 5))
+        toggleSun(app)
+        sleep(1)
+        attachScreenshot(app, name: "V3-Plan-Vollbild")
+        full.tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons["Berg"].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "V4-Plan-normal")
+    }
+
+    /// Navi: Startort als Station, als Punkt auf der Karte und zurück zum eigenen Standort.
+    func testNavigationStartPoint() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES"]
+        app.launch()
+        app.tabBars.buttons["Berg"].tap()
+        app.buttons["Navi"].firstMatch.tap()
+        let origin = app.buttons["navigate.origin"].firstMatch
+        XCTAssertTrue(origin.waitForExistence(timeout: 10))
+        attachScreenshot(app, name: "O1-Navi")
+        origin.tap()
+        let station = app.buttons["start.lift:A2.top"].firstMatch
+        XCTAssertTrue(station.waitForExistence(timeout: 10))
+        attachScreenshot(app, name: "O2-Startort")
+        station.tap()
+        XCTAssertTrue(station.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(origin.label.contains("Bergstation A2"), origin.label)
+        let goal = app.buttons["navigate.goal.lift:B4"]
+        XCTAssertTrue(goal.waitForExistence(timeout: 5))
+        goal.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["navigate.preview"].firstMatch.waitForExistence(timeout: 15))
+        sleep(2)
+        attachScreenshot(app, name: "O3-Route-ab-A2")
+
+        origin.tap()
+        let map = app.buttons["start.map"].firstMatch
+        XCTAssertTrue(map.waitForExistence(timeout: 5))
+        map.tap()
+        XCTAssertTrue(app.staticTexts["start.picked"].waitForExistence(timeout: 10))
+        sleep(4)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let confirm = app.buttons["start.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        sleep(1)
+        attachScreenshot(app, name: "O4-Punkt-auf-Karte")
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(origin.label.contains("Punkt bei"), origin.label)
+
+        origin.tap()
+        let here = app.buttons["start.here"].firstMatch
+        XCTAssertTrue(here.waitForExistence(timeout: 5))
+        here.tap()
+        XCTAssertTrue(here.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(origin.label.contains("Punkt bei"), origin.label)
+    }
+
     /// Sperrbildschirm: Die Live-Aktivität erscheint und ändert sich mit dem Tempo. Die Mitteilungszentrale ist
     /// dieselbe Ansicht wie der Sperrbildschirm. Kein Bild vom ganzen Bildschirm: Dort stehen private Mitteilungen.
     func testLockScreenShowsSpeed() throws {
@@ -900,10 +976,9 @@ final class SkitrackerUITests: XCTestCase {
         fold.tap()
     }
 
-    /// Sonne im Ebenen-Menü der Karte an- oder ausschalten.
+    /// Sonne auf Karte und Pistenplan an- oder ausschalten.
     private func toggleSun(_ app: XCUIApplication) {
-        app.buttons["map.layers"].firstMatch.tap()
-        app.buttons["Sonne auf den Pisten"].firstMatch.tap()
+        app.buttons["map.sun"].firstMatch.tap()
     }
 
     /// Einstellungen über das Zahnrad öffnen (kein eigener Tab mehr).

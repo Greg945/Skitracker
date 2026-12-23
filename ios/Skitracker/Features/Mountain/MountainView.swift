@@ -278,7 +278,7 @@ private struct PistesPage: View {
 
 // MARK: - Navi (P4)
 
-/// Ziel wählen (Lift, Piste oder Hütte), Können wählen, Route ansehen und starten. Die Führung läuft auf „Heute“.
+/// Start und Ziel wählen (Lift, Piste oder Hütte), Können wählen, Route ansehen und starten. Die Führung läuft auf „Heute“.
 struct NavigatePage: View {
     @Environment(AppEnvironment.self) private var environment
     let resort: Resort
@@ -288,6 +288,7 @@ struct NavigatePage: View {
     @State private var route: SkiRoute?
     @State private var planning = false
     @State private var failed = false
+    @State private var choosingStart = false
     /// Ziel, das ein anderer Bildschirm vorgibt (z. B. „Hinführen“ zur nächsten Piste).
     static var pendingGoal: String?
 
@@ -302,8 +303,15 @@ struct NavigatePage: View {
         var systemImage = "cablecar.fill"
     }
 
+    /// Eigener Standort, wenn er im Skigebiet liegt.
+    private var here: GeoPoint? {
+        environment.compass.location.flatMap { resort.manifest.contains($0) ? $0 : nil }
+    }
+
+    /// Selbst gewählter Start, sonst der eigene Standort, sonst die Idalp.
     private var start: (point: GeoPoint, isHere: Bool) {
-        if let l = environment.compass.location, resort.manifest.contains(l) { return (l, true) }
+        if let origin = environment.navigation.origin { return (origin.point, false) }
+        if let here { return (here, true) }
         let fallback = resort.lifts.first { $0.groupKey == "lift:A1" }?.line.last ?? resort.lifts.first?.line.last
             ?? GeoPoint(latitude: resort.manifest.center[1], longitude: resort.manifest.center[0])
         return (fallback, false)
@@ -350,11 +358,26 @@ struct NavigatePage: View {
                                                            (.expert, String(localized: "Alle"))])
                 .accessibilityIdentifier("navigate.ability")
             HStack {
-                Label(start.isHere ? String(localized: "Start: dein Standort") : String(localized: "Start: Idalp (du bist gerade nicht im Skigebiet)"),
-                      systemImage: start.isHere ? "location.fill" : "mappin")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.textSecondary)
-                Spacer(minLength: Spacing.s)
+                Button { choosingStart = true } label: {
+                    HStack(spacing: Spacing.m) {
+                        Image(systemName: start.isHere ? "location.fill" : "mappin").foregroundStyle(Theme.accentText)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(environment.navigation.origin == nil && !start.isHere ? "Start (du bist nicht im Skigebiet)" : "Start")
+                                .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                            Text(startTitle).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                    }
+                    .padding(.horizontal, Spacing.m)
+                    .frame(minHeight: 52)
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Startort ändern")
+                .accessibilityIdentifier("navigate.origin")
                 Button { nav.speaks.toggle() } label: {
                     Image(systemName: nav.speaks ? "speaker.wave.2.fill" : "speaker.slash.fill")
                         .font(.subheadline.weight(.bold))
@@ -366,6 +389,11 @@ struct NavigatePage: View {
                 .accessibilityLabel("Ansagen sprechen")
                 .accessibilityValue(nav.speaks ? "an" : "aus")
                 .accessibilityIdentifier("navigate.voice")
+            }
+            // Unterwegs zählt, wo man wirklich ist: Sonst schickte die Führung einen von einem fremden Ort los.
+            if environment.navigation.origin != nil, here != nil {
+                Text("Nach „Los geht's“ führt die Navi ab deinem Standort.")
+                    .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
             }
             if let route, let goal {
                 RoutePreview(resort: resort, route: route) {
@@ -437,6 +465,13 @@ struct NavigatePage: View {
         }
         .onDisappear { environment.compass.stop() }
         .onChange(of: environment.navigation.ability) { if let goal { plan(to: goal) } }
+        .onChange(of: environment.navigation.origin) { if let goal { plan(to: goal) } }
+        .sheet(isPresented: $choosingStart) { StartPicker(resort: resort, isHereUsable: here != nil) }
+    }
+
+    private var startTitle: String {
+        if let origin = environment.navigation.origin { return origin.title }
+        return start.isHere ? String(localized: "Mein Standort") : String(localized: "Idalp")
     }
 
     private func nearest(_ kind: ResortPlace.Kind, _ title: LocalizedStringKey, _ image: String) -> some View {
@@ -462,9 +497,10 @@ struct NavigatePage: View {
         goal = new
         planning = true
         failed = false
+        let origin = environment.navigation.origin, from = start.point
         Task {
-            let r = await environment.navigation.preview(to: new, from: start.point, resort: resort)
-            guard goal == new else { return }   // inzwischen anderes Ziel angetippt
+            let r = await environment.navigation.preview(to: new, from: from, resort: resort)
+            guard goal == new, environment.navigation.origin == origin else { return }   // inzwischen anders gewählt
             planning = false
             withAnimation(Motion.bouncy) { route = r; failed = r == nil }
             if r == nil { goal = nil }

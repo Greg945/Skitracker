@@ -185,13 +185,14 @@ struct FigureLabel: View {
 /// Kleiner milchiger Hinweis-Chip über Karte oder Landschaft (GPS, Temperatur).
 struct FrostChip: View {
     let text: String
-    let systemImage: String
+    var systemImage: String?
     /// Symbol hinter dem Text, wenn der Chip etwas öffnet.
     var trailingImage: String?
 
     var body: some View {
         HStack(spacing: Spacing.s) {
-            Label(text, systemImage: systemImage)
+            if let systemImage { Image(systemName: systemImage) }
+            Text(text).lineLimit(1).minimumScaleFactor(0.8)
             if let trailingImage { Image(systemName: trailingImage).foregroundStyle(Theme.accent) }
         }
             .font(.footnote.weight(.bold))

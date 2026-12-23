@@ -13,6 +13,7 @@ struct SchematicMapView: View {
     /// ein Finger scrollt die Liste. Sonst verschieben und zoomen.
     var embedded = false
     var overlays: MapOverlays = .none
+    var onTap: ((GeoPoint) -> Void)?
     var onSelect: (MapSelection) -> Void = { _ in }
 
     @State private var scale: Double = 1
@@ -185,6 +186,7 @@ struct SchematicMapView: View {
         let east = (Double(point.x) - size.width / 2 - o.width) / s
         let north = -(Double(point.y) - size.height / 2 - o.height) / s
         let geo = projection.unproject(east: east, north: north)
+        if let onTap { onTap(geo); return }
         if let selection = ElementPicker(resort: resort).pick(at: geo, radius: 25 / s) {   // 25 pt
             onSelect(selection)
         }

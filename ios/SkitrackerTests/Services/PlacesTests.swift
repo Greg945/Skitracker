@@ -65,4 +65,52 @@ struct PlacesTests {
         }
         #expect(await navigation.nearest(of: [], from: idalp, resort: resort) == nil)
     }
+
+    // MARK: Startort
+
+    /// Von jeder wählbaren Station und jeder Piste oben kommt man ins Netz.
+    @Test func everySelectableStartIsOnTheNetwork() async throws {
+        let net = await navigation.prepare(resort: resort)
+        for key in Set(resort.lifts.map(\.groupKey)) {
+            for end in [Resort.StationEnd.bottom, .top] {
+                let p = try #require(resort.station(end, ofLift: key), "\(key) ohne Station")
+                #expect(!net.near(p, radius: net.tuning.startRadius).isEmpty, "\(key) \(end)")
+            }
+        }
+        for key in Set(resort.pistes.filter { !$0.isArea && $0.ref?.isEmpty == false }.map(\.groupKey)) {
+            let p = try #require(resort.top(ofPiste: key), "\(key) ohne Anfang")
+            #expect(!net.near(p, radius: net.tuning.startRadius).isEmpty, "\(key)")
+        }
+    }
+
+    /// Mehrere Sektionen: Tal ist ganz unten in Ischgl, Berg ganz oben auf der Idalp.
+    @Test func stationsSpanAllSections() throws {
+        let sections = resort.lifts.filter { $0.groupKey == "lift:A1" }
+        #expect(sections.count > 1)
+        let bottom = try #require(resort.station(.bottom, ofLift: "lift:A1"))
+        let top = try #require(resort.station(.top, ofLift: "lift:A1"))
+        #expect(sections.allSatisfy { GeoMath.distance(bottom, top) >= GeoMath.length(of: $0.line) * 0.9 })
+    }
+
+    /// Ein Tipp neben die Piste springt auf sie, weit weg von allem passiert nichts.
+    @Test func tapSnapsToTheNearestPiste() async throws {
+        let net = await navigation.prepare(resort: resort)
+        let piste = try #require(resort.pistes.first { !$0.isArea && $0.ref?.isEmpty == false && $0.line.count > 6 })
+        let on = piste.line[piste.line.count / 2]
+        let entry = try #require(net.entry(near: on))
+        #expect(GeoMath.distance(entry.point, on) < 25 && entry.key != nil)
+        let beside = GeoPoint(latitude: on.latitude + 0.0002, longitude: on.longitude)   // rund 22 m daneben
+        #expect(GeoMath.distance(try #require(net.entry(near: beside)).point, beside) <= 25)
+        #expect(net.entry(near: GeoPoint(latitude: 48.1, longitude: 11.6)) == nil)
+    }
+
+    /// Der gewählte Start ändert den Weg wirklich.
+    @Test func routeBeginsAtTheChosenStart() async throws {
+        navigation.ability = .expert
+        let a = try #require(resort.station(.top, ofLift: "lift:A1")), b = try #require(resort.station(.top, ofLift: "lift:E4"))
+        for start in [a, b] {
+            let route = try #require(await navigation.preview(to: "lift:B4", from: start, resort: resort))
+            #expect(GeoMath.distance(try #require(route.line.first), start) <= 200)
+        }
+    }
 }

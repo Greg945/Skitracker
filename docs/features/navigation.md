@@ -1,6 +1,6 @@
 # Navigation auf der Piste
 
-**Stand:** iOS ✅ seit 3.0, Ansagen und Ziele bei Freunden seit 4.0 · Android ✅ seit 0.4 (Build 11), Ansagen, Hütten/WCs, Heimweg und Umfahren von Geschlossenem seit 0.8 (Build 27), Ziele bei Freunden ⏳
+**Stand:** iOS ✅ seit 3.0, Ansagen und Ziele bei Freunden seit 4.0, Startort wählen seit 4.2 · Android ✅ seit 0.4 (Build 11), Ansagen, Hütten/WCs, Heimweg und Umfahren von Geschlossenem seit 0.8 (Build 27), Ziele bei Freunden und Startort ⏳
 
 ## Was es tut
 Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Nieve) und führt unterwegs auf Heute:
@@ -10,6 +10,10 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
 - Berg → **Navi**: Können wählen (**Nur blau** / **Bis rot** / **Alle**, Standard „Bis rot“, gespeichert), Ziel aus
   allen Liften und nummerierten Pisten wählen oder suchen. Lift = Talstation, Piste = ihr oberster Punkt.
 - Start: eigener Standort, wenn er im Skigebiet liegt; sonst die Bergstation der Silvrettabahn (Idalp) mit Hinweis.
+- **Startort wählen** (seit iOS 4.2): Zeile „Start“ antippen → „Mein Standort“ (Standard), Punkt auf der Karte (springt auf die
+  nächste Piste oder Station, höchstens 500 m), Tal- oder Bergstation eines Lifts, oben an einer Piste, Hütte. Suche über
+  alles. Eine offene Vorschau wird neu geplant. Die Wahl gilt bis zum Beenden der App. Unterwegs zählt immer der echte
+  Standort: Ist man im Skigebiet, aber nicht am gewählten Start, plant die Führung ab dort neu; ein Hinweis sagt das.
 - Vorschau: Karte mit der Route (Mint mit Tinte-Rand), Zeit, Strecke, Lifte, Schritte mit Richtung (links/rechts/
   geradeaus aus dem Kurs, Schwelle 30°), „Los geht's“ springt zu Heute.
 - Routenplanung offline: Graph aus allen Pisten (alle 20 m ein Knoten, **nur bergab**, Richtung aus den Höhen im
@@ -31,7 +35,8 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
 - Kein Weg (z. B. nur blau ins Tal): Hinweis „Kein Weg gefunden. Probier ein anderes Können.“
 
 ## Referenz-Code
-- iOS: `Core/Routing/SkiRouter.swift` (`SkiNetwork`, `SkiRoute`), `Services/NavigationService.swift`,
+- iOS: `Core/Routing/SkiRouter.swift` (`SkiNetwork`, `SkiRoute`), `Core/Routing/NavigationOrigin.swift`,
+  `Features/Mountain/StartPicker.swift`, `Services/NavigationService.swift`,
   `Features/Mountain/MountainView.swift` (`NavigatePage`, `RoutePreview`), `Features/Today/NavigationBanner.swift`
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/routing/` (`SkiRouter.kt`, `NavigationService.kt`), `app/.../features/mountain/MountainScreen.kt` (Navi), `app/.../features/today/NavigationBanner.kt`
 
@@ -44,4 +49,5 @@ Sonst keine. Braucht die Höhen je Punkt aus dem Skigebiets-Paket (`runs.geojson
 
 ## Tests
 `PlacesTests`: Hütten erreichbar, nächste = schnellste. `RoutingAndCrewTests`: Ischgl → Greitspitzlift nur blau, Pisten nur bergab, Fortschritt und Abweichung.
+Startort: `PlacesTests` (Stationen, Pisten, Tippen auf die Karte), UI-Test `testNavigationStartPoint`.
 UI-Test `testNewTabsCrewAndNavigation` (Route planen, starten, Leiste auf Heute).
