@@ -6,6 +6,7 @@ import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -159,6 +160,9 @@ private fun ClipPlayer(video: PisteVideo, replays: Int, onPhase: (ClipPhase) -> 
         modifier = Modifier.fillMaxSize(),
         factory = { ctx ->
             WebView(ctx).apply {
+                // AndroidView setzt sonst WRAP_CONTENT: dann richtet die WebView die Seitenhöhe am Inhalt aus,
+                // `height:100%` wird 0 und man hört das Video nur (iframe 0 px hoch).
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 setBackgroundColor(AndroidColor.BLACK)
                 settings.javaScriptEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
