@@ -201,12 +201,13 @@ fun SunSection(day: SunDay) {
             Text(SunText.status(day, now, preview), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
         }
         if (day.shares.isNotEmpty()) SunDayBar(day, shown, Modifier.padding(vertical = Spacing.s))
-        if (preview == null && SunService.isOvercast(weather, now)) {
+        // Nur wenn die Piste jetzt sonst in der Sonne läge (nachts oder im Schatten verdecken Wolken nichts)
+        if (preview == null && day.isSunny(now) && SunService.isOvercast(weather, now)) {
             Banner("Gerade verdecken Wolken die Sonne.", AppColors.accent, Icons.Filled.Cloud)
         }
         StatGrid(
             listOf(
-                "Sonne heute" to Format.duration(day.total),
+                "Sonne heute" to Format.hoursMinutes(day.total),
                 (if (preview == null) "Jetzt in der Sonne" else "Dann in der Sonne") to "${(day.share(shown) * 100).roundToInt()} %",
             ),
             columns = 2,

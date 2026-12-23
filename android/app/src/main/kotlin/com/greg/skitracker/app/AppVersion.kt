@@ -8,11 +8,12 @@ package com.greg.skitracker.app
  */
 object AppVersion {
     const val NUMBER = "0.6"
-    const val BUILD = 23
+    const val BUILD = 24
     const val DATE = "23.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Sonne: nachts kein Wolken-Hinweis mehr, Sonnendauer als „3 h 40 min“",
         "Sonne auf den Pisten: Karte und Pistenplan zeigen, wo gerade Sonne ist, Pisten-Detail die Sonnenzeiten von heute, Zeitregler für jede Uhrzeit",
         "Pisten-Detail: Video der Piste, spielt nur den Ausschnitt dieser Piste im YouTube-Player (61 von 77 Pisten)",
         "Schwungradius und Kurvenlage genauer; reagiert das Barometer nicht, beginnt die nächste Aufnahme gleich mit GPS-Höhe",

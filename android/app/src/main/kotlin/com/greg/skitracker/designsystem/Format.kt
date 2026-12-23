@@ -54,6 +54,18 @@ object Format {
         return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
     }
 
+    /** Längere Zeiträume → „3 h 40 min“, „3 h“ bzw. „40 min“ (auf Minuten gerundet) */
+    fun hoursMinutes(seconds: Double): String {
+        val total = (seconds / 60).roundToInt()
+        val h = total / 60
+        val m = total % 60
+        return when {
+            h == 0 -> "$m min"
+            m == 0 -> "$h h"
+            else -> "$h h $m min"
+        }
+    }
+
     /** Ganze Zahl mit Tausenderpunkt. */
     fun integer(v: Double): String = number(v, 0)
 
