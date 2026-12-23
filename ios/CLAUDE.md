@@ -529,7 +529,7 @@ Harte Regeln:
   (auch mitten am Tag), dazu `FusionService.usesBarometer`. Barometer-Ereignisse laufen weiter als Takt für Stand-Punkte, ihre
   Werte zählen nicht. Dabei behoben (betraf auch ein Barometer, das nicht reagiert): Stand-Punkte im Funkloch teilten einen Lift,
   und die Live-Zählung nahm ungeglättete GPS-Höhe (jetzt `DayAnalyzer.liveSegments`). Verhalten: `../docs/features/altitude.md`.
-  Tests und Bild nur in der Mac-Variante, am iPhone noch offen.
+  309 Unit-Tests am iPhone grün; ein echter Skitag mit ausgeschaltetem Barometer steht noch aus.
 
 ## Offene Fragen
 
