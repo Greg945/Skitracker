@@ -17,6 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.assertFalse
 
 /** Höhe mit Barometer-Prüfung (Gegenstück zu `VerticalEstimatorTests.swift`, gleiche synthetische Fälle). */
 class VerticalEstimatorTest {
@@ -71,8 +72,8 @@ class VerticalEstimatorTest {
         return Day(events, ascent, descent)
     }
 
-    private fun run(events: List<SensorEvent>, suspect: Boolean = false): Triple<TrackingEngine, List<Double>, List<TrackPoint>> {
-        val engine = TrackingEngine(TrackingTuning().let { it.copy(vertical = it.vertical.copy(barometerSuspect = suspect)) })
+    private fun run(events: List<SensorEvent>, suspect: Boolean = false, usesBarometer: Boolean = true): Triple<TrackingEngine, List<Double>, List<TrackPoint>> {
+        val engine = TrackingEngine(TrackingTuning().let { it.copy(vertical = it.vertical.copy(barometerSuspect = suspect, usesBarometer = usesBarometer)) })
         val switches = mutableListOf<Double>()
         var mode: AltitudeSource? = null
         val start = events.first().timestamp
@@ -86,6 +87,64 @@ class VerticalEstimatorTest {
     }
 
     private fun rel(a: Double, b: Double) = abs(a - b) / b
+
+    // Schalter „Barometer benutzen“ (wie iOS 4.4)
+
+    /** Ausgeschaltet zählt nur das GPS, auch wenn das Barometer gut misst: dieselben Höhenmeter wie ganz ohne Barometer. */
+    @Test
+    fun switchedOffBarometerIsNeverUsed() {
+        val d = day(blocked = false, drift = 2.0)
+        val (off, switches, points) = run(d.events, usesBarometer = false)
+        assertTrue(switches.isEmpty(), "Wechsel $switches")
+        assertTrue(points.all { it.altitudeSource == AltitudeSource.GPS })
+        assertFalse(off.verticalEstimator.hasBarometer)
+        assertNull(off.verticalEstimator.barometerWorks(VerticalTuning.standard))
+        assertTrue(rel(off.metrics.ascent, d.ascent) < 0.1, "Hm ${off.metrics.ascent} statt ${d.ascent}")
+        val (gpsOnly, _, _) = run(d.events.filter { it is SensorEvent.Location })
+        assertTrue(abs(off.metrics.ascent - gpsOnly.metrics.ascent) < 5)
+    }
+
+    /** Umschalten mitten im Skitag: Die Höhe springt nicht, danach gilt sofort die neue Quelle. */
+    @Test
+    fun switchingDuringTheDayDoesNotJump() {
+        val d = day(blocked = false, drift = 2.0)
+        val engine = TrackingEngine()
+        var before: Double? = null
+        val sources = HashMap<Int, AltitudeSource?>()
+        for (e in d.events) {
+            val t = (e.timestamp - t0).toInt()
+            engine.tuning = engine.tuning.copy(vertical = engine.tuning.vertical.copy(usesBarometer = t !in 1200 until 2400))
+            engine.process(e)
+            val now = engine.metrics.currentAltitude ?: 0.0
+            val b = before
+            if (b != null && b > 0 && (t == 1200 || t == 2400)) assertTrue(abs(now - b) < 6, "Sprung bei $t: $b -> $now")
+            before = now
+            sources[t] = engine.metrics.altitudeSource
+        }
+        assertEquals(AltitudeSource.BAROMETER, sources[1100])
+        assertEquals(AltitudeSource.GPS, sources[1200])
+        assertEquals(AltitudeSource.GPS, sources[2399])
+        assertEquals(AltitudeSource.BAROMETER, sources[2401])
+        assertEquals(AltitudeSource.BAROMETER, sources[4000])
+        assertTrue(rel(engine.metrics.ascent, d.ascent) < 0.1)
+    }
+
+    /** Tagesreplays ohne Barometer: Abfahrten und Lifte stimmen, Höhenmeter ± 20 %. */
+    @Test
+    fun replaysWithSwitchedOffBarometer() {
+        for (file in listOf("ischgl_synthetic_day.skireplay", "ischgl_real_day.skireplay")) {
+            val log = Fixtures.replay(file)
+            val expected = log.header.expected ?: continue
+            val (_, _, points) = run(log.entries.map { it.event }, usesBarometer = false)
+            val result = DayAnalyzer().analyze(points)
+            val summary = DaySummary(result.segments)
+            assertEquals(expected.runs, summary.runs.size, file)
+            assertEquals(expected.lifts, summary.lifts.size, file)
+            val corrected = result.correctedElevation
+            val descent = corrected?.second ?: summary.runs.sumOf { it.descent }
+            assertTrue(rel(descent, expected.descent) < 0.2, "$file descent $descent vs ${expected.descent}")
+        }
+    }
 
     /** Nach einem Ausfall beginnt die nächste Aufnahme mit GPS-Höhe: kein Wechsel mehr, Höhenmeter von Anfang an. */
     @Test

@@ -53,6 +53,8 @@ class FusionService(private val store: DayStore, private val directory: File?, p
     val status: StateFlow<Status> = _status.asStateFlow()
 
     var tuning: () -> FusionTuning = { FusionTuning.standard }
+    /** Schalter „Barometer benutzen“; aus = Höhe der Bahn nur aus GPS und Geländemodell. */
+    @Volatile var usesBarometer: () -> Boolean = { true }
     var turnTuning: () -> TurnTuning = { TurnTuning.standard }
     /** Je gerechneter Abfahrt mit der Rechenzeit (s), für die Akku-Statistik. */
     var onComputed: ((Double) -> Unit)? = null
@@ -104,8 +106,8 @@ class FusionService(private val store: DayStore, private val directory: File?, p
             val terrain = terrainFor(day.resortID)
             val turns = turnTuning()
             return withContext(Dispatchers.Default) {
-                val a = fuse(runs, source, tuning().copy(attitudeSource = FusionTuning.AttitudeSource.APPLE), turns, terrain).firstOrNull()?.third
-                val b = fuse(runs, source, tuning().copy(attitudeSource = FusionTuning.AttitudeSource.GYRO), turns, terrain).firstOrNull()?.third
+                val a = fuse(runs, source, tuning().copy(attitudeSource = FusionTuning.AttitudeSource.APPLE), turns, terrain, usesBarometer()).firstOrNull()?.third
+                val b = fuse(runs, source, tuning().copy(attitudeSource = FusionTuning.AttitudeSource.GYRO), turns, terrain, usesBarometer()).firstOrNull()?.third
                 if (a != null && b != null) a to b else null
             }
         } finally {
@@ -133,8 +135,9 @@ class FusionService(private val store: DayStore, private val directory: File?, p
             val tuning = tuning()
             val turns = turnTuning()
             val terrain = terrainFor(day.resortID)
+            val baro = usesBarometer()
             val started = System.nanoTime()
-            val results = withContext(Dispatchers.Default) { fuse(runs, source, tuning, turns, terrain) }
+            val results = withContext(Dispatchers.Default) { fuse(runs, source, tuning, turns, terrain, baro) }
             var stored = 0
             for ((start, end, run) in results) {
                 run ?: continue
@@ -184,7 +187,7 @@ class FusionService(private val store: DayStore, private val directory: File?, p
         /** Reine Rechnung: Rohdaten laden, je Abfahrt fusionieren, auf die Abfahrt kürzen. */
         fun fuse(
             runs: List<Pair<Time, Time>>, source: Source, tuning: FusionTuning,
-            turns: TurnTuning = TurnTuning.standard, terrain: ElevationModel? = null,
+            turns: TurnTuning = TurnTuning.standard, terrain: ElevationModel? = null, usesBarometer: Boolean = true,
         ): List<Triple<Time, Time, FusedRun?>> {
             val locations = ArrayList<LocationReading>()
             val altitudes = ArrayList<AltitudeReading>()
@@ -205,6 +208,7 @@ class FusionService(private val store: DayStore, private val directory: File?, p
                     if (imu.exists()) imuFiles += imu
                 }
             }
+            if (!usesBarometer) altitudes.clear()
             val data = imuFiles.mapNotNull { f -> runCatching { f.readBytes() }.getOrNull() }
             return runs.map { (start, end) ->
                 val from = start - tuning.margin

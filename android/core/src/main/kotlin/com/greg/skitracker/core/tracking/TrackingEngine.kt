@@ -106,7 +106,8 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
             }
             is SensorEvent.AbsoluteAltitude -> {
                 val r = event.reading
-                updateVertical { it.addAbsolute(r.altitude, r.accuracy, r.timestamp, tuning.maxAbsoluteAltitudeAccuracy) }
+                // beruht auf demselben Barometer
+                if (tuning.vertical.usesBarometer) updateVertical { it.addAbsolute(r.altitude, r.accuracy, r.timestamp, tuning.maxAbsoluteAltitudeAccuracy) }
                 null
             }
             is SensorEvent.Motion -> {
@@ -182,7 +183,11 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
     }
 
     private fun holdPointIfStill(time: Time): TrackPoint? {
-        val alt = vertical?.altitude ?: return null
+        val v = vertical ?: return null
+        val alt = v.altitude ?: return null
+        // Ohne GPS steht auch die GPS-Höhe still, z. B. im Funkloch mitten im Lift. Nur ein Fix, der selbst schon
+        // stand, belegt dann eine Pause; sonst zerteilen die Stand-Punkte den Lift.
+        if (v.mode == AltitudeSource.GPS && v.isMoving) return null
         val ref = stillAltitude
         if (ref == null || abs(alt - ref) > HELD_POINT_MAX_ALTITUDE_CHANGE) {
             stillSince = time

@@ -219,7 +219,7 @@ class PowerPolicy(settings: PowerSettings = PowerSettings.standard, var tuning: 
             }
             is SensorEvent.AbsoluteAltitude -> {
                 val r = event.reading
-                vertical.addAbsolute(r.altitude, r.accuracy, time, tuning.maxAbsoluteAltitudeAccuracy)
+                if (tuning.vertical.usesBarometer) vertical.addAbsolute(r.altitude, r.accuracy, time, tuning.maxAbsoluteAltitudeAccuracy)
             }
             is SensorEvent.Activity -> {
                 val r = event.reading

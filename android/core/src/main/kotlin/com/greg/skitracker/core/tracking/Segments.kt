@@ -294,6 +294,15 @@ class DayAnalyzer(
     data class FinishedRun(val end: Time, val matches: List<ElementMatch>)
 
     companion object {
+        /**
+         * Abschnitte des laufenden Tages. Höhe aus dem GPS wird vorher geglättet wie am Tagesende, sonst teilt ihr
+         * Rauschen Lifte bei gedrosseltem GPS in mehrere.
+         */
+        fun liveSegments(points: List<TrackPoint>, tuning: SegmentTuning = SegmentTuning.standard): List<Segment> {
+            if (points.none { it.altitudeSource == AltitudeSource.GPS }) return SegmentDetector.detect(points, tuning)
+            return SegmentDetector.detect(VerticalReanalysis.analyze(points, checksBarometer = false).points, tuning)
+        }
+
         /** Zeit und Tempo je Teil, für Bestwerte pro Piste. */
         private fun withTiming(m: ElementMatch, points: List<TrackPoint>): ElementMatch {
             val lo = max(m.startIndex, 0)

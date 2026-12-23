@@ -1,7 +1,7 @@
 # Höhe und Barometer-Prüfung
 
 **Stand:** iOS ✅ seit 3.1 (Build 21), Gedächtnis für ein ausgefallenes Barometer seit Build 24, Schalter „Barometer benutzen“
-seit 4.4 (Build 39) · Android ✅ seit 0.3 (Build 6), Schalter ⏳
+seit 4.4 (Build 39) · Android ✅ seit 0.3 (Build 6), Schalter seit 4.4 (Build 39)
 
 ## Was es tut
 Die Höhe kommt aus dem Barometer, solange es zum GPS passt. Reagiert das Barometer nicht (z. B. Öffnung in einer
@@ -79,9 +79,7 @@ Schwellwerte: `VerticalTuning` in `TrackingTuning.vertical` und `PowerPolicy.Tun
 - Android-Geräte ohne Barometer: dort ist die Höhe immer aus dem GPS (Quelle „GPS“, Hinweis „kein Barometer“).
   Die Hysterese von 4 m im GPS-Modus ersetzt die bisherigen 8 m auf Android.
   Die Replays liegen damit auf Android in denselben Toleranzen wie auf iOS (`:core:test`).
-- Der Schalter „Barometer benutzen“ fehlt auf Android noch (dort laufen Handys ohne Barometer von selbst nur mit GPS).
-- Android hat die Regel für Stand-Punkte im GPS-Modus und die geglättete Live-Zählung noch nicht (nächster Sync). Die Stand-Punkte
-  betreffen dort nur Handys mit einem Barometer, das nicht reagiert; ohne Barometer gibt es keine.
+- Android zeigt den Schalter „Barometer benutzen“ nur auf Handys mit Barometer (ohne gibt es nichts zu schalten).
 - Bekannte Grenze: nur GPS-Höhe und gedrosseltes GPS („Ausgewogen“) können einen Lift bei starkem GPS-Rauschen in zwei teilen
   (`ischgl_hard_day`: 6 statt 5 Lifte).
 - Trackpunkte speichern Quelle und GPS-Höhe (Codec v4/v5, `../formats.md`). Android liest und schreibt v4/v5 (iOS-Backups ab 3.1 lassen sich importieren).

@@ -56,6 +56,8 @@ data class VerticalTuning(
      * jedes Mal neu zu suchen. Misst es wieder richtig, wechselt die laufende Prüfung zurück.
      */
     val barometerSuspect: Boolean = false,
+    /** Schalter „Barometer benutzen“: aus = Höhe nur aus dem GPS, wie auf einem Handy ohne Barometer. */
+    val usesBarometer: Boolean = true,
 ) {
     fun gpsVariance(verticalAccuracy: Double): Double {
         val s = max(verticalAccuracy, minGPSSigma) * gpsSigmaFactor
@@ -244,6 +246,7 @@ class VerticalEstimator {
     fun addBarometer(relative: Double, at: Time, tuning: VerticalTuning) {
         val t = at
         tick(t)
+        if (!tuning.usesBarometer) return dropBarometer(t, tuning)
         if (!hasBarometer) {
             hasBarometer = true
             altitude?.let { offset = it - relative }
@@ -277,6 +280,7 @@ class VerticalEstimator {
         // Höhe vor diesem Fix: Daran schließt ein Moduswechsel an, sonst ginge das Rauschen des Fixes als Sprung ein
         val before = this.altitude
         tick(t)
+        if (!tuning.usesBarometer) dropBarometer(t, tuning)
         if (kfH == null) lastRawGPS = z
         if (mode == null) setMode(if (hasBarometer && !tuning.barometerSuspect) AltitudeSource.BAROMETER else AltitudeSource.GPS, t, null, tuning)
         if (!tuning.isReliable(verticalAccuracy) || verticalAccuracy == null) return
@@ -315,6 +319,25 @@ class VerticalEstimator {
             ),
         )
         check(t, before, tuning)
+    }
+
+    /**
+     * Barometer in den Einstellungen ausgeschaltet: ohne Sprung auf GPS-Höhe wechseln und alles vergessen, was vom
+     * Barometer kommt. Wird es wieder eingeschaltet, beginnt es wie beim ersten Wert.
+     */
+    private fun dropBarometer(t: Double, tuning: VerticalTuning) {
+        if (!hasBarometer) return
+        if (mode == AltitudeSource.BAROMETER) setMode(AltitudeSource.GPS, t, altitude, tuning)
+        hasBarometer = false
+        rel = null
+        offset = null
+        offsetFinal = false
+        lastOffsetUpdate = null
+        startFixes = mutableListOf()
+        baroHistory = mutableListOf()
+        pairs = mutableListOf()
+        pendingSince = null
+        lastCheck = null
     }
 
     private fun tick(t: Double) {

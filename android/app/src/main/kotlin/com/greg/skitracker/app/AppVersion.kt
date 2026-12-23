@@ -8,14 +8,15 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `date` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "4.3"
-    const val BUILD = 38
+    const val NUMBER = "4.4"
+    const val BUILD = 39
     /** Reine Android-Änderungen seit dem letzten Sync. */
     const val PATCH = 0
     const val DATE = "23.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Wie iOS 4.4: Schalter „Barometer benutzen“ (Einstellungen → Aufzeichnung); ein Funkloch im Lift teilt ihn nicht mehr, Live-Zählung mit GPS-Höhe geglättet",
         "Wie iOS 4.3: Freund antippen zeigt sein Profil mit Heute, Winter und Kopf an Kopf; Werte kommen von selbst über die Crew (abschaltbar), keine Crew-Karten mehr; neues App-Symbol",
         "Update-Suche: beim Öffnen der Einstellungen frisch, beim App-Start stündlich; eine gefundene Version bleibt stehen",
         "Wie iOS 4.2: Vollbild auf Heute, Startort fürs Navi frei wählbar (Station, Piste oben, Hütte); Versionsnummern jetzt gleich wie auf iOS",

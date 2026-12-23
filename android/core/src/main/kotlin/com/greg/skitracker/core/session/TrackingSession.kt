@@ -105,6 +105,8 @@ class TrackingSession(
     var trackingMode: () -> TrackingMode = { TrackingMode.SKI }
     /** Ob das Barometer in der letzten Aufnahme nicht reagiert hat, und das neue Urteil am Ende einer Aufnahme. */
     var barometerSuspect: () -> Boolean = { false }
+    /** Schalter „Barometer benutzen“; aus = Höhe nur aus dem GPS. */
+    @Volatile var usesBarometer: () -> Boolean = { true }
     var onBarometerVerdict: ((works: Boolean) -> Unit)? = null
     var powerSettings: () -> PowerSettings = { PowerSettings.standard }
     var automationSettings: () -> AutomationSettings = { AutomationSettings() }
@@ -298,8 +300,17 @@ class TrackingSession(
         val oldKey = policy.settings.batteryKey()
         if (new.batteryKey() != oldKey) battery?.split(oldKey)
         policy.settings = new
+        applyBarometerSetting()
         applyConfiguration(policy.configuration)
         publish()
+    }
+
+    /** Gilt sofort, auch mitten im Skitag: Der Wechsel geht ohne Sprung in der Höhe (`VerticalEstimator`). */
+    private fun applyBarometerSetting() {
+        val uses = usesBarometer()
+        engine.tuning = engine.tuning.copy(vertical = engine.tuning.vertical.copy(usesBarometer = uses))
+        policy.tuning = policy.tuning.copy(vertical = policy.tuning.vertical.copy(usesBarometer = uses))
+        sensors.verticalTuning = sensors.verticalTuning.copy(usesBarometer = uses)
     }
 
     fun dismissFall() = synchronized(lock) {
@@ -338,6 +349,7 @@ class TrackingSession(
             leftResortAt = null
             latestLocation = null
             sensors = SensorSnapshot(verticalTuning = VerticalTuning.standard.copy(barometerSuspect = suspect))
+            applyBarometerSetting()   // auch nach einem Neustart: der gespeicherte Zustand kennt nur den alten Schalter
             recorder?.close()
             recorder = runCatching { makeRecorder() }.getOrNull()
             recorder?.let { this.day = store.setRawReplayName(day, it.file.name) }
@@ -517,7 +529,7 @@ class TrackingSession(
         val f = fusion ?: return
         val d = day ?: return
         if (!plan.fusionEnabled || plan.fusion != SensorPlan.FusionTiming.AFTER_RUN) return
-        val run = SegmentDetector.detect(dayPoints, mode.segmentTuning).lastOrNull { it.kind == SegmentKind.RUN && it.end < time } ?: return
+        val run = DayAnalyzer.liveSegments(dayPoints, mode.segmentTuning).lastOrNull { it.kind == SegmentKind.RUN && it.end < time } ?: return
         if (!fusionTriggered.add(run.start)) return
         recorder?.flush()
         val from = run.start - 60
@@ -545,7 +557,7 @@ class TrackingSession(
         val t = now()
         lastPublish = t
         if (state == State.RECORDING && t - lastDetection >= DETECTION_INTERVAL) {
-            segments = SegmentDetector.detect(dayPoints, mode.segmentTuning)
+            segments = DayAnalyzer.liveSegments(dayPoints, mode.segmentTuning)
             lastDetection = t
             trackRevision++
         }

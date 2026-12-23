@@ -23,7 +23,8 @@ object VerticalReanalysis {
     const val REANALYSIS_RESIDUAL_MARGIN = 1.5
     const val SMOOTHING_HALF_WIDTH = 10.0
 
-    fun analyze(input: List<TrackPoint>, tuning: VerticalTuning = VerticalTuning.standard): Result {
+    /** [checksBarometer] false: nur Strecken glätten, die live schon aus dem GPS kamen (schnell, für die Live-Anzeige). */
+    fun analyze(input: List<TrackPoint>, tuning: VerticalTuning = VerticalTuning.standard, checksBarometer: Boolean = true): Result {
         val points = input.toMutableList()
         val fixes = points.indices.filter { tuning.isReliable(points[it].gpsVerticalAccuracy) && points[it].gpsAltitude != null }
         if (fixes.size < tuning.referenceFixes) return Result(points, spans(points, emptyMap(), tuning), false)
@@ -41,7 +42,7 @@ object VerticalReanalysis {
             return smooth[a - 1] + (smooth[a] - smooth[a - 1]) * f
         }
 
-        val flag = implausibleBarometer(points, fixes, times, reference, counts, tuning)
+        val flag = if (checksBarometer) implausibleBarometer(points, fixes, times, reference, counts, tuning) else BooleanArray(points.size)
 
         val replace = BooleanArray(points.size)
         var i = 0

@@ -192,6 +192,13 @@ private fun MainPage(open: (Page) -> Unit) {
     Group("Aufzeichnung") {
         NavRow("Akku & GPS", Icons.Filled.BatteryStd, AppColors.success, power.profile.title) { open(Page.POWER) }
         NavRow("Automatik", Icons.Filled.AutoAwesome, AppColors.accent, automationSummary(automation)) { open(Page.AUTOMATION) }
+        if (c.hasBarometer) {
+            ToggleRow("Barometer benutzen", source.usesBarometer) { on ->
+                c.settings.updateSource { it.copy(usesBarometer = on) }
+                c.tracking.settingsChanged()
+            }
+            Text("Aus: Höhe nur aus dem GPS, wie auf einem Handy ohne Barometer. Gilt sofort.", style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
+        }
     }
 
     Group(

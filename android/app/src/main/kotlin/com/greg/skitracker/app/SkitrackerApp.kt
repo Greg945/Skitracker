@@ -113,6 +113,11 @@ class AppContainer(val context: Context) {
     val weather = WeatherService(defaultResort?.let { WeatherPoints.of(it) }, File(context.cacheDir, "weather.txt"))
 
     /** Fusion je Abfahrt (Rohdaten aus dem Ordner „Replays“). */
+    /** Ob dieses Handy ein Barometer hat (sonst ist der Schalter „Barometer benutzen“ sinnlos). */
+    val hasBarometer: Boolean by lazy {
+        (context.getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager)
+            .getDefaultSensor(android.hardware.Sensor.TYPE_PRESSURE) != null
+    }
     val fusion = FusionService(store, assets.replayDirectory, scope)
     val rawData = RawDataStore(assets.replayDirectory)
 
@@ -200,6 +205,8 @@ class AppContainer(val context: Context) {
         tracking.trackingMode = { if (settings.source.value.walkingTest) TrackingMode.WALKING_TEST else TrackingMode.SKI }
         tracking.powerSettings = { settings.power.value }
         // Replays bringen ihr eigenes Barometer mit und sagen nichts über dieses Handy
+        tracking.usesBarometer = { settings.source.value.usesBarometer }
+        fusion.usesBarometer = { settings.source.value.usesBarometer }
         tracking.barometerSuspect = { settings.source.value.let { it.replayFileName == null && it.barometerSuspect } }
         tracking.onBarometerVerdict = { works ->
             if (settings.source.value.replayFileName == null) settings.updateSource { it.copy(barometerSuspect = !works) }
