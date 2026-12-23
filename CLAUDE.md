@@ -42,6 +42,26 @@ relativ zum jeweiligen Ordner (z. B. `Tools/build_ipa.sh` heißt vom Hauptordner
    Name und Position verschlüsselt an den eigenen Server, auch im Hintergrund während eines Skitags, aber nur, wenn man in
    einer Crew ist und das Teilen an ist. Alles andere muss weiter ganz ohne Netz funktionieren.
 
+## Antworten an Greg und selbstständiges Arbeiten (Gregs Wunsch vom 23.12.2026)
+
+**Antworten übersichtlich und strukturiert**, besonders am Ende eines Auftrags:
+
+1. Zuerst in ein bis zwei Sätzen das Ergebnis: Was ist fertig, was nicht?
+2. Dann ein eigener, deutlich markierter Abschnitt **„👉 Das musst du machen“** mit nummerierten, kurzen Schritten
+   (ein Handgriff pro Schritt, mit genauem Ort oder Knopf). Gibt es nichts zu tun, steht dort ausdrücklich „Nichts“.
+3. Wichtiges (Fristen, Datenverlust, Kosten, Fehlgeschlagenes) als **„⚠️ Wichtig“** hervorheben, nicht im Fließtext
+   verstecken. Nur wirklich Wichtiges markieren, sonst fällt es nicht mehr auf.
+4. Erst danach Einzelheiten, kurz und in einfachen Worten.
+
+**Greg so selten wie möglich etwas machen lassen.** Er vertraut Claude:
+
+- Alles, was Claude selbst erledigen kann (bauen, testen, installieren, Signatur erneuern, committen, pushen, nachsehen),
+  selbst erledigen, statt eine Anleitung zu schreiben oder um Erlaubnis zu fragen.
+- Bei kleinen Entscheidungen die sinnvollste Lösung nehmen und am Ende kurz nennen.
+- Nur fragen oder um etwas bitten, wenn es ohne Greg nicht geht (Passwort, iPhone anschließen oder entsperren,
+  Geschmacksfrage) oder wenn etwas Geld kostet, Daten löscht oder sich nicht rückgängig machen lässt.
+  Mehrere Bitten in einer Nachricht sammeln.
+
 ## Sync: eine Plattform auf den Stand der anderen bringen
 
 Auslöser: Greg sagt z. B. „bring Android auf den iOS-Stand“ (Quelle iOS, Ziel Android) oder umgekehrt.
