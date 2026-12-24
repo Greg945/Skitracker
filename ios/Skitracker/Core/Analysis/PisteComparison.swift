@@ -17,6 +17,9 @@ nonisolated struct PisteComparison: Hashable, Sendable {
     /// Beste andere Fahrt.
     let bestOther: TimeInterval
     let bestOtherDate: Date
+    /// Die ganze Abfahrt dazu und ihr Tag, für den Vergleich Meter für Meter (`RunDuel`).
+    let bestOtherSegment: Segment
+    let bestOtherDay: UUID
     /// 1 = schnellste.
     let rank: Int
     /// Vergleichbare Fahrten, diese mitgezählt.
@@ -39,6 +42,8 @@ nonisolated struct PisteComparison: Hashable, Sendable {
         duration = this.duration
         bestOther = best.duration
         bestOtherDate = best.start
+        bestOtherSegment = best.segment
+        bestOtherDay = best.dayID
         rank = 1 + others.count { $0.duration < this.duration }
         count = others.count + 1
     }

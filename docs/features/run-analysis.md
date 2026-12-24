@@ -1,7 +1,7 @@
 # Abfahrts-Analyse, Rekorde und Pisten-Sammlung
 
 **Stand:** iOS ✅ seit 1.0 · Android ✅ seit 0.3 (Build 9), Bestzeit-Vergleich je Piste seit 0.9 (Build 28);
-Sprünge auch auf der fusionierten Bahn, Sprung-Liste und Tempo im Höhenprofil: iOS ✅ seit 4.6, Android ⏳
+Sprünge auch auf der fusionierten Bahn, Sprung-Liste und Tempo im Höhenprofil: iOS ✅ seit 4.6, Android ⏳; Wo die Zeit blieb: iOS ✅ seit 4.13, Android ⏳
 
 ## Was es tut
 Zeigt je Abfahrt Heatmap und Höhenprofil, sammelt Rekorde und gefahrene Pisten.
@@ -22,6 +22,10 @@ Zeigt je Abfahrt Heatmap und Höhenprofil, sammelt Rekorde und gefahrene Pisten.
 - **Vergleich mit der Bestzeit** (seit iOS 4.1): unter den vier Werten einer Abfahrt „Deine schnellste Fahrt auf Piste 13“ oder
   „0:12 hinter deiner Bestzeit“ mit Platz und Datum. Verglichen wird die Zeit auf der Hauptpiste, nur mit Fahrten, deren
   Strecke darauf höchstens 12 % abweicht, und ab 300 m. Ohne zweite vergleichbare Fahrt steht nichts da.
+- **Wo die Zeit blieb** (seit iOS 4.13, `RunDuel`): darunter eine zugeklappte Tafel mit derselben Vergleichsfahrt, Meter für Meter: Abstand in
+  Sekunden oder Tempo beider Fahrten über der Strecke, das 200-m-Stück mit dem größten Verlust und Gewinn (ab 1,5 s) und die
+  Stehzeit. Beide Spuren liegen auf der geglätteten Spur dieser Fahrt (± 60 m gemittelt), damit weite Schwünge die Strecke nicht
+  verlängern; höchstens 70 m daneben, mindestens 300 m gemeinsam.
 - Rekorde (Saison): längster Tag, Höchsttempo, meiste Höhenmeter usw., führen zum Tag; Darstellung als Lifttickets.
 - Pisten-Sammlung: nummerierte Pisten je Farbe und Teilgebiet, Abzeichen.
 - **Pisten-Fortschritt (seit 3.0, Berg → Pisten)**: Ring mit Prozent, „9 von 77 Pisten“, „noch N bis X %“ zur nächsten

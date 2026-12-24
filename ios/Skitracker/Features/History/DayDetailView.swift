@@ -703,6 +703,7 @@ struct SegmentDetailView: View {
     /// Punkte und Abschnitte direkt (laufende Aufnahme); sonst aus dem Speicher.
     var data: TrackData?
     @State private var comparison: PisteComparison?
+    @State private var duel: RunDuel?
 
     var body: some View {
         let resort = environment.resort(id: data?.resortID ?? day.resortID) ?? (data != nil ? environment.defaultResort : nil)
@@ -711,6 +712,7 @@ struct SegmentDetailView: View {
                 figures
                 if let comparison, let resort { PisteComparisonRow(comparison: comparison, title: resort.title(forGroup: comparison.key)) }
             }
+            if let duel, let comparison { RunDuelCard(duel: duel, otherDate: comparison.bestOtherDate) }
             if let resort, let matches = segment.matches, !matches.isEmpty { elements(matches, resort) }
             FoldCard("Alle Zahlen", identifier: "segment.numbers") { numbers } footer: { Text("\(segment.pointCount) GPS-Punkte") }
         }
@@ -718,7 +720,22 @@ struct SegmentDetailView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("segment.detail")
-        .task(id: segment.start) { comparison = compare() }
+        .task(id: segment.start) {
+            comparison = compare()
+            duel = await loadDuel()
+        }
+    }
+
+    private func loadDuel() async -> RunDuel? {
+        guard let c = comparison else { return nil }
+        let repository = environment.repository, segment = segment
+        let points = data?.points ?? repository.points(of: day)
+        // Kein gespeicherter Tag = die andere Fahrt gehört zur laufenden Aufnahme.
+        let others = c.bestOtherDay == day.id ? points : (try? repository.day(id: c.bestOtherDay)).flatMap { $0 }.map(repository.points(of:)) ?? points
+        return await Task.detached(priority: .userInitiated) {
+            guard let a = segment.points(on: c.key, of: points), let b = c.bestOtherSegment.points(on: c.key, of: others) else { return nil }
+            return RunDuel(a, against: b)
+        }.value
     }
 
     private func compare() -> PisteComparison? {
