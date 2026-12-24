@@ -128,6 +128,8 @@ final class TrackingService {
     /// Weitergefahren, ohne zu antworten: Der Hinweis ist hinfällig.
     @ObservationIgnored var onFallCleared: (() -> Void)?
     @ObservationIgnored var battery: BatteryMeter?
+    /// Grund, warum ein Skitag gerade nicht beginnen kann (z. B. Standort abgelehnt).
+    @ObservationIgnored var startBlocker: () -> String? = { nil }
     /// Liefert einen Rohdaten-Schreiber für die Aufzeichnung (nil = nicht mitschreiben).
     @ObservationIgnored var makeRecorder: () -> RawSensorRecorder? = { nil }
     @ObservationIgnored private var recorder: RawSensorRecorder?
@@ -210,6 +212,10 @@ final class TrackingService {
 
     func start() async {
         guard state == .idle else { return }
+        if let reason = startBlocker() {   // „Heute“ zeigt dazu einen eigenen Hinweis
+            log(.day, "nicht gestartet: \(reason)")
+            return
+        }
         state = .starting
         errorMessage = nil
         resumedAfterRestart = false
@@ -223,7 +229,12 @@ final class TrackingService {
             dayPoints = []
             segments = []
             workingTechnique = LiveTechnique()
-            try await begin(day: day)
+            do {
+                try await begin(day: day)
+            } catch {
+                try? repository.delete(day)   // sonst setzt der nächste App-Start einen leeren Tag fort
+                throw error
+            }
         } catch {
             fail(error)
         }

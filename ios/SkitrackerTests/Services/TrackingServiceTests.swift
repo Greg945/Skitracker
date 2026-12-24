@@ -39,6 +39,27 @@ struct TrackingServiceTests {
     }
 
     /// Barometer blockiert: Der Dienst meldet es am Ende, die nächste Aufnahme beginnt dann mit GPS-Höhe.
+    @Test func aFailedStartLeavesNoEmptyDay() async throws {
+        let repo = DayRepository(container: try PersistenceController.makeContainer(inMemory: true))
+        let broken = TrackingService(repository: repo) { throw CocoaError(.fileNoSuchFile) }
+        await broken.start()
+        #expect(broken.state == .idle && broken.errorMessage != nil)
+        #expect(try repo.allDays().isEmpty)
+
+        let (service, other, _) = try await makeService()
+        service.startBlocker = { "Standort fehlt" }
+        await service.start()
+        #expect(service.state == .idle)
+        #expect(try other.allDays().isEmpty)
+    }
+
+    @Test func locationProblems() {
+        #expect(PermissionsService.problem(location: .denied, precise: true) == .denied)
+        #expect(PermissionsService.problem(location: .whenInUse, precise: false) == .imprecise)
+        #expect(PermissionsService.problem(location: .always, precise: true) == nil)
+        #expect(PermissionsService.problem(location: .notDetermined, precise: false) == nil)
+    }
+
     @Test func blockedBarometerIsRememberedForTheNextDay() async throws {
         let repo = DayRepository(container: try PersistenceController.makeContainer(inMemory: true))
         let item = try #require(ReplayCatalog().items().first { $0.url.lastPathComponent == "ischgl_synthetic_day.skireplay" })

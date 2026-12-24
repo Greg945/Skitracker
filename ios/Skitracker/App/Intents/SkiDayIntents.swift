@@ -17,7 +17,10 @@ struct StartSkiDayIntent: AppIntent {
         let tracking = AppEnvironment.live.tracking!
         if tracking.isRecording { return .result(dialog: "Der Skitag läuft schon.") }
         await tracking.start()
-        if let error = tracking.errorMessage { return .result(dialog: "Start fehlgeschlagen: \(error)") }
+        guard tracking.isRecording else {
+            let reason = tracking.startBlocker() ?? tracking.errorMessage ?? String(localized: "Öffne die App und versuch es noch einmal.")
+            return .result(dialog: "Start fehlgeschlagen: \(reason)")
+        }
         return .result(dialog: "Skitag gestartet. Viel Spaß auf der Piste!")
     }
 }

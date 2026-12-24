@@ -9,6 +9,7 @@ struct TodayBoard: View {
     }
 
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.openURL) private var openURL
     @Binding var size: Size
     let maxHeight: CGFloat
     let attribution: String?
@@ -254,6 +255,19 @@ struct TodayBoard: View {
                 .accessibilityIdentifier("today.signatureWarning")
         }
         FriendFallBanner()
+        if environment.settings.replayFileName == nil {
+            if let problem = environment.permissions.locationProblem {
+                Button { openURL(URL(string: UIApplication.openSettingsURLString)!) } label: {
+                    Banner(text: problem.text, systemImage: "location.slash.fill", tint: Theme.danger)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Öffnet die iOS-Einstellungen")
+                .accessibilityIdentifier("today.locationProblem")
+            } else if isRecording, tracking.metrics.pointCount == 0 {
+                Banner(text: String(localized: "Suche GPS … Am besten kurz unter freiem Himmel warten."), systemImage: "location.magnifyingglass", tint: Theme.accent)
+                    .accessibilityIdentifier("today.searchingGPS")
+            }
+        }
         if let info = environment.wayHome.info, info.lift != nil, (0...3600).contains(info.remaining(at: .now)), isRecording, size == .normal {
             WayHomeRow()
         }

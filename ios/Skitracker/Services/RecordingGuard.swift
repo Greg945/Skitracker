@@ -57,6 +57,18 @@ final class RecordingGuard {
         center.removeDeliveredNotifications(withIdentifiers: [Self.notificationID])
     }
 
+    /// Der Standort wurde während der Aufzeichnung abgeschaltet oder ungenau gestellt.
+    static func notifyLocationLost(_ problem: PermissionsService.LocationProblem) {
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Skitag ohne Standort")
+        content.body = problem == .denied
+            ? String(localized: "Der Standort ist abgeschaltet. Bis du ihn wieder erlaubst, wird nichts aufgezeichnet.")
+            : String(localized: "„Genauer Standort“ ist aus. Bis du ihn wieder einschaltest, werden keine Abfahrten erkannt.")
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        Task { try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "recording.location", content: content, trigger: nil)) }
+    }
+
     /// Fragt einmal nach Mitteilungen, beim ersten Skitag: Ohne sie kämen Sturz-Hinweis, Heimweg-Erinnerung und die
     /// Warnung vor einer abgerissenen Aufzeichnung in der Jackentasche nie an.
     static func requestNotifications() async {

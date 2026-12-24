@@ -150,6 +150,14 @@ final class AppEnvironment {
         tracking.liftStops = loaded.first.map { LiftStops(lifts: $0.lifts) }
         tracking.liftProgress = loaded.first.map { LiftProgress(lifts: $0.lifts) }
         tracking.battery = BatteryMeter(store: power)
+        // Ein Replay braucht keinen Standort
+        tracking.startBlocker = { modeSettings.replayFileName == nil && permissions.locationProblem == .denied
+            ? String(localized: "Ohne Standort kann kein Skitag beginnen. Erlaube ihn in den iOS-Einstellungen.") : nil }
+        permissions.onLocationProblem = { [weak self] problem in
+            guard let self, self.tracking.isRecording, modeSettings.replayFileName == nil else { return }
+            self.recordingLog.add(.gps, "Standort \(problem == .denied ? "abgeschaltet" : "nur noch ungenau")")
+            RecordingGuard.notifyLocationLost(problem)
+        }
         tracking.fusion = fusion
         fusion.usesBarometer = { modeSettings.usesBarometer }
         fusion.onComputed = { [power] seconds in power.battery.recordFusion(seconds: seconds) }

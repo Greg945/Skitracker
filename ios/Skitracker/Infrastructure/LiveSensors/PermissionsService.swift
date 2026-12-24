@@ -24,6 +24,30 @@ final class PermissionsService: NSObject {
 
     private(set) var location: LocationState = .notDetermined
     private(set) var preciseLocation = true
+    /// Was am Standort fehlt, damit ein Skitag aufgezeichnet werden kann.
+    enum LocationProblem: Equatable {
+        case denied, imprecise
+
+        var text: String {
+            switch self {
+            case .denied: String(localized: "Skitracker darf deinen Standort nicht sehen und kann nichts aufzeichnen. Tippe hier → Standort → Beim Verwenden.")
+            case .imprecise: String(localized: "„Genauer Standort“ ist aus, so werden keine Abfahrten erkannt. Tippe hier → Standort → Genauer Standort.")
+            }
+        }
+    }
+
+    static func problem(location: LocationState, precise: Bool) -> LocationProblem? {
+        switch location {
+        case .denied, .restricted: .denied
+        case .notDetermined: nil   // iOS fragt beim Start
+        case .whenInUse, .always: precise ? nil : .imprecise
+        }
+    }
+
+    var locationProblem: LocationProblem? { Self.problem(location: location, precise: preciseLocation) }
+    /// Neues Problem mit dem Standort, z. B. mitten am Tag in den iOS-Einstellungen abgeschaltet.
+    @ObservationIgnored var onLocationProblem: ((LocationProblem) -> Void)?
+
     private(set) var motion: CMAuthorizationStatus = CMMotionActivityManager.authorizationStatus()
 
     @ObservationIgnored private let manager = CLLocationManager()
@@ -48,6 +72,7 @@ final class PermissionsService: NSObject {
     }
 
     func refresh() {
+        let before = locationProblem
         location = switch manager.authorizationStatus {
         case .authorizedAlways: .always
         case .authorizedWhenInUse: .whenInUse
@@ -57,6 +82,7 @@ final class PermissionsService: NSObject {
         }
         preciseLocation = manager.accuracyAuthorization == .fullAccuracy
         motion = CMMotionActivityManager.authorizationStatus()
+        if let problem = locationProblem, problem != before { onLocationProblem?(problem) }
     }
 }
 

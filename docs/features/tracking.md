@@ -32,6 +32,10 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
   „Aufzeichnung unterbrochen“. Nie bei Replays.
 - Beim ersten echten Skitag fragt die App einmal nach Mitteilungen (seit iOS 4.7). Vorher nur beim Einschalten des Auto-Starts;
   Sturz-Hinweis, Heimweg und Signatur-Warnung kamen sonst nie an.
+- **Standort fehlt** (seit iOS 4.22, `PermissionsService.locationProblem`): Ist er abgelehnt oder „Genauer Standort“ aus, steht das auf
+  Heute, Antippen öffnet die iOS-Einstellungen. Abgelehnt: Der Skitag beginnt gar nicht erst. Passiert es während der Aufzeichnung, kommt
+  sofort eine Mitteilung. Bis zum ersten brauchbaren Punkt steht dort „Suche GPS …“. Nie bei Replays. Vorher lief der Tag leer weiter.
+- Scheitert der Start, bleibt kein leerer Skitag zurück (seit iOS 4.22).
 - Höchster Punkt und Neustart der App mitten am Tag: siehe [Höhe](altitude.md).
 - Steht das GPS 20 s still und das Barometer ist ruhig, werden Stand-Punkte gesetzt (für gedrosseltes GPS).
 - Modus **Skifahren** oder **Testmodus Gehen** (eigene Schwellwerte, Gehen-Tage zählen nicht in die Statistik).
