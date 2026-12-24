@@ -50,6 +50,17 @@ final class RecordingLog {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let limit = Date.now.addingTimeInterval(-Double(Self.keepDays) * 86_400)
         for file in files() where (dayFormat.date(from: file.name) ?? .now) < limit { try? FileManager.default.removeItem(at: file.url) }
+        // Berichte von iOS (`SystemReports`) liegen daneben und würden sich sonst über die Winter ansammeln.
+        let urls = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for url in urls where Self.reportDate(url).map({ $0 < limit }) ?? false { try? FileManager.default.removeItem(at: url) }
+    }
+
+    /// Datum eines Berichts aus dem Dateinamen („Messwerte_<Sekunden seit 1970>_0.json“), nil bei allen anderen Dateien.
+    nonisolated static func reportDate(_ url: URL) -> Date? {
+        let parts = url.deletingPathExtension().lastPathComponent.split(separator: "_")
+        guard url.pathExtension == "json", parts.count == 3, ["Messwerte", "Diagnose"].contains(parts[0]),
+              let seconds = TimeInterval(parts[1]) else { return nil }
+        return Date(timeIntervalSince1970: seconds)
     }
 
     func add(_ tag: Tag, _ text: String, at date: Date = .now) {

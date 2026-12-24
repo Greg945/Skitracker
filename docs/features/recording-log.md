@@ -20,7 +20,7 @@ Zeigt, wie gut ein Skitag gemessen wurde, was die Aufzeichnung wann entschieden 
   Zeilen wie `14:05:12.345 [GPS] …`. Bereiche APP, TAG, GPS, AKKU, HOEHE, STURZ, IOS. Start, Ende, Neustart, Wechsel der GPS-Rate, Lücken ab 15 s in Fahrt,
   Wechsel der Höhenquelle, Sturz-Hinweise, Speicherwarnungen; alle 10 min Akku, Wärme, Punkte. **Ohne Positionen**, nur auf dem Gerät,
   60 Tage lang.
-- **Berichte von iOS** (MetricKit, etwa einmal am Tag): Abstürze und warum die App im Hintergrund beendet wurde, als Zeile im
+- **Berichte von iOS** (MetricKit, etwa einmal am Tag, seit 4.32 ebenfalls nur 60 Tage lang): Abstürze und warum die App im Hintergrund beendet wurde, als Zeile im
   Protokoll und vollständig als JSON daneben.
 
 ## Referenz-Code

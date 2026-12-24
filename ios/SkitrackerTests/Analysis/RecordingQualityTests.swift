@@ -51,4 +51,16 @@ struct RecordingQualityTests {
         #expect(lines.map(\.tag) == ["GPS", "TAG"])
         #expect(lines.first?.text == "Lücke 20 s in Fahrt")
     }
+
+    /// Alte Berichte von iOS verschwinden, frische und fremde Dateien bleiben.
+    @Test func cleansUpOldSystemReports() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let now = Int(Date.now.timeIntervalSince1970)
+        let old = "Messwerte_\(now - 61 * 86_400)_0.json", fresh = "Diagnose_\(now - 3600)_1.json", other = "Notizen_1_0.json"
+        for name in [old, fresh, other] { try Data("{}".utf8).write(to: dir.appending(path: name)) }
+        _ = RecordingLog(directory: dir)
+        #expect(Set(try FileManager.default.contentsOfDirectory(atPath: dir.path)) == [fresh, other])
+    }
 }

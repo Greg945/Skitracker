@@ -48,8 +48,9 @@ final class RecordingGuard {
         Task { try? await UNUserNotificationCenter.current().add(request) }
     }
 
+    /// Aufzeichnung beendet. Auch beim App-Start ohne laufenden Tag aufrufen: Die Überwachung gilt über App-Starts hinweg
+    /// und würde die App sonst weiter wecken.
     func end() {
-        guard isActive else { return }
         isActive = false
         manager.stopMonitoringSignificantLocationChanges()
         let center = UNUserNotificationCenter.current()

@@ -335,7 +335,10 @@ final class AppEnvironment {
         await tracking.restoreIfNeeded()
         await autoStart.refresh()
         await signature.scheduleReminder()
-        if !tracking.isRecording { liveActivity.end() }   // Rest einer beendeten Sitzung
+        if !tracking.isRecording {   // Reste einer beendeten Sitzung
+            liveActivity.end()
+            recordingGuard.end()
+        }
         if !tracking.isRecording {
             let refreshed = await repository.refreshOutdatedDays()
             if refreshed > 0 { recordingLog.add(.app, "\(refreshed) gespeicherte Tage mit der neuen Erkennung ausgewertet") }
