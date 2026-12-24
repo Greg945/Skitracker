@@ -7,6 +7,7 @@ Fragt nach einem möglichen Sturz „Alles in Ordnung?“ und bietet Notrufnumme
 
 ## Verhalten
 - Auslöser: ≥ 30 km/h → < 1 m/s innerhalb 3 s, danach 45 s innerhalb 15 m, nicht an einer Talstation (120 m).
+  Seit iOS 4.21 brechen erst 3 Messungen in Folge mit Bewegung (> 2 m/s oder > 15 m) ab, denn im Liegen springen einzelne GPS-Werte.
   Mit Bewegungssensoren zusätzlich Stoß ≥ 1,5 g nötig.
 - Braucht GPS-Punkte im Stand. Bis iOS 4.6 kamen in „Ausgewogen“ und „Akku-Sparer“ keine (Mindestabstand 5 bzw. 12 m), der Hinweis
   löste dort am echten Gerät praktisch nicht aus. Seit iOS 4.7 meldet das GPS in Fahrt in allen Vorlagen jede Messung.

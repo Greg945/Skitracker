@@ -20,6 +20,9 @@ nonisolated struct FallDetector: Sendable {
         var stillFor: TimeInterval = 45
         /// Bewegung im Stillstand höchstens (m vom Haltepunkt).
         var stillRadius = 15.0
+        /// Erst so viele Messungen in Folge mit Bewegung gelten als Weiterfahren. Im Liegen schirmt der Körper das GPS ab, und
+        /// einzelne Werte springen.
+        var movingFixes = 3
         /// Kein Alarm so nah an einer Lift-Talstation (m).
         var liftBaseRadius = 120.0
         /// Nach einem Hinweis so lange (s) keinen weiteren.
@@ -49,6 +52,8 @@ nonisolated struct FallDetector: Sendable {
 
     private var recent: [(Date, Double)] = []
     private var candidate: (time: Date, at: GeoPoint, speed: Double)?
+    /// Messungen mit Bewegung in Folge seit dem Halt.
+    private var moved = 0
     private var lastAlert: Date?
     /// Seit wann nach einem Hinweis wieder gefahren wird.
     private var ridingSince: Date?
@@ -99,8 +104,12 @@ nonisolated struct FallDetector: Sendable {
 
         if let c = candidate {
             if GeoMath.distance(c.at, r.coordinate) > tuning.stillRadius || v > tuning.stillSpeed * 2 {
-                candidate = nil   // wieder unterwegs: kein Sturz
-            } else if t.timeIntervalSince(c.time) >= tuning.stillFor {
+                moved += 1
+                if moved >= tuning.movingFixes { candidate = nil }   // wieder unterwegs: kein Sturz
+                return nil
+            }
+            moved = 0
+            if t.timeIntervalSince(c.time) >= tuning.stillFor {
                 candidate = nil
                 guard impactConfirms(around: c.time) else { return nil }
                 lastAlert = t
@@ -114,6 +123,7 @@ nonisolated struct FallDetector: Sendable {
               fast >= tuning.fastSpeed else { return nil }
         guard !liftBases.contains(where: { GeoMath.distance($0, r.coordinate) < tuning.liftBaseRadius }) else { return nil }
         candidate = (t, r.coordinate, fast)
+        moved = 0
         return nil
     }
 }

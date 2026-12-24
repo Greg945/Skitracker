@@ -131,6 +131,19 @@ struct SensorAccuracyTests {
         #expect(fallRun(impact: 0.6) == 0, "weiches Abschwingen ist kein Sturz")
     }
 
+    /// Im Liegen springen einzelne GPS-Werte; wer wirklich weiterfährt, bewegt sich mehrmals hintereinander.
+    @Test func fallSurvivesSingleGPSGlitches() {
+        func alerts(moving: Set<Int>) -> Int {
+            var d = FallDetector()
+            return (0..<80).count { s in
+                let v: Double = s < 10 ? 14 : s == 10 ? 6 : moving.contains(s) ? 3 : 0.2
+                return d.process(LocationReading(timestamp: t0 + Double(s), coordinate: p, altitude: 2000, horizontalAccuracy: 5, speed: v)) != nil
+            }
+        }
+        #expect(alerts(moving: [20, 31, 32, 44]) == 1)
+        #expect(alerts(moving: [25, 26, 27]) == 0)
+    }
+
     // MARK: Rohdaten
 
     @Test func replayEncoderRoundTripsAllEventKinds() throws {
