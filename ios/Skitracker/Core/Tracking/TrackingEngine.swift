@@ -49,6 +49,11 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     private var speed = SpeedEstimator()
     private var lastPoint: TrackPoint?
     private var lastDopplerSpeed: Double?
+    /// Positionen der letzten `positionSpeedWindow` Sekunden, für das Tempo ohne Doppler. Optional wie die folgenden
+    /// Felder, damit ältere gespeicherte Zustände lesbar bleiben.
+    private var recentPositions: [TimedPosition]?
+    /// Ob höchster und tiefster Punkt schon aus einer eingeschwungenen Höhe stammen.
+    private var extremesSettled: Bool?
     /// Seit wann die Höhe ruhig ist (für Stand-Punkte). Optional, damit ältere gespeicherte
     /// Zustände ohne dieses Feld lesbar bleiben.
     private var stillSince: Date?
@@ -89,6 +94,11 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     struct TimedSpeed: Codable, Hashable, Sendable {
         var time: Date
         var speed: Double
+    }
+
+    struct TimedPosition: Codable, Hashable, Sendable {
+        var time: Date
+        var coordinate: GeoPoint
     }
     /// Neue Punkte seit dem letzten `drainPoints()`.
     private var pending: [TrackPoint] = []
@@ -135,6 +145,9 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         }
     }
 
+    /// Nach einem Neustart der App während der Aufnahme: Das Barometer beginnt wieder bei 0.
+    mutating func barometerRestarted() { vertical?.restartBarometer() }
+
     /// Holt die neuen Punkte zum Speichern ab.
     mutating func drainPoints() -> [TrackPoint] {
         defer { pending.removeAll(keepingCapacity: true) }
@@ -153,12 +166,12 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         let estimator = vertical ?? VerticalEstimator()
 
         // Geschwindigkeit: Doppler, wenn verlässlich; sonst aus Strecke/Zeit.
-        var raw = dopplerSpeed(r)
-        if raw == nil, let last = lastPoint {
-            let dt = r.timestamp.timeIntervalSince(last.timestamp)
-            if dt > 0 { raw = GeoMath.distance(last.coordinate, r.coordinate) / dt }
-        }
-        speed.add(rawSpeed: raw ?? 0, tuning: tuning)
+        let doppler = dopplerSpeed(r)
+        var positions = (recentPositions ?? []).filter { r.timestamp.timeIntervalSince($0.time) <= tuning.positionSpeedWindow }
+        let raw = doppler ?? positionSpeed(r, since: positions.first)
+        positions.append(TimedPosition(time: r.timestamp, coordinate: r.coordinate))
+        recentPositions = positions
+        speed.add(rawSpeed: raw ?? 0, tuning: tuning, isDoppler: doppler != nil)
         metrics.currentSpeed = speed.current
         metrics.maxSpeed = speed.maxSpeed
 
@@ -179,15 +192,17 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
             let dt = r.timestamp.timeIntervalSince(last.timestamp)
             let moving = (raw ?? 0) >= tuning.stationarySpeed
             if moving, dt > 0, dt <= tuning.maxGapForDistance {
-                if let v = dopplerSpeed(r), let v0 = lastDopplerSpeed {
-                    metrics.distance += (v + v0) / 2 * dt
+                if let doppler, let v0 = lastDopplerSpeed {
+                    metrics.distance += (doppler + v0) / 2 * dt
+                } else if doppler == nil, let raw {
+                    metrics.distance += raw * dt
                 } else {
                     metrics.distance += GeoMath.distance(last.coordinate, r.coordinate)
                 }
                 metrics.movingTime += dt
             }
         }
-        lastDopplerSpeed = dopplerSpeed(r)
+        lastDopplerSpeed = doppler
         lastPoint = point
         pending.append(point)
         metrics.pointCount += 1
@@ -249,6 +264,14 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         return a.speed + (b.speed - a.speed) * f
     }
 
+    /// Tempo aus den Positionen über bis zu `positionSpeedWindow` Sekunden, bei selteneren Fixes seit dem letzten Punkt.
+    private func positionSpeed(_ r: LocationReading, since oldest: TimedPosition?) -> Double? {
+        guard let from = oldest ?? lastPoint.map({ TimedPosition(time: $0.timestamp, coordinate: $0.coordinate) })
+        else { return nil }
+        let dt = r.timestamp.timeIntervalSince(from.time)
+        return dt > 0 ? GeoMath.distance(from.coordinate, r.coordinate) / dt : nil
+    }
+
     private func dopplerSpeed(_ r: LocationReading) -> Double? {
         guard let v = r.speed, v >= 0, let acc = r.speedAccuracy, acc <= tuning.maxSpeedAccuracy else { return nil }
         return v
@@ -283,7 +306,14 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         metrics.ascent = elevation.ascent
         metrics.descent = elevation.descent
         metrics.currentAltitude = alt
-        metrics.maxAltitude = max(metrics.maxAltitude ?? alt, alt)
-        metrics.minAltitude = min(metrics.minAltitude ?? alt, alt)
+        // Bis die Höhe steht, kann ein einzelner schlechter Startwert weit danebenliegen: Er bleibt nur vorläufig stehen.
+        if v.isSettled, extremesSettled != true {
+            extremesSettled = true
+            metrics.maxAltitude = alt
+            metrics.minAltitude = alt
+        } else if v.isSettled || extremesSettled != true {
+            metrics.maxAltitude = max(metrics.maxAltitude ?? alt, alt)
+            metrics.minAltitude = min(metrics.minAltitude ?? alt, alt)
+        }
     }
 }

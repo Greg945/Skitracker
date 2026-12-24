@@ -16,6 +16,12 @@ nonisolated struct VerticalTuning: Codable, Hashable, Sendable {
     var processNoiseClimb = 0.02
     /// GPS-Höhe nur mit dieser vertikalen Genauigkeit (m) oder besser.
     var maxVerticalAccuracy = 8.0
+    /// Kommt die Höhe aus dem GPS, zählen auch Fixes bis zu dieser Genauigkeit (m), entsprechend schwächer gewichtet,
+    /// wenn seit `poorFixDelay` s kein genauer kam. Sonst bliebe die Höhe stehen (Handy ohne Barometer).
+    var maxPoorVerticalAccuracy = 40.0
+    var poorFixDelay: TimeInterval = 10
+    /// Angenommene Genauigkeit (m), wenn das Handy keine meldet.
+    var unknownVerticalAccuracy = 15.0
     /// Messrauschen σ = max(vAcc, minGPSSigma) · gpsSigmaFactor.
     var minGPSSigma = 3.0
     var gpsSigmaFactor = 2.0.squareRoot()
@@ -82,6 +88,9 @@ nonisolated struct VerticalTuning: Codable, Hashable, Sendable {
         t.processNoiseHeight = value(.processNoiseHeight, t.processNoiseHeight)
         t.processNoiseClimb = value(.processNoiseClimb, t.processNoiseClimb)
         t.maxVerticalAccuracy = value(.maxVerticalAccuracy, t.maxVerticalAccuracy)
+        t.maxPoorVerticalAccuracy = value(.maxPoorVerticalAccuracy, t.maxPoorVerticalAccuracy)
+        t.poorFixDelay = value(.poorFixDelay, t.poorFixDelay)
+        t.unknownVerticalAccuracy = value(.unknownVerticalAccuracy, t.unknownVerticalAccuracy)
         t.minGPSSigma = value(.minGPSSigma, t.minGPSSigma)
         t.gpsSigmaFactor = value(.gpsSigmaFactor, t.gpsSigmaFactor)
         t.outlierChi2 = value(.outlierChi2, t.outlierChi2)
@@ -120,6 +129,12 @@ nonisolated struct VerticalTuning: Codable, Hashable, Sendable {
     func isReliable(verticalAccuracy: Double?) -> Bool {
         guard let v = verticalAccuracy else { return false }
         return v > 0 && v <= maxVerticalAccuracy
+    }
+
+    /// Genauigkeit einer GPS-Höhe, die ohne genauere Fixes noch brauchbar ist, sonst nil.
+    func usableAccuracy(verticalAccuracy: Double?) -> Double? {
+        let v = verticalAccuracy ?? unknownVerticalAccuracy
+        return v > 0 && v <= maxPoorVerticalAccuracy ? v : nil
     }
 
     /// Ob ein Fix in die Prüfung eingeht (Tempo unbekannt zählt als Bewegung).
@@ -229,6 +244,12 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
     private var outliers = 0
     /// Letzte (auch ungenaue) GPS-Höhe, falls der Filter noch nichts hat.
     private var lastRawGPS: Double?
+    // Optional, damit ältere gespeicherte Zustände ohne diese Felder lesbar bleiben.
+    /// Zeit des letzten genauen Fixes (`VerticalTuning.isReliable`).
+    private var lastReliable: Double?
+    /// Übernommene Höhen seit dem (Neu-)Start des Filters.
+    private var acceptedFixes: Int?
+    private var lastFixMoving: Bool?
 
     // Barometer
     private(set) var hasBarometer = false
@@ -268,11 +289,11 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         }
     }
 
-    /// Ob der Startversatz feststeht (vorher kann die Höhe noch um einige Meter springen).
+    /// Ob der Startversatz feststeht bzw. der GPS-Filter eingeschwungen ist (vorher kann die Höhe noch springen).
     var isSettled: Bool {
         switch mode {
         case .barometer?: offsetFinal
-        case .gps?: kfH != nil
+        case .gps?: (acceptedFixes ?? 0) >= Self.settledFixes
         case nil: false
         }
     }
@@ -304,7 +325,7 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
     var gpsHeight: Double? { kfH ?? lastRawGPS }
 
     /// Ob der letzte brauchbare Fix in Bewegung war (ohne Fix: ja). Im Stand wandert die GPS-Höhe um mehrere Meter.
-    var isMoving: Bool { recentFixes.last?.moving ?? true }
+    var isMoving: Bool { lastFixMoving ?? recentFixes.last?.moving ?? true }
 
     /// Steigrate des GPS-Filters, m/s.
     var gpsClimbRate: Double? { kfH == nil ? nil : kfV }
@@ -358,7 +379,11 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         if !tuning.usesBarometer { dropBarometer(at: t, tuning: tuning) }
         if kfH == nil { lastRawGPS = z }
         if mode == nil { setMode(hasBarometer && !tuning.barometerSuspect ? .barometer : .gps, at: t, from: nil, tuning: tuning) }
-        guard tuning.isReliable(verticalAccuracy: verticalAccuracy), let vAcc = verticalAccuracy else { return }
+        guard tuning.isReliable(verticalAccuracy: verticalAccuracy), let vAcc = verticalAccuracy else {
+            return addPoorGPS(z, verticalAccuracy: verticalAccuracy, speed: speed, at: t, tuning: tuning)
+        }
+        lastReliable = t
+        lastFixMoving = tuning.isMoving(speed: speed)
         filterGPS(z, variance: tuning.gpsVariance(verticalAccuracy: vAcc), at: t, tuning: tuning)
 
         // Startversatz aus dem Median der ersten Fixes, nicht aus einem einzelnen
@@ -390,7 +415,27 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         check(at: t, previous: before, tuning: tuning)
     }
 
+    /// Die App wurde während der Aufnahme neu gestartet: Das Barometer zählt wieder ab 0. Bis zum ersten neuen Wert gilt
+    /// die GPS-Höhe, dann schließt es dort an und der Versatz wird wie am Anfang neu bestimmt.
+    mutating func restartBarometer() {
+        guard hasBarometer else { return }
+        forgetBarometer()
+        if mode == .barometer { modeChanges += 1 }   // neuer Höhenverlauf für Höhenmeter und Steigrate
+    }
+
     // MARK: Intern
+
+    /// So viele übernommene Fixes, bis die GPS-Höhe als eingeschwungen gilt.
+    static let settledFixes = 10
+
+    /// Ungenauer Fix: hält im GPS-Modus die Höhe am Laufen, geht aber nicht in Versatz oder Prüfung des Barometers ein.
+    private mutating func addPoorGPS(_ z: Double, verticalAccuracy: Double?, speed: Double?, at t: Double,
+                                     tuning: VerticalTuning) {
+        guard mode == .gps, let accuracy = tuning.usableAccuracy(verticalAccuracy: verticalAccuracy),
+              t - (lastReliable ?? -.infinity) >= tuning.poorFixDelay else { return }
+        filterGPS(z, variance: tuning.gpsVariance(verticalAccuracy: accuracy), at: t, tuning: tuning)
+        lastFixMoving = tuning.isMoving(speed: speed)
+    }
 
     /// Barometer in den Einstellungen ausgeschaltet: ohne Sprung auf GPS-Höhe wechseln und alles vergessen,
     /// was vom Barometer kommt. Wird es wieder eingeschaltet, beginnt es wie beim ersten Wert.
@@ -398,6 +443,10 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         guard hasBarometer else { return }
         if mode == .barometer { setMode(.gps, at: t, from: altitude, tuning: tuning) }
         hasBarometer = false
+        forgetBarometer()
+    }
+
+    private mutating func forgetBarometer() {
         rel = nil
         offset = nil
         offsetFinal = false
@@ -415,7 +464,7 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
 
     private mutating func filterGPS(_ z: Double, variance r: Double, at t: Double, tuning: VerticalTuning) {
         guard let h = kfH, let t0 = kfTime else {
-            kfH = z; kfV = 0; p00 = r; p01 = 0; p11 = 1; kfTime = t
+            kfH = z; kfV = 0; p00 = r; p01 = 0; p11 = 1; kfTime = t; acceptedFixes = 1
             return
         }
         // Vorhersage
@@ -433,10 +482,11 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         }
         if outliers >= tuning.maxConsecutiveOutliers {
             // GPS liegt dauerhaft woanders: neu einrasten
-            kfH = z; kfV = 0; p00 = r; p01 = 0; p11 = 1; outliers = 0
+            kfH = z; kfV = 0; p00 = r; p01 = 0; p11 = 1; outliers = 0; acceptedFixes = 1
             return
         }
         outliers = 0
+        acceptedFixes = (acceptedFixes ?? 0) + 1
         let k0 = a00 / s, k1 = a01 / s
         kfH = hp + k0 * y
         kfV += k1 * y

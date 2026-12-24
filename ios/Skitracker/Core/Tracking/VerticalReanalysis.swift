@@ -39,8 +39,13 @@ nonisolated enum VerticalReanalysis {
     /// `checksBarometer` false: nur Strecken glätten, die live schon aus dem GPS kamen (schnell, für die Live-Anzeige).
     static func analyze(_ input: [TrackPoint], tuning: VerticalTuning = .standard, checksBarometer: Bool = true) -> Result {
         var points = input
-        let fixes = points.indices.filter { tuning.isReliable(verticalAccuracy: points[$0].gpsVerticalAccuracy)
-            && points[$0].gpsAltitude != nil }
+        // Wo die Höhe live aus dem GPS kam, zählen wie dort auch ungenaue Fixes (Handy ohne Barometer)
+        let fixes = points.indices.filter { i in
+            let p = points[i]
+            guard p.gpsAltitude != nil else { return false }
+            return tuning.isReliable(verticalAccuracy: p.gpsVerticalAccuracy)
+                || (p.altitudeSource == .gps && tuning.usableAccuracy(verticalAccuracy: p.gpsVerticalAccuracy) != nil)
+        }
         guard fixes.count >= tuning.referenceFixes else {
             return Result(points: points, spans: spans(points, slopes: [:], tuning: tuning), corrected: false)
         }

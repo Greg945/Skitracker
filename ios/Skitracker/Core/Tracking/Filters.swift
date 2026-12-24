@@ -56,10 +56,24 @@ nonisolated struct SpeedEstimator: Codable, Hashable, Sendable {
     private(set) var current: Double = 0
     private(set) var maxSpeed: Double = 0
     private var recent: [Double] = []
+    /// Ob es in dieser Aufnahme schon verlässliches Doppler-Tempo gab. Optional, damit ältere gespeicherte Zustände
+    /// lesbar bleiben.
+    private var hasDoppler: Bool?
 
-    mutating func add(rawSpeed: Double, tuning: TrackingTuning) {
+    /// `isDoppler` false: Tempo aus GPS-Positionen. Es zählt nur dann fürs Höchsttempo, wenn das Handy (noch) gar kein
+    /// verlässliches Tempo liefert, denn Positionsfehler sehen wie Tempospitzen aus.
+    mutating func add(rawSpeed: Double, tuning: TrackingTuning, isDoppler: Bool = true) {
         let v = max(0, rawSpeed)
         current = current == 0 ? v : current + tuning.speedSmoothing * (v - current)
+        if isDoppler, hasDoppler != true {
+            hasDoppler = true
+            maxSpeed = 0
+            recent.removeAll()
+        }
+        if !isDoppler, hasDoppler == true {
+            recent.removeAll()
+            return
+        }
         recent.append(v)
         if recent.count > tuning.maxSpeedConsecutiveSamples { recent.removeFirst() }
         if recent.count == tuning.maxSpeedConsecutiveSamples, let sustained = recent.min() {

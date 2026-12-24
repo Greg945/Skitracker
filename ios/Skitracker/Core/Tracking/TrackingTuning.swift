@@ -14,6 +14,8 @@ nonisolated struct TrackingTuning: Codable, Hashable, Sendable {
     var stationarySpeed: Double = 1.0
     /// Doppler-Geschwindigkeit nur nutzen, wenn ihre Genauigkeit besser ist (m/s).
     var maxSpeedAccuracy: Double = 2.0
+    /// Ohne Doppler: Tempo aus den Positionen über so viele Sekunden, sonst wird GPS-Zittern zu Tempo und Strecke.
+    var positionSpeedWindow: TimeInterval = 10
     /// Höchstgeschwindigkeit zählt erst, wenn so viele Punkte hintereinander mindestens so schnell waren.
     var maxSpeedConsecutiveSamples: Int = 3
     /// Glättung der angezeigten Geschwindigkeit (0…1, höher = reaktiver).
@@ -52,6 +54,7 @@ nonisolated struct TrackingTuning: Codable, Hashable, Sendable {
         maxPlausibleSpeed = value(.maxPlausibleSpeed, d.maxPlausibleSpeed)
         stationarySpeed = value(.stationarySpeed, d.stationarySpeed)
         maxSpeedAccuracy = value(.maxSpeedAccuracy, d.maxSpeedAccuracy)
+        positionSpeedWindow = value(.positionSpeedWindow, d.positionSpeedWindow)
         maxSpeedConsecutiveSamples = value(.maxSpeedConsecutiveSamples, d.maxSpeedConsecutiveSamples)
         speedSmoothing = value(.speedSmoothing, d.speedSmoothing)
         altitudeHysteresis = value(.altitudeHysteresis, d.altitudeHysteresis)

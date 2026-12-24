@@ -5,10 +5,11 @@ import Foundation
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
     static let number = "4.4"
-    static let build = 39
-    static let date = "23.12.2026"
+    static let build = 40
+    static let date = "24.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.4: Höhe und Tempo genauer: ungenaues GPS lässt die Höhe nicht mehr stehen, ein Neustart der App zählt keine falschen Höhenmeter, höchster Punkt ohne schlechten Startwert, keine falschen Tempospitzen",
         "4.4: Neuer Schalter „Barometer benutzen“: ausgeschaltet kommt die Höhe nur aus dem GPS, wie bei Android-Handys ohne Barometer",
         "4.4: Ohne Barometer zählt „Heute“ die Lifte richtig, auch bei gedrosseltem GPS und nach einem Funkloch",
         "4.3: Freunde antippen und ihr Profil sehen: heute, Winterwerte und Kopf an Kopf",

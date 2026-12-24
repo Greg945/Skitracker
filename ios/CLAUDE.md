@@ -530,6 +530,10 @@ Harte Regeln:
   Werte zählen nicht. Dabei behoben (betraf auch ein Barometer, das nicht reagiert): Stand-Punkte im Funkloch teilten einen Lift,
   und die Live-Zählung nahm ungeglättete GPS-Höhe (jetzt `DayAnalyzer.liveSegments`). Verhalten: `../docs/features/altitude.md`.
   309 Unit-Tests am iPhone grün; ein echter Skitag mit ausgeschaltetem Barometer steht noch aus.
+- 24.12.2026: **Version 4.4 (Build 40): Messfehler behoben**, gleichzeitig mit Android 39.1: ungenaue GPS-Höhe schwächer gewichtet
+  statt verworfen, `TrackingEngine.barometerRestarted()` nach App-Neustart, höchster Punkt erst nach dem Einschwingen, Tempo ohne
+  Doppler über 10 s und nicht fürs Höchsttempo. In der Cloud geschrieben: Rechenkern unter Linux mit Swift 6.1 geprüft (75 Tests),
+  **Xcode-Build, alle Unit-Tests am iPhone und die Veröffentlichung (`Tools/publish_release.py`) stehen noch aus.**
 
 ## Offene Fragen
 

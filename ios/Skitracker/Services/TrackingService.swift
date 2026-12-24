@@ -211,6 +211,7 @@ final class TrackingService {
         state = .starting
         mode = day.mode
         engine = repository.engine(of: day) ?? TrackingEngine(tuning: trackingTuning(for: mode))
+        engine.barometerRestarted()
         liveBodyTurnRatio = engine.bodyTurnRatio
         dayPoints = repository.points(of: day)
         workingTechnique = LiveTechnique(points: dayPoints, tuning: mode.trackingTuning.motion)
