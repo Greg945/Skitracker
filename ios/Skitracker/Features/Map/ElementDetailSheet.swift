@@ -38,6 +38,7 @@ struct ElementDetailSheet: View {
                 }
                 Group {
                     todayStatus
+                    connections
                     if let profiles, !profiles.isEmpty { PisteProfileSection(profiles: profiles, marker: marker) }
                     if let sunDay { SunSection(day: sunDay) }
                     switch selection {
@@ -77,6 +78,7 @@ struct ElementDetailSheet: View {
                 if !Task.isCancelled { profiles = new }
             }
             .task { await environment.status.refresh() }
+            .task { await environment.navigation.prepare(resort: resort) }
             // Zur Karte oder zur Navi: Auch ein Blatt, das unter einem zweiten liegt, macht den Weg frei.
             .onChange(of: environment.router.tab) { dismiss() }
             .task(id: selection.id) {
@@ -151,6 +153,41 @@ struct ElementDetailSheet: View {
                 .accessibilityIdentifier("map.detail.today")
             } footer: {
                 Text("\(StatusText.asOf(s.asOf)) · \(ResortStatus.source)")
+            }
+        }
+    }
+
+    // MARK: Wie es weitergeht
+
+    /// Beim Lift die Pisten ab der Bergstation, bei der Piste die Lifte, die zu ihr führen.
+    @ViewBuilder
+    private var connections: some View {
+        let closed = environment.status.fresh?.closedGroups ?? []
+        switch selection {
+        case .lift(let l):
+            if let exits = environment.navigation.exits?[lift: l.groupKey], !exits.isEmpty {
+                Section("Pisten ab der Bergstation") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: Spacing.s, alignment: .leading)], alignment: .leading, spacing: Spacing.s) {
+                        ForEach(exits) { PisteNumber(ref: $0.ref, difficulty: $0.difficulty, isClosed: closed.contains($0.key)) }
+                    }
+                    .padding(.vertical, Spacing.xs)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("map.detail.exits")
+                }
+            }
+        case .piste(let p):
+            let lifts = (environment.navigation.exits?.lifts(toPiste: p.groupKey) ?? []).filter { resort.lift(forGroup: $0)?.kind != .magicCarpet }
+            if !lifts.isEmpty {
+                Section("Lifte zu dieser Piste") {
+                    ForEach(lifts.prefix(4), id: \.self) { key in
+                        LabeledContent {
+                            if closed.contains(key) { Text("heute zu").fontWeight(.semibold).foregroundStyle(Theme.danger) }
+                        } label: {
+                            Label(resort.title(forGroup: key), systemImage: "cablecar.fill")
+                        }
+                    }
+                    .accessibilityIdentifier("map.detail.lifts")
+                }
             }
         }
     }

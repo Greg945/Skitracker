@@ -402,3 +402,24 @@ struct Banner: View {
     }
     .appScreen()
 }
+
+/// Pistennummer auf ihrer Farbe, klein für Zeilen und Listen.
+struct PisteNumber: View {
+    let ref: String
+    let difficulty: PisteDifficulty
+    /// Heute zu: durchgestrichen und blass.
+    var isClosed = false
+
+    var body: some View {
+        Text(ref)
+            .font(.system(.footnote, weight: .heavy).width(.expanded))
+            .strikethrough(isClosed)
+            .lineLimit(1)
+            .foregroundStyle(isClosed ? Theme.textSecondary : Theme.onFill(difficulty.mapColor))
+            .padding(.horizontal, Spacing.s)
+            .frame(minWidth: 34, minHeight: 26)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(isClosed ? Theme.field : difficulty.mapColor)
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(isClosed ? Theme.stroke : Theme.outline, lineWidth: 1.5)))
+            .accessibilityLabel(isClosed ? "\(ref), heute geschlossen" : ref)
+    }
+}

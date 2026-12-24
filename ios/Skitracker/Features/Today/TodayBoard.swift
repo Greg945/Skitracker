@@ -190,7 +190,11 @@ struct TodayBoard: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             .font(.subheadline.weight(.bold))
-            if let lift = tracking.liftStatus { LiftProgressRow(status: lift).transition(.opacity) }
+            if let lift = tracking.liftStatus {
+                LiftProgressRow(status: lift).transition(.opacity)
+                // An der Mittelstation steigt kaum jemand aus.
+                if !lift.endsAtMiddleStation { LiftExitsRow(key: lift.key) }
+            }
             if showsLastRun { LastRunRow(runs: tracking.summary.runs.map(matched), onOpen: onOpenRuns).transition(.opacity) }
             SpeedReadout(speed: m.currentSpeed, maxSpeed: m.maxSpeed, compact: showsLastRun)
             HStack(alignment: .top, spacing: Spacing.m) {
@@ -404,6 +408,36 @@ struct LiftProgressRow: View {
         .accessibilityLabel(environment.defaultResort?.title(forGroup: status.key) ?? String(localized: "Lift"))
         .accessibilityValue(time)
         .accessibilityIdentifier("today.lift")
+    }
+}
+
+/// Welche Pisten oben losgehen, ohne die heute geschlossenen.
+struct LiftExitsRow: View {
+    @Environment(AppEnvironment.self) private var environment
+    /// `Lift.groupKey`
+    let key: String
+
+    /// Mehr passt nicht in eine Zeile.
+    private static let limit = 6
+
+    var body: some View {
+        let closed = environment.status.fresh?.closedGroups ?? []
+        let exits = (environment.navigation.exits?[lift: key] ?? []).filter { !closed.contains($0.key) }.prefix(Self.limit)
+        HStack(spacing: Spacing.xs) {
+            if !exits.isEmpty {
+                Text("Oben").font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                ForEach(exits) { PisteNumber(ref: $0.ref, difficulty: $0.difficulty) }
+            }
+            Spacer(minLength: 0)
+        }
+        .task {
+            guard environment.navigation.exits == nil, let resort = environment.defaultResort else { return }
+            await environment.navigation.prepare(resort: resort)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityHidden(exits.isEmpty)
+        .accessibilityLabel("Pisten ab der Bergstation: \(exits.map(\.ref).joined(separator: ", "))")
+        .accessibilityIdentifier("today.liftExits")
     }
 }
 

@@ -7,6 +7,8 @@ import Observation
 @Observable
 final class NavigationService {
     private(set) var network: SkiNetwork?
+    /// Pisten ab jeder Bergstation; da, sobald `prepare` fertig ist.
+    private(set) var exits: LiftExits?
     var ability: SkiNetwork.Ability {
         didSet { defaults.set(ability.rawValue, forKey: "navigationAbility") }
     }
@@ -52,7 +54,7 @@ final class NavigationService {
     @ObservationIgnored private var resort: Resort?
     @ObservationIgnored private var lastCueStep = -1
     @ObservationIgnored private var cuedAhead = false
-    @ObservationIgnored private var building: Task<SkiNetwork, Never>?
+    @ObservationIgnored private var building: Task<(SkiNetwork, LiftExits), Never>?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -68,10 +70,14 @@ final class NavigationService {
     func prepare(resort: Resort) async -> SkiNetwork {
         if let network, self.resort?.id == resort.id { return network }
         self.resort = resort
-        let task = building ?? Task.detached(priority: .userInitiated) { SkiNetwork(resort: resort) }
+        let task = building ?? Task.detached(priority: .userInitiated) {
+            let net = SkiNetwork(resort: resort)
+            return (net, LiftExits(resort: resort, network: net))
+        }
         building = task
-        let net = await task.value
+        let (net, exits) = await task.value
         network = net
+        self.exits = exits
         building = nil
         return net
     }

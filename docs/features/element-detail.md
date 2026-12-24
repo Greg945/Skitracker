@@ -18,6 +18,8 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
   Quelle: Pistenlinien aus dem Paket, Höhen alle 20 m aus dem Geländemodell, über 80 m geglättet. Besteht eine Nummer aus mehreren Wegen,
   werden sie zur längsten durchgehenden Abfahrt verbunden (Übergänge bis 60 m); übrige Stränge ab 250 m sind einzeln wählbar, höchstens 4.
   Kein Profil haben nur Verbindungsstummel unter 80 m; dort fehlt der Abschnitt.
+- **Lifte und Pisten verbunden** (seit iOS 4.60, `LiftExits`, Android ⏳): Beim Lift stehen die „Pisten ab der Bergstation“ (geschlossene durchgestrichen),
+  bei der Piste höchstens vier „Lifte zu dieser Piste“ (ohne Förderbänder). Regeln in [Abfahrten und Lifte](segments.md). Führt kein Lift direkt hin, fehlt der Abschnitt.
 - **Pisten vergleichen** (seit iOS 4.56, `PisteRanking`, Android ⏳; Berg → Pisten & Lifte): alle Pisten mit Nummer nach steilstem Stück, Länge,
   Höhenunterschied oder nur die ohne Flachstück, dazu nach Farbe gefiltert. Jede Zeile mit kleinem Profil, geschlossene mit „zu“; Antippen
   öffnet das Pistenblatt.
