@@ -2,12 +2,18 @@ import Foundation
 
 /// Was die Navigation sagt: kurz und mit dem, was man auf der Piste braucht. Nur Text, sprechen tut der Dienst.
 nonisolated enum NavigationVoice {
-    enum Moment: Sendable { case start, ahead(meters: Double), now, reroute, arrived }
+    enum Moment: Sendable {
+        case start, ahead(meters: Double), now, reroute, arrived
+        /// Auf der Route hat etwas zugemacht: neue Route bzw. kein anderer Weg.
+        case detour([String]), blocked([String])
+    }
 
     static func text(_ moment: Moment, step: SkiRoute.Step?, goal: String) -> String {
         switch moment {
         case .arrived: return String(localized: "Du bist da: \(spoken(goal)).")
         case .reroute: return String(localized: "Neue Route.")
+        case .detour(let titles): return String(localized: "\(closed(titles)). Neue Route.")
+        case .blocked(let titles): return String(localized: "Achtung, \(closed(titles)). Ich finde keinen anderen Weg.")
         case .start:
             guard let step else { return String(localized: "Los geht's nach \(spoken(goal)).") }
             return String(localized: "Los geht's nach \(spoken(goal)). \(action(step)).")
@@ -19,6 +25,12 @@ nonisolated enum NavigationVoice {
             guard let step else { return "" }
             return action(step) + "."
         }
+    }
+
+    /// „Idjochbahn ist zu“
+    private static func closed(_ titles: [String]) -> String {
+        let names = titles.map(spoken).joined(separator: String(localized: " und "))
+        return titles.count == 1 ? String(localized: "\(names) ist zu") : String(localized: "\(names) sind zu")
     }
 
     static func action(_ step: SkiRoute.Step) -> String {
@@ -43,6 +55,9 @@ nonisolated enum NavigationVoice {
             if let name = m.3 { out += ", \(name)" }
             return out
         }
+        // „Links auf den Skiweg“ statt „Links auf Skiweg“
+        if title == "Skiweg" { return String(localized: "den Skiweg") }
+        if title == "Piste ohne Namen" { return String(localized: "die Piste ohne Nummer") }
         // Lift „B3 Idjochbahn“: Der Name reicht, die Nummer steht am Lift.
         if let m = title.wholeMatch(of: /[A-Z]\d{1,2} (.+)/) { return String(m.1) }
         return title

@@ -30,6 +30,8 @@ final class NavigationService {
     private(set) var progress: SkiRoute.Progress?
     /// Zählt hoch bei jedem neuen Schritt und kurz vor einer Abzweigung (für Haptik in der UI).
     private(set) var cue = 0
+    /// Titel der Lifte und Pisten auf der Route, die inzwischen zu sind und für die es keinen anderen Weg gibt; leer = alles gut.
+    private(set) var blocked: [String] = []
     /// Zählt hoch bei jeder Neuplanung.
     private(set) var reroutes = 0
 
@@ -50,6 +52,8 @@ final class NavigationService {
     /// Höchstens so oft neu planen, s.
     static let rerouteInterval: TimeInterval = 8
     @ObservationIgnored private var saidArrived = false
+    /// Für diese Sperren auf der Route wurde schon neu geplant.
+    @ObservationIgnored private var handledClosures: Set<String> = []
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var resort: Resort?
     @ObservationIgnored private var lastCueStep = -1
@@ -176,6 +180,8 @@ final class NavigationService {
         lastCueStep = 0
         cuedAhead = false
         saidArrived = false
+        handledClosures = []
+        if !blocked.isEmpty { blocked = [] }
         progress = location.map { route.progress(at: $0) }
         cue += 1
     }
@@ -185,6 +191,8 @@ final class NavigationService {
         route = nil
         goal = nil
         progress = nil
+        handledClosures = []
+        blocked = []
         voice.stop()
     }
 
@@ -208,28 +216,53 @@ final class NavigationService {
             say(.ahead(meters: next), step: route.steps.indices.contains(p.stepIndex + 1) ? route.steps[p.stepIndex + 1] : nil)
         }
         // Im Lift kann man nicht abbiegen, und unter ihm liegen fremde Pisten
-        if p.offRoute > Self.offRouteLimit, !isOnLift(), !rerouting, Date.now.timeIntervalSince(lastReroute) >= Self.rerouteInterval {
-            guard var goal else { return }
-            if case .tour(let keys) = goal {
-                // Schon gefahrene Pisten der Runde nicht noch einmal ansteuern
-                let left = route.remaining(of: keys, along: p.along)
-                guard !left.isEmpty else { return }
-                goal = .tour(left)
+        guard !isOnLift(), !rerouting else { return }
+        let closed = closures(on: route, after: p.stepIndex)
+        if closed.isEmpty, !blocked.isEmpty { blocked = [] }   // wieder offen
+        if !closed.isSubset(of: handledClosures) {
+            handledClosures = closed
+            replan(route, from: location, along: p.along, resort: resort, closed: closed)
+        } else if p.offRoute > Self.offRouteLimit, Date.now.timeIntervalSince(lastReroute) >= Self.rerouteInterval {
+            replan(route, from: location, along: p.along, resort: resort, closed: [])
+        }
+    }
+
+    /// Was nach diesem Schritt noch auf der Route liegt und inzwischen zu ist. Das Ziel selbst darf zu sein.
+    private func closures(on route: SkiRoute, after step: Int) -> Set<String> {
+        let closed = closedGroups()
+        guard !closed.isEmpty else { return [] }
+        return Set(route.steps.dropFirst(step + 1).compactMap(\.key)).intersection(closed).subtracting([goalKey].compactMap { $0 })
+    }
+
+    /// `closed`: der Grund, wenn auf der Route etwas zugemacht hat; leer = von der Route abgekommen.
+    private func replan(_ route: SkiRoute, from location: GeoPoint, along: Double, resort: Resort, closed: Set<String>) {
+        guard var next = goal else { return }
+        if case .tour(let keys) = next {
+            // Schon gefahrene Pisten der Runde nicht noch einmal ansteuern
+            let left = route.remaining(of: keys, along: along)
+            guard !left.isEmpty else { return }
+            next = .tour(left)
+        }
+        let goal = next, started = startCount
+        rerouting = true
+        lastReroute = .now
+        Task {
+            defer { rerouting = false }
+            let new = await preview(to: goal, from: location, resort: resort)
+            // Inzwischen beendet oder ein anderes Ziel gewählt: Die neue Wahl gilt.
+            guard self.route != nil, startCount == started else { return }
+            let titles = closed.map { resort.title(forGroup: $0) }.sorted()
+            guard let new else {
+                guard !titles.isEmpty else { return }
+                blocked = titles
+                cue += 1
+                say(.blocked(titles), step: nil)
+                return
             }
-            let next = goal
-            rerouting = true
-            lastReroute = .now
-            let started = startCount
-            Task {
-                defer { rerouting = false }
-                guard let new = await preview(to: next, from: location, resort: resort) else { return }
-                // Inzwischen beendet oder ein anderes Ziel gewählt: Die neue Wahl gilt.
-                guard self.route != nil, startCount == started else { return }
-                guard new != self.route else { return }
-                set(new, goal: next, at: location)
-                reroutes += 1
-                say(.reroute, step: nil)
-            }
+            guard new != self.route else { return }
+            set(new, goal: goal, at: location)
+            reroutes += 1
+            say(titles.isEmpty ? .reroute : .detour(titles), step: nil)
         }
     }
 

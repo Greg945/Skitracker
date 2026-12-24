@@ -363,6 +363,8 @@ final class AppEnvironment {
     /// App kommt in den Vordergrund: bei „Fusion nur beim Laden“ fehlende Abfahrten nachrechnen.
     func appBecameActive() {
         storageWarning = StorageSpace.warning(available: StorageSpace.available())
+        // „Heute“ bleibt offen liegen: Ohne das bliebe der Stand der Lifte der vom ersten Öffnen (höchstens alle 15 min).
+        if router.tab == .today || navigation.isActive { Task { await status.refresh() } }
         if !tracking.isRecording { Task { await updates.checkIfDue() } }   // am Berg kein Netz für so etwas
         guard power.power.plan().fusionEnabled, power.power.plan().fusion == .whileCharging else { return }
         UIDevice.current.isBatteryMonitoringEnabled = true

@@ -79,6 +79,11 @@ struct NightFeatureTests {
         step.kind = .lift; step.title = "B3 Idjochbahn"
         #expect(NavigationVoice.text(.now, step: step, goal: "") == "Nimm den Lift Idjochbahn.")
         #expect(NavigationVoice.text(.arrived, step: nil, goal: "Mia") == "Du bist da: Mia.")
+        #expect(NavigationVoice.text(.detour(["B3 Idjochbahn"]), step: nil, goal: "") == "Idjochbahn ist zu. Neue Route.")
+        #expect(NavigationVoice.text(.blocked(["B3 Idjochbahn", "Piste 7"]), step: nil, goal: "")
+            == "Achtung, Idjochbahn und Piste 7 sind zu. Ich finde keinen anderen Weg.")
+        step.kind = .piste(difficulty: .easy); step.title = "Skiweg"
+        #expect(NavigationVoice.action(step) == "Links auf den Skiweg")
     }
 
     // MARK: Tag korrigieren

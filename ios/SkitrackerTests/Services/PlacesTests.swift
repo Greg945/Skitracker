@@ -46,6 +46,37 @@ struct PlacesTests {
         #expect(other.goalKey == "lift:B4" && other.reroutes == 1)
     }
 
+    /// Schließt unterwegs ein Lift auf der Route, geht es anders weiter oder man erfährt es.
+    @Test func closureOnTheRouteLeadsAroundIt() async throws {
+        navigation.speaks = false
+        let idalp = GeoPoint(latitude: 46.98, longitude: 10.3215)
+        let first = try #require(await navigation.preview(to: "lift:D1", from: idalp, resort: resort))
+        let lift = try #require(first.steps.dropFirst().first { $0.kind == .lift && $0.key != "lift:D1" }?.key)
+        navigation.start(first, goalKey: "lift:D1", at: idalp)
+        navigation.update(location: idalp)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(navigation.reroutes == 0)
+
+        navigation.closedGroups = { [lift] }
+        navigation.update(location: idalp)
+        try await Task.sleep(for: .seconds(1))
+        let avoids = navigation.route?.steps.contains { $0.key == lift } == false
+        #expect(avoids || navigation.blocked == [resort.title(forGroup: lift)])
+        #expect(navigation.goalKey == "lift:D1")
+
+        // Alles zu: kein anderer Weg, die alte Route bleibt, und nach dem Öffnen verschwindet der Hinweis.
+        let all = Set(resort.lifts.map(\.groupKey))
+        navigation.start(first, goalKey: "lift:D1", at: idalp)
+        navigation.closedGroups = { all }
+        navigation.update(location: idalp)
+        try await Task.sleep(for: .seconds(1))
+        #expect(navigation.route == first)
+        #expect(!navigation.blocked.isEmpty)
+        navigation.closedGroups = { [] }
+        navigation.update(location: idalp)
+        #expect(navigation.blocked.isEmpty)
+    }
+
     @Test func nearestIsTheFastestRoute() async throws {
         let idalp = GeoPoint(latitude: 46.98, longitude: 10.3215)
         let huts = places.filter { $0.kind == .hut }

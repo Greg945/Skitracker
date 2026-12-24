@@ -13,7 +13,7 @@ Sagt, was heute offen ist und wie hoch die Lawinengefahr ist.
 - **Quelle** ist die öffentliche Seite „Open facilities“ auf ischgl.com (keine Schnittstelle). Gelesen werden Nummer,
   offen/geschlossen und Betriebszeit. Passt die Seite nicht mehr zum erwarteten Aufbau, gibt es **keinen** Stand statt
   eines falschen.
-- Lädt nur, wenn eine Ansicht danach fragt, höchstens alle 15 min (nach einem Fehler nach 60 s wieder). Kein Abruf im
+- Lädt nur, wenn eine Ansicht danach fragt oder die App mit „Heute“ bzw. laufender Navi wieder geöffnet wird (seit iOS 4.65), höchstens alle 15 min (nach einem Fehler nach 60 s wieder). Kein Abruf im
   Hintergrund. Ohne Netz bleibt der letzte Stand mit Uhrzeit stehen; nach 3 h heißt er „nicht mehr aktuell“ und zählt
   nicht mehr für Karte und Navi.
 - **Lawinenstufe** für die Region Silvretta Ost (AT-07-12) aus dem Lagebericht der Euregio: höchste Stufe, bei

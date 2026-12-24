@@ -55,6 +55,14 @@ struct NavigationBanner: View {
                     .padding(Spacing.m)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("nav.banner")
+                    if !nav.blocked.isEmpty {
+                        Label("\(nav.blocked.joined(separator: ", ")) zu, kein anderer Weg gefunden", systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote.weight(.bold)).foregroundStyle(Theme.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Spacing.m).padding(.vertical, Spacing.s)
+                            .background(Theme.marker)
+                            .accessibilityIdentifier("nav.blocked")
+                    }
                     Button {
                         withAnimation(Motion.enter) { showSteps.toggle() }
                     } label: {
