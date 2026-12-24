@@ -199,6 +199,25 @@ struct PowerPolicyTests {
         #expect(rule.shouldStop(now: at(11), lastMovement: at(11), leftResortAt: at(10, 50)) == nil)
     }
 
+    /// Späte Hütte: Der Tag läuft weiter bis zur Talabfahrt.
+    @Test func longBreakOnTheMountainDoesNotEndTheDay() throws {
+        var rule = AutoStopRule()
+        rule.calendar = Calendar(identifier: .gregorian)
+        rule.calendar.timeZone = TimeZone(identifier: "Europe/Vienna")!
+        func at(_ h: Int, _ m: Int = 0) -> Date {
+            rule.calendar.date(from: DateComponents(year: 2026, month: 1, day: 17, hour: h, minute: m))!
+        }
+        #expect(rule.shouldStop(now: at(15), lastMovement: at(14, 10), leftResortAt: nil, onMountain: true) == nil)
+        #expect(rule.shouldStop(now: at(15), lastMovement: at(14, 10), leftResortAt: nil, onMountain: false) == .idleInAfternoon)
+        #expect(rule.shouldStop(now: at(19), lastMovement: at(16), leftResortAt: nil, onMountain: true) == .idleInAfternoon)
+
+        let level = ValleyLevel(resort: try ResortLoader().load("ischgl"))
+        #expect(level.stations.count == 5)
+        #expect(level.isOnMountain(GeoPoint(latitude: 46.983, longitude: 10.32), altitude: 2320))      // Idalp
+        #expect(!level.isOnMountain(GeoPoint(latitude: 47.012, longitude: 10.293), altitude: 1380))    // Ischgl
+        #expect(!level.isOnMountain(GeoPoint(latitude: 46.944, longitude: 10.358), altitude: 1845))    // Samnaun Dorf
+    }
+
     @Test func resortRegionCoversIschglButNotLandeck() throws {
         let resort = try ResortLoader().load("ischgl")
         let region = try #require(ResortRegion.around(resort.manifest))

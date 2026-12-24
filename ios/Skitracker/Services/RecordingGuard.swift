@@ -69,6 +69,25 @@ final class RecordingGuard {
         Task { try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "recording.location", content: content, trigger: nil)) }
     }
 
+    /// Der Auto-Stopp hat den Tag beendet. Ohne Mitteilung merkt es niemand, der noch weiterfährt.
+    static func notifyAutoStop(_ reason: AutoStopRule.Reason) {
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Skitag beendet")
+        content.body = reason == .leftResort
+            ? String(localized: "Du bist nicht mehr im Skigebiet, der Tag ist gespeichert. Fährst du noch weiter? Dann starte ihn neu.")
+            : String(localized: "Seit 45 Minuten keine Bewegung, der Tag ist gespeichert. Fährst du noch weiter? Dann starte ihn neu.")
+        Task { try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "recording.autoStop", content: content, trigger: nil)) }
+    }
+
+    /// Der Skitag ist wohl vorbei, aber niemand hat ihn beendet.
+    static func notifyStillRunning() {
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Dein Skitag läuft noch")
+        content.body = String(localized: "Fertig für heute? Öffne Skitracker und beende ihn, das spart Akku.")
+        content.sound = .default
+        Task { try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "recording.stillRunning", content: content, trigger: nil)) }
+    }
+
     /// Fragt einmal nach Mitteilungen, beim ersten Skitag: Ohne sie kämen Sturz-Hinweis, Heimweg-Erinnerung und die
     /// Warnung vor einer abgerissenen Aufzeichnung in der Jackentasche nie an.
     static func requestNotifications() async {

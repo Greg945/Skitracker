@@ -102,6 +102,8 @@ nonisolated struct AutoStopRule: Sendable {
     var earliestHour = 15
     /// So lange Stillstand (s) beendet den Tag am Nachmittag.
     var idleDuration: TimeInterval = 45 * 60
+    /// Am Berg beendet Ruhe den Tag erst ab dieser Stunde: Nach der Hütte kommt noch die Talabfahrt.
+    var earliestHourOnMountain = 19
     /// So lange (s) außerhalb des Skigebiets beendet den Tag.
     var outsideDuration: TimeInterval = 20 * 60
     var calendar = Calendar.current
@@ -111,13 +113,36 @@ nonisolated struct AutoStopRule: Sendable {
     /// - Parameters:
     ///   - lastMovement: letzte Bewegung (Geschwindigkeit über Stillstand)
     ///   - leftResortAt: seit wann man außerhalb des Skigebiets ist (nil = drin)
-    func shouldStop(now: Date, lastMovement: Date?, leftResortAt: Date?) -> Reason? {
+    ///   - onMountain: noch oben, also nicht im Ort (`ValleyLevel`)
+    func shouldStop(now: Date, lastMovement: Date?, leftResortAt: Date?, onMountain: Bool = false) -> Reason? {
         if let left = leftResortAt, now.timeIntervalSince(left) >= outsideDuration { return .leftResort }
         if let last = lastMovement, now.timeIntervalSince(last) >= idleDuration,
-           calendar.component(.hour, from: now) >= earliestHour {
+           calendar.component(.hour, from: now) >= (onMountain ? earliestHourOnMountain : earliestHour) {
             return .idleInAfternoon
         }
         return nil
+    }
+}
+
+/// Ob man noch am Berg ist oder schon im Ort: verglichen mit der nächsten Talstation, denn Samnaun liegt rund 400 m höher als Ischgl.
+nonisolated struct ValleyLevel: Sendable {
+    /// So viel höher als die Talstation ist man am Berg, m.
+    static let margin = 200.0
+    var stations: [(point: GeoPoint, elevation: Double)]
+
+    init(stations: [(point: GeoPoint, elevation: Double)]) { self.stations = stations }
+
+    init(resort: Resort) {
+        stations = WayHome.Base.allCases.flatMap(\.liftKeys).compactMap { key in
+            resort.lifts.filter { $0.groupKey == key }.compactMap { lift in
+                lift.line.first.flatMap { p in lift.bottomElevation.map { (point: p, elevation: $0) } }
+            }.min { $0.elevation < $1.elevation }
+        }
+    }
+
+    func isOnMountain(_ p: GeoPoint, altitude: Double) -> Bool {
+        guard let nearest = stations.min(by: { GeoMath.distance($0.point, p) < GeoMath.distance($1.point, p) }) else { return false }
+        return altitude > nearest.elevation + Self.margin
     }
 }
 

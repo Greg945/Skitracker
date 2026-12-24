@@ -100,6 +100,11 @@ final class TrackingService {
     @ObservationIgnored var automationSettings: () -> AutomationSettings = { .standard }
     /// Skigebiet für den Auto-Stopp (verlassen = Tag beenden).
     @ObservationIgnored var resortRegion: ResortRegion?
+    @ObservationIgnored var valleyLevel: ValleyLevel?
+    /// Der Skitag ist wohl vorbei, läuft aber noch, weil der Auto-Stopp aus ist (einmal je Tag).
+    @ObservationIgnored var onForgottenStop: (() -> Void)?
+    /// Der Tag wurde von selbst beendet (Mitteilung).
+    @ObservationIgnored var onAutoStop: ((AutoStopRule.Reason) -> Void)?
     /// Erkennt Talfahrten mit der Bahn, damit sie nicht als Abfahrt zählen.
     @ObservationIgnored var downhillRides: DownhillRides?
     @ObservationIgnored var liftStops: LiftStops?
@@ -145,6 +150,7 @@ final class TrackingService {
     /// Abfahrten, für die die Fusion schon angestoßen wurde (Start).
     @ObservationIgnored private var fusionTriggered: Set<Date> = []
     @ObservationIgnored private var autoStop = AutoStopRule()
+    @ObservationIgnored private var remindedToStop = false
     @ObservationIgnored private var lastMovement: Date?
     @ObservationIgnored private var leftResortAt: Date?
     @ObservationIgnored private var lastAutoStopCheck = Date.distantPast
@@ -343,6 +349,7 @@ final class TrackingService {
         powerState = policy.state
         lastMovement = nil
         leftResortAt = nil
+        remindedToStop = false
         latestLocation = nil
         workingSensors = SensorSnapshot()
         workingSensors.verticalTuning.barometerSuspect = barometerSuspect()
@@ -537,14 +544,26 @@ final class TrackingService {
             imuFiles: recorder.map { [$0.imuURL] } ?? []))
     }
 
+    private var isOnMountain: Bool {
+        guard mode == .ski, let valleyLevel, let p = dayPoints.last else { return false }
+        return valleyLevel.isOnMountain(p.coordinate, altitude: engine.metrics.currentAltitude ?? p.altitude)
+    }
+
     /// Höchstens einmal pro Minute (Sensorzeit) prüfen, ob der Tag automatisch enden soll.
     private func checkAutoStop(at time: Date) {
-        guard automationSettings().autoStop, time.timeIntervalSince(lastAutoStopCheck) >= 60 else { return }
+        guard time.timeIntervalSince(lastAutoStopCheck) >= 60 else { return }
         lastAutoStopCheck = time
         if let reason = autoStop.shouldStop(now: time, lastMovement: lastMovement ?? day?.startDate,
-                                            leftResortAt: leftResortAt) {
+                                            leftResortAt: leftResortAt, onMountain: isOnMountain) {
+            guard automationSettings().autoStop else {
+                // Nicht eingeschaltet: nur einmal erinnern
+                if !remindedToStop { remindedToStop = true; onForgottenStop?() }
+                return
+            }
+            log(.day, "Auto-Stopp: \(reason.rawValue)")
             stop()
             autoStopReason = reason
+            onAutoStop?(reason)
         }
     }
 

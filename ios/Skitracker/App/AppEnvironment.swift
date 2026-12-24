@@ -146,6 +146,13 @@ final class AppEnvironment {
         }
         let region = loaded.first.flatMap { ResortRegion.around($0.manifest) }
         tracking.resortRegion = region
+        tracking.valleyLevel = loaded.first.map(ValleyLevel.init(resort:))
+        tracking.onForgottenStop = {
+            if modeSettings.replayFileName == nil { RecordingGuard.notifyStillRunning() }
+        }
+        tracking.onAutoStop = { reason in
+            if modeSettings.replayFileName == nil { RecordingGuard.notifyAutoStop(reason) }
+        }
         tracking.downhillRides = loaded.first.map { DownhillRides(lifts: $0.lifts) }
         tracking.liftStops = loaded.first.map { LiftStops(lifts: $0.lifts) }
         tracking.liftProgress = loaded.first.map { LiftProgress(lifts: $0.lifts) }
