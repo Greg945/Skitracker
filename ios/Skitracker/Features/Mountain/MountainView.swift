@@ -140,6 +140,20 @@ private struct PistesPage: View {
                 progressCard(collection)
                     .task(id: nextKey(collection)) { await findNext(collection) }
                 nextPiste(collection)
+                NavigationLink { PisteCompareView(resort: resort) } label: {
+                    HStack(spacing: Spacing.m) {
+                        IconBadge(systemImage: "chart.bar.xaxis", tint: Theme.accent, size: 36)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Pisten vergleichen").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                            Text("Die steilsten, die längsten und die ohne Flachstück").font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                    }
+                    .card(padding: Spacing.m)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("pistes.compare")
                 let levels = collection.levels.map(\.level)
                 GroupPicker(selection: $level, options: levels.map { ($0, $0.title) })
                 checklist(collection.items(levels.contains(level) ? level : levels.first ?? .blue), totals: totals)

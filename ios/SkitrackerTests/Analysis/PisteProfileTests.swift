@@ -41,6 +41,17 @@ struct PisteProfileTests {
         #expect(PisteProfile.Steepness(gradient: -3) == .easy)
     }
 
+    @Test func rankingSortsAndFilters() throws {
+        let ranking = PisteRanking(resort: try ResortLoader().load("ischgl"), terrain: nil)
+        #expect(ranking.entries.count > 60)
+        let steepest = ranking.sorted(by: .steepest)
+        #expect(zip(steepest, steepest.dropFirst()).allSatisfy { $0.steepest >= $1.steepest })
+        let blue = ranking.sorted(by: .longest, level: .blue)
+        #expect(!blue.isEmpty && blue.count < ranking.entries.count)
+        #expect(blue.allSatisfy { PisteCollection.Level($0.difficulty) == .blue })
+        #expect(ranking.sorted(by: .noFlat).allSatisfy { $0.profile.flat == nil })
+    }
+
     /// Jede Piste im Paket, die nicht nur ein Stummel ist, hat ein Profil mit passenden Höhen.
     @Test func everyPisteOfIschglHasAProfile() throws {
         let resort = try ResortLoader().load("ischgl")

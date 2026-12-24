@@ -15,6 +15,7 @@ deshalb weiter 4.6 an. Reihenfolge: A, B, dann veröffentlichen, C am ersten Ski
   - Heute: Restzeit im Lift, „Abfahrt n“ im Lift mit kleinem Tempo (Wechsel Piste ↔ Lift ruhig?), Tafel hochgezogen („Messung“, Akku), Notfall-Knopf
   - Karte: Piste antippen, Karte dahinter verschieben, andere Piste antippen, Blatt groß ziehen und schließen; dasselbe auf dem Pistenplan
   - Bei offenem Pistenblatt den Notfall-Knopf drücken und `-simulateFall` starten: Beides muss sofort erscheinen
+  - Berg → Pisten & Lifte → „Pisten vergleichen“ (passen die vier Knöpfe in die Breite?)
   - Pistenblatt: Höhenprofil (Farben, Antippen und Ziehen), bei Piste 1 oder 13 auch „Teil 2“
   - Nach dem Beenden: „Ganzen Tag ansehen“ öffnet den Tag
   - Tagesdetail: Einordnung unter den Höhenmetern, Reiter „Daten“ mit „Spitze geprüft“ (passt die Tabelle in die Breite?), Export
