@@ -49,7 +49,7 @@ private struct ElementSheet: ViewModifier {
             // Nicht `sheet(item:)`: Das schließt und öffnet sich bei jeder neuen Piste.
             .sheet(isPresented: Binding(get: { selection != nil }, set: { if !$0 { selection = nil } })) {
                 if let resort, let item = selection ?? last {
-                    ElementDetailSheet(resort: resort, selection: item, marker: $marker)
+                    ElementDetailSheet(resort: resort, selection: item, marker: $marker, isOverMap: true)
                         .id(item.id)
                         .presentationDetents([Self.half, .large], selection: $detent)
                         .presentationBackgroundInteraction(.enabled(upThrough: Self.half))

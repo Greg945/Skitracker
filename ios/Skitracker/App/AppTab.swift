@@ -52,8 +52,17 @@ final class AppRouter {
     var mapMode: MapMode = .map
     /// Dieser Skitag soll im Verlauf aufgehen (danach wieder nil).
     var openDay: UUID?
+    /// Diese Piste oder dieser Lift soll auf der Karte aufgehen (danach wieder nil).
+    var mapTarget: MapSelection?
     /// Notfall-Blatt auf „Heute“ (Knopf oder Siri).
     var showsEmergency = false
+
+    /// Aus einer Liste zur Karte auf „Heute“.
+    func showOnMap(_ selection: MapSelection) {
+        mapMode = .map
+        tab = .today
+        mapTarget = selection
+    }
 
     enum MountainPage: Hashable { case overview, pistes, navigate }
     enum HistoryPage: Hashable { case days, best }

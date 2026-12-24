@@ -11,6 +11,8 @@ struct ElementDetailSheet: View {
     let selection: MapSelection
     /// Im Höhenprofil gewählte Stelle, für die Karte dahinter.
     var marker: Binding<GeoPoint?> = .constant(nil)
+    /// Liegt schon über der Karte, auf der die Piste markiert ist.
+    var isOverMap = false
     @State private var stats: ElementStats?
     @State private var video: PisteVideo?
     /// Sonnenzeiten der Piste heute (nur Pisten).
@@ -29,6 +31,7 @@ struct ElementDetailSheet: View {
                 } header: {
                     VStack(spacing: Spacing.l) {
                         ElementHeroCard(selection: selection, stats: stats, facts: facts, sunDay: sunDay)
+                        actions
                         if let video { PisteVideoCard(video: video).id(video) }
                     }
                     .heroHeader()
@@ -74,12 +77,34 @@ struct ElementDetailSheet: View {
                 if !Task.isCancelled { profiles = new }
             }
             .task { await environment.status.refresh() }
+            // Zur Karte oder zur Navi: Auch ein Blatt, das unter einem zweiten liegt, macht den Weg frei.
+            .onChange(of: environment.router.tab) { dismiss() }
             .task(id: selection.id) {
                 guard case .piste(let p) = selection else { sunDay = nil; return }
                 sunDay = await environment.sun.today(forGroup: p.groupKey)
             }
         }
         .accessibilityIdentifier("map.detail")
+    }
+
+    /// Zur Karte und zur Navi. Hinführen nur, wo es geht: im Skigebiet.
+    @ViewBuilder
+    private var actions: some View {
+        let guides = environment.ownLocation.map(resort.manifest.contains) ?? false
+        if guides || !isOverMap {
+            HStack(alignment: .top, spacing: Spacing.m) {
+                if guides { GuideButton(goal: .group(key), name: title) { dismiss() } }
+                if !isOverMap {
+                    Button {
+                        dismiss()
+                        environment.router.showOnMap(selection)
+                    } label: { StickerButtonLabel(title: "Auf der Karte", systemImage: "map.fill") }
+                        .buttonStyle(.pressable)
+                        .accessibilityIdentifier("map.detail.showOnMap")
+                }
+                Spacer(minLength: 0)
+            }
+        }
     }
 
     private var title: String {

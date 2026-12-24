@@ -136,6 +136,15 @@ struct TodayView: View {
             .onChange(of: finishedDay?.id) { applyTestSelection(resort) }
             .elementSheet($selection, resort: resort, marker: $profileMarker)
             .onChange(of: selection) { _, new in highlight = new.map { MapHighlight($0, resort: resort) } }
+            .task(id: environment.router.mapTarget) {
+                guard let target = environment.router.mapTarget else { return }
+                tracking.finishedDayID = nil
+                // DEVICE-VERIFY: Das Blatt, aus dem man kommt, muss erst zu sein, sonst zeigt iOS das neue nicht.
+                try? await Task.sleep(for: .milliseconds(600))
+                guard !Task.isCancelled else { return }
+                selection = target
+                environment.router.mapTarget = nil
+            }
             .onChange(of: isInterrupted) { _, interrupted in if interrupted { selection = nil } }
         } else {
             AlpineScene(showRun: true, fadeToPage: false)

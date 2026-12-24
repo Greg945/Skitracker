@@ -17,6 +17,8 @@ deshalb weiter 4.6 an. Reihenfolge: A, B, dann veröffentlichen, C am ersten Ski
   - Bei offenem Pistenblatt den Notfall-Knopf drücken und `-simulateFall` starten: Beides muss sofort erscheinen
   - Berg → Pisten & Lifte → „Pisten vergleichen“ (passen die vier Knöpfe in die Breite?)
   - Kleine Tafel mit ausgeschaltetem Standort: Der Hinweis steht über der Zeile und lässt sich antippen
+  - Berg → Pisten & Lifte → Piste → „Auf der Karte“: Blatt geht zu, Heute zeigt die Piste mit neuem Blatt; dasselbe aus Verlauf → Tag → Piste
+  - Im Skigebiet: Piste antippen → „Hinführen“ startet die Navi
   - Pistenblatt: Höhenprofil (Farben, Antippen und Ziehen), bei Piste 1 oder 13 auch „Teil 2“
   - Nach dem Beenden: „Ganzen Tag ansehen“ öffnet den Tag
   - Tagesdetail: Einordnung unter den Höhenmetern, Reiter „Daten“ mit „Spitze geprüft“ (passt die Tabelle in die Breite?), Export

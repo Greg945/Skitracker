@@ -556,6 +556,7 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 | Akku reicht bis (4.35): Kälte und Bildschirmzeit schwanken stark | Mittags die Vorhersage notieren und abends mit dem Stand vergleichen; Protokoll enthält den Akkustand alle 10 min |
 | Restzeit im Lift (4.20) mit gedrosseltem GPS | Am Berg mit der Uhr vergleichen; verschwindet die Zeile oft, kommen im Lift zu wenige Punkte |
 | Runde über neue Pisten (4.24) | Führt sie über Übergänge, die es wirklich gibt? Stellen notieren, an denen man schieben muss |
+| „Auf der Karte“ (4.59): iOS zeigt das neue Pistenblatt nur, wenn das alte schon zu ist | Aus Berg, Vergleich und einem Tag im Verlauf ausprobieren; bleibt die Karte ohne Blatt, die Wartezeit in `TodayView` erhöhen |
 | MetricKit-Berichte bei selbst signierten Apps (4.8) | Nach zwei Tagen im Protokoll nach „[IOS]“ sehen |
 | Rohdaten-Speicher (bis 16 MB pro Stunde Fahrt bei „Maximal“) | Nur in Technik/Maximal, Aufräumen nach `keepRawDays`, Löschen von Hand, Anzeige des Platzes |
 | Lizenzen (Pistenplan, Daten) | OSM/ODbL-Daten mit Quellenangabe; offizielles Pistenplan-Bild nur für private Nutzung |

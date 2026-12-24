@@ -237,24 +237,29 @@ struct WayHomeRow: View {
 /// Führt zu einem Punkt (Freund, Treffpunkt). Braucht den eigenen Standort im Skigebiet.
 struct GuideButton: View {
     @Environment(AppEnvironment.self) private var environment
-    var title: LocalizedStringKey = "Hinführen"
-    let point: GeoPoint
+    let title: LocalizedStringKey
+    let goal: NavigationService.Goal
     let name: String
+    let onStart: () -> Void
     @State private var problem: String?
     @State private var planning = false
+
+    init(title: LocalizedStringKey = "Hinführen", point: GeoPoint, name: String) {
+        self.init(title: title, goal: .point(point, title: name), name: name)
+    }
+
+    /// `onStart` läuft, sobald die Führung begonnen hat (z. B. das Blatt schließen).
+    init(title: LocalizedStringKey = "Hinführen", goal: NavigationService.Goal, name: String, onStart: @escaping () -> Void = {}) {
+        self.title = title
+        self.goal = goal
+        self.name = name
+        self.onStart = onStart
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             Button { guide() } label: {
-                HStack(spacing: Spacing.xs) {
-                    if planning { ProgressView().controlSize(.small) } else { Image(systemName: "location.north.line.fill") }
-                    Text(title)
-                }
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, Spacing.l)
-                .frame(height: 44)
-                .background { CapsuleSticker(fill: Theme.surface, offset: 2) }
+                StickerButtonLabel(title: title, systemImage: "location.north.line.fill", isBusy: planning)
             }
             .buttonStyle(.pressable)
             .disabled(planning)
@@ -273,13 +278,36 @@ struct GuideButton: View {
         problem = nil
         Task {
             defer { planning = false }
-            if await environment.navigation.navigate(to: .point(point, title: name), from: start, resort: resort) {
+            if await environment.navigation.navigate(to: goal, from: start, resort: resort) {
                 environment.router.mapMode = .map
                 environment.router.tab = .today
+                onStart()
+            } else if case .group = goal {
+                problem = String(localized: "Kein Weg gefunden, der offen ist und zu deinem Können passt.")
             } else {
                 problem = String(localized: "Kein Weg gefunden. Vielleicht ist der Ort zu weit neben der Piste.")
             }
         }
+    }
+}
+
+/// Beschriftung der kleinen Knöpfe „Hinführen“ und „Auf der Karte“.
+struct StickerButtonLabel: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    var isBusy = false
+
+    var body: some View {
+        HStack(spacing: Spacing.xs) {
+            if isBusy { ProgressView().controlSize(.small) } else { Image(systemName: systemImage) }
+            Text(title)
+        }
+        .font(.subheadline.weight(.bold))
+        .lineLimit(1)
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, Spacing.l)
+        .frame(height: 44)
+        .background { CapsuleSticker(fill: Theme.surface, offset: 2) }
     }
 }
 
