@@ -11,6 +11,9 @@ final class TrackingService {
     /// Gedrosselte Kopie der Kennzahlen für die Anzeige.
     private(set) var metrics = TrackingMetrics()
     private(set) var lastAccuracy: Double?
+    /// Mittlere GPS-Genauigkeit (m), wenn der Empfang in der Fahrt schon länger schlecht ist; sonst nil.
+    private(set) var poorReception: Double?
+    @ObservationIgnored private var reception = ReceptionMonitor()
     private(set) var activeDayID: UUID?
     private(set) var sourceName = ""
     private(set) var errorMessage: String?
@@ -429,6 +432,7 @@ final class TrackingService {
         pendingAnnouncement = nil
         announcedRun = nil
         latestLocation = nil
+        reception = ReceptionMonitor()
         workingSensors = SensorSnapshot()
         workingSensors.verticalTuning.barometerSuspect = barometerSuspect()
         applyBarometerSetting()   // auch nach einem Neustart der App: der gespeicherte Zustand kennt nur den alten Schalter
@@ -553,6 +557,13 @@ final class TrackingService {
         if case .motion(let m) = event { fallDetector.noteMotion(m) }
         if case .location(let r) = event {
             latestAccuracy = r.horizontalAccuracy
+            let wasPoor = reception.poorAccuracy != nil
+            // Absichtlich grob eingestelltes GPS ist kein schlechter Empfang
+            reception.add(accuracy: r.horizontalAccuracy, at: r.timestamp,
+                          isRiding: powerState == .moving && locationConfiguration.accuracy != .hundredMeters)
+            if wasPoor != (reception.poorAccuracy != nil) {
+                log(.gps, reception.poorAccuracy.map { "Empfang anhaltend schlecht, im Mittel ±\(Int($0)) m" } ?? "Empfang wieder gut")
+            }
             latestLocation = r
             if let alert = fallAlert, fallDetector.hasRecovered(from: alert, r) {
                 fallAlert = nil
@@ -700,6 +711,7 @@ final class TrackingService {
     private func publish() {
         metrics = engine.metrics
         lastAccuracy = latestAccuracy
+        if poorReception != reception.poorAccuracy { poorReception = reception.poorAccuracy }
         sensors = workingSensors
         if technique != workingTechnique { technique = workingTechnique }
         lastPublish = .now

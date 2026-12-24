@@ -350,6 +350,12 @@ struct TodayBoard: View {
             Banner(text: String(localized: "Suche GPS … Am besten kurz unter freiem Himmel warten."), systemImage: "location.magnifyingglass", tint: Theme.accent)
                 .accessibilityIdentifier("today.searchingGPS")
         }
+        if isRecording, let accuracy = tracking.poorReception {
+            Banner(text: String(localized: "GPS seit einigen Minuten nur auf ±\(Int(accuracy.rounded())) m genau. Trag das iPhone weiter außen, nicht unter Rucksack oder Metall."),
+                   systemImage: "location.slash", tint: Theme.warning)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("today.poorReception")
+        }
         if let profile = environment.signature.profile, profile.needsWarning() {
             Banner(text: profile.warningText, systemImage: "clock.badge.exclamationmark")
                 .accessibilityElement(children: .combine)

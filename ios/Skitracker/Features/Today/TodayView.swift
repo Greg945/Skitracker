@@ -180,7 +180,7 @@ struct TodayView: View {
                     }
                 }
                 // Nur wenn es ein Problem gibt: gutes GPS ist keine Meldung wert.
-                if tracking.isRecording, let acc = tracking.lastAccuracy, acc > 30 {
+                if tracking.isRecording, let acc = tracking.poorReception {
                     FrostChip(text: "GPS ungenau (±\(Format.distance(acc)))", systemImage: "location.slash")
                 }
             }
