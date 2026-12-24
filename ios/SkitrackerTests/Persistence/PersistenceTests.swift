@@ -77,6 +77,23 @@ struct PersistenceTests {
         }
     }
 
+    /// Auch an einem gewöhnlichen Tag: Der Tag zeigt die Summe seiner Abfahrten, das Schieben zum Lift zählt nicht.
+    @Test func dayDescentIsTheSumOfItsRuns() throws {
+        let repo = try makeRepository()
+        let day = try repo.startDay(at: .now)
+        day.isActive = false
+        day.descent = 1_260; day.ascent = 1_300
+        let segments = [(SegmentKind.run, 700.0), (.walk, 60), (.run, 500)].enumerated().map { i, part in
+            var s = Segment(kind: part.0, start: day.startDate + Double(i) * 600, end: day.startDate + Double(i + 1) * 600,
+                            startIndex: i, endIndex: i, startAltitude: 2000, endAltitude: 2000)
+            s.descent = part.1
+            return s
+        }
+        try repo.store(.init(segments: segments), in: day)
+        #expect(day.descent == 1_200)
+        #expect(day.ascent == 1_300)
+    }
+
     @Test func outdatedDaysAreEvaluatedAgainOnce() async throws {
         let repo = try makeRepository()
         let day = try repo.startDay(at: .now)

@@ -9,7 +9,7 @@ nonisolated struct ReplayCheck: Sendable {
         /// Abfahrten mit erkannter Piste.
         var matchedRuns = 0
         var distance = 0.0
-        /// Höhenmeter bergab des ganzen Tages, wie im Verlauf (auch das Schieben zum Lift).
+        /// Alle Höhenmeter bergab, wie in den Sollwerten. Der Verlauf zeigt nur die der Abfahrten, ohne das Schieben zum Lift (rund 2 % weniger).
         var descent = 0.0
         var maxSpeed = 0.0
         var points = 0

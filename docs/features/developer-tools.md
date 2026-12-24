@@ -13,7 +13,7 @@ Hilft beim Prüfen ohne echten Skitag.
 - **Sensor-Labor** (wie phyphox): 10 Sensoren mit Live-Kurven, CSV-Export, Experimente Hangneigung und Höhen-Vergleich.
 - **Auswertung prüfen** (seit iOS 4.50, Android ⏳): Schickt alle Replays (mitgelieferte und eigene Rohdaten) durch Engine, Erkennung und Zuordnung,
   je einmal mit und ohne Barometer, und vergleicht mit den Sollwerten im Kopf der Datei: Abfahrten und Lifte genau, Strecke ± 3 %, Höhenmeter
-  des ganzen Tages ± 2 % (bis 4.71 nur die Abfahrten, ± 4 %), Höchsttempo ± 1,5 m/s. Eigene Dateien haben keine Sollwerte, dort zählt der Unterschied „nur GPS“. Bericht als Text teilbar. Speichert
+  des ganzen Tages samt Schieben zum Lift ± 2 % (bis 4.71 nur die Abfahrten, ± 4 %), Höchsttempo ± 1,5 m/s. Eigene Dateien haben keine Sollwerte, dort zählt der Unterschied „nur GPS“. Bericht als Text teilbar. Speichert
   nichts und geht nicht während einer Aufzeichnung.
   - **Härtetest** (seit iOS 4.69, `PoorReception`, Schalter, Android ⏳): stört das GPS in vier Stufen (gemeldet 20, 28, 15–45 und 40 m; der Fehler wandert mit
     20 s Zeitkonstante, Höhe 1,5-mal so ungenau, Tempo ± 0,6 bis 1,5 m/s), je dreimal mit anderem, aber wiederholbarem Zufall und ohne Barometer. Zeigt,

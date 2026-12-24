@@ -219,13 +219,9 @@ final class TrackingService {
     var liveSpeed: Double { engine.metrics.currentSpeed }
     var liveMaxSpeed: Double { engine.metrics.maxSpeed }
     var liveMetrics: TrackingMetrics { engine.metrics }
-    /// Höhenmeter bergab auf Ski: ohne Gondel ins Tal und ohne Auto oder Skibus.
-    /// Kommt die Höhe aus dem GPS, zählen die Abfahrten aus der geglätteten Höhe: Das laufende Zählwerk liegt dann rund 5 % zu hoch.
+    /// Höhenmeter bergab auf Ski: die Summe der Abfahrten bis jetzt, wie später im Verlauf. Ohne Gondel ins Tal, Auto und Skibus.
     var skiDescent: Double {
-        if metrics.altitudeSource == .gps, !segments.isEmpty {
-            return segments.filter { $0.kind == .run }.map(\.descent).reduce(0, +)
-        }
-        return max(0, metrics.descent - segments.filter { $0.isDownhillRide || $0.kind == .other }.map(\.descent).reduce(0, +))
+        mode == .ski && !segments.isEmpty ? segments.filter { $0.kind == .run }.map(\.descent).reduce(0, +) : metrics.descent
     }
     /// Abfahrten bis jetzt; in der Tasche bei jeder Liftfahrt neu gezählt.
     @ObservationIgnored private(set) var liveRuns = 0

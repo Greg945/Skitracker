@@ -20,7 +20,8 @@ Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lif
   - **Tag**: Höhenmeter groß, Kacheln, wie die Zeit verging, Höhenverlauf.
   - **Fahrten**: Balken je Abfahrt in Pistenfarbe, darunter Abfahrten, Lifte oder Pisten als Karten.
   - Balken antippen hebt die Abfahrt auf der Karte hervor. Die Höhenmeter des Tages sind die Summe seiner Abfahrten,
-    überall gleich gerechnet.
+    überall gleich gerechnet (live, im Verlauf, nach Korrekturen; auf iOS lückenlos seit 4.75, davor zählte an normalen Tagen auch das
+    Schieben zum Lift mit, rund 2 %).
 - **Abfahrt/Liftfahrt**: Karte, vier Werte, Höhenprofil. Technik, Schwünge, Sprünge, Bahn und alle Zahlen sind
   zugeklappte Tafeln mit dem Ergebnis im Titel.
 - **Rückblick** nach „Skitag beenden“: Höhenmeter, Relief, drei Werte, neue Bestwerte und neue Pisten, Teilen. Gibt es

@@ -78,7 +78,7 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
     Ort mit, ab 50 m voll, gewichtet nach den Fehlern beider (Gelände: 6 m + 0,3 × Lagefehler). Liegt der mittlere Unterschied über dem 1,2-Fachen der gemeldeten
     Genauigkeit, passt das Modell nicht und bleibt weg (seit 4.69). Fixes über 40 m zählen seit 4.69 auch ohne Geländemodell mit: Geglättet sind sie
     viel besser als eine stehende Höhe (Härtetest: 5 statt 98 % Fehler).
-  Die gespeicherten Punkte bleiben unverändert. Höhenmeter des Tages und Abschnitte kommen aus der neu gerechneten
+  Die gespeicherten Punkte bleiben unverändert. Höhenmeter des Tages (seit 4.75 immer die Summe der Abfahrten) und Abschnitte kommen aus der neu gerechneten
   Höhe (bis iOS 4.17 blieben beim Beenden versehentlich die Live-Werte stehen, mit GPS-Höhe rund 5 % zu hoch; gespeicherte Tage werden
   beim nächsten Öffnen neu gerechnet). Auch während der Aufnahme zählt bei GPS-Höhe „Bergab“ aus den Abfahrten mit geglätteter Höhe.
 - **Tagesdetail**: Unter „Höhenverlauf“ steht ein Hinweis, z. B. „Höhe aus GPS (10:12–11:40), Barometer reagierte
