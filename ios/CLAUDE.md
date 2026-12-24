@@ -552,9 +552,8 @@ Harte Regeln:
   5 davon in Abfahrten (6 ohne Barometer), der Rest im Flachen bei Gehtempo danach. DEVICE-VERIFY: Antippen und Ziehen im Diagramm mit dem Finger (nur gezeichnet geprüft, kein UI-Test). 324 Unit-Tests am iPhone grün.
 
 - 24.12.2026: **Versionen 4.7–4.81 (Build 44–121), ohne iPhone gebaut:** Greg war weg und wollte nur Code. Alles kompiliert für das Gerät
-  (`build/compile.sh`, App und Tests, ohne Signatur), **am iPhone lief bis 4.80 kein Test**. Deshalb auch kein Release:
-  Der Update-Knopf bietet weiter 4.6 an. Vor dem Veröffentlichen `Docs/PRUEFLISTE_4.x.md`
-  abarbeiten (Unit-Tests am iPhone, Bildschirme ansehen, DEVICE-VERIFY). Inhalt: `DownhillRides` (Talfahrten), `LiftStops` (Lift steht), `SpeedGate`, `SpeedEstimator` nach Genauigkeit,
+  (`build/compile.sh`, App und Tests, ohne Signatur), **am iPhone lief bis 4.80 kein Test**. Veröffentlicht
+  ist erst wieder 4.81 (Build 121, 25.12.2026). Offen aus `Docs/PRUEFLISTE_4.x.md` (Unit-Tests am iPhone, Bildschirme ansehen, DEVICE-VERIFY). Inhalt: `DownhillRides` (Talfahrten), `LiftStops` (Lift steht), `SpeedGate`, `SpeedEstimator` nach Genauigkeit,
   `LocationFilter` mit Rückweg, `RecordingGuard` (Abbruch), `AutoStartRule` (Zonen), `RecordingQuality`/`DayExport`/`RecordingLog` (Tagesdetail
   „Daten“, Protokoll), `EmergencyLocator` (Notfall-Seite; Nummern im Skigebiets-Paket), `SkiTrip` (Urlaube), `RunDuel` (Meter für Meter),
   `LiftProgress` (Restzeit im Lift), `PisteTour` (Runde über neue Pisten), `PermissionsService.locationProblem` (Standort fehlt), `RunAnnouncement` (Ansage im Lift), `TopSpeedCheck` (Spitze gegen die Orte), `BatteryOutlook` (Akku reicht bis).

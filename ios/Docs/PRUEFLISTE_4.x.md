@@ -1,7 +1,7 @@
 # Prüfliste für die Versionen ab 4.7
 
 Alles ab 4.7 (Build 44) entstand ohne iPhone. Seit 25.12.2026 (4.81) sind die Unit-Tests am iPhone grün und 25 Bildschirme als Bild angesehen
-(im Testspeicher gezeichnet, ohne Antippen). Bedienung, UI-Tests, B und C sind offen. Der Update-Knopf bietet weiter 4.6 an. Reihenfolge: A, B, dann veröffentlichen, C am ersten Skitag. Erledigtes hier abhaken.
+(im Testspeicher gezeichnet, ohne Antippen). Bedienung, UI-Tests, B und C sind offen. 4.81 ist auf Gregs Wunsch veröffentlicht. Reihenfolge: A, B, dann veröffentlichen, C am ersten Skitag. Erledigtes hier abhaken.
 
 ## A. Claude, sobald das iPhone angeschlossen und entsperrt ist
 
