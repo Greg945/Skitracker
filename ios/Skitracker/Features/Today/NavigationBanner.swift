@@ -18,7 +18,7 @@ struct NavigationBanner: View {
                     HStack(spacing: Spacing.m) {
                         Image(systemName: "flag.checkered").font(.title2.weight(.heavy))
                         VStack(alignment: .leading) {
-                            Text("Angekommen!").appText(.title)
+                            Text(nav.isTour ? "Runde geschafft!" : "Angekommen!").appText(.title)
                             Text(route.goalTitle).font(.subheadline.weight(.bold))
                         }
                         Spacer()
@@ -59,7 +59,8 @@ struct NavigationBanner: View {
                         withAnimation(Motion.enter) { showSteps.toggle() }
                     } label: {
                         HStack {
-                            Text("Noch \(Format.distance(progress?.remaining ?? route.distance)) bis \(route.goalTitle)")
+                            Text(nav.isTour ? "Noch \(Format.distance(progress?.remaining ?? route.distance)) · Runde: \(route.goalTitle)"
+                                 : "Noch \(Format.distance(progress?.remaining ?? route.distance)) bis \(route.goalTitle)")
                                 .font(.caption.weight(.bold))
                                 .lineLimit(1)
                             Spacer()

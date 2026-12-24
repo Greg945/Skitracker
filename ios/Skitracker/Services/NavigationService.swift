@@ -18,7 +18,9 @@ final class NavigationService {
     /// morgen niemand versehentlich von der Hütte von gestern losgeschickt wird.
     var origin: NavigationOrigin?
     private(set) var route: SkiRoute?
-    private(set) var goalKey: String?
+    private(set) var goal: Goal?
+    var goalKey: String? { if case .group(let key)? = goal { key } else { nil } }
+    var isTour: Bool { if case .tour? = goal { true } else { false } }
     private(set) var progress: SkiRoute.Progress?
     /// Zählt hoch bei jedem neuen Schritt und kurz vor einer Abzweigung (für Haptik in der UI).
     private(set) var cue = 0
@@ -34,8 +36,6 @@ final class NavigationService {
     @ObservationIgnored var closedGroups: () -> Set<String> = { [] }
     /// Ob man gerade im Lift sitzt (aus der laufenden Aufzeichnung).
     @ObservationIgnored var isOnLift: () -> Bool = { false }
-    /// Fester Zielpunkt statt Piste oder Lift (Freund, Treffpunkt).
-    @ObservationIgnored private var goalPoint: (point: GeoPoint, title: String)?
     @ObservationIgnored private let voice = VoiceGuide()
     @ObservationIgnored private var rerouting = false
     /// Zählt hoch, wenn jemand eine Route startet oder beendet.
@@ -75,24 +75,43 @@ final class NavigationService {
     enum Goal: Hashable {
         case group(String)
         case point(GeoPoint, title: String)
+        /// Runde über diese Pisten, in dieser Reihenfolge.
+        case tour([String])
+    }
+
+    /// Runde über Pisten, die noch fehlen: so viele wie möglich in dieser Zeit (reine Fahrzeit), nur offene und passend zum Können.
+    func planTour(over wanted: Set<String>, from start: GeoPoint, resort: Resort, maxTime: TimeInterval, maxCount: Int = 12) async -> PisteTour? {
+        let net = await prepare(resort: resort)
+        let ability = ability, closed = closedGroups()
+        return await Task.detached(priority: .userInitiated) {
+            PisteTour.plan(in: net, from: start, wanted: wanted, ability: ability, avoiding: closed, maxTime: maxTime, maxCount: maxCount)
+        }.value
+    }
+
+    static func tourTitle(_ count: Int) -> String {
+        count == 1 ? String(localized: "1 neue Piste") : String(localized: "\(count) neue Pisten")
     }
 
     /// Nur planen, ohne zu starten.
     func preview(to goal: Goal, from start: GeoPoint, resort: Resort) async -> SkiRoute? {
         let net = await prepare(resort: resort)
         let ability = ability, closed = closedGroups()
-        let hops = await Task.detached(priority: .userInitiated) { () -> [SkiNetwork.Hop]? in
+        let (hops, tourCount) = await Task.detached(priority: .userInitiated) { () -> ([SkiNetwork.Hop]?, Int) in
             switch goal {
             case .group(let key):
                 // Zum gewählten Ziel selbst darf man auch, wenn es zu ist.
-                return net.route(from: start, to: net.goalNodes(forGroup: key), ability: ability, avoiding: closed.subtracting([key]))
+                return (net.route(from: start, to: net.goalNodes(forGroup: key), ability: ability, avoiding: closed.subtracting([key])), 0)
             case .point(let p, _):
-                return net.route(from: start, to: net.near(p, radius: Self.pointGoalRadius), ability: ability, avoiding: closed)
+                return (net.route(from: start, to: net.near(p, radius: Self.pointGoalRadius), ability: ability, avoiding: closed), 0)
+            case .tour(let keys):
+                let tour = PisteTour.along(keys, in: net, from: start, ability: ability, avoiding: closed)
+                return (tour?.hops, tour?.keys.count ?? 0)
             }
         }.value
         let title = switch goal {
         case .group(let key): resort.title(forGroup: key)
         case .point(_, let title): title
+        case .tour: Self.tourTitle(tourCount)
         }
         return hops.map { SkiRoute(hops: $0, resort: resort, goalTitle: title) }
     }
@@ -141,10 +160,7 @@ final class NavigationService {
 
     private func set(_ route: SkiRoute, goal: Goal, at location: GeoPoint?) {
         self.route = route
-        switch goal {
-        case .group(let key): goalKey = key; goalPoint = nil
-        case .point(let p, let title): goalKey = nil; goalPoint = (p, title)
-        }
+        self.goal = goal
         lastCueStep = 0
         cuedAhead = false
         saidArrived = false
@@ -155,8 +171,7 @@ final class NavigationService {
     func stop() {
         startCount += 1
         route = nil
-        goalKey = nil
-        goalPoint = nil
+        goal = nil
         progress = nil
         voice.stop()
     }
@@ -182,18 +197,24 @@ final class NavigationService {
         }
         // Im Lift kann man nicht abbiegen, und unter ihm liegen fremde Pisten
         if p.offRoute > Self.offRouteLimit, !isOnLift(), !rerouting, Date.now.timeIntervalSince(lastReroute) >= Self.rerouteInterval {
-            let goal: Goal? = goalPoint.map { .point($0.point, title: $0.title) } ?? goalKey.map { .group($0) }
-            guard let goal else { return }
+            guard var goal else { return }
+            if case .tour(let keys) = goal {
+                // Schon gefahrene Pisten der Runde nicht noch einmal ansteuern
+                let left = route.remaining(of: keys, along: p.along)
+                guard !left.isEmpty else { return }
+                goal = .tour(left)
+            }
+            let next = goal
             rerouting = true
             lastReroute = .now
             let started = startCount
             Task {
                 defer { rerouting = false }
-                guard let new = await preview(to: goal, from: location, resort: resort) else { return }
+                guard let new = await preview(to: next, from: location, resort: resort) else { return }
                 // Inzwischen beendet oder ein anderes Ziel gewählt: Die neue Wahl gilt.
                 guard self.route != nil, startCount == started else { return }
                 guard new != self.route else { return }
-                set(new, goal: goal, at: location)
+                set(new, goal: next, at: location)
                 reroutes += 1
                 say(.reroute, step: nil)
             }

@@ -33,7 +33,7 @@ struct MountainView: View {
                             switch page {
                             case .overview: overview(resort)
                             case .pistes: PistesPage(resort: resort, totals: totals) { selection = $0 }
-                            case .navigate: NavigatePage(resort: resort)
+                            case .navigate: NavigatePage(resort: resort, undriven: Set((totals?.collection?.items ?? []).filter { !$0.driven }.map(\.key)))
                             }
                         }
                         .transition(.page)
@@ -106,6 +106,8 @@ private struct PistesPage: View {
     let onSelect: (MapSelection) -> Void
     @State private var level: PisteCollection.Level = .blue
     @State private var showsLifts = false
+    /// Schnellste noch fehlende Piste nach Fahrzeit, nicht nach Luftlinie.
+    @State private var next: (item: PisteCollection.Item, time: TimeInterval)?
 
     var body: some View {
         PageScroll {
@@ -114,6 +116,7 @@ private struct PistesPage: View {
                     .accessibilityIdentifier("pistes.group")
                 if showsLifts { lifts(totals) } else {
                 progressCard(collection)
+                    .task(id: nextKey(collection)) { await findNext(collection) }
                 nextPiste(collection)
                 let levels = collection.levels.map(\.level)
                 GroupPicker(selection: $level, options: levels.map { ($0, $0.title) })
@@ -204,22 +207,47 @@ private struct PistesPage: View {
         .accessibilityIdentifier("pistes.progress")
     }
 
+    /// Eigener Standort im Skigebiet, sonst die Idalp.
+    private var here: GeoPoint? {
+        environment.compass.location.flatMap { resort.manifest.contains($0) ? $0 : nil }
+            ?? resort.lifts.first { $0.groupKey == "lift:A1" }?.line.last
+    }
+
+    /// Neu suchen, wenn sich der Ort um rund 200 m, das Können oder der Stand der Pisten ändert.
+    private struct NextKey: Hashable {
+        var latitude, longitude: Int
+        var ability: SkiNetwork.Ability
+        var closed: Set<String>
+        var driven: Int
+    }
+
+    private func nextKey(_ c: PisteCollection) -> NextKey {
+        NextKey(latitude: Int(((here?.latitude ?? 0) * 500).rounded()), longitude: Int(((here?.longitude ?? 0) * 350).rounded()),
+                ability: environment.navigation.ability, closed: environment.status.fresh?.closedGroups ?? [], driven: c.drivenCount)
+    }
+
+    private func findNext(_ c: PisteCollection) async {
+        guard let here else { return }
+        let missing = c.items.filter { !$0.driven }
+        let tour = await environment.navigation.planTour(over: Set(missing.map(\.key)), from: here, resort: resort, maxTime: 6 * 3600, maxCount: 1)
+        guard !Task.isCancelled else { return }
+        next = tour.flatMap { t in missing.first { $0.key == t.keys.first }.map { ($0, t.timeToFirst) } }
+    }
+
     @ViewBuilder
     private func nextPiste(_ c: PisteCollection) -> some View {
-        let here = environment.compass.location.flatMap { resort.manifest.contains($0) ? $0 : nil }
-            ?? resort.lifts.first { $0.groupKey == "lift:A1" }?.line.last
-        if let here, let next = c.nearestUndriven(to: here, resort: resort, excluding: environment.status.fresh?.closedGroups ?? []) {
+        if let next, !next.item.driven {
             VStack(alignment: .leading, spacing: Spacing.m) {
                 HStack(spacing: Spacing.s) {
                     Image(systemName: "flag.fill").font(.footnote.weight(.bold))
-                    Text("Noch nicht gefahren, am nächsten").appText(.eyebrow)
+                    Text("Schnellste neue Piste").appText(.eyebrow)
                 }
                 .foregroundStyle(Color.white.opacity(0.75))
                 HStack(spacing: Spacing.m) {
                     PisteDot(color: next.item.difficulty.mapColor, size: 18)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(next.item.title).font(.title3.weight(.heavy)).foregroundStyle(.white)
-                        Text("\(Format.distance(next.distance)) entfernt").font(.footnote.weight(.semibold)).foregroundStyle(Color.white.opacity(0.75))
+                        Text("in etwa \(max(1, Int((next.time / 60).rounded()))) min dort, ohne Anstehen").font(.footnote.weight(.semibold)).foregroundStyle(Color.white.opacity(0.75))
                     }
                     Spacer()
                 }
@@ -239,6 +267,15 @@ private struct PistesPage: View {
                     }
                     .buttonStyle(SecondaryButtonStyle())
                 }
+                Button {
+                    NavigatePage.pendingTourHours = 2
+                    environment.router.mountainPage = .navigate
+                } label: {
+                    Label("Runde über mehrere neue Pisten", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                        .font(.subheadline.weight(.bold)).foregroundStyle(.white).frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pistes.tour")
             }
             .card(fill: Theme.violet)
             .overlay(alignment: .topTrailing) {
@@ -282,6 +319,8 @@ private struct PistesPage: View {
 struct NavigatePage: View {
     @Environment(AppEnvironment.self) private var environment
     let resort: Resort
+    /// Pisten mit Nummer, die noch fehlen (für die Runde).
+    let undriven: Set<String>
     @State private var query = ""
     @State private var list = ListKind.lifts
     @State private var goal: NavigationService.Goal?
@@ -291,6 +330,8 @@ struct NavigatePage: View {
     @State private var choosingStart = false
     /// Ziel, das ein anderer Bildschirm vorgibt (z. B. „Hinführen“ zur nächsten Piste).
     static var pendingGoal: String?
+    /// Runde über neue Pisten, die ein anderer Bildschirm vorgibt (Stunden).
+    static var pendingTourHours: Int?
 
     private enum ListKind: Hashable { case lifts, pistes, huts }
 
@@ -422,6 +463,7 @@ struct NavigatePage: View {
                         nearest(.toilet, "Nächstes WC", "toilet.fill")
                     }
                 }
+                if query.isEmpty, !undriven.isEmpty { tourCard }
                 if query.isEmpty {
                     GroupPicker(selection: $list, options: [(.lifts, String(localized: "Lifte")), (.pistes, String(localized: "Pisten"))]
                         + (huts.isEmpty ? [] : [(.huts, String(localized: "Hütten"))]))
@@ -462,6 +504,7 @@ struct NavigatePage: View {
         .onAppear {
             environment.compass.start()
             if let pending = Self.pendingGoal { Self.pendingGoal = nil; plan(to: .group(pending)) }
+            if let hours = Self.pendingTourHours { Self.pendingTourHours = nil; planTour(hours: hours) }
         }
         .onDisappear { environment.compass.stop() }
         .onChange(of: environment.navigation.ability) { if let goal { plan(to: goal) } }
@@ -472,6 +515,38 @@ struct NavigatePage: View {
     private var startTitle: String {
         if let origin = environment.navigation.origin { return origin.title }
         return start.isHere ? String(localized: "Mein Standort") : String(localized: "Idalp")
+    }
+
+    /// So viele neue Pisten wie möglich in 1 bis 3 Stunden.
+    private var tourCard: some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            Label("Runde über neue Pisten", systemImage: "flag.fill").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+            HStack(spacing: Spacing.s) {
+                ForEach(1...3, id: \.self) { hours in
+                    Button { planTour(hours: hours) } label: { Text("\(hours) h").frame(maxWidth: .infinity) }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .accessibilityLabel(hours == 1 ? "Runde für 1 Stunde" : "Runde für \(hours) Stunden")
+                        .accessibilityIdentifier("navigate.tour.\(hours)")
+                }
+            }
+            .disabled(planning)
+            Text("Reine Fahrzeit, ohne Anstehen. Nur offene Pisten, passend zum Können oben.")
+                .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+        }
+        .card(padding: Spacing.m)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func planTour(hours: Int) {
+        planning = true
+        failed = false
+        goal = nil
+        let from = start.point
+        Task {
+            let tour = await environment.navigation.planTour(over: undriven, from: from, resort: resort, maxTime: Double(hours) * 3600)
+            guard goal == nil else { return }   // inzwischen selbst ein Ziel angetippt
+            if let tour { plan(to: .tour(tour.keys)) } else { planning = false; failed = true }
+        }
     }
 
     private func nearest(_ kind: ResortPlace.Kind, _ title: LocalizedStringKey, _ image: String) -> some View {

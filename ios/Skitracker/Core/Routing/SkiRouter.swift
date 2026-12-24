@@ -200,46 +200,86 @@ nonisolated struct SkiNetwork: Sendable {
 
     // MARK: Suche
 
-    /// Schnellster Weg vom Standort zu einem der Zielknoten. nil, wenn kein Weg existiert.
-    /// `avoiding`: heute geschlossene Lifte und Pisten (`groupKey`).
-    func route(from start: GeoPoint, to goals: [Int], ability: Ability, avoiding closed: Set<String> = []) -> [Hop]? {
-        let goalSet = Set(goals)
-        guard !goalSet.isEmpty else { return nil }
-        var best = [Double](repeating: .infinity, count: nodes.count)
-        var prev = [Int](repeating: -1, count: nodes.count)
-        var prevEdge = [Edge?](repeating: nil, count: nodes.count)
-        var heap = MinHeap()
-        for j in near(start, radius: tuning.startRadius) {
-            let d = GeoMath.distance(start, nodes[j].point)
-            let t = d / tuning.walkSpeed * 0.5
-            if t < best[j] { best[j] = t; heap.push(t, j) }
+    /// Einstieg ins Netz: Knoten um den Standort mit der Zeit dorthin.
+    func starts(near p: GeoPoint) -> [(node: Int, time: Double)] {
+        near(p, radius: tuning.startRadius).map { ($0, GeoMath.distance(p, nodes[$0].point) / tuning.walkSpeed * 0.5) }
+    }
+
+    /// Fahrzeiten ab einem Start zu allen Knoten (Dijkstra).
+    struct Search: Sendable {
+        fileprivate var best: [Double]
+        fileprivate var prev: [Int]
+        fileprivate var prevEdge: [Edge?]
+        fileprivate(set) var reached: Int?
+        /// Knoten mit der längsten Fahrzeit.
+        fileprivate(set) var farthest: Int?
+
+        func cost(to node: Int) -> Double { best[node] }
+
+        /// Weg zum Knoten, leer am Start selbst.
+        func hops(to goal: Int, in net: SkiNetwork) -> [Hop] {
+            var hops: [Hop] = []
+            var node = goal
+            while prev[node] >= 0, let e = prevEdge[node] {
+                hops.append(Hop(from: net.nodes[prev[node]].point, to: net.nodes[node].point, kind: e.kind, distance: e.distance, time: e.time))
+                node = prev[node]
+            }
+            return hops.reversed()
         }
-        var reached: Int?
+    }
+
+    /// `goals`: Suche endet beim ersten erreichten; leer = überallhin.
+    func search(from starts: [(node: Int, time: Double)], to goals: Set<Int> = [], ability: Ability, avoiding closed: Set<String> = []) -> Search {
+        search(from: starts, to: goals) { e in
+            switch e.kind {
+            case .piste(let key, let d): ability.allows(d) && !closed.contains(key)
+            case .lift(let key): !closed.contains(key)
+            case .walk: true
+            }
+        }
+    }
+
+    /// Nur auf dieser Piste, mit Übergängen zwischen ihren Teilstücken.
+    func search(from starts: [(node: Int, time: Double)], along key: String) -> Search {
+        func isOn(_ node: Int) -> Bool { edges[node].contains { if case .piste(key, _) = $0.kind { true } else { false } } }
+        return search(from: starts, to: []) { e in
+            switch e.kind {
+            case .piste(let k, _): k == key
+            case .lift: false
+            case .walk: isOn(e.to)
+            }
+        }
+    }
+
+    private func search(from starts: [(node: Int, time: Double)], to goals: Set<Int>, allows: (Edge) -> Bool) -> Search {
+        var s = Search(best: [Double](repeating: .infinity, count: nodes.count), prev: [Int](repeating: -1, count: nodes.count),
+                       prevEdge: [Edge?](repeating: nil, count: nodes.count))
+        var heap = MinHeap()
+        for (j, t) in starts where t < s.best[j] { s.best[j] = t; heap.push(t, j) }
         while let (cost, node) = heap.pop() {
-            guard cost <= best[node] else { continue }
-            if goalSet.contains(node) { reached = node; break }
-            for e in edges[node] {
-                switch e.kind {
-                case .piste(let key, let d): if !ability.allows(d) || closed.contains(key) { continue }
-                case .lift(let key): if closed.contains(key) { continue }
-                case .walk: break
-                }
+            guard cost <= s.best[node] else { continue }
+            s.farthest = node
+            if goals.contains(node) { s.reached = node; break }
+            for e in edges[node] where allows(e) {
                 let c = cost + e.time
-                if c < best[e.to] {
-                    best[e.to] = c; prev[e.to] = node; prevEdge[e.to] = e
+                if c < s.best[e.to] {
+                    s.best[e.to] = c; s.prev[e.to] = node; s.prevEdge[e.to] = e
                     heap.push(c, e.to)
                 }
             }
         }
-        guard let goal = reached else { return nil }
-        var hops: [Hop] = []
-        var node = goal
-        while prev[node] >= 0, let e = prevEdge[node] {
-            hops.append(Hop(from: nodes[prev[node]].point, to: nodes[node].point, kind: e.kind, distance: e.distance, time: e.time))
-            node = prev[node]
-        }
+        return s
+    }
+
+    /// Schnellster Weg vom Standort zu einem der Zielknoten. nil, wenn kein Weg existiert.
+    /// `avoiding`: heute geschlossene Lifte und Pisten (`groupKey`).
+    func route(from start: GeoPoint, to goals: [Int], ability: Ability, avoiding closed: Set<String> = []) -> [Hop]? {
+        guard !goals.isEmpty else { return nil }
+        let found = search(from: starts(near: start), to: Set(goals), ability: ability, avoiding: closed)
+        guard let goal = found.reached else { return nil }
+        let hops = found.hops(to: goal, in: self)
         if hops.isEmpty { return [Hop(from: start, to: nodes[goal].point, kind: .walk, distance: GeoMath.distance(start, nodes[goal].point), time: 0)] }
-        return hops.reversed()
+        return hops
     }
 
     struct Hop: Sendable {

@@ -68,6 +68,33 @@ struct RoutingAndCrewTests {
         }
     }
 
+    /// Runde über neue Pisten: jede einmal, in der Zeit, passend zum Können und ohne geschlossene.
+    @Test func tourOverNewPistes() throws {
+        let resort = try resort()
+        let net = SkiNetwork(resort: resort)
+        let start = try #require(resort.lifts.first { $0.groupKey == "lift:A1" }?.line.last)
+        let wanted = Set(PisteCollection(resort: resort, records: RecordBook(days: [])).items.map(\.key))
+        let tour = try #require(PisteTour.plan(in: net, from: start, wanted: wanted, ability: .easy, maxTime: 3600))
+        #expect(tour.keys.count >= 3)
+        #expect(Set(tour.keys).count == tour.keys.count)
+        #expect(tour.time <= 3600)
+        #expect(zip(tour.hops, tour.hops.dropFirst()).allSatisfy { GeoMath.distance($0.to, $1.from) < 1 })
+        for hop in tour.hops { if case .piste(_, let d) = hop.kind { #expect(SkiNetwork.Ability.easy.allows(d)) } }
+
+        let first = try #require(tour.keys.first)
+        let other = try #require(PisteTour.plan(in: net, from: start, wanted: wanted, ability: .easy, avoiding: [first], maxTime: 3600))
+        #expect(!other.keys.contains(first))
+        #expect(!other.hops.contains { $0.pisteKey == first })
+
+        // Unterwegs: Gefahrenes fällt weg, der Rest behält die Reihenfolge
+        let route = SkiRoute(hops: tour.hops, resort: resort, goalTitle: "")
+        #expect(route.remaining(of: tour.keys, along: 0) == tour.keys)
+        let left = route.remaining(of: tour.keys, along: route.distance * 0.6)
+        #expect(!left.isEmpty && left.count < tour.keys.count)
+        #expect(PisteTour.along(left, in: net, from: start, ability: .easy)?.keys == left)
+        #expect(route.remaining(of: tour.keys, along: route.distance).isEmpty)
+    }
+
     // MARK: Fortschritt
 
     @Test func milestoneAndLevelsForEmptySeason() throws {

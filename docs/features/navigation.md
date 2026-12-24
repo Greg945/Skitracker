@@ -1,6 +1,6 @@
 # Navigation auf der Piste
 
-**Stand:** iOS ✅ seit 3.0, Ansagen und Ziele bei Freunden seit 4.0, Startort wählen seit 4.2 · Android ✅ seit 0.4 (Build 11), Ansagen, Hütten/WCs, Heimweg und Umfahren von Geschlossenem seit 0.8 (Build 27), Ziele bei Freunden (Hinführen) seit 1.0, Startort seit 4.2 (Build 36, ohne Punkt auf der Karte)
+**Stand:** iOS ✅ seit 3.0, Ansagen und Ziele bei Freunden seit 4.0, Startort wählen seit 4.2, Runde über neue Pisten seit 4.24 (Android ⏳) · Android ✅ seit 0.4 (Build 11), Ansagen, Hütten/WCs, Heimweg und Umfahren von Geschlossenem seit 0.8 (Build 27), Ziele bei Freunden (Hinführen) seit 1.0, Startort seit 4.2 (Build 36, ohne Punkt auf der Karte)
 
 ## Was es tut
 Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Nieve) und führt unterwegs auf Heute:
@@ -30,6 +30,11 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
   Neuplanung und am Ziel. Musik wird dabei leiser. Während einer Aufzeichnung auch bei gesperrtem iPhone.
 - **Hütten** (seit iOS 4.1): eigene Liste neben Lifte und Pisten, die Suche geht über alles. „Nächste Hütte“ und
   „Nächstes WC“ planen zu jedem Ort und nehmen den schnellsten Weg, nicht die Luftlinie.
+- **Runde über neue Pisten** (seit iOS 4.24, `PisteTour`): „1 h“, „2 h“, „3 h“ in der Navi plant so viele noch nie gefahrene Pisten mit Nummer
+  wie möglich in dieser reinen Fahrzeit (höchstens 12), nur offene und passend zum Können. Als Nächstes kommt immer die Piste, die mit
+  Hinweg und Abfahrt am schnellsten gefahren ist; was zu 60 % auf dem Weg liegt, zählt mit. Bei einer Neuplanung fallen Pisten weg, die
+  mindestens halb gefahren sind, der Rest behält die Reihenfolge.
+- **Schnellste neue Piste** (Berg → Pisten & Lifte): seit iOS 4.24 nach Fahrzeit statt nach Luftlinie und passend zum Können.
 - **Weitere Ziele** (seit iOS 4.0): Freund auf der Karte, Treffpunkt der Crew, Heimweg. Ziel abseits der Piste = nächste
   Stelle im Netz.
 - Geschlossene Pisten und Lifte (`resort-status.md`) werden umfahren, solange der Stand frisch ist.
