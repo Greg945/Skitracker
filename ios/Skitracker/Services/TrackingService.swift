@@ -111,6 +111,9 @@ final class TrackingService {
     @ObservationIgnored var downhillRides: DownhillRides?
     @ObservationIgnored var liftStops: LiftStops?
     @ObservationIgnored var liftProgress: LiftProgress?
+    @ObservationIgnored var pisteMatcher: MapMatcher?
+    /// `Piste.groupKey`, auf der man gerade ist (alle paar Sekunden, nur bei offener App).
+    private(set) var currentPiste: String?
     /// Im Lift: wie weit es noch bis zur Station ist, sonst nil.
     private(set) var liftStatus: LiftProgress.Status?
     /// Wahrscheinlicher Sturz; die Oberfläche fragt „Alles in Ordnung?“.
@@ -370,6 +373,7 @@ final class TrackingService {
         dayPoints = []
         segments = []
         liftStatus = nil
+        currentPiste = nil
         workingTechnique = LiveTechnique()
         state = .idle
         publish()
@@ -704,6 +708,8 @@ final class TrackingService {
             liveRuns = segments.count { $0.kind == .run }
             let lift = mode == .ski && segments.last?.kind == .lift ? liftProgress?.status(dayPoints.suffix(200)) : nil
             if lift != liftStatus { liftStatus = lift }
+            let piste = mode == .ski ? pisteMatcher?.currentPiste(dayPoints, segments: segments) : nil
+            if piste != currentPiste { currentPiste = piste }
             lastDetection = lastPublish
             trackRevision += 1
         }

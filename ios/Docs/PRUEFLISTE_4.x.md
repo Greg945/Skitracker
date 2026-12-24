@@ -21,6 +21,7 @@ deshalb weiter 4.6 an. Reihenfolge: A, B, dann veröffentlichen, C am ersten Ski
   - Im Skigebiet: Piste antippen → „Hinführen“ startet die Navi
   - Im Lift: Zeile „Oben“ mit den Pistennummern (passen sechs in die Breite? stimmen sie?); Lift antippen → „Pisten ab der Bergstation“
   - Einstellungen → Entwickler → „Erkennung ausprobieren“: Regler ziehen (flüssig?), Tag wechseln, Bericht teilen
+  - Während der Abfahrt: Pistennummer neben „Auf der Piste“ (springt sie hin und her?)
   - Pistenblatt: Höhenprofil (Farben, Antippen und Ziehen), bei Piste 1 oder 13 auch „Teil 2“
   - Nach dem Beenden: „Ganzen Tag ansehen“ öffnet den Tag
   - Tagesdetail: Einordnung unter den Höhenmetern, Reiter „Daten“ mit „Spitze geprüft“ (passt die Tabelle in die Breite?), Export

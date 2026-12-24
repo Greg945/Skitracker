@@ -158,6 +158,7 @@ final class AppEnvironment {
         tracking.downhillRides = loaded.first.map { DownhillRides(lifts: $0.lifts) }
         tracking.liftStops = loaded.first.map { LiftStops(lifts: $0.lifts) }
         tracking.liftProgress = loaded.first.map { LiftProgress(lifts: $0.lifts) }
+        tracking.pisteMatcher = loaded.first.map { MapMatcher.livePistes(of: $0) }
         tracking.battery = BatteryMeter(store: power)
         navigation.isOnLift = { [weak tracking] in tracking.map { $0.isRecording && $0.powerState == .lift } ?? false }
         // Ein Replay braucht keinen Standort

@@ -27,6 +27,9 @@ Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
   längster Piste, Spitze, Höhenmetern, Strecke und Dauer, dazu „Schnellste“ nach derselben Regel wie die Ansage (`run-voice.md`). Antippen
   öffnet die heutigen Fahrten. Auf der Piste verschwindet sie. Solange sie da ist, steht das Tempo klein in einer Zeile (seit 4.46), damit die
   Tafel nicht mehr von der Karte verdeckt.
+- **Piste gerade jetzt** (seit iOS 4.62, `MapMatcher.currentPiste`, Android ⏳): Neben „Auf der Piste“ steht die Pistennummer, auch bei einem Halt. Gleiches Verfahren wie
+  die spätere Zuordnung, aus den letzten 60 Punkten, alle 3 s und nur bei offener App. Im Lift, beim Anstehen, abseits und auf Wegen ohne Nummer steht nichts.
+  Nach einer Abzweigung dauert es etwa 30 m, bis sie wechselt.
 - **Pisten oben** (seit iOS 4.60, `LiftExits`, Android ⏳): Unter der Restzeit stehen höchstens sechs Pistennummern, die an der Bergstation losgehen,
   die nächsten zuerst, ohne die heute geschlossenen. Gezählt werden Pisten mit Nummer im Umkreis von 120 m oder nach höchstens 350 m Fahrt
   (Skiweg oder anderes Pistenstück), wenn davon noch mindestens 250 m vor einem liegen. Nicht auf dem Weg zur Mittelstation.

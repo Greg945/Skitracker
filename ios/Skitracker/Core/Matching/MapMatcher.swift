@@ -59,6 +59,24 @@ nonisolated struct MapMatcher: Sendable {
         MapMatcher(elements: resort.pistes.filter { !$0.isArea }.map { Element(id: $0.id, key: $0.groupKey, line: $0.line) })
     }
 
+    /// Für „auf welcher Piste bin ich gerade“: kürzere Teile gelten schon, sonst käme eine Abzweigung über 100 m zu spät.
+    static func livePistes(of resort: Resort) -> MapMatcher {
+        MapMatcher(elements: resort.pistes.filter { !$0.isArea }.map { Element(id: $0.id, key: $0.groupKey, line: $0.line) },
+                   tuning: Tuning(minPartDistance: 30))
+    }
+
+    /// Piste am letzten Punkt; nil abseits, im Lift und solange die Abfahrt erst beginnt. Nach der Abfahrt bleibt sie stehen, bis man
+    /// die Piste verlässt oder in den Lift steigt. `segments`: Abschnitte dieser Punkte bis jetzt.
+    func currentPiste(_ points: [TrackPoint], segments: [Segment]) -> String? {
+        guard let i = segments.lastIndex(where: { $0.kind == .run }), !segments[i...].contains(where: { $0.kind == .lift || $0.kind == .queue }),
+              let end = segments.last?.endIndex, end < points.count, end - segments[i].startIndex >= Self.minLivePoints else { return nil }
+        return match(points, range: max(segments[i].startIndex, end - Self.livePoints)...end).last?.key
+    }
+
+    /// So viele Punkte zurück reichen für die Piste von jetzt (am Tag mit echten Pisten zu 94 % gleich wie die spätere Auswertung).
+    static let livePoints = 60
+    static let minLivePoints = 10
+
     static func lifts(of resort: Resort) -> MapMatcher {
         MapMatcher(elements: resort.lifts.map { Element(id: $0.id, key: $0.groupKey, line: $0.line) },
                    tuning: Tuning(radius: 60, sigma: 20, switchCost: 6, offCost: 4, sampleSpacing: 15, minPartDistance: 150))

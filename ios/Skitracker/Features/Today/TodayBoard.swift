@@ -184,6 +184,11 @@ struct TodayBoard: View {
                     .foregroundStyle(Theme.textPrimary)
                     .contentTransition(.opacity)
                     .accessibilityIdentifier("today.activity")
+                if let piste = tracking.currentPiste.flatMap({ environment.defaultResort?.piste(forGroup: $0) }), let ref = piste.ref, !ref.isEmpty {
+                    PisteNumber(ref: ref, difficulty: piste.difficulty)
+                        .accessibilityLabel("Piste \(ref)")
+                        .accessibilityIdentifier("today.piste")
+                }
                 Spacer()
                 Text(Format.duration(m.elapsed))
                     .monospacedDigit()
