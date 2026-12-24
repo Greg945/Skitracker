@@ -1,0 +1,35 @@
+# Prüfliste für die Versionen ab 4.7
+
+Alles ab 4.7 (Build 44) entstand ohne iPhone: kompiliert, aber kein Test gelaufen und kein Bildschirm angesehen. Der Update-Knopf bietet
+deshalb weiter 4.6 an. Reihenfolge: A, B, dann veröffentlichen, C am ersten Skitag. Erledigtes hier abhaken.
+
+## A. Claude, sobald das iPhone angeschlossen und entsperrt ist
+
+- [ ] Alle Unit-Tests am iPhone (`CLAUDE.md`, „Tests am iPhone“), Fehler beheben. Neu sind vor allem: `DownhillRidesTests`,
+      `RecordingQualityTests`, `EmergencyLocatorTests`, `SkiTripTests`, `RunDuelTests`, `RunAnnouncementTests`, dazu neue Fälle in
+      `PowerPolicyTests`, `AutoSaveTests`, `TrackingServiceTests`, `VerticalEstimatorTests`, `RoutingAndCrewTests`, `SeasonTests`.
+- [ ] Vor dem ersten Start: Backup der App-Daten vom iPhone holen. 4.19 wertet alle gespeicherten Tage neu aus; danach Höhenmeter und Anzahl der
+      Abfahrten einiger Tage mit vorher vergleichen.
+- [ ] Einmal mit dem Replay `ischgl_real_day` durchspielen und dabei ansehen:
+  - Heute: Restzeit im Lift, „Abfahrt n“ im Lift, Tafel hochgezogen („Messung“, Akku), Notfall-Knopf
+  - Nach dem Beenden: „Ganzen Tag ansehen“ öffnet den Tag
+  - Tagesdetail: Einordnung unter den Höhenmetern, Reiter „Daten“ mit „Spitze geprüft“ (passt die Tabelle in die Breite?), Export
+  - Abfahrt: „Wo die Zeit blieb“ · Verlauf: Urlaube · Berg → Navi: Runde über neue Pisten · Tag abspielen · Teilen-Bild
+- [ ] UI-Tests, wenn Platz für den Runner ist (höchstens 3 Apps mit kostenloser Signatur).
+
+## B. Zu Hause, zusammen mit Greg (5 Minuten)
+
+- [ ] Standort für Skitracker ausschalten: Warnung auf Heute, Skitag startet nicht. Danach wieder einschalten.
+- [ ] „Abfahrt im Lift ansagen“ einschalten, Replay laufen lassen, iPhone sperren: Kommt die Stimme, wird Musik leiser und wieder laut?
+- [ ] Siri: „Wie war meine letzte Abfahrt in Skitracker“ und „Notfall mit Skitracker“.
+
+## C. Am Berg
+
+Einzelheiten und was bei Problemen zu tun ist: `PLAN.md`, Abschnitt Risiken.
+
+- [ ] Reißt die Aufzeichnung ab? Tagesdetail → Daten → Lücken, und das Protokoll des Tages
+- [ ] Höhe ohne Barometer an bekannten Stellen (Idalp 2320 m, Greitspitz 2872 m)
+- [ ] Hüttenpause: Tag läuft weiter, Abfahrt danach ist von Anfang an da
+- [ ] Restzeit im Lift mit der Uhr vergleichen
+- [ ] „Akku reicht bis“ mittags notieren, abends vergleichen
+- [ ] Auto-Start an der Talstation, falls eingeschaltet
