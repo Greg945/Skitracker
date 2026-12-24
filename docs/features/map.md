@@ -13,6 +13,11 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
 - Alle Karten verschieb- und zoombar, auch in Listen (Liste scrollt außerhalb der Karte).
 - Antippen einer Piste/eines Lifts öffnet das Detailblatt (`element-detail.md`); Treffer per Abstand zur Linie
   (Radius 22 pt, Lift gewinnt bei ähnlichem Abstand).
+- **Karte bleibt bedienbar** (seit iOS 4.54, Android ⏳): Das Detailblatt öffnet sich halb (42 % der Höhe), dahinter lässt sich die Karte weiter
+  verschieben und zoomen. Eine andere Piste antippen tauscht den Inhalt. Die Piste ist mit allen ihren Strängen hervorgehoben: dick in ihrer
+  Farbe, weißer Saum, Tinte-Rand; auf dem Pistenplan ein Kobalt-Ring um die Nummer. Liegt sie unter dem Blatt oder außerhalb, rückt die
+  Karte sie in den freien Teil. Im Höhenprofil gewählte Stellen erscheinen als Punkt auf der Karte. Tafel und Zahnrad sind so lange
+  ausgeblendet. Sturz-Hinweis, Notfall-Seite, Tagesrückblick und ein Tab-Wechsel schließen das Blatt sofort. Aus Listen geöffnet bleibt es wie bisher.
 - Pistenplan: zoombares Bild mit eigenem Standort (Thin-Plate-Spline über Passpunkte) und Kompass.
 - Seit iOS 4.0 liegen Karte und Pistenplan zusammen auf **Heute** (Umschalter oben links). Seit iOS 4.2 hat die
   Sonne wieder ihren eigenen Knopf (`sun.md`); ein Knopf wählt, welcher Skitag auf der Karte liegt. Geschlossene Pisten und Lifte sind auf der Karte blass (`resort-status.md`).

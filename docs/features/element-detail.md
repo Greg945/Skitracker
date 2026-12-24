@@ -14,7 +14,7 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
   (unter 6 %, ab 120 m; das Auslaufen am Ende zählt nicht). Antippen oder Ziehen zeigt Gefälle, Höhe und Strecke an der Stelle.
   Quelle: Pistenlinien aus dem Paket, Höhen alle 20 m aus dem Geländemodell, über 80 m geglättet. Besteht eine Nummer aus mehreren Wegen,
   werden sie zur längsten durchgehenden Abfahrt verbunden (Übergänge bis 60 m); übrige Stränge ab 250 m sind einzeln wählbar, höchstens 4.
-  Kein Profil haben nur Verbindungsstummel unter 80 m.
+  Kein Profil haben nur Verbindungsstummel unter 80 m; dort fehlt der Abschnitt.
 - Pisten: Sonnenzeiten von heute im Kopf und Abschnitt „Sonne heute“ (`sun.md`).
 - „Die Piste“ / „Der Lift“: Länge, Start/Ziel-Höhe, Gefälle, geschätzte Fahrzeit (25 km/h); Lifte: Fahrzeit laut
   Plan, Tempo, Kapazität.

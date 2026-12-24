@@ -197,6 +197,7 @@ struct ResortMapView: UIViewRepresentable {
         context.coordinator.updateTrack(on: map)
         context.coordinator.updateMarker()
         context.coordinator.updateOverlays()
+        context.coordinator.updateHighlight(on: map)
     }
 
     @MainActor
@@ -242,6 +243,7 @@ struct ResortMapView: UIViewRepresentable {
                 updateTrack(on: mapView)
                 updateMarker()
                 updateOverlays()
+                updateHighlight(on: mapView)
             }
         }
 
@@ -397,6 +399,7 @@ struct ResortMapView: UIViewRepresentable {
             style.addLayer(liftLine)
 
             addClosedLayer(to: style)
+            addHighlightLayers(to: style)
             for layer in labelLayers { style.addLayer(layer) }
 
             let liftLabels = MLNSymbolStyleLayer(identifier: "lifts-label", source: lifts)
@@ -598,6 +601,61 @@ struct ResortMapView: UIViewRepresentable {
                 return MLNPolyline(coordinates: &coords, count: UInt(coords.count))
             }
             source.shape = lines.isEmpty ? nil : MLNMultiPolyline(polylines: lines)
+        }
+
+        // MARK: Angetippte Piste
+
+        private var highlightSource: MLNShapeSource?
+        private var highlightLine: MLNLineStyleLayer?
+        private var shownHighlight: MapHighlight?
+
+        /// Dick in ihrer Farbe mit weißem Saum und Tinte-Rand: hebt sich von jeder Pistenfarbe ab. Die Nummern liegen darüber.
+        private func addHighlightLayers(to style: MLNStyle) {
+            let source = MLNShapeSource(identifier: "highlight", shape: nil, options: nil)
+            style.addSource(source)
+            highlightSource = source
+            shownHighlight = nil
+            func layer(_ id: String, _ color: UIColor, _ widths: [Double]) -> MLNLineStyleLayer {
+                let line = MLNLineStyleLayer(identifier: id, source: source)
+                line.lineColor = NSExpression(forConstantValue: color)
+                line.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, widths[0], 15, widths[1], 17, widths[2]])
+                line.lineCap = NSExpression(forConstantValue: "round")
+                line.lineJoin = NSExpression(forConstantValue: "round")
+                style.addLayer(line)
+                return line
+            }
+            _ = layer("highlight-outline", UIColor(Theme.ink), [9, 15, 20])
+            _ = layer("highlight-casing", .white, [6.5, 12, 17])
+            highlightLine = layer("highlight-line", UIColor(Theme.ink), [3.5, 7, 11])
+        }
+
+        func updateHighlight(on map: MLNMapView) {
+            guard let source = highlightSource, parent.overlays.highlight != shownHighlight else { return }
+            let isNew = parent.overlays.highlight?.id != shownHighlight?.id
+            shownHighlight = parent.overlays.highlight
+            guard let highlight = shownHighlight, !highlight.lines.isEmpty else { source.shape = nil; return }
+            highlightLine?.lineColor = NSExpression(forConstantValue: highlight.difficulty.map(Self.pisteColor) ?? UIColor(Theme.ink))
+            source.shape = MLNMultiPolyline(polylines: highlight.lines.map { points in
+                var coords = points.map(\.clLocation)
+                return MLNPolyline(coordinates: &coords, count: UInt(coords.count))
+            })
+            // Erst nach dem Aktualisieren der Ansicht: Das Bewegen beendet das Folgen und ändert damit deren Zustand.
+            if isNew { DispatchQueue.main.async { [weak self, weak map] in if let map { self?.reveal(highlight, on: map) } } }
+        }
+
+        /// Rückt die Piste über das Blatt, falls sie nicht schon ganz im freien Teil der Karte liegt.
+        private func reveal(_ highlight: MapHighlight, on map: MLNMapView) {
+            guard shownHighlight?.id == highlight.id, map.bounds.height > 0 else { return }
+            let points = highlight.lines.flatMap { $0 }
+            let lats = points.map(\.latitude), lons = points.map(\.longitude)
+            guard let south = lats.min(), let north = lats.max(), let west = lons.min(), let east = lons.max() else { return }
+            let bounds = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: south, longitude: west),
+                                             ne: CLLocationCoordinate2D(latitude: north, longitude: east))
+            let padding = UIEdgeInsets(top: parent.follow == nil ? 110 : 150, left: 32,
+                                       bottom: map.bounds.height * MapHighlight.sheetFraction + 24, right: 32)
+            let shown = map.convert(bounds, toRectTo: map)
+            if map.bounds.inset(by: padding).contains(shown), max(shown.width, shown.height) >= 60 { return }
+            map.setVisibleCoordinateBounds(bounds, edgePadding: padding, animated: true, completionHandler: nil)
         }
 
         // MARK: Route und Freunde

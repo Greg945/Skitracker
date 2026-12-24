@@ -17,6 +17,10 @@ struct TodayView: View {
     @State private var follow: UserFollowMode = .off
     @State private var planCenter = 0
     @State private var selection: MapSelection?
+    /// Angetippte Piste auf der Karte; einmal je Auswahl gebaut, nicht bei jedem Messwert.
+    @State private var highlight: MapHighlight?
+    /// Im Höhenprofil gewählte Stelle.
+    @State private var profileMarker: GeoPoint?
     /// nil = automatisch (laufender Tag, sonst letzter Tag)
     @State private var selectedDayID: UUID?
     @State private var hideTrack = false
@@ -46,6 +50,7 @@ struct TodayView: View {
                         SunTimePanel()
                             .padding(.horizontal, Spacing.m)
                             .padding(.bottom, Spacing.s)
+                            .hidden(behindSheet: selection != nil)
                         if fullScreen {
                             if let attribution { MapAttribution(text: attribution).padding(.horizontal, Spacing.m) }
                         } else {
@@ -57,6 +62,7 @@ struct TodayView: View {
                             .padding(.horizontal, Spacing.m)
                             .padding(.bottom, Spacing.s)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
+                            .hidden(behindSheet: selection != nil)
                         }
                     }
                 }
@@ -112,12 +118,9 @@ struct TodayView: View {
         if let resort = environment.defaultResort {
             Group {
                 if environment.router.mapMode == .plan {
-                    PistePlanView(resortID: resort.id, centerRequest: planCenter) { selection = $0 }
+                    PistePlanView(resortID: resort.id, centerRequest: planCenter, selected: highlight?.id) { selection = $0 }
                 } else {
-                    ResortMap(resort: resort, track: currentTrack, follow: $follow,
-                              overlays: MapOverlays(route: environment.navigation.route?.line ?? [], friends: environment.friendPins,
-                                                    sun: environment.sun.isOn ? environment.sun.snapshot : nil,
-                                                    closed: environment.closedLines(resort))) { selection = $0 }
+                    ResortMap(resort: resort, track: currentTrack, marker: profileMarker, follow: $follow, overlays: overlays(resort)) { selection = $0 }
                         .sunUpdates()
                 }
             }
@@ -131,12 +134,22 @@ struct TodayView: View {
                 if active { environment.compass.start() } else { environment.compass.stop() }
             }
             .onChange(of: finishedDay?.id) { applyTestSelection(resort) }
-            .sheet(item: $selection) { item in
-                ElementDetailSheet(resort: resort, selection: item).presentationDetents([.medium, .large])
-            }
+            .elementSheet($selection, resort: resort, marker: $profileMarker)
+            .onChange(of: selection) { _, new in highlight = new.map { MapHighlight($0, resort: resort) } }
+            .onChange(of: isInterrupted) { _, interrupted in if interrupted { selection = nil } }
         } else {
             AlpineScene(showRun: true, fadeToPage: false)
         }
+    }
+
+    private func overlays(_ resort: Resort) -> MapOverlays {
+        MapOverlays(route: environment.navigation.route?.line ?? [], friends: environment.friendPins,
+                    sun: environment.sun.isOn ? environment.sun.snapshot : nil, closed: environment.closedLines(resort), highlight: highlight)
+    }
+
+    /// Das Pistenblatt bleibt lange offen, und iOS zeigt immer nur eines: Wichtigeres muss es sofort schließen.
+    private var isInterrupted: Bool {
+        tracking.fallAlert != nil || finishedDay != nil || environment.router.showsEmergency || environment.router.tab != .today
     }
 
     private func topBar(mode: Binding<AppRouter.MapMode>) -> some View {
@@ -164,7 +177,7 @@ struct TodayView: View {
             }
             Spacer(minLength: 0)
             VStack(spacing: Spacing.m) {
-                if !fullScreen { SettingsButton(floating: true) }
+                if !fullScreen, selection == nil { SettingsButton(floating: true) }
                 if environment.defaultResort != nil {
                     if environment.router.mapMode == .map {
                         LocateButton(mode: $follow)
@@ -277,6 +290,13 @@ struct TodayView: View {
         return environment.mapSettings.onlineDetail
             ? resort.manifest.attribution + " · " + MapStyle.onlineAttribution
             : resort.manifest.attribution
+    }
+}
+
+private extension View {
+    /// Unter dem Pistenblatt unsichtbar, behält aber seinen Zustand.
+    func hidden(behindSheet covered: Bool) -> some View {
+        opacity(covered ? 0 : 1).allowsHitTesting(!covered).accessibilityHidden(covered).animation(Motion.quick, value: covered)
     }
 }
 

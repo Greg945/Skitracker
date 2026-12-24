@@ -3,10 +3,9 @@ import SwiftUI
 
 /// Höhenprofil im Pistenblatt: Linie nach Steilheit gefärbt, steilstes Stück, Flachstück. Antippen oder Ziehen zeigt eine Stelle.
 struct PisteProfileSection: View {
-    @Environment(AppEnvironment.self) private var environment
-    let resort: Resort
-    let groupKey: String
-    @State private var profiles: [PisteProfile] = []
+    let profiles: [PisteProfile]
+    /// Die gewählte Stelle, für die Karte hinter dem Blatt.
+    @Binding var marker: GeoPoint?
     @State private var part = 0
     @State private var selection: PisteProfile.Sample?
 
@@ -39,8 +38,6 @@ struct PisteProfileSection: View {
                 .padding(.vertical, Spacing.xs)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("piste.profile")
-            } else {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 180)
             }
         } header: {
             Text("Höhenprofil")
@@ -50,13 +47,8 @@ struct PisteProfileSection: View {
             }
         }
         .onChange(of: part) { selection = nil }
-        .task(id: groupKey) {
-            part = 0
-            selection = nil
-            let ways = resort.pistes.filter { $0.groupKey == groupKey }, terrain = environment.terrain(resortID: resort.id)
-            let new = await Task.detached(priority: .userInitiated) { PisteProfile.all(for: ways, terrain: terrain) }.value
-            if !Task.isCancelled { profiles = new }
-        }
+        .onChange(of: selection) { _, new in marker = new?.coordinate }
+        .onDisappear { marker = nil }
     }
 
     /// Steht fest über dem Diagramm, damit der Finger nichts verdeckt.

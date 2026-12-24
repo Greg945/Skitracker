@@ -9,10 +9,14 @@ struct ElementDetailSheet: View {
     @Query(filter: #Predicate<SkiDayRecord> { !$0.isActive && $0.trackingMode == "ski" }) private var days: [SkiDayRecord]
     let resort: Resort
     let selection: MapSelection
+    /// Im Höhenprofil gewählte Stelle, für die Karte dahinter.
+    var marker: Binding<GeoPoint?> = .constant(nil)
     @State private var stats: ElementStats?
     @State private var video: PisteVideo?
     /// Sonnenzeiten der Piste heute (nur Pisten).
     @State private var sunDay: SunDay?
+    /// Höhenprofile der Piste; leer bei Liften und kurzen Verbindungsstummeln.
+    @State private var profiles: [PisteProfile]?
 
     /// Wie viele Fahrten die Liste zeigt.
     private static let rideLimit = 30
@@ -31,10 +35,7 @@ struct ElementDetailSheet: View {
                 }
                 Group {
                     todayStatus
-                    // Stummel ohne Profil (Verbindungen unter 60 m) bekommen keinen leeren Abschnitt.
-                    if case .piste(let p) = selection, facts.length >= PisteProfile.minPisteLength {
-                        PisteProfileSection(resort: resort, groupKey: p.groupKey)
-                    }
+                    if let profiles, !profiles.isEmpty { PisteProfileSection(profiles: profiles, marker: marker) }
                     if let sunDay { SunSection(day: sunDay) }
                     switch selection {
                     case .piste(let p): piste(p, facts)
@@ -65,6 +66,12 @@ struct ElementDetailSheet: View {
                 } else {
                     video = nil
                 }
+            }
+            .task(id: selection.id) {
+                guard case .piste(let p) = selection else { profiles = []; return }
+                let ways = resort.pistes.filter { $0.groupKey == p.groupKey }, terrain = environment.terrain(resortID: resort.id)
+                let new = await Task.detached(priority: .userInitiated) { PisteProfile.all(for: ways, terrain: terrain) }.value
+                if !Task.isCancelled { profiles = new }
             }
             .task { await environment.status.refresh() }
             .task(id: selection.id) {

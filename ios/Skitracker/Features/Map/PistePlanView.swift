@@ -33,6 +33,8 @@ struct PistePlanView: View {
     let resortID: String
     /// Zählt hoch, wenn zum eigenen Standort gesprungen werden soll (Knopf auf „Heute“).
     var centerRequest = 0
+    /// Gruppe der angetippten Piste; ihre Nummern bekommen einen Ring.
+    var selected: String?
     var onSelect: (MapSelection) -> Void = { _ in }
     @State private var projection: PlanProjection?
     @State private var image: UIImage?
@@ -41,7 +43,7 @@ struct PistePlanView: View {
         Group {
             if let image {
                 ZoomableImage(image: image, marker: marker, friends: friendMarkers, sunny: sunMarkers, closed: closedMarkers,
-                              centerRequest: centerRequest, onTap: select)
+                              selected: selectedMarkers, centerRequest: centerRequest, onTap: select)
                     .accessibilityIdentifier("map.plan")
                     .overlay {
                         if let hint {
@@ -77,6 +79,13 @@ struct PistePlanView: View {
         let scale = Double(image.size.width) / georeference.width
         return (georeference.labels ?? []).filter { closed.contains($0.groupKey) }
             .map { PlanSunMarker(x: $0.x * scale, y: $0.y * scale) }
+    }
+
+    /// Nummern der angetippten Piste.
+    private var selectedMarkers: [PlanSunMarker] {
+        guard let selected, let georeference = projection?.georeference, let image else { return [] }
+        let scale = Double(image.size.width) / georeference.width
+        return (georeference.labels ?? []).filter { $0.groupKey == selected }.map { PlanSunMarker(x: $0.x * scale, y: $0.y * scale) }
     }
 
     static func attribution() -> String { String(localized: "Pistenplan © Silvrettaseilbahn AG / Bergbahnen Samnaun, nur für private Nutzung") }
@@ -153,6 +162,7 @@ struct ZoomableImage: UIViewRepresentable {
     var friends: [PlanFriendMarker] = []
     var sunny: [PlanSunMarker] = []
     var closed: [PlanSunMarker] = []
+    var selected: [PlanSunMarker] = []
     /// Zählt hoch, wenn auf die Markierung gezoomt werden soll.
     var centerRequest = 0
     /// Einfacher Tipp: Bildpunkt und aktueller Zoom.
@@ -170,6 +180,7 @@ struct ZoomableImage: UIViewRepresentable {
         context.coordinator.imageView = imageView
         imageView.layer.addSublayer(context.coordinator.sunLayer)
         imageView.layer.addSublayer(context.coordinator.closedLayer)
+        imageView.layer.addSublayer(context.coordinator.selectedLayer)
         let markerView = PlanMarkerView(frame: CGRect(x: 0, y: 0, width: 96, height: 96))
         markerView.isHidden = true
         markerView.isUserInteractionEnabled = false
@@ -197,6 +208,11 @@ struct ZoomableImage: UIViewRepresentable {
             c.closed = closed
             c.drawSun(zoom: scroll.zoomScale)
         }
+        if c.selected != selected {
+            c.selected = selected
+            c.drawSun(zoom: scroll.zoomScale)
+            c.revealSelected(in: scroll)
+        }
         c.layout(scroll)
         c.placeMarker(in: scroll)
         c.placeFriends(in: scroll)
@@ -215,6 +231,7 @@ struct ZoomableImage: UIViewRepresentable {
         var friends: [PlanFriendMarker] = []
         var sunny: [PlanSunMarker] = []
         var closed: [PlanSunMarker] = []
+        var selected: [PlanSunMarker] = []
         var onTap: (CGPoint, CGFloat) -> Void = { _, _ in }
         /// Ringe um die Nummern sonniger Pisten, im Bild (wandern und zoomen mit).
         let sunLayer: CAShapeLayer = {
@@ -231,6 +248,13 @@ struct ZoomableImage: UIViewRepresentable {
             layer.fillColor = nil
             layer.strokeColor = UIColor(Theme.ink).cgColor
             layer.lineCap = .round
+            return layer
+        }()
+        /// Kräftiger Ring um die Nummern der angetippten Piste (gewählt ist immer Kobalt).
+        let selectedLayer: CAShapeLayer = {
+            let layer = CAShapeLayer()
+            layer.fillColor = nil
+            layer.strokeColor = UIColor(Theme.cobalt).cgColor
             return layer
         }()
         private var friendViews: [String: UIView] = [:]
@@ -275,7 +299,29 @@ struct ZoomableImage: UIViewRepresentable {
             }
             closedLayer.path = cross
             closedLayer.lineWidth = max(6, 2 / zoom)
+            let rings = CGMutablePath(), radius = max(36, 14 / zoom)
+            for m in selected { rings.addEllipse(in: CGRect(x: m.x - radius, y: m.y - radius, width: 2 * radius, height: 2 * radius)) }
+            selectedLayer.path = rings
+            selectedLayer.lineWidth = max(12, 5 / zoom)
             CATransaction.commit()
+        }
+
+        /// Solange das Blatt offen ist, lässt sich der Plan weiter hochschieben, und die Nummer rückt darüber.
+        func revealSelected(in scroll: UIScrollView) {
+            let height = scroll.bounds.height
+            scroll.contentInset.bottom = selected.isEmpty ? 0 : height * MapHighlight.sheetFraction
+            let zoom = scroll.zoomScale, offset = scroll.contentOffset
+            if selected.isEmpty {
+                let lowest = max(0, scroll.contentSize.height - height)
+                if offset.y > lowest { scroll.setContentOffset(CGPoint(x: offset.x, y: lowest), animated: true) }
+                return
+            }
+            let center = CGPoint(x: offset.x + scroll.bounds.width / 2, y: offset.y + height / 3)
+            guard let m = selected.min(by: { hypot($0.x * zoom - center.x, $0.y * zoom - center.y) < hypot($1.x * zoom - center.x, $1.y * zoom - center.y) }) else { return }
+            let y = m.y * zoom - offset.y
+            if y > height * (1 - MapHighlight.sheetFraction) - 40 {
+                scroll.setContentOffset(CGPoint(x: offset.x, y: m.y * zoom - height * 0.35), animated: true)
+            }
         }
 
         @objc func tapped(_ g: UITapGestureRecognizer) {

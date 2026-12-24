@@ -46,7 +46,8 @@ struct PisteProfileTests {
         let resort = try ResortLoader().load("ischgl")
         for (key, ways) in Dictionary(grouping: resort.pistes, by: \.groupKey) {
             let facts = resort.facts(forPisteGroup: key)
-            guard facts.length >= PisteProfile.minPisteLength else { continue }
+            // Verbindungen aus einzelnen Stummeln haben keins.
+            guard ways.contains(where: { !$0.isArea && $0.length >= 80 }) else { continue }
             let all = PisteProfile.all(for: ways, terrain: nil)
             #expect(!all.isEmpty, "\(key)")
             for p in all {

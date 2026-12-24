@@ -58,13 +58,19 @@ struct DayMapView: View {
     var data: TrackData?
     @State private var track: MapTrack?
     @State private var selection: MapSelection?
+    /// Angetippte Piste (`highlight` ist die Abfahrt).
+    @State private var tapped: MapHighlight?
+    @State private var marker: GeoPoint?
+
+    private var resort: Resort? { environment.resort(id: data?.resortID ?? day.resortID) ?? environment.defaultResort }
 
     var body: some View {
         Group {
-            if let resort = environment.resort(id: data?.resortID ?? day.resortID) ?? environment.defaultResort {
+            if let resort {
                 ZStack(alignment: .bottom) {
                     if let track {
-                        ResortMap(resort: resort, track: track, fitToTrack: true) { selection = $0 }
+                        ResortMap(resort: resort, track: track, fitToTrack: true, marker: marker,
+                                  overlays: MapOverlays(highlight: tapped)) { selection = $0 }
                     } else {
                         ProgressView()
                     }
@@ -86,11 +92,8 @@ struct DayMapView: View {
                              highlight: highlight.map { $0.startIndex...$0.endIndex }, heatmap: highlight?.kind == .run,
                              topSpeed: highlight == nil ? (data == nil ? day.maxSpeed : segments.map(\.maxSpeed).max()) : nil)
         }
-        .sheet(item: $selection) { item in
-            if let resort = environment.resort(id: data?.resortID ?? day.resortID) ?? environment.defaultResort {
-                ElementDetailSheet(resort: resort, selection: item).presentationDetents([.medium, .large])
-            }
-        }
+        .elementSheet($selection, resort: resort, marker: $marker)
+        .onChange(of: selection) { _, new in tapped = new.flatMap { s in resort.map { MapHighlight(s, resort: $0) } } }
     }
 }
 

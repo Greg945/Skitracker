@@ -63,9 +63,6 @@ nonisolated struct PisteProfile: Hashable, Sendable {
         return Dictionary(grouping: samples) { Steepness(gradient: $0.gradient) }.mapValues { Double($0.count) / Double(samples.count) }
     }
 
-    /// Ab dieser Länge, m, hat jede Piste ein Profil.
-    static let minPisteLength = 80.0
-
     // MARK: Berechnen
 
     /// Das längste Profil zuerst. Leer, wenn die Piste keine Linie mit Höhen hat.
