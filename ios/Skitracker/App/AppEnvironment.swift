@@ -146,6 +146,7 @@ final class AppEnvironment {
         let region = loaded.first.flatMap { ResortRegion.around($0.manifest) }
         tracking.resortRegion = region
         tracking.downhillRides = loaded.first.map { DownhillRides(lifts: $0.lifts) }
+        tracking.liftStops = loaded.first.map { LiftStops(lifts: $0.lifts) }
         tracking.battery = BatteryMeter(store: power)
         tracking.fusion = fusion
         fusion.usesBarometer = { modeSettings.usesBarometer }

@@ -102,6 +102,7 @@ final class TrackingService {
     @ObservationIgnored var resortRegion: ResortRegion?
     /// Erkennt Talfahrten mit der Bahn, damit sie nicht als Abfahrt zählen.
     @ObservationIgnored var downhillRides: DownhillRides?
+    @ObservationIgnored var liftStops: LiftStops?
     /// Wahrscheinlicher Sturz; die Oberfläche fragt „Alles in Ordnung?“.
     var fallAlert: FallDetector.Alert? {
         didSet { fallRaised = fallAlert == nil ? nil : fallAlert == oldValue ? fallRaised : .now }
@@ -535,7 +536,7 @@ final class TrackingService {
     func currentSummary() -> DaySummary { DaySummary(segments: detectSegments()) }
 
     private func detectSegments() -> [Segment] {
-        DayAnalyzer.liveSegments(dayPoints, tuning: mode.segmentTuning, downhill: downhillRides)
+        DayAnalyzer.liveSegments(dayPoints, tuning: mode.segmentTuning, downhill: downhillRides, stops: mode == .ski ? liftStops : nil)
     }
 
     private func publish() {

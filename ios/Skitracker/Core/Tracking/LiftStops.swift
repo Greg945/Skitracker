@@ -1,0 +1,111 @@
+import Foundation
+
+/// Trasse eines Lifts von der Tal- zur Bergstation, in Metern.
+nonisolated struct LiftLine: Sendable {
+    let key: String
+    private let projection: LocalProjection
+    private let line: [(east: Double, north: Double)]
+    /// Strecke bis zu jedem Punkt der Linie, m.
+    private let along: [Double]
+    var length: Double { along.last ?? 0 }
+
+    init?(_ lift: Lift, minLength: Double = 200) {
+        guard let first = lift.line.first, lift.line.count >= 2 else { return nil }
+        let projection = LocalProjection(origin: first)
+        let line = lift.line.map { projection.project($0) }
+        var along = [0.0]
+        for (a, b) in zip(line, line.dropFirst()) { along.append(along.last! + hypot(b.east - a.east, b.north - a.north)) }
+        guard along.last! > minLength else { return nil }
+        key = lift.groupKey
+        self.projection = projection
+        self.line = line
+        self.along = along
+    }
+
+    /// Abstand zur Trasse und Strecke ab der Talstation, m.
+    func position(of c: GeoPoint) -> (offset: Double, along: Double)? {
+        let q = projection.project(c)
+        var best: (offset: Double, along: Double)?
+        for i in 1..<line.count {
+            let a = line[i - 1], b = line[i]
+            let dx = b.east - a.east, dy = b.north - a.north
+            let length2 = dx * dx + dy * dy
+            guard length2 > 0 else { continue }
+            let t = max(0, min(1, ((q.east - a.east) * dx + (q.north - a.north) * dy) / length2))
+            let offset = hypot(a.east + t * dx - q.east, a.north + t * dy - q.north)
+            if offset < (best?.offset ?? .infinity) { best = (offset, along[i - 1] + t * length2.squareRoot()) }
+        }
+        return best
+    }
+}
+
+/// Fügt Liftfahrten zusammen, bei denen der Lift unterwegs stehen blieb. Aus Tempo und Höhe allein sieht das aus wie zwei
+/// Liftfahrten mit Anstehen dazwischen. Entscheidend ist der Ort: Mitten auf der Trasse steigt niemand um.
+nonisolated struct LiftStops: Sendable {
+    struct Tuning: Sendable {
+        /// So nah muss man an der Trasse sein, m.
+        var maxOffset: Double = 40
+        /// Näher an einer Station kann es ein echter Umstieg sein, m.
+        var stationMargin: Double = 80
+        /// So weit vor und nach dem Halt muss man derselben Trasse bergauf folgen, m.
+        var minProgress: Double = 60
+        /// So weit streut das GPS im Stand, m.
+        var maxDrift: Double = 60
+        /// Länger steht kein Lift, ohne dass geräumt wird, s.
+        var maxStop: TimeInterval = 90 * 60
+
+        static let standard = Tuning()
+    }
+
+    private let lines: [LiftLine]
+    let tuning: Tuning
+
+    init(lifts: [Lift], tuning: Tuning = .standard) {
+        lines = lifts.compactMap { LiftLine($0) }
+        self.tuning = tuning
+    }
+
+    func apply(to segments: [Segment], points: [TrackPoint], tuning segmentTuning: SegmentTuning) -> [Segment] {
+        var segs = segments
+        var i = 0
+        while i < segs.count {
+            guard Self.canRide(segs[i].kind), let next = continuation(after: i, in: segs, points: points) else { i += 1; continue }
+            segs.replaceSubrange(i...next, with: [SegmentDetector.makeSegment(.lift, points, segs[i].startIndex, segs[next].endIndex, segmentTuning)])
+            // Ein Lift kann mehrmals stehen: denselben Abschnitt noch einmal prüfen.
+        }
+        return segs
+    }
+
+    /// Kurze Stücke vor oder nach dem Halt hält die Erkennung für Gehen, weil sie zu wenig steigen.
+    private static func canRide(_ kind: SegmentKind) -> Bool { kind == .lift || kind == .walk }
+
+    /// Abschnitt, in dem die Fahrt nach einem Halt weitergeht.
+    private func continuation(after i: Int, in segs: [Segment], points: [TrackPoint]) -> Int? {
+        var j = i + 1
+        while j < segs.count, segs[j].kind == .pause || segs[j].kind == .queue { j += 1 }
+        guard j > i + 1, j < segs.count, Self.canRide(segs[j].kind), segs[i].kind == .lift || segs[j].kind == .lift,
+              segs[j].endIndex < points.count,
+              segs[j].start.timeIntervalSince(segs[i].end) <= tuning.maxStop else { return nil }
+        let stop = segs[i + 1].startIndex...segs[j - 1].endIndex
+        let at = points[stop.lowerBound].coordinate
+        guard points[stop].allSatisfy({ GeoMath.distance($0.coordinate, at) <= tuning.maxDrift }) else { return nil }
+        let rides = lines.contains { line in
+            guard let s = position(at, on: line), s >= tuning.stationMargin, s <= line.length - tuning.stationMargin else { return false }
+            return follows(segs[i], points: points, line: line) { $0 <= s - tuning.minProgress }
+                && follows(segs[j], points: points, line: line) { $0 >= s + tuning.minProgress }
+        }
+        return rides ? j : nil
+    }
+
+    /// Ob der Abschnitt an der Trasse liegt und die verlangte Stelle erreicht. Gehen muss ganz an der Trasse liegen,
+    /// sonst würde der Weg zum Lift mitgezählt.
+    private func follows(_ s: Segment, points: [TrackPoint], line: LiftLine, reaches: (Double) -> Bool) -> Bool {
+        let positions = points[s.startIndex...s.endIndex].map { position($0.coordinate, on: line) }
+        guard positions.contains(where: { $0.map(reaches) == true }) else { return false }
+        return s.kind == .lift || positions.allSatisfy { $0 != nil }
+    }
+
+    private func position(_ c: GeoPoint, on line: LiftLine) -> Double? {
+        line.position(of: c).flatMap { $0.offset <= tuning.maxOffset ? $0.along : nil }
+    }
+}

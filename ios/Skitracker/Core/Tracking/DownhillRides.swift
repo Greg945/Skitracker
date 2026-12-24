@@ -26,29 +26,12 @@ nonisolated struct DownhillRides: Sendable {
         static let standard = Tuning()
     }
 
-    private struct Section: Sendable {
-        var key: String
-        var projection: LocalProjection
-        var line: [(east: Double, north: Double)]
-        /// Strecke bis zu jedem Punkt der Linie, m.
-        var along: [Double]
-        var length: Double { along.last ?? 0 }
-    }
-
-    private let sections: [Section]
+    private let sections: [LiftLine]
     let tuning: Tuning
 
     init(lifts: [Lift], tuning: Tuning = .standard) {
         self.tuning = tuning
-        sections = lifts.compactMap { lift in
-            guard [.cableCar, .gondola, .mixedLift].contains(lift.kind), let first = lift.line.first, lift.line.count >= 2 else { return nil }
-            let projection = LocalProjection(origin: first)
-            let line = lift.line.map { projection.project($0) }
-            var along = [0.0]
-            for (a, b) in zip(line, line.dropFirst()) { along.append(along.last! + hypot(b.east - a.east, b.north - a.north)) }
-            guard along.last! > 200 else { return nil }
-            return Section(key: lift.groupKey, projection: projection, line: line, along: along)
-        }
+        sections = lifts.filter { [.cableCar, .gondola, .mixedLift].contains($0.kind) }.compactMap { LiftLine($0) }
     }
 
     /// Ersetzt in den Abfahrten jede Talfahrt durch eine Liftfahrt; der Rest der Abfahrt bleibt.
@@ -92,7 +75,7 @@ nonisolated struct DownhillRides: Sendable {
         return out.map(\.range)
     }
 
-    private func rides(along section: Section, points: [TrackPoint], range: ClosedRange<Int>) -> [ClosedRange<Int>] {
+    private func rides(along section: LiftLine, points: [TrackPoint], range: ClosedRange<Int>) -> [ClosedRange<Int>] {
         var out: [ClosedRange<Int>] = []
         var start: Int?
         var last = range.lowerBound   // letzter Punkt an der Trasse
@@ -109,7 +92,7 @@ nonisolated struct DownhillRides: Sendable {
             out.append(a...last)
         }
         for i in range {
-            guard let p = position(of: points[i].coordinate, on: section), p.offset <= tuning.maxOffset else {
+            guard let p = section.position(of: points[i].coordinate), p.offset <= tuning.maxOffset else {
                 guard start != nil else { continue }
                 if points[i].timestamp.timeIntervalSince(points[last].timestamp) <= tuning.maxOutlierTime { outliers += 1 } else { close() }
                 continue
@@ -129,22 +112,6 @@ nonisolated struct DownhillRides: Sendable {
         }
         close()
         return out
-    }
-
-    /// Abstand zur Trasse und Strecke ab der Talstation, m.
-    private func position(of c: GeoPoint, on s: Section) -> (offset: Double, along: Double)? {
-        let q = s.projection.project(c)
-        var best: (offset: Double, along: Double)?
-        for i in 1..<s.line.count {
-            let a = s.line[i - 1], b = s.line[i]
-            let dx = b.east - a.east, dy = b.north - a.north
-            let length2 = dx * dx + dy * dy
-            guard length2 > 0 else { continue }
-            let t = max(0, min(1, ((q.east - a.east) * dx + (q.north - a.north) * dy) / length2))
-            let offset = hypot(a.east + t * dx - q.east, a.north + t * dy - q.north)
-            if offset < (best?.offset ?? .infinity) { best = (offset, s.along[i - 1] + t * length2.squareRoot()) }
-        }
-        return best
     }
 
     /// Was von der Abfahrt übrig bleibt: der Weg zur Bahn oder von ihr weg, meist mit etwas Warten.

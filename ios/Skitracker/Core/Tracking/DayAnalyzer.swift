@@ -8,7 +8,8 @@ nonisolated struct DayAnalyzer: Sendable {
     /// 5: Höhe nachträglich geprüft (`VerticalReanalysis`, KORREKTUR2 1.3).
     /// 6: Talfahrten mit einer Kabinenbahn sind Liftfahrten (`DownhillRides`), Autofahrten zum Skigebiet
     /// weder Lift noch Abfahrt.
-    static let version = 6
+    /// 7: Bleibt ein Lift unterwegs stehen, ist es eine Liftfahrt (`LiftStops`).
+    static let version = 7
 
     var tuning: SegmentTuning = .standard
     /// Liefert das Skigebiet zu den Punkten (oder nil, dann ohne Zuordnung).
@@ -36,10 +37,12 @@ nonisolated struct DayAnalyzer: Sendable {
 
     /// Abschnitte des laufenden Tages. Höhe aus dem GPS wird vorher geglättet wie am Tagesende, sonst teilt ihr
     /// Rauschen Lifte bei gedrosseltem GPS in mehrere.
-    static func liveSegments(_ input: [TrackPoint], tuning: SegmentTuning = .standard, downhill: DownhillRides? = nil) -> [Segment] {
+    static func liveSegments(_ input: [TrackPoint], tuning: SegmentTuning = .standard, downhill: DownhillRides? = nil,
+                             stops: LiftStops? = nil) -> [Segment] {
         let points = input.contains { $0.altitudeSource == .gps }
             ? VerticalReanalysis.analyze(input, checksBarometer: false).points : input
-        let segments = SegmentDetector.detect(points, tuning: tuning)
+        let detected = SegmentDetector.detect(points, tuning: tuning)
+        let segments = stops?.apply(to: detected, points: points, tuning: tuning) ?? detected
         return downhill?.apply(to: segments, points: points, tuning: tuning) ?? segments
     }
 
@@ -52,6 +55,7 @@ nonisolated struct DayAnalyzer: Sendable {
             return Result(segments: segments, altitudeSpans: vertical.spans, correctedElevation: elevation)
         }
         segments = Self.excludeTravel(segments, points: points, resort: resort)
+        segments = LiftStops(lifts: resort.lifts).apply(to: segments, points: points, tuning: tuning)
         segments = DownhillRides(lifts: resort.lifts).apply(to: segments, points: points, tuning: tuning)
         segments = Self.match(segments, points: points, resort: resort)
         return Result(segments: segments, resortID: resort.id, altitudeSpans: vertical.spans, correctedElevation: elevation)

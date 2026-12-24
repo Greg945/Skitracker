@@ -45,6 +45,46 @@ struct DownhillRidesTests {
         #expect(DaySummary(segments: result.segments).runs.isEmpty)
     }
 
+    /// Fährt die Trasse bergauf und bleibt an den genannten Stellen (Anteil der Strecke) stehen.
+    private func rideUp(_ lift: Lift, stopsAt stops: [Double], seconds: Int) -> [TrackPoint] {
+        let up = ride(along: lift.line, from: 2000, to: 2500, speed: 5, start: t0)
+        var points: [TrackPoint] = [], delay = 0.0
+        for (i, p) in up.enumerated() {
+            var p = p
+            p.timestamp += delay
+            points.append(p)
+            if stops.contains(where: { Int($0 * Double(up.count)) == i }) {
+                points += stand(at: p, seconds: seconds)
+                delay += Double(seconds)
+            }
+        }
+        return points
+    }
+
+    @Test func liftStandingStillOnTheWayIsOneRide() throws {
+        let r = try resort()
+        let lift = try #require(r.lifts.filter { $0.kind == .chairLift }.max { $0.length < $1.length })
+        let points = rideUp(lift, stopsAt: [0.3, 0.7], seconds: 150)
+        #expect(SegmentDetector.detect(points).count { $0.kind == .lift } == 3)
+        let result = DayAnalyzer(resortFor: { _ in r }).analyze(points)
+        #expect(result.segments.map(\.kind) == [.lift])
+        #expect(result.segments.first?.primaryKey == lift.groupKey)
+        #expect(WaitTimes(days: [.init(id: UUID(), date: t0, segments: result.segments)]).total == 0)
+    }
+
+    /// An der Station umsteigen und wieder anstehen bleibt getrennt.
+    @Test func changingLiftsAtAStationStaysTwoRides() throws {
+        let r = try resort()
+        let lift = try #require(r.lifts.filter { $0.kind == .chairLift }.max { $0.length < $1.length })
+        var points = rideUp(lift, stopsAt: [], seconds: 0)
+        points += stand(at: points.last!, seconds: 200)
+        let top = points.last!
+        let next = GeoMath.destination(from: top.coordinate, bearing: 0, distance: 1500)
+        points += ride(along: [top.coordinate, next], from: top.altitude, to: top.altitude + 400, speed: 5, start: top.timestamp + 1)
+        let kinds = LiftStops(lifts: r.lifts).apply(to: SegmentDetector.detect(points), points: points, tuning: .standard).map(\.kind)
+        #expect(kinds == [.lift, .queue, .lift])
+    }
+
     /// Kurzes Warten an der Bergstation verschmilzt sonst Abfahrt und Talfahrt.
     @Test func skiingToTheStationStaysARun() throws {
         let r = try resort()
