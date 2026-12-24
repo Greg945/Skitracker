@@ -246,10 +246,35 @@ final class TrackingService {
         }
     }
 
+    /// So lange nach dem letzten Punkt geht ein Skitag auch über Mitternacht weiter, s.
+    static let resumeOvernight: TimeInterval = 2 * 3600
+
+    /// Ob ein offener Tag nicht mehr von heute ist, z. B. weil gestern der Akku leer war.
+    static func isOver(lastPoint: Date, now: Date, calendar: Calendar = .current) -> Bool {
+        !calendar.isDate(lastPoint, inSameDayAs: now) && now.timeIntervalSince(lastPoint) > resumeOvernight
+    }
+
+    /// Offene Tage von früher abschließen, sonst liefe der alte Skitag heute weiter und zwei Tage würden zu einem.
+    private func closeOldDays(now: Date) {
+        for day in ((try? repository.allDays()) ?? []).filter(\.isActive) {
+            let points = repository.storedPoints(of: day)
+            guard Self.isOver(lastPoint: points.last?.timestamp ?? day.startDate, now: now) else { continue }
+            log(.day, "Skitag vom \(day.startDate.formatted(date: .abbreviated, time: .shortened)) nachträglich abgeschlossen, \(points.count) Punkte")
+            if points.isEmpty {
+                try? repository.delete(day)
+            } else {
+                try? repository.finish(day, engine: repository.engine(of: day) ?? TrackingEngine(tuning: trackingTuning(for: day.mode)), remaining: [])
+                day.endDate = points.last?.timestamp
+            }
+        }
+    }
+
     /// Nach einem App-Neustart eine laufende Aufzeichnung fortsetzen.
     /// DEVICE-VERIFY: Neustart im Hintergrund durch iOS (Standort-Relaunch).
-    func restoreIfNeeded() async {
-        guard state == .idle, let day = try? repository.activeDay() else { return }
+    func restoreIfNeeded(now: Date = .now) async {
+        guard state == .idle else { return }
+        closeOldDays(now: now)
+        guard let day = try? repository.activeDay() else { return }
         state = .starting
         mode = day.mode
         engine = repository.engine(of: day) ?? TrackingEngine(tuning: trackingTuning(for: mode))

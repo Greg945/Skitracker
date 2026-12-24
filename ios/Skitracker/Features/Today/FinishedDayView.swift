@@ -38,6 +38,7 @@ struct FinishedDayView: View {
                     Button {
                         dismiss()
                         environment.router.historyPage = .days
+                        environment.router.openDay = day.id
                         environment.router.tab = .history
                     } label: { Label("Ganzen Tag ansehen", systemImage: "calendar") }
                         .buttonStyle(PrimaryButtonStyle())

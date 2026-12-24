@@ -91,6 +91,11 @@ struct HistoryView: View {
             .navigationDestination(for: UUID.self) { id in
                 if let day = allDays.first(where: { $0.id == id }) { DayDetailView(day: day) }
             }
+            .onChange(of: router.openDay, initial: true) { _, id in
+                guard let id else { return }
+                router.openDay = nil
+                path = NavigationPath([id])
+            }
             .task(id: days.map(\.id)) {
                 totals = SeasonTotals.compute(days: days, environment: environment)
                 overall = days.count == allDays.count ? totals : SeasonTotals.compute(days: allDays, environment: environment)

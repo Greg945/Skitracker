@@ -50,6 +50,8 @@ final class AppRouter {
     var season: SeasonFilter = .latest
     /// „Heute“ zeigt die Karte oder den offiziellen Pistenplan.
     var mapMode: MapMode = .map
+    /// Dieser Skitag soll im Verlauf aufgehen (danach wieder nil).
+    var openDay: UUID?
     /// Notfall-Blatt auf „Heute“ (Knopf oder Siri).
     var showsEmergency = false
 

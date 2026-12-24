@@ -53,6 +53,37 @@ struct TrackingServiceTests {
         #expect(try other.allDays().isEmpty)
     }
 
+    /// Gestern war der Akku leer: Heute beginnt kein Anhängsel an den alten Tag.
+    @Test func yesterdaysOpenDayIsClosedInsteadOfResumed() async throws {
+        let repo = DayRepository(container: try PersistenceController.makeContainer(inMemory: true))
+        let yesterday = Date.now.addingTimeInterval(-26 * 3600)
+        let day = try repo.startDay(at: yesterday)
+        var engine = TrackingEngine()
+        for i in 0..<40 {
+            engine.process(.location(LocationReading(timestamp: yesterday + Double(i), coordinate: GeoPoint(latitude: 46.98 + Double(i) * 1e-4, longitude: 10.32),
+                                                     altitude: 2300, horizontalAccuracy: 5, verticalAccuracy: 5, speed: 11, speedAccuracy: 0.5)))
+        }
+        try repo.append(engine.drainPoints(), engine: engine, to: day)
+        let empty = try repo.startDay(at: yesterday)
+        let emptyID = empty.id
+
+        let service = TrackingService(repository: repo) { [] }
+        await service.restoreIfNeeded()
+        #expect(service.state == .idle)
+        #expect(!day.isActive && day.pointCount == 40)
+        #expect(abs(try #require(day.endDate).timeIntervalSince(yesterday + 39)) < 1)
+        #expect(try repo.day(id: emptyID) == nil)
+    }
+
+    @Test func openDayIsOnlyOverOnAnotherDay() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Vienna")!
+        func at(_ day: Int, _ hour: Int) -> Date { calendar.date(from: DateComponents(year: 2027, month: 1, day: day, hour: hour))! }
+        #expect(!TrackingService.isOver(lastPoint: at(5, 9), now: at(5, 15), calendar: calendar))
+        #expect(!TrackingService.isOver(lastPoint: at(5, 23), now: at(6, 0), calendar: calendar))
+        #expect(TrackingService.isOver(lastPoint: at(5, 16), now: at(6, 9), calendar: calendar))
+    }
+
     @Test func locationProblems() {
         #expect(PermissionsService.problem(location: .denied, precise: true) == .denied)
         #expect(PermissionsService.problem(location: .whenInUse, precise: false) == .imprecise)
