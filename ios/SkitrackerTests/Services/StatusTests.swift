@@ -140,6 +140,16 @@ struct StatusTests {
         #expect(b.latest < a.latest - 1800)
     }
 
+    @Test func reminderAlsoComesWhenItIsAlreadyTight() {
+        let latest = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let info = WayHomeService.Info(latest: latest, base: .ischgl, lift: "Höllbodenbahn", isLive: true)
+        #expect(WayHomeService.reminder(info, now: latest - 45 * 60) == nil)
+        #expect(WayHomeService.reminder(info, now: latest - 20 * 60)?.hasPrefix("Fahr spätestens um") == true)
+        #expect(WayHomeService.reminder(info, now: latest + 5 * 60) == "Fahr jetzt gleich los: Höllbodenbahn ist für den Weg nach Ischgl schon knapp.")
+        #expect(WayHomeService.reminder(info, now: latest + 25 * 60) == nil)
+        #expect(WayHomeService.reminder(.init(latest: latest, base: .ischgl, lift: nil, isLive: true), now: latest) == nil)
+    }
+
     @Test func noWayHomeWhenAllLiftsAreClosed() throws {
         let (home, resort) = try home { $0 = $0.mapValues { _ in 0 } }
         #expect(try home.latestDeparture(from: bottom("lift:M2", resort)) == nil)

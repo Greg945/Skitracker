@@ -4,11 +4,12 @@ import Foundation
 /// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
-    static let number = "4.44"
-    static let build = 82
+    static let number = "4.45"
+    static let build = 83
     static let date = "24.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.45: Die Heimweg-Mitteilung kommt auch, wenn es plötzlich knapp wird, z. B. nach dem Wechsel auf die andere Bergseite",
         "4.44: Strecke stimmt auch bei Funklöchern: Was ohne GPS gefahren wurde, fehlte bisher oder wurde geschätzt",
         "4.43: Einstellungen → Automatik: „Nach Abbruch weiter aufzeichnen“ einschalten, dann macht die App nach einem Abbruch von selbst weiter",
         "4.42: Nach einem Sturz ohne Antwort bleibt dein Ort für die Crew sichtbar, auch wenn das GPS im Liegen schweigt",

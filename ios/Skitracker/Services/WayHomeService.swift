@@ -32,6 +32,8 @@ final class WayHomeService {
 
     /// So viel vorher kommt die Mitteilung, s.
     static let reminderLead: TimeInterval = 30 * 60
+    /// So lange nach der spätesten Zeit lohnt es sich noch, sofort loszufahren (Reserve von zwei Liften), s.
+    static let lateLimit: TimeInterval = 20 * 60
     static let notificationID = "wayhome.reminder"
     static let updateInterval: TimeInterval = 60
 
@@ -113,15 +115,24 @@ final class WayHomeService {
         return .init(start: now.timeIntervalSince(SunService.calendar.startOfDay(for: now)), closing: hours.updated(with: live), home: model)
     }
 
-    private func remindIfNeeded(_ info: Info, now: Date) {
-        guard remind, let lift = info.lift else { return }
+    /// Text der Mitteilung, nil = (noch) keine. Auch kurz nach der spätesten Zeit: Sie enthält eine Reserve, und wer eben erst auf die
+    /// andere Bergseite gefahren ist, hatte noch keine Warnung.
+    static func reminder(_ info: Info, now: Date) -> String? {
+        guard let lift = info.lift else { return nil }
         let left = info.remaining(at: now)
-        guard left > 0, left <= Self.reminderLead else { return }
+        guard left <= reminderLead, left > -lateLimit else { return nil }
+        return left > 0
+            ? String(localized: "Fahr spätestens um \(SunText.time(info.latest)) Uhr los, sonst wird \(lift) knapp für den Weg nach \(info.base.title).")
+            : String(localized: "Fahr jetzt gleich los: \(lift) ist für den Weg nach \(info.base.title) schon knapp.")
+    }
+
+    private func remindIfNeeded(_ info: Info, now: Date) {
+        guard remind, let text = Self.reminder(info, now: now) else { return }
         if let last = remindedOn, SunService.calendar.isDate(last, inSameDayAs: now) { return }
         remindedOn = now
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Zeit für den Heimweg")
-        content.body = String(localized: "Fahr spätestens um \(SunText.time(info.latest)) Uhr los, sonst wird \(lift) knapp für den Weg nach \(info.base.title).")
+        content.body = text
         content.sound = .default
         content.interruptionLevel = .timeSensitive
         Task { try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.notificationID, content: content, trigger: nil)) }
