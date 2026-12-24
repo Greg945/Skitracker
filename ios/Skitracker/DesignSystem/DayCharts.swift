@@ -167,7 +167,7 @@ struct JumpDotChart: View {
                                     }
                             }
                             if dots == 0 {
-                                Circle().strokeBorder(Theme.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                                Circle().strokeBorder(Theme.quiet, style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
                                     .frame(width: 9, height: 9)
                             }
                         }

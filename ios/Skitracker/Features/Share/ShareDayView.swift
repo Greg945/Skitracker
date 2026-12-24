@@ -159,7 +159,7 @@ struct TrackSketch: View {
                 var path = Path()
                 path.move(to: pt(s.startIndex))
                 for i in s.startIndex + 1...hi { path.addLine(to: pt(i)) }
-                ctx.stroke(path, with: .color(s.kind == .lift ? Theme.lift : Theme.textTertiary.opacity(0.6)),
+                ctx.stroke(path, with: .color(s.kind == .lift ? Theme.lift : Theme.quiet.opacity(0.6)),
                            style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: s.kind == .lift ? [3, 3] : []))
             }
             for s in segs where s.kind == .run {

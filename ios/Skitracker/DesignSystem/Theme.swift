@@ -60,7 +60,10 @@ enum Theme {
     // Text
     static let textPrimary = Color(hex: 0x14182E)
     static let textSecondary = Color(hex: 0x555A72)
-    static let textTertiary = Color(hex: 0x9398AD)
+    /// Nebensächliches, aber lesbar: mindestens 4,5 : 1 auf Weiß, Papier und `field`.
+    static let textTertiary = Color(hex: 0x666B83)
+    /// Hilfslinien und ruhige Flächen, nie Schrift (nur 2,9 : 1).
+    static let quiet = Color(hex: 0x9398AD)
     static let onInk = Color.white
     static let onAccent = Color.white
 
@@ -77,7 +80,7 @@ enum Theme {
     /// Anstehen: Beere, damit es nicht wie eine rote Piste oder eine Warnung aussieht.
     static let queue = Color(hex: 0xB8408F)
     static let walk = Color(hex: 0x2E8A57)
-    static let success = Color(hex: 0x2E8A57)
+    static let success = Color(hex: 0x267A4B)
     /// Achtung, aber kein Notfall: dunkle Beere (kein Orange, das gehört den Skirouten).
     static let warning = Color(hex: 0x9A2F7A)
     static let danger = Color(hex: 0xD9363E)

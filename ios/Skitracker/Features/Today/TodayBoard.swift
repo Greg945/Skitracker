@@ -16,6 +16,7 @@ struct TodayBoard: View {
     let onStop: () -> Void
     let onOpenRuns: () -> Void
     @State private var selectedRun: Int?
+    @State private var showsAllNotes = false
     /// Pisten der fertigen Abfahrten, je Startzeit.
     @State private var runMatches: [Date: DayAnalyzer.FinishedRun] = [:]
 
@@ -70,6 +71,7 @@ struct TodayBoard: View {
             if !Task.isCancelled { runMatches = matches }
         }
         .sensoryFeedback(.selection, trigger: size)
+        .onChange(of: size) { showsAllNotes = false }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today.board")
     }
@@ -260,30 +262,71 @@ struct TodayBoard: View {
 
     // MARK: Hinweise
 
-    /// Nur was jetzt wichtig ist, je eine Zeile.
-    @ViewBuilder
+    /// So viele Hinweise stehen auf der normalen Tafel, sonst verdecken sie die Karte.
+    private static let shownNotes = 2
+
+    /// Die wichtigsten Hinweise, der Rest auf Antippen (hochgezogen immer alle).
     private var notes: some View {
+        Group(subviews: allNotes) { all in
+            let shown = size == .large || showsAllNotes || all.count <= Self.shownNotes ? all.count : Self.shownNotes
+            ForEach(all.prefix(shown)) { $0 }
+            if shown < all.count {
+                let more = all.count - shown
+                Button {
+                    withAnimation(Motion.enter) { showsAllNotes = true }
+                } label: {
+                    Label(more == 1 ? "1 weiterer Hinweis" : "\(more) weitere Hinweise", systemImage: "chevron.down")
+                        .font(.footnote.weight(.bold)).foregroundStyle(Theme.accentText)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("today.moreNotes")
+            }
+        }
+    }
+
+    /// Nur was jetzt zählt, je eine Zeile. Die Reihenfolge ist die Wichtigkeit: Menschen, Datenverlust, Heimweg, Akku, dann Auskünfte.
+    @ViewBuilder
+    private var allNotes: some View {
+        FriendFallBanner()
+        if environment.settings.replayFileName == nil, let problem = environment.permissions.locationProblem {
+            Button { openURL(URL(string: UIApplication.openSettingsURLString)!) } label: {
+                Banner(text: problem.text, systemImage: "location.slash.fill", tint: Theme.danger)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Öffnet die iOS-Einstellungen")
+            .accessibilityIdentifier("today.locationProblem")
+        }
+        if let storage = environment.storageError {
+            Banner(text: String(localized: "Speicher nicht verfügbar, Skitage werden nicht gesichert: \(storage)"),
+                   systemImage: "externaldrive.badge.exclamationmark", tint: Theme.danger)
+        }
+        if let error = tracking.errorMessage {
+            Banner(text: error, systemImage: "exclamationmark.triangle", tint: Theme.danger)
+        }
+        if let warning = environment.storageWarning {
+            Banner(text: warning, systemImage: "internaldrive", tint: Theme.warning)
+                .accessibilityIdentifier("today.lowStorage")
+        }
+        if let info = environment.wayHome.info, info.lift != nil, (0...3600).contains(info.remaining(at: .now)), isRecording, size == .normal {
+            WayHomeRow()
+        }
+        if isRecording, let battery = tracking.batteryOutlook, battery.isTooShort {
+            Banner(text: environment.power.power.activeProfile() == .batterySaver || tracking.savingReason != nil
+                       ? String(localized: "Der Akku reicht nur bis etwa \(battery.lastsUntil.formatted(date: .omitted, time: .shortened)).")
+                       : String(localized: "Der Akku reicht nur bis etwa \(battery.lastsUntil.formatted(date: .omitted, time: .shortened)). Der Akku-Sparer in den Einstellungen hilft."),
+                   systemImage: "battery.25percent", tint: Theme.warning)
+                .accessibilityIdentifier("today.batteryShort")
+        }
+        if environment.settings.replayFileName == nil, environment.permissions.locationProblem == nil, isRecording, tracking.metrics.pointCount == 0 {
+            Banner(text: String(localized: "Suche GPS … Am besten kurz unter freiem Himmel warten."), systemImage: "location.magnifyingglass", tint: Theme.accent)
+                .accessibilityIdentifier("today.searchingGPS")
+        }
         if let profile = environment.signature.profile, profile.needsWarning() {
             Banner(text: profile.warningText, systemImage: "clock.badge.exclamationmark")
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("today.signatureWarning")
-        }
-        FriendFallBanner()
-        if environment.settings.replayFileName == nil {
-            if let problem = environment.permissions.locationProblem {
-                Button { openURL(URL(string: UIApplication.openSettingsURLString)!) } label: {
-                    Banner(text: problem.text, systemImage: "location.slash.fill", tint: Theme.danger)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Öffnet die iOS-Einstellungen")
-                .accessibilityIdentifier("today.locationProblem")
-            } else if isRecording, tracking.metrics.pointCount == 0 {
-                Banner(text: String(localized: "Suche GPS … Am besten kurz unter freiem Himmel warten."), systemImage: "location.magnifyingglass", tint: Theme.accent)
-                    .accessibilityIdentifier("today.searchingGPS")
-            }
-        }
-        if let info = environment.wayHome.info, info.lift != nil, (0...3600).contains(info.remaining(at: .now)), isRecording, size == .normal {
-            WayHomeRow()
         }
         if isRecording ? tracking.mode == .walkingTest : environment.settings.walkingTest {
             Banner(text: String(localized: "Testmodus Gehen: Gehen zählt als Abfahrt, bergauf als Lift"),
@@ -294,36 +337,18 @@ struct TodayBoard: View {
         if !isRecording, let replay = environment.settings.replayFileName {
             Banner(text: String(localized: "Testmodus: Replay „\(replay)“ statt echter Sensoren"), systemImage: "testtube.2", tint: Theme.accent)
         }
-        if let reason = tracking.savingReason {
-            Banner(text: reason.text, systemImage: "battery.25percent", tint: Theme.warning)
-                .accessibilityIdentifier("today.autoSave")
-        }
-        if isRecording, let battery = tracking.batteryOutlook, battery.isTooShort {
-            Banner(text: environment.power.power.activeProfile() == .batterySaver || tracking.savingReason != nil
-                       ? String(localized: "Der Akku reicht nur bis etwa \(battery.lastsUntil.formatted(date: .omitted, time: .shortened)).")
-                       : String(localized: "Der Akku reicht nur bis etwa \(battery.lastsUntil.formatted(date: .omitted, time: .shortened)). Der Akku-Sparer in den Einstellungen hilft."),
-                   systemImage: "battery.25percent", tint: Theme.warning)
-                .accessibilityIdentifier("today.batteryShort")
-        }
-        if tracking.resumedAfterRestart && isRecording {
-            Banner(text: String(localized: "Aufzeichnung nach Neustart fortgesetzt"),
-                   systemImage: "arrow.clockwise", tint: Theme.accent)
-        }
-        if let storage = environment.storageError {
-            Banner(text: String(localized: "Speicher nicht verfügbar, Skitage werden nicht gesichert: \(storage)"),
-                   systemImage: "externaldrive.badge.exclamationmark", tint: Theme.danger)
-        }
-        if let warning = environment.storageWarning {
-            Banner(text: warning, systemImage: "internaldrive", tint: Theme.warning)
-                .accessibilityIdentifier("today.lowStorage")
-        }
-        if let error = tracking.errorMessage {
-            Banner(text: error, systemImage: "exclamationmark.triangle", tint: Theme.danger)
-        }
         if let reason = tracking.autoStopReason, tracking.state == .idle {
             Banner(text: reason == .leftResort ? String(localized: "Skitag automatisch beendet: Skigebiet verlassen")
                                                : String(localized: "Skitag automatisch beendet: lange keine Bewegung"),   // auch vergessene Tage
                    systemImage: "stop.circle", tint: Theme.textSecondary)
+        }
+        if let reason = tracking.savingReason {
+            Banner(text: reason.text, systemImage: "battery.25percent", tint: Theme.warning)
+                .accessibilityIdentifier("today.autoSave")
+        }
+        if tracking.resumedAfterRestart && isRecording {
+            Banner(text: String(localized: "Aufzeichnung nach Neustart fortgesetzt"),
+                   systemImage: "arrow.clockwise", tint: Theme.accent)
         }
     }
 }

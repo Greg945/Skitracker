@@ -43,7 +43,7 @@ extension SegmentKind {
         case .pause: Theme.pause
         case .queue: Theme.queue
         case .walk: Theme.walk
-        case .other: Theme.textTertiary
+        case .other: Theme.quiet
         }
     }
 }

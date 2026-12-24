@@ -118,7 +118,7 @@ private struct LeanIndicator: View {
                 let p1 = CGPoint(x: center.x + cos(a) * (radius - 10), y: center.y + sin(a) * (radius - 10))
                 let p2 = CGPoint(x: center.x + cos(a) * (radius - 16), y: center.y + sin(a) * (radius - 16))
                 var tick = Path(); tick.move(to: p1); tick.addLine(to: p2)
-                ctx.stroke(tick, with: .color(Theme.textTertiary), lineWidth: 1.5)
+                ctx.stroke(tick, with: .color(Theme.quiet), lineWidth: 1.5)
             }
             guard let lean else { return }
             let clamped = max(-60, min(60, lean))

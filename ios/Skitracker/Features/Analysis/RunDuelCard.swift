@@ -51,7 +51,7 @@ struct RunDuelCard: View {
         Chart {
             switch mode {
             case .gap:
-                RuleMark(y: .value("Gleichauf", 0)).foregroundStyle(Theme.textTertiary).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                RuleMark(y: .value("Gleichauf", 0)).foregroundStyle(Theme.quiet).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 ForEach(duel.samples) { s in
                     LineMark(x: .value("Strecke", s.distance), y: .value("Abstand", s.gap)).foregroundStyle(Theme.cobalt)
                 }
@@ -59,7 +59,7 @@ struct RunDuelCard: View {
             case .speed:
                 ForEach(duel.samples) { s in
                     LineMark(x: .value("Strecke", s.distance), y: .value("km/h", s.otherSpeed * 3.6), series: .value("Fahrt", "andere"))
-                        .foregroundStyle(Theme.textTertiary).lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                        .foregroundStyle(Theme.quiet).lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
                 }
                 ForEach(duel.samples) { s in
                     LineMark(x: .value("Strecke", s.distance), y: .value("km/h", s.speed * 3.6), series: .value("Fahrt", "diese"))

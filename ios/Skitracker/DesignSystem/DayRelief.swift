@@ -59,7 +59,7 @@ struct DayRelief: View {
         switch kind {
         case .run: Theme.run
         case .lift: Theme.lift
-        default: Theme.textTertiary
+        default: Theme.quiet
         }
     }
 }
