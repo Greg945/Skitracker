@@ -26,7 +26,8 @@ final class TrackingService {
     /// Alle Punkte des laufenden Tages (für die Karte).
     var livePoints: [TrackPoint] { dayPoints }
     /// Was man gerade macht (letzter Abschnitt).
-    var currentActivity: SegmentKind? { state == .recording ? segments.last?.kind : nil }
+    /// Kurz nach dem Einsteigen gilt die Fahrt in der Erkennung noch als Gehen; folgt man einer Trasse bergauf, ist es der Lift.
+    var currentActivity: SegmentKind? { state == .recording ? (liftStatus != nil ? .lift : segments.last?.kind) : nil }
     /// Zustand der Akku-Steuerung (Fahrt, Lift, Auto-Pause) und die aktuelle GPS-Einstellung.
     private(set) var powerState: PowerPolicy.State = .moving
     private(set) var locationConfiguration: LocationConfiguration = .balanced
@@ -714,9 +715,9 @@ final class TrackingService {
         if state == .recording, lastPublish.timeIntervalSince(lastDetection) >= Self.detectionInterval {
             segments = detectSegments()
             liveRuns = segments.count { $0.kind == .run }
-            let lift = mode == .ski && segments.last?.kind == .lift ? liftProgress?.status(dayPoints.suffix(200)) : nil
+            let lift = mode == .ski ? liftProgress?.status(dayPoints, segments: segments) : nil
             if lift != liftStatus { liftStatus = lift }
-            let piste = mode == .ski ? pisteMatcher?.currentPiste(dayPoints, segments: segments) : nil
+            let piste = mode == .ski && lift == nil ? pisteMatcher?.currentPiste(dayPoints, segments: segments) : nil
             if piste != currentPiste { currentPiste = piste }
             lastDetection = lastPublish
             trackRevision += 1

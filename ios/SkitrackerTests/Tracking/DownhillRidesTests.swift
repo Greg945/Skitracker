@@ -67,6 +67,35 @@ struct DownhillRidesTests {
         #expect(progress.status(ride(along: lift.line.reversed(), from: 2598, to: 2318, speed: 5, start: t0)) == nil)
     }
 
+    /// Schon kurz nach dem Einsteigen, wenn die Erkennung die Fahrt noch für Gehen hält; wer wirklich geht, sitzt in keinem Lift.
+    @Test func liftIsKnownSoonAfterBoarding() throws {
+        let r = try resort()
+        let lift = try #require(r.lifts.filter { $0.kind == .chairLift }.max { $0.length < $1.length })
+        let progress = LiftProgress(lifts: r.lifts)
+        let riding = Array(ride(along: lift.line, from: 2000, to: 2500, speed: 5, start: t0).prefix(35))
+        let segments = SegmentDetector.detect(riding)
+        #expect(segments.last?.kind == .walk)
+        #expect(progress.status(riding, segments: segments)?.key == lift.groupKey)
+        let walking = Array(ride(along: lift.line, from: 2000, to: 2500, speed: 1.2, start: t0).prefix(80))
+        #expect(progress.status(walking, segments: SegmentDetector.detect(walking)) == nil)
+    }
+
+    /// Ab der Mittelstation laufen A1 und A3 nebeneinander. Auch wenn der Ort näher an A3 liegt: Unten eingestiegen ist man in A1.
+    @Test func parallelLiftIsDecidedByTheWholeRide() throws {
+        let r = try resort()
+        let own = r.lifts.filter { $0.groupKey == "lift:A1" }.sorted { ($0.bottomElevation ?? 0) < ($1.bottomElevation ?? 0) }
+        let lower = try #require(own.first), upper = try #require(own.last)
+        let middle = try #require(upper.line.first)
+        let other = try #require(r.lifts.filter { $0.groupKey == "lift:A3" }.min {
+            GeoMath.distance($0.line[0], middle) < GeoMath.distance($1.line[0], middle)
+        })
+        var points = ride(along: lower.line, from: 1377, to: 1900, speed: 6, start: t0)
+        points += ride(along: other.line, from: 1900, to: 2300, speed: 6, start: points.last!.timestamp + 1).prefix(150)
+        let progress = LiftProgress(lifts: r.lifts)
+        #expect(progress.status(points.suffix(120))?.key == "lift:A3")
+        #expect(progress.status(points.suffix(120), ride: points[...])?.key == "lift:A1")
+    }
+
     /// Fährt die Trasse bergauf und bleibt an den genannten Stellen (Anteil der Strecke) stehen.
     private func rideUp(_ lift: Lift, stopsAt stops: [Double], seconds: Int) -> [TrackPoint] {
         let up = ride(along: lift.line, from: 2000, to: 2500, speed: 5, start: t0)
