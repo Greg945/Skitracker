@@ -546,6 +546,7 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 | Sensorfusion: Rauschwerte, Quaternion-Richtung, 100 Hz im Hintergrund, Rechenzeit am iPhone 14 (FUSION_PLAN) | Werte in `FusionTuning`, Richtung wird aus den Daten erkannt, Qualitätsmerkmale je Abfahrt, Checkliste `Docs/FUSION_PLAN.md` Abschnitt 11 |
 | Schwunganalyse mit iPhone am Rumpf (Körperlage statt Kantwinkel) | Ehrliche Hinweise in der Ansicht; mit Video am Berg prüfen; Gegenprobe aus der Querkraft markiert unsichere Schwünge |
 | Neustart durch iOS nach einem Abbruch (`RecordingGuard`, 4.7) | Protokoll prüfen („im Hintergrund durch iOS“); die Mitteilung nach 20 min kommt unabhängig davon. Keine Fehlmeldung in langen Pausen? |
+| iOS hält die App in Lift oder Pause an (4.51: Mindestabstand rechnet die App, nicht iOS) | Erster Skitag: im Protokoll nach Lücken und „iOS hat den Standort angehalten“ sehen, Verbrauch in Pausen vergleichen |
 | Mehr GPS-Punkte ohne Mindestabstand (4.7) kosten vielleicht Akku | Verbrauch je Profil in den Einstellungen mit den Werten vor 4.7 vergleichen |
 | Tempo nach gemeldeter Genauigkeit (4.11) nur an synthetischen Replays gemessen | Tacho am Berg beobachten; „Tempo-Sprünge“ und Messung auf der Tafel |
 | Kleine Auto-Start-Zonen (4.15): iOS meldet das Betreten nicht immer | Drehkreuze am Berg als zweite Chance; Protokoll, Zeile „Auto-Start: Zone …“ |

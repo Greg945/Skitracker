@@ -394,8 +394,11 @@ final class AppEnvironment {
     /// Quelle immer dabei (bei „Aus“ angehalten), damit „Maximal für heute“ sofort wirkt.
     func makeLiveSources(configuration: LocationConfiguration = .balanced,
                          motion: SensorPlan.MotionLevel? = nil) -> [any SensorSource] {
-        var sources: [any SensorSource] = [LiveLocationSource(configuration: configuration),
-                                           LiveAltitudeSource(), LiveActivitySource()]
+        let gps = LiveLocationSource(configuration: configuration)
+        gps.onProblem = { [weak self] text in
+            if let self, self.tracking.isRecording { self.recordingLog.add(.gps, text) }
+        }
+        var sources: [any SensorSource] = [gps, LiveAltitudeSource(), LiveActivitySource()]
         if let motion { sources.append(LiveMotionSource(level: motion)) }
         return sources
     }

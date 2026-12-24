@@ -50,3 +50,17 @@ nonisolated struct LocationConfiguration: Hashable, Codable, Sendable {
     static let batterySaver = LocationConfiguration(accuracy: .tenMeters, distanceFilter: 0)
     static let idle = LocationConfiguration(accuracy: .hundredMeters, distanceFilter: 50)
 }
+
+/// Mindestabstand zwischen zwei GPS-Punkten, in der App statt in iOS: Seit iOS 16.4 kann iOS eine App im Hintergrund anhalten, die
+/// auch größere Ortswechsel überwacht (`RecordingGuard`) und dabei grobe Genauigkeit mit `CLLocationManager.distanceFilter` verlangt.
+/// https://developer.apple.com/forums/thread/726945
+nonisolated struct DistanceGate: Sendable {
+    private var last: GeoPoint?
+
+    /// Ob der Punkt weit genug vom zuletzt durchgelassenen liegt. `minimum` 0 = jeder.
+    mutating func passes(_ point: GeoPoint, minimum: Double) -> Bool {
+        if minimum > 0, let last, GeoMath.distance(last, point) < minimum { return false }
+        last = point
+        return true
+    }
+}

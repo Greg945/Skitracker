@@ -18,6 +18,10 @@ Spart Akku durch angepasste GPS-Raten und startet/stoppt optional automatisch.
   - Rohdaten (`.skimotion`) werden nach 14 Tagen gelöscht (außer Maximal); Speicherplatz steht in den Einstellungen.
 - Die Einstellungen zeigen Akku-Sparer, Ausgewogen, Technik und (wieder seit iOS 4.5) Maximal; Benutzerdefiniert und alle
   Einzelwerte liegen unter „Erweitert“.
+- **Mindestabstand rechnet die App** (seit iOS 4.51, `DistanceGate`, nur iOS): In Lift und Pause zählt ein Punkt erst nach 50 bis 200 m. Früher stand das
+  in `CLLocationManager.distanceFilter`. Seit iOS 16.4 kann iOS eine App aber im Hintergrund anhalten, die gleichzeitig größere Ortswechsel
+  überwacht (Neustart nach Abbruch, `tracking.md`) und grobe Genauigkeit mit Mindestabstand verlangt
+  ([Apple](https://developer.apple.com/forums/thread/726945)). Was der Rest der App sieht, bleibt gleich.
 - **Kein Mindestabstand in Fahrt** (seit iOS 4.7, alle Vorlagen): Er spart am GPS-Empfänger nichts, aber im Stand fehlten die Punkte für
   Tacho, Auto-Pause und Sturz-Hinweis. In Lift und Pause bleibt das GPS gedrosselt.
 - **„Maximal für heute“**: Schalter in den Einstellungen (bis iOS 3.5 auch auf Heute), gilt bis Mitternacht, danach wieder das

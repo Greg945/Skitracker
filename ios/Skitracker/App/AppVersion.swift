@@ -4,11 +4,12 @@ import Foundation
 /// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
-    static let number = "4.50"
-    static let build = 88
+    static let number = "4.51"
+    static let build = 89
     static let date = "24.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.51: Mehr Schutz davor, dass iOS die Aufzeichnung in Liften und Pausen anhält; Standortfehler stehen im Protokoll",
         "4.50: Einstellungen → Entwickler → „Auswertung prüfen“: alle Replays und eigenen Rohdaten gegen die Sollwerte, mit und ohne Barometer",
         "4.49: Ein offener Sturz-Hinweis bleibt auch nach einem Neustart der App bestehen, die Crew sieht ihn weiter",
         "4.48: Warnung auf „Heute“, wenn am iPhone kaum noch Speicher frei ist",

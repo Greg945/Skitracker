@@ -128,7 +128,18 @@ struct PowerPolicyTests {
         #expect(PowerPolicy.configuration(for: .moving, settings: s) == LocationConfiguration(accuracy: .tenMeters, distanceFilter: 8))
     }
 
-    /// Mit Akku-Sparer liefert das echte GPS weniger Punkte. Hier wird der `distanceFilter` nachgebildet:
+    @Test func distanceGateMeasuresFromTheLastPassedPoint() {
+        var gate = DistanceGate()
+        let start = GeoPoint(latitude: 46.98, longitude: 10.32)
+        func at(_ m: Double) -> GeoPoint { GeoMath.destination(from: start, bearing: 90, distance: m) }
+        // 45 m zählt ab 0 m, nicht ab dem verworfenen Punkt bei 30 m
+        let passed = [0.0, 30, 45, 60, 80].filter { gate.passes(at($0), minimum: 50) }
+        #expect(passed == [0, 60])
+        let whileRiding = gate.passes(at(81), minimum: 0)
+        #expect(whileRiding)
+    }
+
+    /// Mit Akku-Sparer liefert das echte GPS weniger Punkte. Der `DistanceGate` ist derselbe wie in `LiveLocationSource`:
     /// Die Erkennung muss trotzdem dieselben Abfahrten und Liftfahrten finden.
     /// Auch mit ausgeschaltetem Barometer (Höhe nur aus dem GPS).
     @Test(arguments: replays, [true, false])
@@ -141,15 +152,13 @@ struct PowerPolicyTests {
         var engine = TrackingEngine()
         policy.tuning.vertical.usesBarometer = usesBarometer
         engine.tuning.vertical.usesBarometer = usesBarometer
-        var lastDelivered: GeoPoint?
+        var gate = DistanceGate()
         var kept = 0, total = 0
         for entry in log.entries {
             _ = policy.process(entry.event)
             if case .location(let r) = entry.event {
                 total += 1
-                let filter = policy.configuration.distanceFilter
-                if let last = lastDelivered, GeoMath.distance(last, r.coordinate) < filter { continue }
-                lastDelivered = r.coordinate
+                guard gate.passes(r.coordinate, minimum: policy.configuration.distanceFilter) else { continue }
                 kept += 1
             }
             _ = engine.process(entry.event)

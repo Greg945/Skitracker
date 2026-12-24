@@ -18,6 +18,10 @@ final class LiveLocationSource: NSObject, SensorSource, LocationConfigurable {
     private var backgroundSession: CLBackgroundActivitySession?
     /// Bis zum ersten frischen Punkt werden alte (zwischengespeicherte) Standorte verworfen.
     private var hadFreshFix = false
+    private var gate = DistanceGate()
+    /// Fehler und Unterbrechungen von Core Location fürs Protokoll, gleiche hintereinander nur einmal.
+    var onProblem: ((String) -> Void)?
+    private var lastProblem: String?
     private let maxAgeAtStart = TrackingTuning.standard.maxLocationAgeAtStart
 
     init(configuration: LocationConfiguration = .balanced) {
@@ -36,6 +40,8 @@ final class LiveLocationSource: NSObject, SensorSource, LocationConfigurable {
         self.continuation = continuation
         generation += 1
         hadFreshFix = false
+        gate = DistanceGate()
+        lastProblem = nil
         let current = generation
         continuation.onTermination = { _ in
             Task { @MainActor in if self.generation == current { self.stop() } }
@@ -54,6 +60,7 @@ final class LiveLocationSource: NSObject, SensorSource, LocationConfigurable {
     func stop() {
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
+        manager.showsBackgroundLocationIndicator = false   // sonst bleibt der Standort-Pfeil manchmal stehen
         backgroundSession?.invalidate()
         backgroundSession = nil
         continuation?.finish()
@@ -67,18 +74,26 @@ final class LiveLocationSource: NSObject, SensorSource, LocationConfigurable {
         case .tenMeters: manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
         case .hundredMeters: manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
         }
-        manager.distanceFilter = configuration.distanceFilter > 0
-            ? configuration.distanceFilter : kCLDistanceFilterNone
+        // `manager.distanceFilter` bleibt absichtlich unberührt, siehe `DistanceGate`.
+        // DEVICE-VERIFY: Verbrauch in Lift und Pause ohne den Mindestabstand von iOS.
     }
 
     /// `received` = Zeitpunkt des Eintreffens. Am iPhone gemessen (8.12.2026): Der erste Punkt nach
     /// dem Start war 55 s alt (Cache) und kam mehrfach mit gleichem Zeitstempel.
+    private func note(_ problem: String) {
+        guard problem != lastProblem else { return }
+        lastProblem = problem
+        onProblem?(problem)
+    }
+
     private func deliver(_ readings: [LocationReading], received: Date) {
+        if lastProblem != nil { note("Standort kommt wieder"); lastProblem = nil }
         for r in readings {
             if !hadFreshFix {
                 guard received.timeIntervalSince(r.timestamp) <= maxAgeAtStart else { continue }
                 hadFreshFix = true
             }
+            guard gate.passes(r.coordinate, minimum: configuration.distanceFilter) else { continue }
             continuation?.yield(.location(r))
         }
     }
@@ -93,6 +108,14 @@ extension LiveLocationSource: CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
         // Einzelne Fehler (z. B. kurzzeitig kein Signal) sind normal; der Manager versucht weiter.
+        let e = error as NSError
+        let text = e.domain == kCLErrorDomain && e.code == CLError.locationUnknown.rawValue ? "kein Signal"
+            : e.domain == kCLErrorDomain && e.code == CLError.denied.rawValue ? "Zugriff verweigert" : "\(e.domain) \(e.code)"
+        Task { @MainActor in self.note("Standort-Fehler: \(text)") }
+    }
+
+    nonisolated func locationManagerDidPauseLocationUpdates(_ manager: CLLocationManager) {
+        Task { @MainActor in self.note("iOS hat den Standort angehalten") }
     }
 }
 
