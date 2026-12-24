@@ -106,9 +106,9 @@ enum Theme {
     /// Schrift darauf: `onFill(_:)`.
     static let fills: [Color] = [surface, cobaltSoft, violetSoft, markerSoft]
     static func fill(_ index: Int) -> Color { fills[index % fills.count] }
-    /// Lesbare Schrift auf einer Füllung: weiß auf Kobalt, Violett und Tinte, sonst Tinte.
+    /// Lesbare Schrift auf einer Füllung: weiß auf Kobalt, Violett, Tinte und den dunklen Pistenfarben, sonst Tinte (auch auf Orange).
     static func onFill(_ fill: Color) -> Color {
-        [cobalt, cobaltDeep, violet, violetDeep, ink].contains(fill) ? .white : textPrimary
+        [cobalt, cobaltDeep, violet, violetDeep, ink, pisteBlue, pisteRed, pisteBlack].contains(fill) ? .white : textPrimary
     }
 }
 

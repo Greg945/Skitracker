@@ -264,12 +264,12 @@ private struct PistesPage: View {
                     Image(systemName: "flag.fill").font(.footnote.weight(.bold))
                     Text("Schnellste neue Piste").appText(.eyebrow)
                 }
-                .foregroundStyle(Color.white.opacity(0.75))
+                .foregroundStyle(.white)
                 HStack(spacing: Spacing.m) {
                     PisteDot(color: next.item.difficulty.mapColor, size: 18)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(next.item.title).font(.title3.weight(.heavy)).foregroundStyle(.white)
-                        Text("in etwa \(max(1, Int((next.time / 60).rounded()))) min dort, ohne Anstehen").font(.footnote.weight(.semibold)).foregroundStyle(Color.white.opacity(0.75))
+                        Text("in etwa \(max(1, Int((next.time / 60).rounded()))) min dort, ohne Anstehen").font(.footnote.weight(.semibold)).foregroundStyle(.white)
                     }
                     Spacer()
                 }
@@ -320,7 +320,7 @@ private struct PistesPage: View {
                         Image(systemName: item.driven ? "checkmark" : "circle.dashed")
                             .font(.caption.weight(.heavy))
                     }
-                    .foregroundStyle(item.driven ? .white : Theme.textSecondary)
+                    .foregroundStyle(item.driven ? Theme.onFill(item.difficulty.mapColor) : Theme.textSecondary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 60)
                     .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous)

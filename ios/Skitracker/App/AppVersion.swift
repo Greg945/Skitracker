@@ -4,11 +4,12 @@ import Foundation
 /// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
-    static let number = "4.54"
-    static let build = 92
+    static let number = "4.55"
+    static let build = 93
     static let date = "24.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.55: Nummern der Skirouten und Texte auf violetten Tafeln sind besser lesbar",
         "4.54: Piste antippen: Sie wird hervorgehoben, und die Karte lässt sich dahinter weiter bewegen",
         "4.53: Höhenprofil bei jeder Piste: antippen und sehen, wo es steil und wo es flach ist",
         "4.52: Kleine graue Schrift ist überall besser lesbar; auf „Heute“ stehen höchstens zwei Hinweise, die wichtigsten zuerst",

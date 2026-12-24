@@ -513,7 +513,7 @@ private struct SegmentCard: View {
         HStack(spacing: Spacing.m) {
             Text("\(number)")
                 .font(.system(.headline, weight: .heavy).width(.expanded))
-                .foregroundStyle(numberColor(piste?.difficulty.mapColor))
+                .foregroundStyle(segment.kind == .run ? Theme.onFill(piste?.difficulty.mapColor ?? Theme.cobalt) : Theme.marker)
                 .frame(width: 40, height: 40)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(segment.kind == .run ? (piste?.difficulty.mapColor ?? Theme.cobalt) : Theme.ink)
@@ -544,11 +544,6 @@ private struct SegmentCard: View {
     }
 
     /// Weiß auf Pistenfarben, Tinte nur auf dem hellen Orange der Skirouten.
-    private func numberColor(_ piste: Color?) -> Color {
-        guard segment.kind == .run else { return Theme.marker }
-        return piste == Theme.pisteOrange ? Theme.ink : .white
-    }
-
     private var title: String {
         guard let resort, let key = segment.primaryKey else { return "\(segment.kind.title) \(number)" }
         return resort.title(forGroup: key)
@@ -566,9 +561,9 @@ private struct FlowChips: View {
                 Button { onTap(item.key) } label: {
                     VStack(spacing: 0) {
                         Text(item.title).font(.system(.subheadline, weight: .heavy).width(.expanded)).lineLimit(1).minimumScaleFactor(0.5)
-                        Text("\(item.count)×").font(.caption2.weight(.bold)).opacity(0.85)
+                        Text("\(item.count)×").font(.caption2.weight(.bold))
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onFill(item.color))
                     .frame(maxWidth: .infinity)
                     .frame(height: 52)
                     .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).fill(item.color)

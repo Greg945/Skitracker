@@ -88,7 +88,7 @@ struct ShareCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(day.date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_AT"))))
                     .font(.system(size: 24, weight: .heavy).width(.expanded)).foregroundStyle(.white)
-                Text(day.resortName ?? "Skitag").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+                Text(day.resortName ?? "Skitag").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
             }
             .lineLimit(1).minimumScaleFactor(0.6)
             TrackSketch(points: points, segments: segments)
@@ -99,7 +99,7 @@ struct ShareCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(Format.altitude(day.descent)).font(.system(size: 42, weight: .black).width(.expanded)).foregroundStyle(.white)
                         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                    Text("bergab").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+                    Text("bergab").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                 }
                 Spacer(minLength: Spacing.m)
                 Text(Format.speed(day.maxSpeed))
@@ -115,7 +115,7 @@ struct ShareCard: View {
                 value(Format.distance(day.distance), "Strecke")
                 if let longest = day.longestRun { value(Format.distance(longest), "längste") }
             }
-            Text("Skitracker").font(.system(size: 11, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+            Text("Skitracker").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
         }
         .padding(24)
         .frame(width: 360, height: 450)
@@ -126,7 +126,7 @@ struct ShareCard: View {
     private func value(_ v: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(v).font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
-            Text(label).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+            Text(label).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
         }
         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
         .frame(maxWidth: .infinity, alignment: .leading)

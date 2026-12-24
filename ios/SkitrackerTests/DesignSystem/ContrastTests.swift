@@ -28,6 +28,14 @@ struct ContrastTests {
         }
     }
 
+    /// Nummern stehen direkt auf der Pistenfarbe, auf dem Orange der Skirouten deshalb dunkel.
+    @Test func numbersAreReadableOnEveryPiste() {
+        for d in [PisteDifficulty.easy, .intermediate, .advanced, .freeride] {
+            #expect(contrast(Theme.onFill(d.mapColor), d.mapColor) >= 4.5, "\(d)")
+        }
+        #expect(Theme.onFill(PisteDifficulty.freeride.mapColor) == Theme.textPrimary)
+    }
+
     @Test func textIsReadableOnFills() {
         for fill in [Theme.cobalt, Theme.violet, Theme.ink, Theme.cobaltDeep, Theme.violetDeep] + Theme.fills + [Theme.marker] {
             #expect(contrast(Theme.onFill(fill), fill) >= 4.5)

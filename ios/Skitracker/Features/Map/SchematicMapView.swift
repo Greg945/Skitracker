@@ -210,11 +210,11 @@ struct SchematicMapView: View {
 extension PisteDifficulty {
     var mapColor: Color {
         switch self {
-        case .novice, .easy: Color(red: 0.16, green: 0.44, blue: 0.86)
-        case .intermediate: Color(red: 0.85, green: 0.16, blue: 0.16)
-        case .advanced, .expert: Color(white: 0.1)
-        case .freeride, .extreme: .orange
-        case .unknown: .gray
+        case .novice, .easy: Theme.pisteBlue
+        case .intermediate: Theme.pisteRed
+        case .advanced, .expert: Theme.pisteBlack
+        case .freeride, .extreme: Theme.pisteOrange
+        case .unknown: Theme.pisteGrey
         }
     }
 }

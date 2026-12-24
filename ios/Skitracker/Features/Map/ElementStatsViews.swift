@@ -121,7 +121,7 @@ struct ElementHeroCard: View {
             case .piste(let p):
                 Text(p.ref ?? "–")
                     .font(.system(.title3, weight: .heavy).width(.expanded))
-                    .foregroundStyle(Theme.onInk)
+                    .foregroundStyle(Theme.onFill(p.difficulty.mapColor))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .padding(Spacing.xs)

@@ -402,7 +402,7 @@ private struct RecordSticker: View {
                 Text(note).font(.system(.footnote, design: .serif).italic().weight(.semibold)).foregroundStyle(Theme.ink)
                 Text("Abfahrt \(best.run) · \(best.date.formatted(.dateTime.day().month(.abbreviated)))")
                     .font(.caption2.weight(.bold))
-                    .foregroundStyle(Theme.ink.opacity(0.6))
+                    .foregroundStyle(Theme.ink.opacity(0.75))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .card(padding: Spacing.m, radius: Radius.l, fill: fill)
