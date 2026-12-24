@@ -67,6 +67,36 @@ struct DownhillRidesTests {
         #expect(progress.status(ride(along: lift.line.reversed(), from: 2598, to: 2318, speed: 5, start: t0)) == nil)
     }
 
+    /// Eine Schlange, die alle 60 s 15 m vorrückt, ist ein einziges Anstehen; die Mittagspause neben der Station gehört nicht dazu.
+    @Test func movingQueueCountsAsOneWait() throws {
+        let lift = try #require(try resort().lifts.filter { $0.kind == .chairLift }.max { $0.length < $1.length })
+        let base = lift.line[0], back = GeoMath.bearing(from: lift.line[0], to: lift.line[1]) + 180
+        func at(_ meters: Double) -> GeoPoint { GeoMath.destination(from: base, bearing: back, distance: meters) }
+        func after(_ p: [TrackPoint], _ first: GeoPoint) -> TrackPoint {
+            var last = p.last!
+            last.coordinate = first
+            return last
+        }
+        let arrival = ride(along: [at(1500), at(75)], from: 2300, to: 2000, speed: 12, start: t0)
+        var queue = arrival
+        for step in 0..<5 {
+            queue += stand(at: after(queue, at(75 - Double(step) * 15)), seconds: 60)
+            queue += ride(along: [at(75 - Double(step) * 15), at(60 - Double(step) * 15)], from: 2000, to: 2000, speed: 1.2, start: queue.last!.timestamp + 1)
+        }
+        queue += stand(at: after(queue, base), seconds: 60)
+        let wait = queue.last!.timestamp.timeIntervalSince(arrival.last!.timestamp)
+        queue += ride(along: lift.line, from: 2000, to: 2500, speed: 5, start: queue.last!.timestamp + 1)
+        let segments = SegmentDetector.detect(queue)
+        #expect(segments.map(\.kind) == [.run, .queue, .lift])
+        #expect(abs((segments.first { $0.kind == .queue }?.duration ?? 0) - wait) < 20)
+
+        var lunch = arrival + stand(at: after(arrival, at(40)), seconds: 900)
+        lunch += ride(along: [at(40), base], from: 2000, to: 2000, speed: 1.3, start: lunch.last!.timestamp + 1)
+        lunch += stand(at: after(lunch, base), seconds: 60)
+        lunch += ride(along: lift.line, from: 2000, to: 2500, speed: 5, start: lunch.last!.timestamp + 1)
+        #expect((SegmentDetector.detect(lunch).first { $0.kind == .queue }?.duration ?? 0) < 90)
+    }
+
     /// Schon kurz nach dem Einsteigen, wenn die Erkennung die Fahrt noch für Gehen hält; wer wirklich geht, sitzt in keinem Lift.
     @Test func liftIsKnownSoonAfterBoarding() throws {
         let r = try resort()

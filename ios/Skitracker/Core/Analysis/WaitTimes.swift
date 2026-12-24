@@ -34,6 +34,8 @@ nonisolated struct WaitTimes: Sendable {
     private(set) var lifts: [LiftStats] = []
     /// Alle Lifte zusammen je Stunde.
     private(set) var byHour: [Int: TimeInterval] = [:]
+    /// Liftfahrten je Stunde.
+    private(set) var ridesByHour: [Int: Int] = [:]
     private(set) var total: TimeInterval = 0
     private(set) var liftRides = 0
 
@@ -53,6 +55,7 @@ nonisolated struct WaitTimes: Sendable {
         lifts = perLift.map { LiftStats(key: $0.key, samples: $0.value.sorted { $0.date < $1.date }) }
             .sorted { ($0.average, $1.key) > ($1.average, $0.key) }
         byHour = Self.average(all)
+        ridesByHour = Dictionary(grouping: all, by: \.hour).mapValues(\.count)
     }
 
     func stats(for key: String) -> LiftStats? { lifts.first { $0.key == key } }
@@ -64,8 +67,8 @@ nonisolated struct WaitTimes: Sendable {
     /// Ab dieser mittleren Wartezeit gilt eine Stunde als „voll“ (für Tipps).
     static let busyThreshold: TimeInterval = 5 * 60
 
-    /// Die ruhigsten Stunden mit Daten, z. B. für den Tipp „am besten vor 10 Uhr“.
-    func quietestHours(limit: Int = 2) -> [Int] {
-        byHour.sorted { ($0.value, $0.key) < ($1.value, $1.key) }.prefix(limit).map(\.key).sorted()
+    /// Die ruhigsten Stunden, z. B. für den Tipp „am besten vor 10 Uhr“. Stunden mit weniger als `minRides` Fahrten sagen nichts aus.
+    func quietestHours(limit: Int = 2, minRides: Int = 3) -> [Int] {
+        byHour.filter { ridesByHour[$0.key, default: 0] >= minRides }.sorted { ($0.value, $0.key) < ($1.value, $1.key) }.prefix(limit).map(\.key).sorted()
     }
 }

@@ -23,8 +23,9 @@ struct WaitTimesView: View {
                 VStack(alignment: .leading, spacing: Spacing.m) {
                     Text("Nach Uhrzeit").font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                     HourChart(byHour: waits.byHour).frame(height: 180).accessibilityIdentifier("waits.chart")
-                    if waits.byHour.count >= 2 {
-                        Label("Am ruhigsten: \(waits.quietestHours().map { "\($0)–\($0 + 1) Uhr" }.joined(separator: ", "))", systemImage: "clock")
+                    let quiet = waits.quietestHours()
+                    if waits.byHour.count >= 2, !quiet.isEmpty {
+                        Label("Am ruhigsten: \(quiet.map { "\($0)–\($0 + 1) Uhr" }.joined(separator: ", "))", systemImage: "clock")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textPrimary)
                     }
                 }

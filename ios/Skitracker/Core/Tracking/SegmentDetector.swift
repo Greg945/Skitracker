@@ -27,6 +27,11 @@ nonisolated struct SegmentTuning: Codable, Hashable, Sendable {
     var minRunMaxSpeed: Double = 4
     /// Längere Pausen vor einem Lift sind keine Wartezeit mehr, sondern z. B. Mittagessen, s.
     var maxQueueDuration: TimeInterval = 20 * 60
+    /// Eine Schlange rückt in Schritten vor: So weit weg vom Einstieg gehört Stehen und Aufrücken noch dazu, m,
+    var queueRadius: Double = 120
+    /// so lange steht sie dabei höchstens am Stück, s (länger ist es die Hütte daneben), und so weit rückt sie höchstens auf, m.
+    var maxQueueStop: TimeInterval = 4 * 60
+    var maxQueueStep: Double = 60
     /// Für Strecke und Höhenmeter je Abschnitt (wie in der Engine).
     var altitudeHysteresis: Double = 2
     var maxGapForDistance: TimeInterval = 120
@@ -48,7 +53,8 @@ nonisolated enum SegmentDetector {
     /// Bei Änderungen am Verfahren erhöhen: gespeicherte Abschnitte werden dann neu berechnet.
     /// 2: Steigrate auch bei dünnen Punkten (gedrosseltes GPS) aus den Nachbarpunkten.
     /// 3: Autofahrt bergauf ist keine Liftfahrt.
-    static let version = 3
+    /// 4: Eine Schlange, die in Schritten vorrückt, ist ein einziges Anstehen.
+    static let version = 4
 
     static func detect(_ points: [TrackPoint], tuning: SegmentTuning = .standard) -> [Segment] {
         guard points.count >= 2 else { return [] }
@@ -71,6 +77,37 @@ nonisolated enum SegmentDetector {
         for i in segs.indices.dropLast() where segs[i].kind == .pause && segs[i + 1].kind == .lift
             && segs[i].duration <= tuning.maxQueueDuration {
             segs[i].kind = .queue
+        }
+        return joinMovingQueues(segs, points, tuning)
+    }
+
+    /// Stehen, ein Stück aufrücken, wieder stehen: Vor einem Lift ist das zusammen ein Anstehen. Beginnt immer mit Stehen, der Weg zur Schlange
+    /// gehört nicht dazu.
+    private static func joinMovingQueues(_ input: [Segment], _ p: [TrackPoint], _ tuning: SegmentTuning) -> [Segment] {
+        var segs = input
+        var i = segs.count - 1
+        while i > 0 {
+            defer { i -= 1 }
+            guard segs[i].kind == .lift else { continue }
+            let boarding = p[segs[i].startIndex].coordinate, end = p[segs[i].startIndex].timestamp
+            var first: Int?
+            var k = i - 1
+            while k >= 0, end.timeIntervalSince(segs[k].start) <= tuning.maxQueueDuration {
+                let s = segs[k]
+                let fits = switch s.kind {
+                case .queue: true
+                case .pause: s.duration <= tuning.maxQueueStop
+                case .walk: s.distance <= tuning.maxQueueStep
+                default: false
+                }
+                guard fits, s.kind == .queue || p[s.startIndex...s.endIndex].allSatisfy({ GeoMath.distance($0.coordinate, boarding) <= tuning.queueRadius })
+                else { break }
+                if s.kind != .walk { first = k }
+                k -= 1
+            }
+            guard let first, first < i - 1 else { continue }
+            segs.replaceSubrange(first..<i, with: [makeSegment(.queue, p, segs[first].startIndex, segs[i - 1].endIndex, tuning)])
+            i = first
         }
         return segs
     }
