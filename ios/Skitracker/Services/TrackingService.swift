@@ -115,7 +115,29 @@ final class TrackingService {
     private(set) var liftStatus: LiftProgress.Status?
     /// Wahrscheinlicher Sturz; die Oberfläche fragt „Alles in Ordnung?“.
     var fallAlert: FallDetector.Alert? {
-        didSet { fallRaised = fallAlert == nil ? nil : fallAlert == oldValue ? fallRaised : .now }
+        didSet {
+            fallRaised = fallAlert == nil ? nil : fallAlert == oldValue ? fallRaised : .now
+            storeOpenFall()
+        }
+    }
+    /// Hier überlebt ein offener Hinweis den Neustart der App; nil = nicht merken (Tests).
+    @ObservationIgnored var fallStore: UserDefaults?
+    private static let openFallKey = "openFallAlert"
+
+    private func storeOpenFall() {
+        guard let fallStore else { return }
+        guard let fallAlert, let fallRaised, let activeDayID else { fallStore.removeObject(forKey: Self.openFallKey); return }
+        fallStore.set(try? JSONEncoder().encode(FallDetector.OpenAlert(dayID: activeDayID, alert: fallAlert, raised: fallRaised)), forKey: Self.openFallKey)
+    }
+
+    /// Nach einem Neustart mitten am Tag: Wer liegt und nicht antwortet, darf nicht aus der Crew verschwinden.
+    private func restoreOpenFall(dayID: UUID) {
+        guard fallAlert == nil, let data = fallStore?.data(forKey: Self.openFallKey),
+              let open = try? JSONDecoder().decode(FallDetector.OpenAlert.self, from: data), open.dayID == dayID else { return }
+        fallAlert = open.alert
+        fallRaised = open.raised   // die Zeit zum Antworten läuft weiter, nicht von vorn
+        storeOpenFall()
+        log(.safety, "Offener Hinweis nach Neustart wieder da")
     }
     /// Seit wann der Sturz-Hinweis ohne Antwort offen ist.
     @ObservationIgnored private(set) var fallRaised: Date?
@@ -303,6 +325,7 @@ final class TrackingService {
         resumedAfterRestart = true
         do {
             try await begin(day: day)
+            restoreOpenFall(dayID: day.id)
         } catch {
             fail(error)
         }

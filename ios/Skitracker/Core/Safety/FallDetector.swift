@@ -38,7 +38,7 @@ nonisolated struct FallDetector: Sendable {
         var impactWindow: TimeInterval = 5
     }
 
-    struct Alert: Hashable, Sendable, Identifiable {
+    struct Alert: Hashable, Codable, Sendable, Identifiable {
         var id: Date { time }
         var time: Date
         var coordinate: GeoPoint
@@ -53,6 +53,14 @@ nonisolated struct FallDetector: Sendable {
 
         /// Gröbere Orte (m) helfen beim Suchen weniger als die Sturzstelle.
         static let preciseEnough = 30.0
+    }
+
+    /// Offener Hinweis eines laufenden Tages, damit er einen Neustart der App übersteht.
+    struct OpenAlert: Codable, Equatable, Sendable {
+        var dayID: UUID
+        var alert: Alert
+        /// Seit wann er ohne Antwort offen ist.
+        var raised: Date
     }
 
     var tuning = Tuning()

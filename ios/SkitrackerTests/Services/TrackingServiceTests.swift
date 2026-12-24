@@ -196,4 +196,31 @@ struct TrackingServiceTests {
         service.stop()
         #expect(try repo.activeDay() == nil)
     }
+
+    /// Startet iOS die App neu, während jemand liegt, bleibt der Hinweis offen, aber nur am selben Tag.
+    @Test func openFallSurvivesARestart() async throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let raised = Date.now - 300
+        let alert = FallDetector.Alert(time: raised - 45, coordinate: GeoPoint(latitude: 46.98, longitude: 10.32), speedBefore: 14)
+        func store(_ day: UUID) throws {
+            defaults.set(try JSONEncoder().encode(FallDetector.OpenAlert(dayID: day, alert: alert, raised: raised)), forKey: "openFallAlert")
+        }
+        let (service, repo, _) = try await makeService()
+        service.fallStore = defaults
+        try store(try repo.startDay(at: .now).id)
+        await service.restoreIfNeeded()
+        #expect(service.fallAlert == alert)
+        #expect(service.unansweredFall == alert.time)      // die 90 s zum Antworten sind längst um
+        service.fallAlert = nil                            // „Mir geht's gut“
+        #expect(defaults.data(forKey: "openFallAlert") == nil)
+        service.stop()
+
+        let (other, otherRepo, _) = try await makeService()
+        other.fallStore = defaults
+        try store(UUID())                                  // von einem anderen Tag
+        _ = try otherRepo.startDay(at: .now)
+        await other.restoreIfNeeded()
+        #expect(other.fallAlert == nil)
+        other.stop()
+    }
 }

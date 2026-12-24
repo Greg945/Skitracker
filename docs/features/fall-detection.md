@@ -19,6 +19,8 @@ Fragt nach einem möglichen Sturz „Alles in Ordnung?“ und bietet Notrufnumme
 - Die Crew sieht den Ort weiter, solange der Hinweis offen ist (seit iOS 4.42, Android prüfen), auch wenn stundenlang kein neuer GPS-Punkt kommt:
   die letzte Ortung nach dem Sturz mit höchstens ± 30 m, sonst die Sturzstelle. Vorher endete das Teilen nach 2 h im Stillstand, und eine
   Stunde später verschwand der Sturz.
+- Startet iOS die App neu, während der Hinweis offen ist, kommt er mit dem Skitag zurück und die Zeit zum Antworten läuft weiter (seit iOS 4.49,
+  Android prüfen). Vorher waren Hinweis und Meldung an die Crew weg.
 - Schalter „Sturz-Hinweis“ (Standard an).
 - **Crew Bescheid geben** (seit iOS 4.0): Antwortet man 90 s lang nicht und teilt gerade seine Position mit einer Crew,
   bekommen die anderen beim nächsten Abgleich „X hat um 14:05 abrupt angehalten und antwortet nicht“ mit Weg dorthin. „Mir geht's gut“ nimmt
