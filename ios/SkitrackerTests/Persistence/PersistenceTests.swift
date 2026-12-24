@@ -116,6 +116,25 @@ struct PersistenceTests {
         #expect(target.storedSegments(of: imported) != nil)   // Abschnitte neu berechnet
     }
 
+    /// Aus einer Datei (neben dem Hauptthread) kommt dasselbe heraus wie direkt.
+    @Test func backupImportFromFile() async throws {
+        let source = try makeRepository()
+        let day = try source.startDay(at: .now)
+        var engine = engineWithPoints(120)
+        try source.finish(day, engine: engine, remaining: engine.drainPoints())
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        try BackupService(repository: source).exportData(appVersion: "test").write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let target = try makeRepository()
+        let backup = BackupService(repository: target)
+        #expect(try await backup.importFile(at: url) == 1)
+        #expect(try await backup.importFile(at: url) == 0)
+        let imported = try #require(try target.allDays().first)
+        #expect(target.points(of: imported).count == 120)
+        #expect(target.storedSegments(of: imported) != nil)
+    }
+
     /// Unlesbare Punkte: Der Tag wird gemeldet statt leer angelegt, ein guter Stand lässt sich danach noch einspielen.
     @Test func unreadableBackupDayDoesNotBlockAGoodOne() throws {
         let source = try makeRepository()

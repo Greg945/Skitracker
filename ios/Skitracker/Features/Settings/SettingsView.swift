@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var exportDocument: BackupDocument?
     @State private var showExporter = false
     @State private var showImporter = false
+    @State private var isImporting = false
     @State private var backupMessage: String?
 
     private static let speeds: [(String, Double)] = [("1×", 1), ("60×", 60), ("300×", 300), ("Sofort", 0)]
@@ -179,7 +180,7 @@ struct SettingsView: View {
             }
             .accessibilityIdentifier("settings.runVoice")
         case .backup:
-            BackupSection(message: $backupMessage, onExport: exportBackup) { showImporter = true }
+            BackupSection(message: $backupMessage, isImporting: isImporting, onExport: exportBackup) { showImporter = true }
         case .mapOnline:
             Toggle(isOn: Bindable(environment.mapSettings).onlineDetail) {
                 SettingsToggleLabel(title: "Weltkarte online", systemImage: "globe.europe.africa", tint: Theme.accent)
@@ -319,20 +320,23 @@ struct SettingsView: View {
     }
 
     private func importBackup(_ result: Result<URL, any Error>) {
-        do {
-            let url = try result.get()
-            let access = url.startAccessingSecurityScopedResource()
-            defer { if access { url.stopAccessingSecurityScopedResource() } }
-            let count = try environment.backup.importData(Data(contentsOf: url))
-            let unreadable = environment.backup.unreadableDays
-            var message = count == 0 && unreadable.isEmpty ? String(localized: "Alle Skitage aus dieser Datei sind schon da.")
-                : count == 1 ? String(localized: "1 Skitag eingespielt.") : String(localized: "\(count) Skitage eingespielt.")
-            if !unreadable.isEmpty {
-                message += " " + String(localized: "Nicht lesbar: \(unreadable.map { $0.formatted(date: .numeric, time: .omitted) }.formatted()). Aktualisiere die App oder nimm ein älteres Backup.")
+        guard !isImporting else { return }
+        isImporting = true
+        backupMessage = String(localized: "Backup wird eingespielt …")
+        Task {
+            defer { isImporting = false }
+            do {
+                let count = try await environment.backup.importFile(at: result.get())
+                let unreadable = environment.backup.unreadableDays
+                var message = count == 0 && unreadable.isEmpty ? String(localized: "Alle Skitage aus dieser Datei sind schon da.")
+                    : count == 1 ? String(localized: "1 Skitag eingespielt.") : String(localized: "\(count) Skitage eingespielt.")
+                if !unreadable.isEmpty {
+                    message += " " + String(localized: "Nicht lesbar: \(unreadable.map { $0.formatted(date: .numeric, time: .omitted) }.formatted()). Aktualisiere die App oder nimm ein älteres Backup.")
+                }
+                backupMessage = message
+            } catch {
+                backupMessage = "Import fehlgeschlagen: \(error.localizedDescription)"
             }
-            backupMessage = message
-        } catch {
-            backupMessage = "Import fehlgeschlagen: \(error.localizedDescription)"
         }
     }
 }
@@ -463,6 +467,7 @@ extension Bundle {
 private struct BackupSection: View {
     @Environment(AppEnvironment.self) private var environment
     @Binding var message: String?
+    let isImporting: Bool
     let onExport: () -> Void
     let onImport: () -> Void
     @State private var dayCount = 0
@@ -483,6 +488,7 @@ private struct BackupSection: View {
             }
             Button("Kopie sichern oder verschicken", systemImage: "square.and.arrow.up", action: onExport)
             Button("Backup einspielen", systemImage: "square.and.arrow.down", action: onImport)
+                .disabled(isImporting)
             if let text = message ?? auto.errorMessage {
                 Text(text).font(.footnote).foregroundStyle(Theme.textSecondary)
             }

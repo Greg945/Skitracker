@@ -11,7 +11,7 @@ deshalb weiter 4.6 an. Reihenfolge: A, B, dann veröffentlichen, C am ersten Ski
 - [ ] Vor dem ersten Start: Backup der App-Daten vom iPhone holen. 4.19 wertet alle gespeicherten Tage neu aus; danach Höhenmeter und Anzahl der
       Abfahrten einiger Tage mit vorher vergleichen.
 - [ ] Einmal mit dem Replay `ischgl_real_day` durchspielen und dabei ansehen:
-  - Heute: Restzeit im Lift, „Abfahrt n“ im Lift, Tafel hochgezogen („Messung“, Akku), Notfall-Knopf
+  - Heute: Restzeit im Lift, „Abfahrt n“ im Lift mit kleinem Tempo (Wechsel Piste ↔ Lift ruhig?), Tafel hochgezogen („Messung“, Akku), Notfall-Knopf
   - Nach dem Beenden: „Ganzen Tag ansehen“ öffnet den Tag
   - Tagesdetail: Einordnung unter den Höhenmetern, Reiter „Daten“ mit „Spitze geprüft“ (passt die Tabelle in die Breite?), Export
   - Abfahrt: „Wo die Zeit blieb“ · Verlauf: Urlaube · Berg → Navi: Runde über neue Pisten · Tag abspielen · Teilen-Bild

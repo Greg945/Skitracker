@@ -84,23 +84,67 @@ final class BackupService {
         return try encoder.encode(file)
     }
 
+    /// Ein Tag aus dem Backup, fertig gelesen und ausgewertet; fehlt nur noch das Eintragen in den Speicher.
+    nonisolated struct PreparedDay: Sendable {
+        var day: BackupFile.Day
+        var start: Date?
+        var pointCount: Int
+        var analysis: DayAnalyzer.Result
+    }
+
+    nonisolated struct Prepared: Sendable {
+        var days: [PreparedDay] = []
+        var unreadable: [Date] = []
+    }
+
     /// Liest ein Backup ein. Bereits vorhandene Tage (gleiche ID) werden übersprungen.
     /// - Returns: Anzahl neu importierter Tage.
     @discardableResult
     func importData(_ data: Data) throws -> Int {
+        try insert(Self.prepare(data, existing: existingIDs(), analyzer: repository.analyzer))
+    }
+
+    /// Wie `importData`, aber Lesen und Auswerten laufen neben dem Hauptthread: Bei einer ganzen Saison stünde die App sonst so lange.
+    func importFile(at url: URL) async throws -> Int {
+        let existing = try existingIDs(), analyzer = repository.analyzer
+        let prepared = try await Task.detached(priority: .userInitiated) {
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            return try Self.prepare(Data(contentsOf: url), existing: existing, analyzer: analyzer)
+        }.value
+        return try insert(prepared)
+    }
+
+    private func existingIDs() throws -> Set<UUID> { Set(try repository.allDays().map(\.id)) }
+
+    nonisolated static func prepare(_ data: Data, existing: Set<UUID>, analyzer: DayAnalyzer) throws -> Prepared {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let file = try decoder.decode(BackupFile.self, from: data)
         guard file.version <= BackupFile.currentVersion else {
             throw CocoaError(.fileReadUnsupportedScheme)
         }
-        let context = repository.context
-        var imported = 0
-        unreadableDays = []
-        for d in file.days where try repository.day(id: d.id) == nil {
+        var result = Prepared()
+        for d in file.days where !existing.contains(d.id) {
             let points = TrackPointCodec.decode(d.points)
             // Nicht als leeren Tag anlegen: Er würde später den guten Stand mit derselben ID aussperren.
-            guard !points.isEmpty || d.pointCount == 0 else { unreadableDays.append(d.startDate); continue }
+            guard !points.isEmpty || d.pointCount == 0 else { result.unreadable.append(d.startDate); continue }
+            var analyzer = analyzer
+            analyzer.tuning = (d.mode.flatMap(TrackingMode.init(rawValue:)) ?? .ski).segmentTuning
+            // Abschnitte werden nicht gesichert, sondern aus den Punkten neu berechnet.
+            result.days.append(PreparedDay(day: d, start: points.first?.timestamp, pointCount: points.count,
+                                           analysis: analyzer.analyze(d.edits?.adjust(points) ?? points)))
+        }
+        return result
+    }
+
+    private func insert(_ prepared: Prepared) throws -> Int {
+        let context = repository.context
+        var imported = 0
+        unreadableDays = prepared.unreadable
+        // Noch einmal nachsehen: Während des Auswertens kann der Tag dazugekommen sein.
+        for p in prepared.days where try repository.day(id: p.day.id) == nil {
+            let d = p.day
             let day = SkiDayRecord(id: d.id, startDate: d.startDate, isActive: false, resortID: d.resortID)
             day.endDate = d.endDate; day.note = d.note
             day.distance = d.distance; day.movingTime = d.movingTime; day.maxSpeed = d.maxSpeed
@@ -108,9 +152,8 @@ final class BackupService {
             day.maxAltitude = d.maxAltitude; day.minAltitude = d.minAltitude; day.pointCount = d.pointCount
             day.mode = d.mode.flatMap(TrackingMode.init(rawValue:)) ?? .ski
             context.insert(day)
-            if let first = points.first {
-                let chunk = TrackChunkRecord(index: 0, startDate: first.timestamp,
-                                             pointCount: points.count, payload: d.points)
+            if let start = p.start {
+                let chunk = TrackChunkRecord(index: 0, startDate: start, pointCount: p.pointCount, payload: d.points)
                 context.insert(chunk)
                 chunk.day = day
             }
@@ -122,8 +165,7 @@ final class BackupService {
                 record.day = day
             }
             day.editsData = try d.edits.map { try JSONEncoder().encode($0) }
-            // Abschnitte werden nicht gesichert, sondern aus den Punkten neu berechnet.
-            try repository.store(repository.analyzer(for: day).analyze(d.edits?.adjust(points) ?? points), in: day)
+            try repository.store(p.analysis, in: day)
             imported += 1
         }
         try context.save()
