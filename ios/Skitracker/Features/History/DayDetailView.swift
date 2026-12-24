@@ -12,6 +12,7 @@ struct DayDetailView: View {
     @State private var points: [TrackPoint] = []
     /// Zeiträume mit Höhe aus dem GPS (Barometer reagierte nicht, KORREKTUR2 1.4)
     @State private var altitudeSpans: [VerticalReanalysis.Span] = []
+    @State private var standing: DayStanding?
     @State private var sharing = false
     @State private var editing = false
     @State private var confirmDelete = false
@@ -114,6 +115,11 @@ struct DayDetailView: View {
         let vertical = environment.repository.vertical(of: day)
         points = vertical.points
         altitudeSpans = vertical.spans
+        let season = SkiSeason(containing: day.startDate)
+        let others = ((try? environment.repository.allDays()) ?? []).filter {
+            $0.id != day.id && !$0.isActive && $0.mode == .ski && SkiSeason(containing: $0.startDate) == season
+        }
+        standing = day.mode == .ski ? DayStanding(descent: day.descent, others: others.map(\.descent)) : nil
     }
 
     // MARK: Karte
@@ -272,6 +278,12 @@ struct DayDetailView: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("detail.runCount")
+            }
+            if let standing {
+                Label(standing.text, systemImage: standing.rank == 1 ? "trophy.fill" : "chart.bar.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(standing.rank == 1 ? Theme.markerInk : Theme.textSecondary)
+                    .accessibilityIdentifier("detail.standing")
             }
             TileGrid(columns: 3) {
                 StatTile(title: "Spitze", value: Format.speed(day.maxSpeed))

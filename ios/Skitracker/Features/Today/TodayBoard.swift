@@ -369,7 +369,7 @@ struct LastRunRow: View {
 
     /// Die Piste mit dem größten Anteil.
     private var piste: String? {
-        runs.last?.matches?.filter { $0.key != nil }.max { $0.distance < $1.distance }?.key.flatMap { environment.defaultResort?.title(forGroup: $0) }
+        runs.last?.primaryKey.flatMap { environment.defaultResort?.title(forGroup: $0) }
     }
 
     var body: some View {

@@ -43,4 +43,15 @@ struct SeasonTests {
         let old = RecordBook(days: [.init(id: UUID(), date: .now, segments: [run], maxAltitude: nil)])
         #expect(old.entry(.mostDescentDay)?.value == 2835)
     }
+
+    @Test func dayStandingRanksWithinTheWinter() throws {
+        #expect(DayStanding(descent: 5000, others: [4000]) == nil)
+        #expect(DayStanding(descent: 5000, others: [4000, 0]) == nil)   // Tag ohne Abfahrt zählt nicht
+        let best = try #require(DayStanding(descent: 6000, others: [4000, 6000 - 1, 5001]))
+        #expect(best.rank == 1 && best.count == 4)
+        #expect(best.text == "Meiste Höhenmeter von 4 Tagen · 20 % über deinem Schnitt")
+        let low = try #require(DayStanding(descent: 3000, others: [4000, 6000]))
+        #expect(low.text == "Rang 3 von 3 Tagen · 40 % unter deinem Schnitt")
+        #expect(try #require(DayStanding(descent: 5100, others: [4000, 6000])).text == "Rang 2 von 3 Tagen · wie dein Schnitt")
+    }
 }
