@@ -3,7 +3,7 @@ import Foundation
 import Observation
 import UserNotifications
 
-/// Optionaler Auto-Start (PLAN 3.1, Standard aus): überwacht die Region um das Skigebiet mit
+/// Optionaler Auto-Start (PLAN 3.1, Standard aus): überwacht Talstationen und Drehkreuze am Berg (`AutoStartRule`) mit
 /// `CLMonitor`. Beim Betreten kommt eine Mitteilung „Skitag starten?“ oder der Tag startet direkt.
 ///
 /// Braucht Standort „Immer“; das wird erst beim Einschalten angefragt.
@@ -18,7 +18,12 @@ final class AutoStartService: NSObject {
 
     @ObservationIgnored private let tracking: TrackingService
     @ObservationIgnored private let settings: PowerSettingsStore
-    @ObservationIgnored private let region: ResortRegion?
+    @ObservationIgnored private let zones: [ResortRegion]
+    /// Beginn des letzten aufgezeichneten Skitags.
+    @ObservationIgnored var lastDayStart: () -> Date? = { nil }
+    @ObservationIgnored var log: (String) -> Void = { _ in }
+    @ObservationIgnored private let rule = AutoStartRule()
+    private static let lastTriggerKey = "autoStart.lastTrigger"
     @ObservationIgnored private var monitor: CLMonitor?
     @ObservationIgnored private var task: Task<Void, Never>?
 
@@ -26,10 +31,10 @@ final class AutoStartService: NSObject {
     static let categoryID = "skiday.start"
     static let startActionID = "skiday.start.now"
 
-    init(tracking: TrackingService, settings: PowerSettingsStore, region: ResortRegion?) {
+    init(tracking: TrackingService, settings: PowerSettingsStore, zones: [ResortRegion]) {
         self.tracking = tracking
         self.settings = settings
-        self.region = region
+        self.zones = zones
         super.init()
         let center = UNUserNotificationCenter.current()
         center.delegate = self
@@ -40,8 +45,8 @@ final class AutoStartService: NSObject {
 
     /// Beim App-Start und bei Änderungen der Einstellung aufrufen.
     func refresh() async {
-        if settings.automation.autoStart, let region {
-            await startMonitoring(region)
+        if settings.automation.autoStart, !zones.isEmpty {
+            await startMonitoring()
         } else {
             await stopMonitoring()
         }
@@ -54,14 +59,20 @@ final class AutoStartService: NSObject {
             .requestAuthorization(options: [.alert, .sound])) ?? false
     }
 
-    private func startMonitoring(_ region: ResortRegion) async {
+    private func startMonitoring() async {
         guard task == nil else { return }
         let monitor = await CLMonitor(Self.monitorName)
         self.monitor = monitor
-        let condition = CLMonitor.CircularGeographicCondition(
-            center: CLLocationCoordinate2D(latitude: region.center.latitude, longitude: region.center.longitude),
-            radius: region.radius)
-        await monitor.add(condition, identifier: region.id, assuming: .unsatisfied)
+        // iOS merkt sich die Zonen über App-Starts hinweg. Neu angelegt wird nur, was fehlt, sonst gilt man bei jedem
+        // Öffnen der App als gerade erst angekommen. Alte Zonen (bis 4.14 der Kreis um das ganze Gebiet) fallen weg.
+        let known = Set(await monitor.identifiers), wanted = Set(zones.map(\.id))
+        for id in known.subtracting(wanted) { await monitor.remove(id) }
+        for zone in zones where !known.contains(zone.id) {
+            let condition = CLMonitor.CircularGeographicCondition(
+                center: CLLocationCoordinate2D(latitude: zone.center.latitude, longitude: zone.center.longitude),
+                radius: zone.radius)
+            await monitor.add(condition, identifier: zone.id, assuming: .unsatisfied)
+        }
         isMonitoring = true
         task = Task { [weak self] in
             do {
@@ -87,15 +98,26 @@ final class AutoStartService: NSObject {
 
     private func enteredResort(_ id: String) async {
         lastEvent = "Skigebiet betreten: \(Date.now.formatted(date: .abbreviated, time: .shortened))"
-        guard settings.automation.autoStart, tracking.state == .idle else { return }
+        let last = UserDefaults.standard.object(forKey: Self.lastTriggerKey) as? Date
+        let triggers = rule.shouldTrigger(at: .now, lastTrigger: last, lastDayStart: lastDayStart())
+        log("Auto-Start: Zone \(id), \(triggers ? "löst aus" : "heute schon erledigt oder außerhalb der Zeit")")
+        guard settings.automation.autoStart, tracking.state == .idle, triggers else { return }
+        markTriggered()
         switch settings.automation.startMode {
         case .automatic:
             await tracking.start()
-            await notify(title: "Skitag gestartet", body: "Die Aufzeichnung läuft. Viel Spaß auf der Piste!", ask: false)
+            if tracking.isRecording {
+                await notify(title: "Skitag gestartet", body: "Die Aufzeichnung läuft. Viel Spaß auf der Piste!", ask: false)
+            } else {
+                // Aus dem Hintergrund erlaubt iOS den Start nicht immer: dann wenigstens fragen.
+                await notify(title: "Skitag starten?", body: "Der direkte Start ging nicht. Tippe, um die Aufzeichnung zu starten.", ask: true)
+            }
         case .ask:
             await notify(title: "Skitag starten?", body: "Du bist im Skigebiet. Tippe, um die Aufzeichnung zu starten.", ask: true)
         }
     }
+
+    private func markTriggered() { UserDefaults.standard.set(Date.now, forKey: Self.lastTriggerKey) }
 
     private func notify(title: String, body: String, ask: Bool) async {
         let content = UNMutableNotificationContent()

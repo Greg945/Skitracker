@@ -49,6 +49,52 @@ nonisolated struct ResortRegion: Hashable, Sendable {
     func contains(_ p: GeoPoint) -> Bool { GeoMath.distance(center, p) <= radius }
 }
 
+/// Wo und wann der Auto-Start auslöst.
+///
+/// Der Kreis um das ganze Skigebiet taugt dafür nicht: Wer im Ort übernachtet, verlässt ihn nie, und bei der Anreise liefe die
+/// Aufzeichnung schon im Auto. Deshalb kleine Zonen, die man jeden Abend verlässt.
+nonisolated struct AutoStartRule: Sendable {
+    static let stationRadius = 200.0
+    static let hubRadius = 700.0
+    /// So viele Liftstationen im Umkreis von `hubReach` m machen einen Ort am Berg zum Drehkreuz.
+    static let hubStations = 5
+    static let hubReach = 500.0
+    static let hubDistance = 2000.0
+    /// Drehkreuze liegen mindestens so viel höher als die tiefste Talstation, m.
+    static let hubHeight = 800.0
+
+    /// Nur zu Zeiten, in denen man losfährt (Stunde, Ortszeit).
+    var hours = 7...15
+    var calendar = Calendar.current
+
+    /// Talstationen in den Orten und als zweite Chance die Drehkreuze am Berg (in Ischgl Idalp und Alp Trida): Kleine Zonen meldet
+    /// iOS nicht immer, an einem Drehkreuz ist man dagegen lange und mit großem Abstand zum Tal.
+    static func zones(for resort: Resort) -> [ResortRegion] {
+        let valley = WayHome.Base.allCases.flatMap { WayHome.valleyStations($0, resort) }
+        var out = valley.enumerated().map { ResortRegion(id: "\(resort.id).valley.\($0.offset)", center: $0.element, radius: stationRadius) }
+
+        let lowest = resort.lifts.compactMap(\.bottomElevation).min() ?? 0
+        let ends = resort.lifts.flatMap { lift -> [(point: GeoPoint, elevation: Double)] in
+            guard let a = lift.line.first, let b = lift.line.last, let lo = lift.bottomElevation, let hi = lift.topElevation else { return [] }
+            return [(a, lo), (b, hi)]
+        }
+        let candidates = ends.filter { $0.elevation >= lowest + hubHeight }
+            .map { end in (point: end.point, count: ends.count { GeoMath.distance($0.point, end.point) < hubReach }) }
+            .filter { $0.count >= hubStations }
+            .sorted { $0.count > $1.count }
+        var hubs: [GeoPoint] = []
+        for c in candidates where hubs.count < 4 && hubs.allSatisfy({ GeoMath.distance($0, c.point) > hubDistance }) { hubs.append(c.point) }
+        out += hubs.enumerated().map { ResortRegion(id: "\(resort.id).hub.\($0.offset)", center: $0.element, radius: hubRadius) }
+        return out
+    }
+
+    /// Höchstens einmal am Tag, und nicht, wenn heute schon ein Skitag aufgezeichnet wurde.
+    func shouldTrigger(at now: Date, lastTrigger: Date?, lastDayStart: Date?) -> Bool {
+        guard hours.contains(calendar.component(.hour, from: now)) else { return false }
+        return [lastTrigger, lastDayStart].allSatisfy { $0.map { !calendar.isDate($0, inSameDayAs: now) } ?? true }
+    }
+}
+
 /// Wann ein laufender Skitag automatisch endet: nach dem Verlassen des Skigebiets oder am späten
 /// Nachmittag nach langer Ruhe (Hotel, Après-Ski). Rein, damit testbar.
 nonisolated struct AutoStopRule: Sendable {

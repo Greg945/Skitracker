@@ -275,7 +275,7 @@ struct AutomationSettingsSection: View {
         } header: {
             Text("Automatik")
         } footer: {
-            Text("Standard ist der Start von Hand. Auto-Stopp beendet den Tag, wenn du das Skigebiet 20 Minuten verlassen hast oder ab 15 Uhr 45 Minuten keine Bewegung war. Der Sturz-Hinweis fragt nach einem abrupten Halt aus schneller Fahrt, ob alles in Ordnung ist; er ruft nie selbst Hilfe.")
+            Text("Standard ist der Start von Hand. Auto-Start löst einmal am Tag zwischen 7 und 15 Uhr aus: an den Talstationen in Ischgl und Samnaun oder spätestens auf Idalp und Alp Trida. Auto-Stopp beendet den Tag, wenn du das Skigebiet 20 Minuten verlassen hast oder ab 15 Uhr 45 Minuten keine Bewegung war. Der Sturz-Hinweis fragt nach einem abrupten Halt aus schneller Fahrt, ob alles in Ordnung ist; er ruft nie selbst Hilfe.")
         }
         .onChange(of: store.automation.autoStart) { _, on in
             Task {

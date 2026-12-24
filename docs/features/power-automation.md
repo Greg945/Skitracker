@@ -29,7 +29,11 @@ Spart Akku durch angepasste GPS-Raten und startet/stoppt optional automatisch.
   Höhenänderung ≥ 4 m oder Aktivität.
 - Bewegungssensoren, die im Lift ruhen (z. B. „Technik“), starten schon, sobald es im Lift 3 s lang nicht mehr
   steigt (Bergstation), nicht erst beim Wechsel auf Fahrt nach 8 s (seit 2.7). GPS bleibt bis dahin gedrosselt.
-- Auto-Start (Standard aus): Gebiet um das Skigebiet überwachen, dann Mitteilung oder direkter Start.
+- Auto-Start (Standard aus): beim Betreten einer Zone Mitteilung oder direkter Start. Seit iOS 4.15 (`AutoStartRule`) sind das die fünf
+  Talstationen in Ischgl und Samnaun (200 m) und die Drehkreuze am Berg (700 m; mindestens 5 Liftstationen in 500 m und 800 m über der
+  tiefsten Talstation: Idalp und Alp Trida). Höchstens einmal am Tag, nur von 7 bis 15 Uhr und nicht, wenn es heute schon
+  einen Skitag gibt. Geht der direkte Start nicht, fragt die App per Mitteilung. Vorher (Android noch) ein Kreis von bis zu 10 km um das
+  Gebiet: Wer dort übernachtet, verlässt ihn nie, dann kam nur bei der Anreise etwas.
 - Auto-Stopp: 20 min außerhalb des Gebiets oder ab 15 Uhr 45 min Ruhe.
 - Akkuverbrauch wird je Profil gemessen, beim Benutzerdefinierten Plan je Plan-Einstellung; dazu die mittlere
   Rechenzeit der Fusion. Anzeige in den Einstellungen.

@@ -545,6 +545,11 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 | Pistenplan-Position: Panorama-Verzerrung | Thin-Plate-Spline durch 49 Liftstationen (Median-Fehler ~40 px von 5000); Passpunkte in `ischgl.pistenplan.json` nachbessern, falls am Berg daneben |
 | Sensorfusion: Rauschwerte, Quaternion-Richtung, 100 Hz im Hintergrund, Rechenzeit am iPhone 14 (FUSION_PLAN) | Werte in `FusionTuning`, Richtung wird aus den Daten erkannt, Qualitätsmerkmale je Abfahrt, Checkliste `Docs/FUSION_PLAN.md` Abschnitt 11 |
 | Schwunganalyse mit iPhone am Rumpf (Körperlage statt Kantwinkel) | Ehrliche Hinweise in der Ansicht; mit Video am Berg prüfen; Gegenprobe aus der Querkraft markiert unsichere Schwünge |
+| Neustart durch iOS nach einem Abbruch (`RecordingGuard`, 4.7) | Protokoll prüfen („im Hintergrund durch iOS“); die Mitteilung nach 20 min kommt unabhängig davon. Keine Fehlmeldung in langen Pausen? |
+| Mehr GPS-Punkte ohne Mindestabstand (4.7) kosten vielleicht Akku | Verbrauch je Profil in den Einstellungen mit den Werten vor 4.7 vergleichen |
+| Tempo nach gemeldeter Genauigkeit (4.11) nur an synthetischen Replays gemessen | Tacho am Berg beobachten; „Tempo-Sprünge“ und Messung auf der Tafel |
+| Kleine Auto-Start-Zonen (4.15): iOS meldet das Betreten nicht immer | Drehkreuze am Berg als zweite Chance; Protokoll, Zeile „Auto-Start: Zone …“ |
+| MetricKit-Berichte bei selbst signierten Apps (4.8) | Nach zwei Tagen im Protokoll nach „[IOS]“ sehen |
 | Rohdaten-Speicher (bis 16 MB pro Stunde Fahrt bei „Maximal“) | Nur in Technik/Maximal, Aufräumen nach `keepRawDays`, Löschen von Hand, Anzeige des Platzes |
 | Lizenzen (Pistenplan, Daten) | OSM/ODbL-Daten mit Quellenangabe; offizielles Pistenplan-Bild nur für private Nutzung |
 

@@ -198,7 +198,9 @@ final class AppEnvironment {
         if ProcessInfo.processInfo.arguments.contains("-simulateFall") {   // UI-Test
             tracking.fallAlert = .init(time: .now, coordinate: GeoPoint(latitude: 46.9705, longitude: 10.2915), speedBefore: 13.4)
         }
-        autoStart = AutoStartService(tracking: tracking, settings: power, region: region)
+        autoStart = AutoStartService(tracking: tracking, settings: power, zones: loaded.first.map(AutoStartRule.zones(for:)) ?? [])
+        autoStart.lastDayStart = { [repository] in ((try? repository.allDays()) ?? []).first { $0.mode == .ski }?.startDate }
+        autoStart.log = { [recordingLog] in recordingLog.add(.day, $0) }
         connectCrew()
     }
 

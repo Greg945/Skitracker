@@ -216,5 +216,27 @@ struct PowerPolicyTests {
         #expect(abs(stats.perHour(.balanced)! - 16.0 / 3) < 0.001)
         #expect(stats.perHour(.batterySaver) == nil)
     }
-}
 
+    @Test func autoStartZonesAreLeftEveryEvening() throws {
+        let resort = try ResortLoader().load("ischgl")
+        let zones = AutoStartRule.zones(for: resort)
+        #expect(zones.count { $0.id.contains(".valley.") } == 5)
+        #expect(zones.count { $0.id.contains(".hub.") } == 2)
+        #expect(zones.count <= 20)
+        // Ischgl Ortsmitte: kein Drehkreuz und nicht die ganze Fläche
+        let village = GeoPoint(latitude: 47.0125, longitude: 10.2925)
+        #expect(!zones.contains { $0.id.contains(".hub.") && $0.contains(village) })
+        let idalp = try #require(resort.lift(forGroup: "lift:B1")?.line.first)
+        #expect(zones.contains { $0.contains(idalp) })
+    }
+
+    @Test func autoStartTriggersOncePerDayInTheMorning() {
+        let calendar = Calendar.current
+        func at(_ day: Int, _ hour: Int) -> Date { calendar.date(from: DateComponents(year: 2027, month: 1, day: day, hour: hour))! }
+        let rule = AutoStartRule()
+        #expect(rule.shouldTrigger(at: at(5, 9), lastTrigger: at(4, 9), lastDayStart: at(4, 9)))
+        #expect(!rule.shouldTrigger(at: at(5, 9), lastTrigger: at(5, 8), lastDayStart: nil))
+        #expect(!rule.shouldTrigger(at: at(5, 13), lastTrigger: nil, lastDayStart: at(5, 9)))
+        #expect(!rule.shouldTrigger(at: at(5, 20), lastTrigger: nil, lastDayStart: nil))
+    }
+}
