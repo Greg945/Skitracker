@@ -107,6 +107,17 @@ struct DownhillRidesTests {
         #expect(DayAnalyzer(resortFor: { _ in r }).analyze(points).segments.map(\.kind) == [.lift])
     }
 
+    /// Steigt der Lift zu flach oder reißt das Tempo aus, sieht die Fahrt aus wie Gehen oder Autofahren. Die Trasse entscheidet.
+    @Test(arguments: [false, true]) func rideAlongALiftLineIsALift(speedOutlier: Bool) throws {
+        let r = try resort()
+        let lift = try #require(r.lifts.filter { $0.kind == .chairLift }.max { $0.length < $1.length })
+        let seconds = lift.length / 5
+        var points = ride(along: lift.line, from: 2000, to: 2000 + seconds * (speedOutlier ? 1 : 0.25), speed: 5, start: t0)
+        if speedOutlier { for i in 100..<104 { points[i].speed = 17 } }
+        #expect(SegmentDetector.detect(points).map(\.kind) == [speedOutlier ? .other : .walk])
+        #expect(DayAnalyzer(resortFor: { _ in r }).analyze(points).segments.map(\.kind) == [.lift])
+    }
+
     /// An der Station umsteigen und wieder anstehen bleibt getrennt.
     @Test func changingLiftsAtAStationStaysTwoRides() throws {
         let r = try resort()

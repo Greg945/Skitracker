@@ -54,7 +54,13 @@ nonisolated struct LiftStops: Sendable {
         var minMovingProgress: Double = 30
         /// Langsamer als das ist es ohne Halt wirklich Gehen, m/s.
         var minMovingSpeed: Double = 1.8
-        /// So viele Punkte einer vermeintlichen Abfahrt müssen an der Trasse liegen.
+        /// Bei ungenaueren Orten (m) darf man um den Unterschied weiter weg sein, höchstens um den zweiten Wert, m.
+        var goodAccuracy: Double = 15
+        var maxExtraOffset: Double = 30
+        /// Gehen oder Sonstiges ist eine Liftfahrt, wenn es diesem Anteil einer Trasse bergauf folgt, im Mittel höchstens so schnell, m/s.
+        var minRideShare = 0.5
+        var maxMeanSpeed: Double = 13
+        /// So viele Punkte einer vermeintlichen Abfahrt oder Liftfahrt müssen an der Trasse liegen.
         var minRunShare = 0.8
         /// So weit streut das GPS im Stand, m.
         var maxDrift: Double = 60
@@ -73,7 +79,9 @@ nonisolated struct LiftStops: Sendable {
     }
 
     func apply(to segments: [Segment], points: [TrackPoint], tuning segmentTuning: SegmentTuning) -> [Segment] {
-        var segs = segments
+        var segs = segments.map { s in
+            isUnseenRide(s, points: points, segmentTuning) ? SegmentDetector.makeSegment(.lift, points, s.startIndex, s.endIndex, segmentTuning) : s
+        }
         var i = 0
         while i < segs.count {
             guard Self.canRide(segs[i].kind) || segs[i].kind == .run, let next = continuation(after: i, in: segs, points: points) else { i += 1; continue }
@@ -95,8 +103,8 @@ nonisolated struct LiftStops: Sendable {
               segs[j].endIndex < points.count,
               segs[j].start.timeIntervalSince(segs[i].end) <= tuning.maxStop else { return nil }
         let stop = segs[i + 1].startIndex...segs[j - 1].endIndex
-        let at = points[stop.lowerBound].coordinate
-        guard points[stop].allSatisfy({ GeoMath.distance($0.coordinate, at) <= tuning.maxDrift }) else { return nil }
+        let at = points[stop.lowerBound]
+        guard points[stop].allSatisfy({ GeoMath.distance($0.coordinate, at.coordinate) <= tuning.maxDrift }) else { return nil }
         let rides = lines.contains { line in
             guard let s = position(at, on: line), s >= tuning.stationMargin, s <= line.length - tuning.stationMargin else { return false }
             return follows(segs[i], points: points, line: line) { $0 <= s - tuning.minProgress }
@@ -112,7 +120,7 @@ nonisolated struct LiftStops: Sendable {
         // Auch eine „Abfahrt“ zählt: Die Trasse entlang nach oben fährt niemand Ski, da täuscht die Höhe (Gondel über einer Senke).
         guard Self.canRide(b.kind) || b.kind == .run, a.kind == .lift || b.kind == .lift, b.endIndex < points.count,
               [a, b].allSatisfy({ $0.kind == .lift || $0.averageSpeed >= tuning.minMovingSpeed }) else { return false }
-        let at = points[b.startIndex].coordinate
+        let at = points[b.startIndex]
         return lines.contains { line in
             guard let s = position(at, on: line), s >= tuning.stationMargin, s <= line.length - tuning.stationMargin else { return false }
             return follows(a, points: points, line: line) { $0 <= s - tuning.minMovingProgress }
@@ -123,7 +131,7 @@ nonisolated struct LiftStops: Sendable {
     /// Ob der Abschnitt an der Trasse liegt und die verlangte Stelle erreicht. Gehen muss ganz an der Trasse liegen,
     /// sonst würde der Weg zum Lift mitgezählt.
     private func follows(_ s: Segment, points: [TrackPoint], line: LiftLine, reaches: (Double) -> Bool) -> Bool {
-        let positions = points[s.startIndex...s.endIndex].map { position($0.coordinate, on: line) }
+        let positions = points[s.startIndex...s.endIndex].map { position($0, on: line) }
         guard positions.contains(where: { $0.map(reaches) == true }) else { return false }
         if s.kind == .run {
             // Eine echte Abfahrt führt nur ein Stück an der Trasse entlang, und dann nach unten.
@@ -134,7 +142,20 @@ nonisolated struct LiftStops: Sendable {
         return s.kind == .lift || positions.allSatisfy { $0 != nil }
     }
 
-    private func position(_ c: GeoPoint, on line: LiftLine) -> Double? {
-        line.position(of: c).flatMap { $0.offset <= tuning.maxOffset ? $0.along : nil }
+    /// Gehen oder Sonstiges, das einem Lift über einen großen Teil der Trasse bergauf folgt, zügig und ohne Ausreißer im Mittel.
+    private func isUnseenRide(_ s: Segment, points: [TrackPoint], _ segmentTuning: SegmentTuning) -> Bool {
+        guard s.kind == .walk || s.kind == .other, s.endIndex < points.count, s.duration >= segmentTuning.minLiftDuration,
+              s.ascent >= segmentTuning.minLiftAscent, (tuning.minMovingSpeed...tuning.maxMeanSpeed).contains(s.averageSpeed) else { return false }
+        return lines.contains { line in
+            let positions = points[s.startIndex...s.endIndex].map { position($0, on: line) }
+            let along = positions.compactMap { $0 }
+            guard Double(along.count) >= tuning.minRunShare * Double(positions.count), let first = along.first, let last = along.last else { return false }
+            return last - first >= tuning.minRideShare * line.length
+        }
+    }
+
+    private func position(_ p: TrackPoint, on line: LiftLine) -> Double? {
+        let limit = tuning.maxOffset + min(max(0, p.horizontalAccuracy - tuning.goodAccuracy), tuning.maxExtraOffset)
+        return line.position(of: p.coordinate).flatMap { $0.offset <= limit ? $0.along : nil }
     }
 }

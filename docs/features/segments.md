@@ -21,6 +21,9 @@ Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
   daraus zwei Fahrten oder sogar eine Abfahrt. Folgen zwei Abschnitte direkt hintereinander derselben Trasse bergauf (je mindestens 30 m, mindestens
   1,8 m/s, 80 m Abstand zu den Stationen), ist es eine Liftfahrt. Eine „Abfahrt“ zählt nur dazu, wenn 80 % ihrer Punkte an der Trasse liegen und sie
   nach oben führt.
+- **Lift, der nicht wie einer aussieht** (seit iOS 4.68, `LiftStops`, Android ⏳): Gehen oder „Sonstiges“ ab 60 s und 50 m bergauf, im Mittel 1,8 bis 13 m/s,
+  wird eine Liftfahrt, wenn 80 % der Punkte an einer Trasse liegen und mindestens die Hälfte der Trasse bergauf geht (flacher Lift, unruhige
+  Höhe, ein ausgerissener Tempowert). Bei Orten schlechter als 15 m darf man um den Unterschied weiter neben jeder Trasse sein, höchstens 30 m mehr.
 - **Auto und Skibus** (seit iOS 4.7): „Lift“ mit über 15 m/s (3 Punkte gehalten) und alles, was überwiegend außerhalb des Skigebiets
   liegt, ist „Sonstiges“ und zählt (seit iOS 4.16) nicht zu Strecke und Höhenmetern des Tages.
 - Ändert ein Update die Erkennung, werden gespeicherte Tage beim nächsten Start im Hintergrund neu ausgewertet, die neuesten
