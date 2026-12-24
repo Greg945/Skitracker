@@ -165,9 +165,9 @@ Harte Regeln:
   -parallel-testing-enabled NO -derivedDataPath build/DDdev`. UI-Tests beenden und starten die App
   dabei mehrfach (wirkt wie Abstürze). Absturzberichte: `xcrun devicectl device info files --device
   <id> --domain-type systemCrashLogs`. Echte MapLibre-Karte nur so testbar.
-- **Signatur auf Gregs iPhone:** erneuert sich etwa täglich von selbst (`Tools/renew_signature.sh`, launchd-Dienst auf dem Mac,
-  Stand mit `--status`, sofort mit `--now`; Verhalten in `../docs/features/signature-expiry.md`). Der Dienst installiert den Stand
-  von `origin/main`. Während ein `xcodebuild` läuft, wartet er. Bittet Greg ums Erneuern: `--now` selbst ausführen.
+- **Signatur auf Gregs iPhone:** seit 24.12.2026 über SideStore direkt am iPhone (zweite Apple-ID, Bundle-ID
+  `com.greg.Skitracker.<Team>`), Ablauf in `../docs/features/signature-expiry.md`. Der Mac-Dienst (`Tools/renew_signature.sh`)
+  ist auf Gregs Wunsch entfernt und erneuerte nur die per Xcode installierte App; nicht ohne Auftrag wieder einrichten.
 - Synthetische Replays: `python3 Tools/make_replay.py` (nur Standardbibliothek, Seed fest).
 - Phasenweise vorgehen (siehe `Docs/PLAN.md`, Abschnitt 7). Eine Phase ist fertig, wenn Build
   und Tests grün sind und das Ergebnis am iPhone per Replay geprüft wurde.

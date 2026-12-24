@@ -8,7 +8,17 @@ Warnt, bevor die 7-Tage-Signatur der kostenlosen Apple-ID abläuft.
 ## Verhalten
 - Banner auf Heute ab 2 Tagen vorher, Mitteilung am Vortag 18 Uhr, Datum in Einstellungen → Info.
 
-## Automatisch erneuern (nur auf Gregs Mac)
+## Erneuern am iPhone mit SideStore (seit 24.12.2026, Gregs Weg)
+- Alle 5 bis 6 Tage: WLAN an, LocalDevVPN verbinden, SideStore → My Apps → Refresh All. Ohne Computer. Geprüft mit
+  SideStore 0.7.0 auf iOS 27.2.1.
+- Updates: „Installieren“ in den Skitracker-Einstellungen. SideStore vorher öffnen: Beim Kaltstart ging der Link verloren.
+- Bei der Frage nach Erweiterungen „Keep App Extensions (Register App ID for Each Extension)“ wählen.
+- LocalDevVPN ist seit Dezember 2026 nicht mehr im App Store. Höchstens 3 Apps mit kostenloser Signatur, auch der
+  UI-Test-Runner zählt mit.
+
+## Automatisch erneuern über den Mac (Dienst entfernt am 24.12.2026)
+Gilt nur für eine per Xcode installierte App und nur, wenn der Dienst mit `--install` eingerichtet ist.
+
 `ios/Tools/renew_signature.sh` läuft als Hintergrund-Dienst (launchd, alle 30 Minuten) und erneuert die Signatur etwa einmal
 am Tag, damit immer fast die vollen 7 Tage übrig sind.
 - **Voraussetzung:** Mac an und angemeldet, iPhone per Kabel oder im selben WLAN erreichbar. Ohne Mac geht es nicht.
