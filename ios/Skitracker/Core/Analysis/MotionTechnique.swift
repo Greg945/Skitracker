@@ -70,6 +70,14 @@ nonisolated struct MotionTechnique: Hashable, Sendable {
         return min(angle, 75) * (m.yawRate >= 0 ? 1 : -1)
     }
 
+    /// Technik einer Abfahrt. Ein Punkt trägt die Werte seit dem vorigen, darum gehört der Punkt nach dem Ende noch dazu
+    /// (Landung im letzten Augenblick). nil auch, wenn der Abschnitt nicht zu den Punkten passt.
+    static func analyze(_ segment: Segment, in points: [TrackPoint], tuning: MotionTuning = .standard) -> MotionTechnique? {
+        guard points.indices.contains(segment.startIndex), points.indices.contains(segment.endIndex),
+              segment.startIndex <= segment.endIndex else { return nil }
+        return analyze(points[segment.startIndex...min(segment.endIndex + 1, points.count - 1)], tuning: tuning)
+    }
+
     /// nil, wenn (fast) keine Bewegungsdaten vorliegen.
     static func analyze(_ points: ArraySlice<TrackPoint>, tuning: MotionTuning = .standard) -> MotionTechnique? {
         let withMotion = points.filter { $0.motion != nil }

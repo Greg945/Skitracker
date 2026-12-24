@@ -126,4 +126,9 @@ nonisolated enum ElevationProfile {
     static func nearest(_ samples: [Sample], toDistance d: Double) -> Sample? {
         samples.min { abs($0.distance - d) < abs($1.distance - d) }
     }
+
+    /// Der Punkt des Profils, der einem Trackpunkt am nächsten liegt (Sprung im ausgedünnten Profil).
+    static func nearest(_ samples: [Sample], toIndex i: Int) -> Sample? {
+        samples.min { abs($0.index - i) < abs($1.index - i) }
+    }
 }

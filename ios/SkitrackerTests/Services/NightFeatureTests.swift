@@ -309,6 +309,19 @@ struct NightFeatureTests {
         let days = try env.repository.allDays(), day = try #require(days.first)
         let first = await TechniqueTotals.compute(days: days, environment: env)
         #expect(first.hasTechnique && first.days.count == 1)
+        // Demo: 9 Sprünge. 4 liegen im Flachen bei Gehtempo nach einer Abfahrt und zählen dort nicht; die Karte des Tages zeigt alle.
+        let points = env.repository.points(of: day), segments = env.repository.segments(of: day)
+        let runs = segments.filter { $0.kind == .run }
+        let shown = runs.map {
+            MapTrack(points: points, segments: segments, revision: 1, highlight: $0.startIndex...$0.endIndex, heatmap: true).parts().jumps.count
+        }
+        #expect(MapTrack(points: points, segments: segments, revision: 1).parts().jumps.count == 9)
+        #expect(shown == [1, 1, 0, 1, 2])
+        #expect(first.totalJumps == 5)
+        let outside = points.indices.filter { i in
+            (points[i].motion?.airtime ?? 0) > 0 && !runs.contains { ($0.startIndex...($0.endIndex + 1)).contains(i) }
+        }
+        #expect(outside.count == 4 && outside.allSatisfy { points[$0].speed < 3 })
         let again = await TechniqueTotals.compute(days: days, environment: env)
         #expect(again.totalJumps == first.totalJumps && again.deepestLean?.value == first.deepestLean?.value)
         // Letzte Abfahrt abschneiden: Der gemerkte Stand gilt nicht mehr.

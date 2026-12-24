@@ -19,6 +19,8 @@ struct DayDetailView: View {
     @State private var detent: Detent = .medium
     @State private var selectedRun: Int?
     @State private var openRun: Int?
+    /// Im Höhenverlauf gewählter Punkt, auf der Karte markiert
+    @State private var profileSelection: Int?
     @State private var mapSelection: MapSelection?
     @GestureState private var panelDrag: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
@@ -107,6 +109,7 @@ struct DayDetailView: View {
 
     private func load() {
         selectedRun = nil
+        profileSelection = nil
         segments = environment.repository.segments(of: day)
         let vertical = environment.repository.vertical(of: day)
         points = vertical.points
@@ -120,10 +123,13 @@ struct DayDetailView: View {
         if let resort = environment.resort(id: day.resortID) ?? environment.defaultResort, points.count >= 2, let segments {
             let runs = DaySummary(segments: segments).runs
             let highlight = selectedRun.flatMap { runs.indices.contains($0) ? runs[$0].startIndex...runs[$0].endIndex : nil }
+            let chosen = profileSelection.flatMap { points.indices.contains($0) ? points[$0] : nil }
             ResortMap(resort: resort,
                       track: MapTrack(points: points, segments: segments, revision: points.count &+ (highlight?.lowerBound ?? -1) &* 31,
                                       highlight: highlight, heatmap: highlight != nil),
-                      fitToTrack: true) { mapSelection = $0 }
+                      fitToTrack: true,
+                      marker: chosen?.coordinate,
+                      markerLabel: chosen.map { Format.speed($0.speed) }) { mapSelection = $0 }
         } else {
             AlpineScene(showRun: true, fadeToPage: false)
         }
@@ -288,7 +294,8 @@ struct DayDetailView: View {
             if points.count > 2 {
                 VStack(alignment: .leading, spacing: Spacing.s) {
                     Text("Höhenverlauf").appText(.eyebrow).foregroundStyle(Theme.textPrimary)
-                    DayProfileChart(points: points, segments: segments)
+                    DayProfileChart(points: points, segments: segments, selection: $profileSelection)
+                        .padding(.top, Spacing.xxl + Spacing.l)   // Platz für die Werte über dem Diagramm
                     if let note = AltitudeSourceNote.text(altitudeSpans) {
                         Banner(text: note, systemImage: "barometer")
                             .accessibilityIdentifier("detail.altitudeSource")

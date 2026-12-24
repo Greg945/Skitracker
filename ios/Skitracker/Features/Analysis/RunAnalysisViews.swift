@@ -41,11 +41,55 @@ struct SpeedLegend: View {
     }
 }
 
+/// Werte an der gewählten Stelle eines Höhenprofils: Tempo groß, Rest klein, bei einem Sprung auch die Flugzeit.
+private struct ProfileBubble: View {
+    let speed: Double
+    let detail: String
+    var airtime: Double?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(Format.speed(speed)).font(.headline.weight(.heavy))
+            Text(detail).font(.caption2.weight(.semibold))
+            if let airtime { Text(Format.jump(airtime)).font(.caption2.weight(.bold)).foregroundStyle(Theme.marker) }
+        }
+        .monospacedDigit()
+        .foregroundStyle(Theme.onAccent)
+        .padding(.horizontal, Spacing.s).padding(.vertical, Spacing.xs)
+        .background(Theme.ink, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("profile.selection")
+    }
+}
+
+/// Kurz antippen wählt eine Stelle im Diagramm (0…1 über die Breite). `chartXSelection` allein reagiert nur, solange der
+/// Finger liegt; das Ziehen übernimmt es weiter, damit die Seite sich normal scrollen lässt.
+private struct ChartTap: ViewModifier {
+    let onTap: (Double) -> Void
+    @State private var plot: CGRect = .zero
+
+    func body(content: Content) -> some View {
+        content
+            .chartOverlay { proxy in
+                GeometryReader { geo in
+                    let frame = proxy.plotFrame.map { geo[$0] } ?? .zero
+                    Color.clear.onChange(of: frame, initial: true) { _, new in plot = new }
+                }
+                .allowsHitTesting(false)
+            }
+            .simultaneousGesture(SpatialTapGesture().onEnded { tap in
+                guard plot.width > 0 else { return }
+                onTap(min(max((tap.location.x - plot.minX) / plot.width, 0), 1))
+            })
+    }
+}
+
 /// Höhenprofil einer Abfahrt: Höhe über der Strecke, Linie nach Tempo eingefärbt. Antippen oder
-/// Ziehen wählt eine Stelle (wird auf der Karte markiert).
+/// Ziehen wählt eine Stelle: Tempo und Höhe stehen darüber, auf der Karte ist sie markiert. Sprünge als grüne Punkte.
 struct RunProfileChart: View {
     let samples: [ElevationProfile.Sample]
     var fastest: Int?
+    var jumps: [MotionTechnique.Jump] = []
     @Binding var selection: ElevationProfile.Sample?
     @State private var rawSelection: Double?
 
@@ -62,6 +106,11 @@ struct RunProfileChart: View {
     var body: some View {
         let altitudes = samples.map(\.altitude)
         let lo = (altitudes.min() ?? 0) - 20, hi = (altitudes.max() ?? 0) + 20
+        let total = max(samples.last?.distance ?? 1, 1)
+        // Sprung → nächste Stelle des ausgedünnten Profils
+        let landings = jumps.compactMap { jump in
+            ElevationProfile.nearest(samples, toIndex: jump.index).map { (sample: $0, airtime: jump.airtime) }
+        }
         Chart {
             ForEach(samples) { s in
                 AreaMark(x: .value("Strecke", s.distance), yStart: .value("Basis", lo), yEnd: .value("Höhe", s.altitude))
@@ -76,21 +125,26 @@ struct RunProfileChart: View {
                     .foregroundStyle(Theme.record)
                     .symbolSize(70)
             }
+            ForEach(Array(landings.enumerated()), id: \.offset) { _, landing in
+                PointMark(x: .value("Strecke", landing.sample.distance), y: .value("Höhe", landing.sample.altitude))
+                    .symbol { JumpDot() }
+            }
             if let selection {
                 RuleMark(x: .value("Strecke", selection.distance))
-                    .foregroundStyle(Color.white.opacity(0.6))
+                    .foregroundStyle(Theme.ink)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5))
                     .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .fit, y: .disabled)) {
-                        VStack(spacing: 0) {
-                            Text(Format.speed(selection.speed)).bold()
-                            Text("\(Format.altitude(selection.altitude)) · \(Format.distance(selection.distance))")
-                        }
-                        .font(.caption2.monospacedDigit())
-                        .padding(4)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+                        ProfileBubble(speed: selection.speed,
+                                      detail: "\(Format.altitude(selection.altitude)) · \(Format.distance(selection.distance))",
+                                      airtime: landings.first { $0.sample.index == selection.index }?.airtime)
                     }
+                PointMark(x: .value("Strecke", selection.distance), y: .value("Höhe", selection.altitude))
+                    .foregroundStyle(Theme.run)
+                    .symbolSize(90)
             }
         }
         .chartYScale(domain: lo...hi)
+        .chartXScale(domain: 0...total)
         .chartXAxis {
             AxisMarks { v in
                 AxisGridLine()
@@ -105,17 +159,29 @@ struct RunProfileChart: View {
         }
         .chartXSelection(value: $rawSelection)
         .onChange(of: rawSelection) { _, d in
-            selection = d.flatMap { ElevationProfile.nearest(samples, toDistance: $0) }
+            // Loslassen (nil) lässt die Stelle stehen.
+            if let d { selection = ElevationProfile.nearest(samples, toDistance: d) }
         }
+        .modifier(ChartTap { selection = ElevationProfile.nearest(samples, toDistance: $0 * total) })
         .frame(height: 180)
         .accessibilityIdentifier("run.profile")
     }
 }
 
-/// Höhenverlauf eines ganzen Tages über der Uhrzeit, gefärbt nach Abschnitt.
+/// Ein Sprung im Höhenprofil, wie auf der Karte: Mint mit Tinte-Rand.
+struct JumpDot: View {
+    var body: some View {
+        Circle().fill(Theme.marker).stroke(Theme.ink, lineWidth: 1.5).frame(width: 11, height: 11)
+    }
+}
+
+/// Höhenverlauf eines ganzen Tages über der Uhrzeit, gefärbt nach Abschnitt. Antippen oder Ziehen zeigt Tempo, Uhrzeit und
+/// Höhe an dieser Stelle; `selection` ist der Index des Punkts (für die Markierung auf der Karte).
 struct DayProfileChart: View {
     let points: [TrackPoint]
     let segments: [Segment]
+    @Binding var selection: Int?
+    @State private var rawSelection: Date?
 
     private struct Sample: Identifiable {
         var id: Int
@@ -139,14 +205,51 @@ struct DayProfileChart: View {
         return out
     }
 
+    /// Punkt zu einer Uhrzeit. Ein Sprung in der Nähe (Fingerbreite, 1 % des Tages) zieht die Auswahl an, sonst trifft man ihn nie.
+    private func index(at time: Date) -> Int? {
+        guard let first = points.first, let last = points.last else { return nil }
+        let reach = last.timestamp.timeIntervalSince(first.timestamp) * 0.01
+        func gap(_ i: Int) -> TimeInterval { abs(points[i].timestamp.timeIntervalSince(time)) }
+        let jump = points.indices.filter { (points[$0].motion?.airtime ?? 0) > 0 && gap($0) <= reach }.min { gap($0) < gap($1) }
+        return jump ?? DayTimeline.index(at: time, in: points)
+    }
+
     var body: some View {
         let data = samples
-        Chart(data) { s in
-            LineMark(x: .value("Zeit", s.time), y: .value("Höhe", s.altitude),
-                     series: .value("Abschnitt", s.segment))
-                .foregroundStyle(s.kind.color)
-                .lineStyle(StrokeStyle(lineWidth: 2))
+        let start = points.first?.timestamp ?? .distantPast
+        let end = max(points.last?.timestamp ?? start, start.addingTimeInterval(1))
+        Chart {
+            ForEach(data) { s in
+                LineMark(x: .value("Zeit", s.time), y: .value("Höhe", s.altitude),
+                         series: .value("Abschnitt", s.segment))
+                    .foregroundStyle(s.kind.color)
+                    .lineStyle(StrokeStyle(lineWidth: 2))
+            }
+            ForEach(points.indices.filter { (points[$0].motion?.airtime ?? 0) > 0 }, id: \.self) { i in
+                PointMark(x: .value("Zeit", points[i].timestamp), y: .value("Höhe", points[i].altitude))
+                    .symbol { JumpDot() }
+            }
+            if let selection, points.indices.contains(selection) {
+                let p = points[selection]
+                RuleMark(x: .value("Zeit", p.timestamp))
+                    .foregroundStyle(Theme.ink)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5))
+                    .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .fit, y: .disabled)) {
+                        ProfileBubble(speed: p.speed,
+                                      detail: "\(p.timestamp.formatted(date: .omitted, time: .shortened)) · \(Format.altitude(p.altitude))",
+                                      airtime: p.motion.flatMap { $0.airtime > 0 ? $0.airtime : nil })
+                    }
+                PointMark(x: .value("Zeit", p.timestamp), y: .value("Höhe", p.altitude))
+                    .foregroundStyle(Theme.run)
+                    .symbolSize(90)
+            }
         }
+        .chartXScale(domain: start...end)
+        .chartXSelection(value: $rawSelection)
+        .onChange(of: rawSelection) { _, time in
+            if let time { selection = index(at: time) }
+        }
+        .modifier(ChartTap { selection = index(at: start.addingTimeInterval($0 * end.timeIntervalSince(start))) })
         .chartYScale(domain: .automatic(includesZero: false))
         .chartYAxis {
             AxisMarks(position: .leading) { v in
@@ -189,6 +292,7 @@ struct RunAnalysisSection<Figures: View>: View {
                           track: mapTrack,
                           fitToTrack: true,
                           marker: selection.map { points[$0.index].coordinate },
+                          markerLabel: selection.map { Format.speed($0.speed) },
                           embedded: true)
                     .frame(height: 280)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
@@ -227,7 +331,7 @@ struct RunAnalysisSection<Figures: View>: View {
             technique = segment.kind == .run ? TurnAnalysis.analyze(points[range]) : nil
             let mode = day.mode
             motion = segment.kind == .run
-                ? MotionTechnique.analyze(points[range], tuning: mode.trackingTuning.motion) : nil
+                ? MotionTechnique.analyze(segment, in: points, tuning: mode.trackingTuning.motion) : nil
             if let fused { motion?.refineJumps(with: fused) }
         }
         figures
@@ -242,9 +346,15 @@ struct RunAnalysisSection<Figures: View>: View {
                             .accessibilityLabel("Schnellster Punkt \(Format.speed(segment.maxSpeed))")
                     }
                 }
-                RunProfileChart(samples: samples, fastest: fastest, selection: $selection).padding(.top, Spacing.l)
+                RunProfileChart(samples: samples, fastest: fastest, jumps: motion?.jumps ?? [], selection: $selection)
+                    .padding(.top, Spacing.xxl + Spacing.l)   // Platz für die Werte über dem Diagramm
             }
             .card()
+        }
+        if let motion {
+            JumpsSection(jumps: motion.jumps, points: points) { jump in
+                selection = ElevationProfile.nearest(samples, toIndex: jump.index)
+            }
         }
         // Technik: die beste vorhandene Quelle zuerst, die anderen nur, wenn sie etwas Eigenes sagen.
         let hasTurns = !(turns?.turns.isEmpty ?? true)
@@ -273,7 +383,8 @@ extension RunAnalysisSection {
         if let fused {
             let turn = selectedTurn.flatMap { i in turns?.turns.first { $0.index == i } }
             var track = MapTrack.fused(fused, lean: turns?.leanTrack, coloring: coloring,
-                                       highlight: turn.map { $0.startSample...$0.endSample })
+                                       highlight: turn.map { $0.startSample...$0.endSample },
+                                       jumps: motion?.jumps ?? [])
             if turn == nil { track.topSpeed = segment.maxSpeed }
             return track
         }
@@ -326,7 +437,56 @@ struct TechniqueSection: View {
     }
 }
 
-/// Technik aus den Bewegungssensoren: Aufkantwinkel, Kurven, G-Kraft, Sprünge.
+/// Die Sprünge einer Abfahrt, immer offen. Antippen zeigt die Stelle auf der Karte und im Höhenprofil.
+struct JumpsSection: View {
+    let jumps: [MotionTechnique.Jump]
+    let points: [TrackPoint]
+    let onSelect: (MotionTechnique.Jump) -> Void
+
+    private func number(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(1))) }
+
+    private func detail(_ j: MotionTechnique.Jump) -> String {
+        [String(localized: "ca. \(number(j.height)) m hoch"), String(localized: "\(Format.distance(j.distance)) weit"),
+         j.landingG.map { "\(number($0)) g" }].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            HStack {
+                Text("Sprünge").font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                Spacer()
+                Text(jumps.isEmpty ? String(localized: "keine erkannt") : "\(jumps.count)")
+                    .font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("motion.jumps")
+            }
+            ForEach(jumps, id: \.index) { jump in
+                Button { onSelect(jump) } label: {
+                    HStack(spacing: Spacing.m) {
+                        JumpDot()
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("\(number(jump.airtime)) s in der Luft").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                            Text(detail(jump)).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                        }
+                        Spacer(minLength: Spacing.s)
+                        if points.indices.contains(jump.index) {
+                            Text(Format.speed(points[jump.index].speed)).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                        }
+                    }
+                    .monospacedDigit()
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Zeigt die Stelle auf der Karte")
+            }
+        }
+        .card()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("run.jumps")
+    }
+}
+
+/// Technik aus den Bewegungssensoren: Aufkantwinkel, Kurven, G-Kraft.
 struct MotionTechniqueSection: View {
     let technique: MotionTechnique
     /// Es gibt Schwünge aus der fusionierten Bahn: die gelten, das hier ist nur die Live-Schätzung.
@@ -357,21 +517,6 @@ struct MotionTechniqueSection: View {
                 if let balance = technique.sideBalance {
                     StatCell(title: "Links/Rechts", value: abs(balance) < 3 ? "ausgeglichen"
                                 : "\(balance > 0 ? "links" : "rechts") +\(Int(abs(balance).rounded()))°")
-                }
-            }
-            StatGroup(title: "Sprünge", systemImage: "figure.skiing.crosscountry") {
-                StatCell(title: "Anzahl", value: "\(technique.jumps.count)")
-                    .accessibilityIdentifier("motion.jumps")
-                if let j = technique.longestJump {
-                    StatCell(title: "Längste Flugzeit",
-                             value: j.airtime.formatted(.number.precision(.fractionLength(2))) + " s",
-                             highlight: Theme.record)
-                    StatCell(title: "Höhe ca.", value: j.height.formatted(.number.precision(.fractionLength(1))) + " m",
-                             detail: j.fromFusion ? "aus der Bahn" : "aus der Flugzeit")
-                    if let g = j.landingG {
-                        StatCell(title: "Landung", value: g.formatted(.number.precision(.fractionLength(1))) + " g")
-                    }
-                    StatCell(title: "Weite ca.", value: Format.distance(j.distance))
                 }
             }
         } footer: {

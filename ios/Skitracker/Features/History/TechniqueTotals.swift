@@ -58,7 +58,7 @@ struct TechniqueTotals {
             } else {
                 let points = record.edits.adjust(repository.storedPoints(of: record))
                 techniques = await Task.detached(priority: .userInitiated) {
-                    runs.map { $0.endIndex < points.count ? MotionTechnique.analyze(points[$0.startIndex...$0.endIndex]) : nil }
+                    runs.map { MotionTechnique.analyze($0, in: points) }
                 }.value
                 guard !Task.isCancelled else { return t }
                 cache.days[id] = (key, techniques)

@@ -9,6 +9,7 @@ struct SchematicMapView: View {
     var track: MapTrack?
     var fitToTrack = false
     var marker: GeoPoint?
+    var markerLabel: String?
     /// In einer Liste: nur Zoomen mit zwei Fingern (SwiftUI kennt kein Zwei-Finger-Ziehen),
     /// ein Finger scrollt die Liste. Sonst verschieben und zoomen.
     var embedded = false
@@ -80,10 +81,10 @@ struct SchematicMapView: View {
                         ctx.draw(Text(track.label(at: i)).font(.caption.bold()).foregroundStyle(.black),
                                  at: CGPoint(x: c.x, y: c.y - 16))
                     }
-                    for i in parts.jumps {
-                        let c = toScreen(track.points[i].coordinate)
-                        dot(ctx, c, .purple)
-                        ctx.draw(Text(Format.jump(track.points[i].motion?.airtime ?? 0)).font(.caption.bold()).foregroundStyle(.black),
+                    for jump in parts.jumps {
+                        let c = toScreen(jump.coordinate)
+                        dot(ctx, c, Theme.marker)
+                        ctx.draw(Text(Format.jump(jump.airtime)).font(.caption.bold()).foregroundStyle(.black),
                                  at: CGPoint(x: c.x, y: c.y - 16))
                     }
                 }
@@ -100,7 +101,13 @@ struct SchematicMapView: View {
                     ctx.draw(Text(f.initial).font(.caption.weight(.heavy)).foregroundStyle(.white), at: c)
                     ctx.draw(Text(f.name).font(.caption2.weight(.bold)).foregroundStyle(Theme.ink), at: CGPoint(x: c.x, y: c.y + 22))
                 }
-                if let marker { dot(ctx, toScreen(marker), .blue) }
+                if let marker {
+                    let c = toScreen(marker)
+                    dot(ctx, c, .blue)
+                    if let markerLabel {
+                        ctx.draw(Text(markerLabel).font(.caption.bold()).foregroundStyle(.black), at: CGPoint(x: c.x, y: c.y - 16))
+                    }
+                }
                 // Liftnamen ab mittlerem Zoom
                 if s > 0.25 {
                     for l in resort.lifts where l.ref != nil {

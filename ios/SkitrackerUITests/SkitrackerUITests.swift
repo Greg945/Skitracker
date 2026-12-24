@@ -542,6 +542,7 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         profile.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
         sleep(1)
+        XCTAssertTrue(app.descendants(matching: .any)["profile.selection"].firstMatch.exists, "Tempo an der gewählten Stelle bleibt stehen")
         attachScreenshot(app, name: "12-Heatmap-Profil")
         app.swipeDown()
         sleep(1)

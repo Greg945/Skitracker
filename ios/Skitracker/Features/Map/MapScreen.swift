@@ -8,6 +8,8 @@ struct ResortMap: View {
     var track: MapTrack?
     var fitToTrack = false
     var marker: GeoPoint?
+    /// Text an der Markierung, z. B. das Tempo dort.
+    var markerLabel: String?
     /// In einer Liste: Karte mit zwei Fingern bewegen, ein Finger scrollt die Liste.
     var embedded = false
     /// Eigener Standort mit Blickrichtung und Folgen-Modus (nur die große Karte).
@@ -21,11 +23,11 @@ struct ResortMap: View {
     var body: some View {
         if MetalSupport.isUsable,
            let style = try? MapStyle.prepare(resortID: resort.id, online: environment.mapSettings.onlineDetail) {
-            ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, marker: marker,
+            ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, marker: marker, markerLabel: markerLabel,
                           embedded: embedded, follow: follow, overlays: overlays, onTap: onTap, onSelect: onSelect)
                 .ignoresSafeArea(edges: .bottom)
         } else {
-            SchematicMapView(resort: resort, track: track, fitToTrack: fitToTrack, marker: marker,
+            SchematicMapView(resort: resort, track: track, fitToTrack: fitToTrack, marker: marker, markerLabel: markerLabel,
                              embedded: embedded, overlays: overlays, onTap: onTap, onSelect: onSelect)
         }
     }

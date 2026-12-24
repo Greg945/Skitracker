@@ -18,12 +18,21 @@ struct MapTrack: Equatable {
     /// Höchstgeschwindigkeit der Abfahrt aus der Auswertung. Die fusionierte Bahn misst etwas anders;
     /// die Karte soll trotzdem dieselbe Zahl nennen wie die Werte darunter.
     var topSpeed: Double?
+    /// Sprünge, wenn sie nicht in den Punkten stehen (die fusionierte Bahn hat keine Bewegungsdaten); nil = aus den Punkten.
+    var jumps: [JumpMark]?
+
+    /// Ein Sprung auf der Karte: Ort der Landung und Flugzeit.
+    struct JumpMark: Equatable {
+        var coordinate: GeoPoint
+        var airtime: Double
+    }
 
     enum Coloring: Equatable { case speed, lean }
 
     static func == (a: MapTrack, b: MapTrack) -> Bool {
         a.revision == b.revision && a.points.count == b.points.count && a.highlight == b.highlight
-            && a.heatmap == b.heatmap && a.coloring == b.coloring && a.topSpeed == b.topSpeed && a.points.first?.timestamp == b.points.first?.timestamp
+            && a.heatmap == b.heatmap && a.coloring == b.coloring && a.topSpeed == b.topSpeed && a.jumps == b.jumps
+            && a.points.first?.timestamp == b.points.first?.timestamp
     }
 
     /// Kurvenlage in Grad, die auf den Höchstwert der Tempo-Skala fällt.
@@ -38,7 +47,8 @@ struct MapTrack: Equatable {
     }
 
     /// Fusionierte Bahn als Track (5 Punkte pro Sekunde), eingefärbt nach Tempo oder Kurvenlage.
-    static func fused(_ run: FusedRun, lean: [Double]?, coloring: Coloring, highlight: ClosedRange<Int>? = nil) -> MapTrack {
+    static func fused(_ run: FusedRun, lean: [Double]?, coloring: Coloring, highlight: ClosedRange<Int>? = nil,
+                      jumps: [MotionTechnique.Jump] = []) -> MapTrack {
         let step = max(1, Int((0.2 / max((run.samples.last?.t ?? 1) / Double(max(run.samples.count, 1)), 0.01)).rounded()))
         var points: [TrackPoint] = []
         var index: [Int] = []
@@ -65,7 +75,11 @@ struct MapTrack: Equatable {
         }
         return MapTrack(points: points, segments: [segment],
                         revision: points.count &+ (coloring == .lean ? 1_000_000 : 0) &+ (mapped?.lowerBound ?? -1) * 7,
-                        highlight: mapped ?? 0...(points.count - 1), heatmap: true, coloring: coloring)
+                        highlight: mapped ?? 0...(points.count - 1), heatmap: true, coloring: coloring,
+                        jumps: jumps.compactMap { jump in
+                            points.min { abs($0.timestamp.timeIntervalSince(jump.time)) < abs($1.timestamp.timeIntervalSince(jump.time)) }
+                                .map { JumpMark(coordinate: $0.coordinate, airtime: jump.airtime) }
+                        })
     }
 
     /// Stücke, die als Abschnitt (Abfahrt/Lift/Rest) gezeichnet werden, und die Heatmap-Stücke.
@@ -74,8 +88,8 @@ struct MapTrack: Equatable {
         var segments: [Part] = []
         var heat: [SpeedHeatmap.Piece] = []
         var fastest: Int?
-        /// Sprünge (Flugzeit aus den Bewegungssensoren) im hervorgehobenen Bereich.
-        var jumps: [Int] = []
+        /// Sprünge (Flugzeit aus den Bewegungssensoren) im hervorgehobenen Bereich, ohne Hervorhebung alle des Tages.
+        var jumps: [JumpMark] = []
     }
 
     /// Gemeinsame Zerlegung für MapLibre und die vereinfachte Karte.
@@ -97,7 +111,13 @@ struct MapTrack: Equatable {
             let r = h.lowerBound...min(h.upperBound + 1, points.count - 1)
             out.heat = SpeedHeatmap.pieces(points, range: r)
             out.fastest = SpeedHeatmap.fastestIndex(points, range: h)
-            out.jumps = h.filter { points.indices.contains($0) && (points[$0].motion?.airtime ?? 0) > 0 }
+        }
+        // Ein Punkt trägt die Flugzeit seit dem vorigen: Die Landung am Ende der Abfahrt steht im Punkt danach.
+        let last = points.count - 1
+        let range = highlight.map { min($0.lowerBound, last)...min($0.upperBound + 1, last) } ?? 0...last
+        out.jumps = jumps ?? points[range].compactMap { p in
+            guard let air = p.motion?.airtime, air > 0 else { return nil }
+            return JumpMark(coordinate: p.coordinate, airtime: air)
         }
         return out
     }
@@ -113,6 +133,8 @@ struct ResortMapView: UIViewRepresentable {
     var fitToTrack = false
     /// Markierung, z. B. die Stelle, die im Höhenprofil gewählt ist.
     var marker: GeoPoint?
+    /// Text an der Markierung, z. B. das Tempo an dieser Stelle.
+    var markerLabel: String?
     /// Karte in einer Liste: mit zwei Fingern verschieben, zoomen und drehen, ein Finger scrollt die
     /// Liste. Sonst (große Karte) alles mit einem Finger. Karten sind immer beweglich (7.12.2026).
     var embedded = false
@@ -185,6 +207,7 @@ struct ResortMapView: UIViewRepresentable {
         /// Schnellster Punkt und Sprünge des Tracks.
         private var trackPointFeatures: [MLNPointFeature] = []
         private var shownMarker: GeoPoint?
+        private var shownMarkerLabel: String?
         private var shownTrack: MapTrack?
         private var didFit = false
 
@@ -426,31 +449,36 @@ struct ResortMapView: UIViewRepresentable {
             style.addSource(points)
             pointSource = points
             let dots = MLNCircleStyleLayer(identifier: "track-points-circle", source: points)
-            dots.circleRadius = NSExpression(mglJSONObject: ["match", ["get", "role"], "cursor", 7, "jump", 7, 6])
+            dots.circleRadius = NSExpression(mglJSONObject: ["match", ["get", "role"], "cursor", 7, "jump", 8, 6])
             dots.circleColor = NSExpression(mglJSONObject: ["match", ["get", "role"], "cursor", "#7B4DFF", "jump", "#3EE0A8", "#14182E"])
-            dots.circleStrokeColor = NSExpression(forConstantValue: UIColor.white)
+            dots.circleStrokeColor = NSExpression(mglJSONObject: ["match", ["get", "role"], "jump", "#14182E", "#FFFFFF"])
             dots.circleStrokeWidth = NSExpression(forConstantValue: 2.5)
             style.addLayer(dots)
-            let labels = MLNSymbolStyleLayer(identifier: "track-points-label", source: points)
-            labels.text = NSExpression(mglJSONObject: ["get", "label"])
-            labels.textFontNames = NSExpression(forConstantValue: ["NotoSansMedium"])
-            labels.textFontSize = NSExpression(forConstantValue: 12)
-            labels.textOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: -1.4)))
-            labels.textHaloColor = NSExpression(forConstantValue: UIColor.white)
-            labels.textHaloWidth = NSExpression(forConstantValue: 2)
-            labels.textAllowsOverlap = NSExpression(forConstantValue: true)
-            style.addLayer(labels)
+            // Sprünge: eigene Ebene ohne Überlappung, sonst sind viele Sprünge an einer Stelle unlesbar (der Punkt bleibt).
+            for (id, isJump) in [("track-points-jump-label", true), ("track-points-label", false)] {
+                let labels = MLNSymbolStyleLayer(identifier: id, source: points)
+                labels.predicate = NSPredicate(format: isJump ? "role == 'jump'" : "role != 'jump'")
+                labels.text = NSExpression(mglJSONObject: ["get", "label"])
+                labels.textFontNames = NSExpression(forConstantValue: ["NotoSansMedium"])
+                labels.textFontSize = NSExpression(forConstantValue: 12)
+                labels.textOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: -1.4)))
+                labels.textHaloColor = NSExpression(forConstantValue: UIColor.white)
+                labels.textHaloWidth = NSExpression(forConstantValue: 2)
+                labels.textAllowsOverlap = NSExpression(forConstantValue: !isJump)
+                style.addLayer(labels)
+            }
         }
 
         func updateMarker() {
-            guard let source = pointSource, parent.marker != shownMarker || source.shape == nil else { return }
+            guard let source = pointSource, parent.marker != shownMarker || parent.markerLabel != shownMarkerLabel || source.shape == nil else { return }
             shownMarker = parent.marker
+            shownMarkerLabel = parent.markerLabel
             var features: [MLNPointFeature] = []
             features += trackPointFeatures
             if let m = parent.marker {
                 let f = MLNPointFeature()
                 f.coordinate = m.clLocation
-                f.attributes = ["role": "cursor", "label": ""]
+                f.attributes = ["role": "cursor", "label": parent.markerLabel ?? ""]
                 features.append(f)
             }
             source.shape = features.isEmpty ? nil : MLNShapeCollectionFeature(shapes: features)
@@ -472,10 +500,10 @@ struct ResortMapView: UIViewRepresentable {
                 f.attributes = ["role": "fastest", "label": track.label(at: i)]
                 return [f]
             } ?? []
-            trackPointFeatures += parts.jumps.map { i in
+            trackPointFeatures += parts.jumps.map { jump in
                 let f = MLNPointFeature()
-                f.coordinate = track.points[i].coordinate.clLocation
-                f.attributes = ["role": "jump", "label": Format.jump(track.points[i].motion?.airtime ?? 0)]
+                f.coordinate = jump.coordinate.clLocation
+                f.attributes = ["role": "jump", "label": Format.jump(jump.airtime)]
                 return f
             }
             shownMarker = nil

@@ -543,6 +543,12 @@ Harte Regeln:
   oder als Test beim Gehen neu. Korrigierte Punkte immer über `DayEdits.adjust` holen, nicht über `trim`. 321 Unit-Tests am iPhone
   grün; UI-Tests angepasst und kompiliert, nicht gelaufen (kein Platz für den Runner neben SideStore und Skitracker). Ersatz zum
   Ansehen: vorübergehender Unit-Test, der Ansichten in ein `UIWindow` legt und mit `drawHierarchy` als PNG in die Dokumente schreibt.
+- 24.12.2026: **Version 4.6 (Build 42): Sprünge überall sichtbar, Tempo im Höhenprofil.** `MapTrack.Parts.jumps` sind `JumpMark` (Ort +
+  Flugzeit): ohne `highlight` alle des Tages, sonst die der Abfahrt; die fusionierte Bahn bekommt sie über `MapTrack.fused(jumps:)`, denn
+  ihre Punkte haben keine Bewegungsdaten (vorher fehlten sie dort). Technik einer Abfahrt immer über
+  `MotionTechnique.analyze(_:in:)` rechnen: Der Punkt nach dem Ende trägt die letzte Sekunde. Neu `JumpsSection`; `RunProfileChart` und
+  `DayProfileChart` mit bleibender Auswahl (`ChartTap` fürs Antippen, `chartXSelection` fürs Ziehen). `ischgl_technique_demo` hat 9 Sprünge,
+  5 davon in Abfahrten (6 ohne Barometer), der Rest im Flachen bei Gehtempo danach. DEVICE-VERIFY: Antippen und Ziehen im Diagramm mit dem Finger (nur gezeichnet geprüft, kein UI-Test). 323 Unit-Tests am iPhone grün.
 
 ## Offene Fragen
 
