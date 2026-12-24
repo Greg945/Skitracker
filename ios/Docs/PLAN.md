@@ -551,6 +551,7 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 | Kleine Auto-Start-Zonen (4.15): iOS meldet das Betreten nicht immer | Drehkreuze am Berg als zweite Chance; Protokoll, Zeile „Auto-Start: Zone …“ |
 | Geländemodell stützt die GPS-Höhe (4.18), nur an synthetischen Tagen gemessen | Bekannte Höhen vergleichen (Idalp 2320 m, Greitspitz 2872 m) und Höhenmeter mit der Anzeige der Lifte |
 | Aufwachen aus der Pause über den Ort (4.28): Zittern grober Ortungen in Hütten | Protokoll: Wie oft wechselt es in der Mittagspause auf „moving“? Mehr als alle 15 min wäre zu viel |
+| Ansage im Lift (4.31) bei gesperrtem iPhone, mit Kopfhörern und Musik | Einschalten, zwei Abfahrten fahren: Kommt sie etwa 1 min nach dem Einsteigen, wird die Musik danach wieder laut? |
 | Restzeit im Lift (4.20) mit gedrosseltem GPS | Am Berg mit der Uhr vergleichen; verschwindet die Zeile oft, kommen im Lift zu wenige Punkte |
 | Runde über neue Pisten (4.24) | Führt sie über Übergänge, die es wirklich gibt? Stellen notieren, an denen man schieben muss |
 | MetricKit-Berichte bei selbst signierten Apps (4.8) | Nach zwei Tagen im Protokoll nach „[IOS]“ sehen |

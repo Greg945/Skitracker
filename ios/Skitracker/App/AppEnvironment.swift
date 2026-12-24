@@ -209,6 +209,10 @@ final class AppEnvironment {
             }
         }
         liveActivity.isEnabled = { [mapSettings] in mapSettings.lockScreen }
+        tracking.announceRun = { [weak navigation] in
+            guard let navigation, navigation.announcesRuns else { return nil }
+            return { navigation.announce($0) }
+        }
         navigation.closedGroups = { [status] in status.fresh?.closedGroups ?? [] }
         tracking.fallDetector = FallDetector(resort: loaded.first)
         tracking.onFall = { alert in FallNotifier.notify(alert) }

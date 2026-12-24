@@ -4,7 +4,7 @@ import Foundation
 /// (Schalter direkt bedienbar), Einträge von Unterseiten als Link dorthin.
 nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
     // Hauptseite
-    case update, power, automation, lockScreen, barometer, homeBase, homeReminder, navigationVoice, backup, mapOnline
+    case update, power, automation, lockScreen, barometer, homeBase, homeReminder, navigationVoice, runVoice, backup, mapOnline
     case sensorLab, sensorsLive, recordingLog, replayDiagnostics, fusionCompare, testMode, signature, version, whatsNew, sources
     // Unterseiten
     case maximumToday, profiles, powerAdvanced, customPlan, motionAnalysis, throttleInLift, autoPause, autoSave, rawStorage
@@ -35,6 +35,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .homeBase: "Zuhause ist"
         case .homeReminder: "An den Heimweg erinnern"
         case .navigationVoice: "Navi spricht"
+        case .runVoice: "Abfahrt im Lift ansagen"
         case .backup: "Deine Skitage sichern"
         case .mapOnline: "Weltkarte online"
         case .sensorLab: "Sensor-Labor"
@@ -75,6 +76,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .barometer: "höhe höhenmeter luftdruck gps sensor"
         case .homeBase: "ischgl samnaun hotel unterkunft heimweg"
         case .homeReminder: "mitteilung letzter lift nach hause"
+        case .runVoice: "sprache stimme ton ansage kopfhörer vorlesen"
         case .navigationVoice: "sprache stimme ton ansage lautsprecher"
         case .backup: "backup export import einspielen kopie sicherung wiederherstellen"
         case .mapOnline: "karte offline internet daten"

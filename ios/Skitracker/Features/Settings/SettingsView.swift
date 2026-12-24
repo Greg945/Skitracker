@@ -73,10 +73,11 @@ struct SettingsView: View {
             row(.homeBase)
             row(.homeReminder)
             row(.navigationVoice)
+            row(.runVoice)
         } header: {
             Text("Am Berg")
         } footer: {
-            Text("Während der Aufzeichnung kommt eine halbe Stunde, bevor der letzte Weg nach Hause schließt, eine Mitteilung.")
+            Text("Während der Aufzeichnung kommt eine halbe Stunde, bevor der letzte Weg nach Hause schließt, eine Mitteilung. Die Ansage im Lift nennt Länge, Höhenmeter und Spitze der letzten Abfahrt, auch wenn das iPhone in der Tasche steckt.")
         }
 
         row(.backup)
@@ -172,6 +173,11 @@ struct SettingsView: View {
             Toggle(isOn: Bindable(environment.navigation).speaks) {
                 SettingsToggleLabel(title: "Navi spricht", systemImage: "speaker.wave.2.fill", tint: Theme.accent)
             }
+        case .runVoice:
+            Toggle(isOn: Bindable(environment.navigation).announcesRuns) {
+                SettingsToggleLabel(title: "Abfahrt im Lift ansagen", systemImage: "headphones", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.runVoice")
         case .backup:
             BackupSection(message: $backupMessage, onExport: exportBackup) { showImporter = true }
         case .mapOnline:

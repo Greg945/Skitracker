@@ -14,6 +14,10 @@ final class NavigationService {
     var speaks: Bool {
         didSet { defaults.set(speaks, forKey: "navigationVoice"); if !speaks { voice.stop() } }
     }
+    /// Im Lift die Abfahrt davor ansagen (Standard aus: Niemand soll in der Gondel überrascht werden).
+    var announcesRuns: Bool {
+        didSet { defaults.set(announcesRuns, forKey: "runVoice"); if !announcesRuns { voice.stop() } }
+    }
     /// Selbst gewählter Start für die Planung; nil = eigener Standort. Gilt bis zum Beenden der App, damit
     /// morgen niemand versehentlich von der Hütte von gestern losgeschickt wird.
     var origin: NavigationOrigin?
@@ -54,6 +58,7 @@ final class NavigationService {
         self.defaults = defaults
         ability = defaults.string(forKey: "navigationAbility").flatMap(SkiNetwork.Ability.init(rawValue:)) ?? .intermediate
         speaks = defaults.object(forKey: "navigationVoice") as? Bool ?? true
+        announcesRuns = defaults.bool(forKey: "runVoice")
     }
 
     var isActive: Bool { route != nil }
@@ -221,6 +226,9 @@ final class NavigationService {
             }
         }
     }
+
+    /// Etwas anderes als eine Anweisung sagen. Eine Anweisung danach hat Vorrang und bricht es ab.
+    func announce(_ text: String) { voice.say(text) }
 
     private func say(_ moment: NavigationVoice.Moment, step: SkiRoute.Step?) {
         guard speaks else { return }

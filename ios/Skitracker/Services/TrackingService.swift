@@ -103,6 +103,8 @@ final class TrackingService {
     @ObservationIgnored var valleyLevel: ValleyLevel?
     /// Der Skitag ist wohl vorbei, läuft aber noch, weil der Auto-Stopp aus ist (einmal je Tag).
     @ObservationIgnored var onForgottenStop: (() -> Void)?
+    /// Ansage im Lift über die Abfahrt davor; nil = ausgeschaltet, dann wird nichts gerechnet.
+    @ObservationIgnored var announceRun: () -> ((String) -> Void)? = { nil }
     /// Der Tag wurde von selbst beendet (Mitteilung).
     @ObservationIgnored var onAutoStop: ((AutoStopRule.Reason) -> Void)?
     /// Erkennt Talfahrten mit der Bahn, damit sie nicht als Abfahrt zählen.
@@ -151,6 +153,10 @@ final class TrackingService {
     @ObservationIgnored private var fusionTriggered: Set<Date> = []
     @ObservationIgnored private var autoStop = AutoStopRule()
     @ObservationIgnored private var remindedToStop = false
+    private let announcementTuning = RunAnnouncement.Tuning()
+    /// Wann im Lift als Nächstes nach einer Abfahrt zum Ansagen gesehen wird, und wie oft noch.
+    @ObservationIgnored private var pendingAnnouncement: (at: Date, tries: Int)?
+    @ObservationIgnored private var announcedRun: Date?
     @ObservationIgnored private var lastMovement: Date?
     @ObservationIgnored private var leftResortAt: Date?
     @ObservationIgnored private var lastAutoStopCheck = Date.distantPast
@@ -374,6 +380,8 @@ final class TrackingService {
         lastMovement = nil
         leftResortAt = nil
         remindedToStop = false
+        pendingAnnouncement = nil
+        announcedRun = nil
         latestLocation = nil
         workingSensors = SensorSnapshot()
         workingSensors.verticalTuning.barometerSuspect = barometerSuspect()
@@ -472,6 +480,8 @@ final class TrackingService {
                 if !isUIVisible { liveRuns = detectSegments().count { $0.kind == .run } }
                 fuseFinishedRun(at: event.timestamp)
             }
+            pendingAnnouncement = powerState == .lift && mode == .ski
+                ? (event.timestamp + announcementTuning.delay, announcementTuning.tries) : nil
         }
         if let point = engine.process(event) {
             dayPoints.append(point)
@@ -487,6 +497,7 @@ final class TrackingService {
             loggedAltitudeSource = source
         }
         if Date.now.timeIntervalSince(lastLogSummary) >= Self.logInterval { logSummary() }
+        checkAnnouncement(at: event.timestamp)
         checkAutoStop(at: event.timestamp)
         checkAutoSave()
         recorder?.record(event)
@@ -566,6 +577,19 @@ final class TrackingService {
             altitudes: dayAltitudes.filter { $0.timestamp >= from },
             batches: memoryImu.filter { $0.timestamp >= from },
             imuFiles: recorder.map { [$0.imuURL] } ?? []))
+    }
+
+    private func checkAnnouncement(at time: Date) {
+        guard let pending = pendingAnnouncement, time >= pending.at else { return }
+        pendingAnnouncement = nil
+        guard let announce = announceRun() else { return }
+        guard let run = RunAnnouncement.latest(in: detectSegments(), tuning: announcementTuning) else {
+            if pending.tries > 1 { pendingAnnouncement = (time + announcementTuning.delay, pending.tries - 1) }
+            return
+        }
+        guard run.start != announcedRun else { return }
+        announcedRun = run.start
+        announce(run.text)
     }
 
     private var isOnMountain: Bool {
