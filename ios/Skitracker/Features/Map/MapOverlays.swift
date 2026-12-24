@@ -6,8 +6,8 @@ struct MapOverlays: Equatable {
     var friends: [FriendPin] = []
     /// Pistenstücke in der Sonne; nil = Ebene aus.
     var sun: SunSnapshot?
-    /// Linien der heute geschlossenen Pisten und Lifte; auf der Karte blass.
-    var closed: [[GeoPoint]] = []
+    /// Diese Linien sind auf der Karte blass: heute geschlossen oder gerade nicht gefragt.
+    var faded: [[GeoPoint]] = []
     /// Angetippte Piste oder Lift.
     var highlight: MapHighlight?
 

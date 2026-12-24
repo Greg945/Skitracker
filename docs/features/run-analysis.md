@@ -28,6 +28,8 @@ Zeigt je Abfahrt Heatmap und Höhenprofil, sammelt Rekorde und gefahrene Pisten.
   verlängern; höchstens 70 m daneben, mindestens 300 m gemeinsam.
 - Rekorde (Saison): längster Tag, Höchsttempo, meiste Höhenmeter usw., führen zum Tag; Darstellung als Lifttickets.
 - Pisten-Sammlung: nummerierte Pisten je Farbe und Teilgebiet, Abzeichen.
+- **Fortschritt auf der Karte** (seit iOS 4.63, Android ⏳; Berg → Pisten & Lifte): „Gefahren“ zeigt die gefahrenen Pisten mit Nummer in ihrer Farbe, „Fehlen
+  noch“ die anderen; alles Übrige samt Skiwegen ist blass, Lifte bleiben. Antippen öffnet das Pistenblatt über der Karte. Zählt wie der Fortschritt, mit heute.
 - **Pisten-Fortschritt (seit 3.0, Berg → Pisten)**: Ring mit Prozent, „9 von 77 Pisten“, „noch N bis X %“ zur nächsten
   Schwelle (10 / 25 / 50 / 75 / 100 %), Balken je Farbe (blau/rot/schwarz/Route, z. B. 3/17), nächste offene Piste
   in deiner Nähe (Abstand zum nächsten Punkt ihrer Linie; ohne Standort im Gebiet ab der Idalp) mit „Hinführen“

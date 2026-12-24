@@ -594,9 +594,9 @@ struct ResortMapView: UIViewRepresentable {
         }
 
         private func updateClosed() {
-            guard let source = closedSource, parent.overlays.closed != shownClosed else { return }
-            shownClosed = parent.overlays.closed
-            let lines = parent.overlays.closed.map { points -> MLNPolyline in
+            guard let source = closedSource, parent.overlays.faded != shownClosed else { return }
+            shownClosed = parent.overlays.faded
+            let lines = parent.overlays.faded.map { points -> MLNPolyline in
                 var coords = points.map(\.clLocation)
                 return MLNPolyline(coordinates: &coords, count: UInt(coords.count))
             }
