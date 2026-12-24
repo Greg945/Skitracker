@@ -18,6 +18,8 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
   Farbe, weißer Saum, Tinte-Rand; auf dem Pistenplan ein Kobalt-Ring um die Nummer. Liegt sie unter dem Blatt oder außerhalb, rückt die
   Karte sie in den freien Teil. Im Höhenprofil gewählte Stellen erscheinen als Punkt auf der Karte. Tafel und Zahnrad sind so lange
   ausgeblendet. Sturz-Hinweis, Notfall-Seite, Tagesrückblick und ein Tab-Wechsel schließen das Blatt sofort. Aus Listen geöffnet bleibt es wie bisher.
+  Seit iOS 4.71 auch auf der Karte eines Skitags im Verlauf: Das Tagesblatt wird dabei klein und danach wieder so groß wie vorher; Teilen, Korrigieren
+  und Löschen schließen zuerst das Pistenblatt.
 - Pistenplan: zoombares Bild mit eigenem Standort (Thin-Plate-Spline über Passpunkte) und Kompass.
 - Seit iOS 4.0 liegen Karte und Pistenplan zusammen auf **Heute** (Umschalter oben links). Seit iOS 4.2 hat die
   Sonne wieder ihren eigenen Knopf (`sun.md`); ein Knopf wählt, welcher Skitag auf der Karte liegt. Geschlossene Pisten und Lifte sind auf der Karte blass (`resort-status.md`).

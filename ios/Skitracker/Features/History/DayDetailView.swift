@@ -22,7 +22,13 @@ struct DayDetailView: View {
     @State private var openRun: Int?
     /// Im Höhenverlauf gewählter Punkt, auf der Karte markiert
     @State private var profileSelection: Int?
+    /// Auf der Karte angetippte Piste oder Lift: Blatt darüber, markiert, die Karte bleibt beweglich.
     @State private var mapSelection: MapSelection?
+    @State private var highlight: MapHighlight?
+    /// Im Höhenprofil des Pistenblatts gewählter Ort.
+    @State private var pisteMarker: GeoPoint?
+    /// Höhe des Tagesblatts vor dem Antippen.
+    @State private var detentBefore: Detent?
     @GestureState private var panelDrag: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
 
@@ -73,15 +79,15 @@ struct DayDetailView: View {
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { sharing = true } label: { Label("Teilen", systemImage: "square.and.arrow.up") }
+                Button { closePiste { sharing = true } } label: { Label("Teilen", systemImage: "square.and.arrow.up") }
                     .accessibilityIdentifier("detail.share")
             }
             ToolbarItem(placement: .secondaryAction) {
-                Button("Korrigieren", systemImage: "scissors") { editing = true }
+                Button("Korrigieren", systemImage: "scissors") { closePiste { editing = true } }
                     .accessibilityIdentifier("detail.edit")
             }
             ToolbarItem(placement: .secondaryAction) {
-                Button("Skitag löschen", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                Button("Skitag löschen", systemImage: "trash", role: .destructive) { closePiste { confirmDelete = true } }
                     .accessibilityIdentifier("detail.delete")
             }
         }
@@ -93,11 +99,11 @@ struct DayDetailView: View {
         }
         .sheet(isPresented: $sharing) { ShareDayView(day: day) }
         .sheet(isPresented: $editing, onDismiss: load) { DayEditView(day: day) }
-        .sheet(item: $mapSelection) { item in
-            if let resort = environment.resort(id: day.resortID) {
-                ElementDetailSheet(resort: resort, selection: item).presentationDetents([.medium, .large])
-            }
-        }
+        .elementSheet($mapSelection, resort: mapResort, marker: $pisteMarker)
+        .onChange(of: mapSelection) { _, new in showHighlight(new) }
+        .onChange(of: environment.router.tab) { mapSelection = nil }
+        .onChange(of: openRun) { _, new in if new != nil { mapSelection = nil } }
+        .onDisappear { mapSelection = nil }
         .navigationDestination(item: $openRun) { i in
             if let segments, DaySummary(segments: segments).runs.indices.contains(i) {
                 SegmentDetailView(title: "Abfahrt \(i + 1)", day: day, segment: DaySummary(segments: segments).runs[i], wait: nil)
@@ -106,6 +112,32 @@ struct DayDetailView: View {
         .sensoryFeedback(.selection, trigger: selectedRun)
         .sensoryFeedback(.impact(weight: .light), trigger: detent)
         .task(id: day.id) { load() }
+    }
+
+    private var mapResort: Resort? { environment.resort(id: day.resortID) ?? environment.defaultResort }
+
+    /// Solange das Pistenblatt offen ist, macht das Tagesblatt der Karte Platz.
+    private func showHighlight(_ new: MapSelection?) {
+        highlight = new.flatMap { s in mapResort.map { MapHighlight(s, resort: $0) } }
+        withAnimation(Motion.bouncy) {
+            if new != nil, detentBefore == nil {
+                detentBefore = detent
+                detent = .small
+            } else if new == nil, let before = detentBefore {
+                detent = before
+                detentBefore = nil
+            }
+        }
+    }
+
+    /// iOS zeigt nur ein Blatt auf einmal: Erst das Pistenblatt schließen, dann `next`.
+    private func closePiste(then next: @escaping () -> Void) {
+        guard mapSelection != nil else { return next() }
+        mapSelection = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            next()
+        }
     }
 
     private func load() {
@@ -126,17 +158,18 @@ struct DayDetailView: View {
 
     @ViewBuilder
     private var mapLayer: some View {
-        if let resort = environment.resort(id: day.resortID) ?? environment.defaultResort, points.count >= 2, let segments {
+        if let resort = mapResort, points.count >= 2, let segments {
             let runs = DaySummary(segments: segments).runs
-            let highlight = selectedRun.flatMap { runs.indices.contains($0) ? runs[$0].startIndex...runs[$0].endIndex : nil }
+            let run = selectedRun.flatMap { runs.indices.contains($0) ? runs[$0].startIndex...runs[$0].endIndex : nil }
             let chosen = profileSelection.flatMap { points.indices.contains($0) ? points[$0] : nil }
             ResortMap(resort: resort,
-                      track: MapTrack(points: points, segments: segments, revision: points.count &+ (highlight?.lowerBound ?? -1) &* 31,
-                                      highlight: highlight, heatmap: highlight != nil,
-                                      topSpeed: highlight == nil ? day.maxSpeed : nil),
+                      track: MapTrack(points: points, segments: segments, revision: points.count &+ (run?.lowerBound ?? -1) &* 31,
+                                      highlight: run, heatmap: run != nil,
+                                      topSpeed: run == nil ? day.maxSpeed : nil),
                       fitToTrack: true,
-                      marker: chosen?.coordinate,
-                      markerLabel: chosen.map { Format.speed($0.speed) }) { mapSelection = $0 }
+                      marker: pisteMarker ?? chosen?.coordinate,
+                      markerLabel: pisteMarker == nil ? chosen.map { Format.speed($0.speed) } : nil,
+                      overlays: MapOverlays(highlight: highlight)) { mapSelection = $0 }
         } else {
             AlpineScene(showRun: true, fadeToPage: false)
         }

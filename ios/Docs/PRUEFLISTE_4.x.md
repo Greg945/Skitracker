@@ -25,6 +25,7 @@ deshalb weiter 4.6 an. Reihenfolge: A, B, dann veröffentlichen, C am ersten Ski
   - Berg → Pisten & Lifte → „Fortschritt auf der Karte“: umschalten, Piste antippen; sind die blassen Linien blass genug?
   - Pistenblatt: Höhenprofil (Farben, Antippen und Ziehen), bei Piste 1 oder 13 auch „Teil 2“
   - Nach dem Beenden: „Ganzen Tag ansehen“ öffnet den Tag
+  - Tagesdetail: Piste auf der Karte antippen (markiert, Karte beweglich, Tagesblatt klein und danach wieder groß), dann „Teilen“ bei offenem Pistenblatt
   - Tagesdetail: Einordnung unter den Höhenmetern, Reiter „Daten“ mit „Spitze geprüft“ (passt die Tabelle in die Breite?), Export
   - Abfahrt: „Wo die Zeit blieb“ · Verlauf: Urlaube · Berg → Navi: Runde über neue Pisten · Tag abspielen · Teilen-Bild
 - [ ] UI-Tests, wenn Platz für den Runner ist (höchstens 3 Apps mit kostenloser Signatur).
