@@ -111,12 +111,12 @@ nonisolated struct SensorPlan: Codable, Hashable, Sendable {
                        fusion: .off, keepRawDays: 14)
         case .balanced, .custom:
             SensorPlan(runGPS: .balanced, liftGPS: .idle,
-                       pauseGPS: LocationConfiguration(accuracy: .hundredMeters, distanceFilter: 100),
+                       pauseGPS: .idle,
                        throttleInLift: true, autoPause: true, motion: .basic, motionInLift: false,
                        fusion: .off, keepRawDays: 14)
         case .technique:
             SensorPlan(runGPS: LocationConfiguration(accuracy: .best, distanceFilter: 0), liftGPS: .idle,
-                       pauseGPS: LocationConfiguration(accuracy: .hundredMeters, distanceFilter: 100),
+                       pauseGPS: .idle,
                        throttleInLift: true, autoPause: true, motion: .technique, motionInLift: false,
                        fusion: .afterRun, keepRawDays: 14)
         case .precise:

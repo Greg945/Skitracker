@@ -550,6 +550,9 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 | Tempo nach gemeldeter Genauigkeit (4.11) nur an synthetischen Replays gemessen | Tacho am Berg beobachten; „Tempo-Sprünge“ und Messung auf der Tafel |
 | Kleine Auto-Start-Zonen (4.15): iOS meldet das Betreten nicht immer | Drehkreuze am Berg als zweite Chance; Protokoll, Zeile „Auto-Start: Zone …“ |
 | Geländemodell stützt die GPS-Höhe (4.18), nur an synthetischen Tagen gemessen | Bekannte Höhen vergleichen (Idalp 2320 m, Greitspitz 2872 m) und Höhenmeter mit der Anzeige der Lifte |
+| Aufwachen aus der Pause über den Ort (4.28): Zittern grober Ortungen in Hütten | Protokoll: Wie oft wechselt es in der Mittagspause auf „moving“? Mehr als alle 15 min wäre zu viel |
+| Restzeit im Lift (4.20) mit gedrosseltem GPS | Am Berg mit der Uhr vergleichen; verschwindet die Zeile oft, kommen im Lift zu wenige Punkte |
+| Runde über neue Pisten (4.24) | Führt sie über Übergänge, die es wirklich gibt? Stellen notieren, an denen man schieben muss |
 | MetricKit-Berichte bei selbst signierten Apps (4.8) | Nach zwei Tagen im Protokoll nach „[IOS]“ sehen |
 | Rohdaten-Speicher (bis 16 MB pro Stunde Fahrt bei „Maximal“) | Nur in Technik/Maximal, Aufräumen nach `keepRawDays`, Löschen von Hand, Anzeige des Platzes |
 | Lizenzen (Pistenplan, Daten) | OSM/ODbL-Daten mit Quellenangabe; offizielles Pistenplan-Bild nur für private Nutzung |

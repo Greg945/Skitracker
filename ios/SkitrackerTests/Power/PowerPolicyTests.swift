@@ -199,6 +199,24 @@ struct PowerPolicyTests {
         #expect(rule.shouldStop(now: at(11), lastMovement: at(11), leftResortAt: at(10, 50)) == nil)
     }
 
+    /// Nach der Hütte ohne Barometer: Grobe Ortungen ohne Tempo wecken über den Ort, Zittern in der Hütte nicht.
+    @Test func coarseFixesWithoutSpeedWakeFromAPause() {
+        var tuning = PowerPolicy.Tuning()
+        tuning.vertical.usesBarometer = false
+        var policy = PowerPolicy(tuning: tuning)
+        let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000), hut = GeoPoint(latitude: 46.98, longitude: 10.32)
+        func fix(_ s: Double, _ meters: Double, accuracy: Double, speed: Double?) -> SensorEvent {
+            .location(LocationReading(timestamp: t0 + s, coordinate: GeoMath.destination(from: hut, bearing: 90, distance: meters),
+                                      altitude: 2300, horizontalAccuracy: accuracy, verticalAccuracy: 8, speed: speed))
+        }
+        for s in 0...130 { _ = policy.process(fix(Double(s), 0, accuracy: 6, speed: 0)) }
+        #expect(policy.state == .stationary)
+        _ = policy.process(fix(600, 70, accuracy: 100, speed: nil))   // Zittern: näher als die gemeldete Genauigkeit
+        #expect(policy.state == .stationary)
+        _ = policy.process(fix(900, 120, accuracy: 65, speed: nil))
+        #expect(policy.state == .moving)
+    }
+
     /// Späte Hütte: Der Tag läuft weiter bis zur Talabfahrt.
     @Test func longBreakOnTheMountainDoesNotEndTheDay() throws {
         var rule = AutoStopRule()

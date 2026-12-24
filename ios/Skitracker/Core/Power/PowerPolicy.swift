@@ -172,6 +172,10 @@ nonisolated struct PowerPolicy: Sendable {
         /// Schneller als das (m/s) oder diese Höhenänderung (m) weckt aus dem Stillstand.
         var wakeSpeed = 1.5
         var wakeAltitudeChange = 4.0
+        /// So weit (m, und weiter als die gemeldete Genauigkeit) vom Ort der Pause weckt auch ohne Tempo: Grobe Ortungen haben oft
+        /// keins, und ohne Barometer fehlt die Höhenänderung. Umsonst wecken kostet 2 min GPS, Verschlafen die Abfahrt.
+        // DEVICE-VERIFY: Weckt es in Hütten zu oft? Protokoll, Zeilen mit „Zustand“.
+        var wakeDistance = 50.0
         /// Mindestabstand (s) zwischen Wechseln moving ↔ lift, damit es nicht flattert.
         var minSwitchInterval: TimeInterval = 20
         /// Höhe kommt aus dem GPS (Barometer fehlt oder reagiert nicht, KORREKTUR2 1.3): längere Fenster,
@@ -199,6 +203,8 @@ nonisolated struct PowerPolicy: Sendable {
     private var lastSwitch: Date?
     private var stillSince: Date?
     private var stillAltitude: Double?
+    /// Ort, an dem die Pause begann.
+    private var stillAt: GeoPoint?
     /// (Zeit, Höhe) der letzten Sekunden, im Verlauf des aktiven Höhen-Modus (`VerticalEstimator.trendHeight`)
     private var altitudes: [(Date, Double)] = []
     private(set) var vertical = VerticalEstimator()
@@ -241,9 +247,9 @@ nonisolated struct PowerPolicy: Sendable {
             if gpsMode { recordAltitude(at: time) }
             if let v = r.speed { lastSpeed = v }
             let v = r.speed ?? lastSpeed ?? 0
-            if v >= tuning.wakeSpeed, state == .stationary { wake(at: time) }
+            if state == .stationary, v >= tuning.wakeSpeed || movedAway(r) { wake(at: time) }
             if v < tuning.stationarySpeed {
-                if stillSince == nil { stillSince = time; stillAltitude = altitudes.last?.1 }
+                if stillSince == nil { stillSince = time; stillAltitude = altitudes.last?.1; stillAt = r.coordinate }
             } else if v >= tuning.wakeSpeed || state != .stationary {
                 stillSince = nil
             }
@@ -286,7 +292,13 @@ nonisolated struct PowerPolicy: Sendable {
         if stillSince != nil, stillAltitude == nil { stillAltitude = h }
     }
 
+    private func movedAway(_ r: LocationReading) -> Bool {
+        guard let stillAt, r.horizontalAccuracy >= 0 else { return false }
+        return GeoMath.distance(stillAt, r.coordinate) > max(tuning.wakeDistance, r.horizontalAccuracy)
+    }
+
     private mutating func wake(at time: Date) {
+        stillAt = nil
         stillSince = nil
         stillAltitude = nil
         set(.moving, at: time)
