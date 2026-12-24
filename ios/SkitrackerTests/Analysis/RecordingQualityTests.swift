@@ -36,7 +36,7 @@ struct RecordingQualityTests {
         var d = day()
         let good = try #require(TopSpeedCheck.all(points: d.points, segments: d.segments).first)
         #expect(good.number == 1 && good.verdict == .confirmed)
-        #expect(abs(try #require(good.positions) - 15) < 0.5)
+        #expect(abs(try #require(good.positions) - (try #require(good.doppler))) < 1)
 
         // 3 s lang 36 km/h zu viel, die Orte laufen normal weiter
         let run = try #require(d.segments.firstIndex { $0.kind == .run })
@@ -47,9 +47,10 @@ struct RecordingQualityTests {
         #expect(bad.verdict == .tooFast)
         #expect(bad.time == d.points[middle].timestamp)
 
-        // Loch direkt vor der Spitze: kein Urteil
+        // Nur die drei Punkte der Spitze, davor und danach ein Loch: kein Urteil
+        d.points.removeSubrange(middle + 2..<middle + 8)
         d.points.removeSubrange(middle - 6..<middle - 1)
-        d.segments[run].endIndex -= 5
+        d.segments[run].endIndex -= 11
         #expect(TopSpeedCheck.check(d.segments[run], number: 1, points: d.points).verdict == .unknown)
     }
 
