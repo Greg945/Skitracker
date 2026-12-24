@@ -8,6 +8,7 @@ struct DayDataPage: View {
     let points: [TrackPoint]
     let segments: [Segment]
     @State private var quality: RecordingQuality?
+    @State private var topSpeeds: [TopSpeedCheck] = []
     @State private var files: [DayExport: URL] = [:]
     @State private var exporting: DayExport?
 
@@ -15,6 +16,7 @@ struct DayDataPage: View {
         VStack(alignment: .leading, spacing: Spacing.l) {
             if let quality {
                 summary(quality)
+                if !topSpeeds.isEmpty { topSpeedTable }
                 if !quality.speedBins.isEmpty { speedChart(quality.speedBins) }
                 gaps(quality.gaps)
             } else {
@@ -42,7 +44,9 @@ struct DayDataPage: View {
         .accessibilityIdentifier("detail.data")
         .task(id: segments.count) {
             let points = points, segments = segments
-            quality = await Task.detached(priority: .userInitiated) { RecordingQuality(points: points, segments: segments) }.value
+            (quality, topSpeeds) = await Task.detached(priority: .userInitiated) {
+                (RecordingQuality(points: points, segments: segments), TopSpeedCheck.all(points: points, segments: segments))
+            }.value
         }
     }
 
@@ -74,6 +78,38 @@ struct DayDataPage: View {
                 .font(.footnote).foregroundStyle(Theme.textSecondary)
         }
         .card()
+    }
+
+    // MARK: Spitze
+
+    private var topSpeedTable: some View {
+        let odd = topSpeeds.count { $0.verdict == .tooFast }
+        let confirmed = topSpeeds.count { $0.verdict == .confirmed }
+        return FoldCard("Spitze geprüft", summary: odd > 0 ? String(localized: "\(odd) fraglich") : String(localized: "\(confirmed) von \(topSpeeds.count) bestätigt"),
+                        identifier: "detail.topSpeed") {
+            Grid(alignment: .trailing, horizontalSpacing: Spacing.m, verticalSpacing: Spacing.s) {
+                GridRow {
+                    Text("Abfahrt").gridColumnAlignment(.leading)
+                    Text("Spitze"); Text("Doppler ± 3 s"); Text("Orte ± 3 s"); Text("")
+                }
+                .fontWeight(.bold)
+                .foregroundStyle(Theme.textSecondary)
+                ForEach(topSpeeds) { check in
+                    GridRow {
+                        Text("\(check.number)")
+                        Text(Self.kmh(check.topSpeed)).fontWeight(.bold)
+                        Text(Self.kmh(check.doppler))
+                        Text(Self.kmh(check.positions))
+                        Image(systemName: check.verdict.systemImage).foregroundStyle(check.verdict.color)
+                            .accessibilityLabel(check.verdict.title)
+                    }
+                }
+            }
+            .font(.caption).monospacedDigit().foregroundStyle(Theme.textPrimary)
+            .frame(maxWidth: .infinity)
+        } footer: {
+            Text("Alles in km/h. Das Tempo misst das GPS getrennt von den Orten. Passen beide um die Spitze zusammen, ist sie sehr wahrscheinlich echt. Ausreißer unter etwa 20 km/h fallen dabei nicht auf.")
+        }
     }
 
     private func speedChart(_ bins: [RecordingQuality.SpeedBin]) -> some View {
@@ -188,11 +224,40 @@ struct DayDataPage: View {
 
     // MARK: Format
 
+    private static func kmh(_ v: Double?) -> String { v.map { ($0 * 3.6).formatted(.number.precision(.fractionLength(1))) } ?? "–" }
     private static func meters(_ v: Double?) -> String { v.map { "± " + $0.formatted(.number.precision(.fractionLength(1))) + " m" } ?? "–" }
     private static func seconds(_ v: Double?) -> String { v.map { $0.formatted(.number.precision(.fractionLength(1))) + " s" } ?? "–" }
     private static func percent(_ v: Double?) -> String { v.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "–" }
     private static func range(_ s: RecordingQuality.Spread?) -> String? {
         s.map { "95 % ≤ \($0.p95.formatted(.number.precision(.fractionLength(0)))) m, max \($0.worst.formatted(.number.precision(.fractionLength(0)))) m" }
+    }
+}
+
+private extension TopSpeedCheck.Verdict {
+    var title: String {
+        switch self {
+        case .confirmed: String(localized: "bestätigt")
+        case .tooFast: String(localized: "fraglich, die Orte ergeben weniger")
+        case .tooSlow: String(localized: "Orte springen")
+        case .unknown: String(localized: "zu wenige Punkte")
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .confirmed: "checkmark.circle.fill"
+        case .tooFast: "exclamationmark.triangle.fill"
+        case .tooSlow: "point.topleft.down.to.point.bottomright.curvepath"
+        case .unknown: "questionmark.circle"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .confirmed: Theme.markerInk
+        case .tooFast: Theme.warning
+        case .tooSlow, .unknown: Theme.textSecondary
+        }
     }
 }
 
