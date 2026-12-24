@@ -34,7 +34,7 @@ final class SignatureService {
               fire > .now else { return }
         let content = UNMutableNotificationContent()
         content.title = "Skitracker läuft morgen ab"
-        content.body = "Mach ein Backup (Einstellungen → Daten) und signiere die App mit Sideloadly neu."
+        content.body = "WLAN an, LocalDevVPN verbinden, dann SideStore → My Apps → Refresh All. Sonst startet die App nicht mehr."
         let trigger = UNCalendarNotificationTrigger(
             dateMatching: calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fire), repeats: false)
         try? await center.add(UNNotificationRequest(identifier: Self.reminderID, content: content, trigger: trigger))
@@ -45,10 +45,10 @@ final class SignatureService {
 extension ProvisioningProfile {
     var warningText: String {
         switch daysLeft() {
-        case ..<0: "Die App-Signatur ist abgelaufen. Bitte mit Sideloadly neu signieren."
-        case 0: "Die App-Signatur läuft heute ab. Mach ein Backup und signiere die App neu."
-        case 1: "Die App-Signatur läuft morgen ab. Mach ein Backup und signiere die App neu."
-        case let d: "Die App-Signatur läuft in \(d) Tagen ab. Mach vorher ein Backup und signiere neu."
+        case ..<0: "Die App-Signatur ist abgelaufen. Erneuere sie in SideStore → My Apps → Refresh All."
+        case 0: "Die App-Signatur läuft heute ab. Erneuere sie in SideStore → My Apps → Refresh All."
+        case 1: "Die App-Signatur läuft morgen ab. Erneuere sie in SideStore → My Apps → Refresh All."
+        case let d: "Die App-Signatur läuft in \(d) Tagen ab. Erneuere sie in SideStore → My Apps → Refresh All."
         }
     }
 }
