@@ -209,6 +209,10 @@ private struct CustomPlanEditor: View {
         Stepper(value: $plan.runGPS.distanceFilter, in: 0...50, step: 1) {
             LabeledContent("Punkt alle", value: plan.runGPS.distanceFilter == 0
                            ? String(localized: "jede Messung") : "\(Int(plan.runGPS.distanceFilter)) m")
+            if plan.runGPS.distanceFilter > 0 {
+                Text("Wer stillsteht, liefert so keine Punkte. Der Sturz-Hinweis braucht „jede Messung“.")
+                    .font(.footnote).foregroundStyle(Theme.textSecondary)
+            }
         }
         Toggle("GPS im Lift drosseln", isOn: $plan.throttleInLift)
         if plan.throttleInLift {
@@ -306,8 +310,8 @@ extension PowerProfile {
 
     var explanation: String {
         switch self {
-        case .batterySaver: "Akku-Sparer: GPS auf etwa 10 m genau, ein Punkt alle 12 m, im Lift und in Pausen stark gedrosselt, keine Bewegungssensoren."
-        case .balanced: "Ausgewogen: beste Genauigkeit, ein Punkt alle 5 m, im Lift und in Pausen gedrosselt; Gyroskop und Beschleunigung mit 25 Hz für Aufkantwinkel, Kurven und Sprünge."
+        case .batterySaver: "Akku-Sparer: GPS auf etwa 10 m genau, im Lift und in Pausen stark gedrosselt, keine Bewegungssensoren."
+        case .balanced: "Ausgewogen: beste Genauigkeit, im Lift und in Pausen gedrosselt; Gyroskop und Beschleunigung mit 25 Hz für Aufkantwinkel, Kurven und Sprünge."
         case .technique: "Technik: jede GPS-Messung, Bewegungssensoren mit 50 Hz als Rohdaten; nach jeder Abfahrt rechnet die Fusion die Bahn und die Schwünge (Radius, Kurvenlage, Dauer). Braucht mehr Akku."
         case .precise: "Maximal: jede GPS-Messung im Navigationsmodus, Bewegungssensoren mit 100 Hz, auch im Lift (Sturz-Hinweis), Rohdaten bleiben, bis du sie löschst. Höchste Genauigkeit, braucht am meisten Akku."
         case .custom: "Benutzerdefiniert: jeden Teil des Plans selbst wählen."

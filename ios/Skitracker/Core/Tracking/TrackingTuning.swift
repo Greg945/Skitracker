@@ -14,6 +14,18 @@ nonisolated struct TrackingTuning: Codable, Hashable, Sendable {
     var stationarySpeed: Double = 1.0
     /// Doppler-Geschwindigkeit nur nutzen, wenn ihre Genauigkeit besser ist (m/s).
     var maxSpeedAccuracy: Double = 2.0
+    /// So stark (m/s²) kann man beim Skifahren höchstens beschleunigen bzw. bremsen (`SpeedGate`). Beschleunigen begrenzt
+    /// die Schwerkraft (45° ≈ 7 m/s²); beim Bremsen lässt der Wert auch harte Stürze durch.
+    var maxAcceleration: Double = 8
+    var maxDeceleration: Double = 25
+    /// Ein unmöglicher Tempo-Sprung zählt erst, wenn so viele Messungen hintereinander zueinander passen.
+    var speedOutlierConfirmations: Int = 3
+    /// Nach einer längeren Lücke (s) lässt sich ein Sprung nicht mehr beurteilen.
+    var maxSpeedCheckGap: TimeInterval = 5
+    /// Kommt so lange (s) kein GPS-Punkt, bleibt der Tacho nicht auf dem letzten Wert stehen: Weiter als
+    /// `speedHoldDistance` (m) ist man in der Zeit nicht gekommen, sonst gäbe es einen Punkt.
+    var speedHoldTime: TimeInterval = 4
+    var speedHoldDistance: Double = 20
     /// Ohne Doppler: Tempo aus den Positionen über so viele Sekunden, sonst wird GPS-Zittern zu Tempo und Strecke.
     var positionSpeedWindow: TimeInterval = 10
     /// Höchstgeschwindigkeit zählt erst, wenn so viele Punkte hintereinander mindestens so schnell waren.
@@ -54,6 +66,12 @@ nonisolated struct TrackingTuning: Codable, Hashable, Sendable {
         maxPlausibleSpeed = value(.maxPlausibleSpeed, d.maxPlausibleSpeed)
         stationarySpeed = value(.stationarySpeed, d.stationarySpeed)
         maxSpeedAccuracy = value(.maxSpeedAccuracy, d.maxSpeedAccuracy)
+        maxAcceleration = value(.maxAcceleration, d.maxAcceleration)
+        maxDeceleration = value(.maxDeceleration, d.maxDeceleration)
+        speedOutlierConfirmations = value(.speedOutlierConfirmations, d.speedOutlierConfirmations)
+        maxSpeedCheckGap = value(.maxSpeedCheckGap, d.maxSpeedCheckGap)
+        speedHoldTime = value(.speedHoldTime, d.speedHoldTime)
+        speedHoldDistance = value(.speedHoldDistance, d.speedHoldDistance)
         positionSpeedWindow = value(.positionSpeedWindow, d.positionSpeedWindow)
         maxSpeedConsecutiveSamples = value(.maxSpeedConsecutiveSamples, d.maxSpeedConsecutiveSamples)
         speedSmoothing = value(.speedSmoothing, d.speedSmoothing)

@@ -1,0 +1,67 @@
+import CoreLocation
+import Foundation
+import UserNotifications
+
+/// Passt auf, dass eine laufende Aufzeichnung nicht unbemerkt abreißt (iOS beendet Apps im Hintergrund, z. B. wenn der
+/// Speicher knapp wird). Zwei Netze:
+///
+/// 1. **Neustart durch iOS:** Mit Standort „Immer“ weckt die Überwachung größerer Ortswechsel (Mobilfunkzellen, kaum
+///    Strom) die beendete App, `AppEnvironment.launch()` setzt den Tag fort. Das normale GPS allein kann das nicht.
+/// 2. **Mitteilung:** Solange aufgezeichnet wird, liegt eine Mitteilung bereit, die alle paar Minuten weiter nach hinten
+///    geschoben wird. Läuft die App nicht mehr, schiebt sie niemand, und sie erscheint.
+///
+/// DEVICE-VERIFY: Neustart im Hintergrund nach Speicherdruck, keine Fehlmeldung in langen Pausen.
+@MainActor
+final class RecordingGuard {
+    static let notificationID = "recording.interrupted"
+    /// Die Mitteilung kommt so lange nach dem letzten Lebenszeichen, s.
+    static let silence: TimeInterval = 20 * 60
+    /// So oft wird sie verschoben, s.
+    static let renewInterval: TimeInterval = 5 * 60
+
+    private let manager = CLLocationManager()
+    private var renewed = Date.distantPast
+    private var isActive = false
+
+    /// Aufzeichnung beginnt oder wird fortgesetzt.
+    func begin() {
+        isActive = true
+        renewed = .distantPast
+        if manager.authorizationStatus == .authorizedAlways, CLLocationManager.significantLocationChangeMonitoringAvailable() {
+            manager.startMonitoringSignificantLocationChanges()
+        }
+        pulse()
+    }
+
+    /// Lebenszeichen während der Aufzeichnung.
+    func pulse(now: Date = .now) {
+        guard isActive, now.timeIntervalSince(renewed) >= Self.renewInterval else { return }
+        renewed = now
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Aufzeichnung unterbrochen")
+        content.body = String(localized: "Skitracker zeichnet seit etwa 20 Minuten nichts mehr auf. Öffne die App, dann geht dein Skitag weiter.")
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: Self.silence, repeats: false)
+        // Gleiche Kennung: ersetzt die vorige.
+        let request = UNNotificationRequest(identifier: Self.notificationID, content: content, trigger: trigger)
+        Task { try? await UNUserNotificationCenter.current().add(request) }
+    }
+
+    func end() {
+        guard isActive else { return }
+        isActive = false
+        manager.stopMonitoringSignificantLocationChanges()
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [Self.notificationID])
+        center.removeDeliveredNotifications(withIdentifiers: [Self.notificationID])
+    }
+
+    /// Fragt einmal nach Mitteilungen, beim ersten Skitag: Ohne sie kämen Sturz-Hinweis, Heimweg-Erinnerung und die
+    /// Warnung vor einer abgerissenen Aufzeichnung in der Jackentasche nie an.
+    static func requestNotifications() async {
+        let center = UNUserNotificationCenter.current()
+        guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
+        _ = try? await center.requestAuthorization(options: [.alert, .sound])
+    }
+}

@@ -1,0 +1,138 @@
+import Foundation
+import Testing
+@testable import Skitracker
+
+/// Talfahrt mit der Bahn, Autofahrten und Tempo-Sprünge: was wie eine Abfahrt aussieht, aber keine ist.
+@MainActor
+struct DownhillRidesTests {
+    private let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
+    private func resort() throws -> Resort { try ResortLoader().load("ischgl") }
+
+    /// 1 Punkt pro Sekunde entlang einer Linie, `offset` m seitlich versetzt.
+    private func ride(along line: [GeoPoint], from high: Double, to low: Double, speed: Double, start: Date,
+                      offset: (Double) -> Double = { _ in 0 }) -> [TrackPoint] {
+        let projection = LocalProjection(origin: line[0])
+        let xy = line.map { projection.project($0) }
+        var along = [0.0]
+        for (a, b) in zip(xy, xy.dropFirst()) { along.append(along.last! + hypot(b.east - a.east, b.north - a.north)) }
+        let length = along.last!
+        return stride(from: 0.0, through: length, by: speed).enumerated().map { i, s in
+            let k = max(1, along.firstIndex { $0 >= s } ?? along.count - 1)
+            let f = (s - along[k - 1]) / max(along[k] - along[k - 1], 1e-9)
+            let dx = xy[k].east - xy[k - 1].east, dy = xy[k].north - xy[k - 1].north
+            let n = max(hypot(dx, dy), 1e-9), o = offset(s)
+            let p = projection.unproject(east: xy[k - 1].east + f * dx - dy / n * o, north: xy[k - 1].north + f * dy + dx / n * o)
+            return TrackPoint(timestamp: start + Double(i), coordinate: p, altitude: high + (low - high) * s / length,
+                              speed: speed, horizontalAccuracy: 8)
+        }
+    }
+
+    private func stand(at p: TrackPoint, seconds: Int) -> [TrackPoint] {
+        (1...seconds).map { TrackPoint(timestamp: p.timestamp + Double($0), coordinate: p.coordinate, altitude: p.altitude, speed: 0.1, horizontalAccuracy: 8) }
+    }
+
+    @Test func gondolaDownIsALiftRideWithTheRightLift() throws {
+        let r = try resort()
+        let lift = try #require(r.lifts.first { $0.name == "Pardatschgratbahn" })
+        let points = ride(along: lift.line.reversed(), from: 2613, to: 1352, speed: 6, start: t0) { 10 * sin($0 / 40) }
+        let result = DayAnalyzer(resortFor: { _ in r }).analyze(points)
+        #expect(result.segments.map(\.kind) == [.lift])
+        let s = try #require(result.segments.first)
+        #expect(s.isDownhillRide)
+        #expect(s.primaryKey == lift.groupKey)
+        #expect(abs(s.rideElevation - 1261) < 60)
+        #expect(DaySummary(segments: result.segments).runs.isEmpty)
+    }
+
+    /// Kurzes Warten an der Bergstation verschmilzt sonst Abfahrt und Talfahrt.
+    @Test func skiingToTheStationStaysARun() throws {
+        let r = try resort()
+        let lift = try #require(r.lifts.first { $0.name == "Pardatschgratbahn" })
+        let top = try #require(lift.line.last)
+        // 900 m Abfahrt von oben zur Bergstation, quer zur Trasse
+        let first = GeoMath.destination(from: top, bearing: GeoMath.bearing(from: lift.line[0], to: top) + 60, distance: 900)
+        var points = ride(along: [first, top], from: 2800, to: 2613, speed: 12, start: t0)
+        points += stand(at: points.last!, seconds: 60)
+        points += ride(along: lift.line.reversed(), from: 2613, to: 1352, speed: 6, start: points.last!.timestamp + 1)
+        let segments = DayAnalyzer(resortFor: { _ in r }).analyze(points).segments
+        #expect(segments.count { $0.kind == .run } == 1)
+        #expect(segments.count { $0.kind == .lift } == 1)
+        #expect(zip(segments, segments.dropFirst()).allSatisfy { $0.endIndex + 1 == $1.startIndex })
+        #expect(abs((segments.first { $0.kind == .run }?.descent ?? 0) - 187) < 25)
+    }
+
+    /// Wer in Schwüngen neben der Trasse hinunterfährt, bleibt eine Abfahrt.
+    @Test func skiingNearTheLiftLineIsStillARun() throws {
+        let r = try resort()
+        let lift = try #require(r.lifts.first { $0.name == "Pardatschgratbahn" })
+        let points = ride(along: lift.line.reversed(), from: 2613, to: 1352, speed: 12, start: t0) { 150 * sin($0 / 200) }
+        #expect(DayAnalyzer(resortFor: { _ in r }).analyze(points).segments.map(\.kind) == [.run])
+    }
+
+    @Test func realDayHasNoDownhillRides() async throws {
+        let r = try resort()
+        let item = try #require(ReplayCatalog().items().first { $0.url.lastPathComponent == "ischgl_real_day.skireplay" })
+        let log = try await ReplayParser.load(contentsOf: item.url)
+        var engine = TrackingEngine()
+        for e in log.entries { engine.process(e.event) }
+        let segments = DayAnalyzer(resortFor: { _ in r }).analyze(engine.drainPoints()).segments
+        #expect(segments.count { $0.isDownhillRide } == 0)
+    }
+
+    @Test func drivingUpTheValleyIsNoLift() {
+        var b = SegmentDetectorTests.Builder()
+        b.add(600, speed: 20, climb: 0.5); b.stand(200); b.lift(); b.run(); b.stand(60)
+        let kinds = SegmentDetector.detect(b.points).map(\.kind)
+        #expect(kinds.count { $0 == .lift } == 1)
+        #expect(kinds.first == .other)
+    }
+
+    // MARK: Tempo
+
+    private func engine(speeds: [Double], accuracy: Double = 0.5) -> TrackingEngine {
+        var engine = TrackingEngine()
+        for (i, v) in speeds.enumerated() {
+            let p = GeoPoint(latitude: 46.98 + Double(i) * 15 / 111_195, longitude: 10.31)
+            engine.process(.location(LocationReading(timestamp: t0 + Double(i), coordinate: p, altitude: 2000, horizontalAccuracy: 5,
+                                                     verticalAccuracy: 5, speed: v, speedAccuracy: accuracy)))
+        }
+        return engine
+    }
+
+    /// Ein falscher Wert über zwei Messungen ändert weder Höchsttempo noch Tacho.
+    @Test func impossibleSpeedJumpIsIgnored() {
+        var speeds = [Double](repeating: 15, count: 40)
+        speeds[20] = 38; speeds[21] = 39
+        let m = engine(speeds: speeds).metrics
+        #expect(m.maxSpeed < 16)
+        #expect(m.currentSpeed < 16)
+    }
+
+    @Test func fastSkiersKeepTheirTopSpeed() {
+        // 0 → 30 m/s mit 4 m/s², dann 5 s halten
+        let speeds = (0...7).map { Double($0) * 4 } + [Double](repeating: 30, count: 5)
+        #expect(engine(speeds: speeds).metrics.maxSpeed > 29.9)
+    }
+
+    @Test func gateFollowsALastingChange() {
+        var gate = SpeedGate()
+        let tuning = TrackingTuning.standard
+        func accepts(_ t: Double, _ v: Double) -> Bool { gate.accepts(.init(time: t0 + t, speed: v, accuracy: 0.4), tuning: tuning) }
+        #expect(accepts(0, 2))
+        #expect(!accepts(1, 40))
+        #expect(!accepts(2, 40))
+        #expect(accepts(3, 40))
+        #expect(gate.rejectedCount == 2)
+    }
+
+    /// Ohne GPS-Signal bleibt der Tacho nicht stehen.
+    @Test func speedFadesWithoutNewFixes() {
+        var e = engine(speeds: [Double](repeating: 15, count: 20))
+        for s in 20...60 {
+            e.process(.altitude(AltitudeReading(timestamp: t0 + Double(s), relativeAltitude: 0, pressure: nil)))
+        }
+        #expect(e.metrics.currentSpeed == 0)
+        #expect(e.metrics.maxSpeed > 14.9)
+    }
+}

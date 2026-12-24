@@ -30,8 +30,8 @@ struct StopSkiDayIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let tracking = AppEnvironment.live.tracking!
         guard tracking.isRecording else { return .result(dialog: "Gerade läuft kein Skitag.") }
-        let summary = tracking.summary
-        let descent = tracking.metrics.descent
+        let summary = tracking.currentSummary()   // in der Tasche sind die Live-Abschnitte veraltet
+        let descent = summary.runs.map(\.descent).reduce(0, +)
         tracking.stop()
         return .result(dialog: "Skitag gespeichert: \(Format.runs(summary.runs.count)), \(Format.altitude(descent)) bergab.")
     }
@@ -46,8 +46,8 @@ struct SkiDayStatusIntent: AppIntent {
         let tracking = AppEnvironment.live.tracking!
         guard tracking.isRecording else { return .result(dialog: "Gerade läuft kein Skitag.") }
         let m = tracking.metrics
-        let runs = DayAnalyzer.liveSegments(tracking.livePoints).filter { $0.kind == .run }.count
-        return .result(dialog: "\(Format.runs(runs)), \(Format.altitude(m.descent)) bergab, Höchsttempo \(Format.speed(m.maxSpeed)).")
+        let runs = tracking.currentSummary().runs
+        return .result(dialog: "\(Format.runs(runs.count)), \(Format.altitude(runs.map(\.descent).reduce(0, +))) bergab, Höchsttempo \(Format.speed(m.maxSpeed)).")
     }
 }
 

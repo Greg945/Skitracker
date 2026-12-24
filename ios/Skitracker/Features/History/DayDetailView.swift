@@ -509,7 +509,7 @@ private struct SegmentCard: View {
                 HStack(spacing: Spacing.s) {
                     Text(Format.duration(segment.duration))
                     if segment.kind == .lift {
-                        Text("↑ \(Format.altitude(segment.ascent))")
+                        Text("\(segment.isDownhillRide ? "↓" : "↑") \(Format.altitude(segment.rideElevation))")
                         if let wait { Text("⏳ \(Format.duration(wait))") }
                     } else {
                         Text("↓ \(Format.altitude(segment.descent))")
@@ -674,7 +674,7 @@ private struct SegmentRow: View {
                 HStack(spacing: Spacing.s + 2) {
                     Text(Format.duration(segment.duration))
                     if segment.kind == .lift {
-                        Text("↑ \(Format.altitude(segment.ascent))")
+                        Text("\(segment.isDownhillRide ? "↓" : "↑") \(Format.altitude(segment.rideElevation))")
                         if let wait { Text("Warten \(Format.duration(wait))") }
                     } else {
                         Text(Format.distance(segment.distance))
@@ -734,7 +734,8 @@ struct SegmentDetailView: View {
             if segment.kind == .lift {
                 StatTile(title: "Fahrzeit", value: Format.duration(segment.duration), systemImage: "clock")
                 StatTile(title: "Angestanden", value: wait.map(Format.duration) ?? String(localized: "gar nicht"), systemImage: "hourglass")
-                StatTile(title: "Bergauf", value: Format.altitude(segment.ascent), systemImage: "arrow.up.right")
+                StatTile(title: segment.isDownhillRide ? "Talfahrt" : "Bergauf", value: Format.altitude(segment.rideElevation),
+                         systemImage: segment.isDownhillRide ? "arrow.down.right" : "arrow.up.right")
                 StatTile(title: "Strecke", value: Format.distance(segment.distance), systemImage: "ruler")
             } else {
                 StatTile(title: "Spitze", value: Format.speed(segment.maxSpeed), systemImage: "gauge.with.dots.needle.67percent")

@@ -8,6 +8,8 @@ Fragt nach einem möglichen Sturz „Alles in Ordnung?“ und bietet Notrufnumme
 ## Verhalten
 - Auslöser: ≥ 30 km/h → < 1 m/s innerhalb 3 s, danach 45 s innerhalb 15 m, nicht an einer Talstation (120 m).
   Mit Bewegungssensoren zusätzlich Stoß ≥ 1,5 g nötig.
+- Braucht GPS-Punkte im Stand. Bis iOS 4.6 kamen in „Ausgewogen“ und „Akku-Sparer“ keine (Mindestabstand 5 bzw. 12 m), der Hinweis
+  löste dort am echten Gerät praktisch nicht aus. Seit iOS 4.7 meldet das GPS in Fahrt in allen Vorlagen jede Messung.
 - Blatt mit 112 / 140 (Bergrettung AT) / 1414 (Rega CH), Standort teilen; im Hintergrund als Mitteilung.
 - Fährt man ohne Antwort weiter (über 100 m vom Ort, 5 s lang mindestens 4 m/s), verschwindet der Hinweis von selbst, und
   die Crew bekommt nichts (seit iOS 4.1, Build 33). Zu Fuß oder im Stand bleibt er stehen.

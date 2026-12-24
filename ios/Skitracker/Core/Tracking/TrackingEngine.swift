@@ -37,6 +37,8 @@ nonisolated struct TrackingMetrics: Codable, Hashable, Sendable {
 /// Neue Auswertungen (Segmentierung, Pisten-Zuordnung) kommen als weitere Stufen dazu.
 nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     var tuning: TrackingTuning
+    /// Mindestabstand der GPS-Punkte laut Akku-Steuerung (Lift, Pause), m: So selten kommen sie auch bei gutem Signal.
+    var gpsDistanceFilter: Double?
     private(set) var metrics = TrackingMetrics()
 
     private var filter = LocationFilter()
@@ -49,6 +51,8 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     private var speed = SpeedEstimator()
     private var lastPoint: TrackPoint?
     private var lastDopplerSpeed: Double?
+    /// Verwirft unmögliche Tempo-Sprünge. Optional, damit ältere gespeicherte Zustände lesbar bleiben.
+    private var speedGate: SpeedGate?
     /// Positionen der letzten `positionSpeedWindow` Sekunden, für das Tempo ohne Doppler. Optional wie die folgenden
     /// Felder, damit ältere gespeicherte Zustände lesbar bleiben.
     private var recentPositions: [TimedPosition]?
@@ -120,6 +124,7 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         if metrics.startDate == nil { metrics.startDate = event.timestamp }
         metrics.lastDate = max(metrics.lastDate ?? event.timestamp, event.timestamp)
 
+        if case .location = event {} else { limitStaleSpeed(at: event.timestamp) }
         switch event {
         case .altitude(let r):
             let t = tuning.vertical
@@ -166,11 +171,12 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         let estimator = vertical ?? VerticalEstimator()
 
         // Geschwindigkeit: Doppler, wenn verlässlich; sonst aus Strecke/Zeit.
-        let doppler = dopplerSpeed(r)
+        let doppler = checkedDopplerSpeed(r)
         var positions = (recentPositions ?? []).filter { r.timestamp.timeIntervalSince($0.time) <= tuning.positionSpeedWindow }
         let raw = doppler ?? positionSpeed(r, since: positions.first)
         positions.append(TimedPosition(time: r.timestamp, coordinate: r.coordinate))
         recentPositions = positions
+        if let last = lastPoint, r.timestamp.timeIntervalSince(last.timestamp) > tuning.maxSpeedCheckGap { speed.restartSmoothing() }
         speed.add(rawSpeed: raw ?? 0, tuning: tuning, isDoppler: doppler != nil)
         metrics.currentSpeed = speed.current
         metrics.maxSpeed = speed.maxSpeed
@@ -275,6 +281,22 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     private func dopplerSpeed(_ r: LocationReading) -> Double? {
         guard let v = r.speed, v >= 0, let acc = r.speedAccuracy, acc <= tuning.maxSpeedAccuracy else { return nil }
         return v
+    }
+
+    private mutating func checkedDopplerSpeed(_ r: LocationReading) -> Double? {
+        guard let v = dopplerSpeed(r) else { return nil }
+        var gate = speedGate ?? SpeedGate()
+        defer { speedGate = gate }
+        return gate.accepts(.init(time: r.timestamp, speed: v, accuracy: r.speedAccuracy ?? 0), tuning: tuning) ? v : nil
+    }
+
+    /// Ohne neue GPS-Punkte (Signal weg) sinkt das angezeigte Tempo, statt stehen zu bleiben.
+    private mutating func limitStaleSpeed(at time: Date) {
+        guard metrics.currentSpeed > 0, let last = filter.lastAccepted else { return }
+        let age = time.timeIntervalSince(last.timestamp)
+        guard age > tuning.speedHoldTime else { return }
+        let limit = (tuning.speedHoldDistance + 1.5 * (gpsDistanceFilter ?? 0)) / age
+        metrics.currentSpeed = min(metrics.currentSpeed, limit < tuning.stationarySpeed ? 0 : limit)
     }
 
     /// Aktueller Stand der Höhenschätzung (für Diagnose und Tests).

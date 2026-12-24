@@ -1,6 +1,6 @@
 # Skitag aufzeichnen (Tracking)
 
-**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 0.2
+**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 0.2; Tempo-Prüfung, frischer Tacho und Schutz vor Abbruch: iOS ✅ seit 4.7, Android ⏳
 
 ## Was es tut
 Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Zeit in Bewegung, Live-Werte.
@@ -16,6 +16,17 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - Ohne verlässliches Doppler-Tempo (Genauigkeit schlechter als 2 m/s; seit iOS Build 40, Android 39.1) kommt das Tempo aus den
   Positionen über 10 s, auch für die Distanz. Fürs Höchsttempo zählt es nur, solange es in dieser Aufnahme noch gar kein
   Doppler-Tempo gab; mit dem ersten beginnt das Höchsttempo neu. Vorher machte GPS-Zittern daraus Tempospitzen und zu viel Strecke.
+- **Unmögliche Tempo-Sprünge** (seit iOS 4.7, `SpeedGate`): Ein Doppler-Wert, der mehr als 8 m/s² Beschleunigung oder 25 m/s² Bremsen
+  (plus 3 × Messfehler) bräuchte, zählt nicht. Passen 3 Messungen hintereinander zueinander, gilt der neue Wert.
+- **Tacho ohne neue Punkte** (seit iOS 4.7): Kommt 4 s lang kein GPS-Punkt, sinkt das angezeigte Tempo auf höchstens
+  (20 m + 1,5 × Mindestabstand) / Alter, unter 1 m/s auf 0. Vorher blieb der letzte Wert stehen.
+- **Höchsttempo des Tages** gehört zu einer Abfahrt: War man außerhalb der Abfahrten schneller (Auto, Skibus), gilt das der
+  schnellsten Abfahrt (seit iOS 4.7).
+- **Schutz vor Abbruch** (seit iOS 4.7, `RecordingGuard`): Mit Standort „Immer“ weckt iOS die beendete App beim nächsten größeren
+  Ortswechsel, und der Tag geht weiter. Unabhängig davon kommt 20 min nach dem letzten Lebenszeichen die Mitteilung
+  „Aufzeichnung unterbrochen“. Nie bei Replays.
+- Beim ersten echten Skitag fragt die App einmal nach Mitteilungen (seit iOS 4.7). Vorher nur beim Einschalten des Auto-Starts;
+  Sturz-Hinweis, Heimweg und Signatur-Warnung kamen sonst nie an.
 - Höchster Punkt und Neustart der App mitten am Tag: siehe [Höhe](altitude.md).
 - Steht das GPS 20 s still und das Barometer ist ruhig, werden Stand-Punkte gesetzt (für gedrosseltes GPS).
 - Modus **Skifahren** oder **Testmodus Gehen** (eigene Schwellwerte, Gehen-Tage zählen nicht in die Statistik).
@@ -24,7 +35,7 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 
 ## Referenz-Code
 - iOS: `Core/Tracking/TrackingEngine.swift`, `Filters.swift`, `TrackingTuning.swift`, `TrackingMode.swift`,
-  `Services/TrackingService.swift`, `Infrastructure/LiveSensors/`, `Infrastructure/Persistence/`
+  `SpeedGate.swift`, `Services/TrackingService.swift`, `RecordingGuard.swift`, `Infrastructure/LiveSensors/`, `Infrastructure/Persistence/`
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/tracking/`, `core/.../core/session/TrackingSession.kt`, `app/.../services/TrackingForegroundService.kt`, `app/.../infrastructure/LiveSensors.kt`
 
 ## Plattform-Unterschiede
@@ -43,4 +54,5 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - Speicher: Dateien je Tag (`day.json`, Trackpunkt-Blöcke im selben Binärformat) statt SwiftData.
 
 ## Tests
-Golden-Test mit den drei Ischgl-Replays: Distanz, Höhe, Höchsttempo im Toleranzbereich.
+Golden-Test mit den drei Ischgl-Replays: Distanz, Höhe, Höchsttempo im Toleranzbereich. Tempo-Sprünge und Tacho: `DownhillRidesTests`.
+Offen am Gerät: Neustart im Hintergrund durch iOS, keine Fehlmeldung in langen Pausen.

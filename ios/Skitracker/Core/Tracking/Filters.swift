@@ -81,6 +81,9 @@ nonisolated struct SpeedEstimator: Codable, Hashable, Sendable {
         }
     }
 
+    /// Nach einer Lücke zählt der alte Wert nicht mehr für die Glättung.
+    mutating func restartSmoothing() { current = 0 }
+
     mutating func resetCurrent() {
         current = 0
         recent.removeAll()

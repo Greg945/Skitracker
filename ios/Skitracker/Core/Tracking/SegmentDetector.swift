@@ -20,6 +20,8 @@ nonisolated struct SegmentTuning: Codable, Hashable, Sendable {
     /// Ein Lift muss mindestens so viel steigen und so lange dauern.
     var minLiftAscent: Double = 50
     var minLiftDuration: TimeInterval = 60
+    /// Schneller (m/s, über 3 Punkte gehalten) fährt keine Bahn: Dann war es ein Auto oder der Skibus.
+    var maxLiftSpeed: Double = 15
     /// Eine Abfahrt braucht mindestens so viel Gefälle und Tempo, sonst ist es nur ein Rutscher.
     var minRunDescent: Double = 30
     var minRunMaxSpeed: Double = 4
@@ -45,7 +47,8 @@ nonisolated struct SegmentTuning: Codable, Hashable, Sendable {
 nonisolated enum SegmentDetector {
     /// Bei Änderungen am Verfahren erhöhen: gespeicherte Abschnitte werden dann neu berechnet.
     /// 2: Steigrate auch bei dünnen Punkten (gedrosseltes GPS) aus den Nachbarpunkten.
-    static let version = 2
+    /// 3: Autofahrt bergauf ist keine Liftfahrt.
+    static let version = 3
 
     static func detect(_ points: [TrackPoint], tuning: SegmentTuning = .standard) -> [Segment] {
         guard points.count >= 2 else { return [] }
@@ -153,6 +156,8 @@ nonisolated enum SegmentDetector {
         input.map { s in
             var s = s
             switch s.kind {
+            case .lift where s.maxSpeed > tuning.maxLiftSpeed:
+                s.kind = .other
             case .lift where s.ascent < tuning.minLiftAscent || s.duration < tuning.minLiftDuration:
                 s.kind = .walk
             case .run where s.descent < tuning.minRunDescent || s.maxSpeed < tuning.minRunMaxSpeed:

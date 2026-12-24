@@ -186,7 +186,7 @@ struct DayEditView: View {
                 Image(systemName: s.kind.systemImage).foregroundStyle(s.kind.color).frame(width: 26)
                 Text(s.kind.title).foregroundStyle(Theme.textPrimary)
                 Spacer()
-                Text("\(SunText.time(s.start)) · \(s.kind == .lift ? "↑ \(Format.altitude(s.ascent))" : "↓ \(Format.altitude(s.descent))")")
+                Text("\(SunText.time(s.start)) · \(s.kind == .lift && !s.isDownhillRide ? "↑ \(Format.altitude(s.ascent))" : "↓ \(Format.altitude(s.descent))")")
                     .font(.subheadline).monospacedDigit().foregroundStyle(Theme.textSecondary)
                 Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Theme.textTertiary)
             }

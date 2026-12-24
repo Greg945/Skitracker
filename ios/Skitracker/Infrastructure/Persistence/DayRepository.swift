@@ -159,6 +159,11 @@ final class DayRepository {
             day.ascent = e.ascent
             day.descent = e.descent
         }
+        // Das Höchsttempo gehört zu einer Abfahrt, nicht zum Auto oder Skibus davor und danach.
+        if !day.isActive, day.mode == .ski, let fastest = segments.filter({ $0.kind == .run }).map(\.maxSpeed).max(),
+           let other = segments.filter({ $0.kind != .run }).map(\.maxSpeed).max(), other > fastest * 1.05 {
+            day.maxSpeed = min(day.maxSpeed, fastest)
+        }
         day.runCount = segments.count { $0.kind == .run }
         day.liftCount = segments.count { $0.kind == .lift }
         try context.save()

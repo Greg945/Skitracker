@@ -49,6 +49,8 @@ final class AppEnvironment {
     let autoBackup: AutoBackupService
     /// Technik-Werte je Skitag, damit Verlauf und Profil sofort da sind.
     @ObservationIgnored let techniqueCache = TechniqueTotals.Cache()
+    /// Merkt, wenn eine laufende Aufzeichnung abreißt.
+    @ObservationIgnored let recordingGuard = RecordingGuard()
     /// Tempo auf dem Sperrbildschirm.
     @ObservationIgnored let liveActivity = LiveActivityService()
     /// Sonne und Schatten auf den Pisten.
@@ -135,6 +137,7 @@ final class AppEnvironment {
         }
         let region = loaded.first.flatMap { ResortRegion.around($0.manifest) }
         tracking.resortRegion = region
+        tracking.downhillRides = loaded.first.map { DownhillRides(lifts: $0.lifts) }
         tracking.battery = BatteryMeter(store: power)
         tracking.fusion = fusion
         fusion.usesBarometer = { modeSettings.usesBarometer }
@@ -160,7 +163,15 @@ final class AppEnvironment {
             guard sourceSettings.replayFileName == nil, raw, let dir = rawDirectory else { return nil }
             return try? RawSensorRecorder(directory: dir)
         }
+        tracking.onBegan = { [weak self] in
+            guard !inMemory, modeSettings.replayFileName == nil else { return }
+            Task {
+                await RecordingGuard.requestNotifications()
+                if let self, self.tracking.isRecording { self.recordingGuard.begin() }
+            }
+        }
         tracking.onDayFinished = { [weak self, power] _ in
+            self?.recordingGuard.end()
             if power.power.maximumForDay != nil { power.power.maximumForDay = nil }
             self?.liveActivity.end()
             Task {
@@ -194,6 +205,7 @@ final class AppEnvironment {
         crew.hasLiveCrew = { live.isMember }
         tracking.onHeartbeat = { [weak self] in
             live.tick()
+            self?.recordingGuard.pulse()
             self?.heartbeat()
         }
         crew.onShownChanged = { [weak self] in self?.updateCrewWatching() }

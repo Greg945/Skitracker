@@ -43,8 +43,10 @@ nonisolated struct LocationConfiguration: Hashable, Codable, Sendable {
     /// Mindestbewegung in Metern bis zum nächsten Punkt (0 = jede Messung).
     var distanceFilter: Double
 
-    static let balanced = LocationConfiguration(accuracy: .best, distanceFilter: 5)
+    /// In Fahrt kein Mindestabstand: Er spart am GPS-Empfänger nichts, aber wer steht (oder nach einem Sturz liegt),
+    /// liefert dann keine Punkte mehr. Tacho, Pausen und Sturz-Hinweis brauchen sie.
+    static let balanced = LocationConfiguration(accuracy: .best, distanceFilter: 0)
     static let precise = LocationConfiguration(accuracy: .navigation, distanceFilter: 0)
-    static let batterySaver = LocationConfiguration(accuracy: .tenMeters, distanceFilter: 12)
+    static let batterySaver = LocationConfiguration(accuracy: .tenMeters, distanceFilter: 0)
     static let idle = LocationConfiguration(accuracy: .hundredMeters, distanceFilter: 50)
 }

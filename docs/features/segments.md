@@ -1,6 +1,6 @@
 # Abfahrten und Liftfahrten erkennen
 
-**Stand:** iOS ✅ seit 1.0 · Android ⏳
+**Stand:** iOS ✅ seit 1.0 · Android ✅; Talfahrten und Autofahrten: iOS ✅ seit 4.7, Android ⏳
 
 ## Was es tut
 Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
@@ -9,12 +9,19 @@ Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
 - Rohart je Punkt aus Tempo und Steigrate (Barometer), dann Nachbearbeitung: Kleinstabschnitte entfernen,
   Stopps/Ziehwege unter 2 min überbrücken, Phantom-Abfahrten und Mini-Lifte umdeuten,
   Pause direkt vor einem Lift = Anstehen (außer > 20 min).
+- **Talfahrt mit der Bahn** (seit iOS 4.7, `DownhillRides`): Folgt man einer Pendel-, Gondel- oder Kombibahn auf mindestens 70 % einer
+  Sektion am Stück bergab (höchstens 40 m daneben, im Mittel höchstens 13 m/s, Ausreißer bis 15 s und 10 %), ist es eine
+  Liftfahrt „↓“, keine Abfahrt. In Ischgl liegt keine Piste auf mehr als 27 % einer Trasse am Stück so nah (gemessen mit 35 m). Der Teil davor und
+  danach bleibt Abfahrt; Warten an der Bergstation wird Anstehen. Zählt als Liftfahrt, aber nicht für Wartezeiten. Sessellifte nicht
+  (von Hand mit „Tag korrigieren“).
+- **Auto und Skibus** (seit iOS 4.7): „Lift“ mit über 15 m/s (3 Punkte gehalten) und alles, was überwiegend außerhalb des Skigebiets
+  liegt, ist „Sonstiges“.
 - Deterministisch, versioniert (`SegmentDetector.version`); bei neuer Version wird aus den Punkten neu berechnet.
 - Ergebnis wird am Tag zwischengespeichert, nicht im Backup.
 - Live-Zähler und „Im Lift / Auf der Piste“ auf Heute; Tagesablauf-Band im Tagesdetail.
 
 ## Referenz-Code
-- iOS: `Core/Tracking/SegmentDetector.swift`, `Segment.swift`, `DayAnalyzer.swift`, `Core/Domain/SegmentKind.swift`
+- iOS: `Core/Tracking/SegmentDetector.swift`, `Segment.swift`, `DownhillRides.swift`, `DayAnalyzer.swift`, `Core/Domain/SegmentKind.swift`
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/tracking/`
 
 ## Tests

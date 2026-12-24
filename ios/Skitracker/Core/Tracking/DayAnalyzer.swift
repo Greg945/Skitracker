@@ -6,7 +6,9 @@ nonisolated struct DayAnalyzer: Sendable {
     /// Bei Änderungen an Erkennung, Zuordnung oder Skigebietsdaten erhöhen: alle Tage werden neu
     /// ausgewertet (die Punkte bleiben unverändert).
     /// 5: Höhe nachträglich geprüft (`VerticalReanalysis`, KORREKTUR2 1.3).
-    static let version = 5
+    /// 6: Talfahrten mit einer Kabinenbahn sind Liftfahrten (`DownhillRides`), Autofahrten zum Skigebiet
+    /// weder Lift noch Abfahrt.
+    static let version = 6
 
     var tuning: SegmentTuning = .standard
     /// Liefert das Skigebiet zu den Punkten (oder nil, dann ohne Zuordnung).
@@ -34,9 +36,11 @@ nonisolated struct DayAnalyzer: Sendable {
 
     /// Abschnitte des laufenden Tages. Höhe aus dem GPS wird vorher geglättet wie am Tagesende, sonst teilt ihr
     /// Rauschen Lifte bei gedrosseltem GPS in mehrere.
-    static func liveSegments(_ points: [TrackPoint], tuning: SegmentTuning = .standard) -> [Segment] {
-        guard points.contains(where: { $0.altitudeSource == .gps }) else { return SegmentDetector.detect(points, tuning: tuning) }
-        return SegmentDetector.detect(VerticalReanalysis.analyze(points, checksBarometer: false).points, tuning: tuning)
+    static func liveSegments(_ input: [TrackPoint], tuning: SegmentTuning = .standard, downhill: DownhillRides? = nil) -> [Segment] {
+        let points = input.contains { $0.altitudeSource == .gps }
+            ? VerticalReanalysis.analyze(input, checksBarometer: false).points : input
+        let segments = SegmentDetector.detect(points, tuning: tuning)
+        return downhill?.apply(to: segments, points: points, tuning: tuning) ?? segments
     }
 
     func analyze(_ input: [TrackPoint]) -> Result {
@@ -47,8 +51,22 @@ nonisolated struct DayAnalyzer: Sendable {
         guard let resort = resortFor(points) else {
             return Result(segments: segments, altitudeSpans: vertical.spans, correctedElevation: elevation)
         }
+        segments = Self.excludeTravel(segments, points: points, resort: resort)
+        segments = DownhillRides(lifts: resort.lifts).apply(to: segments, points: points, tuning: tuning)
         segments = Self.match(segments, points: points, resort: resort)
         return Result(segments: segments, resortID: resort.id, altitudeSpans: vertical.spans, correctedElevation: elevation)
+    }
+
+    /// Was überwiegend außerhalb des Skigebiets liegt, war An- oder Heimreise: keine Abfahrt und kein Lift.
+    static func excludeTravel(_ segments: [Segment], points: [TrackPoint], resort: Resort) -> [Segment] {
+        segments.map { s in
+            guard s.kind == .run || s.kind == .lift else { return s }
+            let inside = points[s.startIndex...s.endIndex].count { resort.manifest.contains($0.coordinate) }
+            guard inside * 2 < s.pointCount else { return s }
+            var s = s
+            s.kind = .other
+            return s
+        }
     }
 
     /// Ordnet Abfahrten Pisten und Liftfahrten Lifte zu.

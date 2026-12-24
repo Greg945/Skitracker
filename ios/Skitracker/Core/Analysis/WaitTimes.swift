@@ -41,7 +41,7 @@ nonisolated struct WaitTimes: Sendable {
         var perLift: [String: [Sample]] = [:]
         var all: [Sample] = []
         for day in days {
-            for (i, s) in day.segments.enumerated() where s.kind == .lift {
+            for (i, s) in day.segments.enumerated() where s.kind == .lift && !s.isDownhillRide {
                 let wait = i > 0 && day.segments[i - 1].kind == .queue ? day.segments[i - 1].duration : 0
                 let sample = Sample(date: s.start, hour: calendar.component(.hour, from: s.start), wait: wait, dayID: day.id)
                 all.append(sample)

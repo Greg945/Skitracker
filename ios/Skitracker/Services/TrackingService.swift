@@ -47,6 +47,8 @@ final class TrackingService {
     @ObservationIgnored private(set) var latestLocation: LocationReading?
     /// Alle paar Sekunden während der Aufzeichnung, auch im Hintergrund.
     @ObservationIgnored var onHeartbeat: (() -> Void)?
+    /// Eine Aufzeichnung beginnt oder wird nach einem Neustart fortgesetzt.
+    @ObservationIgnored var onBegan: (() -> Void)?
     @ObservationIgnored private var lastHeartbeat = Date.distantPast
     static let heartbeatInterval: TimeInterval = 3
     /// Liefert den Modus für einen neuen Tag (aus den Einstellungen).
@@ -89,6 +91,8 @@ final class TrackingService {
     @ObservationIgnored var automationSettings: () -> AutomationSettings = { .standard }
     /// Skigebiet für den Auto-Stopp (verlassen = Tag beenden).
     @ObservationIgnored var resortRegion: ResortRegion?
+    /// Erkennt Talfahrten mit der Bahn, damit sie nicht als Abfahrt zählen.
+    @ObservationIgnored var downhillRides: DownhillRides?
     /// Wahrscheinlicher Sturz; die Oberfläche fragt „Alles in Ordnung?“.
     var fallAlert: FallDetector.Alert? {
         didSet { fallRaised = fallAlert == nil ? nil : fallAlert == oldValue ? fallRaised : .now }
@@ -324,6 +328,7 @@ final class TrackingService {
         lastDetection = .distantPast
         liveRuns = 0
         publish()
+        onBegan?()
         consumer = Task { [weak self] in
             for await event in stream {
                 self?.handle(event)
@@ -354,6 +359,7 @@ final class TrackingService {
 
     private func applyConfiguration(_ c: LocationConfiguration) {
         locationConfiguration = c
+        engine.gpsDistanceFilter = c.distanceFilter
         for source in configurables { source.configuration = c }
         updateMotionPause()
     }
@@ -387,7 +393,7 @@ final class TrackingService {
             powerState = policy.state
             updateMotionPause()
             if wasMoving, powerState == .lift {
-                if !isUIVisible { liveRuns = DayAnalyzer.liveSegments(dayPoints, tuning: mode.segmentTuning).count { $0.kind == .run } }
+                if !isUIVisible { liveRuns = detectSegments().count { $0.kind == .run } }
                 fuseFinishedRun(at: event.timestamp)
             }
         }
@@ -465,7 +471,7 @@ final class TrackingService {
     private func fuseFinishedRun(at time: Date) {
         let plan = policy.plan
         guard plan.fusionEnabled, plan.fusion == .afterRun, let fusion, let day else { return }
-        let segments = DayAnalyzer.liveSegments(dayPoints, tuning: mode.segmentTuning)
+        let segments = detectSegments()
         guard let run = segments.last(where: { $0.kind == .run && $0.end < time }),
               !fusionTriggered.contains(run.start) else { return }
         fusionTriggered.insert(run.start)
@@ -489,6 +495,13 @@ final class TrackingService {
         }
     }
 
+    /// Zusammenfassung bis jetzt, frisch gerechnet (Siri fragt auch, wenn die Oberfläche seit Stunden zu ist).
+    func currentSummary() -> DaySummary { DaySummary(segments: detectSegments()) }
+
+    private func detectSegments() -> [Segment] {
+        DayAnalyzer.liveSegments(dayPoints, tuning: mode.segmentTuning, downhill: downhillRides)
+    }
+
     private func publish() {
         metrics = engine.metrics
         lastAccuracy = latestAccuracy
@@ -496,7 +509,7 @@ final class TrackingService {
         if technique != workingTechnique { technique = workingTechnique }
         lastPublish = .now
         if state == .recording, lastPublish.timeIntervalSince(lastDetection) >= Self.detectionInterval {
-            segments = DayAnalyzer.liveSegments(dayPoints, tuning: mode.segmentTuning)
+            segments = detectSegments()
             liveRuns = segments.count { $0.kind == .run }
             lastDetection = lastPublish
             trackRevision += 1

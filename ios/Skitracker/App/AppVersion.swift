@@ -4,11 +4,16 @@ import Foundation
 /// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
-    static let number = "4.6"
-    static let build = 43
+    static let number = "4.7"
+    static let build = 44
     static let date = "24.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.7: Talfahrt mit der Gondel zählt nicht mehr als Abfahrt, Auto und Skibus nicht mehr als Lift oder Höchsttempo",
+        "4.7: Sturz-Hinweis funktioniert jetzt auch in „Ausgewogen“ und „Akku-Sparer“ (vorher fehlten im Liegen die GPS-Punkte)",
+        "4.7: Tacho bleibt beim Anhalten und ohne GPS nicht mehr auf dem letzten Tempo stehen, unmögliche Tempo-Sprünge zählen nicht",
+        "4.7: Reißt die Aufzeichnung ab, kommt eine Mitteilung; mit Standort „Immer“ startet iOS die App von selbst neu",
+        "4.7: Die App fragt beim ersten Skitag nach Mitteilungen, sonst kommen Sturz-Hinweis und Heimweg nie an",
         "4.6: Sprünge auf der Karte jeder Abfahrt, auch in den Profilen Technik und Maximal",
         "4.6: Auf der Karte des ganzen Tages steht deine Höchstgeschwindigkeit an der Stelle, wo du sie gefahren bist",
         "4.6: Neue Liste „Sprünge“ in jeder Abfahrt; antippen zeigt die Stelle auf der Karte",

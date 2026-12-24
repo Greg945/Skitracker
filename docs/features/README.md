@@ -8,8 +8,8 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 
 | Funktion | iOS | Android |
 |---|---|---|
-| [Skitag aufzeichnen](tracking.md) | ✅ | ✅ |
-| [Abfahrten und Liftfahrten erkennen](segments.md) | ✅ | ✅ |
+| [Skitag aufzeichnen](tracking.md) | ✅ | 🟡 |
+| [Abfahrten und Liftfahrten erkennen](segments.md) | ✅ | 🟡 |
 | [Skigebiets-Daten (Ischgl)](resort-data.md) | ✅ | ✅ |
 | [Pisten und Lifte zuordnen](map-matching.md) | ✅ | ✅ |
 | [Karte und Pistenplan](map.md) | ✅ | ✅ |
