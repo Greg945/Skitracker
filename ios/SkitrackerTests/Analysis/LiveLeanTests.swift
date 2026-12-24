@@ -134,22 +134,22 @@ struct LiveLeanTests {
     @Test func leanUsesSpeedAtThePeak() throws {
         var engine = TrackingEngine()
         func fix(_ s: Double, speed: Double) -> SensorEvent {
-            .location(LocationReading(timestamp: t0 + s, coordinate: GeoPoint(latitude: 47, longitude: 10.3 + s * 1e-4),
+            .location(LocationReading(timestamp: t0 + s, coordinate: GeoPoint(latitude: 47, longitude: 10.3 + s * 1.58e-4),   // 12 m/s, passt zum Tempo
                                       altitude: 2000, horizontalAccuracy: 4, verticalAccuracy: 4,
                                       speed: speed, speedAccuracy: 0.3, course: 90))
         }
         engine.process(fix(0, speed: 10))
-        // Spitze 0,9 s vor dem Ende des Zeitraums, also bei t = 0,1 s: Tempo 10 + 0,1 · 10 = 11 m/s
+        // Spitze 0,9 s vor dem Ende des Zeitraums, also bei t = 0,1 s: Tempo 10 + 0,1 · 4 = 10,4 m/s
         engine.process(.motion(MotionReading(timestamp: t0 + 1, peakAcceleration: 0, vibration: 0, rotation: 0.5,
                                              sampleCount: 50, yawRate: -0.5, turnSwitches: 0, maxG: 1.2, minG: 0.9,
                                              airtime: 0, meanYawRate: -0.4, yawAngle: -0.4, peakAge: 0.9)))
-        let point = engine.process(fix(1, speed: 20))
+        let point = engine.process(fix(1, speed: 14))
         let p = try #require(point)
         let lean = try #require(p.motion?.lean)
-        let expected = atan(11 * 0.5 / 9.81) * 180 / .pi
+        let expected = atan(10.4 * 0.5 / 9.81) * 180 / .pi
         #expect(abs(abs(lean) - expected) < 0.5, "\(lean)")
         #expect(lean < 0)                                               // Rechtskurve
-        #expect(abs((p.motion?.radius ?? 0) - 22) < 0.5)
+        #expect(abs((p.motion?.radius ?? 0) - 20.8) < 0.5)
         #expect(MotionTechnique.lean(of: p) == lean)
     }
 

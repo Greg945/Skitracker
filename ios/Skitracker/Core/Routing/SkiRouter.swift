@@ -240,11 +240,11 @@ nonisolated struct SkiNetwork: Sendable {
     }
 
     /// Nur auf dieser Piste, mit Übergängen zwischen ihren Teilstücken.
-    func search(from starts: [(node: Int, time: Double)], along key: String) -> Search {
+    func search(from starts: [(node: Int, time: Double)], along key: String, ability: Ability = .expert) -> Search {
         func isOn(_ node: Int) -> Bool { edges[node].contains { if case .piste(key, _) = $0.kind { true } else { false } } }
         return search(from: starts, to: []) { e in
             switch e.kind {
-            case .piste(let k, _): k == key
+            case .piste(let k, let d): k == key && ability.allows(d)
             case .lift: false
             case .walk: isOn(e.to)
             }

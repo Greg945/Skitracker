@@ -38,7 +38,7 @@ nonisolated struct PisteTour: Sendable {
     /// Runde über höchstens `maxCount` der Pisten `wanted` in höchstens `maxTime` Sekunden reiner Fahrzeit.
     static func plan(in net: SkiNetwork, from start: GeoPoint, wanted: Set<String>, ability: SkiNetwork.Ability, avoiding closed: Set<String> = [],
                      maxTime: Double, maxCount: Int = 12, limits: Limits? = nil) -> PisteTour? {
-        let rides = rides(of: wanted.subtracting(closed), in: net)
+        let rides = rides(of: wanted.subtracting(closed), in: net, ability: ability)
         var open = Set(rides.keys)
         var tour = PisteTour(keys: [], hops: [])
         var from = net.starts(near: start)
@@ -70,7 +70,7 @@ nonisolated struct PisteTour: Sendable {
 
     /// Dieselben Pisten in fester Reihenfolge ab hier (Neuplanung unterwegs). Nicht erreichbare fallen weg.
     static func along(_ keys: [String], in net: SkiNetwork, from start: GeoPoint, ability: SkiNetwork.Ability, avoiding closed: Set<String> = []) -> PisteTour? {
-        let rides = rides(of: Set(keys).subtracting(closed), in: net)
+        let rides = rides(of: Set(keys).subtracting(closed), in: net, ability: ability)
         var open = Set(rides.keys)
         var tour = PisteTour(keys: [], hops: [])
         var from = net.starts(near: start)
@@ -98,18 +98,18 @@ nonisolated struct PisteTour: Sendable {
         var distance: Double
     }
 
-    private static func rides(of keys: Set<String>, in net: SkiNetwork) -> [String: Ride] {
+    private static func rides(of keys: Set<String>, in net: SkiNetwork, ability: SkiNetwork.Ability) -> [String: Ride] {
         keys.reduce(into: [:]) { out, key in
-            // Eine Piste besteht oft aus mehreren Wegen. Gefahren wird ab dem Anfang, der am weitesten führt.
+            // Eine Piste besteht oft aus mehreren Wegen, manchmal mit verschiedener Schwierigkeit (nur die passenden zählen). Gefahren wird ab dem Anfang, der am weitesten führt.
             for top in net.pisteTops[key] ?? [] {
-                guard let ride = ride(key, from: top, in: net), ride.distance > out[key]?.distance ?? 0 else { continue }
+                guard let ride = ride(key, from: top, in: net, ability: ability), ride.distance > out[key]?.distance ?? 0 else { continue }
                 out[key] = ride
             }
         }
     }
 
-    private static func ride(_ key: String, from top: Int, in net: SkiNetwork) -> Ride? {
-        let search = net.search(from: [(top, 0)], along: key)
+    private static func ride(_ key: String, from top: Int, in net: SkiNetwork, ability: SkiNetwork.Ability) -> Ride? {
+        let search = net.search(from: [(top, 0)], along: key, ability: ability)
         guard let bottom = search.farthest else { return nil }
         let hops = search.hops(to: bottom, in: net)
         let own = hops.filter { $0.pisteKey == key }
