@@ -88,6 +88,7 @@ struct TodayView: View {
             .sheet(isPresented: Binding(get: { finishedDay != nil }, set: { if !$0 { tracking.finishedDayID = nil } })) {
                 if let day = finishedDay { FinishedDayView(day: day) }
             }
+            .sheet(isPresented: $router.showsEmergency) { EmergencyView() }
             .confirmationDialog("Skitag beenden?", isPresented: $confirmStop, titleVisibility: .visible) {
                 Button("Beenden und speichern", role: .destructive) { tracking.stop() }
                     .accessibilityIdentifier("today.confirmStop")
@@ -151,6 +152,7 @@ struct TodayView: View {
                         fullScreenButton
                     }
                     HStack(spacing: Spacing.s) {
+                        EmergencyButton()
                         SunButton()
                         SunChip()
                     }

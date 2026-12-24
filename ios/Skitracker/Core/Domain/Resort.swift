@@ -13,6 +13,8 @@ nonisolated struct ResortManifest: Codable, Hashable, Sendable {
     var attribution: String
     /// Teilgebiete (z. B. Samnaun) für Abzeichen; fehlt in älteren Paketen.
     var regions: [Region]?
+    /// Pistenrettung des Skigebiets; fehlt in älteren Paketen.
+    var emergency: [EmergencyContact]?
 
     nonisolated struct Region: Codable, Hashable, Sendable {
         var id: String

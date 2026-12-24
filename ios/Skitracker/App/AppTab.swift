@@ -50,6 +50,8 @@ final class AppRouter {
     var season: SeasonFilter = .latest
     /// „Heute“ zeigt die Karte oder den offiziellen Pistenplan.
     var mapMode: MapMode = .map
+    /// Notfall-Blatt auf „Heute“ (Knopf oder Siri).
+    var showsEmergency = false
 
     enum MountainPage: Hashable { case overview, pistes, navigate }
     enum HistoryPage: Hashable { case days, best }

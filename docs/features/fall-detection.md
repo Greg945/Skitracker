@@ -10,7 +10,7 @@ Fragt nach einem möglichen Sturz „Alles in Ordnung?“ und bietet Notrufnumme
   Mit Bewegungssensoren zusätzlich Stoß ≥ 1,5 g nötig.
 - Braucht GPS-Punkte im Stand. Bis iOS 4.6 kamen in „Ausgewogen“ und „Akku-Sparer“ keine (Mindestabstand 5 bzw. 12 m), der Hinweis
   löste dort am echten Gerät praktisch nicht aus. Seit iOS 4.7 meldet das GPS in Fahrt in allen Vorlagen jede Messung.
-- Blatt mit 112 / 140 (Bergrettung AT) / 1414 (Rega CH), Standort teilen; im Hintergrund als Mitteilung.
+- Blatt mit Ort in Worten, Pistenrettung, 112 / 140 / 1414 und Standort teilen (seit iOS 4.9 wie [Notfall](emergency.md)); im Hintergrund als Mitteilung.
 - Fährt man ohne Antwort weiter (über 100 m vom Ort, 5 s lang mindestens 4 m/s), verschwindet der Hinweis von selbst, und
   die Crew bekommt nichts (seit iOS 4.1, Build 33). Zu Fuß oder im Stand bleibt er stehen.
 - Schalter „Sturz-Hinweis“ (Standard an).

@@ -43,6 +43,9 @@ RESORTS = {
         "zoom": 12.5,
         # Teilgebiete für Abzeichen (Pisten-Sammlung): erkannt am Buchstaben der Liftnummer.
         "regions": [{"id": "samnaun", "name": "Samnaun", "liftRefPrefixes": ["L", "M", "N", "O", "P"]}],
+        # Quellen (24.12.2026): ischgl.gv.at/Notrufnummern, Liftinfos Samnaun 2025/26. Vor jedem Winter prüfen.
+        "emergency": [{"title": "Pistenrettung Ischgl", "number": "+43 5444 606 600"},
+                      {"title": "Pistenrettung Samnaun", "number": "+41 81 861 86 51", "region": "samnaun"}],
     },
 }
 
@@ -297,6 +300,7 @@ def main():
         "zoom": cfg["zoom"],
         "bbox": bbox,
         "regions": cfg.get("regions", []),
+        "emergency": cfg.get("emergency", []),
         "generated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "sources": {
             "runsLifts": "OpenSkiMap (" + OSM_BASE + ")",

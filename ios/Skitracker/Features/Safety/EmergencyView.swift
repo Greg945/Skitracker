@@ -1,0 +1,152 @@
+import SwiftUI
+import UIKit
+
+/// Notfall: wo du bist (in Worten und Koordinaten) und wen du anrufst. Jederzeit über den Knopf auf „Heute“ oder Siri.
+struct EmergencyView: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.l) {
+                    if let fix = environment.emergencyFix {
+                        EmergencyPanel(point: fix.point, altitude: fix.altitude, accuracy: fix.accuracy, time: fix.time)
+                    } else {
+                        Banner(text: environment.compass.isDenied
+                               ? String(localized: "Kein Zugriff auf den Standort. Gib die Pistennummer vom nächsten Schild durch.")
+                               : String(localized: "Standort wird gesucht …"), systemImage: "location.slash", tint: Theme.danger)
+                        EmergencyCalls(place: nil)
+                    }
+                    VStack(alignment: .leading, spacing: Spacing.s) {
+                        Text("Am Telefon").font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                        Text("1. Wo genau? Den Text oben vorlesen.\n2. Was ist passiert, wie viele sind verletzt?\n3. Dranbleiben, bis die Leitstelle auflegt.")
+                        Text("Unfallstelle absichern: gekreuzte Ski ein Stück oberhalb in den Schnee stecken.")
+                    }
+                    .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    .card()
+                }
+                .padding(Spacing.l)
+            }
+            .background(Theme.page)
+            .navigationTitle("Notfall")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() }.accessibilityIdentifier("emergency.done") } }
+        }
+        .onAppear { environment.compass.start() }
+        .onDisappear { environment.compass.stop() }
+        .accessibilityIdentifier("emergency.screen")
+    }
+}
+
+/// Ort in Worten, Koordinaten, Nummern und Verschicken. Auch im Sturz-Hinweis.
+struct EmergencyPanel: View {
+    @Environment(AppEnvironment.self) private var environment
+    let point: GeoPoint
+    var altitude: Double?
+    var accuracy: Double?
+    let time: Date
+    @State private var copied = false
+
+    var body: some View {
+        let place = environment.emergencyLocator?.place(at: point)
+        let message = EmergencyLocator.message(at: point, place: place, altitude: altitude, accuracy: accuracy, time: time)
+        VStack(alignment: .leading, spacing: Spacing.l) {
+            VStack(alignment: .leading, spacing: Spacing.s) {
+                Text(place?.piste ?? String(localized: "Keine Piste in der Nähe")).appText(.title).foregroundStyle(Theme.textPrimary)
+                    .accessibilityIdentifier("emergency.place")
+                if let station = place?.station { Text(station).font(.headline).foregroundStyle(Theme.textPrimary) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(EmergencyLocator.decimal(point)).font(.body.weight(.semibold))
+                    Text(EmergencyLocator.degrees(point))
+                    TimelineView(.periodic(from: .now, by: 5)) { context in Text(quality(now: context.date)) }
+                }
+                .font(.subheadline).monospacedDigit().foregroundStyle(Theme.textSecondary)
+                .textSelection(.enabled)
+                HStack(spacing: Spacing.l) {
+                    ShareLink(item: message) { Label("Standort senden", systemImage: "square.and.arrow.up") }
+                        .accessibilityIdentifier("emergency.share")
+                    Button { UIPasteboard.general.string = message; copied = true } label: {
+                        Label(copied ? "Kopiert" : "Kopieren", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    }
+                }
+                .font(.subheadline.weight(.bold)).foregroundStyle(Theme.accentText)
+                .frame(minHeight: 44)
+            }
+            .card()
+            EmergencyCalls(place: place)
+        }
+        .sensoryFeedback(.success, trigger: copied) { _, new in new }
+    }
+
+    private func quality(now: Date) -> String {
+        var parts: [String] = []
+        if let altitude { parts.append(Format.altitude(altitude)) }
+        if let accuracy { parts.append("± \(Int(accuracy.rounded())) m") }
+        let age = now.timeIntervalSince(time)
+        parts.append(age < 10 ? String(localized: "gerade eben") : String(localized: "vor \(Format.duration(age))"))
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// Anrufen: die zuständige Pistenrettung groß, der Rest darunter.
+struct EmergencyCalls: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.openURL) private var openURL
+    let place: EmergencyLocator.Place?
+
+    var body: some View {
+        let contacts = environment.emergencyLocator?.contacts(for: place) ?? EmergencyContact.general
+        VStack(spacing: Spacing.m) {
+            ForEach(Array(contacts.enumerated()), id: \.element.id) { i, contact in
+                if i == 0 {
+                    Button { call(contact) } label: { label(contact) }.buttonStyle(PrimaryButtonStyle(fill: Theme.ink))
+                        .accessibilityIdentifier("emergency.call")
+                } else {
+                    Button { call(contact) } label: { label(contact) }.buttonStyle(SecondaryButtonStyle())
+                }
+            }
+        }
+    }
+
+    private func label(_ c: EmergencyContact) -> some View {
+        HStack(spacing: Spacing.s) {
+            Image(systemName: "phone.fill")
+            Text(c.title)
+            Spacer(minLength: Spacing.s)
+            Text(c.number).monospacedDigit()
+        }
+        .lineLimit(1).minimumScaleFactor(0.6)
+        .padding(.horizontal, Spacing.l)
+    }
+
+    private func call(_ c: EmergencyContact) { if let url = c.url { openURL(url) } }
+}
+
+/// Runder Knopf auf der Karte.
+struct EmergencyButton: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        Button { environment.router.showsEmergency = true } label: {
+            Image(systemName: "cross.case.fill").foregroundStyle(Theme.danger)
+        }
+        .buttonStyle(RoundIconButtonStyle())
+        .accessibilityLabel("Notfall")
+        .accessibilityIdentifier("today.emergency")
+    }
+}
+
+extension AppEnvironment {
+    /// Neueste bekannte Position mit Höhe und Genauigkeit: aus der Aufnahme oder vom Kompass, je nachdem, was frischer ist.
+    /// Nie aus einem Replay: Das wäre ein falscher Ort.
+    var emergencyFix: (point: GeoPoint, altitude: Double?, accuracy: Double?, time: Date)? {
+        let recorded = tracking.isRecording && settings.replayFileName == nil ? tracking.sensors.location : nil
+        if let l = compass.location, let t = compass.updated, recorded.map({ t > $0.timestamp }) ?? true {
+            return (l, compass.altitude, compass.accuracy, t)
+        }
+        return recorded.map { ($0.coordinate, tracking.metrics.currentAltitude ?? $0.altitude, $0.horizontalAccuracy, $0.timestamp) }
+    }
+}
+
+#Preview { EmergencyView().environment(AppEnvironment.preview) }

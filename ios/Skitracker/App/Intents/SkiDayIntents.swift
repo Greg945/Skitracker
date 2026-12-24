@@ -51,6 +51,20 @@ struct SkiDayStatusIntent: AppIntent {
     }
 }
 
+struct EmergencyIntent: AppIntent {
+    static let title: LocalizedStringResource = "Notfall am Berg"
+    static let description = IntentDescription("Zeigt deinen genauen Standort und die Nummer der Pistenrettung.")
+    static let openAppWhenRun = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let router = AppEnvironment.live.router
+        router.tab = .today
+        router.showsEmergency = true
+        return .result()
+    }
+}
+
 struct SkitrackerShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: StartSkiDayIntent(),
@@ -64,5 +78,8 @@ struct SkitrackerShortcuts: AppShortcutsProvider {
         AppShortcut(intent: SkiDayStatusIntent(),
                     phrases: ["Wie läuft mein Skitag in \(.applicationName)", "\(.applicationName) Stand"],
                     shortTitle: "Skitag-Stand", systemImageName: "figure.skiing.downhill")
+        AppShortcut(intent: EmergencyIntent(),
+                    phrases: ["Notfall mit \(.applicationName)", "\(.applicationName) Notfall"],
+                    shortTitle: "Notfall", systemImageName: "cross.case.fill")
     }
 }

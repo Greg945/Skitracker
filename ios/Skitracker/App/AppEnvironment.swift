@@ -39,6 +39,8 @@ final class AppEnvironment {
     let navigation: NavigationService
     /// Hütten, WCs und Pistenrettung im Skigebiet.
     let places: [ResortPlace]
+    /// Beschreibt den Standort für den Notruf.
+    let emergencyLocator: EmergencyLocator?
     /// Offene Lifte und Pisten, Lawinenstufe.
     let status: ResortStatusService
     /// Bis wann man für den Heimweg losmuss.
@@ -102,6 +104,7 @@ final class AppEnvironment {
         autoBackup = AutoBackupService(backup: backup, directory: inMemory ? nil : FileManager.default
             .urls(for: .documentDirectory, in: .userDomainMask).first?.appending(path: "Backups"), defaults: settingsStore)
         places = loaded.first.map { loader.places($0.id) } ?? []
+        emergencyLocator = loaded.first.map(EmergencyLocator.init(resort:))
         status = ResortStatusService(hours: loaded.first.flatMap { loader.liftHours($0.id) },
                                      cache: inMemory ? nil : ResortStatusService.defaultCache)
         wayHome = WayHomeService(defaults: settingsStore)

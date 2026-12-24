@@ -117,12 +117,3 @@ nonisolated struct FallDetector: Sendable {
         return nil
     }
 }
-
-/// Notrufnummern für die Hinweis-Ansicht (Ischgl in Österreich, Samnaun in der Schweiz).
-nonisolated enum EmergencyNumbers {
-    static let all: [(title: String, number: String)] = [
-        ("Euronotruf", "112"),
-        ("Bergrettung Österreich", "140"),
-        ("Rega Schweiz", "1414"),
-    ]
-}

@@ -1,0 +1,27 @@
+# Notfall
+
+**Stand:** iOS ✅ seit 4.9 · Android ⏳
+
+## Was es tut
+Zeigt sofort, was man am Telefon durchgeben muss: wo man ist, in Worten und Koordinaten, und wen man anruft.
+
+## Verhalten
+- Öffnen: rotes Kreuz auf „Heute“ (auch ohne Aufnahme und im Vollbild) oder Siri/Kurzbefehl „Notfall“. Im [Sturz-Hinweis](fall-detection.md)
+  stehen dieselben Angaben für den Ort des Sturzes.
+- **Ort in Worten**, ohne Netz berechnet: „Auf Piste 12“ bis 40 m von der Mittellinie, bis 300 m „80 m neben Piste 12“ (nur Pisten mit
+  Nummer oder Namen). Dazu Abstand und Richtung zur nächsten Liftstation bis 3 km.
+- Koordinaten dezimal und in Grad/Minuten/Sekunden, Höhe, Genauigkeit und Alter der Position. Verschicken oder kopieren als fertiger Text.
+- **Nummern** aus dem Skigebiets-Paket (`emergency`): Pistenrettung Ischgl +43 5444 606 600, Samnaun +41 81 861 86 51. Die des
+  Teilgebiets, in dem man steht, kommt zuerst; danach 112, 140 (Bergrettung AT), 1414 (Rega CH).
+  Quellen: ischgl.gv.at/Notrufnummern und Liftinfos Samnaun 2025/26 (gelesen am 24.12.2026). Vor jedem Winter prüfen.
+- Position aus der Aufnahme oder vom Kompass, die frischere zählt. Nie aus einem Replay.
+- Ohne Standort: Hinweis, die Pistennummer vom Schild durchzugeben, Nummern bleiben. Die App ruft nie selbst an.
+
+## Referenz-Code
+- iOS: `Core/Safety/EmergencyLocator.swift`, `Features/Safety/EmergencyView.swift`, `App/Intents/SkiDayIntents.swift`
+
+## Plattform-Unterschiede
+Siri nur auf iOS.
+
+## Tests
+`EmergencyLocatorTests`: Beschreibung, Reihenfolge der Nummern, Koordinaten. Offen am Gerät: Anrufen, Siri-Phrase.
