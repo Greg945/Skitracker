@@ -96,6 +96,7 @@ struct SettingsView: View {
             row(.sensorsLive)
             row(.recordingLog)
             row(.replayCheck)
+            row(.detectionLab)
             row(.replayDiagnostics)
             row(.fusionCompare)
             row(.testMode)
@@ -207,6 +208,11 @@ struct SettingsView: View {
                 SettingsRow(title: "Auswertung prüfen", systemImage: "checkmark.seal", tint: Theme.accent)
             }
             .accessibilityIdentifier("settings.replayCheck")
+        case .detectionLab:
+            NavigationLink { DetectionLabView() } label: {
+                SettingsRow(title: "Erkennung ausprobieren", systemImage: "slider.horizontal.3", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.detectionLab")
         case .replayDiagnostics:
             NavigationLink { SensorDebugView() } label: {
                 SettingsRow(title: "Replay-Diagnose", systemImage: "play.rectangle", tint: Theme.lift)

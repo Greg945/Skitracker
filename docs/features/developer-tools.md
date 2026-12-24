@@ -15,6 +15,10 @@ Hilft beim Prüfen ohne echten Skitag.
   je einmal mit und ohne Barometer, und vergleicht mit den Sollwerten im Kopf der Datei: Abfahrten und Lifte genau, Strecke ± 3 %, Höhenmeter
   ± 4 %, Höchsttempo ± 1,5 m/s. Eigene Dateien haben keine Sollwerte, dort zählt der Unterschied „nur GPS“. Bericht als Text teilbar. Speichert
   nichts und geht nicht während einer Aufzeichnung.
+- **Erkennung ausprobieren** (seit iOS 4.61, Android ⏳): Zwölf Schwellwerte der Erkennung per Regler an einem gespeicherten Tag oder Replay verändern.
+  Sofort zu sehen: Anzahl, Höhenmeter und Anstehen gegen die eingebauten Werte, beide Tagesbänder und jede Fahrt, die dazukommt oder wegfällt
+  (dieselbe Fahrt = gleiche Art, Deckung über die Hälfte der längeren). Speichert nichts und ändert nichts an der App; Bericht mit den
+  geänderten Werten als Text teilbar.
 - **Replay-Diagnose / Testmodus**: `.skireplay` in die echte Pipeline einspeisen, Tempo bis 300× oder sofort.
 - Versionsanzeige mit Änderungen unten in den Einstellungen.
 
