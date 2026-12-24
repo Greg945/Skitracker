@@ -30,8 +30,15 @@ nonisolated struct TrackingTuning: Codable, Hashable, Sendable {
     var positionSpeedWindow: TimeInterval = 10
     /// Höchstgeschwindigkeit zählt erst, wenn so viele Punkte hintereinander mindestens so schnell waren.
     var maxSpeedConsecutiveSamples: Int = 3
-    /// Glättung der angezeigten Geschwindigkeit (0…1, höher = reaktiver).
-    var speedSmoothing: Double = 0.5
+    /// Wie schnell sich das Tempo beim Skifahren von selbst ändert (m/s je √s): Gewicht der neuen Messung gegen die alten
+    /// (`SpeedEstimator`). 1,5 trifft in den Fusions-Replays das wahre Tempo bei gutem Empfang auf 0,15 m/s (die feste Glättung
+    /// davor: 0,6–0,7) und ist bei schlechtem Empfang (± 1,5 m/s) gleich gut.
+    var speedProcessNoise: Double = 1.5
+    /// Genauigkeit des Tempos aus Positionen statt Doppler, m/s.
+    var positionSpeedAccuracy: Double = 1.5
+    /// Ein Ort nach einem „unmöglichen“ Sprung gilt, wenn so viele Punkte hintereinander zueinander passen: Dann war der
+    /// alte Ort falsch.
+    var jumpConfirmations: Int = 3
     /// Höhenmeter erst zählen, wenn sich die Höhe so weit (m) in eine Richtung bewegt hat
     /// (Barometer-Modus; im GPS-Modus gilt `vertical.gpsHysteresis`).
     var altitudeHysteresis: Double = 2.0
@@ -74,7 +81,9 @@ nonisolated struct TrackingTuning: Codable, Hashable, Sendable {
         speedHoldDistance = value(.speedHoldDistance, d.speedHoldDistance)
         positionSpeedWindow = value(.positionSpeedWindow, d.positionSpeedWindow)
         maxSpeedConsecutiveSamples = value(.maxSpeedConsecutiveSamples, d.maxSpeedConsecutiveSamples)
-        speedSmoothing = value(.speedSmoothing, d.speedSmoothing)
+        speedProcessNoise = value(.speedProcessNoise, d.speedProcessNoise)
+        positionSpeedAccuracy = value(.positionSpeedAccuracy, d.positionSpeedAccuracy)
+        jumpConfirmations = value(.jumpConfirmations, d.jumpConfirmations)
         altitudeHysteresis = value(.altitudeHysteresis, d.altitudeHysteresis)
         maxGapForDistance = value(.maxGapForDistance, d.maxGapForDistance)
         maxAbsoluteAltitudeAccuracy = value(.maxAbsoluteAltitudeAccuracy, d.maxAbsoluteAltitudeAccuracy)

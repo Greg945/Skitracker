@@ -172,12 +172,16 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
 
         // Geschwindigkeit: Doppler, wenn verlässlich; sonst aus Strecke/Zeit.
         let doppler = checkedDopplerSpeed(r)
+        // Nach einem bestätigten Sprung verbindet nichts den alten mit dem neuen Ort: weder Tempo noch Strecke.
+        let jumped = filter.movedAfterJump == true
+        if jumped { recentPositions = nil }
         var positions = (recentPositions ?? []).filter { r.timestamp.timeIntervalSince($0.time) <= tuning.positionSpeedWindow }
-        let raw = doppler ?? positionSpeed(r, since: positions.first)
+        let raw = doppler ?? (jumped ? speed.current : positionSpeed(r, since: positions.first))
         positions.append(TimedPosition(time: r.timestamp, coordinate: r.coordinate))
         recentPositions = positions
         if let last = lastPoint, r.timestamp.timeIntervalSince(last.timestamp) > tuning.maxSpeedCheckGap { speed.restartSmoothing() }
-        speed.add(rawSpeed: raw ?? 0, tuning: tuning, isDoppler: doppler != nil)
+        speed.add(rawSpeed: raw ?? 0, accuracy: doppler == nil ? tuning.positionSpeedAccuracy : r.speedAccuracy ?? tuning.positionSpeedAccuracy,
+                  at: r.timestamp, tuning: tuning, isDoppler: doppler != nil)
         metrics.currentSpeed = speed.current
         metrics.maxSpeed = speed.maxSpeed
 
@@ -202,7 +206,7 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
                     metrics.distance += (doppler + v0) / 2 * dt
                 } else if doppler == nil, let raw {
                     metrics.distance += raw * dt
-                } else {
+                } else if !jumped {
                     metrics.distance += GeoMath.distance(last.coordinate, r.coordinate)
                 }
                 metrics.movingTime += dt

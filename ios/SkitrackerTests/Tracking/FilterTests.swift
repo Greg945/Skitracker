@@ -25,6 +25,37 @@ struct FilterTests {
         #expect(f.rejectedCount == 3)
     }
 
+    @Test func recoversFromAWrongLocation() {
+        var f = LocationFilter()
+        let tuning = TrackingTuning.standard
+        _ = f.accept(fix(0, north: 5000), tuning: tuning)   // falscher erster Ort, 5 km daneben
+        #expect(f.accept(fix(1), tuning: tuning) == .jump)
+        #expect(f.accept(fix(2, north: 10), tuning: tuning) == .jump)
+        #expect(f.accept(fix(3, north: 20), tuning: tuning) == nil)
+        #expect(f.movedAfterJump == true)
+        #expect(f.accept(fix(4, north: 30), tuning: tuning) == nil)
+        #expect(f.movedAfterJump == false)
+    }
+
+    @Test func confirmedJumpAddsNoDistance() {
+        var engine = TrackingEngine()
+        for s in 0..<30 { engine.process(.location(fix(TimeInterval(s), north: 5000, speed: 0.1))) }
+        for s in 30..<60 { engine.process(.location(fix(TimeInterval(s), north: Double(s - 30) * 10, speed: 10))) }
+        #expect(engine.metrics.distance > 200)
+        #expect(engine.metrics.distance < 320)
+    }
+
+    @Test func accurateSpeedShowsAtOnceAndPoorSpeedIsAveraged() {
+        func current(after accuracy: Double) -> Double {
+            var e = SpeedEstimator()
+            for s in 0..<10 { e.add(rawSpeed: 10, accuracy: accuracy, at: t0.addingTimeInterval(Double(s)), tuning: .standard) }
+            e.add(rawSpeed: 14, accuracy: accuracy, at: t0.addingTimeInterval(10), tuning: .standard)
+            return e.current
+        }
+        #expect(current(after: 0.3) > 13.7)
+        #expect((11.5...13).contains(current(after: 1.8)))
+    }
+
     @Test func standingStillAddsNoDistance() {
         var engine = TrackingEngine()
         // 10 Minuten Stillstand mit 3 m GPS-Zittern

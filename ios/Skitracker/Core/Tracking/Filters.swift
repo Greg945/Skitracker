@@ -7,11 +7,40 @@ nonisolated struct LocationFilter: Codable, Hashable, Sendable {
 
     private(set) var lastAccepted: LocationReading?
     private(set) var rejectedCount = 0
+    /// Letzter Punkt nach einem Sprung und wie viele davon schon zueinander passen. Ohne diesen Rückweg würde ein einziger
+    /// falscher Ort, der durchrutscht, alle richtigen danach als Sprung verwerfen. Optional, damit ältere gespeicherte
+    /// Zustände lesbar bleiben (auch `movedAfterJump`).
+    private var jumpCandidate: LocationReading?
+    private var jumpCount: Int?
+    /// Der zuletzt angenommene Punkt liegt nach einem bestätigten Sprung woanders: Die Strecke dorthin ist keine Fahrt.
+    private(set) var movedAfterJump: Bool?
 
     mutating func accept(_ r: LocationReading, tuning: TrackingTuning) -> Rejection? {
         let rejection = check(r, tuning: tuning)
-        if rejection == nil { lastAccepted = r } else { rejectedCount += 1 }
+        guard let rejection else { return take(r, afterJump: false) }
+        if rejection == .jump {
+            let fits = jumpCandidate.map { r.timestamp > $0.timestamp && !Self.isJump(from: $0, to: r, tuning: tuning) } ?? false
+            let count = fits ? (jumpCount ?? 0) + 1 : 1
+            if count >= tuning.jumpConfirmations { return take(r, afterJump: true) }
+            jumpCandidate = r
+            jumpCount = count
+        }
+        rejectedCount += 1
         return rejection
+    }
+
+    private mutating func take(_ r: LocationReading, afterJump: Bool) -> Rejection? {
+        lastAccepted = r
+        jumpCandidate = nil
+        jumpCount = nil
+        movedAfterJump = afterJump
+        return nil
+    }
+
+    /// Strecke abzüglich beider Messungenauigkeiten schneller als möglich.
+    private static func isJump(from a: LocationReading, to b: LocationReading, tuning: TrackingTuning) -> Bool {
+        let d = GeoMath.distance(a.coordinate, b.coordinate) - a.horizontalAccuracy - b.horizontalAccuracy
+        return max(0, d) / b.timestamp.timeIntervalSince(a.timestamp) > tuning.maxPlausibleSpeed
     }
 
     private func check(_ r: LocationReading, tuning: TrackingTuning) -> Rejection? {
@@ -21,11 +50,7 @@ nonisolated struct LocationFilter: Codable, Hashable, Sendable {
         let dt = r.timestamp.timeIntervalSince(last.timestamp)
         if dt < 0 { return .outOfOrder }
         if dt == 0 { return .duplicate }
-        // Sprung: Strecke abzüglich beider Messungenauigkeiten schneller als möglich.
-        let d = GeoMath.distance(last.coordinate, r.coordinate)
-        let slack = r.horizontalAccuracy + last.horizontalAccuracy
-        if max(0, d - slack) / dt > tuning.maxPlausibleSpeed { return .jump }
-        return nil
+        return Self.isJump(from: last, to: r, tuning: tuning) ? .jump : nil
     }
 }
 
@@ -50,7 +75,8 @@ nonisolated struct ElevationCounter: Codable, Hashable, Sendable {
     mutating func rebase() { anchor = nil }
 }
 
-/// Glättet die Geschwindigkeit und bestimmt eine robuste Höchstgeschwindigkeit:
+/// Glättet die Geschwindigkeit nach ihrer gemeldeten Genauigkeit (Kalman-Filter mit einer Größe): Gute Messungen zeigt der
+/// Tacho sofort, ungenaue mittelt er. Und bestimmt eine robuste Höchstgeschwindigkeit:
 /// Ein Wert zählt erst, wenn er über mehrere Punkte hintereinander erreicht wurde.
 nonisolated struct SpeedEstimator: Codable, Hashable, Sendable {
     private(set) var current: Double = 0
@@ -59,12 +85,25 @@ nonisolated struct SpeedEstimator: Codable, Hashable, Sendable {
     /// Ob es in dieser Aufnahme schon verlässliches Doppler-Tempo gab. Optional, damit ältere gespeicherte Zustände
     /// lesbar bleiben.
     private var hasDoppler: Bool?
+    /// Unsicherheit von `current` (m²/s²) und Zeit der letzten Messung; optional aus demselben Grund.
+    private var variance: Double?
+    private var lastTime: Date?
 
     /// `isDoppler` false: Tempo aus GPS-Positionen. Es zählt nur dann fürs Höchsttempo, wenn das Handy (noch) gar kein
     /// verlässliches Tempo liefert, denn Positionsfehler sehen wie Tempospitzen aus.
-    mutating func add(rawSpeed: Double, tuning: TrackingTuning, isDoppler: Bool = true) {
+    mutating func add(rawSpeed: Double, accuracy: Double, at time: Date, tuning: TrackingTuning, isDoppler: Bool = true) {
         let v = max(0, rawSpeed)
-        current = current == 0 ? v : current + tuning.speedSmoothing * (v - current)
+        let noise = pow(max(accuracy, 0.3), 2)
+        if let old = variance, let last = lastTime {
+            let predicted = old + pow(tuning.speedProcessNoise, 2) * max(0, time.timeIntervalSince(last))
+            let gain = predicted / (predicted + noise)
+            current += gain * (v - current)
+            variance = (1 - gain) * predicted
+        } else {
+            current = v
+            variance = noise
+        }
+        lastTime = time
         if isDoppler, hasDoppler != true {
             hasDoppler = true
             maxSpeed = 0
@@ -82,10 +121,11 @@ nonisolated struct SpeedEstimator: Codable, Hashable, Sendable {
     }
 
     /// Nach einer Lücke zählt der alte Wert nicht mehr für die Glättung.
-    mutating func restartSmoothing() { current = 0 }
+    mutating func restartSmoothing() { variance = nil }
 
     mutating func resetCurrent() {
         current = 0
+        variance = nil
         recent.removeAll()
     }
 }
