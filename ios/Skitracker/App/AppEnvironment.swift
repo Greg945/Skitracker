@@ -150,6 +150,7 @@ final class AppEnvironment {
         tracking.liftStops = loaded.first.map { LiftStops(lifts: $0.lifts) }
         tracking.liftProgress = loaded.first.map { LiftProgress(lifts: $0.lifts) }
         tracking.battery = BatteryMeter(store: power)
+        navigation.isOnLift = { [weak tracking] in tracking.map { $0.isRecording && $0.powerState == .lift } ?? false }
         // Ein Replay braucht keinen Standort
         tracking.startBlocker = { modeSettings.replayFileName == nil && permissions.locationProblem == .denied
             ? String(localized: "Ohne Standort kann kein Skitag beginnen. Erlaube ihn in den iOS-Einstellungen.") : nil }

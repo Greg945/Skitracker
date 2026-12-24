@@ -421,14 +421,28 @@ nonisolated struct SkiRoute: Sendable, Equatable {
         var arrived: Bool
     }
 
+    /// So weit voraus wird zuerst gesucht, m: Fährt eine Route zweimal denselben Lift, gilt der nächste, nicht der spätere.
+    private static let lookAhead = 1500.0
+
     /// Fortschritt für einen Standort. `hint` = bisherige Strecke, damit die Suche nicht zurückspringt.
+    /// Gemessen wird zu den Strecken zwischen den Punkten: Ein Lift hat nur Anfang und Ende.
     func progress(at p: GeoPoint, hint: Double = 0) -> Progress {
-        var bestI = 0, bestD = Double.infinity
-        for i in line.indices where cumulative[i] >= hint - 150 {
-            let d = GeoMath.distance(p, line[i])
-            if d < bestD { bestD = d; bestI = i }
+        let projection = LocalProjection(origin: p)
+        let xy = line.map { projection.project($0) }
+        var near = (along: 0.0, distance: Double.infinity), any = near
+        for i in line.indices {
+            let from = max(i - 1, 0)
+            let a = xy[from], b = xy[i]
+            let dx = b.east - a.east, dy = b.north - a.north, length2 = dx * dx + dy * dy
+            let t = length2 > 0 ? max(0, min(1, -(a.east * dx + a.north * dy) / length2)) : 0
+            let along = cumulative[from] + (cumulative[i] - cumulative[from]) * t
+            guard along >= hint - 150 else { continue }
+            let d = hypot(a.east + t * dx, a.north + t * dy)
+            if d < any.distance { any = (along, d) }
+            if along <= hint + Self.lookAhead, d < near.distance { near = (along, d) }
         }
-        let along = cumulative.isEmpty ? 0 : cumulative[bestI]
+        let best = near.distance <= any.distance + 15 ? near : any
+        let along = best.along, bestD = best.distance
         let stepIndex = steps.lastIndex { $0.offset <= along + 1 } ?? 0
         let toNext = stepIndex + 1 < steps.count ? max(0, steps[stepIndex + 1].offset - along) : nil
         let remaining = max(0, distance - along)

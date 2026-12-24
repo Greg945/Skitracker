@@ -50,6 +50,24 @@ struct RoutingAndCrewTests {
         #expect(route.progress(at: route.line.last!).arrived)
     }
 
+    /// Ein Lift hat in der Route nur Anfang und Ende. Mitten auf der Fahrt ist man trotzdem auf der Route.
+    @Test func ridingALiftIsOnTheRoute() throws {
+        let resort = try resort()
+        let net = SkiNetwork(resort: resort)
+        let start = try #require(resort.lifts.first { $0.groupKey == "lift:A2" }?.line.first)
+        let hops = try #require(net.route(from: start, to: net.goalNodes(forGroup: "lift:B4"), ability: .intermediate))
+        let route = SkiRoute(hops: hops, resort: resort, goalTitle: "B4")
+        let lifts = route.steps.filter { $0.kind == .lift }
+        #expect(!lifts.isEmpty)
+        for step in lifts {
+            let a = step.line[0], b = step.line[1]
+            let middle = GeoPoint(latitude: (a.latitude + b.latitude) / 2, longitude: (a.longitude + b.longitude) / 2)
+            let p = route.progress(at: middle, hint: step.offset)
+            #expect(p.offRoute < NavigationService.offRouteLimit)
+            #expect(p.stepIndex == step.index)
+        }
+    }
+
     // MARK: Fortschritt
 
     @Test func milestoneAndLevelsForEmptySeason() throws {

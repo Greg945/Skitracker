@@ -24,7 +24,8 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
   unter 250 m werden dem Schritt davor zugeschlagen.
 - Unterwegs (nur im Vordergrund): Standort aus der Aufnahme, sonst vom Kompass. Leiste oben auf Heute mit nächstem
   Schritt, Restweg und aufklappbarer Schrittliste. Haptik bei jedem neuen Schritt und 100 m davor; mehr als 40 m
-  neben der Route → Neuplanung (Warn-Vibration). Unter 40 m Restweg: „Angekommen!“.
+  neben der Route → Neuplanung (Warn-Vibration), nie während einer Liftfahrt. Bis iOS 4.22 galt man mitten im Lift als neben der Route
+  und es wurde alle 8 s neu geplant (behoben in 4.23; Android prüfen). Unter 40 m Restweg: „Angekommen!“.
 - **Ansagen** (seit iOS 4.0, Knopf „Ansagen sprechen“ in der Navi, Standard an): beim Start, 100 m vor und bei jedem Schritt, bei
   Neuplanung und am Ziel. Musik wird dabei leiser. Während einer Aufzeichnung auch bei gesperrtem iPhone.
 - **Hütten** (seit iOS 4.1): eigene Liste neben Lifte und Pisten, die Suche geht über alles. „Nächste Hütte“ und

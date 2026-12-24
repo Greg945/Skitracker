@@ -32,6 +32,8 @@ final class NavigationService {
 
     /// Heute geschlossen (`groupKey`), leer ohne frischen Stand.
     @ObservationIgnored var closedGroups: () -> Set<String> = { [] }
+    /// Ob man gerade im Lift sitzt (aus der laufenden Aufzeichnung).
+    @ObservationIgnored var isOnLift: () -> Bool = { false }
     /// Fester Zielpunkt statt Piste oder Lift (Freund, Treffpunkt).
     @ObservationIgnored private var goalPoint: (point: GeoPoint, title: String)?
     @ObservationIgnored private let voice = VoiceGuide()
@@ -178,7 +180,8 @@ final class NavigationService {
             cue += 1
             say(.ahead(meters: next), step: route.steps.indices.contains(p.stepIndex + 1) ? route.steps[p.stepIndex + 1] : nil)
         }
-        if p.offRoute > Self.offRouteLimit, !rerouting, Date.now.timeIntervalSince(lastReroute) >= Self.rerouteInterval {
+        // Im Lift kann man nicht abbiegen, und unter ihm liegen fremde Pisten
+        if p.offRoute > Self.offRouteLimit, !isOnLift(), !rerouting, Date.now.timeIntervalSince(lastReroute) >= Self.rerouteInterval {
             let goal: Goal? = goalPoint.map { .point($0.point, title: $0.title) } ?? goalKey.map { .group($0) }
             guard let goal else { return }
             rerouting = true
