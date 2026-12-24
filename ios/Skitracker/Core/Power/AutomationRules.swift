@@ -108,7 +108,18 @@ nonisolated struct AutoStopRule: Sendable {
     var outsideDuration: TimeInterval = 20 * 60
     var calendar = Calendar.current
 
-    enum Reason: String, Sendable { case leftResort, idleInAfternoon }
+    /// So lange Stillstand (s) am Abend oder in der Nacht heißt: Der Tag wurde vergessen. Gilt auch bei ausgeschaltetem Auto-Stopp.
+    var forgottenDuration: TimeInterval = 4 * 3600
+    var eveningHour = 18
+    var morningHour = 6
+
+    enum Reason: String, Sendable { case leftResort, idleInAfternoon, forgotten }
+
+    /// Der Tag läuft noch, obwohl längst niemand mehr fährt.
+    func isForgotten(now: Date, lastMovement: Date) -> Bool {
+        let hour = calendar.component(.hour, from: now)
+        return now.timeIntervalSince(lastMovement) >= forgottenDuration && (hour >= eveningHour || hour < morningHour)
+    }
 
     /// - Parameters:
     ///   - lastMovement: letzte Bewegung (Geschwindigkeit über Stillstand)

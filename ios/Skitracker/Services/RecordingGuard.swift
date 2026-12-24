@@ -74,9 +74,11 @@ final class RecordingGuard {
     static func notifyAutoStop(_ reason: AutoStopRule.Reason) {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Skitag beendet")
-        content.body = reason == .leftResort
-            ? String(localized: "Du bist nicht mehr im Skigebiet, der Tag ist gespeichert. Fährst du noch weiter? Dann starte ihn neu.")
-            : String(localized: "Seit 45 Minuten keine Bewegung, der Tag ist gespeichert. Fährst du noch weiter? Dann starte ihn neu.")
+        content.body = switch reason {
+        case .leftResort: String(localized: "Du bist nicht mehr im Skigebiet, der Tag ist gespeichert. Fährst du noch weiter? Dann starte ihn neu.")
+        case .idleInAfternoon: String(localized: "Seit 45 Minuten keine Bewegung, der Tag ist gespeichert. Fährst du noch weiter? Dann starte ihn neu.")
+        case .forgotten: String(localized: "Seit 4 Stunden keine Bewegung. Der Tag ist gespeichert, die Aufzeichnung ist aus.")
+        }
         Task { try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "recording.autoStop", content: content, trigger: nil)) }
     }
 

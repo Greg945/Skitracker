@@ -236,6 +236,20 @@ struct PowerPolicyTests {
         #expect(!level.isOnMountain(GeoPoint(latitude: 46.944, longitude: 10.358), altitude: 1845))    // Samnaun Dorf
     }
 
+    /// Vergessener Tag: endet am Abend auch ohne Auto-Stopp, eine lange Mittagspause nie.
+    @Test func forgottenDayEndsInTheEvening() {
+        var rule = AutoStopRule()
+        rule.calendar = Calendar(identifier: .gregorian)
+        rule.calendar.timeZone = TimeZone(identifier: "Europe/Vienna")!
+        func at(_ day: Int, _ h: Int) -> Date {
+            rule.calendar.date(from: DateComponents(year: 2026, month: 1, day: day, hour: h))!
+        }
+        #expect(!rule.isForgotten(now: at(17, 15), lastMovement: at(17, 10)))
+        #expect(!rule.isForgotten(now: at(17, 19), lastMovement: at(17, 16)))
+        #expect(rule.isForgotten(now: at(17, 21), lastMovement: at(17, 17)))
+        #expect(rule.isForgotten(now: at(18, 1), lastMovement: at(17, 20)))
+    }
+
     @Test func resortRegionCoversIschglButNotLandeck() throws {
         let resort = try ResortLoader().load("ischgl")
         let region = try #require(ResortRegion.around(resort.manifest))

@@ -318,7 +318,7 @@ struct TodayBoard: View {
         }
         if let reason = tracking.autoStopReason, tracking.state == .idle {
             Banner(text: reason == .leftResort ? String(localized: "Skitag automatisch beendet: Skigebiet verlassen")
-                                               : String(localized: "Skitag automatisch beendet: lange keine Bewegung"),
+                                               : String(localized: "Skitag automatisch beendet: lange keine Bewegung"),   // auch vergessene Tage
                    systemImage: "stop.circle", tint: Theme.textSecondary)
         }
     }

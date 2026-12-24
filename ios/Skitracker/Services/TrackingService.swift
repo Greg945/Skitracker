@@ -616,6 +616,10 @@ final class TrackingService {
         lastAutoStopCheck = time
         // Ohne Bewegung seit dem (Neu-)Start zählt die Ruhe ab jetzt, nicht ab Tagesbeginn: Sonst endet der Tag nach einem Neustart sofort.
         if lastMovement == nil { lastMovement = time }
+        if let lastMovement, autoStop.isForgotten(now: time, lastMovement: lastMovement) {
+            finishAutomatically(.forgotten)
+            return
+        }
         if let reason = autoStop.shouldStop(now: time, lastMovement: lastMovement,
                                             leftResortAt: leftResortAt, onMountain: isOnMountain) {
             guard automationSettings().autoStop else {
@@ -623,11 +627,15 @@ final class TrackingService {
                 if !remindedToStop { remindedToStop = true; onForgottenStop?() }
                 return
             }
-            log(.day, "Auto-Stopp: \(reason.rawValue)")
-            stop()
-            autoStopReason = reason
-            onAutoStop?(reason)
+            finishAutomatically(reason)
         }
+    }
+
+    private func finishAutomatically(_ reason: AutoStopRule.Reason) {
+        log(.day, "Auto-Stopp: \(reason.rawValue)")
+        stop()
+        autoStopReason = reason
+        onAutoStop?(reason)
     }
 
     /// Stand der Aufnahme in einer Protokoll-Zeile.
