@@ -1,6 +1,6 @@
 # Skitage, Tagesdetail und Verlauf
 
-**Stand:** iOS ✅ seit 1.0, neu gegliedert seit 3.0 und 4.0 · Android ✅ seit 0.4 (Build 14), Aufbau wie iOS 4.0 seit 1.1 (Build 30)
+**Stand:** iOS ✅ seit 1.0, neu gegliedert seit 3.0 und 4.0, Urlaube seit 4.10 (Android ⏳) · Android ✅ seit 0.4 (Build 14), Aufbau wie iOS 4.0 seit 1.1 (Build 30)
 
 ## Was es tut
 Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lifte.
@@ -12,6 +12,10 @@ Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lif
   - **Tage**: Saison-Gebirge, Höhenmeter groß, Kacheln, Liste mit Datum-Sticker und Relief.
   - **Bestwerte**: Rekorde als Lifttickets, Trend (Höhenmeter, Tempo, Technik), Sprünge, Abzeichen. Was leer wäre,
     fehlt ganz.
+- **Urlaube** (seit iOS 4.10): Skitage mit höchstens zwei Ruhetagen dazwischen stehen über der Tagesliste als ein Urlaub (ab zwei
+  Kalendertagen, `SkiTrip.maxDayDistance` = 3; Testtage beim Gehen zählen nicht, nichts wird gespeichert). Antippen zeigt Summen, die
+  Tage im Vergleich (Bergab, Abfahrten, Spitze, Fahrzeit), verschiedene und zum ersten Mal gefahrene Pisten, die Zeitaufteilung
+  und die Bestwerte. Teilen als Bild.
 - **Tagesdetail**: Karte bildschirmfüllend, darüber ein ziehbares Blatt (30 % / 58 % / 90 %) mit zwei Unter-Tabs:
   - **Tag**: Höhenmeter groß, Kacheln, wie die Zeit verging, Höhenverlauf.
   - **Fahrten**: Balken je Abfahrt in Pistenfarbe, darunter Abfahrten, Lifte oder Pisten als Karten.

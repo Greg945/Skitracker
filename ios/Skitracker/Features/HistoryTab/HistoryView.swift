@@ -28,6 +28,9 @@ struct HistoryView: View {
         return allDays.filter { filter.includes($0.startDate, seasons: seasons) }
     }
 
+    /// Urlaube des gewählten Winters; Tage im Testmodus zählen nicht.
+    private var trips: [SkiTrip] { SkiTrip.all(in: days.filter { $0.mode == .ski }.map { ($0.id, $0.startDate) }) }
+
     var body: some View {
         @Bindable var router = environment.router
         NavigationStack(path: $path) {
@@ -84,6 +87,7 @@ struct HistoryView: View {
             } message: {
                 Text("Alle Fahrten und Trackpunkte dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).")
             }
+            .navigationDestination(for: SkiTrip.self) { trip in TripView(trip: trip, allDays: allDays) }
             .navigationDestination(for: UUID.self) { id in
                 if let day = allDays.first(where: { $0.id == id }) { DayDetailView(day: day) }
             }
@@ -102,6 +106,18 @@ struct HistoryView: View {
             Section {
             } header: {
                 SeasonHeader(totals: totals, days: days, season: environment.router.season.resolve(in: seasons)).heroHeader()
+            }
+            let trips = trips
+            if !trips.isEmpty {
+                Section {
+                    ForEach(trips) { trip in
+                        NavigationLink(value: trip) { TripRow(trip: trip, days: days.filter { trip.dayIDs.contains($0.id) }) }
+                            .accessibilityIdentifier("history.trip")
+                    }
+                } header: {
+                    Text("Urlaube").appText(.eyebrow).foregroundStyle(Theme.textPrimary)
+                }
+                .themedRow()
             }
             Section {
                 ForEach(days) { day in
@@ -559,7 +575,7 @@ extension RecordBook.Entry {
 }
 
 /// Ein Rekord als Liftticket: Abriss links mit Symbol, rechts Titel, Wert und Datum.
-private struct RecordTicket: View {
+struct RecordTicket: View {
     let entry: RecordBook.Entry
 
     private var title: String { entry.kind.title }
