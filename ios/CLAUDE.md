@@ -533,7 +533,9 @@ Harte Regeln:
 - 24.12.2026: **Version 4.4 (Build 40): Messfehler behoben**, gleichzeitig mit Android 39.1: ungenaue GPS-Höhe schwächer gewichtet
   statt verworfen, `TrackingEngine.barometerRestarted()` nach App-Neustart, höchster Punkt erst nach dem Einschwingen, Tempo ohne
   Doppler über 10 s und nicht fürs Höchsttempo. In der Cloud geschrieben: Rechenkern unter Linux mit Swift 6.1 geprüft (75 Tests),
-  **Xcode-Build, alle Unit-Tests am iPhone und die Veröffentlichung (`Tools/publish_release.py`) stehen noch aus.**
+  Xcode-Build, 315 Unit-Tests am iPhone und die Veröffentlichung sind erledigt.
+  Höchstens 3 Apps mit kostenloser Signatur: neben SideStore und Skitracker passt nur die Test-App **oder** der UI-Test-Runner.
+  Nach dem Löschen der letzten App eines Kontos muss Greg ihm am iPhone neu vertrauen.
 
 ## Offene Fragen
 
