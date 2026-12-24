@@ -122,7 +122,7 @@ struct Phase7Tests {
             return d
         }
         func height(_ t: Double, _ h: Double) -> AltitudeReading {
-            AltitudeReading(timestamp: Date(timeIntervalSince1970: t), relativeAltitude: h, pressure: nil)
+            AltitudeReading(timestamp: t0 + t, relativeAltitude: h, pressure: nil)
         }
         var coarse = fall(), lost = fall(), riding = fall()
         var coarseAlerts = 0, lostAlerts = 0, ridingAlerts = 0
