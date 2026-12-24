@@ -23,6 +23,10 @@ Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
   zuerst (seit iOS 4.19; vorher erst beim Öffnen, dann alle auf einmal).
 - Deterministisch, versioniert (`SegmentDetector.version`); bei neuer Version wird aus den Punkten neu berechnet.
 - Ergebnis wird am Tag zwischengespeichert, nicht im Backup.
+- **Restzeit im Lift** (seit iOS 4.20): Auf Heute stehen Name des Lifts, Balken und „noch 3 min“ (unter 45 s „gleich da“). Gerechnet aus
+  dem Fortschritt auf der Trasse in den letzten 90 s (`LiftProgress`), nicht aus der Fahrzeit laut Plan. Nur höchstens 40 m neben der
+  Trasse, bergauf, ab 20 s und 40 m Fahrt und ab 0,8 m/s; Anstehen vorher zählt nicht; steht der Lift, verschwindet die Zeile. Fährt die Bahn mit einer zweiten Sektion
+  weiter, gilt die Zeit „bis zur Mittelstation“.
 - Live-Zähler und „Im Lift / Auf der Piste“ auf Heute; Tagesablauf-Band im Tagesdetail.
 
 ## Referenz-Code

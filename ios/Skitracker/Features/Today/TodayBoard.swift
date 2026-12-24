@@ -180,6 +180,7 @@ struct TodayBoard: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             .font(.subheadline.weight(.bold))
+            if let lift = tracking.liftStatus { LiftProgressRow(status: lift).transition(.opacity) }
             SpeedReadout(speed: m.currentSpeed, maxSpeed: m.maxSpeed)
             HStack(alignment: .top, spacing: Spacing.m) {
                 FigureLabel(value: "\(tracking.summary.runs.count)", title: "Abfahrten")
@@ -190,6 +191,7 @@ struct TodayBoard: View {
             }
         }
         .padding(.horizontal, Spacing.xs)
+        .animation(Motion.enter, value: tracking.liftStatus == nil)
     }
 
     /// Alles Weitere beim Hochziehen, von oben nach unten.
@@ -284,6 +286,42 @@ struct TodayBoard: View {
                                                : String(localized: "Skitag automatisch beendet: lange keine Bewegung"),
                    systemImage: "stop.circle", tint: Theme.textSecondary)
         }
+    }
+}
+
+/// Im Lift: welcher es ist und wie lange es noch dauert.
+struct LiftProgressRow: View {
+    @Environment(AppEnvironment.self) private var environment
+    let status: LiftProgress.Status
+
+    private var time: String {
+        let minutes = Int((status.remaining / 60).rounded(.up))
+        return status.remaining < 45 ? String(localized: "gleich da") : String(localized: "noch \(minutes) min")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            HStack(spacing: Spacing.s) {
+                Text(environment.defaultResort?.title(forGroup: status.key) ?? String(localized: "Lift"))
+                    .foregroundStyle(Theme.textPrimary).lineLimit(1)
+                Spacer(minLength: Spacing.s)
+                Text(status.endsAtMiddleStation ? String(localized: "\(time) bis zur Mittelstation") : time)
+                    .foregroundStyle(Theme.accentText).monospacedDigit().lineLimit(1).layoutPriority(1)
+            }
+            .font(.subheadline.weight(.bold))
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.field)
+                    Capsule().fill(Theme.cobalt).frame(width: max(8, geo.size.width * status.fraction))
+                }
+            }
+            .frame(height: 8)
+            .animation(Motion.quick, value: status.fraction)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(environment.defaultResort?.title(forGroup: status.key) ?? String(localized: "Lift"))
+        .accessibilityValue(time)
+        .accessibilityIdentifier("today.lift")
     }
 }
 

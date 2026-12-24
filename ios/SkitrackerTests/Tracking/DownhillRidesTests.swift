@@ -45,6 +45,28 @@ struct DownhillRidesTests {
         #expect(DaySummary(segments: result.segments).runs.isEmpty)
     }
 
+    /// Restzeit im Lift aus dem eigenen Fortschritt: halbe Strecke, 5 m/s.
+    @Test func liftProgressTellsTheTimeToTheTop() throws {
+        let r = try resort()
+        let lift = try #require(r.lifts.first { $0.name == "Velillbahn" })
+        let line = try #require(LiftLine(lift))
+        let up = ride(along: lift.line, from: 2318, to: 2598, speed: 5, start: t0) { 6 * sin($0 / 40) }
+        let progress = LiftProgress(lifts: r.lifts)
+        let half = up.prefix(up.count / 2)
+        let status = try #require(progress.status(half))
+        #expect(status.key == lift.groupKey)
+        #expect(abs(status.fraction - 0.5) < 0.03)
+        #expect(abs(status.remaining - line.length / 2 / 5) < 15)
+        #expect(!status.endsAtMiddleStation)
+        #expect(progress.status(up.prefix(10)) == nil)   // gerade erst eingestiegen
+        // Anstehen vorher macht die Fahrt nicht langsamer
+        let queue = (0..<60).map { TrackPoint(timestamp: t0 - Double(60 - $0), coordinate: up[0].coordinate, altitude: 2318, speed: 0.1, horizontalAccuracy: 8) }
+        let early = try #require(progress.status(queue + up.prefix(40)))
+        #expect(abs(early.remaining - (line.length - 195) / 5) < 25)
+        #expect(progress.status(half + stand(at: half.last!, seconds: 120)) == nil)   // Lift steht
+        #expect(progress.status(ride(along: lift.line.reversed(), from: 2598, to: 2318, speed: 5, start: t0)) == nil)
+    }
+
     /// Fährt die Trasse bergauf und bleibt an den genannten Stellen (Anteil der Strecke) stehen.
     private func rideUp(_ lift: Lift, stopsAt stops: [Double], seconds: Int) -> [TrackPoint] {
         let up = ride(along: lift.line, from: 2000, to: 2500, speed: 5, start: t0)

@@ -103,6 +103,9 @@ final class TrackingService {
     /// Erkennt Talfahrten mit der Bahn, damit sie nicht als Abfahrt zählen.
     @ObservationIgnored var downhillRides: DownhillRides?
     @ObservationIgnored var liftStops: LiftStops?
+    @ObservationIgnored var liftProgress: LiftProgress?
+    /// Im Lift: wie weit es noch bis zur Station ist, sonst nil.
+    private(set) var liftStatus: LiftProgress.Status?
     /// Wahrscheinlicher Sturz; die Oberfläche fragt „Alles in Ordnung?“.
     var fallAlert: FallDetector.Alert? {
         didSet { fallRaised = fallAlert == nil ? nil : fallAlert == oldValue ? fallRaised : .now }
@@ -283,6 +286,7 @@ final class TrackingService {
         activeDayID = nil
         dayPoints = []
         segments = []
+        liftStatus = nil
         workingTechnique = LiveTechnique()
         state = .idle
         publish()
@@ -556,6 +560,8 @@ final class TrackingService {
         if state == .recording, lastPublish.timeIntervalSince(lastDetection) >= Self.detectionInterval {
             segments = detectSegments()
             liveRuns = segments.count { $0.kind == .run }
+            let lift = mode == .ski && segments.last?.kind == .lift ? liftProgress?.status(dayPoints.suffix(200)) : nil
+            if lift != liftStatus { liftStatus = lift }
             lastDetection = lastPublish
             trackRevision += 1
         }

@@ -148,6 +148,7 @@ final class AppEnvironment {
         tracking.resortRegion = region
         tracking.downhillRides = loaded.first.map { DownhillRides(lifts: $0.lifts) }
         tracking.liftStops = loaded.first.map { LiftStops(lifts: $0.lifts) }
+        tracking.liftProgress = loaded.first.map { LiftProgress(lifts: $0.lifts) }
         tracking.battery = BatteryMeter(store: power)
         tracking.fusion = fusion
         fusion.usesBarometer = { modeSettings.usesBarometer }

@@ -10,7 +10,7 @@ struct LiveTechniqueCard: View {
         let current = t.isCurrent()
         VStack(alignment: .leading, spacing: Spacing.m) {
             HStack(spacing: Spacing.s) {
-                Text("Technik").appText(.eyebrow).foregroundStyle(Theme.textSecondary)
+                Text("Technik").font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                 Text(estimateText)
                     .font(.caption)
                     .foregroundStyle(Theme.textTertiary)
@@ -18,11 +18,12 @@ struct LiveTechniqueCard: View {
                 Spacer()
                 if let jump = recentJump(t) {
                     Label("Sprung \(jump.formatted(.number.precision(.fractionLength(1)))) s", systemImage: "arrow.up.forward")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Theme.record)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Theme.ink)
                         .padding(.horizontal, Spacing.s)
                         .padding(.vertical, Spacing.xs)
-                        .background(Theme.record.opacity(0.16), in: Capsule())
+                        .background(Theme.marker, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1.5))
                         .transition(.scale.combined(with: .opacity))
                         .accessibilityIdentifier("today.technique.jumpFlash")
                 }
@@ -38,10 +39,10 @@ struct LiveTechniqueCard: View {
                         .contentTransition(.numericText())
                         .accessibilityIdentifier("today.technique.lean")
                     Text(current ? sideText(t.currentLean) : String(localized: "Misst in der Abfahrt"))
-                        .font(.caption)
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(Theme.textSecondary)
                     Text("G-Kraft \(current ? gText(t.currentG) : "–") · Radius \(current ? radiusText(t.currentRadius) : "–")")
-                        .font(.subheadline.weight(.medium))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(Theme.textPrimary)
                         .monospacedDigit()
                         .contentTransition(.numericText())
@@ -49,15 +50,13 @@ struct LiveTechniqueCard: View {
                 }
                 Spacer(minLength: 0)
             }
-            HStack(spacing: 0) {
-                stat("Max. Winkel", t.hasData ? "\(Int(t.maxLean.rounded()))°" : "–", Theme.record)
+            TileGrid(columns: 3) {
+                StatTile(title: "Max. Winkel", value: t.hasData ? "\(Int(t.maxLean.rounded()))°" : "–")
                     .accessibilityIdentifier("today.technique.maxLean")
-                divider
-                stat("Kurven", "\(t.turns)", Theme.textPrimary)
+                StatTile(title: "Kurven", value: "\(t.turns)")
                     .accessibilityIdentifier("today.technique.turns")
-                divider
-                stat("Sprünge", t.jumps == 0 ? "0"
-                     : "\(t.jumps) · \(t.longestAirtime.formatted(.number.precision(.fractionLength(1)))) s", Theme.textPrimary)
+                StatTile(title: "Sprünge", value: "\(t.jumps)",
+                         detail: t.jumps == 0 ? nil : String(localized: "bis \(t.longestAirtime.formatted(.number.precision(.fractionLength(1)))) s"))
                     .accessibilityIdentifier("today.technique.jumps")
             }
         }
@@ -99,24 +98,6 @@ struct LiveTechniqueCard: View {
     private func gText(_ g: Double?) -> String {
         g.map { $0.formatted(.number.precision(.fractionLength(1))) + " g" } ?? "–"
     }
-
-    private var divider: some View {
-        Rectangle().fill(Theme.stroke).frame(width: 1, height: 32).padding(.trailing, Spacing.m)
-    }
-
-    private func stat(_ title: LocalizedStringKey, _ value: String, _ tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.xxs) {
-            Text(title).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
-            Text(value)
-                .appText(.metricSmall)
-                .foregroundStyle(tint)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
 }
 
 /// Halbkreis mit Zeiger: so weit kippt der Körper in die Kurve (links = nach links).
@@ -131,7 +112,7 @@ private struct LeanIndicator: View {
             // Skala −60° … +60°
             var arc = Path()
             arc.addArc(center: center, radius: radius, startAngle: .degrees(-150), endAngle: .degrees(-30), clockwise: false)
-            ctx.stroke(arc, with: .color(Theme.field), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+            ctx.stroke(arc, with: .color(Theme.field), style: StrokeStyle(lineWidth: 8, lineCap: .round))
             for mark in stride(from: -60.0, through: 60.0, by: 30) {
                 let a = Angle.degrees(-90 - mark).radians
                 let p1 = CGPoint(x: center.x + cos(a) * (radius - 10), y: center.y + sin(a) * (radius - 10))
@@ -145,7 +126,7 @@ private struct LeanIndicator: View {
             var needle = Path()
             needle.move(to: center)
             needle.addLine(to: CGPoint(x: center.x + cos(a) * (radius - 4), y: center.y + sin(a) * (radius - 4)))
-            ctx.stroke(needle, with: .color(Theme.accent), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            ctx.stroke(needle, with: .color(Theme.accent), style: StrokeStyle(lineWidth: 4, lineCap: .round))
             ctx.fill(Path(ellipseIn: CGRect(x: center.x - 5, y: center.y - 5, width: 10, height: 10)),
                      with: .color(Theme.textPrimary))
         }
