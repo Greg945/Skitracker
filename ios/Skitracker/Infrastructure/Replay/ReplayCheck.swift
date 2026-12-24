@@ -9,7 +9,7 @@ nonisolated struct ReplayCheck: Sendable {
         /// Abfahrten mit erkannter Piste.
         var matchedRuns = 0
         var distance = 0.0
-        /// Höhenmeter der Abfahrten.
+        /// Höhenmeter bergab des ganzen Tages, wie im Verlauf (auch das Schieben zum Lift).
         var descent = 0.0
         var maxSpeed = 0.0
         var points = 0
@@ -23,7 +23,7 @@ nonisolated struct ReplayCheck: Sendable {
         /// Erlaubte Abweichung der Tagesstrecke.
         var distance = 0.03
         /// Erlaubte Abweichung der Höhenmeter bergab.
-        var descent = 0.04
+        var descent = 0.02
         /// Erlaubte Abweichung des Höchsttempos, m/s. Etwas zu niedrig ist normal: Es zählen drei Messungen in Folge.
         var maxSpeed = 1.5
     }
@@ -40,10 +40,11 @@ nonisolated struct ReplayCheck: Sendable {
         for entry in log.entries {
             if let p = engine.process(entry.event) { points.append(p) }
         }
-        let summary = DaySummary(segments: analyzer.analyze(points).segments)
+        let result = analyzer.analyze(points)
+        let summary = DaySummary(segments: result.segments)
         return Outcome(runs: summary.runs.count, lifts: summary.lifts.count,
                        matchedRuns: summary.runs.count { $0.primaryKey != nil },
-                       distance: engine.metrics.distance, descent: summary.runs.map(\.descent).reduce(0, +),
+                       distance: engine.metrics.distance, descent: result.correctedElevation?.descent ?? engine.metrics.descent,
                        maxSpeed: engine.metrics.maxSpeed, points: points.count, rejected: engine.metrics.rejectedCount,
                        seconds: Date.now.timeIntervalSince(start))
     }

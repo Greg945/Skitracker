@@ -227,7 +227,7 @@ struct TrackingServiceTests {
         let check = ReplayCheck(analyzer: analyzer)
         let result = check.hardness(log, normal: check.run(log, usesBarometer: false), level: level)
         #expect(result.exact == result.outcomes.count)
-        #expect(result.distance < 0.03 && result.descent < 0.08)
+        #expect(result.distance < 0.03 && result.descent < 0.06)
     }
 
     /// Startet iOS die App neu, während jemand liegt, bleibt der Hinweis offen, aber nur am selben Tag.

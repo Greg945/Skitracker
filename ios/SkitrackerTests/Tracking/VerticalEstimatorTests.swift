@@ -510,6 +510,23 @@ struct VerticalEstimatorTests {
         #expect(Self.relativeError(day.ascent, 1200) < 0.05)
     }
 
+    /// Eine Stunde Hütte mit wandernder GPS-Höhe bringt keine Höhenmeter, und je ungenauer das GPS, desto höher die Schwelle.
+    @Test func wanderingAltitudeInTheHutDoesNotCount() {
+        func point(_ t: Double, _ h: Double, _ speed: Double) -> TrackPoint {
+            var p = TrackPoint(timestamp: Self.t0 + t, coordinate: GeoPoint(latitude: 47, longitude: 10.3), altitude: h, speed: speed, horizontalAccuracy: 20)
+            p.altitudeSource = .gps; p.gpsAltitude = h; p.gpsVerticalAccuracy = 20
+            return p
+        }
+        let down = (0...100).map { point(Double($0), 2700 - 3 * Double($0), 12) }
+        let hut = (1...720).map { point(100 + 5 * Double($0), 2400 + 15 * sin(Double($0) / 20), 0.2) }
+        let again = (1...100).map { point(3700 + Double($0), 2400 - 3 * Double($0), 12) }
+        let descent = DayAnalyzer.elevation(of: down + hut + again, tuning: .standard).descent
+        #expect(abs(descent - 600) < 15)
+        #expect(VerticalTuning.standard.gpsHysteresis(accuracy: 5) == 4)
+        #expect(VerticalTuning.standard.gpsHysteresis(accuracy: nil) == 4)
+        #expect(abs(VerticalTuning.standard.gpsHysteresis(accuracy: 30) - 18) < 1e-9)
+    }
+
     @Test func oldPointsWithoutGPSAltitudeStayUnchanged() {
         let points = (0..<200).map { i in
             TrackPoint(timestamp: Self.t0 + Double(i), coordinate: GeoPoint(latitude: 47, longitude: 10.3), altitude: 2000,

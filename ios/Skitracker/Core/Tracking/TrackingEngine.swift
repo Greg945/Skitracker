@@ -37,6 +37,8 @@ nonisolated struct TrackingMetrics: Codable, Hashable, Sendable {
 /// Neue Auswertungen (Segmentierung, Pisten-Zuordnung) kommen als weitere Stufen dazu.
 nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     var tuning: TrackingTuning
+    /// Gemeldete Genauigkeit der letzten GPS-Höhe, m. Optional, damit ältere gespeicherte Zustände lesbar bleiben.
+    private var lastVerticalAccuracy: Double?
     /// Mindestabstand der GPS-Punkte laut Akku-Steuerung (Lift, Pause), m: So selten kommen sie auch bei gutem Signal.
     var gpsDistanceFilter: Double?
     private(set) var metrics = TrackingMetrics()
@@ -167,6 +169,7 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
             return nil
         }
         let vt = tuning.vertical
+        if r.altitude != nil { lastVerticalAccuracy = r.verticalAccuracy }
         updateVertical { $0.addGPS(altitude: r.altitude, verticalAccuracy: r.verticalAccuracy, speed: r.speed.flatMap { $0 >= 0 ? $0 : nil }, at: r.timestamp, tuning: vt) }
         let estimator = vertical ?? VerticalEstimator()
 
@@ -334,7 +337,7 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         // Im GPS-Modus im Stand nicht zählen: Die GPS-Höhe wandert, in langen Pausen kämen Hunderte Meter zusammen.
         // Echte Änderungen gehen nicht verloren, sie zählen beim nächsten Fix in Bewegung.
         if v.mode != .gps || v.isMoving, let trend = v.trendHeight(at: v.lastTime ?? 0) {
-            let hysteresis = v.mode == .gps ? max(tuning.vertical.gpsHysteresis, tuning.altitudeHysteresis) : tuning.altitudeHysteresis
+            let hysteresis = v.mode == .gps ? max(tuning.vertical.gpsHysteresis(accuracy: lastVerticalAccuracy), tuning.altitudeHysteresis) : tuning.altitudeHysteresis
             elevation.add(trend, hysteresis: hysteresis)
         }
         metrics.ascent = elevation.ascent

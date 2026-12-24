@@ -11,7 +11,7 @@ nonisolated struct DayAnalyzer: Sendable {
     /// 7: Bleibt ein Lift unterwegs stehen, ist es eine Liftfahrt (`LiftStops`).
     /// 8: Höhe aus dem GPS vom Geländemodell gestützt, Höhenmeter des Tages aus der geprüften Höhe.
     /// 9: Strecke in GPS-Löchern durch die Luftlinie begrenzt (`GapDistance`).
-    static let version = 12
+    static let version = 13
 
     var tuning: SegmentTuning = .standard
     /// Liefert das Skigebiet zu den Punkten (oder nil, dann ohne Zuordnung).
@@ -35,8 +35,13 @@ nonisolated struct DayAnalyzer: Sendable {
     static func elevation(of points: [TrackPoint], tuning: SegmentTuning, vertical: VerticalTuning = .standard)
         -> (ascent: Double, descent: Double) {
         var counter = ElevationCounter()
+        var accuracy: Double?   // Stand-Punkte haben keine eigene
         for p in points {
-            let h = p.altitudeSource == .gps ? max(vertical.gpsHysteresis, tuning.altitudeHysteresis) : tuning.altitudeHysteresis
+            accuracy = p.gpsVerticalAccuracy ?? accuracy
+            // Wie live: Im Stand wandert die GPS-Höhe nur, eine Stunde Hütte brächte bis zu 300 m. Echte Änderungen zählen beim nächsten Punkt in Bewegung.
+            if p.altitudeSource == .gps, !vertical.isMoving(speed: p.speed) { continue }
+            let h = p.altitudeSource == .gps
+                ? max(vertical.gpsHysteresis(accuracy: accuracy), tuning.altitudeHysteresis) : tuning.altitudeHysteresis
             counter.add(p.altitude, hysteresis: h)
         }
         return (counter.ascent, counter.descent)

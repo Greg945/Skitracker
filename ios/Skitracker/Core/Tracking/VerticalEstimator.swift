@@ -69,6 +69,11 @@ nonisolated struct VerticalTuning: Codable, Hashable, Sendable {
     var transitionTime: TimeInterval = 60
     /// Höhenmeter-Hysterese im GPS-Modus (m); im Barometer-Modus gilt `TrackingTuning.altitudeHysteresis`.
     var gpsHysteresis = 4.0
+    /// Bei ungenauer GPS-Höhe wächst sie mit (m je m gemeldeter Genauigkeit), sonst zählt das Wandern der Höhe im Stehen.
+    var gpsHysteresisPerAccuracy = 0.6
+
+    /// Schwelle für Höhenmeter aus dem GPS bei dieser gemeldeten Genauigkeit, m.
+    func gpsHysteresis(accuracy: Double?) -> Double { max(gpsHysteresis, gpsHysteresisPerAccuracy * max(0, accuracy ?? 0)) }
     /// Das Barometer hat in der letzten Aufnahme nicht reagiert: gleich mit der GPS-Höhe beginnen, statt den Ausfall
     /// jedes Mal neu zu suchen. Misst es wieder richtig, wechselt die laufende Prüfung zurück.
     var barometerSuspect = false
@@ -115,6 +120,7 @@ nonisolated struct VerticalTuning: Codable, Hashable, Sendable {
         t.startFixes = value(.startFixes, t.startFixes)
         t.transitionTime = value(.transitionTime, t.transitionTime)
         t.gpsHysteresis = value(.gpsHysteresis, t.gpsHysteresis)
+        t.gpsHysteresisPerAccuracy = value(.gpsHysteresisPerAccuracy, t.gpsHysteresisPerAccuracy)
         t.barometerSuspect = value(.barometerSuspect, t.barometerSuspect)
         t.usesBarometer = value(.usesBarometer, t.usesBarometer)
         self = t
