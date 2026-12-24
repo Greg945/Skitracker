@@ -77,6 +77,18 @@ struct PersistenceTests {
         }
     }
 
+    @Test func outdatedDaysAreEvaluatedAgainOnce() async throws {
+        let repo = try makeRepository()
+        let day = try repo.startDay(at: .now)
+        var engine = engineWithPoints(50)
+        try repo.finish(day, engine: engine, remaining: engine.drainPoints())
+        #expect(await repo.refreshOutdatedDays() == 0)
+        day.segmentsVersion = DayAnalyzer.version - 1
+        #expect(await repo.refreshOutdatedDays() == 1)
+        #expect(repo.storedSegments(of: day) != nil)
+        #expect(await repo.refreshOutdatedDays() == 0)
+    }
+
     @Test func automaticBackupsKeepTheMostCompleteOne() {
         func name(_ day: Int) -> String { "Skitracker-Auto-2027-01-0\(day)-1700.json" }
         // Tag 4 bis 6 nach einem Datenverlust: viel kleiner

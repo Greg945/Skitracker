@@ -65,6 +65,23 @@ final class DayRepository {
         return storedSegments(of: day) ?? day.edits.apply(to: result.segments)
     }
 
+    /// Nach einem Update mit neuer Erkennung: veraltete Tage nacheinander neben dem Hauptthread neu auswerten, die neuesten zuerst.
+    /// Sonst rechnet die erste Ansicht alle Tage auf einmal und die App steht so lange. Gibt die Anzahl zurück.
+    @discardableResult
+    func refreshOutdatedDays() async -> Int {
+        var count = 0
+        for id in ((try? allDays()) ?? []).filter({ !$0.isActive && storedSegments(of: $0) == nil }).map(\.id) {
+            // Neu holen: In der Zwischenzeit kann der Tag gelöscht oder schon ausgewertet sein.
+            guard let day = try? day(id: id), storedSegments(of: day) == nil else { continue }
+            let points = adjustedPoints(of: day), edits = day.editsData, analyzer = analyzer(for: day)
+            let result = await Task.detached(priority: .utility) { analyzer.analyze(points) }.value
+            guard let day = try? self.day(id: id), day.editsData == edits, storedSegments(of: day) == nil else { continue }
+            try? store(result, in: day)
+            count += 1
+        }
+        return count
+    }
+
     /// Auswertung mit den Schwellwerten des Tages (Skitag oder Testmodus Gehen).
     func analyzer(for day: SkiDayRecord) -> DayAnalyzer { analyzer(for: day.mode) }
 

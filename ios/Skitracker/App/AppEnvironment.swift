@@ -315,6 +315,10 @@ final class AppEnvironment {
         await autoStart.refresh()
         await signature.scheduleReminder()
         if !tracking.isRecording { liveActivity.end() }   // Rest einer beendeten Sitzung
+        if !tracking.isRecording {
+            let refreshed = await repository.refreshOutdatedDays()
+            if refreshed > 0 { recordingLog.add(.app, "\(refreshed) gespeicherte Tage mit der neuen Erkennung ausgewertet") }
+        }
         if crewLive.isMember { await refreshCrewStats() }
         // Navigationsnetz und Beispielfreund im Hintergrund vorbereiten (offline, ein paar ms).
         if let resort = defaultResort {
