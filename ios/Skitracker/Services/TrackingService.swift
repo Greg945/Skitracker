@@ -47,6 +47,15 @@ final class TrackingService {
     @ObservationIgnored private(set) var latestLocation: LocationReading?
     /// Alle paar Sekunden während der Aufzeichnung, auch im Hintergrund.
     @ObservationIgnored var onHeartbeat: (() -> Void)?
+    /// Ereignis-Protokoll (GPS-Raten, Lücken, Neustarts).
+    @ObservationIgnored var log: (RecordingLog.Tag, String) -> Void = { _, _ in }
+    @ObservationIgnored private var lastLogSummary = Date.distantPast
+    @ObservationIgnored private var loggedAltitudeSource: AltitudeSource?
+    /// Kurzer Stand ins Protokoll höchstens so oft, s; GPS-Lücken in Fahrt ab `logGap` s.
+    static let logInterval: TimeInterval = 600
+    static let logGap: TimeInterval = 15
+    /// Verworfene Tempo-Sprünge der laufenden Aufnahme.
+    var rejectedSpeedCount: Int { engine.rejectedSpeedCount }
     /// Eine Aufzeichnung beginnt oder wird nach einem Neustart fortgesetzt.
     @ObservationIgnored var onBegan: (() -> Void)?
     @ObservationIgnored private var lastHeartbeat = Date.distantPast
@@ -229,6 +238,8 @@ final class TrackingService {
 
     func stop() {
         guard state != .idle else { return }
+        logSummary()
+        log(.day, "beendet (\(mode.rawValue))")
         battery?.end(key: policy.settings.batteryKey())
         consumer?.cancel()
         consumer = nil
@@ -324,6 +335,9 @@ final class TrackingService {
         self.hub = hub
         let stream = hub.start()
         state = .recording
+        lastLogSummary = .now
+        loggedAltitudeSource = nil
+        log(.day, "\(resumedAfterRestart ? "nach Neustart fortgesetzt, \(dayPoints.count) Punkte" : "gestartet") | \(mode.rawValue) | Profil \(policy.settings.activeProfile().rawValue) | Barometer \(usesBarometer() ? "an" : "aus") | \(sourceName)")
         lastFlush = .now
         lastDetection = .distantPast
         liveRuns = 0
@@ -358,6 +372,9 @@ final class TrackingService {
     }
 
     private func applyConfiguration(_ c: LocationConfiguration) {
+        if c != locationConfiguration, state == .recording {
+            log(.gps, "\(c.accuracy.rawValue), Mindestabstand \(Int(c.distanceFilter)) m (Zustand \(policy.state.rawValue))")
+        }
         locationConfiguration = c
         engine.gpsDistanceFilter = c.distanceFilter
         for source in configurables { source.configuration = c }
@@ -376,7 +393,11 @@ final class TrackingService {
     private func handle(_ event: SensorEvent) {
         workingSensors.record(event)
         switch event {
-        case .location(let r): dayLocations.append(r)
+        case .location(let r):
+            if let last = dayLocations.last?.timestamp, powerState == .moving, r.timestamp.timeIntervalSince(last) >= Self.logGap {
+                log(.gps, "Lücke \(Int(r.timestamp.timeIntervalSince(last))) s in Fahrt, danach ±\(Int(r.horizontalAccuracy)) m")
+            }
+            dayLocations.append(r)
         case .altitude(let r): dayAltitudes.append(r)
         case .imu(let b) where recorder == nil:
             memoryImu.append(b)
@@ -406,6 +427,11 @@ final class TrackingService {
                 else if leftResortAt == nil { leftResortAt = point.timestamp }
             }
         }
+        if let source = engine.metrics.altitudeSource, source != loggedAltitudeSource {
+            log(.altitude, "Quelle \(source == .gps ? "GPS" : "Barometer")" + (engine.metrics.barometerSlope.map { String(format: ", k = %.2f", $0) } ?? ""))
+            loggedAltitudeSource = source
+        }
+        if Date.now.timeIntervalSince(lastLogSummary) >= Self.logInterval { logSummary() }
         checkAutoStop(at: event.timestamp)
         checkAutoSave()
         recorder?.record(event)
@@ -415,10 +441,12 @@ final class TrackingService {
             latestLocation = r
             if let alert = fallAlert, fallDetector.hasRecovered(from: alert, r) {
                 fallAlert = nil
+                log(.safety, "Hinweis zurückgenommen: wieder in Fahrt")
                 onFallCleared?()
             }
             if mode.usesSkiSafetyRules, automationSettings().fallHint, let alert = fallDetector.process(r) {
                 fallAlert = alert
+                log(.safety, "Hinweis: aus \(Int(alert.speedBefore * 3.6)) km/h abrupt angehalten")
                 onFall?(alert)
             }
         }
@@ -456,6 +484,7 @@ final class TrackingService {
         if case .lowBattery = savingReason, reason == nil { reason = savingReason }
         guard reason != savingReason else { return }
         savingReason = reason
+        log(.power, "Automatisch sparen: \(reason.map { "\($0)" } ?? "aus")")
         if state == .recording { settingsChanged() }
     }
 
@@ -493,6 +522,13 @@ final class TrackingService {
             stop()
             autoStopReason = reason
         }
+    }
+
+    /// Stand der Aufnahme in einer Protokoll-Zeile.
+    private func logSummary() {
+        lastLogSummary = .now
+        let m = engine.metrics, device = deviceState()
+        log(.power, "Akku \(device.battery.map { "\(Int(($0 * 100).rounded())) %" } ?? "–")\(device.lowPowerMode ? ", Stromsparmodus" : "") | Wärme \(ProcessInfo.processInfo.thermalState.rawValue) | \(m.pointCount) Punkte, \(m.rejectedCount) Orte und \(engine.rejectedSpeedCount) Tempowerte verworfen | ±\(Int(latestAccuracy ?? -1)) m")
     }
 
     /// Zusammenfassung bis jetzt, frisch gerechnet (Siri fragt auch, wenn die Oberfläche seit Stunden zu ist).

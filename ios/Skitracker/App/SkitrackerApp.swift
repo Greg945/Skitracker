@@ -19,12 +19,16 @@ struct SkitrackerApp: App {
                 .environment(environment)
                 .modelContainer(environment.modelContainer)
                 .onOpenURL { environment.open($0) }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                    environment.recordingLog.add(.system, "Speicherwarnung")
+                }
                 .task { await environment.tracking.restoreIfNeeded() }   // falls init zu früh war: harmlos
         }
         .onChange(of: scenePhase) { _, phase in
             let tracking = environment.tracking!
             tracking.isUIVisible = phase == .active
             environment.updateCrewWatching()
+            if tracking.isRecording, phase != .inactive { environment.recordingLog.add(.app, phase == .active ? "sichtbar" : "im Hintergrund") }
             if phase == .background { tracking.flush() }   // vor dem Einfrieren sichern
             if phase == .active { environment.appBecameActive() }
         }

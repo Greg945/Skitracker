@@ -49,6 +49,9 @@ final class AppEnvironment {
     let autoBackup: AutoBackupService
     /// Technik-Werte je Skitag, damit Verlauf und Profil sofort da sind.
     @ObservationIgnored let techniqueCache = TechniqueTotals.Cache()
+    /// Ereignis-Protokoll der Aufzeichnung.
+    let recordingLog: RecordingLog
+    @ObservationIgnored private var systemReports: SystemReports?
     /// Merkt, wenn eine laufende Aufzeichnung abreißt.
     @ObservationIgnored let recordingGuard = RecordingGuard()
     /// Tempo auf dem Sperrbildschirm.
@@ -69,6 +72,8 @@ final class AppEnvironment {
          defaults: UserDefaults = .standard) {
         self.permissions = permissions
         self.replayCatalog = replayCatalog
+        recordingLog = RecordingLog(directory: inMemory ? nil : FileManager.default
+            .urls(for: .documentDirectory, in: .userDomainMask).first?.appending(path: "Protokolle"))
         rawData = RawDataStore(directory: inMemory ? nil : replayCatalog.documentsDirectory)
         do {
             modelContainer = try PersistenceController.makeContainer(inMemory: inMemory)
@@ -163,6 +168,8 @@ final class AppEnvironment {
             guard sourceSettings.replayFileName == nil, raw, let dir = rawDirectory else { return nil }
             return try? RawSensorRecorder(directory: dir)
         }
+        tracking.log = { [recordingLog] in recordingLog.add($0, $1) }
+        if !inMemory { systemReports = SystemReports(log: recordingLog) }
         tracking.onBegan = { [weak self] in
             guard !inMemory, modeSettings.replayFileName == nil else { return }
             Task {
@@ -294,6 +301,8 @@ final class AppEnvironment {
     /// Beim App-Start (auch im Hintergrund nach einem Standort-Neustart durch iOS): laufenden Tag
     /// fortsetzen und den Auto-Start wieder einrichten.
     func launch() async {
+        let launchedInBackground = UIApplication.shared.applicationState == .background
+        recordingLog.add(.app, "App gestartet, Version \(AppVersion.display)\(launchedInBackground ? ", im Hintergrund durch iOS" : ""), Standort \(permissions.location.rawValue)\(permissions.preciseLocation ? "" : " (ungenau)")")
         if let days = power.power.plan().keepRawDays { rawData.removeIMU(olderThan: days) }
         await tracking.restoreIfNeeded()
         await autoStart.refresh()

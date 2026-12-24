@@ -299,6 +299,9 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         metrics.currentSpeed = min(metrics.currentSpeed, limit < tuning.stationarySpeed ? 0 : limit)
     }
 
+    /// Wie viele unmögliche Tempo-Sprünge nicht gezählt wurden.
+    var rejectedSpeedCount: Int { speedGate?.rejectedCount ?? 0 }
+
     /// Aktueller Stand der Höhenschätzung (für Diagnose und Tests).
     var verticalEstimator: VerticalEstimator { vertical ?? VerticalEstimator() }
 

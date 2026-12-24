@@ -225,6 +225,7 @@ struct TodayBoard: View {
             LiveRunsCard()
         }
         if tracking.technique.hasData { LiveTechniqueCard() }
+        LiveMeasurementCard()
         Label("\(tracking.powerState.title) · \(environment.power.power.activeProfile().title)",
               systemImage: tracking.powerState.systemImage)
             .font(.caption)

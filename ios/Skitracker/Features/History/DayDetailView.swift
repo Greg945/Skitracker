@@ -25,7 +25,7 @@ struct DayDetailView: View {
     @GestureState private var panelDrag: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
 
-    enum Page: Hashable { case overview, runs }
+    enum Page: Hashable { case overview, runs, data }
 
     enum Detent: CaseIterable {
         case small, medium, large
@@ -146,7 +146,8 @@ struct DayDetailView: View {
                 Capsule().fill(Theme.ink).frame(width: 44, height: 5).padding(.top, Spacing.s)
                 panelHeader
                 SegmentTabs(selection: $page, options: [(.overview, String(localized: "Tag"), "sun.max.fill"),
-                                                        (.runs, String(localized: "Fahrten"), "figure.skiing.downhill")],
+                                                        (.runs, String(localized: "Fahrten"), "figure.skiing.downhill"),
+                                                        (.data, String(localized: "Daten"), "waveform.path.ecg")],
                             identifier: "detail.tabs")
             }
             .contentShape(Rectangle())
@@ -241,6 +242,7 @@ struct DayDetailView: View {
         switch page {
         case .overview: overview(segments, summary, resort)
         case .runs: DayRunsCards(day: day, segments: segments, summary: summary, resort: resort, onShow: selectRun) { mapSelection = $0 }
+        case .data: DayDataPage(day: day, points: points, segments: segments)
         }
     }
 

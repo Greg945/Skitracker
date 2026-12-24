@@ -92,13 +92,14 @@ struct SettingsView: View {
         Section {
             row(.sensorLab)
             row(.sensorsLive)
+            row(.recordingLog)
             row(.replayDiagnostics)
             row(.fusionCompare)
             row(.testMode)
         } header: {
             Text("Entwickler")
         } footer: {
-            Text("Sensor-Labor: jeder Sensor einzeln mit Live-Kurven und CSV-Export (wie phyphox). Sensoren live: was die Aufzeichnung bekommt. Fusion A/B: echte Abfahrten mit Apple-Lage und mit Gyroskop rechnen und vergleichen. Dazu Replays und Testdaten.")
+            Text("Sensor-Labor: jeder Sensor einzeln mit Live-Kurven und CSV-Export (wie phyphox). Sensoren live: was die Aufzeichnung bekommt. Protokoll: was sie wann entschieden hat und warum sie abriss. Fusion A/B: echte Abfahrten mit Apple-Lage und mit Gyroskop rechnen und vergleichen. Dazu Replays und Testdaten.")
         }
 
         Section("Info") {
@@ -188,6 +189,11 @@ struct SettingsView: View {
                 SettingsRow(title: "Sensoren live", systemImage: "waveform.path.ecg", tint: Theme.accent)
             }
             .accessibilityIdentifier("settings.sensors")
+        case .recordingLog:
+            NavigationLink { RecordingLogList() } label: {
+                SettingsRow(title: "Protokoll", systemImage: "text.alignleft", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.log")
         case .replayDiagnostics:
             NavigationLink { SensorDebugView() } label: {
                 SettingsRow(title: "Replay-Diagnose", systemImage: "play.rectangle", tint: Theme.lift)
