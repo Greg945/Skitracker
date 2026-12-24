@@ -6,13 +6,18 @@ struct SpeedReadout: View {
     let speed: Double?
     /// m/s
     let maxSpeed: Double?
+    /// Im Lift und in der Pause: eine Zeile, denn dort zählt die letzte Abfahrt mehr als das Tempo.
+    var compact = false
 
     private var kmh: Int { Int(((speed ?? 0) * 3.6).rounded()) }
 
     var body: some View {
+        // Einzeilig kommt die Beschriftung neben das Höchsttempo statt darüber.
+        let peak = compact ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.s))
+            : AnyLayout(VStackLayout(alignment: .trailing, spacing: Spacing.xxs))
         HStack(alignment: .lastTextBaseline, spacing: Spacing.s) {
             Text("\(kmh)")
-                .appText(.speed)
+                .appText(compact ? .metric : .speed)
                 .foregroundStyle(Theme.textPrimary)
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(kmh)))
@@ -20,10 +25,10 @@ struct SpeedReadout: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
             Text("km/h")
-                .font(.title3.weight(.bold))
+                .font((compact ? Font.subheadline : .title3).weight(.bold))
                 .foregroundStyle(Theme.textSecondary)
             Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: Spacing.xxs) {
+            peak {
                 Text("Höchsttempo").appText(.eyebrow).foregroundStyle(Theme.textSecondary).lineLimit(1).fixedSize()
                 Text(Format.speed(maxSpeed))
                     .appText(.metricSmall)
@@ -44,7 +49,10 @@ struct SpeedReadout: View {
 }
 
 #Preview {
-    SpeedReadout(speed: 21.7, maxSpeed: 23.4)
+    VStack(spacing: Spacing.l) {
+        SpeedReadout(speed: 21.7, maxSpeed: 23.4)
+        SpeedReadout(speed: 5, maxSpeed: 23.4, compact: true)
+    }
         .padding()
         .background(Theme.page)
 }

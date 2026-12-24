@@ -188,7 +188,7 @@ struct TodayBoard: View {
             .font(.subheadline.weight(.bold))
             if let lift = tracking.liftStatus { LiftProgressRow(status: lift).transition(.opacity) }
             if showsLastRun { LastRunRow(runs: tracking.summary.runs.map(matched), onOpen: onOpenRuns).transition(.opacity) }
-            SpeedReadout(speed: m.currentSpeed, maxSpeed: m.maxSpeed)
+            SpeedReadout(speed: m.currentSpeed, maxSpeed: m.maxSpeed, compact: showsLastRun)
             HStack(alignment: .top, spacing: Spacing.m) {
                 FigureLabel(value: "\(tracking.summary.runs.count)", title: "Abfahrten")
                     .accessibilityIdentifier("today.runs")

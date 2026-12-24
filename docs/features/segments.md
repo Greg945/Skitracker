@@ -25,7 +25,8 @@ Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
 - Ergebnis wird am Tag zwischengespeichert, nicht im Backup.
 - **Letzte Abfahrt** (seit iOS 4.34, Android ⏳): Im Lift, beim Anstehen und in der Pause zeigt die Tafel auf Heute die Abfahrt davor mit Nummer,
   längster Piste, Spitze, Höhenmetern, Strecke und Dauer, dazu „Schnellste“ nach derselben Regel wie die Ansage (`run-voice.md`). Antippen
-  öffnet die heutigen Fahrten. Auf der Piste verschwindet sie.
+  öffnet die heutigen Fahrten. Auf der Piste verschwindet sie. Solange sie da ist, steht das Tempo klein in einer Zeile (seit 4.46), damit die
+  Tafel nicht mehr von der Karte verdeckt.
 - **Restzeit im Lift** (seit iOS 4.20): Auf Heute stehen Name des Lifts, Balken und „noch 3 min“ (unter 45 s „gleich da“). Gerechnet aus
   dem Fortschritt auf der Trasse in den letzten 90 s (`LiftProgress`), nicht aus der Fahrzeit laut Plan. Nur höchstens 40 m neben der
   Trasse, bergauf, ab 20 s und 40 m Fahrt und ab 0,8 m/s; Anstehen vorher zählt nicht; steht der Lift, verschwindet die Zeile. Fährt die Bahn mit einer zweiten Sektion
