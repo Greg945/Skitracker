@@ -67,7 +67,7 @@ struct ElementHeroCard: View {
     private func status(ridden: Bool) -> some View {
         Label(ridden ? "Schon gefahren" : "Noch nicht gefahren",
               systemImage: ridden ? "checkmark.circle.fill" : "circle.dashed")
-            .font(.subheadline.weight(.medium))
+            .font(.subheadline.weight(.bold))
             .foregroundStyle(ridden ? Theme.success : Theme.textSecondary)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(ridden ? "Schon gefahren" : "Noch nicht gefahren")
@@ -120,19 +120,19 @@ struct ElementHeroCard: View {
             switch selection {
             case .piste(let p):
                 Text(p.ref ?? "–")
-                    .font(.system(.title3, weight: .medium))
+                    .font(.system(.title3, weight: .heavy).width(.expanded))
                     .foregroundStyle(Theme.onInk)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .padding(Spacing.xs)
                     .frame(width: 52, height: 52)
-                    .background(Circle().fill(p.difficulty.mapColor))
+                    .background(Circle().fill(p.difficulty.mapColor).overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1.5)))
             case .lift:
                 Image(systemName: "cablecar")
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(Theme.lift)
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(Theme.marker)
                     .frame(width: 52, height: 52)
-                    .background(Circle().fill(Theme.lift.opacity(0.12)))
+                    .background(Circle().fill(Theme.ink))
             }
         }
     }
@@ -149,7 +149,7 @@ struct ElementRideRow: View {
         HStack(spacing: Spacing.m) {
             VStack(spacing: 0) {
                 Text(ride.start.formatted(.dateTime.day()))
-                    .font(.system(.title3, weight: .light))
+                    .font(.system(.title3, weight: .heavy).width(.expanded))
                     .monospacedDigit()
                     .foregroundStyle(Theme.textPrimary)
                 Text(ride.start.formatted(.dateTime.month(.abbreviated).locale(Locale(identifier: "de_AT"))))

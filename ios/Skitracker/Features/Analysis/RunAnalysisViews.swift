@@ -34,7 +34,8 @@ struct SpeedLegend: View {
             Text("km/h").font(.system(size: 9)).foregroundStyle(.secondary)
         }
         .padding(8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Farbskala Geschwindigkeit von 0 bis 80 Kilometer pro Stunde")
         .accessibilityIdentifier("speed.legend")

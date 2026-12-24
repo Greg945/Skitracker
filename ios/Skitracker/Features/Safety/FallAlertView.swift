@@ -11,11 +11,11 @@ struct FallAlertView: View {
         ScrollView {
             VStack(spacing: 18) {
                 Image(systemName: "figure.fall")
-                    .font(.system(size: 56, weight: .light)).foregroundStyle(Theme.danger)
+                    .font(.system(size: 56, weight: .bold)).foregroundStyle(Theme.danger)
                 Text("Alles in Ordnung?").appText(.title).foregroundStyle(Theme.textPrimary)
                     .accessibilityIdentifier("fall.sheet")
                 Text("Um \(alert.time.formatted(date: .omitted, time: .shortened)) hast du aus \(Format.speed(alert.speedBefore)) abrupt angehalten und dich danach kaum bewegt.")
-                    .multilineTextAlignment(.center).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).foregroundStyle(Theme.textSecondary)
                 Button(action: dismiss) {
                     Label("Mir geht's gut", systemImage: "checkmark")
                 }

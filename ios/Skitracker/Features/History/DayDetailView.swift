@@ -425,14 +425,18 @@ struct DayRunsCards: View {
     let segments: [Segment]
     let summary: DaySummary
     let resort: Resort?
-    /// Abfahrt auf der Karte zeigen.
-    var onShow: (Int) -> Void = { _ in }
+    /// Live-Daten der laufenden Aufnahme; nil = gespeicherter Tag.
+    var data: TrackData?
+    /// Abfahrt auf der Karte zeigen (nil = keine Karte dahinter).
+    var onShow: ((Int) -> Void)?
     var onSelect: (MapSelection) -> Void = { _ in }
-    @State private var group: DayRunsSection.ListGroup = .runs
+    @State private var group: ListGroup = .runs
     @State private var selectedBar: Int?
 
-    private var options: [(value: DayRunsSection.ListGroup, title: String)] {
-        var out: [(value: DayRunsSection.ListGroup, title: String)] = []
+    private enum ListGroup: Hashable { case runs, lifts, pistes }
+
+    private var options: [(value: ListGroup, title: String)] {
+        var out: [(value: ListGroup, title: String)] = []
         if !summary.runs.isEmpty { out.append((.runs, String(localized: "Abfahrten"))) }
         if !summary.lifts.isEmpty { out.append((.lifts, String(localized: "Lifte"))) }
         if resort != nil, !summary.pisteCounts.isEmpty { out.append((.pistes, String(localized: "Pisten"))) }
@@ -446,14 +450,14 @@ struct DayRunsCards: View {
                     .accessibilityIdentifier("detail.listGroup")
             }
             switch group {
-            case .runs, .liftTypes:
+            case .runs:
                 if summary.runs.count > 1 {
-                    RunsBarChart(runs: summary.runs, resort: resort, title: "Höhenmeter je Abfahrt", selected: $selectedBar) { onShow($0) }
+                    RunsBarChart(runs: summary.runs, resort: resort, title: "Höhenmeter je Abfahrt", selected: $selectedBar) { onShow?($0) }
                         .card(padding: Spacing.m)
                 }
                 ForEach(Array(summary.runs.enumerated()), id: \.element.id) { i, run in
                     NavigationLink {
-                        SegmentDetailView(title: "Abfahrt \(i + 1)", day: day, segment: run, wait: nil)
+                        SegmentDetailView(title: "Abfahrt \(i + 1)", day: day, segment: run, wait: nil, data: data)
                     } label: {
                         SegmentCard(number: i + 1, segment: run, resort: resort)
                     }
@@ -464,7 +468,7 @@ struct DayRunsCards: View {
                 ForEach(Array(summary.lifts.enumerated()), id: \.element.id) { i, lift in
                     let wait = DaySummary.waitBefore(lift, in: segments)
                     NavigationLink {
-                        SegmentDetailView(title: "Liftfahrt \(i + 1)", day: day, segment: lift, wait: wait)
+                        SegmentDetailView(title: "Liftfahrt \(i + 1)", day: day, segment: lift, wait: wait, data: data)
                     } label: {
                         SegmentCard(number: i + 1, segment: lift, wait: wait, resort: resort)
                     }
@@ -561,135 +565,6 @@ private struct FlowChips: View {
                 .buttonStyle(.pressable)
             }
         }
-    }
-}
-
-/// Abfahrten, Liftfahrten, Pisten und Lifte eines Tages in einer Section, umschaltbar statt untereinander.
-/// Wird im Verlauf und während der Aufnahme genutzt.
-struct DayRunsSection: View {
-    let day: SkiDayRecord
-    let segments: [Segment]
-    let summary: DaySummary
-    let resort: Resort?
-    /// Live-Daten der laufenden Aufnahme; nil = gespeicherter Tag.
-    var data: TrackData?
-    @State private var listGroup: ListGroup = .runs
-
-    enum ListGroup: Hashable { case runs, lifts, pistes, liftTypes }
-
-    var body: some View {
-        lists(segments, summary, resort)
-    }
-
-    /// Abfahrten, Liftfahrten, Pisten und Lifte in einer Section, umschaltbar statt untereinander.
-    @ViewBuilder
-    private func lists(_ segments: [Segment], _ summary: DaySummary, _ resort: Resort?) -> some View {
-        let groups = listGroups(summary, resort)
-        if !groups.isEmpty {
-            let current = groups.contains { $0.value == listGroup } ? listGroup : groups[0].value
-            Section {
-                GroupPicker(selection: $listGroup, options: groups)
-                    .accessibilityIdentifier("detail.listGroup")
-                switch current {
-                case .runs:
-                    ForEach(Array(summary.runs.enumerated()), id: \.element.id) { i, run in
-                        NavigationLink {
-                            SegmentDetailView(title: "Abfahrt \(i + 1)", day: day, segment: run, wait: nil, data: data)
-                        } label: {
-                            SegmentRow(number: i + 1, segment: run, resort: resort)
-                        }
-                        .accessibilityIdentifier("detail.run.\(i + 1)")
-                    }
-                case .lifts:
-                    ForEach(Array(summary.lifts.enumerated()), id: \.element.id) { i, lift in
-                        let wait = DaySummary.waitBefore(lift, in: segments)
-                        NavigationLink {
-                            SegmentDetailView(title: "Liftfahrt \(i + 1)", day: day, segment: lift, wait: wait, data: data)
-                        } label: {
-                            SegmentRow(number: i + 1, segment: lift, wait: wait, resort: resort)
-                        }
-                    }
-                case .pistes:
-                    if let resort {
-                        ForEach(summary.pisteCounts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }, id: \.key) { key, count in
-                            ElementCountRow(title: resort.title(forGroup: key),
-                                            color: resort.piste(forGroup: key)?.difficulty.mapColor ?? .gray, count: count)
-                        }
-                        .accessibilityIdentifier("detail.pistes")
-                    }
-                case .liftTypes:
-                    if let resort {
-                        ForEach(summary.liftCounts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }, id: \.key) { key, count in
-                            ElementCountRow(title: resort.title(forGroup: key), color: Theme.lift, count: count, icon: "cablecar")
-                        }
-                    }
-                }
-            } header: {
-                Text("Fahrten")
-            }
-        }
-    }
-
-    private func listGroups(_ summary: DaySummary, _ resort: Resort?) -> [(value: ListGroup, title: String)] {
-        var out: [(value: ListGroup, title: String)] = []
-        if !summary.runs.isEmpty { out.append((.runs, "Abfahrten")) }
-        if !summary.lifts.isEmpty { out.append((.lifts, "Liftfahrten")) }
-        if resort != nil, !summary.pisteCounts.isEmpty { out.append((.pistes, "Pisten")) }
-        if resort != nil, !summary.liftCounts.isEmpty { out.append((.liftTypes, "Lifte")) }
-        return out
-    }
-}
-
-/// Eine Zeile für eine Abfahrt oder Liftfahrt.
-private struct SegmentRow: View {
-    let number: Int
-    let segment: Segment
-    var wait: TimeInterval?
-    var resort: Resort?
-
-    /// „12 → 13“ bzw. Liftname
-    private var elements: String? {
-        guard let resort, let matches = segment.matches else { return nil }
-        let keys = matches.compactMap(\.key)
-        guard !keys.isEmpty else { return nil }
-        if segment.kind == .lift { return resort.title(forGroup: segment.primaryKey ?? keys[0]) }
-        return keys.map { k in resort.piste(forGroup: k)?.ref ?? resort.title(forGroup: k) }.joined(separator: " → ")
-    }
-
-    var body: some View {
-        HStack(spacing: Spacing.m) {
-            Text("\(number)")
-                .font(.system(.title3, weight: .light))
-                .monospacedDigit()
-                .foregroundStyle(segment.kind.color)
-                .frame(width: 32, height: 32)
-                .background(segment.kind.color.opacity(0.12), in: Circle())
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                Text("\(segment.kind.title) \(number) · \(segment.start.formatted(date: .omitted, time: .shortened))")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Theme.textPrimary)
-                if let elements {
-                    Text(segment.kind == .run ? "Piste \(elements)" : elements)
-                        .font(.caption)
-                        .lineLimit(1)
-                }
-                HStack(spacing: Spacing.s + 2) {
-                    Text(Format.duration(segment.duration))
-                    if segment.kind == .lift {
-                        Text("\(segment.isDownhillRide ? "↓" : "↑") \(Format.altitude(segment.rideElevation))")
-                        if let wait { Text("Warten \(Format.duration(wait))") }
-                    } else {
-                        Text(Format.distance(segment.distance))
-                        Text("↓ \(Format.altitude(segment.descent))")
-                        Text(Format.speed(segment.maxSpeed))
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(Theme.textSecondary)
-                .monospacedDigit()
-            }
-        }
-        .padding(.vertical, Spacing.xxs)
     }
 }
 
@@ -828,33 +703,6 @@ struct PisteComparisonRow: View {
         return c.isBest
             ? String(localized: "\(Format.duration(c.duration)), bisher \(Format.duration(c.bestOther)) am \(day)")
             : String(localized: "\(Format.duration(c.duration)), Platz \(c.rank) von \(c.count). Bestzeit \(Format.duration(c.bestOther)) am \(day)")
-    }
-}
-
-/// Piste oder Lift mit „wie oft“.
-struct ElementCountRow: View {
-    let title: String
-    let color: Color
-    let count: Int
-    var icon: String?
-
-    var body: some View {
-        LabeledContent {
-            Text("\(count)×")
-                .font(.subheadline)
-                .monospacedDigit()
-                .foregroundStyle(Theme.textSecondary)
-        } label: {
-            Label {
-                Text(title)
-            } icon: {
-                if let icon {
-                    Image(systemName: icon).foregroundStyle(color)
-                } else {
-                    PisteDot(color: color)
-                }
-            }
-        }
     }
 }
 

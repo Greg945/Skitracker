@@ -53,26 +53,25 @@ struct DayReplayView: View {
     private func panel(_ resort: Resort) -> some View {
         let p = points[index]
         let segment = DayTimeline.segment(containing: index, in: segments)
-        return VStack(spacing: 10) {
+        return VStack(spacing: Spacing.m) {
             HStack(alignment: .firstTextBaseline) {
                 Text(p.timestamp.formatted(date: .omitted, time: .standard))
-                    .font(.title2.weight(.bold)).monospacedDigit()
+                    .appText(.title).monospacedDigit().foregroundStyle(Theme.textPrimary)
                     .accessibilityIdentifier("replay.time")
                 Spacer()
                 if let segment {
                     Label(activity(segment, resort), systemImage: segment.kind.systemImage)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.subheadline.weight(.bold))
                         .foregroundStyle(segment.kind.color)
                         .lineLimit(1)
                 }
             }
-            HStack {
-                Label(Format.speed(p.speed), systemImage: "speedometer")
-                Spacer()
-                Label(Format.altitude(p.altitude), systemImage: "mountain.2")
+            HStack(alignment: .top, spacing: Spacing.m) {
+                FigureLabel(value: Format.speed(p.speed), title: "Tempo")
+                FigureLabel(value: Format.altitude(p.altitude), title: "Höhe")
+                FigureLabel(value: Format.runs(segments.count { $0.kind == .run && $0.start <= p.timestamp }), title: "bis hier")
             }
-            .font(.subheadline.monospacedDigit())
-            .foregroundStyle(.secondary)
+            SegmentTimeline(segments: segments)
             Slider(value: $time, in: 0...max(duration, 1))
                 .accessibilityIdentifier("replay.slider")
             HStack {
@@ -81,22 +80,16 @@ struct DayReplayView: View {
                     playing.toggle()
                 } label: {
                     Image(systemName: playing ? "pause.fill" : "play.fill")
-                        .font(.title2)
-                        .frame(width: 44, height: 44)
                 }
-                .buttonStyle(.borderedProminent)
-                .clipShape(Circle())
+                .buttonStyle(RoundIconButtonStyle(dark: true, size: 48))
                 .accessibilityLabel(playing ? "Pause" : "Abspielen")
                 .accessibilityIdentifier("replay.play")
-                Picker("Tempo", selection: $factor) {
-                    ForEach(Self.factors, id: \.1) { Text($0.0).tag($0.1) }
-                }
-                .pickerStyle(.segmented)
+                GroupPicker(selection: $factor, options: Self.factors.map { ($0.1, $0.0) })
             }
         }
-        .padding()
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
-        .padding()
+        .tint(Theme.cobalt)
+        .card(padding: Spacing.l, radius: Radius.xl, raised: true)
+        .padding(Spacing.m)
     }
 
     private func activity(_ s: Segment, _ resort: Resort) -> String {
@@ -110,7 +103,9 @@ struct DayReplayView: View {
         let step: Duration = .milliseconds(50)
         while playing, !Task.isCancelled {
             try? await Task.sleep(for: step)
-            time = min(time + 0.05 * factor, duration)
+            // Pausen laufen zehnmal so schnell: Beim Mittagessen gibt es nichts zu sehen.
+            let resting = DayTimeline.segment(containing: index, in: segments)?.kind == .pause
+            time = min(time + 0.05 * factor * (resting ? 10 : 1), duration)
             if time >= duration { playing = false }
         }
     }

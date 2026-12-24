@@ -7,24 +7,21 @@ struct LiveDayView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var data: TrackData?
     @State private var isAnalyzing = false
+    @State private var selection: MapSelection?
 
     private var tracking: TrackingService { environment.tracking }
 
     var body: some View {
-        List {
-            Group {
-                if let day = tracking.activeDay ?? lastDay, let data {
-                    content(day, data, DaySummary(segments: data.segments))
-                } else if isAnalyzing || tracking.isRecording {
-                    ProgressView("Fahrten werden ausgewertet …")
-                        .frame(maxWidth: .infinity)
-                } else {
-                    Text("Keine laufende Aufnahme").foregroundStyle(Theme.textSecondary)
-                }
+        PageScroll {
+            if let day = tracking.activeDay ?? lastDay, let data {
+                content(day, data, DaySummary(segments: data.segments))
+            } else if isAnalyzing || tracking.isRecording {
+                ProgressView("Fahrten werden ausgewertet …").frame(maxWidth: .infinity, minHeight: 200)
+            } else {
+                Text("Keine laufende Aufnahme").foregroundStyle(Theme.textSecondary)
             }
-            .themedRow()
         }
-        .appScreen()
+        .background { AppBackground() }
         .navigationTitle("Bisherige Fahrten")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("live.day")
@@ -40,6 +37,11 @@ struct LiveDayView: View {
             }
         }
         .refreshable { await analyze() }
+        .sheet(item: $selection) { item in
+            if let resort = environment.resort(id: data?.resortID) ?? environment.defaultResort {
+                ElementDetailSheet(resort: resort, selection: item).presentationDetents([.medium, .large])
+            }
+        }
         .task { if data == nil { await analyze() } }
     }
 
@@ -60,38 +62,40 @@ struct LiveDayView: View {
     private func content(_ day: SkiDayRecord, _ data: TrackData, _ summary: DaySummary) -> some View {
         let resort = environment.resort(id: data.resortID) ?? environment.defaultResort
         let m = tracking.metrics
-        Section {
-            StatGroup(title: "Bisher") {
-                StatCell(title: "Abfahrten", value: "\(summary.runs.count)")
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            VStack(alignment: .leading, spacing: 0) {
+                BigNumber(formatted: Format.altitude(m.descent), style: .hero)
+                Text("bergab seit \(day.startDate.formatted(date: .omitted, time: .shortened))")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+            }
+            TileGrid(columns: 2) {
+                StatTile(title: "Abfahrten", value: "\(summary.runs.count)")
                     .accessibilityIdentifier("live.runCount")
-                StatCell(title: "Liftfahrten", value: "\(summary.lifts.count)")
-                StatCell(title: "Strecke", value: Format.distance(m.distance))
-                StatCell(title: "Höchsttempo", value: Format.speed(m.maxSpeed), highlight: Theme.record)
-                StatCell(title: "Bergab", value: Format.altitude(m.descent))
-                StatCell(title: "Bergauf", value: Format.altitude(m.ascent))
+                StatTile(title: "Lifte", value: "\(summary.lifts.count)")
+                StatTile(title: "Spitze", value: Format.speed(m.maxSpeed))
+                StatTile(title: "Strecke", value: Format.distance(m.distance))
             }
             NavigationLink {
                 DayMapView(day: day, data: data)
             } label: {
-                Label("Auf der Karte zeigen", systemImage: "map").foregroundStyle(Theme.accent)
+                Label("Auf der Karte zeigen", systemImage: "map")
             }
-        } header: {
-            Text("Seit \(day.startDate.formatted(date: .omitted, time: .shortened))")
-        } footer: {
-            if let asOf = data.asOf {
-                Text("Stand \(asOf.formatted(date: .omitted, time: .shortened)). Zum Aktualisieren nach unten ziehen. Die Aufnahme läuft weiter.")
-            }
+            .buttonStyle(SecondaryButtonStyle())
         }
+        .card()
         if !data.segments.isEmpty {
-            Section("Tagesablauf") {
-                VStack(alignment: .leading, spacing: Spacing.s) {
-                    SegmentTimeline(segments: data.segments)
-                    SegmentLegend(kinds: SegmentKind.allCases.filter { summary.time($0) > 0 })
-                }
-                .padding(.vertical, Spacing.xs)
+            VStack(alignment: .leading, spacing: Spacing.m) {
+                Text("Wie die Zeit verging").font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                SegmentTimeline(segments: data.segments)
+                SegmentLegend(kinds: SegmentKind.allCases.filter { summary.time($0) > 0 })
             }
+            .card()
         }
-        DayRunsSection(day: day, segments: data.segments, summary: summary, resort: resort, data: data)
+        DayRunsCards(day: day, segments: data.segments, summary: summary, resort: resort, data: data, onSelect: { selection = $0 })
+        if let asOf = data.asOf {
+            Text("Stand \(asOf.formatted(date: .omitted, time: .shortened)). Zum Aktualisieren nach unten ziehen. Die Aufnahme läuft weiter.")
+                .font(.footnote).foregroundStyle(Theme.textSecondary)
+        }
     }
 }
 
