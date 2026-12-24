@@ -23,6 +23,14 @@ nonisolated struct FallDetector: Sendable {
         /// Erst so viele Messungen in Folge mit Bewegung gelten als Weiterfahren. Im Liegen schirmt der Körper das GPS ab, und
         /// einzelne Werte springen.
         var movingFixes = 3
+        /// Orte bis zu dieser Genauigkeit (m) gelten als genau. Gröbere zählen bis zum zweiten Wert, wenn ihr Tempo verlässlich ist (m/s): Wer
+        /// auf dem iPhone liegt, schirmt das GPS ab.
+        var fineAccuracy = 30.0
+        var coarseAccuracy = 60.0
+        var maxSpeedAccuracy = 2.0
+        /// Kommt so lange (s) gar kein Ort, läuft die Zeit mit dem Barometer weiter. Ändert sich die Höhe um mehr (m), wird gefahren.
+        var fixTimeout: TimeInterval = 10
+        var maxAltitudeChange = 8.0
         /// Kein Alarm so nah an einer Lift-Talstation (m).
         var liftBaseRadius = 120.0
         /// Nach einem Hinweis so lange (s) keinen weiteren.
@@ -69,6 +77,9 @@ nonisolated struct FallDetector: Sendable {
 
     private var recent: [(Date, Double)] = []
     private var candidate: (time: Date, at: GeoPoint, speed: Double)?
+    private var lastFix: Date?
+    /// Barometer-Höhe beim ersten Wert nach dem Halt.
+    private var altitudeAtStop: Double?
     /// Messungen mit Bewegung in Folge seit dem Halt.
     private var moved = 0
     private var lastAlert: Date?
@@ -103,8 +114,8 @@ nonisolated struct FallDetector: Sendable {
 
     /// Fährt nach dem Hinweis `alert` wieder jemand weiter? Dann war es kein Sturz, oder er ist glimpflich ausgegangen.
     mutating func hasRecovered(from alert: Alert, _ r: LocationReading) -> Bool {
-        guard r.horizontalAccuracy <= 30, let v = r.speed, v >= tuning.recoveredSpeed,
-              GeoMath.distance(alert.coordinate, r.coordinate) >= tuning.recoveredDistance else { ridingSince = nil; return false }
+        guard isUsable(r), let v = r.speed, v >= tuning.recoveredSpeed,
+              GeoMath.distance(alert.coordinate, r.coordinate) - max(0, r.horizontalAccuracy - tuning.fineAccuracy) >= tuning.recoveredDistance else { ridingSince = nil; return false }
         let since = ridingSince ?? r.timestamp
         ridingSince = since
         guard r.timestamp.timeIntervalSince(since) >= tuning.recoveredFor else { return false }
@@ -112,35 +123,67 @@ nonisolated struct FallDetector: Sendable {
         return true
     }
 
+    /// Genau genug für Tempo und Ort, auch bei schlechtem Empfang.
+    func isUsable(_ r: LocationReading) -> Bool {
+        r.horizontalAccuracy >= 0 && (r.horizontalAccuracy <= tuning.fineAccuracy
+            || (r.horizontalAccuracy <= tuning.coarseAccuracy && (r.speedAccuracy ?? .infinity) <= tuning.maxSpeedAccuracy))
+    }
+
     /// Verarbeitet eine GPS-Messung; gibt einen Hinweis zurück, wenn ein Sturz wahrscheinlich ist.
     mutating func process(_ r: LocationReading) -> Alert? {
-        guard r.horizontalAccuracy <= 30, let v = r.speed, v >= 0 else { return nil }
         let t = r.timestamp
-        recent.append((t, v))
-        recent.removeAll { t.timeIntervalSince($0.0) > tuning.stopWithin + 1 }
-
         if let c = candidate {
-            if GeoMath.distance(c.at, r.coordinate) > tuning.stillRadius || v > tuning.stillSpeed * 2 {
+            // Unbrauchbare Orte sagen nichts, auch nicht, dass sich jemand bewegt
+            guard r.horizontalAccuracy >= 0, r.horizontalAccuracy <= tuning.coarseAccuracy else { return nil }
+            lastFix = t
+            let isFine = r.horizontalAccuracy <= tuning.fineAccuracy
+            let radius = tuning.stillRadius + (isFine ? 0 : r.horizontalAccuracy)
+            if GeoMath.distance(c.at, r.coordinate) > radius || (isFine && (r.speed ?? 0) > tuning.stillSpeed * 2) {
                 moved += 1
-                if moved >= tuning.movingFixes { candidate = nil }   // wieder unterwegs: kein Sturz
+                if moved >= tuning.movingFixes { drop() }   // wieder unterwegs: kein Sturz
                 return nil
             }
             moved = 0
-            if t.timeIntervalSince(c.time) >= tuning.stillFor {
-                candidate = nil
-                guard impactConfirms(around: c.time) else { return nil }
-                lastAlert = t
-                return Alert(time: c.time, coordinate: c.at, speedBefore: c.speed)
-            }
-            return nil
+            return finish(c, at: t)
         }
+        guard isUsable(r), let v = r.speed, v >= 0 else { return nil }
+        recent.append((t, v))
+        recent.removeAll { t.timeIntervalSince($0.0) > tuning.stopWithin + 1 }
         if let last = lastAlert, t.timeIntervalSince(last) < tuning.cooldown { return nil }
         guard v <= tuning.stillSpeed,
               let fast = recent.filter({ t.timeIntervalSince($0.0) <= tuning.stopWithin }).map(\.1).max(),
-              fast >= tuning.fastSpeed else { return nil }
-        guard !liftBases.contains(where: { GeoMath.distance($0, r.coordinate) < tuning.liftBaseRadius }) else { return nil }
+              fast >= tuning.fastSpeed + (r.horizontalAccuracy <= tuning.fineAccuracy ? 0 : 2 * (r.speedAccuracy ?? 0)) else { return nil }
+        let nearLift = tuning.liftBaseRadius + max(0, r.horizontalAccuracy - tuning.fineAccuracy)
+        guard !liftBases.contains(where: { GeoMath.distance($0, r.coordinate) < nearLift }) else { return nil }
         candidate = (t, r.coordinate, fast)
+        lastFix = t
+        altitudeAtStop = nil
         moved = 0
         return nil
+    }
+
+    /// Das Barometer läuft auch ohne GPS weiter: Liegt jemand auf dem iPhone, kommt oft gar kein Ort mehr.
+    mutating func process(_ r: AltitudeReading) -> Alert? {
+        guard let c = candidate else { return nil }
+        let start = altitudeAtStop ?? r.relativeAltitude
+        altitudeAtStop = start
+        if abs(r.relativeAltitude - start) > tuning.maxAltitudeChange { drop(); return nil }
+        // Kommen Orte, entscheiden sie. War der letzte schon in Bewegung, eher nicht liegen geblieben.
+        guard moved == 0, r.timestamp.timeIntervalSince(lastFix ?? c.time) >= tuning.fixTimeout else { return nil }
+        return finish(c, at: r.timestamp)
+    }
+
+    private mutating func finish(_ c: (time: Date, at: GeoPoint, speed: Double), at t: Date) -> Alert? {
+        guard t.timeIntervalSince(c.time) >= tuning.stillFor else { return nil }
+        drop()
+        guard impactConfirms(around: c.time) else { return nil }
+        lastAlert = t
+        return Alert(time: c.time, coordinate: c.at, speedBefore: c.speed)
+    }
+
+    private mutating func drop() {
+        candidate = nil
+        altitudeAtStop = nil
+        moved = 0
     }
 }

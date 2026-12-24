@@ -113,6 +113,31 @@ struct Phase7Tests {
         #expect(alerts.first?.speedBefore == 14)
     }
 
+    /// Wer auf dem iPhone liegt, schirmt das GPS ab: grobe Orte oder gar keine mehr.
+    @Test func alertsWithPoorOrLostGPSAfterTheFall() {
+        func fall() -> FallDetector {
+            var d = FallDetector()
+            for s in 0..<10 { _ = d.process(reading(Double(s), speed: 14, at: slope)) }
+            _ = d.process(reading(10, speed: 0.2, at: slope))
+            return d
+        }
+        func height(_ t: Double, _ h: Double) -> AltitudeReading {
+            AltitudeReading(timestamp: Date(timeIntervalSince1970: t), relativeAltitude: h, pressure: nil)
+        }
+        var coarse = fall(), lost = fall(), riding = fall()
+        var coarseAlerts = 0, lostAlerts = 0, ridingAlerts = 0
+        for s in 11..<80 {
+            var r = reading(Double(s), speed: 1.5, at: GeoMath.destination(from: slope, bearing: Double(s * 50), distance: 30))
+            r.horizontalAccuracy = 45
+            if coarse.process(r) != nil { coarseAlerts += 1 }
+            if lost.process(height(Double(s), 0)) != nil { lostAlerts += 1 }
+            if riding.process(height(Double(s), s < 25 ? 0 : Double(25 - s) * 3)) != nil { ridingAlerts += 1 }
+        }
+        #expect(coarseAlerts == 1)
+        #expect(lostAlerts == 1)
+        #expect(ridingAlerts == 0)   // im Funkloch weitergefahren
+    }
+
     @Test func stopAndSkiOnDoesNotAlert() {
         var r = (0..<10).map { reading(Double($0), speed: 14, at: slope) }
         r += (10..<30).map { reading(Double($0), speed: 0.3, at: slope) }
@@ -151,7 +176,10 @@ struct Phase7Tests {
         let log = try await ReplayParser.load(contentsOf: item.url)
         var d = FallDetector(resort: try ResortLoader().load("ischgl"))
         var alerts = 0
-        for e in log.entries { if case .location(let r) = e.event, d.process(r) != nil { alerts += 1 } }
+        for e in log.entries {
+            if case .location(let r) = e.event, d.process(r) != nil { alerts += 1 }
+            if case .altitude(let r) = e.event, d.process(r) != nil { alerts += 1 }
+        }
         #expect(alerts == 0)
     }
 

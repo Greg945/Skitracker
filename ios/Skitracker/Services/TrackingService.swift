@@ -154,7 +154,7 @@ final class TrackingService {
     var unansweredFall: Date? {
         guard let alert = fallAlert, let raised = fallRaised, Date.now.timeIntervalSince(raised) >= Self.fallAnswerTime else { return nil }
         // Gerade wieder in Fahrt: noch nichts melden, der Hinweis verschwindet gleich von selbst.
-        if let r = latestLocation, r.horizontalAccuracy <= 30, (r.speed ?? 0) >= fallDetector.tuning.recoveredSpeed,
+        if let r = latestLocation, fallDetector.isUsable(r), (r.speed ?? 0) >= fallDetector.tuning.recoveredSpeed,
            Date.now.timeIntervalSince(r.timestamp) < 15 { return nil }
         return alert.time
     }
@@ -502,6 +502,14 @@ final class TrackingService {
         for source in pausables where source.isPaused != paused { source.isPaused = paused }
     }
 
+    private func checkFall(_ event: SensorEvent) -> FallDetector.Alert? {
+        switch event {
+        case .location(let r): fallDetector.process(r)
+        case .altitude(let r): fallDetector.process(r)
+        default: nil
+        }
+    }
+
     private func handle(_ event: SensorEvent) {
         workingSensors.record(event)
         switch event {
@@ -567,11 +575,11 @@ final class TrackingService {
                 log(.safety, "Hinweis zurückgenommen: wieder in Fahrt")
                 onFallCleared?()
             }
-            if mode.usesSkiSafetyRules, automationSettings().fallHint, let alert = fallDetector.process(r) {
-                fallAlert = alert
-                log(.safety, "Hinweis: aus \(Int(alert.speedBefore * 3.6)) km/h abrupt angehalten")
-                onFall?(alert)
-            }
+        }
+        if mode.usesSkiSafetyRules, automationSettings().fallHint, let alert = checkFall(event) {
+            fallAlert = alert
+            log(.safety, "Hinweis: aus \(Int(alert.speedBefore * 3.6)) km/h abrupt angehalten")
+            onFall?(alert)
         }
         let now = Date.now
         if now.timeIntervalSince(lastHeartbeat) >= Self.heartbeatInterval {
