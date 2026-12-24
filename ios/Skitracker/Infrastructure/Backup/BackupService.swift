@@ -46,6 +46,8 @@ nonisolated struct BackupFile: Codable, Sendable {
 
 final class BackupService {
     private let repository: DayRepository
+    /// Tage aus der zuletzt eingespielten Datei, deren Punkte nicht lesbar waren (beschädigt oder aus einer neueren App).
+    private(set) var unreadableDays: [Date] = []
 
     init(repository: DayRepository) {
         self.repository = repository
@@ -94,7 +96,11 @@ final class BackupService {
         }
         let context = repository.context
         var imported = 0
+        unreadableDays = []
         for d in file.days where try repository.day(id: d.id) == nil {
+            let points = TrackPointCodec.decode(d.points)
+            // Nicht als leeren Tag anlegen: Er würde später den guten Stand mit derselben ID aussperren.
+            guard !points.isEmpty || d.pointCount == 0 else { unreadableDays.append(d.startDate); continue }
             let day = SkiDayRecord(id: d.id, startDate: d.startDate, isActive: false, resortID: d.resortID)
             day.endDate = d.endDate; day.note = d.note
             day.distance = d.distance; day.movingTime = d.movingTime; day.maxSpeed = d.maxSpeed
@@ -102,7 +108,6 @@ final class BackupService {
             day.maxAltitude = d.maxAltitude; day.minAltitude = d.minAltitude; day.pointCount = d.pointCount
             day.mode = d.mode.flatMap(TrackingMode.init(rawValue:)) ?? .ski
             context.insert(day)
-            let points = TrackPointCodec.decode(d.points)
             if let first = points.first {
                 let chunk = TrackChunkRecord(index: 0, startDate: first.timestamp,
                                              pointCount: points.count, payload: d.points)

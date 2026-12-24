@@ -116,6 +116,25 @@ struct PersistenceTests {
         #expect(target.storedSegments(of: imported) != nil)   // Abschnitte neu berechnet
     }
 
+    /// Unlesbare Punkte: Der Tag wird gemeldet statt leer angelegt, ein guter Stand lässt sich danach noch einspielen.
+    @Test func unreadableBackupDayDoesNotBlockAGoodOne() throws {
+        let source = try makeRepository()
+        let day = try source.startDay(at: .now)
+        var engine = engineWithPoints(120)
+        try source.finish(day, engine: engine, remaining: engine.drainPoints())
+        let good = try BackupService(repository: source).makeFile(appVersion: "test")
+        var broken = good
+        broken.days[0].points = Data([99, 1, 2, 3])
+
+        let target = try makeRepository()
+        let backup = BackupService(repository: target)
+        #expect(try backup.importData(BackupService.encode(broken)) == 0)
+        #expect(backup.unreadableDays.count == 1)
+        #expect(try target.allDays().isEmpty)
+        #expect(try backup.importData(BackupService.encode(good)) == 1)
+        #expect(backup.unreadableDays.isEmpty)
+    }
+
     @Test func staleSegmentsAreRecomputed() throws {
         let repo = try makeRepository()
         let day = try repo.startDay(at: .now)

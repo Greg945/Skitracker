@@ -7,7 +7,9 @@ Sichert alle Skitage in eine Datei und liest sie wieder ein (Pflicht, weil Daten
 
 ## Verhalten
 - Einstellungen → Export: JSON-Datei über das Teilen-Menü / Dateien.
-- Import: Datei wählen, vorhandene Tage (gleiche ID) werden nicht doppelt angelegt.
+- Import: Datei wählen, vorhandene Tage (gleiche ID) werden nicht doppelt angelegt. Tage, deren Punkte sich nicht lesen lassen (beschädigt
+  oder aus einer neueren App), werden mit Datum gemeldet und ausgelassen (seit iOS 4.40, Android prüfen); vorher entstand ein leerer Tag, der
+  den guten Stand später aussperrte.
 - Format in `docs/formats.md`; Abschnitte werden nach dem Import neu berechnet.
 - **Automatisch** (seit iOS 4.0, Standard an): nach jedem Skitag eine Datei nach „Auf meinem iPhone → Skitracker →
   Backups“. Die letzten 3 bleiben, dazu seit iOS 4.17 immer die größte: Nach einem Datenverlust würden sonst drei neue Skitage

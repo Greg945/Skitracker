@@ -324,7 +324,13 @@ struct SettingsView: View {
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
             let count = try environment.backup.importData(Data(contentsOf: url))
-            backupMessage = "\(count) Skitag(e) importiert."
+            let unreadable = environment.backup.unreadableDays
+            var message = count == 0 && unreadable.isEmpty ? String(localized: "Alle Skitage aus dieser Datei sind schon da.")
+                : count == 1 ? String(localized: "1 Skitag eingespielt.") : String(localized: "\(count) Skitage eingespielt.")
+            if !unreadable.isEmpty {
+                message += " " + String(localized: "Nicht lesbar: \(unreadable.map { $0.formatted(date: .numeric, time: .omitted) }.formatted()). Aktualisiere die App oder nimm ein älteres Backup.")
+            }
+            backupMessage = message
         } catch {
             backupMessage = "Import fehlgeschlagen: \(error.localizedDescription)"
         }
