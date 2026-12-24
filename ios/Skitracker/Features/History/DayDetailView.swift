@@ -586,6 +586,8 @@ struct SegmentDetailView: View {
     var data: TrackData?
     @State private var comparison: PisteComparison?
     @State private var duel: RunDuel?
+    /// Gefälle an der schnellsten Stelle (nur Abfahrten).
+    @State private var slope: TopSpeedSlope?
 
     var body: some View {
         let resort = environment.resort(id: data?.resortID ?? day.resortID) ?? (data != nil ? environment.defaultResort : nil)
@@ -596,7 +598,10 @@ struct SegmentDetailView: View {
             }
             if let duel, let comparison { RunDuelCard(duel: duel, otherDate: comparison.bestOtherDate) }
             if let resort, let matches = segment.matches, !matches.isEmpty { elements(matches, resort) }
-            FoldCard("Alle Zahlen", identifier: "segment.numbers") { numbers } footer: { Text("\(segment.pointCount) GPS-Punkte") }
+            FoldCard("Alle Zahlen", identifier: "segment.numbers") { numbers } footer: {
+                Text(slope == nil ? "\(segment.pointCount) GPS-Punkte"
+                     : "\(segment.pointCount) GPS-Punkte. Das GPS misst waagrecht, am Hang ist man etwas schneller: geschätzt aus dem Gefälle des Geländes. „Spitze“ bleibt der gemessene Wert.")
+            }
         }
         .background { AppBackground() }
         .navigationTitle(title)
@@ -604,6 +609,9 @@ struct SegmentDetailView: View {
         .accessibilityIdentifier("segment.detail")
         .task(id: segment.start) {
             comparison = compare()
+            if let terrain = environment.terrain(resortID: data?.resortID ?? day.resortID ?? "") {
+                slope = TopSpeedSlope(segment, points: data?.points ?? environment.repository.points(of: day), terrain: terrain)
+            }
             duel = await loadDuel()
         }
     }
@@ -674,6 +682,10 @@ struct SegmentDetailView: View {
                 StatCell(title: "Höchsttempo", value: Format.speed(segment.maxSpeed))
             } else if segment.ascent > 0 {
                 StatCell(title: "Gegenanstiege", value: Format.altitude(segment.ascent))
+            }
+            if let slope {
+                StatCell(title: "Gefälle bei der Spitze", value: "\(Int(slope.gradient.rounded())) %")
+                StatCell(title: "Spitze am Hang", value: "≈ " + Format.speed(slope.speed))
             }
         }
     }

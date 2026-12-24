@@ -39,6 +39,9 @@ Zeigt je Abfahrt Heatmap und Höhenprofil, sammelt Rekorde und gefahrene Pisten.
   Kurzinfo), zweites Antippen öffnet. Auf Heute (Tafel → Fahrten) und im Tagesdetail.
   Auf Heute bekommt jede fertige Abfahrt ihre Piste schon unterwegs (iOS seit Build 35, gerechnet nur bei offener Tafel). Die
   laufende bleibt ohne Farbe und zählt nicht als „Abseits“; das steht nur bei Abfahrten, die wirklich neben den Pisten lagen.
+- **Spitze am Hang** (seit iOS 4.64, `TopSpeedSlope`, Android ⏳; Abfahrt → „Alle Zahlen“): Gefälle an der schnellsten Stelle (Geländemodell, 30 m davor bis 30 m
+  danach) und das geschätzte Tempo entlang des Hangs = Spitze · √(1 + Gefälle²). Annahme: iOS meldet waagrechtes Tempo; Apple sagt es nicht. Deshalb nur ein
+  Zusatzwert, „Spitze“ und Rekorde bleiben gemessen.
 - **Höchsttempo einer Abfahrt**: „Spitze“, Höhenprofil und Kartenmarke nennen dieselbe Zahl (drei Messungen lang gehalten).
 - **Kacheln mit Mini-Grafik (seit 3.0, auf iOS bis 3.5)**: Bergab (Balken je Abfahrt, höchste hervorgehoben), Strecke (kumulierte
   Linie), Abfahrten (Punktreihe), Zeit (geteilt Piste/Lift/Pause), Spitze (Linie, höchster Punkt markiert,
