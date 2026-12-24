@@ -30,7 +30,10 @@ struct MountainView: View {
         let tracking: TrackingService = environment.tracking
         guard tracking.isRecording, tracking.mode == .ski, let resort = environment.defaultResort else { today = [:]; return }
         let matches = await tracking.matchFinishedRuns(known: today, resort: resort)
-        if !Task.isCancelled { today = matches }
+        guard !Task.isCancelled else { return }
+        // Verschiebt sich der Beginn einer Abfahrt nachträglich, soll die alte Fassung nicht doppelt zählen.
+        let starts = Set(tracking.segments.filter { $0.kind == .run }.map(\.start))
+        today = matches.filter { starts.contains($0.key) }
     }
 
     var body: some View {

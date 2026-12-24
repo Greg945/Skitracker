@@ -94,6 +94,14 @@ struct TrackingServiceTests {
         #expect(!day.isActive && day.distance == distance && day.pointCount == 40)
     }
 
+    /// Wer nach einem Sturz nicht antwortet, soll für die Crew sichtbar bleiben.
+    @Test func openFallAlertKeepsTheDayRunning() {
+        let now = Date.now
+        #expect(TrackingService.mayEndAutomatically(fallRaised: nil, now: now))
+        #expect(!TrackingService.mayEndAutomatically(fallRaised: now - 5 * 3600, now: now))
+        #expect(TrackingService.mayEndAutomatically(fallRaised: now - 13 * 3600, now: now))
+    }
+
     @Test func openDayIsOnlyOverOnAnotherDay() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Vienna")!

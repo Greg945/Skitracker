@@ -135,6 +135,14 @@ final class TrackingService {
     /// Weitergefahren, ohne zu antworten: Der Hinweis ist hinfällig.
     @ObservationIgnored var onFallCleared: (() -> Void)?
     @ObservationIgnored var battery: BatteryMeter?
+    /// Ein unbeantworteter Sturz hält den Skitag offen, denn mit ihm endete auch die Position für die Crew. Höchstens so lange, s:
+    /// Danach war es wohl ein übersehener Fehlalarm.
+    static let fallKeepsRecording: TimeInterval = 12 * 3600
+
+    static func mayEndAutomatically(fallRaised: Date?, now: Date) -> Bool {
+        fallRaised.map { now.timeIntervalSince($0) >= fallKeepsRecording } ?? true
+    }
+
     /// Wie lange der Akku noch reicht (jede Minute neu), nil ohne genug Messung oder beim Laden.
     private(set) var batteryOutlook: BatteryOutlook?
     @ObservationIgnored private var lastBatterySample = Date.distantPast
@@ -616,6 +624,7 @@ final class TrackingService {
         lastAutoStopCheck = time
         // Ohne Bewegung seit dem (Neu-)Start zählt die Ruhe ab jetzt, nicht ab Tagesbeginn: Sonst endet der Tag nach einem Neustart sofort.
         if lastMovement == nil { lastMovement = time }
+        guard Self.mayEndAutomatically(fallRaised: fallRaised, now: .now) else { return }
         if let lastMovement, autoStop.isForgotten(now: time, lastMovement: lastMovement) {
             finishAutomatically(.forgotten)
             return
