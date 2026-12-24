@@ -28,7 +28,8 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - **Höchsttempo des Tages** gehört zu einer Abfahrt: War man außerhalb der Abfahrten schneller (Auto, Skibus), gilt das der
   schnellsten Abfahrt (seit iOS 4.7).
 - **Strecke in GPS-Löchern** (seit iOS 4.44, `GapDistance`, Android ⏳): Über 10 s ohne Punkt zählt Tempo × Zeit nur zwischen Luftlinie und
-  dem 1,5-fachen davon; über 120 s die Luftlinie ab 100 m (vorher am Tag gar nichts). Nie bei mehr als 40 m/s. `ischgl_hard_day` mit 140 s
+  dem 1,5-fachen davon; über 120 s die Luftlinie ab 100 m (vorher am Tag gar nichts). Nie bei mehr als 40 m/s. Die Bewegungszeit wächst so mit, dass
+  „Ø in Bewegung“ gleich bleibt. `ischgl_hard_day` mit 140 s
   Funkloch: Tagesstrecke −2,0 % statt −6,3 %. Mit künstlichen Löchern von 30 bis 200 s sinkt der Fehler der Tagesstrecke um 34 bis 69 %.
 - **Schutz vor Abbruch** (seit iOS 4.7, `RecordingGuard`): Mit Standort „Immer“ weckt iOS die beendete App beim nächsten größeren
   Ortswechsel, und der Tag geht weiter. Unabhängig davon kommt 20 min nach dem letzten Lebenszeichen die Mitteilung

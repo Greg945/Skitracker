@@ -29,6 +29,7 @@ struct FilterTests {
         let before = engine.metrics.distance
         for s in 180...190 { engine.process(fix(Double(s), Double(s) * 10)) }   // 150 s ohne GPS
         #expect(abs(engine.metrics.distance - before - 1600) < 40)
+        #expect(abs(engine.metrics.averageMovingSpeed - 10) < 0.2)   // der Schnitt springt nicht
     }
 
     private let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000)

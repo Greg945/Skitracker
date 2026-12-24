@@ -212,7 +212,9 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
                 }
                 metrics.movingTime += dt
             } else if moving, dt > 0, !jumped {
-                metrics.distance += GapDistance.afterLongGap(straight: straight, duration: dt)
+                let way = GapDistance.afterLongGap(straight: straight, duration: dt)
+                metrics.movingTime += GapDistance.movingTime(for: way, duration: dt, average: metrics.averageMovingSpeed)
+                metrics.distance += way
             }
         }
         lastDopplerSpeed = doppler

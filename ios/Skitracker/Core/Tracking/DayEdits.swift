@@ -83,10 +83,17 @@ nonisolated struct DayEdits: Codable, Hashable, Sendable {
     static func totals(of points: [TrackPoint], tuning: SegmentTuning, end: Date?) -> Totals? {
         guard let first = points.first, let last = points.last, points.count >= 2 else { return nil }
         let all = SegmentDetector.makeSegment(.other, points, 0, points.count - 1, tuning)
-        var moving = 0.0
+        var moving = 0.0, inGaps = 0.0, gapTime = 0.0
         for (a, b) in zip(points, points.dropFirst()) {
             let dt = b.timestamp.timeIntervalSince(a.timestamp)
             if dt > 0, dt <= tuning.maxGapForDistance, b.speed >= tuning.stationarySpeed { moving += dt }
+            if dt > tuning.maxGapForDistance, max(a.speed, b.speed) >= tuning.stationarySpeed {
+                let way = GapDistance.afterLongGap(straight: GeoMath.distance(a.coordinate, b.coordinate), duration: dt)
+                if way > 0 { inGaps += way; gapTime += dt }
+            }
+        }
+        if inGaps > 0 {
+            moving += GapDistance.movingTime(for: inGaps, duration: gapTime, average: moving > 0 ? (all.distance - inGaps) / moving : 0)
         }
         let elevation = DayAnalyzer.elevation(of: points, tuning: tuning)
         let altitudes = points.map(\.altitude)

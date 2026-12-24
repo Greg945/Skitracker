@@ -22,4 +22,9 @@ nonisolated enum GapDistance {
     static func afterLongGap(straight: Double, duration: TimeInterval) -> Double {
         straight >= minJump && straight / duration <= maxSpeed ? straight : 0
     }
+
+    /// Wie lange man im Loch wohl in Bewegung war: so lange, wie die Strecke im bisherigen Schnitt dauert. So bleibt „Ø in Bewegung“ stehen.
+    static func movingTime(for way: Double, duration: TimeInterval, average: Double) -> TimeInterval {
+        way > 0 ? min(duration, average > 0 ? way / average : duration) : 0
+    }
 }
