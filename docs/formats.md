@@ -96,6 +96,7 @@ Referenz: `ios/Skitracker/Infrastructure/Backup/BackupService.swift`.
 
 Seit iOS 4.0 darf ein Tag `edits` haben (Korrekturen von Hand, `features/day-edit.md`):
 `{"trimStart": "<ISO 8601>", "trimEnd": "<ISO 8601>", "kinds": [{"start": "…", "end": "…", "kind": "run"}], "original": {…}}`.
+Seit iOS 4.5 dazu optional `"gpsAltitudeOnly": true` (Höhe nur aus dem GPS); fehlt = nein. Android ignoriert das Feld noch.
 `points` bleibt dabei ungekürzt; die Kennzahlen des Tages sind schon die korrigierten, `original` enthält die davor.
 
 Daten ISO 8601, Schlüssel sortiert. `fusedRuns` (seit iOS 2.3) fehlt, wenn ein Tag keine fusionierte Abfahrt hat.

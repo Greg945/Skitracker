@@ -6,7 +6,8 @@
 Hilft beim Prüfen ohne echten Skitag.
 
 ## Verhalten
-- Seit iOS 4.0 (Android 1.1) ist der Abschnitt „Entwickler“ versteckt: siebenmal auf die Version tippen blendet ihn ein und aus.
+- Der Abschnitt „Entwickler“ steht auf iOS seit 4.5 wieder immer in den Einstellungen (Gregs Wunsch). Von iOS 4.0 bis 4.4 und auf
+  Android (seit 1.1) ist er versteckt: siebenmal auf die Version tippen blendet ihn ein und aus.
   Läuft ein Testmodus, bleibt er auf Android sichtbar.
 - Einstellungen → Entwickler → **Sensoren live**: Rohwerte aller Sensoren mit Rate, Alter, Zählern.
 - **Sensor-Labor** (wie phyphox): 10 Sensoren mit Live-Kurven, CSV-Export, Experimente Hangneigung und Höhen-Vergleich.

@@ -11,9 +11,9 @@ struct SettingsView: View {
     @State private var backupMessage: String?
 
     private static let speeds: [(String, Double)] = [("1×", 1), ("60×", 60), ("300×", 300), ("Sofort", 0)]
-    /// Entwickler-Werkzeuge: erst nach siebenmal Tippen auf die Version.
-    @AppStorage("showDeveloperTools") private var showDeveloperTools = false
-    @State private var versionTaps = 0
+    @State private var query: String
+
+    init(query: String = "") { _query = State(initialValue: query) }
 
     var body: some View {
         NavigationStack {
@@ -28,135 +28,15 @@ struct SettingsView: View {
     }
 
     private var form: some View {
-        @Bindable var settings = environment.settings
-        return Form {
+        Form {
                 Group {
-                    UpdateSection()
-
-                    Section {
-                        NavigationLink {
-                            SettingsPage(title: "Genauigkeit & Akku") { PowerSettingsSection() }
-                        } label: {
-                            SettingsRow(title: "Genauigkeit & Akku", systemImage: "battery.75percent", tint: Theme.success,
-                                        value: environment.power.power.activeProfile().title)
-                        }
-                        .accessibilityIdentifier("settings.power")
-                        NavigationLink {
-                            SettingsPage(title: "Automatik & Sicherheit") { AutomationSettingsSection() }
-                        } label: {
-                            SettingsRow(title: "Automatik & Sicherheit", systemImage: "wand.and.stars", tint: Theme.accent,
-                                        value: automationSummary)
-                        }
-                        .accessibilityIdentifier("settings.automation")
-                        Toggle(isOn: Bindable(environment.mapSettings).lockScreen) {
-                            SettingsToggleLabel(title: "Tempo am Sperrbildschirm", systemImage: "lock.iphone", tint: Theme.accent)
-                        }
-                        .accessibilityIdentifier("settings.lockScreen")
-                        Toggle(isOn: $settings.usesBarometer) {
-                            SettingsToggleLabel(title: "Barometer benutzen", systemImage: "barometer", tint: Theme.accent)
-                        }
-                        .accessibilityIdentifier("settings.usesBarometer")
-                        .onChange(of: settings.usesBarometer) { environment.tracking.settingsChanged() }
-                    } header: {
-                        Text("Aufzeichnung")
-                    } footer: {
-                        Text(settings.usesBarometer
-                             ? "Misst das Barometer falsch, schalte es aus. Dann kommt die Höhe nur aus dem GPS, wie bei Android-Handys ohne Barometer."
-                             : "Die Höhe kommt nur aus dem GPS. Höhenmeter sind etwas ungenauer, Lifte werden ein paar Sekunden später erkannt.")
-                    }
-
-                    Section {
-                        Picker(selection: Bindable(environment.wayHome).base) {
-                            ForEach(WayHome.Base.allCases) { Text($0.title).tag($0) }
-                        } label: {
-                            SettingsToggleLabel(title: "Zuhause ist", systemImage: "house.fill", tint: Theme.accent)
-                        }
-                        .accessibilityIdentifier("settings.homeBase")
-                        Toggle(isOn: Bindable(environment.wayHome).remind) {
-                            SettingsToggleLabel(title: "An den Heimweg erinnern", systemImage: "bell.fill", tint: Theme.accent)
-                        }
-                        .accessibilityIdentifier("settings.homeReminder")
-                        Toggle(isOn: Bindable(environment.navigation).speaks) {
-                            SettingsToggleLabel(title: "Navi spricht", systemImage: "speaker.wave.2.fill", tint: Theme.accent)
-                        }
-                    } header: {
-                        Text("Am Berg")
-                    } footer: {
-                        Text("Während der Aufzeichnung kommt eine halbe Stunde, bevor der letzte Weg nach Hause schließt, eine Mitteilung.")
-                    }
-
-                    BackupSection(message: $backupMessage, onExport: exportBackup) { showImporter = true }
-
-                    Section {
-                        Toggle(isOn: Bindable(environment.mapSettings).onlineDetail) {
-                            SettingsToggleLabel(title: "Weltkarte online", systemImage: "globe.europe.africa", tint: Theme.accent)
-                        }
-                        .accessibilityIdentifier("settings.mapOnline")
-                    } header: {
-                        Text("Karte")
-                    } footer: {
-                        Text("Ischgl ist ganz an Bord und braucht nie Netz. Eingeschaltet lädt die Karte außerhalb davon Straßen und Orte nach.")
-                    }
-
-                    if showDeveloperTools {
-                        Section {
-                            NavigationLink { SensorLabView() } label: {
-                                SettingsRow(title: "Sensor-Labor", systemImage: "chart.xyaxis.line", tint: Theme.accent)
-                            }
-                            .accessibilityIdentifier("settings.lab")
-                            NavigationLink { SensorInspectorView() } label: {
-                                SettingsRow(title: "Sensoren live", systemImage: "waveform.path.ecg", tint: Theme.accent)
-                            }
-                            .accessibilityIdentifier("settings.sensors")
-                            NavigationLink { SensorDebugView() } label: {
-                                SettingsRow(title: "Replay-Diagnose", systemImage: "play.rectangle", tint: Theme.lift)
-                            }
-                            .accessibilityIdentifier("settings.diagnostics")
-                            NavigationLink { FusionCompareView() } label: {
-                                SettingsRow(title: "Fusion A/B", systemImage: "point.3.filled.connected.trianglepath.dotted", tint: Theme.accent)
-                            }
-                            .accessibilityIdentifier("settings.fusionCompare")
-                            NavigationLink {
-                                SettingsPage(title: "Testmodus") { testModeSection }
-                            } label: {
-                                SettingsRow(title: "Testmodus", systemImage: "testtube.2", tint: Theme.warning,
-                                            value: settings.replayFileName != nil ? "Replay"
-                                                : settings.walkingTest ? "Gehen" : "Aus")
-                            }
-                            .accessibilityIdentifier("settings.testMode")
-                        } header: {
-                            Text("Entwickler")
-                        } footer: {
-                            Text("Sensor-Labor: jeder Sensor einzeln mit Live-Kurven und CSV-Export (wie phyphox). Sensoren live: was die Aufzeichnung bekommt. Fusion A/B: echte Abfahrten mit Apple-Lage und mit Gyroskop rechnen und vergleichen. Dazu Replays und Testdaten.")
-                        }
-                    }
-
-                    Section("Info") {
-                        LabeledContent("Signatur gültig bis",
-                                       value: environment.signature.profile?.expirationDate
-                                           .formatted(date: .abbreviated, time: .shortened) ?? "unbekannt")
-                            .accessibilityIdentifier("settings.signature")
-                        LabeledContent("Version", value: AppVersion.display)
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                versionTaps += 1
-                                if versionTaps >= 7 { versionTaps = 0; showDeveloperTools.toggle() }
-                            }
-                            .accessibilityIdentifier("settings.version")
-                        NavigationLink("Was ist neu") {
-                            SettingsPage(title: "Was ist neu") {
-                                Section("Version \(AppVersion.display), \(AppVersion.date)") {
-                                    ForEach(AppVersion.changes, id: \.self) { Text($0).font(.subheadline) }
-                                }
-                            }
-                        }
-                        NavigationLink("Quellen und Lizenzen") { SourcesView() }
-                    }
+                    if query.trimmingCharacters(in: .whitespaces).isEmpty { allSections } else { searchResults }
                 }
                 .themedRow()
             }
             .appScreen()
             .navigationTitle("Einstellungen")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Einstellung suchen")
             .task { replays = environment.replayCatalog.items() }
             .task {
                 guard !environment.tracking.isRecording else { return }
@@ -170,6 +50,208 @@ struct SettingsView: View {
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
                 importBackup(result)
             }
+    }
+
+    @ViewBuilder
+    private var allSections: some View {
+        row(.update)
+
+        Section {
+            row(.power)
+            row(.automation)
+            row(.lockScreen)
+            row(.barometer)
+        } header: {
+            Text("Aufzeichnung")
+        } footer: {
+            Text(environment.settings.usesBarometer
+                 ? "Misst das Barometer falsch, schalte es aus. Dann kommt die Höhe nur aus dem GPS, wie bei Android-Handys ohne Barometer."
+                 : "Die Höhe kommt nur aus dem GPS. Höhenmeter sind etwas ungenauer, Lifte werden ein paar Sekunden später erkannt.")
+        }
+
+        Section {
+            row(.homeBase)
+            row(.homeReminder)
+            row(.navigationVoice)
+        } header: {
+            Text("Am Berg")
+        } footer: {
+            Text("Während der Aufzeichnung kommt eine halbe Stunde, bevor der letzte Weg nach Hause schließt, eine Mitteilung.")
+        }
+
+        row(.backup)
+
+        Section {
+            row(.mapOnline)
+        } header: {
+            Text("Karte")
+        } footer: {
+            Text("Ischgl ist ganz an Bord und braucht nie Netz. Eingeschaltet lädt die Karte außerhalb davon Straßen und Orte nach.")
+        }
+
+        Section {
+            row(.sensorLab)
+            row(.sensorsLive)
+            row(.replayDiagnostics)
+            row(.fusionCompare)
+            row(.testMode)
+        } header: {
+            Text("Entwickler")
+        } footer: {
+            Text("Sensor-Labor: jeder Sensor einzeln mit Live-Kurven und CSV-Export (wie phyphox). Sensoren live: was die Aufzeichnung bekommt. Fusion A/B: echte Abfahrten mit Apple-Lage und mit Gyroskop rechnen und vergleichen. Dazu Replays und Testdaten.")
+        }
+
+        Section("Info") {
+            row(.signature)
+            row(.version)
+            row(.whatsNew)
+            row(.sources)
+        }
+    }
+
+    /// Treffer der Suche: Zeilen der Hauptseite direkt bedienbar, der Rest als Link zur Unterseite.
+    @ViewBuilder
+    private var searchResults: some View {
+        let hits = SettingsItem.matching(query)
+        // Diese beiden bringen ihren eigenen Abschnitt mit
+        let own: [SettingsItem] = [.update, .backup]
+        let rows = hits.filter { !own.contains($0) }
+        if hits.isEmpty {
+            ContentUnavailableView.search(text: query)
+                .accessibilityIdentifier("settings.search.empty")
+        }
+        if !rows.isEmpty {
+            Section { ForEach(rows) { row($0) } }
+        }
+        ForEach(hits.filter(own.contains)) { row($0) }
+    }
+
+    @ViewBuilder
+    private func row(_ item: SettingsItem) -> some View {
+        @Bindable var settings = environment.settings
+        switch item {
+        case .update:
+            UpdateSection()
+        case .power:
+            NavigationLink { page(.power) } label: {
+                SettingsRow(title: "Genauigkeit & Akku", systemImage: "battery.75percent", tint: Theme.success,
+                            value: environment.power.power.activeProfile().title)
+            }
+            .accessibilityIdentifier("settings.power")
+        case .automation:
+            NavigationLink { page(.automation) } label: {
+                SettingsRow(title: "Automatik & Sicherheit", systemImage: "wand.and.stars", tint: Theme.accent,
+                            value: automationSummary)
+            }
+            .accessibilityIdentifier("settings.automation")
+        case .lockScreen:
+            Toggle(isOn: Bindable(environment.mapSettings).lockScreen) {
+                SettingsToggleLabel(title: "Tempo am Sperrbildschirm", systemImage: "lock.iphone", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.lockScreen")
+        case .barometer:
+            Toggle(isOn: $settings.usesBarometer) {
+                SettingsToggleLabel(title: "Barometer benutzen", systemImage: "barometer", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.usesBarometer")
+            .onChange(of: settings.usesBarometer) { environment.tracking.settingsChanged() }
+        case .homeBase:
+            Picker(selection: Bindable(environment.wayHome).base) {
+                ForEach(WayHome.Base.allCases) { Text($0.title).tag($0) }
+            } label: {
+                SettingsToggleLabel(title: "Zuhause ist", systemImage: "house.fill", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.homeBase")
+        case .homeReminder:
+            Toggle(isOn: Bindable(environment.wayHome).remind) {
+                SettingsToggleLabel(title: "An den Heimweg erinnern", systemImage: "bell.fill", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.homeReminder")
+        case .navigationVoice:
+            Toggle(isOn: Bindable(environment.navigation).speaks) {
+                SettingsToggleLabel(title: "Navi spricht", systemImage: "speaker.wave.2.fill", tint: Theme.accent)
+            }
+        case .backup:
+            BackupSection(message: $backupMessage, onExport: exportBackup) { showImporter = true }
+        case .mapOnline:
+            Toggle(isOn: Bindable(environment.mapSettings).onlineDetail) {
+                SettingsToggleLabel(title: "Weltkarte online", systemImage: "globe.europe.africa", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.mapOnline")
+        case .sensorLab:
+            NavigationLink { SensorLabView() } label: {
+                SettingsRow(title: "Sensor-Labor", systemImage: "chart.xyaxis.line", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.lab")
+        case .sensorsLive:
+            NavigationLink { SensorInspectorView() } label: {
+                SettingsRow(title: "Sensoren live", systemImage: "waveform.path.ecg", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.sensors")
+        case .replayDiagnostics:
+            NavigationLink { SensorDebugView() } label: {
+                SettingsRow(title: "Replay-Diagnose", systemImage: "play.rectangle", tint: Theme.lift)
+            }
+            .accessibilityIdentifier("settings.diagnostics")
+        case .fusionCompare:
+            NavigationLink { FusionCompareView() } label: {
+                SettingsRow(title: "Fusion A/B", systemImage: "point.3.filled.connected.trianglepath.dotted", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.fusionCompare")
+        case .testMode:
+            NavigationLink { page(.testMode) } label: {
+                SettingsRow(title: "Testmodus", systemImage: "testtube.2", tint: Theme.warning,
+                            value: settings.replayFileName != nil ? "Replay" : settings.walkingTest ? "Gehen" : "Aus")
+            }
+            .accessibilityIdentifier("settings.testMode")
+        case .signature:
+            LabeledContent("Signatur gültig bis",
+                           value: environment.signature.profile?.expirationDate
+                               .formatted(date: .abbreviated, time: .shortened) ?? "unbekannt")
+                .accessibilityIdentifier("settings.signature")
+        case .version:
+            LabeledContent("Version", value: AppVersion.display)
+                .accessibilityIdentifier("settings.version")
+        case .whatsNew:
+            NavigationLink("Was ist neu") {
+                SettingsPage(title: "Was ist neu") {
+                    Section("Version \(AppVersion.display), \(AppVersion.date)") {
+                        ForEach(AppVersion.changes, id: \.self) { Text($0).font(.subheadline) }
+                    }
+                }
+            }
+        case .sources:
+            NavigationLink("Quellen und Lizenzen") { SourcesView() }
+        default:
+            if let target = item.page {
+                NavigationLink { page(target) } label: {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
+                        Text(item.title).foregroundStyle(Theme.textPrimary)
+                        Text(path(target)).font(.footnote).foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                .accessibilityIdentifier("settings.search.\(item.rawValue)")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func page(_ page: SettingsItem.Page) -> some View {
+        switch page {
+        case .power: SettingsPage(title: "Genauigkeit & Akku") { PowerSettingsSection() }
+        case .powerAdvanced: SettingsPage(title: "Erweitert") { PowerAdvancedSection() }
+        case .automation: SettingsPage(title: "Automatik & Sicherheit") { AutomationSettingsSection() }
+        case .testMode: SettingsPage(title: "Testmodus") { testModeSection }
+        }
+    }
+
+    private func path(_ page: SettingsItem.Page) -> String {
+        switch page {
+        case .power: "Genauigkeit & Akku"
+        case .powerAdvanced: "Genauigkeit & Akku → Erweitert"
+        case .automation: "Automatik & Sicherheit"
+        case .testMode: "Entwickler → Testmodus"
+        }
     }
 
     /// Replay statt echter Sensoren für „Heute“, Rohdaten mitschreiben.

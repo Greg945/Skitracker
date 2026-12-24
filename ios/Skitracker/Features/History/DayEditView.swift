@@ -1,12 +1,17 @@
 import SwiftUI
 
-/// Skitag korrigieren: Anfang und Ende abschneiden (Heimfahrt im Auto), Lift und Abfahrt tauschen.
+/// Skitag korrigieren: Anfang und Ende abschneiden (Heimfahrt im Auto), Lift und Abfahrt tauschen, ohne Barometer oder
+/// als Test beim Gehen neu berechnen.
 /// Die Aufzeichnung bleibt vollständig gespeichert, alles lässt sich zurücknehmen.
 struct DayEditView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     let day: SkiDayRecord
     @State private var edits = DayEdits()
+    @State private var mode = TrackingMode.ski
+    /// Punkte wie gespeichert
+    @State private var stored: [TrackPoint] = []
+    /// Punkte mit der gewählten Höhenquelle, ungekürzt
     @State private var points: [TrackPoint] = []
     @State private var segments: [Segment] = []
     @State private var suggestion: Date?
@@ -52,6 +57,24 @@ struct DayEditView: View {
                         } footer: {
                             Text("Antippen und die richtige Art wählen.")
                         }
+                        Section {
+                            if DayEdits.hasGPSAltitude(stored) {
+                                Toggle("Höhe nur aus dem GPS", isOn: Binding(get: { edits.usesGPSAltitudeOnly }, set: {
+                                    edits.gpsAltitudeOnly = $0 ? true : nil
+                                    recalculate()
+                                }))
+                                .accessibilityIdentifier("edit.gpsOnly")
+                            }
+                            Toggle("Test beim Gehen", isOn: Binding(get: { mode == .walkingTest }, set: {
+                                mode = $0 ? .walkingTest : .ski
+                                recalculate()
+                            }))
+                            .accessibilityIdentifier("edit.walkingTest")
+                        } header: {
+                            Text("Neu berechnen")
+                        } footer: {
+                            Text("„Höhe nur aus dem GPS“ rechnet den Tag, als hätte es kein Barometer gegeben. Ein Test beim Gehen zählt nicht in Statistik und Rekorden.")
+                        }
                         if !day.edits.isEmpty {
                             Section {
                                 Button("Alle Korrekturen zurücknehmen", systemImage: "arrow.uturn.backward", role: .destructive) { save(DayEdits()) }
@@ -85,11 +108,10 @@ struct DayEditView: View {
     }
 
     private func load() {
-        let repository = environment.repository
         edits = day.edits
-        points = repository.storedPoints(of: day)
-        let all = repository.analyzer(for: day).analyze(points).segments
-        segments = edits.apply(to: all)
+        mode = day.mode
+        stored = environment.repository.storedPoints(of: day)
+        let all = recalculate()
         from = edits.trimStart.map(share) ?? 0
         to = edits.trimEnd.map(share) ?? 1
         if let resort = environment.resort(id: day.resortID) {
@@ -97,9 +119,18 @@ struct DayEditView: View {
         }
     }
 
+    /// Höhe und Abschnitte mit der gewählten Höhenquelle und Art des Tages; gibt die erkannten Abschnitte zurück.
+    @discardableResult
+    private func recalculate() -> [Segment] {
+        points = VerticalReanalysis.analyze(edits.applyAltitudeSource(stored)).points
+        let all = environment.repository.analyzer(for: mode).analyze(points).segments
+        segments = edits.apply(to: all)
+        return all
+    }
+
     private func save(_ new: DayEdits) {
         do {
-            try environment.repository.setEdits(new, for: day)
+            try environment.repository.setEdits(new, mode: mode, for: day)
             dismiss()
         } catch {
             problem = error.localizedDescription

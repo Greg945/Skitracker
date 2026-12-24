@@ -1,6 +1,6 @@
 # Skitag korrigieren
 
-**Stand:** iOS ✅ seit 4.0 · Android ✅ seit 0.7 (Build 26)
+**Stand:** iOS ✅ seit 4.0, „Neu berechnen“ seit 4.5 (Build 41) · Android ✅ seit 0.7 (Build 26), „Neu berechnen“ ⏳
 
 ## Was es tut
 Bringt einen falsch aufgezeichneten Tag in Ordnung, z. B. wenn die Heimfahrt im Auto mitgezählt hat.
@@ -12,6 +12,12 @@ Bringt einen falsch aufgezeichneten Tag in Ordnung, z. B. wenn die Heimfahrt im 
   8 m/s, schlägt die App vor, die Heimfahrt abzuschneiden.
 - **Falsch erkannt:** Abschnitte ab 1 min lassen sich auf Abfahrt, Lift, Pause oder Gehen umstellen. Die Zuordnung zu
   Pisten und Liften rechnet danach neu.
+- **Neu berechnen** (seit iOS 4.5):
+  - **Höhe nur aus dem GPS:** Alle Punkte bekommen die geglättete GPS-Höhe, als hätte es kein Barometer gegeben. Höhenmeter,
+    höchster und tiefster Punkt, Abschnitte und Höhenverlauf ändern sich; Strecke, Zeit und Tempo bleiben. Fertig fusionierte
+    Abfahrten bleiben, wie sie sind. Der Schalter fehlt bei Tagen mit weniger als 15 brauchbaren GPS-Höhen (alte Aufzeichnungen).
+  - **Test beim Gehen:** macht aus einem Skitag einen Gehtest (Schwellwerte für Gehtempo, zählt nicht in Statistik und Rekorden)
+    oder umgekehrt. „Alle Korrekturen zurücknehmen“ ändert die Art des Tages nicht.
 - Die Aufzeichnung bleibt vollständig gespeichert. „Alle Korrekturen zurücknehmen“ stellt den Tag genau wieder her.
 - Korrekturen überstehen eine Neuberechnung und sind im Backup (`edits`, siehe `../formats.md`).
 

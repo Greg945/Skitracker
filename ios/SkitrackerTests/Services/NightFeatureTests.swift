@@ -131,6 +131,49 @@ struct NightFeatureTests {
         #expect(copy.edits.kinds == edits.kinds)
     }
 
+    @Test func recalculatingWithoutBarometerIsReversibleAndInTheBackup() async throws {
+        let (repo, day) = try await recordedDay()
+        let ascent = day.ascent, descent = day.descent, distance = day.distance, top = day.maxSpeed, runs = day.runCount
+        #expect(repo.points(of: day).contains { $0.altitudeSource == .barometer })
+        var edits = DayEdits()
+        edits.gpsAltitudeOnly = true
+        try repo.setEdits(edits, for: day)
+        #expect(repo.points(of: day).allSatisfy { $0.altitudeSource == .gps })
+        #expect(repo.storedPoints(of: day).contains { $0.altitudeSource == .barometer })   // Aufzeichnung unverändert
+        #expect(day.descent != descent && abs(day.descent - descent) < 0.2 * descent)
+        #expect(day.distance == distance && day.maxSpeed == top && day.runCount == runs)
+
+        let data = try BackupService(repository: repo).exportData(appVersion: "test")
+        let other = DayRepository(container: try PersistenceController.makeContainer(inMemory: true))
+        #expect(try BackupService(repository: other).importData(data) == 1)
+        let copy = try #require(try other.allDays().first)
+        #expect(copy.edits.usesGPSAltitudeOnly && abs(copy.descent - day.descent) < 0.01)
+        #expect(other.points(of: copy).allSatisfy { $0.altitudeSource == .gps })
+
+        try repo.setEdits(DayEdits(), for: day)
+        #expect(day.ascent == ascent && day.descent == descent && day.editsData == nil)
+    }
+
+    @Test func dayCanBecomeAWalkingTestAndBack() async throws {
+        let (repo, day) = try await recordedDay()
+        let runs = day.runCount, lifts = day.liftCount, distance = day.distance
+        try repo.setEdits(DayEdits(), mode: .walkingTest, for: day)
+        #expect(day.mode == .walkingTest && day.distance == distance)
+        try repo.setEdits(DayEdits(), mode: .ski, for: day)
+        #expect(day.mode == .ski && day.runCount == runs && day.liftCount == lifts)
+    }
+
+    @Test func editsFromOlderBackupsStillDecode() throws {
+        let old = try JSONDecoder().decode(DayEdits.self, from: Data(#"{"kinds":[]}"#.utf8))
+        #expect(old.isEmpty && !old.usesGPSAltitudeOnly)
+        // Zu wenige GPS-Höhen: Der Tag bleibt, wie er ist
+        var edits = DayEdits()
+        edits.gpsAltitudeOnly = true
+        let p = TrackPoint(timestamp: .now, coordinate: GeoPoint(latitude: 47, longitude: 10), altitude: 2000, speed: 5,
+                           horizontalAccuracy: 5, altitudeSource: .barometer)
+        #expect(edits.adjust([p, p]) == [p, p])
+    }
+
     @Test func cuttingEverythingIsRefused() async throws {
         let (repo, day) = try await recordedDay()
         let distance = day.distance

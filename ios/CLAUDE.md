@@ -536,6 +536,13 @@ Harte Regeln:
   Xcode-Build, 315 Unit-Tests am iPhone und die Veröffentlichung sind erledigt.
   Höchstens 3 Apps mit kostenloser Signatur: neben SideStore und Skitracker passt nur die Test-App **oder** der UI-Test-Runner.
   Nach dem Löschen der letzten App eines Kontos muss Greg ihm am iPhone neu vertrauen.
+- 24.12.2026: **Version 4.5 (Build 41): Einstellungen mit Suche, Barometer standardmäßig aus, Tag neu berechnen.** Jede Zeile der
+  Einstellungen ist ein `SettingsItem` (`SettingsView.row(_:)`), die Suche zeigt dieselben Zeilen (`SettingsItem.matching`); neue
+  Einstellungen dort eintragen. „Entwickler“ ist wieder immer sichtbar (kein 7× Tippen, `-showDeveloperTools` entfällt), „Maximal“
+  steht bei den Akku-Profilen. `DayEdits.gpsAltitudeOnly` und `DayRepository.setEdits(_:mode:for:)` rechnen einen Tag ohne Barometer
+  oder als Test beim Gehen neu. Korrigierte Punkte immer über `DayEdits.adjust` holen, nicht über `trim`. 321 Unit-Tests am iPhone
+  grün; UI-Tests angepasst und kompiliert, nicht gelaufen (kein Platz für den Runner neben SideStore und Skitracker). Ersatz zum
+  Ansehen: vorübergehender Unit-Test, der Ansichten in ein `UIWindow` legt und mit `drawHierarchy` als PNG in die Dokumente schreibt.
 
 ## Offene Fragen
 

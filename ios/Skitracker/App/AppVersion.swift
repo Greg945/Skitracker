@@ -4,11 +4,16 @@ import Foundation
 /// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
-    static let number = "4.4"
-    static let build = 40
+    static let number = "4.5"
+    static let build = 41
     static let date = "24.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.5: Einstellungen durchsuchen: oben „Barometer“, „Akku“ oder „Sensor“ eintippen",
+        "4.5: Testmodus, Sensor-Labor und die anderen Entwickler-Werkzeuge stehen wieder fest in den Einstellungen",
+        "4.5: Das Barometer ist jetzt von Haus aus aus, die Höhe kommt aus dem GPS (umschaltbar)",
+        "4.5: „Tag korrigieren“ rechnet einen Tag ohne Barometer oder als Test beim Gehen neu, rücknehmbar",
+        "4.5: „Maximal“ steht direkt bei den Akku-Profilen",
         "4.4: Höhe und Tempo genauer: ungenaues GPS lässt die Höhe nicht mehr stehen, ein Neustart der App zählt keine falschen Höhenmeter, höchster Punkt ohne schlechten Startwert, keine falschen Tempospitzen",
         "4.4: Neuer Schalter „Barometer benutzen“: ausgeschaltet kommt die Höhe nur aus dem GPS, wie bei Android-Handys ohne Barometer",
         "4.4: Ohne Barometer zählt „Heute“ die Lifte richtig, auch bei gedrosseltem GPS und nach einem Funkloch",

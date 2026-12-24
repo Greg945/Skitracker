@@ -8,6 +8,8 @@ nonisolated struct DayEdits: Codable, Hashable, Sendable {
     var trimEnd: Date?
     /// Von Hand geänderte Abschnitte.
     var kinds: [KindChange] = []
+    /// Höhe nur aus dem GPS, als hätte es kein Barometer gegeben (nil = nein; fehlt in Backups vor iOS 4.5).
+    var gpsAltitudeOnly: Bool?
     /// Werte des Tages vor der ersten Korrektur, zum Zurücknehmen.
     var original: Totals?
 
@@ -30,8 +32,24 @@ nonisolated struct DayEdits: Codable, Hashable, Sendable {
         var minAltitude: Double?
     }
 
-    var isEmpty: Bool { trimStart == nil && trimEnd == nil && kinds.isEmpty }
+    var isEmpty: Bool { trimStart == nil && trimEnd == nil && kinds.isEmpty && !usesGPSAltitudeOnly }
     var isTrimmed: Bool { trimStart != nil || trimEnd != nil }
+
+    var usesGPSAltitudeOnly: Bool { gpsAltitudeOnly ?? false }
+
+    /// Punkte so, wie sie nach den Korrekturen zählen. Danach `VerticalReanalysis` anwenden.
+    func adjust(_ points: [TrackPoint]) -> [TrackPoint] { trim(applyAltitudeSource(points)) }
+
+    /// Ohne Barometer: Alle Punkte gelten als GPS-Höhe, die `VerticalReanalysis` rechnet sie dann aus den gespeicherten
+    /// GPS-Höhen neu. Hat der Tag zu wenige davon (ältere Aufzeichnungen), bleibt er, wie er ist.
+    func applyAltitudeSource(_ points: [TrackPoint]) -> [TrackPoint] {
+        guard usesGPSAltitudeOnly, Self.hasGPSAltitude(points) else { return points }
+        return points.map { var p = $0; p.altitudeSource = .gps; return p }
+    }
+
+    static func hasGPSAltitude(_ points: [TrackPoint], tuning: VerticalTuning = .standard) -> Bool {
+        points.count { $0.gpsAltitude != nil && tuning.usableAccuracy(verticalAccuracy: $0.gpsVerticalAccuracy) != nil } >= tuning.referenceFixes
+    }
 
     func trim(_ points: [TrackPoint]) -> [TrackPoint] {
         guard isTrimmed else { return points }

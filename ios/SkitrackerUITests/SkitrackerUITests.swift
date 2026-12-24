@@ -9,7 +9,7 @@ final class SkitrackerUITests: XCTestCase {
     @MainActor
     func testReplayRunsInDiagnostics() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting", "YES", "-showDeveloperTools", "YES", "-trackingReplay", ""]
+        app.launchArguments = ["-uiTesting", "YES", "-trackingReplay", ""]
         app.launch()
 
         XCTAssertTrue(app.tabBars.buttons["Heute"].waitForExistence(timeout: 5))
@@ -157,7 +157,7 @@ final class SkitrackerUITests: XCTestCase {
         app.launchArguments = ["-uiTesting", "YES",
                                "-trackingReplay", "ischgl_fusion_demo.skireplay",
                                "-trackingReplaySpeed", "0",
-                               "-powerProfile", "technique", "-showDeveloperTools", "YES"]
+                               "-powerProfile", "technique"]
         app.launch()
         let start = app.buttons["today.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
@@ -344,7 +344,7 @@ final class SkitrackerUITests: XCTestCase {
     func testWorldMapLocationAndPlanMarker() throws {
         let app = XCUIApplication()
         // Fester Standort auf der Idalp, Blick nach Südosten (Richtung Greitspitze).
-        app.launchArguments = ["-uiTesting", "YES", "-showDeveloperTools", "YES", "-planLocation", "46.9800,10.3215,140", "-mapZoom", "3.5"]
+        app.launchArguments = ["-uiTesting", "YES", "-planLocation", "46.9800,10.3215,140", "-mapZoom", "3.5"]
         addUIInterruptionMonitor(withDescription: "Standort") { alert in
             for label in ["Beim Verwenden der App erlauben", "Allow While Using App", "Einmal erlauben", "Allow Once"]
             where alert.buttons[label].exists {
@@ -580,7 +580,7 @@ final class SkitrackerUITests: XCTestCase {
     @MainActor
     func testSensorLab() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTesting", "YES", "-showDeveloperTools", "YES"]
+        app.launchArguments = ["-uiTesting", "YES"]
         app.launch()
         openSettings(app)
         let lab = app.buttons["settings.lab"]
@@ -621,22 +621,30 @@ final class SkitrackerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "YES",
                                "-trackingReplay", "ischgl_synthetic_day.skireplay",
-                               "-trackingReplaySpeed", "60", "-showDeveloperTools", "YES"]
+                               "-trackingReplaySpeed", "60"]
         app.launch()
         openSettings(app)
         let powerPage = app.buttons["settings.power"]
         XCTAssertTrue(powerPage.waitForExistence(timeout: 5))
         attachScreenshot(app, name: "17a-Einstellungen-Gruppen")
+        // Suche: Schalter der Hauptseite direkt, Unterseiten als Link
+        let search = app.searchFields.firstMatch
+        search.tap(); search.typeText("Barometer")
+        XCTAssertTrue(app.switches["settings.usesBarometer"].waitForExistence(timeout: 5))
+        XCTAssertFalse(powerPage.exists)
+        attachScreenshot(app, name: "17c-Einstellungen-Suche")
+        search.buttons.firstMatch.tap()   // Text löschen
+        for label in ["Abbrechen", "Cancel", "Schließen", "Close"] where app.buttons[label].exists { app.buttons[label].firstMatch.tap(); break }
         powerPage.tap()
         let profile = app.buttons["settings.profile.batterySaver"]
         XCTAssertTrue(profile.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["settings.profile.technique"].exists)
-        XCTAssertFalse(app.buttons["settings.profile.precise"].exists, "Maximal liegt unter „Erweitert“")
+        XCTAssertTrue(app.buttons["settings.profile.precise"].exists)
         profile.tap()
         XCTAssertTrue(profile.isSelected)
         attachScreenshot(app, name: "17-Akku-Einstellungen")
         app.buttons["settings.powerAdvanced"].tap()
-        XCTAssertTrue(app.buttons["settings.profile.precise"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["settings.profile.custom"].waitForExistence(timeout: 5))
         let details = app.descendants(matching: .any)["settings.details"].firstMatch
         for _ in 0..<3 where !details.isHittable { app.swipeUp() }
         if details.exists { details.tap() }

@@ -84,15 +84,15 @@ struct TrackingServiceTests {
         #expect(verdicts == 0)
     }
 
-    @Test func barometerSwitchIsOnByDefaultAndSaved() throws {
+    @Test func barometerSwitchIsOffByDefaultAndSaved() throws {
         let name = "barometer-switch-test"
         let defaults = try #require(UserDefaults(suiteName: name))
         defaults.removePersistentDomain(forName: name)
         defer { defaults.removePersistentDomain(forName: name) }
         let settings = TrackingSourceSettings(defaults: defaults)
-        #expect(settings.usesBarometer)
-        settings.usesBarometer = false
-        #expect(!TrackingSourceSettings(defaults: defaults).usesBarometer)
+        #expect(!settings.usesBarometer)
+        settings.usesBarometer = true
+        #expect(TrackingSourceSettings(defaults: defaults).usesBarometer)
     }
 
     @Test func restoreResumesActiveDay() async throws {

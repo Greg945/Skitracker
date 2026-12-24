@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Genauigkeit & Akku (FUSION_PLAN 3.4): drei Vorlagen mit gemessenem Verbrauch und „Maximal für heute“.
-/// Alles Weitere (Maximal auf Dauer, eigener Plan, Drosselung, Rohdaten) steht unter „Erweitert“.
+/// Genauigkeit & Akku (FUSION_PLAN 3.4): vier Vorlagen mit gemessenem Verbrauch und „Maximal für heute“.
+/// Alles Weitere (eigener Plan, Drosselung, Rohdaten) steht unter „Erweitert“.
 struct PowerSettingsSection: View {
     @Environment(AppEnvironment.self) private var environment
 
@@ -9,9 +9,9 @@ struct PowerSettingsSection: View {
         let store = environment.power
         let active = store.power.activeProfile()
         Section {
-            ForEach(Self.simple) { row($0) }
-            // Wer ein anderes Profil gewählt hat, sieht es auch hier.
-            if !Self.simple.contains(store.power.profile) { row(store.power.profile) }
+            ForEach(PowerProfile.templates) { row($0) }
+            // Wer den eigenen Plan gewählt hat, sieht ihn auch hier.
+            if store.power.profile == .custom { row(.custom) }
         } footer: {
             Text(active.explanation + " " + rawHint(store.power.plan()))
         }
@@ -33,8 +33,6 @@ struct PowerSettingsSection: View {
         .onChange(of: store.power) { environment.tracking.settingsChanged() }
     }
 
-    private static let simple: [PowerProfile] = [.batterySaver, .balanced, .technique]
-
     private func row(_ profile: PowerProfile) -> some View {
         let store = environment.power
         return ProfileRow(profile: profile, selected: store.power.profile == profile,
@@ -50,7 +48,7 @@ struct PowerSettingsSection: View {
     }
 }
 
-/// Für alle, die es genau wissen wollen: Maximal auf Dauer, eigener Plan, Technik-Analyse, Rohdaten.
+/// Für alle, die es genau wissen wollen: eigener Plan, Technik-Analyse, Rohdaten.
 struct PowerAdvancedSection: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var showsDetails = false
@@ -59,15 +57,11 @@ struct PowerAdvancedSection: View {
 
     var body: some View {
         @Bindable var store = environment.power
-        Section("Weitere Profile") {
-            ForEach([PowerProfile.precise, .custom]) { profile in
-                ProfileRow(profile: profile, selected: store.power.profile == profile,
-                           perHour: store.battery.perHour(profile, plan: store.power.plan(for: profile))) {
-                    if profile == .custom, store.power.customPlan == nil {
-                        store.power.customPlan = store.power.plan(for: store.power.profile)
-                    }
-                    store.power.profile = profile
-                }
+        Section("Eigenes Profil") {
+            ProfileRow(profile: .custom, selected: store.power.profile == .custom,
+                       perHour: store.battery.perHour(.custom, plan: store.power.plan(for: .custom))) {
+                if store.power.customPlan == nil { store.power.customPlan = store.power.plan(for: store.power.profile) }
+                store.power.profile = .custom
             }
         }
 

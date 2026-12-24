@@ -1,7 +1,7 @@
 # Höhe und Barometer-Prüfung
 
 **Stand:** iOS ✅ seit 3.1 (Build 21), Gedächtnis für ein ausgefallenes Barometer seit Build 24, Schalter „Barometer benutzen“
-seit 4.4 (Build 39), Messfehler vom 24.12.2026 seit Build 40 · Android ✅ seit 0.3 (Build 6), Schalter seit 4.4 (Build 39),
+seit 4.4 (Build 39), Messfehler vom 24.12.2026 seit Build 40, Barometer standardmäßig aus seit 4.5 (Build 41) · Android ✅ seit 0.3 (Build 6), Schalter seit 4.4 (Build 39),
 Messfehler seit Build 39.1
 
 ## Was es tut
@@ -37,12 +37,13 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
   Barometer nicht reagiert, beginnt die nächste Aufnahme gleich im GPS-Modus, statt den Ausfall erst nach einigen
   Minuten zu finden. Misst es wieder, wechselt die laufende Prüfung zurück (etwa 2–3 min im ersten Lift).
   Replays ändern das Urteil nicht.
-- **Schalter „Barometer benutzen“** (Einstellungen → Aufzeichnung, Standard an; seit iOS 4.4): Ausgeschaltet kommt die
+- **Schalter „Barometer benutzen“** (Einstellungen → Aufzeichnung; seit iOS 4.4. Standard seit iOS 4.5 **aus**, Gregs Wunsch vom 24.12.2026, auf Android noch an): Ausgeschaltet kommt die
   Höhe nur aus dem GPS, genau wie auf einem Handy ohne Barometer. Barometer und Apples absolute Höhe werden dann weder für
   Höhenmeter noch für Lift-Erkennung, Auto-Pause oder Sensorfusion benutzt, und es gibt keine Prüfung und kein Zurückwechseln.
   - Gilt sofort, auch mitten im Skitag und nach einem Neustart der App; der Wechsel geht ohne Sprung in der Höhe.
   - Das Gedächtnis (oben) bleibt unberührt und gilt wieder, sobald der Schalter an ist.
   - Rohdaten enthalten die Barometer-Werte weiter. Wird eine Abfahrt von Hand neu gerechnet, zählt der Schalter von jetzt.
+  - Einen gespeicherten Tag rechnet „Tag korrigieren“ → „Höhe nur aus dem GPS“ nachträglich ohne Barometer ([Skitag korrigieren](day-edit.md)).
   - Gilt auch für Replays.
 - **Barometer-Modus**: Höhe = Barometer + Versatz. Der Versatz startet beim Median der ersten 10 GPS-Fixes und folgt
   dem GPS danach langsam (0,3 %/s). Apples absolute Höhe ist nur ein Startwert, bis 10 Fixes da sind; ihre Sprünge

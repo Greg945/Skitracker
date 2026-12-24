@@ -385,8 +385,7 @@ final class TrackingSourceSettings {
     var barometerSuspect: Bool {
         didSet { if !isolated { defaults.set(barometerSuspect, forKey: Self.barometerSuspectKey) } }
     }
-    /// Barometer benutzen (Standard). Aus: Höhe nur aus dem GPS, für ein defektes Barometer oder zum Vergleich mit
-    /// Handys ohne Barometer.
+    /// Barometer benutzen. Standard aus (Gregs Wunsch vom 24.12.2026): Höhe nur aus dem GPS, wie auf Handys ohne Barometer.
     var usesBarometer: Bool {
         didSet { if !isolated { defaults.set(usesBarometer, forKey: Self.usesBarometerKey) } }
     }
@@ -401,7 +400,7 @@ final class TrackingSourceSettings {
             ? ProcessInfo.processInfo.arguments.contains("-walkingTest") && defaults.bool(forKey: Self.walkingTestKey)
             : defaults.bool(forKey: Self.walkingTestKey)
         barometerSuspect = isolated ? false : defaults.bool(forKey: Self.barometerSuspectKey)
-        usesBarometer = isolated ? true : defaults.object(forKey: Self.usesBarometerKey) as? Bool ?? true
+        usesBarometer = isolated ? true : defaults.bool(forKey: Self.usesBarometerKey)
         replayFileName = defaults.string(forKey: Self.replayKey).flatMap { $0.isEmpty ? nil : $0 }
         replaySpeed = defaults.object(forKey: Self.speedKey) != nil ? defaults.double(forKey: Self.speedKey) : 60
         recordRawData = defaults.object(forKey: Self.recordRawKey) as? Bool ?? true

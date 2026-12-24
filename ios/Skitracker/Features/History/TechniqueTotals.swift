@@ -56,7 +56,7 @@ struct TechniqueTotals {
             if let known = cache.days[id], known.key == key {
                 techniques = known.techniques
             } else {
-                let points = record.edits.trim(repository.storedPoints(of: record))
+                let points = record.edits.adjust(repository.storedPoints(of: record))
                 techniques = await Task.detached(priority: .userInitiated) {
                     runs.map { $0.endIndex < points.count ? MotionTechnique.analyze(points[$0.startIndex...$0.endIndex]) : nil }
                 }.value

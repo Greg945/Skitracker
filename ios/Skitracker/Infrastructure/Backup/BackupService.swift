@@ -118,7 +118,7 @@ final class BackupService {
             }
             day.editsData = try d.edits.map { try JSONEncoder().encode($0) }
             // Abschnitte werden nicht gesichert, sondern aus den Punkten neu berechnet.
-            try repository.store(repository.analyzer(for: day).analyze(d.edits?.trim(points) ?? points), in: day)
+            try repository.store(repository.analyzer(for: day).analyze(d.edits?.adjust(points) ?? points), in: day)
             imported += 1
         }
         try context.save()

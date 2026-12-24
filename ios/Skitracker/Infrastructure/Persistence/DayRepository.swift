@@ -40,7 +40,7 @@ final class DayRepository {
 
     /// Wie `points(of:)`, dazu die Zeiträume mit Höhe aus dem GPS.
     func vertical(of day: SkiDayRecord) -> VerticalReanalysis.Result {
-        VerticalReanalysis.analyze(day.edits.trim(storedPoints(of: day)))
+        VerticalReanalysis.analyze(day.edits.adjust(storedPoints(of: day)))
     }
 
     /// Punkte so, wie sie gespeichert sind (Backup).
@@ -109,21 +109,30 @@ final class DayRepository {
     // MARK: Korrekturen von Hand
 
     /// Übernimmt Korrekturen und rechnet den Tag neu. Leere Korrekturen stellen die alten Werte wieder her.
-    func setEdits(_ new: DayEdits, for day: SkiDayRecord) throws {
+    /// `mode`: Tag außerdem zum Skitag oder zum Test beim Gehen machen (nil = lassen).
+    func setEdits(_ new: DayEdits, mode: TrackingMode? = nil, for day: SkiDayRecord) throws {
         let old = day.edits
         var edits = new
         let original = old.original ?? DayEdits.Totals(
             startDate: day.startDate, endDate: day.endDate, distance: day.distance, movingTime: day.movingTime,
             maxSpeed: day.maxSpeed, ascent: day.ascent, descent: day.descent, maxAltitude: day.maxAltitude, minAltitude: day.minAltitude)
         edits.original = original
-        let trimmed = edits.trim(storedPoints(of: day))
+        let trimmed = edits.adjust(storedPoints(of: day))
         guard trimmed.count >= 2 else { throw EditError.nothingLeft }
+        if let mode { day.mode = mode }
         day.editsData = edits.isEmpty ? nil : try JSONEncoder().encode(edits)
         let analyzer = analyzer(for: day)
-        let totals = edits.isTrimmed
-            ? DayEdits.totals(of: VerticalReanalysis.analyze(trimmed).points, tuning: analyzer.tuning,
-                              end: edits.trimEnd == nil ? original.endDate : nil) ?? original
-            : original
+        var totals = original
+        if edits.isTrimmed || edits.usesGPSAltitudeOnly,
+           let new = DayEdits.totals(of: VerticalReanalysis.analyze(trimmed).points, tuning: analyzer.tuning,
+                                     end: edits.trimEnd == nil ? original.endDate : nil) {
+            if edits.isTrimmed {
+                totals = new
+            } else {   // nur die Höhe ist neu, Strecke und Tempo bleiben
+                totals.ascent = new.ascent; totals.descent = new.descent
+                totals.maxAltitude = new.maxAltitude; totals.minAltitude = new.minAltitude
+            }
+        }
         day.startDate = totals.startDate; day.endDate = totals.endDate
         day.distance = totals.distance; day.movingTime = totals.movingTime; day.maxSpeed = totals.maxSpeed
         day.ascent = totals.ascent; day.descent = totals.descent
