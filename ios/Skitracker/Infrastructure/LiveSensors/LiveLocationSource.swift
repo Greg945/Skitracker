@@ -78,14 +78,14 @@ final class LiveLocationSource: NSObject, SensorSource, LocationConfigurable {
         // DEVICE-VERIFY: Verbrauch in Lift und Pause ohne den Mindestabstand von iOS.
     }
 
-    /// `received` = Zeitpunkt des Eintreffens. Am iPhone gemessen (8.12.2026): Der erste Punkt nach
-    /// dem Start war 55 s alt (Cache) und kam mehrfach mit gleichem Zeitstempel.
     private func note(_ problem: String) {
         guard problem != lastProblem else { return }
         lastProblem = problem
         onProblem?(problem)
     }
 
+    /// `received` = Zeitpunkt des Eintreffens. Am iPhone gemessen (8.12.2026): Der erste Punkt nach
+    /// dem Start war 55 s alt (Cache) und kam mehrfach mit gleichem Zeitstempel.
     private func deliver(_ readings: [LocationReading], received: Date) {
         if lastProblem != nil { note("Standort kommt wieder"); lastProblem = nil }
         for r in readings {

@@ -48,7 +48,6 @@ struct PisteProfileSection: View {
         }
         .onChange(of: part) { selection = nil }
         .onChange(of: selection) { _, new in marker = new?.coordinate }
-        .onDisappear { marker = nil }
     }
 
     /// Steht fest über dem Diagramm, damit der Finger nichts verdeckt.

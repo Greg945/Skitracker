@@ -28,7 +28,9 @@ struct TodayBoard: View {
             grabber
             if isRecording {
                 switch size {
-                case .small: compactLive
+                case .small:
+                    mostUrgentNote
+                    compactLive
                 case .normal:
                     notes
                     liveContent
@@ -47,7 +49,7 @@ struct TodayBoard: View {
                     stopButton
                 }
             } else {
-                if size != .small { idleContent }
+                if size == .small { mostUrgentNote } else { idleContent }
                 startControl
             }
             if let attribution {
@@ -286,9 +288,21 @@ struct TodayBoard: View {
         }
     }
 
-    /// Nur was jetzt zählt, je eine Zeile. Die Reihenfolge ist die Wichtigkeit: Menschen, Datenverlust, Heimweg, Akku, dann Auskünfte.
+    /// Auf der kleinen Tafel höchstens einer: Wer sie klein lässt, darf trotzdem nichts Dringendes verpassen.
+    private var mostUrgentNote: some View {
+        Group(subviews: urgentNotes) { ForEach($0.prefix(1)) { $0 } }
+    }
+
+    /// Nur was jetzt zählt, je eine Zeile, das Wichtigste zuerst.
     @ViewBuilder
     private var allNotes: some View {
+        urgentNotes
+        information
+    }
+
+    /// Hier muss man etwas tun: Menschen, Datenverlust, Heimweg, Akku.
+    @ViewBuilder
+    private var urgentNotes: some View {
         FriendFallBanner()
         if environment.settings.replayFileName == nil, let problem = environment.permissions.locationProblem {
             Button { openURL(URL(string: UIApplication.openSettingsURLString)!) } label: {
@@ -305,11 +319,7 @@ struct TodayBoard: View {
         if let error = tracking.errorMessage {
             Banner(text: error, systemImage: "exclamationmark.triangle", tint: Theme.danger)
         }
-        if let warning = environment.storageWarning {
-            Banner(text: warning, systemImage: "internaldrive", tint: Theme.warning)
-                .accessibilityIdentifier("today.lowStorage")
-        }
-        if let info = environment.wayHome.info, info.lift != nil, (0...3600).contains(info.remaining(at: .now)), isRecording, size == .normal {
+        if let info = environment.wayHome.info, info.lift != nil, (0...(size == .small ? 1800 : 3600)).contains(info.remaining(at: .now)), isRecording, size != .large {
             WayHomeRow()
         }
         if isRecording, let battery = tracking.batteryOutlook, battery.isTooShort {
@@ -318,6 +328,14 @@ struct TodayBoard: View {
                        : String(localized: "Der Akku reicht nur bis etwa \(battery.lastsUntil.formatted(date: .omitted, time: .shortened)). Der Akku-Sparer in den Einstellungen hilft."),
                    systemImage: "battery.25percent", tint: Theme.warning)
                 .accessibilityIdentifier("today.batteryShort")
+        }
+    }
+
+    @ViewBuilder
+    private var information: some View {
+        if let warning = environment.storageWarning {
+            Banner(text: warning, systemImage: "internaldrive", tint: Theme.warning)
+                .accessibilityIdentifier("today.lowStorage")
         }
         if environment.settings.replayFileName == nil, environment.permissions.locationProblem == nil, isRecording, tracking.metrics.pointCount == 0 {
             Banner(text: String(localized: "Suche GPS … Am besten kurz unter freiem Himmel warten."), systemImage: "location.magnifyingglass", tint: Theme.accent)
