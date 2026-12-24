@@ -59,6 +59,14 @@ nonisolated struct PisteCollection: Sendable {
         return byKey
     }
 
+    /// Dieselbe Sammlung mit den Pisten des laufenden Skitags dazu, sonst gälten sie bis zum Beenden als „noch nicht gefahren“.
+    /// Die Abzeichen bleiben, sie zählen fertige Tage.
+    func adding(today counts: [String: Int]) -> PisteCollection {
+        var out = self
+        for i in out.items.indices { out.items[i].count += counts[out.items[i].key] ?? 0 }
+        return out
+    }
+
     init(resort: Resort, records: RecordBook) {
         // Eine Zeile je Pistennummer; Schwierigkeit vom längsten Weg der Gruppe.
         let byKey = Self.numberedPistes(of: resort)

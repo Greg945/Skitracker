@@ -142,6 +142,11 @@ struct AnalysisTests {
         #expect(Set(c.items.map(\.key)).count == c.items.count)
         #expect(c.items.allSatisfy { !$0.ref.isEmpty })
         #expect(c.drivenCount >= 5 && c.drivenCount < c.items.count)
+        // Laufender Skitag: Neues von heute gilt sofort als gefahren, schon Gefahrenes zählt weiter
+        let fresh = try #require(c.items.first { !$0.driven }), known = try #require(c.items.first { $0.driven })
+        let now = c.adding(today: [fresh.key: 1, known.key: 2, "piste:gibt es nicht": 1])
+        #expect(now.drivenCount == c.drivenCount + 1)
+        #expect(now.items.first { $0.key == known.key }?.count == known.count + 2)
         #expect(c.items.first?.ref == "1")   // natürliche Sortierung: 1, 1a, 2 …
         func badge(_ id: String) -> PisteCollection.Badge? { c.badges.first { $0.id == id } }
         #expect(badge("first")?.achieved == true)

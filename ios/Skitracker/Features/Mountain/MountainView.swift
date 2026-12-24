@@ -10,10 +10,28 @@ struct MountainView: View {
     @Environment(AppEnvironment.self) private var environment
     @Query(filter: #Predicate<SkiDayRecord> { !$0.isActive && $0.trackingMode == "ski" }, sort: \SkiDayRecord.startDate, order: .reverse)
     private var days: [SkiDayRecord]
+    /// Nur fertige Skitage, siehe `current`.
     @State private var totals: SeasonTotals?
+    /// Zugeordnete Abfahrten des laufenden Skitags, je Startzeit.
+    @State private var today: [Date: DayAnalyzer.FinishedRun] = [:]
     @State private var selection: MapSelection?
 
     private var page: Page { environment.router.mountainPage }
+
+    /// Mit den Pisten von heute.
+    private var current: SeasonTotals? {
+        guard var t = totals, !today.isEmpty else { return totals }
+        let counts = today.values.flatMap { Set($0.matches.compactMap(\.key)) }.reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
+        t.collection = t.collection?.adding(today: counts)
+        return t
+    }
+
+    private func updateToday() async {
+        let tracking: TrackingService = environment.tracking
+        guard tracking.isRecording, tracking.mode == .ski, let resort = environment.defaultResort else { today = [:]; return }
+        let matches = await tracking.matchFinishedRuns(known: today, resort: resort)
+        if !Task.isCancelled { today = matches }
+    }
 
     var body: some View {
         @Bindable var router = environment.router
@@ -32,8 +50,8 @@ struct MountainView: View {
                         Group {
                             switch page {
                             case .overview: overview(resort)
-                            case .pistes: PistesPage(resort: resort, totals: totals) { selection = $0 }
-                            case .navigate: NavigatePage(resort: resort, undriven: Set((totals?.collection?.items ?? []).filter { !$0.driven }.map(\.key)))
+                            case .pistes: PistesPage(resort: resort, totals: current) { selection = $0 }
+                            case .navigate: NavigatePage(resort: resort, undriven: Set((current?.collection?.items ?? []).filter { !$0.driven }.map(\.key)))
                             }
                         }
                         .transition(.page)
@@ -51,6 +69,7 @@ struct MountainView: View {
             .toolbar(.hidden, for: .navigationBar)
             .task { await environment.status.refresh() }
             .task(id: days.map(\.id)) { totals = SeasonTotals.compute(days: days, environment: environment) }
+            .task(id: environment.tracking.segments.dropLast().last { $0.kind == .run }?.end) { await updateToday() }
         }
         .accessibilityIdentifier("mountain.screen")
     }
