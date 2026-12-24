@@ -54,6 +54,18 @@ struct FilterTests {
         #expect(f.rejectedCount == 3)
     }
 
+    /// Bei dauernd schlechtem Empfang zählt der grobe Ort, aber nur mit verlässlichem Tempo und nur, wenn kein besserer kommt.
+    @Test func coarseFixesCountOnlyWhenNothingBetterCame() {
+        var f = LocationFilter()
+        let tuning = TrackingTuning.standard
+        #expect(f.accept(fix(0, speed: 10), tuning: tuning) == nil)
+        #expect(f.accept(fix(1, north: 10, acc: 40, speed: 10), tuning: tuning) == .accuracy)
+        #expect(f.accept(fix(4, north: 40, acc: 40), tuning: tuning) == .accuracy)              // WLAN-Ort ohne Tempo
+        #expect(f.accept(fix(5, north: 50, acc: 80, speed: 10), tuning: tuning) == .accuracy)   // zu grob
+        #expect(f.accept(fix(6, north: 60, acc: 40, speed: 10), tuning: tuning) == nil)
+        #expect(f.accept(fix(7, north: 70, acc: 40, speed: 10), tuning: tuning) == .accuracy)
+    }
+
     @Test func recoversFromAWrongLocation() {
         var f = LocationFilter()
         let tuning = TrackingTuning.standard

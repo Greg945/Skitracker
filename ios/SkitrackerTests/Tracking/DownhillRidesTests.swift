@@ -94,6 +94,19 @@ struct DownhillRidesTests {
         #expect(WaitTimes(days: [.init(id: UUID(), date: t0, segments: result.segments)]).total == 0)
     }
 
+    /// Schlechter Empfang: Die Höhe bleibt mitten im Lift stehen oder fällt sogar. Der Ort zeigt, dass es eine Fahrt ist.
+    @Test(arguments: [0.0, -80.0]) func liftWithWrongAltitudeOnTheWayIsOneRide(change: Double) throws {
+        let r = try resort()
+        let lift = try #require(r.lifts.filter { $0.kind == .chairLift }.max { $0.length < $1.length })
+        var points = ride(along: lift.line, from: 2000, to: 2500, speed: 5, start: t0)
+        for i in points.indices {
+            let f = Double(i) / Double(points.count - 1)
+            points[i].altitude = f < 0.4 ? 2000 + 500 * f : f < 0.6 ? 2200 + change * (f - 0.4) / 0.2 : 2200 + change + 500 * (f - 0.6)
+        }
+        #expect(SegmentDetector.detect(points).count > 1)
+        #expect(DayAnalyzer(resortFor: { _ in r }).analyze(points).segments.map(\.kind) == [.lift])
+    }
+
     /// An der Station umsteigen und wieder anstehen bleibt getrennt.
     @Test func changingLiftsAtAStationStaysTwoRides() throws {
         let r = try resort()

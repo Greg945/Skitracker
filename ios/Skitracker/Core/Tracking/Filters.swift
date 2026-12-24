@@ -44,13 +44,22 @@ nonisolated struct LocationFilter: Codable, Hashable, Sendable {
     }
 
     private func check(_ r: LocationReading, tuning: TrackingTuning) -> Rejection? {
-        guard r.horizontalAccuracy >= 0, r.horizontalAccuracy <= tuning.maxHorizontalAccuracy,
-              r.coordinate.isValid else { return .accuracy }
+        guard r.horizontalAccuracy >= 0, r.coordinate.isValid,
+              r.horizontalAccuracy <= tuning.maxHorizontalAccuracy || isUsableCoarse(r, tuning: tuning) else { return .accuracy }
         guard let last = lastAccepted else { return nil }
         let dt = r.timestamp.timeIntervalSince(last.timestamp)
         if dt < 0 { return .outOfOrder }
         if dt == 0 { return .duplicate }
         return Self.isJump(from: last, to: r, tuning: tuning) ? .jump : nil
+    }
+}
+
+private nonisolated extension LocationFilter {
+    /// Grob, aber besser als nichts. Orte aus WLAN und Mobilfunk haben kein Tempo: Sie sprängen in der Hütte hin und her.
+    func isUsableCoarse(_ r: LocationReading, tuning: TrackingTuning) -> Bool {
+        guard r.horizontalAccuracy <= tuning.maxCoarseAccuracy, let speed = r.speed, speed >= 0,
+              let accuracy = r.speedAccuracy, accuracy >= 0, accuracy <= tuning.maxSpeedAccuracy else { return false }
+        return lastAccepted.map { r.timestamp.timeIntervalSince($0.timestamp) >= tuning.coarseAfter } ?? true
     }
 }
 

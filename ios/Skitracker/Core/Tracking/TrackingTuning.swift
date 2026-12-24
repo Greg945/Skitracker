@@ -8,6 +8,11 @@ import Foundation
 nonisolated struct TrackingTuning: Codable, Hashable, Sendable {
     /// GPS-Punkte mit schlechterer Genauigkeit (m) werden verworfen.
     var maxHorizontalAccuracy: Double = 25
+    /// Bis hier zählt ein grober Ort, m, wenn so lange kein besserer kam, s, und das Doppler-Tempo verlässlich ist. Sonst ginge bei
+    /// dauernd schlechtem Empfang (tief in der Jacke, Gondel, Wald) der ganze Tag verloren.
+    /// DEVICE-VERIFY: bisher nur mit künstlich verschlechterten Replays geprüft.
+    var maxCoarseAccuracy: Double = 60
+    var coarseAfter: TimeInterval = 3
     /// Schneller als das (m/s) zwischen zwei Punkten = Sprung/Ausreißer. 45 m/s ≈ 162 km/h.
     var maxPlausibleSpeed: Double = 45
     /// Unter dieser Geschwindigkeit (m/s) gilt man als stehend; Strecke wird nicht gezählt.
@@ -70,6 +75,8 @@ nonisolated struct TrackingTuning: Codable, Hashable, Sendable {
             ((try? c.decodeIfPresent(T.self, forKey: key)) ?? nil) ?? fallback
         }
         maxHorizontalAccuracy = value(.maxHorizontalAccuracy, d.maxHorizontalAccuracy)
+        maxCoarseAccuracy = value(.maxCoarseAccuracy, d.maxCoarseAccuracy)
+        coarseAfter = value(.coarseAfter, d.coarseAfter)
         maxPlausibleSpeed = value(.maxPlausibleSpeed, d.maxPlausibleSpeed)
         stationarySpeed = value(.stationarySpeed, d.stationarySpeed)
         maxSpeedAccuracy = value(.maxSpeedAccuracy, d.maxSpeedAccuracy)

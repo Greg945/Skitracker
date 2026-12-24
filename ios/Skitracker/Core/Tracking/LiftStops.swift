@@ -39,8 +39,9 @@ nonisolated struct LiftLine: Sendable {
     }
 }
 
-/// Fügt Liftfahrten zusammen, bei denen der Lift unterwegs stehen blieb. Aus Tempo und Höhe allein sieht das aus wie zwei
-/// Liftfahrten mit Anstehen dazwischen. Entscheidend ist der Ort: Mitten auf der Trasse steigt niemand um.
+/// Fügt Liftfahrten zusammen, bei denen der Lift unterwegs stehen blieb oder die Höhe bei schlechtem Empfang kurz nicht stieg.
+/// Aus Tempo und Höhe allein sieht das aus wie zwei Liftfahrten mit Anstehen oder Gehen dazwischen. Entscheidend ist der Ort:
+/// Mitten auf der Trasse steigt niemand um.
 nonisolated struct LiftStops: Sendable {
     struct Tuning: Sendable {
         /// So nah muss man an der Trasse sein, m.
@@ -49,6 +50,12 @@ nonisolated struct LiftStops: Sendable {
         var stationMargin: Double = 80
         /// So weit vor und nach dem Halt muss man derselben Trasse bergauf folgen, m.
         var minProgress: Double = 60
+        /// Dasselbe, wenn der Lift dazwischen nicht stand, m.
+        var minMovingProgress: Double = 30
+        /// Langsamer als das ist es ohne Halt wirklich Gehen, m/s.
+        var minMovingSpeed: Double = 1.8
+        /// So viele Punkte einer vermeintlichen Abfahrt müssen an der Trasse liegen.
+        var minRunShare = 0.8
         /// So weit streut das GPS im Stand, m.
         var maxDrift: Double = 60
         /// Länger steht kein Lift, ohne dass geräumt wird, s.
@@ -69,7 +76,7 @@ nonisolated struct LiftStops: Sendable {
         var segs = segments
         var i = 0
         while i < segs.count {
-            guard Self.canRide(segs[i].kind), let next = continuation(after: i, in: segs, points: points) else { i += 1; continue }
+            guard Self.canRide(segs[i].kind) || segs[i].kind == .run, let next = continuation(after: i, in: segs, points: points) else { i += 1; continue }
             segs.replaceSubrange(i...next, with: [SegmentDetector.makeSegment(.lift, points, segs[i].startIndex, segs[next].endIndex, segmentTuning)])
             // Ein Lift kann mehrmals stehen: denselben Abschnitt noch einmal prüfen.
         }
@@ -83,7 +90,8 @@ nonisolated struct LiftStops: Sendable {
     private func continuation(after i: Int, in segs: [Segment], points: [TrackPoint]) -> Int? {
         var j = i + 1
         while j < segs.count, segs[j].kind == .pause || segs[j].kind == .queue { j += 1 }
-        guard j > i + 1, j < segs.count, Self.canRide(segs[j].kind), segs[i].kind == .lift || segs[j].kind == .lift,
+        if j == i + 1 { return continuesMoving(segs, i, points: points) ? j : nil }
+        guard j < segs.count, Self.canRide(segs[i].kind), Self.canRide(segs[j].kind), segs[i].kind == .lift || segs[j].kind == .lift,
               segs[j].endIndex < points.count,
               segs[j].start.timeIntervalSince(segs[i].end) <= tuning.maxStop else { return nil }
         let stop = segs[i + 1].startIndex...segs[j - 1].endIndex
@@ -97,11 +105,32 @@ nonisolated struct LiftStops: Sendable {
         return rides ? j : nil
     }
 
+    /// Zwei Stücke direkt hintereinander, die derselben Trasse bergauf folgen, das zweite dort, wo das erste aufhört.
+    private func continuesMoving(_ segs: [Segment], _ i: Int, points: [TrackPoint]) -> Bool {
+        guard i + 1 < segs.count else { return false }
+        let a = segs[i], b = segs[i + 1]
+        // Auch eine „Abfahrt“ zählt: Die Trasse entlang nach oben fährt niemand Ski, da täuscht die Höhe (Gondel über einer Senke).
+        guard Self.canRide(b.kind) || b.kind == .run, a.kind == .lift || b.kind == .lift, b.endIndex < points.count,
+              [a, b].allSatisfy({ $0.kind == .lift || $0.averageSpeed >= tuning.minMovingSpeed }) else { return false }
+        let at = points[b.startIndex].coordinate
+        return lines.contains { line in
+            guard let s = position(at, on: line), s >= tuning.stationMargin, s <= line.length - tuning.stationMargin else { return false }
+            return follows(a, points: points, line: line) { $0 <= s - tuning.minMovingProgress }
+                && follows(b, points: points, line: line) { $0 >= s + tuning.minMovingProgress }
+        }
+    }
+
     /// Ob der Abschnitt an der Trasse liegt und die verlangte Stelle erreicht. Gehen muss ganz an der Trasse liegen,
     /// sonst würde der Weg zum Lift mitgezählt.
     private func follows(_ s: Segment, points: [TrackPoint], line: LiftLine, reaches: (Double) -> Bool) -> Bool {
         let positions = points[s.startIndex...s.endIndex].map { position($0.coordinate, on: line) }
         guard positions.contains(where: { $0.map(reaches) == true }) else { return false }
+        if s.kind == .run {
+            // Eine echte Abfahrt führt nur ein Stück an der Trasse entlang, und dann nach unten.
+            let along = positions.compactMap { $0 }
+            guard Double(along.count) >= tuning.minRunShare * Double(positions.count), let first = along.first, let last = along.last else { return false }
+            return last - first >= tuning.minMovingProgress
+        }
         return s.kind == .lift || positions.allSatisfy { $0 != nil }
     }
 

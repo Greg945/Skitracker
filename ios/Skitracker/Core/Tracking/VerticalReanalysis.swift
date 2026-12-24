@@ -54,6 +54,31 @@ nonisolated enum VerticalReanalysis {
         var halfWidth: TimeInterval = 60
         /// So viele Fixes braucht ein Mittelwert.
         var minFixes = 5
+
+        // Schlechter Empfang (`groundedHeights`)
+        /// Ab dieser gemeldeten Höhengenauigkeit (m) zählt das Gelände mit, ab der zweiten voll.
+        var poorAccuracy = 35.0 ... 50.0
+        /// Fehler der Geländehöhe: fester Teil (Lift über dem Boden), m, und je Meter Lagefehler (Hangneigung).
+        var groundError = 6.0
+        var groundErrorPerMeter = 0.3
+    }
+
+    /// Bei sehr ungenauer GPS-Höhe die Geländehöhe unter dem Ort dazunehmen, gewichtet nach den Fehlern beider. Ein Lift hängt zwar
+    /// darüber, aber viel weniger, als die GPS-Höhe dann wandert. Bei gutem Empfang ändert sich nichts.
+    static func groundedHeights(_ heights: [Double], points: [TrackPoint], fixes: [Int], times: [Double],
+                                terrain: any ElevationModel, tuning: TerrainTuning = TerrainTuning()) -> [Double] {
+        var out = heights, changed = false
+        let from = tuning.poorAccuracy.lowerBound, width = tuning.poorAccuracy.upperBound - from
+        for k in fixes.indices {
+            let p = points[fixes[k]]
+            guard let accuracy = p.gpsVerticalAccuracy, accuracy > from, p.horizontalAccuracy >= 0,
+                  let ground = terrain.elevation(latitude: p.coordinate.latitude, longitude: p.coordinate.longitude) else { continue }
+            let error = tuning.groundError + tuning.groundErrorPerMeter * p.horizontalAccuracy
+            let share = min((accuracy - from) / width, 1) * accuracy * accuracy / (accuracy * accuracy + error * error)
+            out[k] += share * (ground + tuning.phoneHeight - heights[k])
+            changed = true
+        }
+        return changed ? movingAverage(out, times: times, half: smoothingHalfWidth) : heights
     }
 
     /// Unterschied Gelände minus GPS je Fix, geglättet und über Liftfahrten linear verbunden; nil = Gelände passt nicht.
@@ -106,7 +131,9 @@ nonisolated enum VerticalReanalysis {
             let p = points[i]
             guard p.gpsAltitude != nil else { return false }
             return tuning.isReliable(verticalAccuracy: p.gpsVerticalAccuracy)
-                || (p.altitudeSource == .gps && tuning.usableAccuracy(verticalAccuracy: p.gpsVerticalAccuracy) != nil)
+                || (p.altitudeSource == .gps && (tuning.usableAccuracy(verticalAccuracy: p.gpsVerticalAccuracy) != nil
+                                                 // Unbrauchbar ungenau, aber dann zählt fast nur das Gelände (`groundedHeights`)
+                                                 || (terrain != nil && (p.gpsVerticalAccuracy ?? 0) > 0)))
         }
         guard fixes.count >= tuning.referenceFixes else {
             return Result(points: points, spans: spans(points, slopes: [:], tuning: tuning), corrected: false)
@@ -118,6 +145,7 @@ nonisolated enum VerticalReanalysis {
         if let terrain, let offset = terrainOffset(points, fixes: fixes, times: times, heights: smooth, terrain: terrain) {
             for k in smooth.indices { smooth[k] += offset[k] }
         }
+        if let terrain { smooth = groundedHeights(smooth, points: points, fixes: fixes, times: times, terrain: terrain) }
 
         func gps(at t: Double) -> Double {
             var a = 0, b = times.count

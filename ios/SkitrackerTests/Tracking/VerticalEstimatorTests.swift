@@ -477,6 +477,25 @@ struct VerticalEstimatorTests {
         #expect(!VerticalReanalysis.analyze(result.points, terrain: ProfileTerrain()).corrected)
     }
 
+    private struct GroundBelow: ElevationModel {
+        func elevation(latitude: Double, longitude: Double) -> Double? {
+            VerticalEstimatorTests.skiProfile(((longitude - 10) * 1e5).rounded()) - 1
+        }
+    }
+
+    /// Unbrauchbare GPS-Höhe (gemeldet 52 m, wandert um ±60 m): Dann zählt fast nur das Gelände unter dem Ort.
+    @Test func terrainReplacesAnUnusableGPSAltitude() {
+        var day = Self.gpsDay(bias: 0)
+        for i in day.indices {
+            let h = day[i].altitude + 60 * sin(Double(i) / 50)
+            day[i].altitude = h; day[i].gpsAltitude = h
+            day[i].gpsVerticalAccuracy = 52; day[i].horizontalAccuracy = 40
+        }
+        let result = VerticalReanalysis.analyze(day, terrain: GroundBelow())
+        let errors = result.points.map { abs($0.altitude - Self.skiProfile($0.timestamp.timeIntervalSince(Self.t0))) }
+        #expect(errors.reduce(0, +) / Double(errors.count) < 8)
+    }
+
     @Test func terrainThatDoesNotFitIsIgnored() {
         let day = Self.gpsDay(bias: 0)
         #expect(VerticalReanalysis.analyze(day, terrain: ProfileTerrain(error: 60)).points == VerticalReanalysis.analyze(day).points)

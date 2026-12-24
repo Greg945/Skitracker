@@ -44,6 +44,7 @@ Einzelheiten und was bei Problemen zu tun ist: `PLAN.md`, Abschnitt Risiken.
 - [ ] Reißt die Aufzeichnung ab? Tagesdetail → Daten → Lücken, und das Protokoll des Tages
 - [ ] Höhe ohne Barometer an bekannten Stellen (Idalp 2320 m, Greitspitz 2872 m)
 - [ ] Hüttenpause: Tag läuft weiter, Abfahrt danach ist von Anfang an da
+- [ ] iPhone einmal tief in Jacke oder Rucksack: Stimmen Abfahrten und Lifte trotzdem? Zahl der verworfenen Orte notieren
 - [ ] Restzeit im Lift mit der Uhr vergleichen
 - [ ] „Akku reicht bis“ mittags notieren, abends vergleichen
 - [ ] Auto-Start an der Talstation, falls eingeschaltet
