@@ -177,7 +177,11 @@ final class AutoBackupService {
                 let files = FileManager.default
                 try files.createDirectory(at: directory, withIntermediateDirectories: true)
                 try BackupService.encode(file).write(to: directory.appending(path: name), options: .atomic)
-                for old in Self.outdated(try files.contentsOfDirectory(atPath: directory.path)) {
+                let sizes = try files.contentsOfDirectory(atPath: directory.path).reduce(into: [String: Int]()) { sizes, name in
+                    let attributes = try? files.attributesOfItem(atPath: directory.appending(path: name).path)
+                    sizes[name] = (attributes?[.size] as? NSNumber)?.intValue ?? 0
+                }
+                for old in Self.outdated(sizes) {
                     try? files.removeItem(at: directory.appending(path: old))
                 }
             }.value
@@ -198,8 +202,11 @@ final class AutoBackupService {
         return "\(prefix)\(f.string(from: date)).json"
     }
 
-    /// Nur eigene Dateien, die ältesten zuerst; der Name sortiert nach Datum.
-    nonisolated static func outdated(_ names: [String]) -> [String] {
-        Array(names.filter { $0.hasPrefix(prefix) && $0.hasSuffix(".json") }.sorted().dropLast(keep))
+    /// Nur eigene Dateien (Name → Größe), die ältesten zuerst; der Name sortiert nach Datum. Die größte bleibt immer: Gehen Tage in
+    /// der App verloren, werden die neuen Sicherungen kleiner und würden sonst nach drei Skitagen die letzte vollständige verdrängen.
+    nonisolated static func outdated(_ sizes: [String: Int]) -> [String] {
+        let own = sizes.filter { $0.key.hasPrefix(prefix) && $0.key.hasSuffix(".json") }
+        let largest = own.max { ($0.value, $0.key) < ($1.value, $1.key) }?.key
+        return own.keys.sorted().dropLast(keep).filter { $0 != largest }
     }
 }

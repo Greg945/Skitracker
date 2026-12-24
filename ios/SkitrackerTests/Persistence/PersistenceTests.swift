@@ -77,6 +77,15 @@ struct PersistenceTests {
         }
     }
 
+    @Test func automaticBackupsKeepTheMostCompleteOne() {
+        func name(_ day: Int) -> String { "Skitracker-Auto-2027-01-0\(day)-1700.json" }
+        // Tag 4 bis 6 nach einem Datenverlust: viel kleiner
+        let files = [name(1): 800, name(2): 900, name(3): 1000, name(4): 100, name(5): 200, name(6): 300, "Skitracker-Backup-2027.json": 5]
+        #expect(AutoBackupService.outdated(files) == [name(1), name(2)])
+        #expect(AutoBackupService.outdated([name(1): 1, name(2): 2, name(3): 3, name(4): 4]) == [name(1)])
+        #expect(AutoBackupService.outdated([name(1): 9]).isEmpty)
+    }
+
     @Test func backupRoundTripRestoresDaysOnce() throws {
         let source = try makeRepository()
         let day = try source.startDay(at: .now)

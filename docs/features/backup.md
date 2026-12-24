@@ -10,7 +10,8 @@ Sichert alle Skitage in eine Datei und liest sie wieder ein (Pflicht, weil Daten
 - Import: Datei wählen, vorhandene Tage (gleiche ID) werden nicht doppelt angelegt.
 - Format in `docs/formats.md`; Abschnitte werden nach dem Import neu berechnet.
 - **Automatisch** (seit iOS 4.0, Standard an): nach jedem Skitag eine Datei nach „Auf meinem iPhone → Skitracker →
-  Backups“. Die letzten 3 bleiben, eigene Dateien dort werden nie angefasst.
+  Backups“. Die letzten 3 bleiben, dazu seit iOS 4.17 immer die größte: Nach einem Datenverlust würden sonst drei neue Skitage
+  die letzte vollständige Sicherung verdrängen. Eigene Dateien dort werden nie angefasst.
 - Diese Dateien verschwinden mit der App. Deshalb erinnern die Einstellungen nach 14 Tagen ohne eigenen Export an eine
   Kopie außerhalb des iPhones.
 - **Plattformübergreifend:** Ein iPhone-Backup muss auf Android lesbar sein und umgekehrt.
