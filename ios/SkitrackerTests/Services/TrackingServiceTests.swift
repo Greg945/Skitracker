@@ -215,6 +215,21 @@ struct TrackingServiceTests {
         #expect(checked >= 4)
     }
 
+    /// Schlechter Empfang ohne Barometer: Am echten Tag bleiben alle Abfahrten und Lifte erhalten.
+    @Test(arguments: PoorReception.levels) func poorReceptionKeepsRunsAndLifts(level: PoorReception) async throws {
+        let resort = try ResortLoader().load("ischgl")
+        let item = try #require(ReplayCatalog().items().first { $0.url.lastPathComponent == "ischgl_real_day.skireplay" })
+        let log = try ReplayParser.parse(Data(contentsOf: item.url))
+        #expect(level.apply(to: log, seed: 1).entries == level.apply(to: log, seed: 1).entries)
+        #expect(level.apply(to: log, seed: 1).entries != level.apply(to: log, seed: 2).entries)
+        var analyzer = DayAnalyzer(resortFor: { _ in resort })
+        analyzer.terrain = try #require(TerrainTiles.bundled(resortID: "ischgl"))
+        let check = ReplayCheck(analyzer: analyzer)
+        let result = check.hardness(log, normal: check.run(log, usesBarometer: false), level: level)
+        #expect(result.exact == result.outcomes.count)
+        #expect(result.distance < 0.03 && result.descent < 0.08)
+    }
+
     /// Startet iOS die App neu, während jemand liegt, bleibt der Hinweis offen, aber nur am selben Tag.
     @Test func openFallSurvivesARestart() async throws {
         let defaults = UserDefaults(suiteName: UUID().uuidString)!

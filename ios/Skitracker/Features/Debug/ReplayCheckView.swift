@@ -9,12 +9,15 @@ struct ReplayCheckView: View {
     @State private var running: URL?
     /// Zählt je Durchlauf hoch, 0 = noch keiner.
     @State private var pass = 0
+    @AppStorage("replayCheck.poorReception") private var testsPoorReception = false
 
     private struct Result: Sendable {
         var baro = ReplayCheck.Outcome()
         var gps = ReplayCheck.Outcome()
         var problems: [String] = []
         var expected: ReplayLog.Expected?
+        /// Härtetest je Stufe; leer, wenn er aus ist oder keine Piste erkannt wurde.
+        var hardness: [ReplayCheck.Hardness] = []
         var error: String?
 
         var isGood: Bool { error == nil && problems.isEmpty }
@@ -46,6 +49,15 @@ struct ReplayCheckView: View {
                 .font(.subheadline)
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityIdentifier("replayCheck.summary")
+            Toggle(isOn: $testsPoorReception) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Härtetest: schlechter Empfang").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                    Text("Stört das GPS in vier Stufen, je dreimal, ohne Barometer. Dauert länger.").font(.footnote).foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .tint(Theme.accent)
+            .disabled(running != nil)
+            .accessibilityIdentifier("replayCheck.poorReception")
             Button { pass += 1 } label: {
                 Label(running == nil ? "Alle prüfen" : "Rechnet \(results.count + 1) von \(items.count) …", systemImage: "checkmark.seal")
             }
@@ -97,6 +109,7 @@ struct ReplayCheckView: View {
                         StatCell(title: "Punkte", value: "\(r.baro.points)", detail: "\(r.baro.rejected) verworfen")
                         StatCell(title: "Rechenzeit", value: r.baro.seconds.formatted(.number.precision(.fractionLength(2))) + " s")
                     }
+                    if !r.hardness.isEmpty { hardness(r.hardness) }
                 }
             } else {
                 Text(item.isBundled ? "Mitgeliefert" : "Eigene Rohdaten").font(.footnote).foregroundStyle(Theme.textSecondary)
@@ -104,6 +117,37 @@ struct ReplayCheckView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+
+    /// Je Stufe: wie oft Abfahrten und Lifte genau stimmten und wie weit die Summen abwichen.
+    private func hardness(_ list: [ReplayCheck.Hardness]) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            Text("Bei schlechtem Empfang").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+            ForEach(list) { h in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text("GPS auf \(h.level.title) genau").foregroundStyle(Theme.textPrimary)
+                        Spacer(minLength: Spacing.s)
+                        Text("\(h.exact) von \(h.outcomes.count) genau richtig")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(h.exact == h.outcomes.count ? Theme.success : Theme.textPrimary)
+                    }
+                    .font(.subheadline)
+                    Text(Self.detail(h)).font(.footnote).foregroundStyle(Theme.textSecondary)
+                }
+                .monospacedDigit()
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private static func detail(_ h: ReplayCheck.Hardness) -> String {
+        func range(_ value: (ReplayCheck.Outcome) -> Int) -> String {
+            let v = h.outcomes.map(value), low = v.min() ?? 0, high = v.max() ?? 0
+            return low == high ? "\(low)" : "\(low)–\(high)"
+        }
+        func share(_ v: Double) -> String { v.formatted(.percent.precision(.fractionLength(1)).locale(Locale(identifier: "de_AT"))) }
+        return "\(range(\.runs)) Abfahrten, \(range(\.lifts)) Lifte · daneben: Strecke \(share(h.distance)), bergab \(share(h.descent))"
     }
 
     /// Wert mit Barometer; weicht der ohne Barometer ab, steht er darunter.
@@ -116,7 +160,7 @@ struct ReplayCheckView: View {
 
     private func check() async {
         results = [:]
-        let checker = ReplayCheck(analyzer: environment.repository.analyzer)
+        let checker = ReplayCheck(analyzer: environment.repository.analyzer), poor = testsPoorReception
         for item in items {
             guard !Task.isCancelled else { break }
             running = item.url
@@ -129,6 +173,10 @@ struct ReplayCheckView: View {
                     if let e = r.expected {
                         r.problems = checker.problems(r.baro, expected: e)
                         r.problems += checker.problems(r.gps, expected: e).filter { !r.problems.contains($0) }.map { "Nur GPS: \($0)" }
+                    }
+                    // Abseits echter Pisten fehlen Trassen und Gelände, dort sagt der Härtetest nichts über das Skigebiet
+                    if poor, r.gps.matchedRuns > 0 {
+                        r.hardness = PoorReception.levels.map { checker.hardness(log, normal: r.gps, level: $0) }
                     }
                     return r
                 } catch {
@@ -147,6 +195,7 @@ struct ReplayCheckView: View {
                 }
                 let state = r.error ?? (r.expected == nil ? "ohne Sollwerte" : r.problems.isEmpty ? "ok" : r.problems.joined(separator: "; "))
                 return "\n\(item.displayName): \(state)" + (r.error == nil ? "\n  Barometer: \(line(r.baro))\n  nur GPS:   \(line(r.gps))" : "")
+                    + r.hardness.map { "\n  GPS \($0.level.title): \($0.exact) von \($0.outcomes.count) genau, \(Self.detail($0))" }.joined()
             }
         }.joined(separator: "\n")
     }
