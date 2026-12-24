@@ -3,9 +3,9 @@ import Foundation
 /// Freier Speicher am iPhone. Ist er voll, lässt sich ein Skitag nicht mehr sichern.
 nonisolated enum StorageSpace {
     /// Darunter warnt „Heute“, Bytes.
-    static let low: Int64 = 300_000_000
+    static let low = ReadinessCheck.StorageLimits.low
     /// Darunter werden keine Rohdaten mehr mitgeschrieben, der Platz gehört dem Skitag selbst, Bytes.
-    static let critical: Int64 = 100_000_000
+    static let critical = ReadinessCheck.StorageLimits.critical
 
     /// Was iOS für Wichtiges freimachen kann (Zwischenspeicher anderer Apps schon abgezogen), nil = unbekannt.
     static func available(at url: URL = .documentsDirectory) -> Int64? {

@@ -1,0 +1,25 @@
+# Startklar?
+
+**Stand:** iOS ✅ seit 4.66 · Android ⏳
+
+## Was es tut
+Prüft am Abend davor, ob ein Skitag vollständig aufgezeichnet würde, und sagt, was fehlt und wo man es ändert.
+
+## Verhalten
+- Einstellungen → Aufzeichnung → „Startklar?“. Rechnet beim Öffnen und nach jeder Rückkehr in die App neu, alles ohne Netz.
+- Zehn Punkte, Probleme zuerst, dann Hinweise, dann Erledigtes. Das Schlechteste bestimmt die Überschrift: „Noch nicht startklar“ nur bei einem Problem.
+- **Probleme:** Standort abgelehnt oder ungenau, Testmodus (Replay oder Gehen) an, unter 100 MB frei, Karte oder Datenbank fehlt, Signatur läuft heute oder
+  morgen ab.
+- **Hinweise:** Standort noch nicht gefragt, unter 300 MB frei, Signatur noch 2 Tage, Akku unter 70 % oder Stromsparmodus (nicht beim Laden), Mitteilungen aus,
+  „Bewegung & Fitness“ abgelehnt, kein Neustart nach Abbruch (Standort nicht „Immer“), lange keine Kopie der Skitage außerhalb der App.
+- Unbekannte Werte (Speicher, Akku, Signatur) gelten als in Ordnung.
+- Ein Knopf öffnet die iOS-Einstellungen von Skitracker.
+
+## Referenz-Code
+- iOS: `Core/Safety/ReadinessCheck.swift` (Regeln), `Features/Settings/ReadinessView.swift`
+
+## Plattform-Unterschiede
+Signatur nur iOS (kostenlose Apple-ID). Android braucht dafür die Akku-Optimierung des Herstellers als eigenen Punkt.
+
+## Tests
+`ReadinessCheckTests`

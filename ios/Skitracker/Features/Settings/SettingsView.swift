@@ -58,6 +58,7 @@ struct SettingsView: View {
         row(.update)
 
         Section {
+            row(.readiness)
             row(.power)
             row(.automation)
             row(.lockScreen)
@@ -137,6 +138,11 @@ struct SettingsView: View {
         switch item {
         case .update:
             UpdateSection()
+        case .readiness:
+            NavigationLink { ReadinessView() } label: {
+                SettingsRow(title: "Startklar?", systemImage: "checklist", tint: Theme.success)
+            }
+            .accessibilityIdentifier("settings.readiness")
         case .power:
             NavigationLink { page(.power) } label: {
                 SettingsRow(title: "Genauigkeit & Akku", systemImage: "battery.75percent", tint: Theme.success,

@@ -4,11 +4,12 @@ import Foundation
 /// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
-    static let number = "4.65"
-    static let build = 104
+    static let number = "4.66"
+    static let build = 105
     static let date = "24.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.66: Einstellungen → „Startklar?“: prüft am Abend davor, ob der Skitag sicher aufgezeichnet wird",
         "4.65: Navi: Macht unterwegs ein Lift auf der Route zu, führt sie anders weiter und sagt es an",
         "4.64: Abfahrt → „Alle Zahlen“: Gefälle an der schnellsten Stelle und Tempo entlang des Hangs",
         "4.63: Berg → Pisten & Lifte: gefahrene und fehlende Pisten auf der Karte",

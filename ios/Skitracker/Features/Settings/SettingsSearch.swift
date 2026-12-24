@@ -4,7 +4,7 @@ import Foundation
 /// (Schalter direkt bedienbar), Einträge von Unterseiten als Link dorthin.
 nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
     // Hauptseite
-    case update, power, automation, lockScreen, barometer, homeBase, homeReminder, navigationVoice, runVoice, backup, mapOnline
+    case update, readiness, power, automation, lockScreen, barometer, homeBase, homeReminder, navigationVoice, runVoice, backup, mapOnline
     case sensorLab, sensorsLive, recordingLog, replayCheck, detectionLab, replayDiagnostics, fusionCompare, testMode, signature, version, whatsNew, sources
     // Unterseiten
     case maximumToday, profiles, powerAdvanced, customPlan, motionAnalysis, throttleInLift, autoPause, autoSave, rawStorage
@@ -28,6 +28,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .update: "Nach Update suchen"
+        case .readiness: "Startklar?"
         case .power: "Genauigkeit & Akku"
         case .automation: "Automatik & Sicherheit"
         case .lockScreen: "Tempo am Sperrbildschirm"
@@ -73,6 +74,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
     private var keywords: String {
         switch self {
         case .update: "aktualisieren neue version sidestore installieren"
+        case .readiness: "prüfen vorbereitung berechtigung standort erlaubnis check bereit"
         case .power: "batterie strom verbrauch gps profil"
         case .automation: "automatisch start stopp sturz"
         case .lockScreen: "live aktivität geschwindigkeit dynamic island"
