@@ -4,7 +4,7 @@ import Foundation
 import Observation
 
 /// Beobachtet und fragt die Berechtigungen für Standort und Bewegung an.
-/// Standard ist „Beim Verwenden“; „Immer“ wird nur für den optionalen Auto-Start gebraucht.
+/// Standard ist „Beim Verwenden“; „Immer“ brauchen nur der Auto-Start und der Neustart nach einem Abbruch (`RecordingGuard`).
 @Observable
 final class PermissionsService: NSObject {
     enum LocationState: String {
@@ -59,7 +59,15 @@ final class PermissionsService: NSObject {
     }
 
     func requestWhenInUse() { manager.requestWhenInUseAuthorization() }
-    func requestAlways() { manager.requestAlwaysAuthorization() }
+    func requestAlways() {
+        askedAlways = true
+        manager.requestAlwaysAuthorization()
+    }
+
+    /// iOS fragt nur ein einziges Mal nach „Immer“, danach geht es nur noch in den iOS-Einstellungen.
+    private(set) var askedAlways = UserDefaults.standard.bool(forKey: "askedAlwaysLocation") {
+        didSet { UserDefaults.standard.set(askedAlways, forKey: "askedAlwaysLocation") }
+    }
 
     var motionTitle: String {
         switch motion {

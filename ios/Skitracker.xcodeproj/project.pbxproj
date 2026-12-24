@@ -567,7 +567,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Skitracker;
-				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Skitracker braucht deinen Standort immer, damit der Skitag automatisch starten kann, sobald du ins Skigebiet kommst.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Skitracker braucht deinen Standort immer, damit der Skitag nach einem Abbruch von selbst weiterläuft und, wenn du willst, automatisch startet.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Skitracker zeichnet deine Abfahrten, Liftfahrten, Geschwindigkeit und Strecke mit GPS auf, auch wenn die App im Hintergrund läuft.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Skitracker nutzt Barometer und Bewegungssensoren, um Höhenmeter zu messen und Lift, Abfahrt und Pause stromsparend zu erkennen.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -602,7 +602,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Skitracker;
-				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Skitracker braucht deinen Standort immer, damit der Skitag automatisch starten kann, sobald du ins Skigebiet kommst.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Skitracker braucht deinen Standort immer, damit der Skitag nach einem Abbruch von selbst weiterläuft und, wenn du willst, automatisch startet.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Skitracker zeichnet deine Abfahrten, Liftfahrten, Geschwindigkeit und Strecke mit GPS auf, auch wenn die App im Hintergrund läuft.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Skitracker nutzt Barometer und Bewegungssensoren, um Höhenmeter zu messen und Lift, Abfahrt und Pause stromsparend zu erkennen.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

@@ -30,7 +30,8 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - **Schutz vor Abbruch** (seit iOS 4.7, `RecordingGuard`): Mit Standort „Immer“ weckt iOS die beendete App beim nächsten größeren
   Ortswechsel, und der Tag geht weiter. Unabhängig davon kommt 20 min nach dem letzten Lebenszeichen die Mitteilung
   „Aufzeichnung unterbrochen“. Nie bei Replays. Läuft beim App-Start kein Skitag, werden beide Netze
-  abgebaut (seit 4.32), sonst weckt iOS die App weiter.
+  abgebaut (seit 4.32), sonst weckt iOS die App weiter. Seit 4.43 zeigt Einstellungen → Automatik & Sicherheit → „Nach Abbruch weiter
+  aufzeichnen“, ob „Immer“ erlaubt ist, und fragt danach bzw. öffnet die iOS-Einstellungen. Vorher fragte nur der Auto-Start.
 - Beim ersten echten Skitag fragt die App einmal nach Mitteilungen (seit iOS 4.7). Vorher nur beim Einschalten des Auto-Starts;
   Sturz-Hinweis, Heimweg und Signatur-Warnung kamen sonst nie an.
 - **Standort fehlt** (seit iOS 4.22, `PermissionsService.locationProblem`): Ist er abgelehnt oder „Genauer Standort“ aus, steht das auf

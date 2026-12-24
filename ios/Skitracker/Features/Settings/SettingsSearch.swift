@@ -8,7 +8,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
     case sensorLab, sensorsLive, recordingLog, replayDiagnostics, fusionCompare, testMode, signature, version, whatsNew, sources
     // Unterseiten
     case maximumToday, profiles, powerAdvanced, customPlan, motionAnalysis, throttleInLift, autoPause, autoSave, rawStorage
-    case autoStart, autoStop, fallHint, walkingTest, replaySource, recordRaw
+    case autoStart, autoStop, fallHint, resumeAfterCrash, walkingTest, replaySource, recordRaw
 
     var id: String { rawValue }
 
@@ -19,7 +19,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .maximumToday, .profiles, .powerAdvanced: .power
         case .customPlan, .motionAnalysis, .throttleInLift, .autoPause, .autoSave, .rawStorage: .powerAdvanced
-        case .autoStart, .autoStop, .fallHint: .automation
+        case .autoStart, .autoStop, .fallHint, .resumeAfterCrash: .automation
         case .walkingTest, .replaySource, .recordRaw: .testMode
         default: nil
         }
@@ -60,6 +60,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .autoStart: "Auto-Start im Skigebiet"
         case .autoStop: "Auto-Stopp"
         case .fallHint: "Sturz-Hinweis"
+        case .resumeAfterCrash: "Nach Abbruch weiter aufzeichnen"
         case .walkingTest: "Test beim Gehen"
         case .replaySource: "Datenquelle"
         case .recordRaw: "Rohdaten mitschreiben"
@@ -101,6 +102,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .rawStorage: "speicherplatz replays aufräumen"
         case .autoStart: "automatisch starten standort"
         case .autoStop: "automatisch beenden"
+        case .resumeAfterCrash: "absturz neustart standort immer beendet"
         case .fallHint: "unfall hilfe notfall crew"
         case .walkingTest: "testmodus spaziergang zu fuß"
         case .replaySource: "replay testmodus sensoren abspielen"
