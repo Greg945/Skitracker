@@ -44,6 +44,10 @@ final class NavigationService {
     @ObservationIgnored var closedGroups: () -> Set<String> = { [] }
     /// Ob man gerade im Lift sitzt (aus der laufenden Aufzeichnung).
     @ObservationIgnored var isOnLift: () -> Bool = { false }
+    /// Lift, der auf dem Rest der Route zu früh schließt (Route, gefahrene Strecke, Ziel).
+    @ObservationIgnored var closingRisk: (SkiRoute, Double, String?) -> RouteTimetable.Risk? = { _, _, _ in nil }
+    /// Für diese Lifte wurde der Betriebsschluss schon angesagt.
+    @ObservationIgnored private var warnedClosings: Set<String> = []
     @ObservationIgnored private let voice = VoiceGuide()
     @ObservationIgnored private var rerouting = false
     /// Zählt hoch, wenn jemand eine Route startet oder beendet.
@@ -170,6 +174,7 @@ final class NavigationService {
 
     func start(_ route: SkiRoute, goal: Goal, at location: GeoPoint?) {
         startCount += 1
+        warnedClosings = []
         set(route, goal: goal, at: location)
         say(.start, step: route.steps.first)
     }
@@ -214,6 +219,10 @@ final class NavigationService {
             cuedAhead = true
             cue += 1
             say(.ahead(meters: next), step: route.steps.indices.contains(p.stepIndex + 1) ? route.steps[p.stepIndex + 1] : nil)
+        }
+        if speaks, let risk = closingRisk(route, p.along, goalKey), warnedClosings.insert(risk.key).inserted {
+            cue += 1
+            voice.say(NavigationVoice.text(.closing(risk), step: nil, goal: route.goalTitle), interrupts: false)
         }
         // Im Lift kann man nicht abbiegen, und unter ihm liegen fremde Pisten
         guard !isOnLift(), !rerouting else { return }

@@ -12,13 +12,14 @@ final class VoiceGuide: NSObject, AVSpeechSynthesizerDelegate {
         synthesizer.delegate = self
     }
 
-    func say(_ text: String) {
+    /// `interrupts` false: erst nach der laufenden Ansage sprechen.
+    func say(_ text: String, interrupts: Bool = true) {
         guard !text.isEmpty else { return }
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
         try? session.setActive(true)
         // Eine neue Ansage ist immer wichtiger als der Rest der alten.
-        synthesizer.stopSpeaking(at: .immediate)
+        if interrupts { synthesizer.stopSpeaking(at: .immediate) }
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: "de-AT") ?? AVSpeechSynthesisVoice(language: "de-DE")
         synthesizer.speak(utterance)

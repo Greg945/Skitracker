@@ -6,6 +6,8 @@ nonisolated enum NavigationVoice {
         case start, ahead(meters: Double), now, reroute, arrived
         /// Auf der Route hat etwas zugemacht: neue Route bzw. kein anderer Weg.
         case detour([String]), blocked([String])
+        /// Ein Lift der Route schließt, bevor oder kurz nachdem man dort ist.
+        case closing(RouteTimetable.Risk)
     }
 
     static func text(_ moment: Moment, step: SkiRoute.Step?, goal: String) -> String {
@@ -14,6 +16,10 @@ nonisolated enum NavigationVoice {
         case .reroute: return String(localized: "Neue Route.")
         case .detour(let titles): return String(localized: "\(closed(titles)). Neue Route.")
         case .blocked(let titles): return String(localized: "Achtung, \(closed(titles)). Ich finde keinen anderen Weg.")
+        case .closing(let risk):
+            let lift = spoken(risk.title), time = RouteTimetable.clock(risk.closes, exact: true)
+            return risk.isTooLate ? String(localized: "Achtung, \(lift) schließt um \(time) Uhr. Das geht sich nicht aus.")
+                : String(localized: "Achtung, \(lift) schließt um \(time) Uhr. Das wird knapp.")
         case .start:
             guard let step else { return String(localized: "Los geht's nach \(spoken(goal)).") }
             return String(localized: "Los geht's nach \(spoken(goal)). \(action(step)).")

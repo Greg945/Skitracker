@@ -217,6 +217,9 @@ final class AppEnvironment {
             guard let navigation, navigation.announcesRuns else { return nil }
             return { navigation.announce($0) }
         }
+        navigation.closingRisk = { [status] route, along, goalKey in
+            RouteTimetable(route: route, along: along, goalKey: goalKey, at: .now, hours: status.hours, status: status.status)?.risk
+        }
         navigation.closedGroups = { [status] in status.fresh?.closedGroups ?? [] }
         tracking.fallDetector = FallDetector(resort: loaded.first)
         tracking.fallStore = settingsStore

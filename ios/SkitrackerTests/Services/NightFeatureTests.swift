@@ -82,6 +82,10 @@ struct NightFeatureTests {
         #expect(NavigationVoice.text(.detour(["B3 Idjochbahn"]), step: nil, goal: "") == "Idjochbahn ist zu. Neue Route.")
         #expect(NavigationVoice.text(.blocked(["B3 Idjochbahn", "Piste 7"]), step: nil, goal: "")
             == "Achtung, Idjochbahn und Piste 7 sind zu. Ich finde keinen anderen Weg.")
+        #expect(NavigationVoice.text(.closing(.init(key: "lift:B3", title: "B3 Idjochbahn", closes: 16 * 3600, reached: 16 * 3600 + 300)), step: nil, goal: "")
+            == "Achtung, Idjochbahn schließt um 16:00 Uhr. Das geht sich nicht aus.")
+        #expect(NavigationVoice.text(.closing(.init(key: "lift:B3", title: "B3 Idjochbahn", closes: 16 * 3600, reached: 16 * 3600 - 60)), step: nil, goal: "")
+            == "Achtung, Idjochbahn schließt um 16:00 Uhr. Das wird knapp.")
         step.kind = .piste(difficulty: .easy); step.title = "Skiweg"
         #expect(NavigationVoice.action(step) == "Links auf den Skiweg")
     }
