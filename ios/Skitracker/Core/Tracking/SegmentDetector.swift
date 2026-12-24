@@ -106,28 +106,41 @@ nonisolated enum SegmentDetector {
 
     // MARK: 3. Nachbearbeitung
 
-    /// Abschnitte unter `minSegmentDuration` gehen im längeren Nachbarn auf.
+    /// Abschnitte unter `minSegmentDuration` gehen im längeren Nachbarn auf, die kürzesten zuerst.
+    /// Bis zum Schluss nur mit Art und Grenzen: An einem langen Tag gibt es Hunderte davon, und die Statistik nach jedem neu
+    /// zu rechnen, dauerte mit jeder Stunde länger.
     private static func absorbTiny(_ input: [Segment], _ p: [TrackPoint], _ tuning: SegmentTuning) -> [Segment] {
-        var segs = input
+        struct Part { var kind: SegmentKind; var first: Int; var last: Int; var original: Int? }
+        var parts = input.indices.map { Part(kind: input[$0].kind, first: input[$0].startIndex, last: input[$0].endIndex, original: $0) }
+        let times = p.map(\.timestamp.timeIntervalSinceReferenceDate)
+        func duration(_ s: Part) -> TimeInterval { times[s.last] - times[s.first] }
         // Dauer bis zum nächsten Abschnitt: bei gedrosseltem GPS liegen Punkte weit auseinander, die
         // Zeit vom ersten bis letzten Punkt eines Abschnitts unterschätzt ihn dann stark.
-        func span(_ i: Int) -> TimeInterval {
-            i + 1 < segs.count ? segs[i + 1].start.timeIntervalSince(segs[i].start) : segs[i].duration
+        func shortest() -> Int? {
+            var best: Int?, length = tuning.minSegmentDuration
+            for i in parts.indices {
+                let span = i + 1 < parts.count ? times[parts[i + 1].first] - times[parts[i].first] : duration(parts[i])
+                if span < length { best = i; length = span }
+            }
+            return best
         }
-        while segs.count > 1, let i = segs.indices.filter({ span($0) < tuning.minSegmentDuration })
-            .min(by: { span($0) < span($1) }) {
-            let prev = i > 0 ? segs[i - 1] : nil
-            let next = i + 1 < segs.count ? segs[i + 1] : nil
+        while parts.count > 1, let i = shortest() {
+            let prev = i > 0 ? parts[i - 1] : nil
+            let next = i + 1 < parts.count ? parts[i + 1] : nil
             let kind: SegmentKind
             if let prev, let next {
-                kind = prev.kind == next.kind || prev.duration >= next.duration ? prev.kind : next.kind
+                kind = prev.kind == next.kind || duration(prev) >= duration(next) ? prev.kind : next.kind
             } else {
                 kind = (prev ?? next)!.kind
             }
-            segs[i].kind = kind
-            segs = merge(segs, p, tuning)
+            // Mit jedem Nachbarn gleicher Art verschmelzen
+            var joined = Part(kind: kind, first: parts[i].first, last: parts[i].last, original: nil)
+            var range = i...i
+            if let next, next.kind == kind { joined.last = next.last; range = i...(i + 1) }
+            if let prev, prev.kind == kind { joined.first = prev.first; range = (i - 1)...range.upperBound }
+            parts.replaceSubrange(range, with: [joined])
         }
-        return segs
+        return parts.map { part in part.original.map { input[$0] } ?? makeSegment(part.kind, p, part.first, part.last, tuning) }
     }
 
     /// Abfahrt – kurze Unterbrechung – Abfahrt wird eine Abfahrt (Stopp, Ziehweg, Gegenhang).
