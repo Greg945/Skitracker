@@ -64,6 +64,8 @@ final class AppEnvironment {
     let router = AppRouter()
     /// Gesetzt, wenn die Datenbank nicht geöffnet werden konnte.
     let storageError: String?
+    /// Hinweis, wenn am iPhone kaum noch Platz ist (`StorageSpace`).
+    private(set) var storageWarning: String?
     /// Mitgelieferte Skigebiete (Pisten, Lifte, Karte).
     let resorts: [Resort]
     let resortError: String?
@@ -188,6 +190,7 @@ final class AppEnvironment {
             // GPS mit Kurs und Genauigkeiten aus der Rohdatei, nicht nur die Trackpunkte.
             let raw = sourceSettings.recordRawData || power.power.plan().motion.storesRaw
             guard sourceSettings.replayFileName == nil, raw, let dir = rawDirectory else { return nil }
+            if let free = StorageSpace.available(), free < StorageSpace.critical { return nil }
             return try? RawSensorRecorder(directory: dir)
         }
         tracking.log = { [recordingLog] in recordingLog.add($0, $1) }
@@ -357,6 +360,7 @@ final class AppEnvironment {
 
     /// App kommt in den Vordergrund: bei „Fusion nur beim Laden“ fehlende Abfahrten nachrechnen.
     func appBecameActive() {
+        storageWarning = StorageSpace.warning(available: StorageSpace.available())
         if !tracking.isRecording { Task { await updates.checkIfDue() } }   // am Berg kein Netz für so etwas
         guard power.power.plan().fusionEnabled, power.power.plan().fusion == .whileCharging else { return }
         UIDevice.current.isBatteryMonitoringEnabled = true

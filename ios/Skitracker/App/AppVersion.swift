@@ -4,11 +4,12 @@ import Foundation
 /// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
-    static let number = "4.47"
-    static let build = 85
+    static let number = "4.48"
+    static let build = 86
     static let date = "24.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.48: Warnung auf „Heute“, wenn am iPhone kaum noch Speicher frei ist",
         "4.47: Beim Einspielen eines Backups bleibt die App bedienbar, auch mit einer ganzen Saison",
         "4.46: Im Lift und in der Pause ist die Tafel auf „Heute“ niedriger, das Tempo steht dort klein und die Karte hat mehr Platz",
         "4.45: Die Heimweg-Mitteilung kommt auch, wenn es plötzlich knapp wird, z. B. nach dem Wechsel auf die andere Bergseite",

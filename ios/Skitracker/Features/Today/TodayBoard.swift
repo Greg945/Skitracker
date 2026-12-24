@@ -313,6 +313,10 @@ struct TodayBoard: View {
             Banner(text: String(localized: "Speicher nicht verfügbar, Skitage werden nicht gesichert: \(storage)"),
                    systemImage: "externaldrive.badge.exclamationmark", tint: Theme.danger)
         }
+        if let warning = environment.storageWarning {
+            Banner(text: warning, systemImage: "internaldrive", tint: Theme.warning)
+                .accessibilityIdentifier("today.lowStorage")
+        }
         if let error = tracking.errorMessage {
             Banner(text: error, systemImage: "exclamationmark.triangle", tint: Theme.danger)
         }

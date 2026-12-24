@@ -116,6 +116,13 @@ struct PersistenceTests {
         #expect(target.storedSegments(of: imported) != nil)   // Abschnitte neu berechnet
     }
 
+    @Test func warnsOnlyWhenStorageIsLow() {
+        #expect(StorageSpace.warning(available: nil) == nil)
+        #expect(StorageSpace.warning(available: 5_000_000_000) == nil)
+        #expect(StorageSpace.warning(available: 250_000_000)?.contains("Schaff vor dem Skitag") == true)
+        #expect(StorageSpace.warning(available: 50_000_000)?.contains("nicht mitgeschrieben") == true)
+    }
+
     /// Aus einer Datei (neben dem Hauptthread) kommt dasselbe heraus wie direkt.
     @Test func backupImportFromFile() async throws {
         let source = try makeRepository()

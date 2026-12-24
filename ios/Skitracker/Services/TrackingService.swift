@@ -150,6 +150,8 @@ final class TrackingService {
     @ObservationIgnored var startBlocker: () -> String? = { nil }
     /// Liefert einen Rohdaten-Schreiber für die Aufzeichnung (nil = nicht mitschreiben).
     @ObservationIgnored var makeRecorder: () -> RawSensorRecorder? = { nil }
+    /// Das letzte Sichern ging schief (z. B. Speicher voll).
+    @ObservationIgnored private var saveFailed = false
     @ObservationIgnored private var recorder: RawSensorRecorder?
     /// Fusion je Abfahrt (FUSION_PLAN 5.1); nil = keine.
     @ObservationIgnored var fusion: FusionService?
@@ -354,13 +356,18 @@ final class TrackingService {
     /// Speichert sofort (z. B. wenn die App in den Hintergrund geht).
     func flush() {
         guard let day, state == .recording else { return }
+        lastFlush = .now   // auch nach einem Fehler: sonst käme der nächste Versuch mit jedem Messwert
         do {
             try repository.append(engine.drainPoints(), engine: engine, to: day)
-            recorder?.flush()
-            lastFlush = .now
+            if saveFailed { log(.day, "Sichern klappt wieder"); errorMessage = nil }
+            saveFailed = false
         } catch {
-            errorMessage = error.localizedDescription
+            // Die Punkte bleiben im Speicher vorgemerkt und gehen mit dem nächsten Sichern mit.
+            if !saveFailed { log(.day, "Sichern fehlgeschlagen: \(error.localizedDescription)") }
+            saveFailed = true
+            errorMessage = String(localized: "Der Skitag lässt sich gerade nicht sichern (\(error.localizedDescription)). Es wird weiter versucht.")
         }
+        recorder?.flush()
     }
 
     // MARK: Intern
@@ -372,6 +379,7 @@ final class TrackingService {
     }
 
     private func begin(day: SkiDayRecord) async throws {
+        saveFailed = false
         let sources = try await makeSources()
         self.day = day
         activeDayID = day.id
