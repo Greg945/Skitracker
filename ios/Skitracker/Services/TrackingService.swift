@@ -260,11 +260,10 @@ final class TrackingService {
             let points = repository.storedPoints(of: day)
             guard Self.isOver(lastPoint: points.last?.timestamp ?? day.startDate, now: now) else { continue }
             log(.day, "Skitag vom \(day.startDate.formatted(date: .abbreviated, time: .shortened)) nachträglich abgeschlossen, \(points.count) Punkte")
-            if points.isEmpty {
-                try? repository.delete(day)
-            } else {
-                try? repository.finish(day, engine: repository.engine(of: day) ?? TrackingEngine(tuning: trackingTuning(for: day.mode)), remaining: [])
-                day.endDate = points.last?.timestamp
+            do {
+                if let last = points.last { try repository.closeLeftover(day, at: last.timestamp) } else { try repository.delete(day) }
+            } catch {
+                errorMessage = error.localizedDescription
             }
         }
     }
@@ -578,7 +577,9 @@ final class TrackingService {
     private func checkAutoStop(at time: Date) {
         guard time.timeIntervalSince(lastAutoStopCheck) >= 60 else { return }
         lastAutoStopCheck = time
-        if let reason = autoStop.shouldStop(now: time, lastMovement: lastMovement ?? day?.startDate,
+        // Ohne Bewegung seit dem (Neu-)Start zählt die Ruhe ab jetzt, nicht ab Tagesbeginn: Sonst endet der Tag nach einem Neustart sofort.
+        if lastMovement == nil { lastMovement = time }
+        if let reason = autoStop.shouldStop(now: time, lastMovement: lastMovement,
                                             leftResortAt: leftResortAt, onMountain: isOnMountain) {
             guard automationSettings().autoStop else {
                 // Nicht eingeschaltet: nur einmal erinnern

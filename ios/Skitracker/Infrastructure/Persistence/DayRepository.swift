@@ -126,6 +126,15 @@ final class DayRepository {
         try store(analyzer(for: day).analyze(adjustedPoints(of: day)), in: day)
     }
 
+    /// Schließt einen liegen gebliebenen Tag ab. Seine Werte stehen seit dem letzten Speichern fest und bleiben, auch wenn der
+    /// Engine-Zustand nicht mehr lesbar ist.
+    func closeLeftover(_ day: SkiDayRecord, at end: Date) throws {
+        day.isActive = false
+        day.endDate = end
+        day.engineState = nil
+        try store(analyzer(for: day).analyze(adjustedPoints(of: day)), in: day)
+    }
+
     // MARK: Korrekturen von Hand
 
     /// Übernimmt Korrekturen und rechnet den Tag neu. Leere Korrekturen stellen die alten Werte wieder her.

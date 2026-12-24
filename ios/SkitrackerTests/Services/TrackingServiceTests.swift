@@ -75,6 +75,25 @@ struct TrackingServiceTests {
         #expect(try repo.day(id: emptyID) == nil)
     }
 
+    /// Ist der Engine-Zustand nicht lesbar, bleiben die gespeicherten Tageswerte stehen.
+    @Test func leftoverDayKeepsItsTotalsWithoutEngineState() async throws {
+        let repo = DayRepository(container: try PersistenceController.makeContainer(inMemory: true))
+        let yesterday = Date.now.addingTimeInterval(-26 * 3600)
+        let day = try repo.startDay(at: yesterday)
+        var engine = TrackingEngine()
+        for i in 0..<40 {
+            engine.process(.location(LocationReading(timestamp: yesterday + Double(i), coordinate: GeoPoint(latitude: 46.98 + Double(i) * 1e-4, longitude: 10.32),
+                                                     altitude: 2300, horizontalAccuracy: 5, verticalAccuracy: 5, speed: 11, speedAccuracy: 0.5)))
+        }
+        try repo.append(engine.drainPoints(), engine: engine, to: day)
+        let distance = day.distance
+        #expect(distance > 100)
+        day.engineState = Data("kaputt".utf8)
+
+        await TrackingService(repository: repo) { [] }.restoreIfNeeded()
+        #expect(!day.isActive && day.distance == distance && day.pointCount == 40)
+    }
+
     @Test func openDayIsOnlyOverOnAnotherDay() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Vienna")!

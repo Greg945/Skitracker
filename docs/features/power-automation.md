@@ -39,6 +39,8 @@ Spart Akku durch angepasste GPS-Raten und startet/stoppt optional automatisch.
 - Auto-Stopp: 20 min außerhalb des Gebiets oder ab 15 Uhr 45 min Ruhe. Seit iOS 4.27 (`ValleyLevel`, Android ⏳) gilt die
   Ruhe am Berg (mehr als 200 m über der nächsten Talstation im Ort) erst ab 19 Uhr: Vorher endete der Tag auf der Hütte, und die
   Abfahrten danach fehlten. Der Auto-Stopp meldet sich jetzt mit einer Mitteilung.
+  Nach einem Neustart der App zählt die Ruhe neu (seit iOS 4.30, Android prüfen): Vorher galt der Tagesbeginn als letzte Bewegung, und
+  am Nachmittag konnte der Tag sofort enden.
   Ist er aus (Standard), kommt unter denselben Bedingungen einmal je Tag die Erinnerung „Dein Skitag läuft noch“.
 - Akkuverbrauch wird je Profil gemessen, beim Benutzerdefinierten Plan je Plan-Einstellung; dazu die mittlere
   Rechenzeit der Fusion. Anzeige in den Einstellungen.
