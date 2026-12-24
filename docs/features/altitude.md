@@ -67,8 +67,14 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
   gleitendes Mittel ±10 s), stetig an die Nachbarn angeschlossen:
   - unplausible Barometer-Strecken ab 60 s (wenn k passt, muss der Restfehler über 1,5 × der Grenze liegen),
   - Strecken, die live schon aus dem GPS kamen (hier zählen auch Fixes bis 40 m Genauigkeit).
+  - **Geländemodell** (seit iOS 4.18, Android noch nicht): Auf Ski steht man auf dem Schnee, deshalb wird die GPS-Höhe an Gelände + 1 m
+    angelehnt. Je Fix der Unterschied zum Gelände, gemittelt über ±60 s und über Liftfahrten linear verbunden. Es zählen nur Fixes mit
+    höchstens 15 m Lagefehler, die nicht schneller als 0,3 m/s steigen (Lift) und höchstens 20 m vom üblichen Unterschied des Tages
+    abweichen. Passen weniger als 60 % oder liegt der übliche Unterschied über 30 m, bleibt das Gelände weg.
+    Grenze: Eine Gondel ins Tal, die weniger als 20 m über dem Boden fährt, zählt mit.
   Die gespeicherten Punkte bleiben unverändert. Höhenmeter des Tages und Abschnitte kommen aus der neu gerechneten
-  Höhe.
+  Höhe (bis iOS 4.17 blieben beim Beenden versehentlich die Live-Werte stehen, mit GPS-Höhe rund 5 % zu hoch; gespeicherte Tage werden
+  beim nächsten Öffnen neu gerechnet). Auch während der Aufnahme zählt bei GPS-Höhe „Bergab“ aus den Abfahrten mit geglätteter Höhe.
 - **Tagesdetail**: Unter „Höhenverlauf“ steht ein Hinweis, z. B. „Höhe aus GPS (10:12–11:40), Barometer reagierte
   nicht (k = 0,0).“, kam die Höhe den ganzen Tag
   aus dem GPS: „Höhe aus GPS: Barometer ist aus, fehlt oder reagiert nicht.“

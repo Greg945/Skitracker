@@ -99,6 +99,7 @@ final class AppEnvironment {
             let mid = points[points.count / 2].coordinate
             return loaded.first { $0.manifest.contains(mid) }
         }
+        repository.analyzer.terrain = loaded.first.flatMap { TerrainTiles.bundled(resortID: $0.id) }
         backup = BackupService(repository: repository)
         let settingsStore = inMemory ? Self.testDefaults() : defaults
         autoBackup = AutoBackupService(backup: backup, directory: inMemory ? nil : FileManager.default
@@ -336,6 +337,7 @@ final class AppEnvironment {
     /// Höhenmodell eines Skigebiets (Mapterhorn-Kacheln im App-Paket), beim ersten Zugriff geladen.
     func terrain(resortID: String?) -> (any ElevationModel)? {
         guard let id = resortID ?? defaultResort?.id else { return nil }
+        if id == defaultResort?.id, let shared = repository.analyzer.terrain { return shared }
         if let cached = terrainCache[id] { return cached }
         let model = TerrainTiles.bundled(resortID: id)
         terrainCache[id] = model

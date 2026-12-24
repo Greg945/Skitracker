@@ -40,8 +40,11 @@ final class DayRepository {
 
     /// Wie `points(of:)`, dazu die Zeiträume mit Höhe aus dem GPS.
     func vertical(of day: SkiDayRecord) -> VerticalReanalysis.Result {
-        VerticalReanalysis.analyze(day.edits.adjust(storedPoints(of: day)))
+        analyzer.vertical(adjustedPoints(of: day))
     }
+
+    /// Gespeicherte Punkte mit den Korrekturen von Hand, Höhe noch nicht geprüft (Eingabe für `DayAnalyzer.analyze`).
+    private func adjustedPoints(of day: SkiDayRecord) -> [TrackPoint] { day.edits.adjust(storedPoints(of: day)) }
 
     /// Punkte so, wie sie gespeichert sind (Backup).
     func storedPoints(of day: SkiDayRecord) -> [TrackPoint] {
@@ -57,7 +60,7 @@ final class DayRepository {
     /// Abschnitte eines Tages; berechnet und speichert sie neu, wenn sie fehlen oder veraltet sind.
     func segments(of day: SkiDayRecord) -> [Segment] {
         if let stored = storedSegments(of: day) { return stored }
-        let result = analyzer(for: day).analyze(points(of: day))
+        let result = analyzer(for: day).analyze(adjustedPoints(of: day))
         try? store(result, in: day)
         return storedSegments(of: day) ?? day.edits.apply(to: result.segments)
     }
@@ -103,7 +106,7 @@ final class DayRepository {
         day.isActive = false
         day.endDate = engine.metrics.lastDate ?? .now
         day.engineState = nil   // nicht mehr nötig, spart Platz
-        try store(analyzer(for: day).analyze(points(of: day)), in: day)
+        try store(analyzer(for: day).analyze(adjustedPoints(of: day)), in: day)
     }
 
     // MARK: Korrekturen von Hand
@@ -124,7 +127,7 @@ final class DayRepository {
         let analyzer = analyzer(for: day)
         var totals = original
         if edits.isTrimmed || edits.usesGPSAltitudeOnly,
-           let new = DayEdits.totals(of: VerticalReanalysis.analyze(trimmed).points, tuning: analyzer.tuning,
+           let new = DayEdits.totals(of: analyzer.vertical(trimmed).points, tuning: analyzer.tuning,
                                      end: edits.trimEnd == nil ? original.endDate : nil) {
             if edits.isTrimmed {
                 totals = new

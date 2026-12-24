@@ -9,11 +9,17 @@ nonisolated struct DayAnalyzer: Sendable {
     /// 6: Talfahrten mit einer Kabinenbahn sind Liftfahrten (`DownhillRides`), Autofahrten zum Skigebiet
     /// weder Lift noch Abfahrt.
     /// 7: Bleibt ein Lift unterwegs stehen, ist es eine Liftfahrt (`LiftStops`).
-    static let version = 7
+    /// 8: Höhe aus dem GPS vom Geländemodell gestützt, Höhenmeter des Tages aus der geprüften Höhe.
+    static let version = 8
 
     var tuning: SegmentTuning = .standard
     /// Liefert das Skigebiet zu den Punkten (oder nil, dann ohne Zuordnung).
     var resortFor: @Sendable ([TrackPoint]) -> Resort? = { _ in nil }
+    /// Geländemodell für die Höhe aus dem GPS (nil = ohne).
+    var terrain: (any ElevationModel)?
+
+    /// Höhe nachträglich geprüft. Überall diesen Weg nehmen: Ohne Gelände käme für denselben Tag eine andere Höhe heraus.
+    func vertical(_ points: [TrackPoint]) -> VerticalReanalysis.Result { VerticalReanalysis.analyze(points, terrain: terrain) }
 
     struct Result: Sendable {
         var segments: [Segment]
@@ -46,8 +52,9 @@ nonisolated struct DayAnalyzer: Sendable {
         return downhill?.apply(to: segments, points: points, tuning: tuning) ?? segments
     }
 
+    /// `input`: gespeicherte Punkte, nicht schon geprüfte. Sonst fällt nicht auf, dass sich die Höhenmeter des Tages ändern.
     func analyze(_ input: [TrackPoint]) -> Result {
-        let vertical = VerticalReanalysis.analyze(input)
+        let vertical = vertical(input)
         let points = vertical.points
         var segments = SegmentDetector.detect(points, tuning: tuning)
         let elevation = vertical.corrected ? Self.elevation(of: points, tuning: tuning) : nil

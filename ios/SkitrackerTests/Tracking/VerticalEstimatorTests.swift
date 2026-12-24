@@ -32,7 +32,7 @@ struct VerticalEstimatorTests {
     static let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
     /// Lift 600 s (+300 m), Abfahrt 400 s (−300 m), wiederholt.
-    static func skiProfile(_ t: Double) -> Double {
+    nonisolated static func skiProfile(_ t: Double) -> Double {
         let c = t.truncatingRemainder(dividingBy: 1000)
         return c < 600 ? 2000 + 300 * c / 600 : 2300 - 300 * (c - 600) / 400
     }
@@ -441,6 +441,54 @@ struct VerticalEstimatorTests {
         // keine Stufe am Rand
         let steps = zip(result.points, result.points.dropFirst()).map { abs($1.altitude - $0.altitude) }
         #expect((steps.max() ?? 0) < 8)
+    }
+
+    /// Gelände unter `skiProfile`: Die Länge steht für die Zeit. Im Lift hängt man 40 m darüber.
+    struct ProfileTerrain: ElevationModel {
+        var error = 0.0
+        func elevation(latitude: Double, longitude: Double) -> Double? {
+            let t = ((longitude - 10) * 1e5).rounded()
+            let onLift = t.truncatingRemainder(dividingBy: 1000) < 600
+            return VerticalEstimatorTests.skiProfile(t) - 1 - (onLift ? 40 : 0) + error
+        }
+    }
+
+    /// GPS-Höhe mit festem Fehler von 12 m und Rauschen, ohne Barometer.
+    static func gpsDay(bias: Double) -> [TrackPoint] {
+        var noise = Noise(state: 5)
+        return (0...4000).map { i in
+            let t = Double(i), h = skiProfile(t) + bias + 3 * noise.gauss()
+            var p = TrackPoint(timestamp: t0 + t, coordinate: GeoPoint(latitude: 47, longitude: 10 + t * 1e-5), altitude: h,
+                               speed: 8, horizontalAccuracy: 5)
+            p.altitudeSource = .gps; p.gpsAltitude = h; p.gpsVerticalAccuracy = 6
+            return p
+        }
+    }
+
+    @Test func terrainRemovesTheGPSAltitudeError() {
+        func error(_ r: VerticalReanalysis.Result) -> Double {
+            let e = r.points.map { $0.altitude - Self.skiProfile($0.timestamp.timeIntervalSince(Self.t0)) }
+            return (e.reduce(0) { $0 + $1 * $1 } / Double(e.count)).squareRoot()
+        }
+        let day = Self.gpsDay(bias: 12)
+        #expect(error(VerticalReanalysis.analyze(day)) > 11)
+        let result = VerticalReanalysis.analyze(day, terrain: ProfileTerrain())
+        #expect(error(result) < 3)
+        #expect(!VerticalReanalysis.analyze(result.points, terrain: ProfileTerrain()).corrected)
+    }
+
+    @Test func terrainThatDoesNotFitIsIgnored() {
+        let day = Self.gpsDay(bias: 0)
+        #expect(VerticalReanalysis.analyze(day, terrain: ProfileTerrain(error: 60)).points == VerticalReanalysis.analyze(day).points)
+    }
+
+    /// Die Höhenmeter eines Tages mit GPS-Höhe kommen aus der geglätteten Höhe, nicht aus dem Zählwerk der Aufnahme.
+    @Test func finishedGPSDayUsesTheSmoothedClimb() throws {
+        let repo = DayRepository(container: try PersistenceController.makeContainer(inMemory: true))
+        let day = try repo.startDay(at: Self.t0)
+        try repo.finish(day, engine: TrackingEngine(), remaining: Self.gpsDay(bias: 0))
+        #expect(Self.relativeError(day.descent, 1200) < 0.05)
+        #expect(Self.relativeError(day.ascent, 1200) < 0.05)
     }
 
     @Test func oldPointsWithoutGPSAltitudeStayUnchanged() {

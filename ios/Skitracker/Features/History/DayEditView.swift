@@ -122,8 +122,9 @@ struct DayEditView: View {
     /// Höhe und Abschnitte mit der gewählten Höhenquelle und Art des Tages; gibt die erkannten Abschnitte zurück.
     @discardableResult
     private func recalculate() -> [Segment] {
-        points = VerticalReanalysis.analyze(edits.applyAltitudeSource(stored)).points
-        let all = environment.repository.analyzer(for: mode).analyze(points).segments
+        let analyzer = environment.repository.analyzer(for: mode)
+        points = analyzer.vertical(edits.applyAltitudeSource(stored)).points
+        let all = analyzer.analyze(points).segments
         segments = edits.apply(to: all)
         return all
     }

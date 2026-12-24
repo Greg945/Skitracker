@@ -36,8 +36,70 @@ nonisolated enum VerticalReanalysis {
     /// Halbe Breite des gleitenden Mittels über die Median-Referenz, s.
     static let smoothingHalfWidth: TimeInterval = 10
 
-    /// `checksBarometer` false: nur Strecken glätten, die live schon aus dem GPS kamen (schnell, für die Live-Anzeige).
-    static func analyze(_ input: [TrackPoint], tuning: VerticalTuning = .standard, checksBarometer: Bool = true) -> Result {
+    /// Stütze der GPS-Höhe durch das Geländemodell: Auf Ski steht man auf dem Schnee, dort ist die Geländehöhe genauer als das GPS.
+    struct TerrainTuning: Sendable {
+        /// Höhe des iPhones über dem Gelände, m.
+        var phoneHeight = 1.0
+        /// Nur Fixes mit so genauer Lage (m): Am Hang wird aus einem Fehler in der Lage einer in der Höhe.
+        var maxHorizontalAccuracy = 15.0
+        /// Schnelleres Steigen (m/s) ist ein Lift, der über dem Boden hängt.
+        var maxClimb = 0.3
+        /// So weit darf der Unterschied zum GPS vom üblichen des Tages abweichen, m (Gondel ins Tal, Brücke, Tunnel).
+        var maxDeviation = 20.0
+        /// Größer ist der übliche Unterschied nie, sonst passt das Modell nicht zur Aufnahme, m.
+        var maxOffset = 30.0
+        /// Mindestens dieser Anteil der Fixes muss zum Gelände passen.
+        var minAgreement = 0.6
+        /// Halbe Breite des Mittels über den Unterschied, s. Kürzer kommt das Rauschen des Geländes in die Abfahrten.
+        var halfWidth: TimeInterval = 60
+        /// So viele Fixes braucht ein Mittelwert.
+        var minFixes = 5
+    }
+
+    /// Unterschied Gelände minus GPS je Fix, geglättet und über Liftfahrten linear verbunden; nil = Gelände passt nicht.
+    static func terrainOffset(_ points: [TrackPoint], fixes: [Int], times: [Double], heights: [Double],
+                              terrain: any ElevationModel, tuning: TerrainTuning = TerrainTuning()) -> [Double]? {
+        var t: [Double] = [], d: [Double] = []
+        var lo = 0, hi = 0
+        for k in fixes.indices {
+            while times[lo] < times[k] - 15 { lo += 1 }
+            while hi + 1 < times.count, times[hi + 1] <= times[k] + 15 { hi += 1 }
+            let p = points[fixes[k]]
+            guard p.horizontalAccuracy >= 0, p.horizontalAccuracy <= tuning.maxHorizontalAccuracy,
+                  hi > lo, (heights[hi] - heights[lo]) / (times[hi] - times[lo]) <= tuning.maxClimb,
+                  let ground = terrain.elevation(latitude: p.coordinate.latitude, longitude: p.coordinate.longitude) else { continue }
+            t.append(times[k])
+            d.append(ground + tuning.phoneHeight - heights[k])
+        }
+        guard d.count >= 30 else { return nil }
+        let usual = VerticalEstimator.median(d)
+        let fits = d.indices.filter { abs(d[$0] - usual) <= tuning.maxDeviation }
+        guard abs(usual) <= tuning.maxOffset, Double(fits.count) >= tuning.minAgreement * Double(d.count) else { return nil }
+        t = fits.map { t[$0] }
+        let mean = movingAverage(fits.map { d[$0] }, times: t, half: tuning.halfWidth)
+
+        // Einzelne Fixes ohne Nachbarn (Halt mitten im Lift) sagen zu wenig
+        var anchors: [(t: Double, d: Double)] = []
+        lo = 0; hi = 0
+        for k in t.indices {
+            while t[lo] < t[k] - tuning.halfWidth { lo += 1 }
+            while hi + 1 < t.count, t[hi + 1] <= t[k] + tuning.halfWidth { hi += 1 }
+            if hi - lo + 1 >= tuning.minFixes { anchors.append((t[k], mean[k])) }
+        }
+        guard let first = anchors.first, let last = anchors.last else { return nil }
+        var a = 0
+        return times.map { time in
+            if time <= first.t { return first.d }
+            if time >= last.t { return last.d }
+            while anchors[a + 1].t < time { a += 1 }
+            let p = anchors[a], q = anchors[a + 1]
+            return p.d + (q.d - p.d) * (time - p.t) / max(q.t - p.t, 1e-6)
+        }
+    }
+
+    /// `terrain`: Geländemodell, stützt die GPS-Höhe (`terrainOffset`). `checksBarometer` false: nur Strecken glätten, die live schon aus dem GPS kamen (schnell, für die Live-Anzeige).
+    static func analyze(_ input: [TrackPoint], tuning: VerticalTuning = .standard, checksBarometer: Bool = true,
+                        terrain: (any ElevationModel)? = nil) -> Result {
         var points = input
         // Wo die Höhe live aus dem GPS kam, zählen wie dort auch ungenaue Fixes (Handy ohne Barometer)
         let fixes = points.indices.filter { i in
@@ -51,7 +113,11 @@ nonisolated enum VerticalReanalysis {
         }
         let times = fixes.map { points[$0].timestamp.timeIntervalSinceReferenceDate }
         let (reference, counts) = medianReference(fixes.map { points[$0].gpsAltitude! }, times: times, tuning: tuning)
-        let smooth = movingAverage(reference, times: times, half: smoothingHalfWidth)
+        var smooth = movingAverage(reference, times: times, half: smoothingHalfWidth)
+        // Immer aus den rohen GPS-Höhen gerechnet, deshalb kommt beim zweiten Mal dasselbe heraus
+        if let terrain, let offset = terrainOffset(points, fixes: fixes, times: times, heights: smooth, terrain: terrain) {
+            for k in smooth.indices { smooth[k] += offset[k] }
+        }
 
         func gps(at t: Double) -> Double {
             var a = 0, b = times.count

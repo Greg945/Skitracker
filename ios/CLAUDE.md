@@ -551,13 +551,14 @@ Harte Regeln:
   `DayProfileChart` mit bleibender Auswahl (`ChartTap` fürs Antippen, `chartXSelection` fürs Ziehen). `ischgl_technique_demo` hat 9 Sprünge,
   5 davon in Abfahrten (6 ohne Barometer), der Rest im Flachen bei Gehtempo danach. DEVICE-VERIFY: Antippen und Ziehen im Diagramm mit dem Finger (nur gezeichnet geprüft, kein UI-Test). 324 Unit-Tests am iPhone grün.
 
-- 24.12.2026: **Versionen 4.7–4.15 (Build 44–52), ohne iPhone gebaut:** Greg war weg und wollte nur Code. Alles kompiliert für das Gerät
+- 24.12.2026: **Versionen 4.7–4.18 (Build 44–55), ohne iPhone gebaut:** Greg war weg und wollte nur Code. Alles kompiliert für das Gerät
   (`build/compile.sh`, App und Tests, ohne Signatur), **kein Test ist gelaufen und kein Bildschirm angesehen**. Deshalb auch kein Release:
   Der Update-Knopf bietet weiter 4.6 an. Vor dem Veröffentlichen alle Unit-Tests am iPhone, danach die DEVICE-VERIFY-Punkte in
   `Docs/PLAN.md` (Risiken). Inhalt: `DownhillRides` (Talfahrten), `LiftStops` (Lift steht), `SpeedGate`, `SpeedEstimator` nach Genauigkeit,
   `LocationFilter` mit Rückweg, `RecordingGuard` (Abbruch), `AutoStartRule` (Zonen), `RecordingQuality`/`DayExport`/`RecordingLog` (Tagesdetail
   „Daten“, Protokoll), `EmergencyLocator` (Notfall-Seite; Nummern im Skigebiets-Paket), `SkiTrip` (Urlaube), `RunDuel` (Meter für Meter).
-  `SegmentDetector.version` 3, `DayAnalyzer.version` 7. Regeln: GPS in Fahrt ohne Mindestabstand (sonst fehlen im Liegen die Punkte für den
+  `SegmentDetector.version` 3, `DayAnalyzer.version` 8. Höhe eines Tages immer über `DayAnalyzer.vertical` (mit Geländemodell) holen und
+  `analyze` nur ungeprüfte Punkte geben (sonst bleiben die Höhenmeter der Aufnahme stehen). Regeln: GPS in Fahrt ohne Mindestabstand (sonst fehlen im Liegen die Punkte für den
   Sturz-Hinweis); eine Liste von Fahrten zeigt immer `DayRunsCards`, auch während der Aufnahme.
 
 ## Offene Fragen
