@@ -490,7 +490,7 @@ struct NavigatePage: View {
                     .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
             }
             if let route, let goal {
-                RoutePreview(resort: resort, route: route) {
+                RoutePreview(resort: resort, route: route, goalKey: { if case .group(let key) = goal { key } else { nil } }(), startsHere: start.isHere) {
                     environment.navigation.start(route, goal: goal, at: start.isHere ? start.point : nil)
                     environment.router.tab = .today
                 } onClose: {
@@ -651,6 +651,9 @@ private struct RoutePreview: View {
     @Environment(AppEnvironment.self) private var environment
     let resort: Resort
     let route: SkiRoute
+    let goalKey: String?
+    /// Beginnt am eigenen Standort: Dann gelten Uhrzeit und Betriebsschluss.
+    let startsHere: Bool
     let onStart: () -> Void
     let onClose: () -> Void
     /// Steilstes Stück je Pistenschritt, Prozent.
@@ -667,6 +670,15 @@ private struct RoutePreview: View {
                 Button(action: onClose) { Image(systemName: "xmark") }
                     .buttonStyle(RoundIconButtonStyle(size: 36))
                     .accessibilityLabel("Andere Route")
+            }
+            if startsHere {
+                TimelineView(.everyMinute) { context in
+                    if let text = timetable(context.date)?.riskText {
+                        Banner(text: text, systemImage: "clock.badge.exclamationmark", tint: Theme.danger)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("navigate.closing")
+                    }
+                }
             }
             Button(action: onStart) {
                 Label("Los geht's", systemImage: "location.north.line.fill")
@@ -693,6 +705,14 @@ private struct RoutePreview: View {
                     Image(systemName: "flag.checkered").font(.headline.weight(.heavy)).frame(width: 36)
                     Text("Ankunft: \(route.goalTitle)").font(.subheadline.weight(.bold))
                     Spacer()
+                    if startsHere {
+                        TimelineView(.everyMinute) { context in
+                            if let t = timetable(context.date) {
+                                Text("ca. \(RouteTimetable.clock(t.arrival))").font(.subheadline.weight(.heavy)).monospacedDigit()
+                                    .accessibilityIdentifier("navigate.arrival")
+                            }
+                        }
+                    }
                 }
                 .foregroundStyle(Theme.textPrimary)
                 .padding(.vertical, Spacing.m)
@@ -709,6 +729,10 @@ private struct RoutePreview: View {
             }.value
             if !Task.isCancelled { steepest = new }
         }
+    }
+
+    private func timetable(_ now: Date) -> RouteTimetable? {
+        RouteTimetable(route: route, goalKey: goalKey, at: now, hours: environment.status.hours, status: environment.status.status)
     }
 
     private var previewTrack: MapTrack {

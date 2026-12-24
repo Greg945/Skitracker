@@ -13,6 +13,8 @@ struct NavigationBanner: View {
             let index = progress?.stepIndex ?? 0
             let current = route.steps.indices.contains(index) ? route.steps[index] : route.steps.first
             let next = route.steps.indices.contains(index + 1) ? route.steps[index + 1] : nil
+            // Rechnet mit jedem neuen Standort neu
+            let timetable = RouteTimetable(route: route, along: progress?.along ?? 0, goalKey: nav.goalKey, at: .now, hours: environment.status.hours, status: environment.status.status)
             VStack(alignment: .leading, spacing: 0) {
                 if progress?.arrived == true {
                     HStack(spacing: Spacing.m) {
@@ -63,6 +65,14 @@ struct NavigationBanner: View {
                             .background(Theme.marker)
                             .accessibilityIdentifier("nav.blocked")
                     }
+                    if nav.blocked.isEmpty, let text = timetable?.riskText {
+                        Label(text, systemImage: "clock.badge.exclamationmark.fill")
+                            .font(.footnote.weight(.bold)).foregroundStyle(Theme.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Spacing.m).padding(.vertical, Spacing.s)
+                            .background(Theme.marker)
+                            .accessibilityIdentifier("nav.closing")
+                    }
                     Button {
                         withAnimation(Motion.enter) { showSteps.toggle() }
                     } label: {
@@ -72,6 +82,9 @@ struct NavigationBanner: View {
                                 .font(.caption.weight(.bold))
                                 .lineLimit(1)
                             Spacer()
+                            if let timetable {
+                                Text("an ca. \(RouteTimetable.clock(timetable.arrival))").font(.caption.weight(.heavy)).monospacedDigit().layoutPriority(1)
+                            }
                             Image(systemName: showSteps ? "chevron.up" : "list.bullet").font(.caption.weight(.bold))
                         }
                         .foregroundStyle(Theme.onAccent)

@@ -47,6 +47,7 @@ Einzelheiten und was bei Problemen zu tun ist: `PLAN.md`, Abschnitt Risiken.
 - [ ] Höhe ohne Barometer an bekannten Stellen (Idalp 2320 m, Greitspitz 2872 m)
 - [ ] Hüttenpause: Tag läuft weiter, Abfahrt danach ist von Anfang an da
 - [ ] iPhone einmal tief in Jacke oder Rucksack: Stimmen Abfahrten und Lifte trotzdem? Zahl der verworfenen Orte notieren. Kommt auf „Heute“ der Hinweis zum schlechten Empfang, und nicht im Lift?
+- [ ] Navi: Ankunftszeit in der Vorschau und auf der Leiste mit der Uhr vergleichen; am Nachmittag ein Ziel wählen, dessen Lift bald schließt (Warnung?)
 - [ ] Restzeit im Lift mit der Uhr vergleichen
 - [ ] „Akku reicht bis“ mittags notieren, abends vergleichen
 - [ ] Auto-Start an der Talstation, falls eingeschaltet

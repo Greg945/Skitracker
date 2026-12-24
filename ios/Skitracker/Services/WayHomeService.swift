@@ -138,3 +138,13 @@ final class WayHomeService {
         Task { try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.notificationID, content: content, trigger: nil)) }
     }
 }
+
+extension RouteTimetable {
+    /// Ab jetzt, mit den heutigen Betriebszeiten. nil am Abend und in der Nacht: Dann plant man für einen anderen Tag.
+    init?(route: SkiRoute, along: Double = 0, goalKey: String?, at now: Date, hours: LiftHours?, status: ResortStatus?) {
+        let seconds = now.timeIntervalSince(SunService.calendar.startOfDay(for: now))
+        guard Self.skiingHours.contains(seconds) else { return nil }
+        let live = status.flatMap { SunService.calendar.isDate($0.asOf, inSameDayAs: now) ? $0 : nil }
+        self.init(route: route, along: along, goalKey: goalKey, now: seconds, closing: hours?.updated(with: live) ?? [:])
+    }
+}
