@@ -5,7 +5,7 @@ import Foundation
 nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
     // Hauptseite
     case update, power, automation, lockScreen, barometer, homeBase, homeReminder, navigationVoice, runVoice, backup, mapOnline
-    case sensorLab, sensorsLive, recordingLog, replayDiagnostics, fusionCompare, testMode, signature, version, whatsNew, sources
+    case sensorLab, sensorsLive, recordingLog, replayCheck, replayDiagnostics, fusionCompare, testMode, signature, version, whatsNew, sources
     // Unterseiten
     case maximumToday, profiles, powerAdvanced, customPlan, motionAnalysis, throttleInLift, autoPause, autoSave, rawStorage
     case autoStart, autoStop, fallHint, resumeAfterCrash, walkingTest, replaySource, recordRaw
@@ -41,6 +41,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .sensorLab: "Sensor-Labor"
         case .sensorsLive: "Sensoren live"
         case .recordingLog: "Protokoll der Aufzeichnung"
+        case .replayCheck: "Auswertung prüfen"
         case .replayDiagnostics: "Replay-Diagnose"
         case .fusionCompare: "Fusion A/B"
         case .testMode: "Testmodus"
@@ -84,6 +85,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .sensorLab: "entwickler phyphox kurven csv gyroskop beschleunigung"
         case .sensorsLive: "entwickler rohwerte messwerte gps barometer"
         case .recordingLog: "entwickler log fehler absturz abbruch neustart lücke diagnose"
+        case .replayCheck: "entwickler selbsttest sollwerte replay erkennung vergleich"
         case .replayDiagnostics: "entwickler abspielen test"
         case .fusionCompare: "entwickler vergleich gyroskop"
         case .testMode: "entwickler gehen replay spaziergang"

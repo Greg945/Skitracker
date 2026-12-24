@@ -11,11 +11,15 @@ Hilft beim Prüfen ohne echten Skitag.
   Läuft ein Testmodus, bleibt er auf Android sichtbar.
 - Einstellungen → Entwickler → **Sensoren live**: Rohwerte aller Sensoren mit Rate, Alter, Zählern.
 - **Sensor-Labor** (wie phyphox): 10 Sensoren mit Live-Kurven, CSV-Export, Experimente Hangneigung und Höhen-Vergleich.
+- **Auswertung prüfen** (seit iOS 4.50, Android ⏳): Schickt alle Replays (mitgelieferte und eigene Rohdaten) durch Engine, Erkennung und Zuordnung,
+  je einmal mit und ohne Barometer, und vergleicht mit den Sollwerten im Kopf der Datei: Abfahrten und Lifte genau, Strecke ± 3 %, Höhenmeter
+  ± 4 %, Höchsttempo ± 1,5 m/s. Eigene Dateien haben keine Sollwerte, dort zählt der Unterschied „nur GPS“. Bericht als Text teilbar. Speichert
+  nichts und geht nicht während einer Aufzeichnung.
 - **Replay-Diagnose / Testmodus**: `.skireplay` in die echte Pipeline einspeisen, Tempo bis 300× oder sofort.
 - Versionsanzeige mit Änderungen unten in den Einstellungen.
 
 ## Referenz-Code
-- iOS: `Features/Debug/`, `Features/SensorLab/`, `Infrastructure/Replay/`, `Core/Sensors/SensorSnapshot.swift`
+- iOS: `Features/Debug/`, `Features/SensorLab/`, `Infrastructure/Replay/` (`ReplayCheck`), `Core/Sensors/SensorSnapshot.swift`
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `app/.../features/debug/SensorDebugScreen.kt`, `FusionCompareScreen.kt`, Testmodus in `app/.../features/settings/SettingsScreen.kt`, `core/.../core/replay/`
 
 ## Plattform-Unterschiede

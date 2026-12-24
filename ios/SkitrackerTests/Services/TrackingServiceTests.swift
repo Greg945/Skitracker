@@ -197,6 +197,24 @@ struct TrackingServiceTests {
         #expect(try repo.activeDay() == nil)
     }
 
+    /// Der Selbsttest in den Einstellungen besteht auf allen mitgelieferten Tagen, mit und ohne Barometer.
+    @Test func replayCheckPassesOnBundledDays() async throws {
+        let check = ReplayCheck(analyzer: DayAnalyzer())
+        var checked = 0
+        for item in ReplayCatalog().items() where item.isBundled {
+            let log = try ReplayParser.parse(Data(contentsOf: item.url))
+            guard let expected = log.header.expected else { continue }
+            for barometer in [true, false] {
+                #expect(check.problems(check.run(log, usesBarometer: barometer), expected: expected).isEmpty, "\(item.displayName), Barometer \(barometer)")
+            }
+            var wrong = check.run(log, usesBarometer: true)
+            wrong.runs += 1
+            #expect(check.problems(wrong, expected: expected).count == 1)
+            checked += 1
+        }
+        #expect(checked >= 4)
+    }
+
     /// Startet iOS die App neu, während jemand liegt, bleibt der Hinweis offen, aber nur am selben Tag.
     @Test func openFallSurvivesARestart() async throws {
         let defaults = UserDefaults(suiteName: UUID().uuidString)!

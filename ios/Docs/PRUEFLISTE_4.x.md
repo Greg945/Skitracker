@@ -10,6 +10,7 @@ deshalb weiter 4.6 an. Reihenfolge: A, B, dann veröffentlichen, C am ersten Ski
       `PowerPolicyTests`, `AutoSaveTests`, `TrackingServiceTests`, `VerticalEstimatorTests`, `RoutingAndCrewTests`, `SeasonTests`.
 - [ ] Vor dem ersten Start: Backup der App-Daten vom iPhone holen. 4.19 wertet alle gespeicherten Tage neu aus; danach Höhenmeter und Anzahl der
       Abfahrten einiger Tage mit vorher vergleichen.
+- [ ] Einstellungen → Entwickler → „Auswertung prüfen“ → „Alle prüfen“: alle Tage mit Sollwerten grün, eigene Rohdaten ansehen.
 - [ ] Einmal mit dem Replay `ischgl_real_day` durchspielen und dabei ansehen:
   - Heute: Restzeit im Lift, „Abfahrt n“ im Lift mit kleinem Tempo (Wechsel Piste ↔ Lift ruhig?), Tafel hochgezogen („Messung“, Akku), Notfall-Knopf
   - Nach dem Beenden: „Ganzen Tag ansehen“ öffnet den Tag
