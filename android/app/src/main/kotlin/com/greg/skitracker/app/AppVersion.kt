@@ -11,11 +11,12 @@ object AppVersion {
     const val NUMBER = "4.4"
     const val BUILD = 39
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 0
-    const val DATE = "23.12.2026"
+    const val PATCH = 1
+    const val DATE = "24.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Höhe und Tempo genauer: ungenaues GPS lässt die Höhe nicht mehr stehen, ein Neustart der App zählt keine falschen Höhenmeter, höchster Punkt ohne schlechten Startwert, keine falschen Tempospitzen",
         "Wie iOS 4.4: Schalter „Barometer benutzen“ (Einstellungen → Aufzeichnung); ein Funkloch im Lift teilt ihn nicht mehr, Live-Zählung mit GPS-Höhe geglättet",
         "Wie iOS 4.3: Freund antippen zeigt sein Profil mit Heute, Winter und Kopf an Kopf; Werte kommen von selbst über die Crew (abschaltbar), keine Crew-Karten mehr; neues App-Symbol",
         "Update-Suche: beim Öffnen der Einstellungen frisch, beim App-Start stündlich; eine gefundene Version bleibt stehen",

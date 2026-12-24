@@ -26,7 +26,14 @@ object VerticalReanalysis {
     /** [checksBarometer] false: nur Strecken glätten, die live schon aus dem GPS kamen (schnell, für die Live-Anzeige). */
     fun analyze(input: List<TrackPoint>, tuning: VerticalTuning = VerticalTuning.standard, checksBarometer: Boolean = true): Result {
         val points = input.toMutableList()
-        val fixes = points.indices.filter { tuning.isReliable(points[it].gpsVerticalAccuracy) && points[it].gpsAltitude != null }
+        // Wo die Höhe live aus dem GPS kam, zählen wie dort auch ungenaue Fixes (Handy ohne Barometer)
+        val fixes = points.indices.filter {
+            val p = points[it]
+            p.gpsAltitude != null && (
+                tuning.isReliable(p.gpsVerticalAccuracy) ||
+                    p.altitudeSource == AltitudeSource.GPS && tuning.usableAccuracy(p.gpsVerticalAccuracy) != null
+                )
+        }
         if (fixes.size < tuning.referenceFixes) return Result(points, spans(points, emptyMap(), tuning), false)
         val times = fixes.map { points[it].timestamp }
         val (reference, counts) = medianReference(fixes.map { points[it].gpsAltitude!! }, times, tuning)

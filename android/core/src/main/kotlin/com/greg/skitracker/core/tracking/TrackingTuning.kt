@@ -19,6 +19,8 @@ data class TrackingTuning(
     val stationarySpeed: Double = 1.0,
     /** Doppler-Geschwindigkeit nur nutzen, wenn ihre Genauigkeit besser ist (m/s). */
     val maxSpeedAccuracy: Double = 2.0,
+    /** Ohne Doppler: Tempo aus den Positionen über so viele Sekunden, sonst wird GPS-Zittern zu Tempo und Strecke. */
+    val positionSpeedWindow: Double = 10.0,
     /** Höchstgeschwindigkeit zählt erst nach so vielen Punkten in Folge. */
     val maxSpeedConsecutiveSamples: Int = 3,
     /** Glättung der angezeigten Geschwindigkeit (0…1). */

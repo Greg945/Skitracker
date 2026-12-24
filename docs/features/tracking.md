@@ -13,6 +13,10 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - Höhe: Barometer-Höhe mit Versatz aus dem GPS, solange das Barometer zum GPS passt, sonst GPS-Höhe; Höhenmeter mit
   Hysterese 2 m (GPS-Modus 4 m). Details: [Höhe und Barometer-Prüfung](altitude.md).
 - Höchsttempo zählt erst nach 3 Messungen in Folge; Distanz über Doppler-Tempo integriert.
+- Ohne verlässliches Doppler-Tempo (Genauigkeit schlechter als 2 m/s; seit iOS Build 40, Android 39.1) kommt das Tempo aus den
+  Positionen über 10 s, auch für die Distanz. Fürs Höchsttempo zählt es nur, solange es in dieser Aufnahme noch gar kein
+  Doppler-Tempo gab; mit dem ersten beginnt das Höchsttempo neu. Vorher machte GPS-Zittern daraus Tempospitzen und zu viel Strecke.
+- Höchster Punkt und Neustart der App mitten am Tag: siehe [Höhe](altitude.md).
 - Steht das GPS 20 s still und das Barometer ist ruhig, werden Stand-Punkte gesetzt (für gedrosseltes GPS).
 - Modus **Skifahren** oder **Testmodus Gehen** (eigene Schwellwerte, Gehen-Tage zählen nicht in die Statistik).
 - Rohdaten können zusätzlich als `.skireplay` gespeichert werden (Schalter im Testmodus, Standard an).

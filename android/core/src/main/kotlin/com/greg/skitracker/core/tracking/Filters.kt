@@ -76,9 +76,25 @@ class SpeedEstimator {
         private set
     private val recent = mutableListOf<Double>()
 
-    fun add(rawSpeed: Double, tuning: TrackingTuning) {
+    /** Ob es in dieser Aufnahme schon verlässliches Doppler-Tempo gab. */
+    private var hasDoppler = false
+
+    /**
+     * [isDoppler] false: Tempo aus GPS-Positionen. Es zählt nur dann fürs Höchsttempo, wenn das Handy (noch) gar kein
+     * verlässliches Tempo liefert, denn Positionsfehler sehen wie Tempospitzen aus.
+     */
+    fun add(rawSpeed: Double, tuning: TrackingTuning, isDoppler: Boolean = true) {
         val v = max(0.0, rawSpeed)
         current = if (current == 0.0) v else current + tuning.speedSmoothing * (v - current)
+        if (isDoppler && !hasDoppler) {
+            hasDoppler = true
+            maxSpeed = 0.0
+            recent.clear()
+        }
+        if (!isDoppler && hasDoppler) {
+            recent.clear()
+            return
+        }
         recent.add(v)
         if (recent.size > tuning.maxSpeedConsecutiveSamples) recent.removeAt(0)
         if (recent.size == tuning.maxSpeedConsecutiveSamples) {

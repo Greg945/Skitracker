@@ -276,6 +276,7 @@ class TrackingSession(
             state = State.STARTING
             mode = d.mode
             engine = store.engine(d) ?: TrackingEngine(trackingTuning(mode))
+            engine.barometerRestarted()
             dayPoints = ArrayList(store.points(d))
             technique = LiveTechnique.of(dayPoints, mode.trackingTuning.motion)
             resumed = true

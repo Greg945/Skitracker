@@ -1,7 +1,8 @@
 # Höhe und Barometer-Prüfung
 
 **Stand:** iOS ✅ seit 3.1 (Build 21), Gedächtnis für ein ausgefallenes Barometer seit Build 24, Schalter „Barometer benutzen“
-seit 4.4 (Build 39) · Android ✅ seit 0.3 (Build 6), Schalter seit 4.4 (Build 39)
+seit 4.4 (Build 39), Messfehler vom 24.12.2026 seit Build 40 · Android ✅ seit 0.3 (Build 6), Schalter seit 4.4 (Build 39),
+Messfehler seit Build 39.1
 
 ## Was es tut
 Die Höhe kommt aus dem Barometer, solange es zum GPS passt. Reagiert das Barometer nicht (z. B. Öffnung in einer
@@ -13,6 +14,16 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
 - **GPS-Höhe** (Kalman-Filter Höhe + Steigrate, Prozessrauschen 0,05 m²/s bzw. 0,02 (m/s)²/s): nur Fixes mit
   vertikaler Genauigkeit ≤ 8 m, Messfehler σ = max(vAcc, 3 m) · √2, Ausreißer über χ² 16 verworfen (nach 10 in Folge
   wird der Filter neu gesetzt).
+- **Ungenaue GPS-Höhe** (seit iOS Build 40, Android 39.1): Kommt die Höhe aus dem GPS und gab es 10 s lang keinen Fix mit
+  ≤ 8 m, zählen auch Fixes bis 40 m, über ihr größeres σ entsprechend schwächer. Meldet das Handy keine Genauigkeit, gelten
+  15 m. Für Versatz und Prüfung des Barometers zählen weiter nur Fixes ≤ 8 m. Vorher blieb die Höhe eines Handys ohne
+  Barometer dann stehen und es zählten keine Höhenmeter.
+- **App-Neustart während der Aufnahme** (seit iOS Build 40, Android 39.1): Das Barometer zählt danach wieder ab 0. Sein Versatz
+  wird deshalb vergessen, bis zum ersten neuen Wert gilt die GPS-Höhe, dann schließt es dort an und der Versatz wird wie am
+  Anfang neu bestimmt. Der Neustart zählt keine Höhenmeter.
+- **Höchster und tiefster Punkt** (seit iOS Build 40, Android 39.1) zählen erst, wenn die Höhe eingeschwungen ist: im
+  Barometer-Modus, sobald der Startversatz aus 10 Fixes feststeht, im GPS-Modus nach 10 übernommenen Fixes. Bis dahin sind sie
+  vorläufig und werden dann neu angesetzt, damit ein schlechter Startwert nicht den ganzen Tag stehen bleibt.
 - **Prüfung des Barometers** (laufend): Referenz = Median der letzten 15 GPS-Fixes (höchstens aus 30 s, mindestens 5
   Fixes), Barometer-Höhe zur Zeit des mittleren Fixes. Nur Fixes **in Bewegung** (≥ 1 m/s) zählen, denn im Stand
   wandert die GPS-Höhe und das Barometer nicht. Fenster 180 s, mindestens 60 s Daten, mindestens 8 m Schwankung der
@@ -54,7 +65,7 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
   (±90 s). Zwei Fälle werden aus der geglätteten GPS-Höhe neu gerechnet (zentrierter Median über 15 Fixes und
   gleitendes Mittel ±10 s), stetig an die Nachbarn angeschlossen:
   - unplausible Barometer-Strecken ab 60 s (wenn k passt, muss der Restfehler über 1,5 × der Grenze liegen),
-  - Strecken, die live schon aus dem GPS kamen.
+  - Strecken, die live schon aus dem GPS kamen (hier zählen auch Fixes bis 40 m Genauigkeit).
   Die gespeicherten Punkte bleiben unverändert. Höhenmeter des Tages und Abschnitte kommen aus der neu gerechneten
   Höhe.
 - **Tagesdetail**: Unter „Höhenverlauf“ steht ein Hinweis, z. B. „Höhe aus GPS (10:12–11:40), Barometer reagierte
@@ -85,7 +96,8 @@ Schwellwerte: `VerticalTuning` in `TrackingTuning.vertical` und `PowerPolicy.Tun
 - Trackpunkte speichern Quelle und GPS-Höhe (Codec v4/v5, `../formats.md`). Android liest und schreibt v4/v5 (iOS-Backups ab 3.1 lassen sich importieren).
 
 ## Tests
-`ios/SkitrackerTests/Tracking/VerticalEstimatorTests.swift`. Alle Fälle sind synthetisch; Gregs Spaziergang liegt
+`ios/SkitrackerTests/Tracking/VerticalEstimatorTests.swift`, dazu `MeasurementErrorTests.swift` bzw. auf Android
+`MeasurementErrorsTest.kt` (ungenaue GPS-Höhe, Neustart, Startwert, Tempo ohne Doppler). Alle Fälle sind synthetisch; Gregs Spaziergang liegt
 nicht im Repo.
 - Blockiertes Barometer: Wechsel ≤ 120 s nach 8 m, Höhenmeter ± 20 %, Lifte und Abfahrten erkannt; dazu Tagesreplays
   mit konstantem Barometer.

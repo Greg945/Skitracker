@@ -1,6 +1,7 @@
 package com.greg.skitracker.core.tracking
 
 import com.greg.skitracker.core.domain.Time
+import com.greg.skitracker.core.domain.GeoPoint
 import com.greg.skitracker.core.geo.GeoMath
 import com.greg.skitracker.core.sensors.LocationReading
 import com.greg.skitracker.core.sensors.SensorEvent
@@ -61,6 +62,10 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
     private val speed = SpeedEstimator()
     private var lastPoint: TrackPoint? = null
     private var lastDopplerSpeed: Double? = null
+    /** Positionen der letzten `positionSpeedWindow` Sekunden, für das Tempo ohne Doppler. */
+    private val recentPositions = mutableListOf<TimedPosition>()
+    /** Ob höchster und tiefster Punkt schon aus einer eingeschwungenen Höhe stammen. */
+    private var extremesSettled = false
     private var stillSince: Time? = null
     private var stillAltitude: Double? = null
     private var pendingMotion: PointMotion? = null
@@ -74,6 +79,7 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
 
     @Serializable data class YawPeak(val time: Time, val yawRate: Double, val meanYawRate: Double? = null)
     @Serializable data class TimedSpeed(val time: Time, val speed: Double)
+    @Serializable data class TimedPosition(val time: Time, val coordinate: GeoPoint)
 
     /** Faktor für die Drehrate des Handys in der Live-Kurvenlage: Median der Abfahrten des Tages, begrenzt; 1 ohne Fusion. */
     val bodyTurnRatio: Double
@@ -124,6 +130,11 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
         }
     }
 
+    /** Nach einem Neustart der App während der Aufnahme: Das Barometer beginnt wieder bei 0. */
+    fun barometerRestarted() {
+        vertical?.restartBarometer()
+    }
+
     /** Holt die neuen Punkte zum Speichern ab. */
     fun drainPoints(): List<TrackPoint> {
         val out = pending.toList()
@@ -141,13 +152,12 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
         updateVertical { it.addGPS(r.altitude, r.verticalAccuracy, r.speed?.takeIf { v -> v >= 0 }, r.timestamp, tuning.vertical) }
         val estimator = vertical ?: VerticalEstimator()
 
-        var raw = dopplerSpeed(r)
+        val doppler = dopplerSpeed(r)
         val last = lastPoint
-        if (raw == null && last != null) {
-            val dt = r.timestamp - last.timestamp
-            if (dt > 0) raw = GeoMath.distance(last.coordinate, r.coordinate) / dt
-        }
-        speed.add(raw ?: 0.0, tuning)
+        recentPositions.removeAll { r.timestamp - it.time > tuning.positionSpeedWindow }
+        val raw = doppler ?: positionSpeed(r)
+        recentPositions.add(TimedPosition(r.timestamp, r.coordinate))
+        speed.add(raw ?: 0.0, tuning, isDoppler = doppler != null)
         metrics.currentSpeed = speed.current
         metrics.maxSpeed = speed.maxSpeed
 
@@ -168,14 +178,16 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
             val dt = r.timestamp - last.timestamp
             val moving = (raw ?: 0.0) >= tuning.stationarySpeed
             if (moving && dt > 0 && dt <= tuning.maxGapForDistance) {
-                val v = dopplerSpeed(r)
                 val v0 = lastDopplerSpeed
-                metrics.distance += if (v != null && v0 != null) (v + v0) / 2 * dt
-                else GeoMath.distance(last.coordinate, r.coordinate)
+                metrics.distance += when {
+                    doppler != null && v0 != null -> (doppler + v0) / 2 * dt
+                    doppler == null && raw != null -> raw * dt
+                    else -> GeoMath.distance(last.coordinate, r.coordinate)
+                }
                 metrics.movingTime += dt
             }
         }
-        lastDopplerSpeed = dopplerSpeed(r)
+        lastDopplerSpeed = doppler
         lastPoint = point
         pending.add(point)
         metrics.pointCount += 1
@@ -209,6 +221,13 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
         pending.add(point)
         metrics.pointCount += 1
         return point
+    }
+
+    /** Tempo aus den Positionen über bis zu `positionSpeedWindow` Sekunden, bei selteneren Fixes seit dem letzten Punkt. */
+    private fun positionSpeed(r: LocationReading): Double? {
+        val from = recentPositions.firstOrNull() ?: lastPoint?.let { TimedPosition(it.timestamp, it.coordinate) } ?: return null
+        val dt = r.timestamp - from.time
+        return if (dt > 0) GeoMath.distance(from.coordinate, r.coordinate) / dt else null
     }
 
     private fun dopplerSpeed(r: LocationReading): Double? {
@@ -263,8 +282,15 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
         metrics.ascent = elevation.ascent
         metrics.descent = elevation.descent
         metrics.currentAltitude = alt
-        metrics.maxAltitude = max(metrics.maxAltitude ?: alt, alt)
-        metrics.minAltitude = min(metrics.minAltitude ?: alt, alt)
+        // Bis die Höhe steht, kann ein einzelner schlechter Startwert weit danebenliegen: Er bleibt nur vorläufig stehen.
+        if (v.isSettled && !extremesSettled) {
+            extremesSettled = true
+            metrics.maxAltitude = alt
+            metrics.minAltitude = alt
+        } else if (v.isSettled || !extremesSettled) {
+            metrics.maxAltitude = max(metrics.maxAltitude ?: alt, alt)
+            metrics.minAltitude = min(metrics.minAltitude ?: alt, alt)
+        }
     }
 
     companion object {
