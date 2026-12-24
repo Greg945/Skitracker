@@ -211,9 +211,14 @@ nonisolated enum SegmentDetector {
             let dt = p[i].timestamp.timeIntervalSince(p[i - 1].timestamp)
             let v0 = p[i - 1].speed, v1 = p[i].speed
             guard dt > 0, v1 >= tuning.stationarySpeed || v0 >= tuning.stationarySpeed else { continue }
-            s.distance += dt <= tuning.maxGapForDistance
-                ? (v0 + v1) / 2 * dt
-                : GeoMath.distance(p[i - 1].coordinate, p[i].coordinate)
+            if dt <= GapDistance.shortStep {
+                s.distance += (v0 + v1) / 2 * dt
+            } else {
+                let straight = GeoMath.distance(p[i - 1].coordinate, p[i].coordinate)
+                s.distance += dt <= tuning.maxGapForDistance
+                    ? GapDistance.limited(driven: (v0 + v1) / 2 * dt, straight: straight, duration: dt)
+                    : GapDistance.afterLongGap(straight: straight, duration: dt)
+            }
         }
         if b - a + 1 < 3 { s.maxSpeed = p[a...b].map(\.speed).min() ?? 0 }
         s.ascent = elevation.ascent

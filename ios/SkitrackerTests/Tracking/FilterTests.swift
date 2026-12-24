@@ -3,6 +3,34 @@ import Testing
 @testable import Skitracker
 
 struct FilterTests {
+    /// Ein Funkloch zählt mindestens die Luftlinie und nie viel mehr.
+    @Test func distanceInGapsStaysNearTheStraightLine() {
+        // Kurze Schritte: Tempo × Zeit gilt
+        #expect(GapDistance.limited(driven: 20, straight: 12, duration: 1) == 20)
+        // Schnell hinein und hinaus, dazwischen angehalten
+        #expect(GapDistance.limited(driven: 1200, straight: 400, duration: 60) == 600)
+        // Langsam hinein und hinaus, dazwischen gefahren
+        #expect(GapDistance.limited(driven: 60, straight: 400, duration: 60) == 400)
+        // Falscher Ort: 5 km in 60 s
+        #expect(GapDistance.limited(driven: 600, straight: 5000, duration: 60) == 600)
+        #expect(GapDistance.afterLongGap(straight: 840, duration: 140) == 840)
+        #expect(GapDistance.afterLongGap(straight: 60, duration: 1800) == 0)      // Zittern in der Hütte
+        #expect(GapDistance.afterLongGap(straight: 20_000, duration: 140) == 0)
+    }
+
+    @Test func engineBridgesALongGap() {
+        var engine = TrackingEngine()
+        let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000), start = GeoPoint(latitude: 46.98, longitude: 10.32)
+        func fix(_ s: Double, _ meters: Double) -> SensorEvent {
+            .location(LocationReading(timestamp: t0 + s, coordinate: GeoMath.destination(from: start, bearing: 90, distance: meters),
+                                      altitude: 2300, horizontalAccuracy: 5, verticalAccuracy: 5, speed: 10, speedAccuracy: 0.5))
+        }
+        for s in 0...30 { engine.process(fix(Double(s), Double(s) * 10)) }
+        let before = engine.metrics.distance
+        for s in 180...190 { engine.process(fix(Double(s), Double(s) * 10)) }   // 150 s ohne GPS
+        #expect(abs(engine.metrics.distance - before - 1600) < 40)
+    }
+
     private let t0 = Date(timeIntervalSinceReferenceDate: 800_000_000)
     private let base = GeoPoint(latitude: 46.98, longitude: 10.31)
 

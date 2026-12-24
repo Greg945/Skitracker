@@ -201,15 +201,18 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         if let last = lastPoint {
             let dt = r.timestamp.timeIntervalSince(last.timestamp)
             let moving = (raw ?? 0) >= tuning.stationarySpeed
+            let straight = GeoMath.distance(last.coordinate, r.coordinate)
             if moving, dt > 0, dt <= tuning.maxGapForDistance {
-                if let doppler, let v0 = lastDopplerSpeed {
-                    metrics.distance += (doppler + v0) / 2 * dt
-                } else if doppler == nil, let raw {
-                    metrics.distance += raw * dt
+                let driven: Double? = if let doppler, let v0 = lastDopplerSpeed { (doppler + v0) / 2 * dt }
+                    else if doppler == nil, let raw { raw * dt } else { nil }
+                if let driven {
+                    metrics.distance += jumped ? driven : GapDistance.limited(driven: driven, straight: straight, duration: dt)
                 } else if !jumped {
-                    metrics.distance += GeoMath.distance(last.coordinate, r.coordinate)
+                    metrics.distance += straight
                 }
                 metrics.movingTime += dt
+            } else if moving, dt > 0, !jumped {
+                metrics.distance += GapDistance.afterLongGap(straight: straight, duration: dt)
             }
         }
         lastDopplerSpeed = doppler
