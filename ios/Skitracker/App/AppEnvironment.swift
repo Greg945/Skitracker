@@ -296,6 +296,10 @@ final class AppEnvironment {
 
     /// Eigene Position für die Crew. Nie aus einem Replay: Das wäre ein falscher Ort.
     private var sharedPosition: CrewPosition? {
+        if tracking.isRecording, settings.replayFileName == nil, let fall = tracking.unansweredFall, let alert = tracking.fallAlert {
+            // Im Liegen kommen kaum noch Punkte, oft nur grobe. Der Ort bleibt trotzdem sichtbar, solange niemand antwortet.
+            return CrewPosition(time: .now, point: alert.place(latest: tracking.latestLocation), speed: 0, activity: .idle, fall: fall)
+        }
         if tracking.isRecording, settings.replayFileName == nil, let r = tracking.latestLocation {
             // Im Stehen (Hütte) drosselt iOS das GPS; der letzte Ort stimmt dann weiter.
             let resting = tracking.powerState == .stationary

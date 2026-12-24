@@ -44,6 +44,15 @@ nonisolated struct FallDetector: Sendable {
         var coordinate: GeoPoint
         /// Tempo kurz vor dem Halt, m/s.
         var speedBefore: Double
+
+        /// Wo die Person jetzt ist: der letzte Ort, wenn er genau und neuer ist (sie kann ein Stück gegangen sein), sonst die Sturzstelle.
+        func place(latest: LocationReading?) -> GeoPoint {
+            guard let latest, latest.timestamp > time, (0...Self.preciseEnough).contains(latest.horizontalAccuracy) else { return coordinate }
+            return latest.coordinate
+        }
+
+        /// Gröbere Orte (m) helfen beim Suchen weniger als die Sturzstelle.
+        static let preciseEnough = 30.0
     }
 
     var tuning = Tuning()

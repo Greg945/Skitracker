@@ -102,6 +102,19 @@ struct TrackingServiceTests {
         #expect(TrackingService.mayEndAutomatically(fallRaised: now - 13 * 3600, now: now))
     }
 
+    /// Grobe Ortungen im Liegen ersetzen die Sturzstelle nicht.
+    @Test func fallPlacePrefersPreciseFixes() {
+        let t = Date.now, spot = GeoPoint(latitude: 46.98, longitude: 10.32), other = GeoPoint(latitude: 46.981, longitude: 10.32)
+        let alert = FallDetector.Alert(time: t, coordinate: spot, speedBefore: 14)
+        func fix(_ after: Double, accuracy: Double) -> LocationReading {
+            LocationReading(timestamp: t + after, coordinate: other, altitude: 2300, horizontalAccuracy: accuracy, verticalAccuracy: 8, speed: 0)
+        }
+        #expect(alert.place(latest: nil) == spot)
+        #expect(alert.place(latest: fix(600, accuracy: 100)) == spot)
+        #expect(alert.place(latest: fix(-5, accuracy: 5)) == spot)
+        #expect(alert.place(latest: fix(600, accuracy: 8)) == other)
+    }
+
     @Test func openDayIsOnlyOverOnAnotherDay() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Vienna")!
