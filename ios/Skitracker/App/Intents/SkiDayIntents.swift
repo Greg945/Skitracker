@@ -54,6 +54,21 @@ struct SkiDayStatusIntent: AppIntent {
     }
 }
 
+struct LastRunIntent: AppIntent {
+    static let title: LocalizedStringResource = "Letzte Abfahrt"
+    static let description = IntentDescription("Sagt Länge, Höhenmeter und Spitze deiner letzten Abfahrt.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let tracking = AppEnvironment.live.tracking!
+        guard tracking.isRecording else { return .result(dialog: "Gerade läuft kein Skitag.") }
+        guard let text = RunAnnouncement.lastFinished(in: tracking.currentSegments()) else {
+            return .result(dialog: "Heute gibt es noch keine fertige Abfahrt.")
+        }
+        return .result(dialog: "\(text)")
+    }
+}
+
 struct EmergencyIntent: AppIntent {
     static let title: LocalizedStringResource = "Notfall am Berg"
     static let description = IntentDescription("Zeigt deinen genauen Standort und die Nummer der Pistenrettung.")
@@ -81,6 +96,9 @@ struct SkitrackerShortcuts: AppShortcutsProvider {
         AppShortcut(intent: SkiDayStatusIntent(),
                     phrases: ["Wie läuft mein Skitag in \(.applicationName)", "\(.applicationName) Stand"],
                     shortTitle: "Skitag-Stand", systemImageName: "figure.skiing.downhill")
+        AppShortcut(intent: LastRunIntent(),
+                    phrases: ["Wie war meine letzte Abfahrt in \(.applicationName)", "\(.applicationName) letzte Abfahrt"],
+                    shortTitle: "Letzte Abfahrt", systemImageName: "stopwatch")
         AppShortcut(intent: EmergencyIntent(),
                     phrases: ["Notfall mit \(.applicationName)", "\(.applicationName) Notfall"],
                     shortTitle: "Notfall", systemImageName: "cross.case.fill")

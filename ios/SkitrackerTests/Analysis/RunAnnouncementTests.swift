@@ -24,6 +24,17 @@ struct RunAnnouncementTests {
         #expect(b.text == "Abfahrt 2: 800 Meter, 150 Höhenmeter, Spitze 72 Kilometer pro Stunde. Deine schnellste heute.")
     }
 
+    /// Siri: Wer gerade fährt, bekommt die Abfahrt davor.
+    @Test func lastFinishedRunSkipsTheCurrentOne() {
+        let first = segment(.run, 0, 300, distance: 4230, down: 618, max: 18), lift = segment(.lift, 300, 700, up: 600)
+        let current = segment(.run, 700, 760, distance: 500, down: 90, max: 22)
+        let text = "Abfahrt 1: 4,2 Kilometer, 620 Höhenmeter, Spitze 65 Kilometer pro Stunde."
+        #expect(RunAnnouncement.lastFinished(in: [first, lift]) == text)
+        #expect(RunAnnouncement.lastFinished(in: [first, lift, current]) == text)
+        #expect(RunAnnouncement.lastFinished(in: [current]) == nil)
+        #expect(RunAnnouncement.lastFinished(in: []) == nil)
+    }
+
     @Test func staysQuietWhenThereIsNothingNew() {
         let run = segment(.run, 0, 300, distance: 4230, down: 618, max: 18)
         let lift = segment(.lift, 300, 700, up: 600)

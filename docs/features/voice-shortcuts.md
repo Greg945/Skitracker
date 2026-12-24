@@ -6,7 +6,8 @@
 Skitag starten, beenden und Stand abfragen ohne die App zu öffnen.
 
 ## Verhalten
-- Drei Aktionen: Skitag starten, Skitag beenden, Stand (Distanz, Abfahrten, Höhenmeter).
+- Skitag starten, Skitag beenden, Stand (Abfahrten, Höhenmeter, Höchsttempo) und Notfall (`emergency.md`).
+- Letzte Abfahrt (seit iOS 4.38, Android ⏳): derselbe Text wie die Ansage im Lift (`run-voice.md`). Wer gerade fährt, hört die Abfahrt davor.
 - Deutsche Phrasen.
 
 ## Referenz-Code

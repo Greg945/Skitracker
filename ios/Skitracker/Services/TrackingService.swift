@@ -646,7 +646,8 @@ final class TrackingService {
     }
 
     /// Zusammenfassung bis jetzt, frisch gerechnet (Siri fragt auch, wenn die Oberfläche seit Stunden zu ist).
-    func currentSummary() -> DaySummary { DaySummary(segments: detectSegments()) }
+    func currentSummary() -> DaySummary { DaySummary(segments: currentSegments()) }
+    func currentSegments() -> [Segment] { detectSegments() }
 
     private func detectSegments() -> [Segment] {
         DayAnalyzer.liveSegments(dayPoints, tuning: mode.segmentTuning, downhill: downhillRides, stops: mode == .ski ? liftStops : nil)
