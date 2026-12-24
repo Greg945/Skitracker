@@ -82,6 +82,15 @@ nonisolated struct PisteProfile: Hashable, Sendable {
         return result
     }
 
+    /// Profil entlang einer fertigen Linie, z. B. eines Schritts der Navigation. nil ohne Gelände oder unter 60 m.
+    static func along(_ line: [GeoPoint], terrain: any ElevationModel, tuning: Tuning = Tuning()) -> PisteProfile? {
+        let nodes = line.compactMap { p in
+            terrain.elevation(latitude: p.latitude, longitude: p.longitude).map { Node(point: p, altitude: $0, way: 0, order: 0) }
+        }
+        guard nodes.count == line.count, nodes.count >= 2 else { return nil }
+        return profile(along: nodes, terrain: terrain, tuning: tuning)
+    }
+
     private struct Node {
         var point: GeoPoint
         var altitude: Double

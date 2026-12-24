@@ -632,10 +632,13 @@ struct NavigatePage: View {
 
 /// Vorschau einer Route: Karte mit der Linie, Zusammenfassung und die Schritte wie bei Nieve.
 private struct RoutePreview: View {
+    @Environment(AppEnvironment.self) private var environment
     let resort: Resort
     let route: SkiRoute
     let onStart: () -> Void
     let onClose: () -> Void
+    /// Steilstes Stück je Pistenschritt, Prozent.
+    @State private var steepest: [Int: Double] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
@@ -666,7 +669,7 @@ private struct RoutePreview: View {
             }
             VStack(spacing: 0) {
                 ForEach(route.steps) { step in
-                    RouteStepRow(step: step, resort: resort)
+                    RouteStepRow(step: step, resort: resort, steepest: steepest[step.index])
                     if step.index < route.steps.count - 1 { Divider().overlay(Theme.stroke) }
                 }
                 Divider().overlay(Theme.stroke)
@@ -682,6 +685,14 @@ private struct RoutePreview: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("navigate.preview")
+        .task(id: route.line) {   // jede neue Route
+            guard let terrain = environment.terrain(resortID: resort.id) else { return }
+            let pistes = route.steps.filter { if case .piste = $0.kind { true } else { false } }.map { ($0.index, $0.line) }
+            let new = await Task.detached(priority: .utility) {
+                pistes.reduce(into: [Int: Double]()) { $0[$1.0] = PisteProfile.along($1.1, terrain: terrain)?.steepest }
+            }.value
+            if !Task.isCancelled { steepest = new }
+        }
     }
 
     private var previewTrack: MapTrack {
@@ -697,6 +708,8 @@ struct RouteStepRow: View {
     let step: SkiRoute.Step
     let resort: Resort
     var highlighted = false
+    /// Steilstes Stück in Prozent auf 100 m; nil = nicht zeigen.
+    var steepest: Double?
 
     var body: some View {
         HStack(spacing: Spacing.m) {
@@ -710,6 +723,11 @@ struct RouteStepRow: View {
                 HStack(spacing: Spacing.xs) {
                     if case .piste(let d) = step.kind { PisteDot(color: d.mapColor, size: 10) }
                     Text(step.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                }
+                if let steepest {
+                    Text("am steilsten \(Int(steepest.rounded())) %")
+                        .font(.caption.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(PisteProfile.Steepness(gradient: steepest) == .steep ? Theme.textPrimary : Theme.textSecondary)
                 }
             }
             Spacer()

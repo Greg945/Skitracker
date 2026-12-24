@@ -30,6 +30,7 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
   Neuplanung und am Ziel. Musik wird dabei leiser. Während einer Aufzeichnung auch bei gesperrtem iPhone.
 - **Hütten** (seit iOS 4.1): eigene Liste neben Lifte und Pisten, die Suche geht über alles. „Nächste Hütte“ und
   „Nächstes WC“ planen zu jedem Ort und nehmen den schnellsten Weg, nicht die Luftlinie.
+- In der Vorschau steht bei jeder Piste der Route ihr steilstes Stück (Prozent auf 100 m, nur der gefahrene Teil; seit iOS 4.57, Android ⏳).
 - „Noch nicht gefahren“ (Fortschritt, schnellste neue Piste, Runde) zählt seit iOS 4.39 auch die Abfahrten des laufenden Skitags (Android ⏳).
   Vorher galt eine neue Piste vom Vormittag bis zum Beenden als offen. Abzeichen zählen weiter nur fertige Tage.
 - **Runde über neue Pisten** (seit iOS 4.24, `PisteTour`): „1 h“, „2 h“, „3 h“ in der Navi plant so viele noch nie gefahrene Pisten mit Nummer

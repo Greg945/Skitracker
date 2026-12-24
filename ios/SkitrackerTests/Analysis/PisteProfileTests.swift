@@ -41,6 +41,20 @@ struct PisteProfileTests {
         #expect(PisteProfile.Steepness(gradient: -3) == .easy)
     }
 
+    private struct Slope: ElevationModel {
+        /// 30 % Gefälle nach Osten.
+        func elevation(latitude: Double, longitude: Double) -> Double? {
+            2500 - 0.3 * GeoMath.distance(GeoPoint(latitude: latitude, longitude: 10.32), GeoPoint(latitude: latitude, longitude: longitude))
+        }
+    }
+
+    @Test func profileAlongARouteStep() throws {
+        let line = [0.0, 300, 500].map { GeoMath.destination(from: start, bearing: 90, distance: $0) }
+        let p = try #require(PisteProfile.along(line, terrain: Slope()))
+        #expect(abs(p.steepest - 30) < 1)
+        #expect(PisteProfile.along([line[0]], terrain: Slope()) == nil)
+    }
+
     @Test func rankingSortsAndFilters() throws {
         let ranking = PisteRanking(resort: try ResortLoader().load("ischgl"), terrain: nil)
         #expect(ranking.entries.count > 60)
