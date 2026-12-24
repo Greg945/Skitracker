@@ -24,11 +24,15 @@ nonisolated struct RunAnnouncement: Hashable, Sendable {
         // Nur, was seit dem vorigen Lift gefahren wurde: Beim Umsteigen von Lift zu Lift gibt es nichts zu sagen.
         let before = segments.dropLast().last { $0.kind == .lift }?.end ?? .distantPast
         guard let run = runs.last, run.end > before, run.descent >= tuning.minDescent else { return nil }
-        let fastestBefore = runs.dropLast().map(\.maxSpeed).max()
-        let isFastest = fastestBefore.map { run.maxSpeed > $0 + tuning.fasterBy } ?? false
         var text = String(localized: "Abfahrt \(runs.count): \(distance(run.distance)), \(Int((run.descent / 10).rounded()) * 10) Höhenmeter, Spitze \(Int((run.maxSpeed * 3.6).rounded())) Kilometer pro Stunde.")
-        if isFastest { text += " " + String(localized: "Deine schnellste heute.") }
+        if isFastest(runs, tuning: tuning) { text += " " + String(localized: "Deine schnellste heute.") }
         return RunAnnouncement(start: run.start, text: text)
+    }
+
+    /// Ob die letzte dieser Abfahrten schneller war als alle davor (bei der ersten nie).
+    static func isFastest(_ runs: [Segment], tuning: Tuning = Tuning()) -> Bool {
+        guard let last = runs.last, let before = runs.dropLast().map(\.maxSpeed).max() else { return false }
+        return last.maxSpeed > before + tuning.fasterBy
     }
 
     private static func distance(_ meters: Double) -> String {

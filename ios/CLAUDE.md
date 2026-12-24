@@ -551,7 +551,7 @@ Harte Regeln:
   `DayProfileChart` mit bleibender Auswahl (`ChartTap` fürs Antippen, `chartXSelection` fürs Ziehen). `ischgl_technique_demo` hat 9 Sprünge,
   5 davon in Abfahrten (6 ohne Barometer), der Rest im Flachen bei Gehtempo danach. DEVICE-VERIFY: Antippen und Ziehen im Diagramm mit dem Finger (nur gezeichnet geprüft, kein UI-Test). 324 Unit-Tests am iPhone grün.
 
-- 24.12.2026: **Versionen 4.7–4.33 (Build 44–70), ohne iPhone gebaut:** Greg war weg und wollte nur Code. Alles kompiliert für das Gerät
+- 24.12.2026: **Versionen 4.7–4.34 (Build 44–71), ohne iPhone gebaut:** Greg war weg und wollte nur Code. Alles kompiliert für das Gerät
   (`build/compile.sh`, App und Tests, ohne Signatur), **kein Test ist gelaufen und kein Bildschirm angesehen**. Deshalb auch kein Release:
   Der Update-Knopf bietet weiter 4.6 an. Vor dem Veröffentlichen alle Unit-Tests am iPhone, danach die DEVICE-VERIFY-Punkte in
   `Docs/PLAN.md` (Risiken). Inhalt: `DownhillRides` (Talfahrten), `LiftStops` (Lift steht), `SpeedGate`, `SpeedEstimator` nach Genauigkeit,

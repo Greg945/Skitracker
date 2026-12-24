@@ -64,6 +64,11 @@ struct TodayBoard: View {
             if v.translation.height > 40 { step(-1) } else if v.translation.height < -40 { step(1) }
         })
         .animation(Motion.enter, value: size)
+        .task(id: tracking.segments.dropLast().last { $0.kind == .run }?.end) {   // auch wenn sich ihr Ende noch verschiebt
+            guard isRecording, let resort = environment.defaultResort else { return }
+            let matches = await tracking.matchFinishedRuns(known: runMatches, resort: resort)
+            if !Task.isCancelled { runMatches = matches }
+        }
         .sensoryFeedback(.selection, trigger: size)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today.board")
@@ -182,6 +187,7 @@ struct TodayBoard: View {
             }
             .font(.subheadline.weight(.bold))
             if let lift = tracking.liftStatus { LiftProgressRow(status: lift).transition(.opacity) }
+            if showsLastRun { LastRunRow(runs: tracking.summary.runs.map(matched), onOpen: onOpenRuns).transition(.opacity) }
             SpeedReadout(speed: m.currentSpeed, maxSpeed: m.maxSpeed)
             HStack(alignment: .top, spacing: Spacing.m) {
                 FigureLabel(value: "\(tracking.summary.runs.count)", title: "Abfahrten")
@@ -193,6 +199,18 @@ struct TodayBoard: View {
         }
         .padding(.horizontal, Spacing.xs)
         .animation(Motion.enter, value: tracking.liftStatus == nil)
+        .animation(Motion.enter, value: showsLastRun)
+    }
+
+    /// Im Lift, beim Anstehen und in der Pause ist Zeit zum Schauen.
+    private var showsLastRun: Bool {
+        [.lift, .queue, .pause].contains(tracking.currentActivity) && !tracking.summary.runs.isEmpty
+    }
+
+    private func matched(_ run: Segment) -> Segment {
+        var run = run
+        if let known = runMatches[run.start], known.end == run.end { run.matches = known.matches }
+        return run
     }
 
     /// Alles Weitere beim Hochziehen, von oben nach unten.
@@ -214,17 +232,8 @@ struct TodayBoard: View {
         }
         .insetPanel(padding: Spacing.m)
         if !summary.runs.isEmpty {
-            RunsBarChart(runs: summary.runs.map { run in
-                var run = run
-                if let known = runMatches[run.start], known.end == run.end { run.matches = known.matches }
-                return run
-            }, resort: environment.defaultResort, selected: $selectedRun) { _ in onOpenRuns() }
+            RunsBarChart(runs: summary.runs.map(matched), resort: environment.defaultResort, selected: $selectedRun) { _ in onOpenRuns() }
                 .insetPanel(padding: Spacing.m)
-                .task(id: tracking.segments.dropLast().count { $0.kind == .run }) {
-                    guard let resort = environment.defaultResort else { return }
-                    let matches = await tracking.matchFinishedRuns(known: runMatches, resort: resort)
-                    if !Task.isCancelled { runMatches = matches }
-                }
             LiveRunsCard()
         }
         if tracking.technique.hasData { LiveTechniqueCard() }
@@ -336,6 +345,51 @@ struct LiftProgressRow: View {
         .accessibilityLabel(environment.defaultResort?.title(forGroup: status.key) ?? String(localized: "Lift"))
         .accessibilityValue(time)
         .accessibilityIdentifier("today.lift")
+    }
+}
+
+/// Die eben gefahrene Abfahrt: Piste und die drei Werte, die man im Lift wissen will. Antippen zeigt alle Fahrten.
+struct LastRunRow: View {
+    @Environment(AppEnvironment.self) private var environment
+    /// Alle Abfahrten des Tages, die letzte wird gezeigt.
+    let runs: [Segment]
+    let onOpen: () -> Void
+
+    /// Die Piste mit dem größten Anteil.
+    private var piste: String? {
+        runs.last?.matches?.filter { $0.key != nil }.max { $0.distance < $1.distance }?.key.flatMap { environment.defaultResort?.title(forGroup: $0) }
+    }
+
+    var body: some View {
+        if let run = runs.last {
+            Button(action: onOpen) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: Spacing.s) {
+                        Text("Abfahrt \(runs.count)").fontWeight(.bold).foregroundStyle(Theme.textPrimary)
+                        if let piste { Text(piste).foregroundStyle(Theme.textSecondary).lineLimit(1) }
+                        Spacer(minLength: Spacing.s)
+                        if RunAnnouncement.isFastest(runs) {
+                            Label("Schnellste", systemImage: "trophy.fill")
+                                .font(.caption.weight(.bold)).foregroundStyle(Theme.ink)
+                                .padding(.horizontal, Spacing.s).padding(.vertical, 2)
+                                .background(Theme.marker, in: Capsule())
+                                .layoutPriority(1)
+                        }
+                        Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                    }
+                    Text("\(Format.speed(run.maxSpeed)) Spitze · \(Format.altitude(run.descent)) · \(Format.distance(run.distance)) · \(Format.duration(run.duration))")
+                        .monospacedDigit().foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                }
+                .font(.subheadline)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("today.lastRun")
+        }
     }
 }
 
