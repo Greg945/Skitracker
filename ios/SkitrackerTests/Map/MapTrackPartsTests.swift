@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Skitracker
 
-/// Sprünge auf der Karte: in einer Abfahrt nur ihre eigenen, sonst alle des Tages.
+/// Sprünge auf der Karte: nur bei einer Abfahrt und nur ihre eigenen.
 struct MapTrackPartsTests {
     private func track(jumpsAt jumps: Set<Int>, highlight: ClosedRange<Int>) -> MapTrack {
         let points = (0..<20).map { i in
@@ -21,11 +21,25 @@ struct MapTrackPartsTests {
         #expect(t.parts().jumps.map(\.coordinate) == expected)
     }
 
-    @Test func wholeDayShowsAllJumps() {
+    @Test func wholeDayShowsNoJumps() {
         var t = track(jumpsAt: [3, 19], highlight: 0...19)
         t.heatmap = false
         t.highlight = nil
-        #expect(t.parts().jumps.map(\.airtime) == [0.6, 0.6])
+        #expect(t.parts().jumps.isEmpty)
+        #expect(t.parts().fastest == nil)   // Spitze nur, wenn die Karte sie kennt (nicht z. B. bei der Navi-Vorschau)
+    }
+
+    /// Karte des ganzen Tages: genau eine Marke, die Spitze. Ein verworfener Ausreißer darüber wird nicht markiert.
+    @Test func wholeDayMarksTopSpeed() {
+        var t = track(jumpsAt: [3], highlight: 0...19)
+        t.heatmap = false
+        t.highlight = nil
+        for i in 5...7 { t.points[i].speed = 20 }
+        for i in 12...14 { t.points[i].speed = 45 }
+        t.topSpeed = 20
+        #expect(t.parts().fastest == 6)
+        #expect(t.label(at: 6) == Format.speed(20))
+        #expect(t.parts().jumps.isEmpty)
     }
 
     /// Der Punkt nach dem Ende trägt die Flugzeit der letzten Sekunde: gehört noch zur Abfahrt, auf der Karte und in der Liste.

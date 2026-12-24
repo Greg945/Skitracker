@@ -80,6 +80,13 @@ nonisolated enum SpeedHeatmap {
         }
     }
 
+    /// Stelle, an der die Höchstgeschwindigkeit des Tages gefahren wurde. Schnellere Punkte zählen nicht: Die hat die
+    /// Aufzeichnung als Messfehler verworfen, sonst stünde die Spitze an der falschen Stelle.
+    static func index(ofTopSpeed top: Double, in points: [TrackPoint]) -> Int? {
+        let valid = points.indices.dropFirst().dropLast().filter { held(points, $0) <= top + 0.05 }
+        return valid.max { held(points, $0) < held(points, $1) }
+    }
+
     /// Tempo, das um diesen Punkt drei Messungen lang gehalten wurde. Am schnellsten Punkt ist das genau die
     /// Höchstgeschwindigkeit der Abfahrt (`Segment.maxSpeed`), damit beide Anzeigen dieselbe Zahl nennen.
     static func held(_ p: [TrackPoint], _ i: Int) -> Double {

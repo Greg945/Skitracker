@@ -126,7 +126,8 @@ struct DayDetailView: View {
             let chosen = profileSelection.flatMap { points.indices.contains($0) ? points[$0] : nil }
             ResortMap(resort: resort,
                       track: MapTrack(points: points, segments: segments, revision: points.count &+ (highlight?.lowerBound ?? -1) &* 31,
-                                      highlight: highlight, heatmap: highlight != nil),
+                                      highlight: highlight, heatmap: highlight != nil,
+                                      topSpeed: highlight == nil ? day.maxSpeed : nil),
                       fitToTrack: true,
                       marker: chosen?.coordinate,
                       markerLabel: chosen.map { Format.speed($0.speed) }) { mapSelection = $0 }

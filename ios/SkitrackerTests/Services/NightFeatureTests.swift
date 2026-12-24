@@ -309,13 +309,16 @@ struct NightFeatureTests {
         let days = try env.repository.allDays(), day = try #require(days.first)
         let first = await TechniqueTotals.compute(days: days, environment: env)
         #expect(first.hasTechnique && first.days.count == 1)
-        // Demo: 9 Sprünge. 4 liegen im Flachen bei Gehtempo nach einer Abfahrt und zählen dort nicht; die Karte des Tages zeigt alle.
+        // Demo: 9 Sprünge. 4 liegen im Flachen bei Gehtempo nach einer Abfahrt und zählen dort nicht; die Karte des Tages zeigt keine.
         let points = env.repository.points(of: day), segments = env.repository.segments(of: day)
         let runs = segments.filter { $0.kind == .run }
         let shown = runs.map {
             MapTrack(points: points, segments: segments, revision: 1, highlight: $0.startIndex...$0.endIndex, heatmap: true).parts().jumps.count
         }
-        #expect(MapTrack(points: points, segments: segments, revision: 1).parts().jumps.count == 9)
+        #expect(MapTrack(points: points, segments: segments, revision: 1).parts().jumps.isEmpty)
+        let whole = MapTrack(points: points, segments: segments, revision: 1, topSpeed: day.maxSpeed)
+        let top = try #require(whole.parts().fastest)
+        #expect(abs(SpeedHeatmap.held(points, top) - day.maxSpeed) < 0.1)
         #expect(shown == [1, 1, 0, 1, 2])
         #expect(first.totalJumps == 5)
         let outside = points.indices.filter { i in

@@ -1,7 +1,7 @@
 # Abfahrts-Analyse, Rekorde und Pisten-Sammlung
 
 **Stand:** iOS ✅ seit 1.0 · Android ✅ seit 0.3 (Build 9), Bestzeit-Vergleich je Piste seit 0.9 (Build 28);
-Sprünge auf jeder Karte, Sprung-Liste und Tempo im Höhenprofil: iOS ✅ seit 4.6, Android ⏳
+Sprünge auch auf der fusionierten Bahn, Sprung-Liste und Tempo im Höhenprofil: iOS ✅ seit 4.6, Android ⏳
 
 ## Was es tut
 Zeigt je Abfahrt Heatmap und Höhenprofil, sammelt Rekorde und gefahrene Pisten.
@@ -9,8 +9,9 @@ Zeigt je Abfahrt Heatmap und Höhenprofil, sammelt Rekorde und gefahrene Pisten.
 ## Verhalten
 - Heatmap: Track nach Tempo eingefärbt (feste Skala 0–80 km/h, `SpeedScale`), schnellster Punkt markiert
   (über 3 Punkte gehalten), Legende.
-- **Sprünge auf der Karte** (Mint mit dunklem Rand, „Sprung 0,6 s“): in einer Abfahrt ihre eigenen, auf der Karte des ganzen
-  Tages alle, auch die kurz nach einer Abfahrt. Seit 4.6 auch, wenn die Karte die fusionierte Bahn zeigt (Profile Technik und
+- **Sprünge auf der Karte** (Mint mit dunklem Rand, „Sprung 0,6 s“): nur auf der Karte einer Abfahrt und nur ihre
+  eigenen. Die Karte des ganzen Tages zeigt keine, sondern nur die Stelle mit der
+  Höchstgeschwindigkeit des Tages (Gregs Wunsch, Build 43; gleiche Zahl wie „Spitze“). Seit 4.6 auch, wenn die Karte die fusionierte Bahn zeigt (Profile Technik und
   Maximal). Liegen viele beieinander, bleibt der Punkt und der Text fällt weg. Eine Landung in der letzten Sekunde
   (Trackpunkt direkt nach dem Ende) gehört noch zur Abfahrt.
 - **Liste „Sprünge“** in der Abfahrt, immer offen: Flugzeit, geschätzte Höhe und Weite, Landung, Tempo; Antippen zeigt die Stelle auf

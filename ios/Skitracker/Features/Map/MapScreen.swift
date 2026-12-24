@@ -83,7 +83,8 @@ struct DayMapView: View {
             let points = data?.points ?? environment.repository.points(of: day)
             let segments = data?.segments ?? environment.repository.segments(of: day)
             track = MapTrack(points: points, segments: segments, revision: points.count,
-                             highlight: highlight.map { $0.startIndex...$0.endIndex }, heatmap: highlight?.kind == .run)
+                             highlight: highlight.map { $0.startIndex...$0.endIndex }, heatmap: highlight?.kind == .run,
+                             topSpeed: highlight == nil ? (data == nil ? day.maxSpeed : segments.map(\.maxSpeed).max()) : nil)
         }
         .sheet(item: $selection) { item in
             if let resort = environment.resort(id: data?.resortID ?? day.resortID) ?? environment.defaultResort {

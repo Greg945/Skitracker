@@ -5,11 +5,12 @@ import Foundation
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
     static let number = "4.6"
-    static let build = 42
+    static let build = 43
     static let date = "24.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
-        "4.6: Sprünge auf jeder Karte: beim ganzen Tag und bei der Abfahrt, auch in den Profilen Technik und Maximal",
+        "4.6: Sprünge auf der Karte jeder Abfahrt, auch in den Profilen Technik und Maximal",
+        "4.6: Auf der Karte des ganzen Tages steht deine Höchstgeschwindigkeit an der Stelle, wo du sie gefahren bist",
         "4.6: Neue Liste „Sprünge“ in jeder Abfahrt; antippen zeigt die Stelle auf der Karte",
         "4.6: Höhenprofil antippen zeigt das Tempo an dieser Stelle, auch beim ganzen Tag und auf der Karte",
         "4.5: Einstellungen durchsuchen: oben „Barometer“, „Akku“ oder „Sensor“ eintippen",

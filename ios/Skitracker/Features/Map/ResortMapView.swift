@@ -16,7 +16,8 @@ struct MapTrack: Equatable {
     /// umgerechnet auf die Tempo-Skala (0–60° ↔ 0–80 km/h), siehe `MapTrack.fused`.
     var coloring: Coloring = .speed
     /// Höchstgeschwindigkeit der Abfahrt aus der Auswertung. Die fusionierte Bahn misst etwas anders;
-    /// die Karte soll trotzdem dieselbe Zahl nennen wie die Werte darunter.
+    /// die Karte soll trotzdem dieselbe Zahl nennen wie die Werte darunter. Ohne `highlight` (ganzer Tag): Spitze des Tages,
+    /// die Karte markiert dann nur diese Stelle.
     var topSpeed: Double?
     /// Sprünge, wenn sie nicht in den Punkten stehen (die fusionierte Bahn hat keine Bewegungsdaten); nil = aus den Punkten.
     var jumps: [JumpMark]?
@@ -88,7 +89,7 @@ struct MapTrack: Equatable {
         var segments: [Part] = []
         var heat: [SpeedHeatmap.Piece] = []
         var fastest: Int?
-        /// Sprünge (Flugzeit aus den Bewegungssensoren) im hervorgehobenen Bereich, ohne Hervorhebung alle des Tages.
+        /// Sprünge (Flugzeit aus den Bewegungssensoren) der gezeigten Abfahrt; auf der Karte des ganzen Tages keine (Gregs Wunsch).
         var jumps: [JumpMark] = []
     }
 
@@ -100,6 +101,7 @@ struct MapTrack: Equatable {
             ? [Segment(kind: .other, start: .distantPast, end: .distantPast, startIndex: 0, endIndex: points.count - 1)]
             : segments
         let heatRange = heatmap ? highlight : nil
+        if highlight == nil, let topSpeed, topSpeed > 0 { out.fastest = SpeedHeatmap.index(ofTopSpeed: topSpeed, in: points) }
         for s in segs {
             let lo = s.startIndex, hi = min(s.endIndex + 1, points.count - 1)   // lückenlos anschließen
             guard hi > lo else { continue }
@@ -111,13 +113,11 @@ struct MapTrack: Equatable {
             let r = h.lowerBound...min(h.upperBound + 1, points.count - 1)
             out.heat = SpeedHeatmap.pieces(points, range: r)
             out.fastest = SpeedHeatmap.fastestIndex(points, range: h)
-        }
-        // Ein Punkt trägt die Flugzeit seit dem vorigen: Die Landung am Ende der Abfahrt steht im Punkt danach.
-        let last = points.count - 1
-        let range = highlight.map { min($0.lowerBound, last)...min($0.upperBound + 1, last) } ?? 0...last
-        out.jumps = jumps ?? points[range].compactMap { p in
-            guard let air = p.motion?.airtime, air > 0 else { return nil }
-            return JumpMark(coordinate: p.coordinate, airtime: air)
+            // Ein Punkt trägt die Flugzeit seit dem vorigen: Die Landung am Ende der Abfahrt steht im Punkt danach (in `r`).
+            out.jumps = jumps ?? points[r].compactMap { p in
+                guard let air = p.motion?.airtime, air > 0 else { return nil }
+                return JumpMark(coordinate: p.coordinate, airtime: air)
+            }
         }
         return out
     }

@@ -266,7 +266,7 @@ struct TodayView: View {
         guard let day = selectedDay else { dayTrack = nil; return }
         dayTrack = MapTrack(points: environment.repository.points(of: day),
                             segments: environment.repository.segments(of: day),
-                            revision: day.pointCount)
+                            revision: day.pointCount, topSpeed: day.maxSpeed)
     }
 
     private var attribution: String? {
