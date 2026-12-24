@@ -53,6 +53,30 @@ struct PersistenceTests {
         #expect(points.map(\.timestamp) == points.map(\.timestamp).sorted())
     }
 
+    /// Gondel ins Tal und Heimfahrt im Auto sind kein Skifahren; zweimal speichern ändert nichts mehr.
+    @Test func dayTotalsCountOnlySkiing() throws {
+        let repo = try makeRepository()
+        let day = try repo.startDay(at: .now)
+        day.isActive = false
+        day.distance = 30_000; day.ascent = 1_150; day.descent = 1_700; day.maxSpeed = 25
+        func part(_ kind: SegmentKind, _ i: Int, distance: Double, ascent: Double, descent: Double, top: Double) -> Segment {
+            var s = Segment(kind: kind, start: day.startDate + Double(i) * 600, end: day.startDate + Double(i + 1) * 600,
+                            startIndex: i, endIndex: i, startAltitude: 2000, endAltitude: 2000)
+            s.distance = distance; s.ascent = ascent; s.descent = descent; s.maxSpeed = top
+            return s
+        }
+        let segments = [part(.lift, 0, distance: 3_000, ascent: 1_000, descent: 0, top: 6), part(.run, 1, distance: 4_000, ascent: 0, descent: 700, top: 18),
+                        part(.lift, 2, distance: 3_000, ascent: 0, descent: 900, top: 6), part(.other, 3, distance: 20_000, ascent: 150, descent: 100, top: 25)]
+        for _ in 0..<2 {
+            try repo.store(.init(segments: segments), in: day)
+            #expect(day.descent == 700)
+            #expect(day.ascent == 1_000)
+            #expect(day.distance == 10_000)
+            #expect(day.maxSpeed == 18)
+            #expect(day.runCount == 1 && day.liftCount == 2)
+        }
+    }
+
     @Test func backupRoundTripRestoresDaysOnce() throws {
         let source = try makeRepository()
         let day = try source.startDay(at: .now)

@@ -144,7 +144,7 @@ struct TodayBoard: View {
                 .contentTransition(.numericText(value: Double(kmh)))
             Text("km/h").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textSecondary)
             Spacer()
-            Text("\(Format.runs(tracking.summary.runs.count)) · \(Format.altitude(tracking.metrics.descent))")
+            Text("\(Format.runs(tracking.summary.runs.count)) · \(Format.altitude(tracking.skiDescent))")
                 .font(.subheadline)
                 .monospacedDigit()
                 .foregroundStyle(Theme.textSecondary)
@@ -184,7 +184,7 @@ struct TodayBoard: View {
             HStack(alignment: .top, spacing: Spacing.m) {
                 FigureLabel(value: "\(tracking.summary.runs.count)", title: "Abfahrten")
                     .accessibilityIdentifier("today.runs")
-                FigureLabel(value: Format.altitude(m.descent), title: "Bergab")
+                FigureLabel(value: Format.altitude(tracking.skiDescent), title: "Bergab")
                 FigureLabel(value: Format.distance(m.distance), title: "Strecke")
                     .accessibilityIdentifier("today.distance")
             }

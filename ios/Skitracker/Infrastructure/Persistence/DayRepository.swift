@@ -164,9 +164,24 @@ final class DayRepository {
            let other = segments.filter({ $0.kind != .run }).map(\.maxSpeed).max(), other > fastest * 1.05 {
             day.maxSpeed = min(day.maxSpeed, fastest)
         }
+        if !day.isActive, day.mode == .ski { leaveOutRides(segments, in: day) }
         day.runCount = segments.count { $0.kind == .run }
         day.liftCount = segments.count { $0.kind == .lift }
         try context.save()
+    }
+
+    /// Zu den Tageswerten zählt nur Skifahren: Höhenmeter bergab sind die der Abfahrten (nicht der Gondel ins Tal), und Auto oder
+    /// Skibus gehören auch nicht zu Strecke und Aufstieg. Mehrfach angewendet kommt immer dasselbe heraus.
+    private func leaveOutRides(_ segments: [Segment], in day: SkiDayRecord) {
+        let travelled = segments.contains { $0.kind == .other && $0.distance > 500 }
+        if travelled || segments.contains(where: \.isDownhillRide) || !day.edits.isEmpty {
+            day.descent = segments.filter { $0.kind == .run }.map(\.descent).reduce(0, +)
+        }
+        if travelled {
+            let onMountain = segments.filter { $0.kind != .other }
+            day.distance = min(day.distance, onMountain.map(\.distance).reduce(0, +))
+            day.ascent = min(day.ascent, onMountain.map(\.ascent).reduce(0, +))
+        }
     }
 
     // MARK: Fusion

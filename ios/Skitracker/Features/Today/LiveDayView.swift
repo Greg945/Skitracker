@@ -64,7 +64,7 @@ struct LiveDayView: View {
         let m = tracking.metrics
         VStack(alignment: .leading, spacing: Spacing.m) {
             VStack(alignment: .leading, spacing: 0) {
-                BigNumber(formatted: Format.altitude(m.descent), style: .hero)
+                BigNumber(formatted: Format.altitude(tracking.skiDescent), style: .hero)
                 Text("bergab seit \(day.startDate.formatted(date: .omitted, time: .shortened))")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
             }
