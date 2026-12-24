@@ -31,6 +31,10 @@ struct ElementDetailSheet: View {
                 }
                 Group {
                     todayStatus
+                    // Stummel ohne Profil (Verbindungen unter 60 m) bekommen keinen leeren Abschnitt.
+                    if case .piste(let p) = selection, facts.length >= PisteProfile.minPisteLength {
+                        PisteProfileSection(resort: resort, groupKey: p.groupKey)
+                    }
                     if let sunDay { SunSection(day: sunDay) }
                     switch selection {
                     case .piste(let p): piste(p, facts)

@@ -65,7 +65,7 @@ private struct ProfileBubble: View {
 
 /// Kurz antippen wählt eine Stelle im Diagramm (0…1 über die Breite). `chartXSelection` allein reagiert nur, solange der
 /// Finger liegt; das Ziehen übernimmt es weiter, damit die Seite sich normal scrollen lässt.
-private struct ChartTap: ViewModifier {
+struct ChartTap: ViewModifier {
     let onTap: (Double) -> Void
     @State private var plot: CGRect = .zero
 

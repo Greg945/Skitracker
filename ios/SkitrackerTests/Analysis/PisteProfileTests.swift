@@ -1,0 +1,57 @@
+import Foundation
+import Testing
+@testable import Skitracker
+
+/// Höhenprofil der Pisten: aus den mitgelieferten Daten für jede Piste, von oben nach unten.
+struct PisteProfileTests {
+    private let start = GeoPoint(latitude: 46.98, longitude: 10.32)
+
+    private func way(_ id: String, from a: Double, to b: Double, side: Double = 0, heights: (Double, Double)) -> Piste {
+        let base = GeoMath.destination(from: start, bearing: 0, distance: side)
+        return Piste(id: id, ref: "99", name: nil, difficulty: .intermediate, isArea: false, isConnection: false,
+                     line: [a, b].map { GeoMath.destination(from: base, bearing: 90, distance: $0) }, length: abs(b - a),
+                     minElevation: min(heights.0, heights.1), maxElevation: max(heights.0, heights.1), elevations: [heights.0, heights.1])
+    }
+
+    @Test func joinsWaysAndRunsDownhill() throws {
+        // Zweites Stück bergauf eingezeichnet: Es wird umgedreht und angehängt.
+        let all = PisteProfile.all(for: [way("a", from: 0, to: 1000, heights: (2500, 2300)), way("b", from: 1800, to: 1000, heights: (1900, 2300))], terrain: nil)
+        let p = try #require(all.first)
+        #expect(all.count == 1)
+        #expect(abs(p.length - 1800) < 40)
+        #expect(abs(p.top - 2500) < 2)
+        #expect(abs(p.bottom - 1900) < 12)
+        #expect(abs(p.steepest - 50) < 2)          // 400 m auf 800 m
+        #expect(p.steepestAt > 1000)
+        #expect(p.flat == nil)
+        #expect(zip(p.samples, p.samples.dropFirst()).allSatisfy { $0.altitude >= $1.altitude })
+    }
+
+    @Test func separateStrandsGetTheirOwnProfile() {
+        let all = PisteProfile.all(for: [way("a", from: 0, to: 1000, heights: (2500, 2300)),
+                                         way("b", from: 0, to: 600, side: 500, heights: (2200, 2100))], terrain: nil)
+        #expect(all.count == 2)
+        #expect((all.first?.length ?? 0) > (all.last?.length ?? 0))
+    }
+
+    @Test func steepnessFollowsThePisteClasses() {
+        #expect(PisteProfile.Steepness(gradient: 25) == .easy)
+        #expect(PisteProfile.Steepness(gradient: 33) == .medium)
+        #expect(PisteProfile.Steepness(gradient: 41) == .steep)
+        #expect(PisteProfile.Steepness(gradient: -3) == .easy)
+    }
+
+    /// Jede Piste im Paket, die nicht nur ein Stummel ist, hat ein Profil mit passenden Höhen.
+    @Test func everyPisteOfIschglHasAProfile() throws {
+        let resort = try ResortLoader().load("ischgl")
+        for (key, ways) in Dictionary(grouping: resort.pistes, by: \.groupKey) {
+            let facts = resort.facts(forPisteGroup: key)
+            guard facts.length >= PisteProfile.minPisteLength else { continue }
+            let all = PisteProfile.all(for: ways, terrain: nil)
+            #expect(!all.isEmpty, "\(key)")
+            for p in all {
+                #expect(p.top <= (facts.top ?? 0) + 5 && p.bottom >= (facts.bottom ?? 0) - 5, "\(key)")
+            }
+        }
+    }
+}

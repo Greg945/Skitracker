@@ -9,6 +9,12 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
 - Öffnet sich beim Antippen auf der Karte oder aus Listen („deine Pisten/Lifte“).
 - Kopf mit „Schon gefahren“ / „Noch nicht gefahren“.
 - Pisten mit hinterlegtem Video: Karte „Video der Piste“ ([Pisten-Videos](piste-videos.md)).
+- **Höhenprofil** jeder Piste (seit iOS 4.53, `PisteProfile`, Android ⏳), auch ohne je dort gefahren zu sein: Höhe über der Strecke von oben nach
+  unten, Linie nach Steilheit gefärbt (blau bis 25 %, rot bis 40 %, darüber schwarz) mit Anteilen, steilstes Stück auf 100 m und längstes Flachstück
+  (unter 6 %, ab 120 m; das Auslaufen am Ende zählt nicht). Antippen oder Ziehen zeigt Gefälle, Höhe und Strecke an der Stelle.
+  Quelle: Pistenlinien aus dem Paket, Höhen alle 20 m aus dem Geländemodell, über 80 m geglättet. Besteht eine Nummer aus mehreren Wegen,
+  werden sie zur längsten durchgehenden Abfahrt verbunden (Übergänge bis 60 m); übrige Stränge ab 250 m sind einzeln wählbar, höchstens 4.
+  Kein Profil haben nur Verbindungsstummel unter 80 m.
 - Pisten: Sonnenzeiten von heute im Kopf und Abschnitt „Sonne heute“ (`sun.md`).
 - „Die Piste“ / „Der Lift“: Länge, Start/Ziel-Höhe, Gefälle, geschätzte Fahrzeit (25 km/h); Lifte: Fahrzeit laut
   Plan, Tempo, Kapazität.
@@ -18,5 +24,5 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
 
 ## Referenz-Code
 - iOS: `Features/Map/ElementDetailSheet.swift`, `ElementStatsViews.swift`, `Core/Analysis/ElementStats.swift`,
-  `Core/Domain/ElementFacts.swift`
+  `Core/Domain/ElementFacts.swift`, `Core/Analysis/PisteProfile.swift`, `Features/Map/PisteProfileSection.swift`
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `app/.../features/element/ElementDetailScreen.kt`

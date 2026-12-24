@@ -13,6 +13,7 @@ deshalb weiter 4.6 an. Reihenfolge: A, B, dann veröffentlichen, C am ersten Ski
 - [ ] Einstellungen → Entwickler → „Auswertung prüfen“ → „Alle prüfen“: alle Tage mit Sollwerten grün, eigene Rohdaten ansehen.
 - [ ] Einmal mit dem Replay `ischgl_real_day` durchspielen und dabei ansehen:
   - Heute: Restzeit im Lift, „Abfahrt n“ im Lift mit kleinem Tempo (Wechsel Piste ↔ Lift ruhig?), Tafel hochgezogen („Messung“, Akku), Notfall-Knopf
+  - Pistenblatt: Höhenprofil (Farben, Antippen und Ziehen), bei Piste 1 oder 13 auch „Teil 2“
   - Nach dem Beenden: „Ganzen Tag ansehen“ öffnet den Tag
   - Tagesdetail: Einordnung unter den Höhenmetern, Reiter „Daten“ mit „Spitze geprüft“ (passt die Tabelle in die Breite?), Export
   - Abfahrt: „Wo die Zeit blieb“ · Verlauf: Urlaube · Berg → Navi: Runde über neue Pisten · Tag abspielen · Teilen-Bild
