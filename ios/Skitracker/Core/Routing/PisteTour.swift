@@ -11,9 +11,33 @@ nonisolated struct PisteTour: Sendable {
     /// So viel einer Piste muss auf dem Weg liegen, damit sie als mitgenommen gilt.
     static let passedShare = 0.6
 
+    /// Betriebsschluss: Nach jeder Piste der Runde muss man noch nach Hause kommen.
+    struct Limits: Sendable {
+        /// Beginn der Runde, Sekunden ab Mitternacht (Ortszeit).
+        var start: Double
+        /// Betriebsschluss je Lift, Minuten ab Mitternacht.
+        var closing: [String: Int]
+        var home: WayHome
+        /// Reserve auf die reine Fahrzeit (Anstehen, Pausen), wie beim Heimweg.
+        var timeFactor = 1.3
+
+        /// Ob man nach `elapsed` Sekunden Fahrzeit an diesem Knoten noch heimkommt.
+        func allowsEnd(at node: Int, after elapsed: Double) -> Bool { start + elapsed * timeFactor <= home.latestDeparture(node: node) }
+
+        /// Ob alle Lifte auf diesem Weg noch fahren, wenn man dort ankommt.
+        func allows(_ way: [SkiNetwork.Hop], after elapsed: Double) -> Bool {
+            var time = elapsed
+            for hop in way {
+                if case .lift(let key) = hop.kind, let close = closing[key], start + time * timeFactor > Double(close) * 60 { return false }
+                time += hop.time
+            }
+            return true
+        }
+    }
+
     /// Runde über höchstens `maxCount` der Pisten `wanted` in höchstens `maxTime` Sekunden reiner Fahrzeit.
     static func plan(in net: SkiNetwork, from start: GeoPoint, wanted: Set<String>, ability: SkiNetwork.Ability, avoiding closed: Set<String> = [],
-                     maxTime: Double, maxCount: Int = 12) -> PisteTour? {
+                     maxTime: Double, maxCount: Int = 12, limits: Limits? = nil) -> PisteTour? {
         let rides = rides(of: wanted.subtracting(closed), in: net)
         var open = Set(rides.keys)
         var tour = PisteTour(keys: [], hops: [])
@@ -25,7 +49,10 @@ nonisolated struct PisteTour: Sendable {
             for key in open.sorted() {
                 guard let ride = rides[key], ability.allows(ride.difficulty) else { continue }
                 let time = search.cost(to: ride.top) + ride.time
-                if time <= left, time < best?.time ?? .infinity { best = (key, time) }
+                guard time <= left, time < best?.time ?? .infinity else { continue }
+                if let limits, !limits.allowsEnd(at: ride.bottom, after: tour.time + time)
+                    || !limits.allows(search.hops(to: ride.top, in: net), after: tour.time) { continue }
+                best = (key, time)
             }
             guard let best, let ride = rides[best.key] else { break }
             open.remove(best.key)   // vor dem Hinweg, sonst zählt sie doppelt

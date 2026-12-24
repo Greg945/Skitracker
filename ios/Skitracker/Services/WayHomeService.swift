@@ -106,6 +106,13 @@ final class WayHomeService {
         if recording { remindIfNeeded(new, now: now) }
     }
 
+    /// Grenzen für eine Runde, die jetzt beginnt. nil ohne Standort im Gebiet: Dann wird für einen anderen Tag geplant.
+    func tourLimits(hours: LiftHours?, status: ResortStatus?, now: Date = .now) -> PisteTour.Limits? {
+        guard info != nil || isStranded, let model, let hours else { return nil }
+        let live = status.flatMap { SunService.calendar.isDate($0.asOf, inSameDayAs: now) ? $0 : nil }
+        return .init(start: now.timeIntervalSince(SunService.calendar.startOfDay(for: now)), closing: hours.updated(with: live), home: model)
+    }
+
     private func remindIfNeeded(_ info: Info, now: Date) {
         guard remind, let lift = info.lift else { return }
         let left = info.remaining(at: now)

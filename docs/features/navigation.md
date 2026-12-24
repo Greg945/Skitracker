@@ -32,7 +32,8 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
   „Nächstes WC“ planen zu jedem Ort und nehmen den schnellsten Weg, nicht die Luftlinie.
 - **Runde über neue Pisten** (seit iOS 4.24, `PisteTour`): „1 h“, „2 h“, „3 h“ in der Navi plant so viele noch nie gefahrene Pisten mit Nummer
   wie möglich in dieser reinen Fahrzeit (höchstens 12), nur offene und passend zum Können. Als Nächstes kommt immer die Piste, die mit
-  Hinweg und Abfahrt am schnellsten gefahren ist; was zu 60 % auf dem Weg liegt, zählt mit. Bei einer Neuplanung fallen Pisten weg, die
+  Hinweg und Abfahrt am schnellsten gefahren ist. Beginnt sie am eigenen Standort, muss man nach jeder Piste noch heimkommen (Heimweg-Rechnung
+  mit Betriebsschluss, Fahrzeit × 1,3; seit iOS 4.26); was zu 60 % auf dem Weg liegt, zählt mit. Bei einer Neuplanung fallen Pisten weg, die
   mindestens halb gefahren sind, der Rest behält die Reihenfolge.
 - **Schnellste neue Piste** (Berg → Pisten & Lifte): seit iOS 4.24 nach Fahrzeit statt nach Luftlinie und passend zum Können.
 - **Weitere Ziele** (seit iOS 4.0): Freund auf der Karte, Treffpunkt der Crew, Heimweg. Ziel abseits der Piste = nächste

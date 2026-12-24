@@ -95,6 +95,28 @@ struct RoutingAndCrewTests {
         #expect(route.remaining(of: tour.keys, along: route.distance).isEmpty)
     }
 
+    /// Kurz vor Betriebsschluss plant die Runde nichts mehr, von dem man nicht heimkommt.
+    @Test func tourLeavesTimeForTheWayHome() throws {
+        let resort = try resort()
+        let net = SkiNetwork(resort: resort)
+        let start = try #require(resort.lifts.first { $0.groupKey == "lift:A1" }?.line.last)
+        let wanted = Set(PisteCollection(resort: resort, records: RecordBook(days: [])).items.map(\.key))
+        let closing = Dictionary(resort.lifts.map { ($0.groupKey, 16 * 60) }) { a, _ in a }
+        let home = WayHome(network: net, resort: resort, base: .ischgl, closing: closing, ability: .intermediate)
+        func tour(at hour: Double) -> PisteTour? {
+            PisteTour.plan(in: net, from: start, wanted: wanted, ability: .intermediate, maxTime: 3 * 3600,
+                           limits: .init(start: hour * 3600, closing: closing, home: home))
+        }
+        let morning = try #require(tour(at: 9)), late = tour(at: 15.5)
+        #expect(morning.keys.count > (late?.keys.count ?? 0))
+        #expect(tour(at: 19) == nil)
+        if let late {
+            let end = try #require(late.hops.last?.to)
+            let latest = try #require(home.latestDeparture(from: end))
+            #expect(15.5 * 3600 + late.time * 1.3 <= latest.latest + 60)
+        }
+    }
+
     // MARK: Fortschritt
 
     @Test func milestoneAndLevelsForEmptySeason() throws {

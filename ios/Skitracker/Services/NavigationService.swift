@@ -80,11 +80,12 @@ final class NavigationService {
     }
 
     /// Runde über Pisten, die noch fehlen: so viele wie möglich in dieser Zeit (reine Fahrzeit), nur offene und passend zum Können.
-    func planTour(over wanted: Set<String>, from start: GeoPoint, resort: Resort, maxTime: TimeInterval, maxCount: Int = 12) async -> PisteTour? {
+    func planTour(over wanted: Set<String>, from start: GeoPoint, resort: Resort, maxTime: TimeInterval, maxCount: Int = 12,
+                  limits: PisteTour.Limits? = nil) async -> PisteTour? {
         let net = await prepare(resort: resort)
         let ability = ability, closed = closedGroups()
         return await Task.detached(priority: .userInitiated) {
-            PisteTour.plan(in: net, from: start, wanted: wanted, ability: ability, avoiding: closed, maxTime: maxTime, maxCount: maxCount)
+            PisteTour.plan(in: net, from: start, wanted: wanted, ability: ability, avoiding: closed, maxTime: maxTime, maxCount: maxCount, limits: limits)
         }.value
     }
 

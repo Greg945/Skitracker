@@ -129,6 +129,9 @@ nonisolated struct WayHome: Sendable {
         return best
     }
 
+    /// Späteste Abfahrt an einem Knoten des Netzes, −∞ = kein Weg.
+    func latestDeparture(node: Int) -> Double { latest[node] }
+
     /// Ob hier überhaupt Pisten oder Stationen sind. Mitten auf einer Liftfahrt oder im Gelände nicht; dann lässt sich
     /// nichts sagen, auch nicht „kein Weg mehr“.
     func isOnNetwork(_ p: GeoPoint) -> Bool { !network.near(p, radius: tuning.startRadius).isEmpty }

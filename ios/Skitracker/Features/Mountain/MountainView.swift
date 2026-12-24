@@ -327,6 +327,7 @@ struct NavigatePage: View {
     @State private var route: SkiRoute?
     @State private var planning = false
     @State private var failed = false
+    @State private var failedTour = false
     @State private var choosingStart = false
     /// Ziel, das ein anderer Bildschirm vorgibt (z. B. „Hinführen“ zur nächsten Piste).
     static var pendingGoal: String?
@@ -455,7 +456,8 @@ struct NavigatePage: View {
                 .background(Theme.surface, in: Capsule())
                 .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1.5))
                 if failed {
-                    Banner(text: String(localized: "Kein Weg gefunden. Probier ein anderes Können."), systemImage: "exclamationmark.triangle", tint: Theme.danger)
+                    Banner(text: failedTour ? String(localized: "In dieser Zeit geht sich keine neue Piste aus. Probier mehr Zeit oder ein anderes Können.")
+                           : String(localized: "Kein Weg gefunden. Probier ein anderes Können."), systemImage: "exclamationmark.triangle", tint: Theme.danger)
                 }
                 if !environment.places.isEmpty {
                     HStack(spacing: Spacing.s) {
@@ -530,7 +532,7 @@ struct NavigatePage: View {
                 }
             }
             .disabled(planning)
-            Text("Reine Fahrzeit, ohne Anstehen. Nur offene Pisten, passend zum Können oben.")
+            Text("Reine Fahrzeit, ohne Anstehen. Nur offene Pisten, passend zum Können oben, und so, dass du danach noch heimkommst.")
                 .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
         }
         .card(padding: Spacing.m)
@@ -540,12 +542,19 @@ struct NavigatePage: View {
     private func planTour(hours: Int) {
         planning = true
         failed = false
+        failedTour = false
         goal = nil
         let from = start.point
         Task {
-            let tour = await environment.navigation.planTour(over: undriven, from: from, resort: resort, maxTime: Double(hours) * 3600)
+            // Von hier aus gilt der Betriebsschluss, bei einem selbst gewählten Start nicht (Planung für einen anderen Tag)
+            var limits: PisteTour.Limits?
+            if start.isHere {
+                await environment.updateWayHome(location: from)
+                limits = environment.wayHome.tourLimits(hours: environment.status.hours, status: environment.status.status)
+            }
+            let tour = await environment.navigation.planTour(over: undriven, from: from, resort: resort, maxTime: Double(hours) * 3600, limits: limits)
             guard goal == nil else { return }   // inzwischen selbst ein Ziel angetippt
-            if let tour { plan(to: .tour(tour.keys)) } else { planning = false; failed = true }
+            if let tour { plan(to: .tour(tour.keys)) } else { planning = false; failed = true; failedTour = true }
         }
     }
 
@@ -553,6 +562,7 @@ struct NavigatePage: View {
         Button {
             planning = true
             failed = false
+            failedTour = false
             goal = nil
             Task {
                 let found = await environment.navigation.nearest(of: environment.places.filter { $0.kind == kind }, from: start.point, resort: resort)
@@ -572,6 +582,7 @@ struct NavigatePage: View {
         goal = new
         planning = true
         failed = false
+        failedTour = false
         let origin = environment.navigation.origin, from = start.point
         Task {
             let r = await environment.navigation.preview(to: new, from: from, resort: resort)
