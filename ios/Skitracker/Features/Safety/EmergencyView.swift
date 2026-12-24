@@ -24,6 +24,7 @@ struct EmergencyView: View {
                         Text("Unfallstelle absichern: gekreuzte Ski ein Stück oberhalb in den Schnee stecken.")
                     }
                     .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .card()
                 }
                 .padding(Spacing.l)
@@ -73,6 +74,7 @@ struct EmergencyPanel: View {
                 .font(.subheadline.weight(.bold)).foregroundStyle(Theme.accentText)
                 .frame(minHeight: 44)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .card()
             EmergencyCalls(place: place)
         }
@@ -112,11 +114,22 @@ struct EmergencyCalls: View {
     private func label(_ c: EmergencyContact) -> some View {
         HStack(spacing: Spacing.s) {
             Image(systemName: "phone.fill")
-            Text(c.title)
-            Spacer(minLength: Spacing.s)
-            Text(c.number).monospacedDigit()
+            // Passt beides nicht nebeneinander, steht die Nummer darunter: nie abgeschnitten
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.s) {
+                    Text(c.title)
+                    Spacer(minLength: Spacing.s)
+                    Text(c.number).monospacedDigit()
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(c.title)
+                    Text(c.number).monospacedDigit()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .minimumScaleFactor(0.6)
+            }
         }
-        .lineLimit(1).minimumScaleFactor(0.6)
+        .lineLimit(1)
         .padding(.horizontal, Spacing.l)
     }
 

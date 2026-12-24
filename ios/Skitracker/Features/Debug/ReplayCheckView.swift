@@ -30,7 +30,9 @@ struct ReplayCheckView: View {
                 card(item)
             }
         }
+        .background { AppBackground() }
         .navigationTitle("Auswertung prüfen")
+        .navigationBarTitleDisplayMode(.inline)
         .task { if items.isEmpty { items = environment.replayCatalog.items() } }
         .task(id: pass) { if pass > 0 { await check() } }
         .toolbar {

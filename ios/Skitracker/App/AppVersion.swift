@@ -4,11 +4,15 @@ import Foundation
 /// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
-    static let number = "4.80"
-    static let build = 120
+    static let number = "4.81"
+    static let build = 121
     static let date = "25.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.81: Karten zeigen beim Öffnen das ganze Skigebiet bzw. die ganze Spur über der Tafel; im Notfall ist keine Nummer mehr abgeschnitten",
+        "4.81: Neu seit 4.6: Höhenprofil bei jeder Piste, Restzeit im Lift, Pisten ab der Bergstation, Navi mit Ankunftszeit und Runde über neue Pisten",
+        "4.81: Neu seit 4.6: Notfall-Seite mit Ort und Pistenrettung, „Startklar?“ vor dem Skitag, Skitage aus anderen Apps übernehmen (GPX)",
+        "4.81: Neu seit 4.6: Abfahrten, Lifte, Höhenmeter und Wartezeiten stimmen auch bei schlechtem GPS deutlich besser",
         "4.80: Die Runde über neue Pisten führt bei „Nur blau“ nicht mehr über rote oder schwarze Abschnitte",
         "4.79: Der Sturz-Hinweis kommt auch, wenn das GPS nach dem Sturz schlecht wird oder ausfällt",
         "4.78: Wartezeiten stimmen auch, wenn die Schlange in Schritten vorrückt (vorher viel zu kurz)",

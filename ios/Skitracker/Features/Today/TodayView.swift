@@ -120,7 +120,7 @@ struct TodayView: View {
                 if environment.router.mapMode == .plan {
                     PistePlanView(resortID: resort.id, centerRequest: planCenter, selected: highlight?.id) { selection = $0 }
                 } else {
-                    ResortMap(resort: resort, track: currentTrack, marker: profileMarker, follow: $follow, overlays: overlays(resort)) { selection = $0 }
+                    ResortMap(resort: resort, track: currentTrack, coveredBottom: 0.42, marker: profileMarker, follow: $follow, overlays: overlays(resort)) { selection = $0 }
                         .sunUpdates()
                 }
             }

@@ -551,8 +551,8 @@ Harte Regeln:
   `DayProfileChart` mit bleibender Auswahl (`ChartTap` fürs Antippen, `chartXSelection` fürs Ziehen). `ischgl_technique_demo` hat 9 Sprünge,
   5 davon in Abfahrten (6 ohne Barometer), der Rest im Flachen bei Gehtempo danach. DEVICE-VERIFY: Antippen und Ziehen im Diagramm mit dem Finger (nur gezeichnet geprüft, kein UI-Test). 324 Unit-Tests am iPhone grün.
 
-- 24.12.2026: **Versionen 4.7–4.80 (Build 44–120), ohne iPhone gebaut:** Greg war weg und wollte nur Code. Alles kompiliert für das Gerät
-  (`build/compile.sh`, App und Tests, ohne Signatur), **am iPhone ist kein Test gelaufen und kein Bildschirm angesehen**. Deshalb auch kein Release:
+- 24.12.2026: **Versionen 4.7–4.81 (Build 44–121), ohne iPhone gebaut:** Greg war weg und wollte nur Code. Alles kompiliert für das Gerät
+  (`build/compile.sh`, App und Tests, ohne Signatur), **am iPhone lief bis 4.80 kein Test**. Deshalb auch kein Release:
   Der Update-Knopf bietet weiter 4.6 an. Vor dem Veröffentlichen `Docs/PRUEFLISTE_4.x.md`
   abarbeiten (Unit-Tests am iPhone, Bildschirme ansehen, DEVICE-VERIFY). Inhalt: `DownhillRides` (Talfahrten), `LiftStops` (Lift steht), `SpeedGate`, `SpeedEstimator` nach Genauigkeit,
   `LocationFilter` mit Rückweg, `RecordingGuard` (Abbruch), `AutoStartRule` (Zonen), `RecordingQuality`/`DayExport`/`RecordingLog` (Tagesdetail
@@ -563,6 +563,8 @@ Harte Regeln:
   Sturz-Hinweis); eine Liste von Fahrten zeigt immer `DayRunsCards`, auch während der Aufnahme.
 - 25.12.2026: **Logik-Tests als Mac-Programm:** `build/unit/run.sh [Filter]` (nicht im Repo) baut `Core`, Services und fast alle Unit-Tests ohne
   Simulator und iPhone; 428 Tests grün mit 4.80 (gut 5 min, mit Filter unter 1 min). Es fehlen Tests, die `AppEnvironment`, Farben oder Karten brauchen.
+- 25.12.2026: **Build 121 am iPhone geprüft:** 439 Unit-Tests grün; ein vorübergehender Test zeichnet 25 Bildschirme samt laufendem Replay als PNG
+  (`build/lookrun.sh`, Vorlage `build/look/ZZLookTests.swift`, nicht im Repo). Antippen und Ziehen, UI-Tests und Sensoren sind damit nicht geprüft.
 
 ## Offene Fragen
 

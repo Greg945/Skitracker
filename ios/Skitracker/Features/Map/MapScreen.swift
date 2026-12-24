@@ -7,6 +7,8 @@ struct ResortMap: View {
     let resort: Resort
     var track: MapTrack?
     var fitToTrack = false
+    /// Anteil der Höhe, den eine Tafel unten verdeckt (für den ersten Ausschnitt).
+    var coveredBottom: CGFloat = 0
     var marker: GeoPoint?
     /// Text an der Markierung, z. B. das Tempo dort.
     var markerLabel: String?
@@ -23,7 +25,7 @@ struct ResortMap: View {
     var body: some View {
         if MetalSupport.isUsable,
            let style = try? MapStyle.prepare(resortID: resort.id, online: environment.mapSettings.onlineDetail) {
-            ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, marker: marker, markerLabel: markerLabel,
+            ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, coveredBottom: coveredBottom, marker: marker, markerLabel: markerLabel,
                           embedded: embedded, follow: follow, overlays: overlays, onTap: onTap, onSelect: onSelect)
                 .ignoresSafeArea(edges: .bottom)
         } else {

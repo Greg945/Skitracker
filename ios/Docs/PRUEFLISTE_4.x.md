@@ -1,11 +1,11 @@
 # Prüfliste für die Versionen ab 4.7
 
-Alles ab 4.7 (Build 44) entstand ohne iPhone: kompiliert, aber kein Test gelaufen und kein Bildschirm angesehen. Der Update-Knopf bietet
-deshalb weiter 4.6 an. Reihenfolge: A, B, dann veröffentlichen, C am ersten Skitag. Erledigtes hier abhaken.
+Alles ab 4.7 (Build 44) entstand ohne iPhone. Seit 25.12.2026 (4.81) sind die Unit-Tests am iPhone grün und 25 Bildschirme als Bild angesehen
+(im Testspeicher gezeichnet, ohne Antippen). Bedienung, UI-Tests, B und C sind offen. Der Update-Knopf bietet weiter 4.6 an. Reihenfolge: A, B, dann veröffentlichen, C am ersten Skitag. Erledigtes hier abhaken.
 
 ## A. Claude, sobald das iPhone angeschlossen und entsperrt ist
 
-- [ ] Alle Unit-Tests am iPhone (`CLAUDE.md`, „Tests am iPhone“), Fehler beheben. Neu sind vor allem: `DownhillRidesTests`,
+- [x] (25.12.2026, 4.81: 439 grün) Alle Unit-Tests am iPhone (`CLAUDE.md`, „Tests am iPhone“), Fehler beheben. Neu sind vor allem: `DownhillRidesTests`,
       `RecordingQualityTests`, `EmergencyLocatorTests`, `SkiTripTests`, `RunDuelTests`, `RunAnnouncementTests`, dazu neue Fälle in
       `PowerPolicyTests`, `AutoSaveTests`, `TrackingServiceTests`, `VerticalEstimatorTests`, `RoutingAndCrewTests`, `SeasonTests`.
 - [ ] Vor dem ersten Start: Backup der App-Daten vom iPhone holen. 4.19 wertet alle gespeicherten Tage neu aus; danach Höhenmeter und Anzahl der

@@ -166,7 +166,7 @@ struct DayDetailView: View {
                       track: MapTrack(points: points, segments: segments, revision: points.count &+ (run?.lowerBound ?? -1) &* 31,
                                       highlight: run, heatmap: run != nil,
                                       topSpeed: run == nil ? day.maxSpeed : nil),
-                      fitToTrack: true,
+                      fitToTrack: true, coveredBottom: detent.fraction,
                       marker: pisteMarker ?? chosen?.coordinate,
                       markerLabel: pisteMarker == nil ? chosen.map { Format.speed($0.speed) } : nil,
                       overlays: MapOverlays(highlight: highlight)) { mapSelection = $0 }

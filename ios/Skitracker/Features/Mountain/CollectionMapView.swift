@@ -14,7 +14,7 @@ struct CollectionMapView: View {
     var body: some View {
         let missing = collection.items.count - collection.drivenCount
         ZStack(alignment: .bottom) {
-            ResortMap(resort: resort, marker: marker, overlays: MapOverlays(faded: faded, highlight: highlight)) { selection = $0 }
+            ResortMap(resort: resort, coveredBottom: 0.2, marker: marker, overlays: MapOverlays(faded: faded, highlight: highlight)) { selection = $0 }
             VStack(spacing: Spacing.s) {
                 GroupPicker(selection: $showsMissing, options: [(false, String(localized: "Gefahren (\(collection.drivenCount))")),
                                                                  (true, String(localized: "Fehlen noch (\(missing))"))])

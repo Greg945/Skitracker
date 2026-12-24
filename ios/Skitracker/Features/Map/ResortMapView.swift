@@ -131,6 +131,8 @@ struct ResortMapView: UIViewRepresentable {
     var track: MapTrack?
     /// Kamera beim Laden auf den Track statt aufs ganze Skigebiet setzen.
     var fitToTrack = false
+    /// Anteil der Höhe, den eine Tafel unten verdeckt. Der erste Ausschnitt liegt darüber.
+    var coveredBottom: CGFloat = 0
     /// Markierung, z. B. die Stelle, die im Höhenprofil gewählt ist.
     var marker: GeoPoint?
     /// Text an der Markierung, z. B. das Tempo an dieser Stelle.
@@ -240,11 +242,31 @@ struct ResortMapView: UIViewRepresentable {
                 addTrackLayers(to: style)
                 addOverlayLayers(to: style)
                 shownOverlays = nil
+                fitResort(on: mapView)
                 updateTrack(on: mapView)
                 updateMarker()
                 updateOverlays()
                 updateHighlight(on: mapView)
             }
+        }
+
+        /// Erster Ausschnitt ohne Track: das ganze Skigebiet im freien Teil der Karte.
+        private func fitResort(on map: MLNMapView) {
+            guard !didFit, !parent.fitToTrack, parent.overlays.highlight == nil, parent.follow?.wrappedValue ?? .off == .off,
+                  parent.follow == nil || UserDefaults.standard.object(forKey: "mapZoom") == nil else { return }
+            didFit = true
+            fit(parent.resort.pistes.flatMap(\.line) + parent.resort.lifts.flatMap(\.line), on: map)
+        }
+
+        private func fit(_ points: [GeoPoint], on map: MLNMapView) {
+            let lats = points.map(\.latitude), lons = points.map(\.longitude)
+            guard map.bounds.height > 0, let south = lats.min(), let north = lats.max(), let west = lons.min(), let east = lons.max() else { return }
+            let bounds = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: south, longitude: west),
+                                             ne: CLLocationCoordinate2D(latitude: north, longitude: east))
+            let isCovered = parent.coveredBottom > 0
+            let padding = UIEdgeInsets(top: parent.follow != nil ? 170 : isCovered ? 110 : 60, left: isCovered ? 24 : 40,
+                                       bottom: isCovered ? map.bounds.height * parent.coveredBottom + 24 : 60, right: isCovered ? 24 : 40)
+            map.setVisibleCoordinateBounds(bounds, edgePadding: padding, animated: false, completionHandler: nil)
         }
 
         // MARK: Eigener Standort
@@ -515,12 +537,7 @@ struct ResortMapView: UIViewRepresentable {
             if parent.fitToTrack, !didFit {
                 didFit = true
                 let range = track.highlight ?? 0...(track.points.count - 1)
-                let coords = track.points[range].map(\.coordinate)
-                let lats = coords.map(\.latitude), lons = coords.map(\.longitude)
-                let bounds = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: lats.min()!, longitude: lons.min()!),
-                                                 ne: CLLocationCoordinate2D(latitude: lats.max()!, longitude: lons.max()!))
-                map.setVisibleCoordinateBounds(bounds, edgePadding: UIEdgeInsets(top: 60, left: 40, bottom: 60, right: 40),
-                                               animated: false, completionHandler: nil)
+                fit(track.points[range].map(\.coordinate), on: map)
             }
         }
 
