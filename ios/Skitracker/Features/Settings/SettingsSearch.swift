@@ -83,7 +83,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .homeReminder: "mitteilung letzter lift nach hause"
         case .runVoice: "sprache stimme ton ansage kopfhörer vorlesen"
         case .navigationVoice: "sprache stimme ton ansage lautsprecher"
-        case .backup: "backup export import einspielen kopie sicherung wiederherstellen"
+        case .backup: "backup export import einspielen kopie sicherung wiederherstellen gpx import andere app slopes ski tracks übernehmen"
         case .mapOnline: "karte offline internet daten"
         case .sensorLab: "entwickler phyphox kurven csv gyroskop beschleunigung"
         case .sensorsLive: "entwickler rohwerte messwerte gps barometer"

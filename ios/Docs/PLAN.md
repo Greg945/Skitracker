@@ -559,6 +559,7 @@ Jede Phase endet mit: Build grün, Tests grün, im Simulator per Replay geprüft
 | „Auf der Karte“ (4.59): iOS zeigt das neue Pistenblatt nur, wenn das alte schon zu ist | Aus Berg, Vergleich und einem Tag im Verlauf ausprobieren; bleibt die Karte ohne Blatt, die Wartezeit in `TodayView` erhöhen |
 | „Spitze am Hang“ (4.64) nimmt an, dass iOS waagrechtes Tempo meldet | Nach dem ersten Skitag „Spitze geprüft“ in steilen Abfahrten ansehen: Liegt das Tempo nach den Orten gleichauf, stimmt es; liegt es um 5 bis 8 % darunter, meldet iOS schon entlang des Hangs, dann den Wert entfernen |
 | Grobe Orte bis 60 m (4.67) sind nur mit künstlich verschlechterten Replays geprüft | Einen Tag mit dem iPhone tief in der Jacke aufzeichnen: Stimmen Abfahrten und Lifte, wie viele Orte wurden verworfen? Sonst `maxCoarseAccuracy` senken |
+| GPX anderer Apps (4.77): keine echte Datei von Slopes oder Ski Tracks geprüft, nur selbst erzeugte | Echte Datei übernehmen und Abfahrten, Strecke und Spitze mit der anderen App vergleichen |
 | MetricKit-Berichte bei selbst signierten Apps (4.8) | Nach zwei Tagen im Protokoll nach „[IOS]“ sehen |
 | Rohdaten-Speicher (bis 16 MB pro Stunde Fahrt bei „Maximal“) | Nur in Technik/Maximal, Aufräumen nach `keepRawDays`, Löschen von Hand, Anzeige des Platzes |
 | Lizenzen (Pistenplan, Daten) | OSM/ODbL-Daten mit Quellenangabe; offizielles Pistenplan-Bild nur für private Nutzung |

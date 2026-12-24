@@ -489,6 +489,9 @@ private struct BackupSection: View {
     let onExport: () -> Void
     let onImport: () -> Void
     @State private var dayCount = 0
+    @State private var choosingGPX = false
+    @State private var importingGPX = false
+    @State private var gpxMessage: String?
 
     var body: some View {
         let auto = environment.autoBackup
@@ -510,12 +513,39 @@ private struct BackupSection: View {
             if let text = message ?? auto.errorMessage {
                 Text(text).font(.footnote).foregroundStyle(Theme.textSecondary)
             }
+            Button { choosingGPX = true } label: {
+                HStack {
+                    Label("Skitage aus anderer App (GPX)", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    if importingGPX { Spacer(); ProgressView() }
+                }
+            }
+            .disabled(importingGPX || environment.tracking.isRecording)
+            .accessibilityIdentifier("settings.gpxImport")
+            .fileImporter(isPresented: $choosingGPX, allowedContentTypes: [UTType(filenameExtension: "gpx"), .xml].compactMap { $0 },
+                          allowsMultipleSelection: true) { importGPX($0) }
+            if let gpxMessage {
+                Text(gpxMessage).font(.footnote).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("settings.gpxResult")
+            }
         } header: {
             Text("Deine Skitage sichern")
         } footer: {
             Text("Automatische Backups liegen in „Dateien → Auf meinem iPhone → Skitracker → Backups“ (die letzten \(AutoBackupService.keep)). Sie verschwinden, wenn du die App löschst.")
         }
         .task { dayCount = ((try? environment.repository.allDays()) ?? []).count }
+    }
+
+    private func importGPX(_ result: Result<[URL], any Error>) {
+        switch result {
+        case .failure(let error): gpxMessage = error.localizedDescription
+        case .success(let urls):
+            guard !urls.isEmpty, !importingGPX else { return }
+            importingGPX = true
+            gpxMessage = nil
+            Task {
+                gpxMessage = await GPXImportService(repository: environment.repository).importFiles(at: urls).text
+                importingGPX = false
+            }
+        }
     }
 }
 

@@ -33,6 +33,7 @@ deshalb weiter 4.6 an. Reihenfolge: A, B, dann veröffentlichen, C am ersten Ski
 ## B. Zu Hause, zusammen mit Greg (5 Minuten)
 
 - [ ] Einstellungen → Entwickler → „Auswertung prüfen“ mit „Härtetest“: Beim echten Tag alle Stufen „3 von 3“? Wie lange dauert es?
+- [ ] GPX-Datei aus einer anderen Ski-App übernehmen (Einstellungen → Deine Skitage sichern); dieselbe noch einmal: „war schon da“?
 - [ ] Einstellungen → „Startklar?“ öffnen: Stimmen alle Punkte? Alles Rote beheben.
 - [ ] Einstellungen → Automatik & Sicherheit → „Nach Abbruch weiter aufzeichnen“ einschalten (Standort „Immer“).
 - [ ] Standort für Skitracker ausschalten: Warnung auf Heute, Skitag startet nicht. Danach wieder einschalten.
