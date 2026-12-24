@@ -135,6 +135,9 @@ final class TrackingService {
     /// Weitergefahren, ohne zu antworten: Der Hinweis ist hinfällig.
     @ObservationIgnored var onFallCleared: (() -> Void)?
     @ObservationIgnored var battery: BatteryMeter?
+    /// Wie lange der Akku noch reicht (jede Minute neu), nil ohne genug Messung oder beim Laden.
+    private(set) var batteryOutlook: BatteryOutlook?
+    @ObservationIgnored private var lastBatterySample = Date.distantPast
     /// Grund, warum ein Skitag gerade nicht beginnen kann (z. B. Standort abgelehnt).
     @ObservationIgnored var startBlocker: () -> String? = { nil }
     /// Liefert einen Rohdaten-Schreiber für die Aufzeichnung (nil = nicht mitschreiben).
@@ -394,6 +397,8 @@ final class TrackingService {
         memoryImu = []
         fusionTriggered = []
         battery?.begin()
+        batteryOutlook = nil
+        lastBatterySample = .distantPast
         let hub = SensorHub(sources: sources)
         self.hub = hub
         let stream = hub.start()
@@ -500,6 +505,7 @@ final class TrackingService {
         checkAnnouncement(at: event.timestamp)
         checkAutoStop(at: event.timestamp)
         checkAutoSave()
+        sampleBattery()
         recorder?.record(event)
         if case .motion(let m) = event { fallDetector.noteMotion(m) }
         if case .location(let r) = event {
@@ -532,6 +538,13 @@ final class TrackingService {
     private func effectiveSettings() -> PowerSettings {
         let s = powerSettings()
         return savingReason != nil ? s.saving() : s
+    }
+
+    private func sampleBattery(now: Date = .now) {
+        guard let battery, now.timeIntervalSince(lastBatterySample) >= Self.autoSaveInterval else { return }
+        lastBatterySample = now
+        let outlook = battery.sample(key: policy.settings.batteryKey(), now: now)
+        if outlook != batteryOutlook { batteryOutlook = outlook }
     }
 
     /// Höchstens einmal pro Minute Akku und Stromsparmodus prüfen. Wegen wenig Akku bleibt es bis

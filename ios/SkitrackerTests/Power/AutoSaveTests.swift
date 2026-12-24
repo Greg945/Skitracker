@@ -50,6 +50,27 @@ struct AutoSaveTests {
         #expect(back == s)
     }
 
+    @Test func batteryOutlookBlendsTodayWithExperience() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Vienna")!
+        let noon = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 5, hour: 12)))
+        func make(_ level: Double, _ used: Double, _ hours: Double, _ learned: BatteryStats.Entry? = nil) -> BatteryOutlook? {
+            .make(level: level, used: used, hours: hours, learned: learned, now: noon, calendar: calendar)
+        }
+        // Ohne Erfahrung erst nach 1 h und 3 %
+        #expect(make(0.8, 5, 0.5) == nil)
+        #expect(make(0.8, 0, 3) == nil)
+        let today = try #require(make(0.7, 20, 2))   // 10 %/h, 60 % bis zur Reserve
+        #expect(today.perHour == 10 && !today.isTooShort)
+        #expect(today.lastsUntil == noon.addingTimeInterval(6 * 3600))
+        #expect(try #require(make(0.4, 20, 2)).isTooShort)   // bis 15 Uhr
+        // Erfahrung zählt höchstens 2 h: (10 + 2 · 5) / (1 + 2)
+        let blended = try #require(make(0.7, 10, 1, .init(hours: 30, percent: 150)))
+        #expect(abs(blended.perHour - 20.0 / 3) < 1e-9)
+        // Gleich nach dem Start keine Warnung
+        #expect(try #require(make(0.2, 0, 0.1, .init(hours: 30, percent: 300))).isTooShort == false)
+    }
+
     @Test func batteryKeyFollowsActivePlan() {
         var s = PowerSettings()
         s.profile = .balanced

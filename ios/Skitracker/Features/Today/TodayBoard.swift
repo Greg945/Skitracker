@@ -227,7 +227,12 @@ struct TodayBoard: View {
             GridRow {
                 FigureLabel(value: Format.speed(m.averageMovingSpeed), title: "Ø in Bewegung")
                 FigureLabel(value: Format.duration(m.movingTime), title: "In Bewegung")
-                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                if let battery = tracking.batteryOutlook {
+                    FigureLabel(value: "≈ " + battery.lastsUntil.formatted(date: .omitted, time: .shortened), title: "Akku reicht bis")
+                        .accessibilityIdentifier("today.battery")
+                } else {
+                    Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                }
             }
         }
         .insetPanel(padding: Spacing.m)
@@ -292,6 +297,13 @@ struct TodayBoard: View {
         if let reason = tracking.savingReason {
             Banner(text: reason.text, systemImage: "battery.25percent", tint: Theme.warning)
                 .accessibilityIdentifier("today.autoSave")
+        }
+        if isRecording, let battery = tracking.batteryOutlook, battery.isTooShort {
+            Banner(text: environment.power.power.activeProfile() == .batterySaver || tracking.savingReason != nil
+                       ? String(localized: "Der Akku reicht nur bis etwa \(battery.lastsUntil.formatted(date: .omitted, time: .shortened)).")
+                       : String(localized: "Der Akku reicht nur bis etwa \(battery.lastsUntil.formatted(date: .omitted, time: .shortened)). Der Akku-Sparer in den Einstellungen hilft."),
+                   systemImage: "battery.25percent", tint: Theme.warning)
+                .accessibilityIdentifier("today.batteryShort")
         }
         if tracking.resumedAfterRestart && isRecording {
             Banner(text: String(localized: "Aufzeichnung nach Neustart fortgesetzt"),
