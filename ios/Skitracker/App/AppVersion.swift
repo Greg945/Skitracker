@@ -5,7 +5,7 @@ import Foundation
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
     static let number = "4.61"
-    static let build = 99
+    static let build = 100
     static let date = "24.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [

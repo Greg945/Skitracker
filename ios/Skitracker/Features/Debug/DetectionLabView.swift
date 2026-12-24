@@ -43,21 +43,21 @@ struct DetectionLabView: View {
 
     private static let groups: [(title: String, parameters: [Parameter])] = [
         ("Abfahrt", [
-            Parameter(title: "Sinkrate ab", key: \.runSinkRate, range: 0.1...1, step: 0.05, unit: "m/s"),
-            Parameter(title: "Höhenmeter mindestens", key: \.minRunDescent, range: 5...100, step: 5, unit: "m"),
-            Parameter(title: "Spitze mindestens", key: \.minRunMaxSpeed, range: 1...10, step: 0.5, unit: "m/s"),
-            Parameter(title: "Ziehweg ab Tempo", key: \.flatRunSpeed, range: 1...8, step: 0.5, unit: "m/s"),
+            Parameter(title: "Sinkrate ab", key: \.runSinkRate, range: 0...1, step: 0.05, unit: "m/s"),
+            Parameter(title: "Höhenmeter mindestens", key: \.minRunDescent, range: 0...100, step: 5, unit: "m"),
+            Parameter(title: "Spitze mindestens", key: \.minRunMaxSpeed, range: 0...10, step: 0.5, unit: "m/s"),
+            Parameter(title: "Ziehweg ab Tempo", key: \.flatRunSpeed, range: 0...8, step: 0.1, unit: "m/s"),
             Parameter(title: "Halt überbrücken bis", key: \.maxRunInterruption, range: 0...600, step: 15, unit: "s"),
         ]),
         ("Lift", [
-            Parameter(title: "Steigrate ab", key: \.liftClimbRate, range: 0.1...1, step: 0.05, unit: "m/s"),
-            Parameter(title: "Höhenmeter mindestens", key: \.minLiftAscent, range: 5...150, step: 5, unit: "m"),
-            Parameter(title: "Dauer mindestens", key: \.minLiftDuration, range: 15...300, step: 15, unit: "s"),
-            Parameter(title: "Tempo höchstens", key: \.maxLiftSpeed, range: 5...25, step: 1, unit: "m/s"),
+            Parameter(title: "Steigrate ab", key: \.liftClimbRate, range: 0...1, step: 0.05, unit: "m/s"),
+            Parameter(title: "Höhenmeter mindestens", key: \.minLiftAscent, range: 0...150, step: 2, unit: "m"),
+            Parameter(title: "Dauer mindestens", key: \.minLiftDuration, range: 0...300, step: 10, unit: "s"),
+            Parameter(title: "Tempo höchstens", key: \.maxLiftSpeed, range: 1...30, step: 1, unit: "m/s"),
         ]),
         ("Allgemein", [
             Parameter(title: "Fenster für die Steigrate", key: \.verticalWindow, range: 2...30, step: 1, unit: "s"),
-            Parameter(title: "Stehend unter", key: \.stationarySpeed, range: 0.3...3, step: 0.1, unit: "m/s"),
+            Parameter(title: "Stehend unter", key: \.stationarySpeed, range: 0...3, step: 0.05, unit: "m/s"),
             Parameter(title: "Kürzester Abschnitt", key: \.minSegmentDuration, range: 5...60, step: 5, unit: "s"),
         ]),
     ]
@@ -168,7 +168,8 @@ struct DetectionLabView: View {
                 Text(p.text(value)).font(.subheadline.weight(.heavy)).monospacedDigit()
                     .foregroundStyle(value == builtIn ? Theme.textPrimary : Theme.accentText)
             }
-            Slider(value: $tuning[dynamicMember: p.key], in: p.range, step: p.step) { Text(p.title) }
+            // Gerundet, sonst liefert der Regler 0,30000000000000004 und gilt nie wieder als „eingebaut“.
+            Slider(value: Binding(get: { value }, set: { tuning[keyPath: p.key] = ($0 * 100).rounded() / 100 }), in: p.range, step: p.step) { Text(p.title) }
                 .accessibilityValue(p.text(value))
             if value != builtIn {
                 Text("eingebaut \(p.text(builtIn))").font(.caption).foregroundStyle(Theme.textSecondary)
