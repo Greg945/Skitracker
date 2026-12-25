@@ -12,7 +12,7 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
   Skigebiet; gemieden wird, was zu ist oder nicht zum Können passt), **Auf der Karte** wechselt zu Heute und hebt die Piste dort hervor (nicht, wenn das Blatt schon
   über der Karte liegt).
 - Pisten mit hinterlegtem Video: Karte „Video der Piste“ ([Pisten-Videos](piste-videos.md)).
-- **Höhenprofil** jeder Piste (seit iOS 4.53, `PisteProfile`, Android ⏳), auch ohne je dort gefahren zu sein: Höhe über der Strecke von oben nach
+- **Höhenprofil** jeder Piste (seit 4.53, `PisteProfile`), auch ohne je dort gefahren zu sein: Höhe über der Strecke von oben nach
   unten, Linie nach Steilheit gefärbt (blau bis 25 %, rot bis 40 %, darüber schwarz) mit Anteilen, steilstes Stück auf 100 m und längstes Flachstück
   (unter 6 %, ab 120 m; das Auslaufen am Ende zählt nicht). Antippen oder Ziehen zeigt Gefälle, Höhe und Strecke an der Stelle.
   Quelle: Pistenlinien aus dem Paket, Höhen alle 20 m aus dem Geländemodell, über 80 m geglättet. Besteht eine Nummer aus mehreren Wegen,

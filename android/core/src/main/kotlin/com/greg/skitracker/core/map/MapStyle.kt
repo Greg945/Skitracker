@@ -46,6 +46,7 @@ object MapStyle {
     const val ME_SOURCE = "me"
     const val ROUTE_SOURCE = "route"
     const val SUN_SOURCE = "sun"
+    const val HIGHLIGHT_SOURCE = "highlight"
     const val FRIENDS_SOURCE = "friends"
 
     /** Eine Offline-Basiskarte (Protomaps-Schema). `url` z. B. `file:///…/ischgl.basemap.pmtiles`. */
@@ -365,6 +366,16 @@ object MapStyle {
             "id" to "lifts-line", "type" to "line", "source" to "lifts",
             "paint" to mapOf("line-color" to "#1a1a1a", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 1.2, 16, 2.5)),
         )
+        // Angetippte Piste: dick in ihrer Farbe mit weißem Saum und Tinte-Rand, hebt sich von jeder Pistenfarbe ab. Die Nummern liegen darüber.
+        sources[HIGHLIGHT_SOURCE] = mapOf("type" to "geojson", "data" to mapOf("type" to "FeatureCollection", "features" to emptyList<Any>()))
+        for ((id, color, widths) in listOf(
+            Triple("highlight-outline", "#14182E", listOf(9, 15, 20)), Triple("highlight-casing", "#ffffff", listOf(6.5, 12, 17)),
+            Triple("highlight-line", listOf("get", "color"), listOf(3.5, 7, 11)),
+        )) layers += mapOf(
+            "id" to id, "type" to "line", "source" to HIGHLIGHT_SOURCE,
+            "layout" to mapOf("line-cap" to "round", "line-join" to "round"),
+            "paint" to mapOf("line-color" to color, "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, widths[0], 15, widths[1], 17, widths[2])),
+        )
         layers.addAll(labelLayers)
         layers += mapOf(
             "id" to "lifts-label", "type" to "symbol", "source" to "lifts", "minzoom" to 12,
@@ -640,6 +651,17 @@ data class MapTrack(
             ),
         ).toString()
 
+        /** GeoJSON für [MapStyle.HIGHLIGHT_SOURCE]: alle Stränge in der Pistenfarbe. */
+        fun highlightGeoJson(highlight: MapHighlight?): String = json(
+            mapOf(
+                "type" to "FeatureCollection",
+                "features" to if (highlight == null || highlight.lines.isEmpty()) emptyList() else listOf(
+                    mapOf("type" to "Feature", "properties" to mapOf("color" to (highlight.difficulty?.let { MapStyle.pisteColor(it) } ?: "#14182E")),
+                        "geometry" to mapOf("type" to "MultiLineString", "coordinates" to highlight.lines.map { l -> l.map { listOf(it.longitude, it.latitude) } })),
+                ),
+            ),
+        ).toString()
+
         /** GeoJSON für [MapStyle.FRIENDS_SOURCE]. */
         fun friendsGeoJson(friends: List<FriendPin>): String = json(
             mapOf(
@@ -666,12 +688,32 @@ data class MapTrack(
     }
 }
 
-/** Zusätzliche Ebenen über der Karte: geplante Route (Navigation) und Freunde (Crew), wie `MapOverlays.swift`. */
+/** Die angetippte Piste (alle ihre Stränge) oder der Lift, auf der Karte hervorgehoben. [difficulty] null = Lift. */
+data class MapHighlight(val id: String, val lines: List<List<GeoPoint>>, val difficulty: PisteDifficulty?) {
+    companion object {
+        /** Anteil der Kartenhöhe, den das Blatt unten verdeckt, solange die Karte bedienbar bleibt. */
+        const val SHEET_FRACTION = 0.42f
+
+        fun of(groupKey: String, resort: Resort): MapHighlight? {
+            if (groupKey.startsWith("lift:")) {
+                val lines = resort.lifts.filter { it.groupKey == groupKey }.map { it.line }
+                return if (lines.isEmpty()) null else MapHighlight(groupKey, lines, null)
+            }
+            val pistes = resort.pistes.filter { it.groupKey == groupKey }
+            val piste = pistes.firstOrNull() ?: return null
+            return MapHighlight(groupKey, pistes.filter { !it.isArea }.map { it.line }, piste.difficulty)
+        }
+    }
+}
+
+/** Zusätzliche Ebenen der Karte: geplante Route (Navigation), Freunde (Crew), Sonne und die angetippte Piste, wie `MapOverlays.swift`. */
 data class MapOverlays(
     val route: List<GeoPoint> = emptyList(),
     val friends: List<FriendPin> = emptyList(),
     /** Pistenstücke in der Sonne; null = Ebene aus. */
     val sun: com.greg.skitracker.core.sun.SunSnapshot? = null,
+    /** Angetippte Piste oder Lift. */
+    val highlight: MapHighlight? = null,
 ) {
     companion object {
         val NONE = MapOverlays()

@@ -1,0 +1,70 @@
+package com.greg.skitracker.core.analysis
+
+import com.greg.skitracker.core.Fixtures
+import com.greg.skitracker.core.domain.GeoPoint
+import com.greg.skitracker.core.domain.Piste
+import com.greg.skitracker.core.domain.PisteDifficulty
+import com.greg.skitracker.core.geo.GeoMath
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Höhenprofil der Pisten: aus den mitgelieferten Daten für jede Piste, von oben nach unten. */
+class PisteProfileTest {
+    private val start = GeoPoint(46.98, 10.32)
+
+    private fun way(id: String, a: Double, b: Double, heights: Pair<Double, Double>, side: Double = 0.0): Piste {
+        val base = GeoMath.destination(start, 0.0, side)
+        return Piste(
+            id = id, ref = "99", name = null, difficulty = PisteDifficulty.INTERMEDIATE, isArea = false, isConnection = false,
+            line = listOf(a, b).map { GeoMath.destination(base, 90.0, it) }, length = abs(b - a),
+            minElevation = minOf(heights.first, heights.second), maxElevation = maxOf(heights.first, heights.second), elevations = heights.toList(),
+        )
+    }
+
+    @Test
+    fun joinsWaysAndRunsDownhill() {
+        // Zweites Stück bergauf eingezeichnet: Es wird umgedreht und angehängt.
+        val all = PisteProfile.all(listOf(way("a", 0.0, 1000.0, 2500.0 to 2300.0), way("b", 1800.0, 1000.0, 1900.0 to 2300.0)), null)
+        assertEquals(1, all.size)
+        val p = all.first()
+        assertEquals(1800.0, p.length, 40.0)
+        assertEquals(2500.0, p.top, 2.0)
+        assertEquals(1900.0, p.bottom, 12.0)
+        assertEquals(50.0, p.steepest, 2.0)   // 400 m auf 800 m
+        assertTrue(p.steepestAt > 1000)
+        assertNull(p.flat)
+        assertTrue(p.samples.zipWithNext().all { (a, b) -> a.altitude >= b.altitude })
+    }
+
+    @Test
+    fun separateStrandsGetTheirOwnProfile() {
+        val all = PisteProfile.all(listOf(way("a", 0.0, 1000.0, 2500.0 to 2300.0), way("b", 0.0, 600.0, 2200.0 to 2100.0, side = 500.0)), null)
+        assertEquals(2, all.size)
+        assertTrue(all.first().length > all.last().length)
+    }
+
+    @Test
+    fun steepnessFollowsThePisteClasses() {
+        assertEquals(PisteProfile.Steepness.EASY, PisteProfile.Steepness.of(25.0))
+        assertEquals(PisteProfile.Steepness.MEDIUM, PisteProfile.Steepness.of(33.0))
+        assertEquals(PisteProfile.Steepness.STEEP, PisteProfile.Steepness.of(41.0))
+        assertEquals(PisteProfile.Steepness.EASY, PisteProfile.Steepness.of(-3.0))
+    }
+
+    /** Jede Piste im Paket, die nicht nur ein Stummel ist, hat ein Profil mit passenden Höhen. */
+    @Test
+    fun everyPisteOfIschglHasAProfile() {
+        val resort = Fixtures.ischgl
+        for ((key, ways) in resort.pistes.groupBy { it.groupKey }) {
+            // Verbindungen aus einzelnen Stummeln haben keins.
+            if (ways.none { !it.isArea && it.length >= 80 }) continue
+            val facts = resort.factsForPisteGroup(key)
+            val all = PisteProfile.all(ways, null)
+            assertTrue(all.isNotEmpty(), key)
+            for (p in all) assertTrue(p.top <= (facts.top ?: 0.0) + 5 && p.bottom >= (facts.bottom ?: 0.0) - 5, key)
+        }
+    }
+}
