@@ -173,7 +173,7 @@ private fun MainPage(open: (Page) -> Unit) {
     LaunchedEffect(Unit) { c.updates.check(recording = recording.isRecording, interval = com.greg.skitracker.infrastructure.UpdateService.SETTINGS_INTERVAL) }
     Group(
         "App",
-        footer = "Sucht auf GitHub nach einer neueren Android-Version (höchstens einmal am Tag, nie während einer Aufzeichnung). " +
+        footer = "Sucht auf GitHub nach einer neueren Android-Version (beim Öffnen höchstens einmal pro Stunde, nie während einer Aufzeichnung). " +
             "Das APK lädt der Browser; antippen installiert es. Ein Update geht nur mit demselben Signaturschlüssel wie die installierte App.",
     ) {
         val u = update.newer

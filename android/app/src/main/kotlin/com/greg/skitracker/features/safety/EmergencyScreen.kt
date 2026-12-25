@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.LocationOff
 import androidx.compose.material.icons.filled.Phone
@@ -129,11 +130,16 @@ fun EmergencyPanel(fix: EmergencyFix) {
     val context = LocalContext.current
     val locator = context.container.emergencyLocator
     val place = remember(fix.point) { locator?.place(fix.point) }
-    val message = EmergencyLocator.message(fix.point, place, fix.altitude, fix.accuracy, Format.time(fix.time))
     var copied by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(System.currentTimeMillis() / 1000.0) }
     LaunchedEffect(Unit) { while (true) { delay(5000); now = System.currentTimeMillis() / 1000.0 } }
+    val stale = now - fix.time > STALE_FIX
+    // Ein alter Standort trägt sein Alter mit, damit ihn niemand für den jetzigen hält
+    val message = EmergencyLocator.message(fix.point, place, fix.altitude, fix.accuracy,
+        Format.time(fix.time) + if (stale) " (vor ${fixAge(now - fix.time)})" else "")
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.l)) {
+        if (stale) Banner("Dieser Standort ist ${fixAge(now - fix.time)} alt und zeigt nicht, wo du jetzt bist. Geh wenn möglich ins Freie, dann kommt ein neuer.",
+            AppColors.danger, Icons.Filled.Warning)
         AppCard {
             Text(place?.piste ?: "Keine Piste in der Nähe", style = AppText.title, color = AppColors.textPrimary)
             place?.station?.let { Text(it, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary) }
@@ -143,7 +149,7 @@ fun EmergencyPanel(fix: EmergencyFix) {
                     Text(EmergencyLocator.degrees(fix.point), fontSize = 14.sp, color = AppColors.textSecondary)
                     val age = now - fix.time
                     Text(listOfNotNull(fix.altitude?.let { Format.altitude(it) }, fix.accuracy?.let { "± ${it.toInt()} m" },
-                        if (age < 10) "gerade eben" else "vor ${Format.duration(age)}").joinToString(" · "), fontSize = 14.sp, color = AppColors.textSecondary)
+                        if (age < 10) "gerade eben" else "vor ${fixAge(age)}").joinToString(" · "), fontSize = 14.sp, color = AppColors.textSecondary)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
@@ -183,3 +189,9 @@ fun EmergencyCalls(place: EmergencyLocator.Place?) {
         }
     }
 }
+
+/** Ab diesem Alter (s) warnt die Notfall-Seite, dass der Standort veraltet ist. */
+private const val STALE_FIX = 10 * 60.0
+
+/** Alter des Standorts: „40 s“, „5 min“, „14 h 14 min“, nie wie eine Uhrzeit. */
+private fun fixAge(seconds: Double): String = if (seconds < 60) "${seconds.toInt()} s" else Format.hoursMinutes(seconds)
