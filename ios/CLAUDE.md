@@ -578,9 +578,9 @@ Harte Regeln:
   Pistenblatt ohne doppelte Werte, `AnyTransition.swap` (Altes sofort weg, damit beim Wechsel Lift/Piste nichts übereinanderliegt). Kompiliert, Rechen-Tests
   am Mac grün. Build 127: Tagesblatt als eigene Ansicht `DayPanel` (beim Ziehen wird nur die Höhe neu gerechnet), `TrackingService.summary` gespeichert statt
   bei jeder Abfrage gerechnet, `MonthGroup` für die Liste der Skitage. **Nicht veröffentlicht:** Erst am iPhone alle Tests laufen lassen und Navi, Pistenblatt, Pistenkacheln, „Heute offen“, die Tafel, das Ziehen des Tagesblatts und die Monate im Verlauf ansehen.
-- 25.12.2026: **Version 4.85 (Build 128): Sprünge werden erkannt** (Gregs Meldung: „es werden keine Sprünge erkannt“). Ursache: Jeder Messwert musste 0,25 s lang
+- 25.12.2026: **Version 4.85 (Build 128 und 129): Sprünge werden erkannt** (Gregs Meldung: „es werden keine Sprünge erkannt“). Ursache: Jeder Messwert musste 0,25 s lang
   unter 0,35 g liegen, ein Ausreißer brach den Flug ab. Neu `JumpDetector` (Median, Mittelwert, Landung). Geprüft an den Rohaufnahmen auf dem Mac (nicht im Repo).
-  Auf Ski noch nicht geprüft. Android hat dieselbe alte Regel (`MotionFeatures.kt`), beim nächsten Sync übernehmen.
+  Dazu `DayJumps` (Karte im Skitag). Auf Ski und am iPhone noch nicht geprüft. Android hat dieselbe alte Regel (`MotionFeatures.kt`), beim nächsten Sync übernehmen.
 
 ## Offene Fragen
 

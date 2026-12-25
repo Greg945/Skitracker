@@ -15,6 +15,7 @@ struct DayDetailView: View {
     /// Zeiträume mit Höhe aus dem GPS (Barometer reagierte nicht, KORREKTUR2 1.4)
     @State private var altitudeSpans: [VerticalReanalysis.Span] = []
     @State private var standing: DayStanding?
+    @State private var jumps = DayJumps()
     /// Pisten des Tages ohne Bewertung.
     @State private var toRate: [String] = []
     @State private var sharing = false
@@ -159,6 +160,9 @@ struct DayDetailView: View {
             $0.id != day.id && !$0.isActive && $0.mode == .ski && SkiSeason(containing: $0.startDate) == season
         }
         standing = day.mode == .ski ? DayStanding(descent: day.descent, others: others.map(\.descent)) : nil
+        let runs = summary.runs, all = track.points, tuning = day.mode.trackingTuning.motion
+        let found = await Task.detached(priority: .userInitiated) { DayJumps(runs: runs, points: all, tuning: tuning) }.value
+        if !Task.isCancelled { jumps = found }
     }
 
     // MARK: Karte
@@ -335,11 +339,55 @@ struct DayDetailView: View {
                 }
                 .card()
             }
+            if !jumps.isEmpty { DayJumpsCard(jumps: jumps) { openRun = $0 } }
             if !toRate.isEmpty { RatePistesCard(keys: toRate) }
             if !day.edits.isEmpty {
                 Label("Von Hand korrigiert", systemImage: "scissors").font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
             }
         }
+    }
+}
+
+// MARK: - Sprünge
+
+/// Die längsten Sprünge des Tages. Antippen öffnet die Abfahrt, dort stehen alle.
+private struct DayJumpsCard: View {
+    let jumps: DayJumps
+    let onOpen: (Int) -> Void
+
+    private func number(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(1))) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Sprünge").font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                Spacer()
+                Text("\(jumps.entries.count) · \(number(jumps.totalAirtime)) s in der Luft")
+                    .font(.subheadline.weight(.bold)).foregroundStyle(Theme.textSecondary)
+            }
+            ForEach(jumps.longest(3)) { entry in
+                Button { onOpen(entry.run) } label: {
+                    HStack(spacing: Spacing.m) {
+                        JumpDot()
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("\(number(entry.jump.airtime)) s in der Luft").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                            Text("Abfahrt \(entry.run + 1) · \(Format.distance(entry.jump.distance)) weit")
+                                .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                        }
+                        Spacer(minLength: Spacing.s)
+                        Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                    }
+                    .frame(minHeight: 52)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Öffnet die Abfahrt")
+            }
+        }
+        .monospacedDigit()
+        .card()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("detail.jumps")
     }
 }
 

@@ -377,6 +377,11 @@ struct RunAnalysisSection<Figures: View>: View {
         if let turns, hasTurns { TurnAnalysisSection(report: turns, selection: $selectedTurn) }
         if let m = motion { MotionTechniqueSection(technique: m, superseded: hasTurns) }
         if let t = technique, motion == nil, !hasTurns { TechniqueSection(analysis: t) }
+        if segment.kind == .run, motion == nil, samples.count > 2 {
+            Text("Ohne Sprünge und Kurvenlage: Bei dieser Abfahrt waren die Bewegungssensoren aus (Akku-Sparer oder „Technik-Analyse“ aus).")
+                .font(.footnote).foregroundStyle(Theme.textSecondary)
+                .accessibilityIdentifier("run.noMotion")
+        }
         if segment.kind == .run, data == nil {
             FusionSection(day: day, segment: segment, fused: fused) { loadFused() }
                 .task(id: environment.fusion.revision) { loadFused() }
