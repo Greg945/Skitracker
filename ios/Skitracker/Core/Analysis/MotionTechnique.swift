@@ -7,7 +7,7 @@ import Foundation
 /// Seitliche Beschleunigung a = v · ω (Tempo × Drehrate um die Senkrechte), Neigung φ = atan(a / g).
 /// Die Drehrate kommt vom Gyroskop und ist unabhängig davon, wie das iPhone in der Tasche liegt.
 /// Das ist eine Schätzung: Der Körper dreht in kurzen Schwüngen weniger als die Ski, der Winkel
-/// ist dann eher zu klein. Sprünge: Gesamtbeschleunigung ≈ 0 g (freier Fall).
+/// ist dann eher zu klein. Sprünge kommen aus dem `JumpDetector`.
 /// DEVICE-VERIFY: Winkel und Sprünge mit echten Abfahrten (Video zum Vergleich) prüfen.
 nonisolated struct MotionTechnique: Hashable, Sendable {
     struct Jump: Hashable, Sendable {

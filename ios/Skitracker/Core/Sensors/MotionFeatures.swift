@@ -32,9 +32,18 @@ nonisolated struct MotionTuning: Codable, Hashable, Sendable {
     var turnYawRate: Double = 0.35
     /// Glättung der Gesamtbeschleunigung für die G-Kraft, s.
     var gSmoothing: TimeInterval = 0.15
-    /// Darunter (Gesamtbeschleunigung, g) ist man in der Luft (freier Fall).
-    var freefallG: Double = 0.35
-    /// Ein Sprung braucht so viel Flugzeit (s); kürzer = Bodenwelle.
+    /// Sprünge (`JumpDetector`): Der Median der Gesamtbeschleunigung (g) über dieses Fenster (s) liegt in der Luft unter `lightG`,
+    /// im Mittel unter `flightMeanG` und mindestens einmal unter `flightLowestG`.
+    var lightG: Double = 0.6
+    var flightMeanG: Double = 0.45
+    var flightLowestG: Double = 0.35
+    var jumpMedianWindow: TimeInterval = 0.105
+    /// Die Landung bestätigt den Sprung: so viel g innerhalb dieser Zeit (s).
+    var landingG: Double = 1.4
+    var landingWindow: TimeInterval = 0.4
+    /// Längere Lücken zwischen zwei Messungen (s) brechen einen Flug ab.
+    var jumpMaxSampleGap: TimeInterval = 0.2
+    /// Ein Sprung braucht so viel Flugzeit (s); kürzer = Bodenwelle oder Laufschritt (gemessen bis 0,24 s).
     var minAirtime: TimeInterval = 0.25
     /// Länger in der Luft ist kein Sprung (z. B. iPhone fällt herunter), s.
     var maxAirtime: TimeInterval = 4
@@ -67,7 +76,13 @@ nonisolated struct MotionTuning: Codable, Hashable, Sendable {
         yawSmoothing = value(.yawSmoothing, d.yawSmoothing)
         turnYawRate = value(.turnYawRate, d.turnYawRate)
         gSmoothing = value(.gSmoothing, d.gSmoothing)
-        freefallG = value(.freefallG, d.freefallG)
+        lightG = value(.lightG, d.lightG)
+        flightMeanG = value(.flightMeanG, d.flightMeanG)
+        flightLowestG = value(.flightLowestG, d.flightLowestG)
+        jumpMedianWindow = value(.jumpMedianWindow, d.jumpMedianWindow)
+        landingG = value(.landingG, d.landingG)
+        landingWindow = value(.landingWindow, d.landingWindow)
+        jumpMaxSampleGap = value(.jumpMaxSampleGap, d.jumpMaxSampleGap)
         minAirtime = value(.minAirtime, d.minAirtime)
         maxAirtime = value(.maxAirtime, d.maxAirtime)
         minLeanSpeed = value(.minLeanSpeed, d.minLeanSpeed)
@@ -82,7 +97,7 @@ nonisolated struct MotionTuning: Codable, Hashable, Sendable {
 
 /// Verdichtet Bewegungssensor-Messungen (25 Hz) zu einem `MotionReading` pro Sekunde: Stoß,
 /// Vibration und Drehrate wie bisher, dazu Kurven (Drehrate um die Senkrechte, egal wie das
-/// iPhone in der Tasche liegt), G-Kraft und Sprünge (freier Fall = Gesamtbeschleunigung ≈ 0 g).
+/// iPhone in der Tasche liegt), G-Kraft und Sprünge (`JumpDetector`).
 ///
 /// Rein und deterministisch, damit es mit künstlichen Kurven und Sprüngen testbar ist.
 nonisolated struct MotionFeatureExtractor: Sendable {
@@ -96,10 +111,13 @@ nonisolated struct MotionFeatureExtractor: Sendable {
     private var yaw = 0.0, peakYaw = 0.0, peakYawTime: TimeInterval?, yawAngle = 0.0
     private var side = 0, switches = 0
     private var g: Double?, maxG = 0.0, minG = Double.infinity
-    private var freefallStart: TimeInterval?
+    private var jumps: JumpDetector
     private var airtime = 0.0
 
-    init(tuning: MotionTuning = .standard) { self.tuning = tuning }
+    init(tuning: MotionTuning = .standard) {
+        self.tuning = tuning
+        jumps = JumpDetector(tuning: tuning)
+    }
 
     /// Nimmt eine Messung auf; gibt nach Ablauf eines Zeitraums dessen Zusammenfassung zurück.
     mutating func add(_ s: MotionSample) -> MotionReading.Features? {
@@ -135,13 +153,7 @@ nonisolated struct MotionFeatureExtractor: Sendable {
         g = smoothG
         maxG = max(maxG, smoothG)
         minG = min(minG, total)
-        if total < tuning.freefallG {
-            if freefallStart == nil { freefallStart = s.time }
-        } else if let begin = freefallStart {
-            let duration = s.time - begin
-            if duration >= tuning.minAirtime, duration <= tuning.maxAirtime { airtime = max(airtime, duration) }
-            freefallStart = nil
-        }
+        if let air = jumps.add(time: s.time, g: total) { airtime = max(airtime, air) }
 
         guard let st = start, s.time - st >= window else { return nil }
         let n = Double(count)

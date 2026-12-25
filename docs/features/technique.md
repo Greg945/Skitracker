@@ -9,8 +9,12 @@ Schätzt Fahrstil aus GPS und (optional) Bewegungssensoren, auch live auf Heute.
 - Aus GPS: Schwünge (alle 4 m abgetastet, Falllinie über 80 m geglättet, Seitenwechsel mit 2 m Hysterese),
   Stil, Rhythmus, Spurbreite. Nur Schätzung bei 1 Hz.
 - Mit Bewegungssensoren (Schalter „Technik-Analyse“, eigener Abschnitt in den Einstellungen): 25 Hz → 1 Hz
-  verdichtet; Drehrate um die Senkrechte, Links/Rechts-Wechsel, G-Kraft, Flugzeit (freier Fall < 0,35 g).
+  verdichtet; Drehrate um die Senkrechte, Links/Rechts-Wechsel, G-Kraft, Flugzeit.
   Aufkantwinkel tan φ = v·ω/g, Carving-Anteil, Sprünge. Sensoren pausieren außerhalb von Abfahrten.
+- **Sprünge** (neu seit iOS 4.85, `JumpDetector`): Der gleitende Median der Gesamtbeschleunigung (0,1 s) liegt mindestens 0,25 s und höchstens 4 s
+  unter 0,6 g, im Mittel unter 0,45 g und mindestens einmal unter 0,35 g; innerhalb von 0,4 s danach folgt eine Landung mit mindestens 1,4 g. Vorher musste
+  jeder einzelne Messwert unter 0,35 g liegen, damit wurde in echten Aufnahmen nichts erkannt (in der Tasche ist es nie ganz schwerelos). Kürzer als 0,25 s
+  geht nicht: Laufschritte haben bis 0,24 s. Schon gespeicherte Tage werden nicht neu gerechnet. Im Profil „Akku sparen“ sind die Sensoren aus, also keine Sprünge.
 - Kurvenlage live (seit 2.2): Drehrate und Tempo zum **selben Zeitpunkt** (Doppler-Tempo zwischen zwei GPS-Punkten
   interpoliert), tan φ = v·ω/g, dazu Kurvenradius r = v/|ω| (nur in einem plausiblen Bereich, sonst leer) und die
   mittlere Drehrate. Gespeichert je Trackpunkt (Format v3, siehe `../formats.md`).
@@ -35,4 +39,4 @@ die iOS-Konvention (g, Vorzeichen), damit Schwellwerte und Replays gleich bleibe
 ## Tests
 Replay `ischgl_technique_demo` (mit Bewegungsdaten); iOS `ios/SkitrackerTests/Analysis/LiveLeanTests.swift`
 (Kreis mit 35 % Rumpfdrehung: nach Angleichung ± 5°), `FusionTests.liveLeanMatchesTruthAfterCorrection`
-(Fusions-Demo: je Schwung im Mittel ≤ 4° statt 26° daneben).
+(Fusions-Demo: je Schwung im Mittel ≤ 4° statt 26° daneben), `JumpDetectorTests` (unruhiger Flug, Ausreißer, Laufen, Rütteln, bei 25/50/100 Hz).
