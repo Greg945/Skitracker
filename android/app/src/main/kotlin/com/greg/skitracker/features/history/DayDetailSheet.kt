@@ -7,13 +7,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -36,17 +37,18 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Architecture
 import androidx.compose.material.icons.filled.ArrowOutward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
@@ -54,7 +56,6 @@ import androidx.compose.material.icons.filled.SouthEast
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Workspaces
-import androidx.compose.material.icons.filled.Architecture
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -87,6 +88,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.greg.skitracker.app.Screen
@@ -99,13 +101,13 @@ import com.greg.skitracker.core.domain.Resort
 import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.map.MapTrack
 import com.greg.skitracker.core.store.DayRecord
-import com.greg.skitracker.core.tracking.isDownhillRide
-import com.greg.skitracker.core.tracking.rideElevation
 import com.greg.skitracker.core.tracking.DaySummary
 import com.greg.skitracker.core.tracking.Segment
 import com.greg.skitracker.core.tracking.TrackPoint
 import com.greg.skitracker.core.tracking.TrackingMode
 import com.greg.skitracker.core.tracking.VerticalReanalysis
+import com.greg.skitracker.core.tracking.isDownhillRide
+import com.greg.skitracker.core.tracking.rideElevation
 import com.greg.skitracker.designsystem.AlpineScene
 import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
@@ -163,13 +165,11 @@ private val DETENTS = listOf(0.30f, 0.58f, 0.90f)
 fun DayDetailScreen(dayID: String) {
     val c = LocalContext.current.container
     val nav = navigator
-    val haptics = LocalHapticFeedback.current
     val data = rememberDayData(dayID)
     var page by remember { mutableStateOf(DayPage.DAY) }
     var part by remember { mutableStateOf(RidesPart.RUNS) }
     var detent by remember { mutableStateOf(1) }
     var detentBefore by remember { mutableStateOf<Int?>(null) }
-    var drag by remember { mutableFloatStateOf(0f) }
     var selectedRun by remember { mutableStateOf<Int?>(null) }
     /** Im Höhenverlauf gewählter Punkt, auf der Karte markiert */
     var profileIndex by remember { mutableStateOf<Int?>(null) }
@@ -193,7 +193,6 @@ fun DayDetailScreen(dayID: String) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val full = maxHeight
-        val density = LocalDensity.current
         // Karte
         if (resort != null && data != null && data.points.size >= 2) {
             val highlight = selectedRun?.let { runs.getOrNull(it) }?.let { it.startIndex..it.endIndex }
@@ -236,34 +235,10 @@ fun DayDetailScreen(dayID: String) {
             }
         }
         // Blatt
-        val base = full * DETENTS[detent]
-        val target = with(density) { (base.toPx() - drag).toDp() }.coerceIn(full * 0.18f, full * 0.95f)
-        val height by animateDpAsState(target, if (drag == 0f) spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow) else spring(stiffness = Spring.StiffnessHigh), label = "panel")
-        val shape = RoundedCornerShape(topStart = Radius.xl, topEnd = Radius.xl)
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(height)
-                .background(AppColors.page, shape).border(Sticker.border, AppColors.outline, shape),
-        ) {
-            Column(
-                Modifier.fillMaxWidth().pointerInput(full) {
-                    detectVerticalDragGestures(
-                        onDragEnd = {
-                            val px = full.toPx()
-                            val now = DETENTS[detent] * px - drag
-                            val next = DETENTS.indices.minBy { abs(DETENTS[it] * px - now) }
-                            if (next != detent) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            detent = next
-                            drag = 0f
-                        },
-                        onDragCancel = { drag = 0f },
-                    ) { _, dy -> drag += dy }
-                },
-                verticalArrangement = Arrangement.spacedBy(Spacing.s),
-            ) {
-                Box(Modifier.fillMaxWidth().padding(top = Spacing.s), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(width = 44.dp, height = 5.dp).background(AppColors.ink, CircleShape))
-                }
-                if (day != null) PanelHeader(day, resort, data.points.size > 2, { nav.push(Screen.DayReplay(dayID)) }) { detent = 2 }
+        DayPanel(
+            full, detent, { detent = it }, Modifier.align(Alignment.BottomCenter),
+            header = {
+                if (day != null) PanelHeader(day, data.points.size > 2, { nav.push(Screen.DayReplay(dayID)) }) { detent = 2 }
                 SegmentTabs(
                     page,
                     listOf(
@@ -271,7 +246,8 @@ fun DayDetailScreen(dayID: String) {
                     ),
                     { page = it },
                 )
-            }
+            },
+        ) {
             Column(
                 Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l).padding(top = Spacing.s, bottom = Spacing.xxl).navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(Spacing.l),
@@ -325,13 +301,58 @@ fun DayDetailScreen(dayID: String) {
 private val deAT = Locale.forLanguageTag("de-AT")
 private fun zoned(t: Double) = Instant.ofEpochMilli((t * 1000).toLong()).atZone(ZoneId.systemDefault())
 
+/**
+ * Das Tagesblatt mit Griff. Eine eigene Ansicht, weil sich beim Ziehen nur die Höhe ändert: Karte, Zahlen und Diagramme
+ * darin werden dabei nicht neu gerechnet.
+ */
 @Composable
-private fun PanelHeader(day: DayRecord, resort: Resort?, canReplay: Boolean, onReplay: () -> Unit, onExpand: () -> Unit) {
+private fun DayPanel(
+    full: Dp, detent: Int, onDetent: (Int) -> Unit, modifier: Modifier,
+    header: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    var drag by remember { mutableFloatStateOf(0f) }
+    val base = full * DETENTS[detent]
+    val target = with(density) { (base.toPx() - drag).toDp() }.coerceIn(full * 0.18f, full * 0.95f)
+    val height by animateDpAsState(target, if (drag == 0f) spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow) else spring(stiffness = Spring.StiffnessHigh), label = "panel")
+    val shape = RoundedCornerShape(topStart = Radius.xl, topEnd = Radius.xl)
+    Column(
+        modifier.fillMaxWidth().height(height)
+            .background(AppColors.page, shape).border(Sticker.border, AppColors.outline, shape),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().pointerInput(full, detent) {
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        val px = full.toPx()
+                        val now = DETENTS[detent] * px - drag
+                        val next = DETENTS.indices.minBy { abs(DETENTS[it] * px - now) }
+                        if (next != detent) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onDetent(next)
+                        drag = 0f
+                    },
+                    onDragCancel = { drag = 0f },
+                ) { _, dy -> drag += dy }
+            },
+            verticalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            Box(Modifier.fillMaxWidth().padding(top = Spacing.s), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(width = 44.dp, height = 5.dp).background(AppColors.ink, CircleShape))
+            }
+            header()
+        }
+        content()
+    }
+}
+
+@Composable
+private fun PanelHeader(day: DayRecord, canReplay: Boolean, onReplay: () -> Unit, onExpand: () -> Unit) {
     Row(Modifier.padding(horizontal = Spacing.l), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Column(Modifier.weight(1f)) {
             Text(DateTimeFormatter.ofPattern("EEEE, d. MMMM", deAT).format(zoned(day.startDate)), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary, maxLines = 1)
             Text(
-                "${resort?.manifest?.name ?: ""} · ${Format.time(day.startDate)}–${Format.time(day.endDate ?: day.startDate)}" +
+                "${Format.time(day.startDate)}–${Format.time(day.endDate ?: day.startDate)}" +
                     (if (day.mode == TrackingMode.WALKING_TEST) " · Test beim Gehen" else ""),
                 fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary, maxLines = 1,
             )
@@ -383,7 +404,7 @@ private fun Overview(
         AppCard {
             Text("Tagesablauf", style = AppText.eyebrow, color = AppColors.textPrimary)
             SegmentTimeline(data.segments)
-            TileGrid(3, kinds.map { k -> { m: Modifier -> StatTile(k.title, Format.duration(summary.time(k)), m, icon = k.icon, tint = k.color) } })
+            TileGrid(3, kinds.map { k -> { m: Modifier -> StatTile(k.title, Format.hoursMinutes(summary.time(k)), m, icon = k.icon, tint = k.color) } })
         }
     }
     val c = LocalContext.current.container

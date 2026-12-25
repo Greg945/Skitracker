@@ -165,6 +165,8 @@ class AppContainer(val context: Context) {
         saveAbility = { a -> navPrefs.edit().putString("ability", a.name).apply() },
         initialSpeaks = navPrefs.getBoolean("voice", true),
         saveSpeaks = { on -> navPrefs.edit().putBoolean("voice", on).apply() },
+        initialRecent = navPrefs.getString("recent", null)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty(),
+        saveRecent = { keys -> navPrefs.edit().putString("recent", keys.joinToString("\n")).apply() },
     )
 
     /** Ereignis-Protokoll der Aufzeichnung, eine Datei pro Tag in den App-Dateien („Protokolle“). */

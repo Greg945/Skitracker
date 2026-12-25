@@ -169,7 +169,7 @@ class PisteCollection(private val resort: Resort, private val records: RecordBoo
         }
         badges.add(
             Badge(
-                "complete", "${resort.manifest.name} komplett", "$drivenCount von ${items.size} Pisten", "seal",
+                "complete", "Alle Pisten", "$drivenCount von ${items.size} Pisten", "seal",
                 items.isNotEmpty() && drivenCount == items.size, progress,
             ),
         )

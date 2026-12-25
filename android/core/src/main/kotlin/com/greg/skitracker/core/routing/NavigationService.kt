@@ -25,8 +25,25 @@ class NavigationService(
     private val saveAbility: (SkiNetwork.Ability) -> Unit = {},
     initialSpeaks: Boolean = true,
     private val saveSpeaks: (Boolean) -> Unit = {},
+    initialRecent: List<String> = emptyList(),
+    private val saveRecent: (List<String>) -> Unit = {},
     private val now: () -> Double = { System.currentTimeMillis() / 1000.0 },
 ) {
+    private val _recentGoals = MutableStateFlow(initialRecent)
+    /** Zuletzt gestartete Ziele, das neueste zuerst: `groupKey`, bei Orten der Titel. */
+    val recentGoals: StateFlow<List<String>> = _recentGoals.asStateFlow()
+
+    /** Runden zählen nicht: Ihre Pisten hat man danach ja gefahren. */
+    fun remember(goal: Goal) {
+        val key = when (goal) {
+            is Goal.Group -> goal.key
+            is Goal.Point -> goal.title
+            is Goal.Tour -> return
+        }
+        _recentGoals.value = (listOf(key) + _recentGoals.value.filter { it != key }).take(RECENT_LIMIT)
+        saveRecent(_recentGoals.value)
+    }
+
     /** Ob man gerade im Lift sitzt (aus der laufenden Aufzeichnung). */
     @Volatile var isOnLift: () -> Boolean = { false }
     /**
@@ -183,6 +200,7 @@ class NavigationService(
         startCount++
         handledClosures = emptySet()
         warnedClosings.clear()
+        remember(goal)
         set(route, goal, location)
         say(NavigationVoice.Moment.Start, route.steps.firstOrNull())
     }
@@ -292,6 +310,7 @@ class NavigationService(
     }
 
     companion object {
+        const val RECENT_LIMIT = 8
         /** Umkreis, in dem ein Punkt neben der Piste noch als Ziel erreichbar ist, m. */
         const val POINT_GOAL_RADIUS = 150.0
         fun tourTitle(count: Int) = if (count == 1) "1 neue Piste" else "$count neue Pisten"

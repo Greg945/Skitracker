@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
@@ -53,6 +55,7 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -62,13 +65,17 @@ import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Wc
 import androidx.compose.material.icons.filled.Workspaces
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -87,28 +94,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.greg.skitracker.app.AppRouter
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
-import com.greg.skitracker.core.geo.GeoMath
-import com.greg.skitracker.core.routing.topOfPiste
-import com.greg.skitracker.core.routing.station
-import com.greg.skitracker.core.routing.StationEnd
-import com.greg.skitracker.core.routing.NavigationOrigin
 import com.greg.skitracker.app.AppTab
 import com.greg.skitracker.app.MountainPage
 import com.greg.skitracker.app.Screen
@@ -123,17 +124,21 @@ import com.greg.skitracker.core.analysis.nearestUndriven
 import com.greg.skitracker.core.analysis.nextMilestone
 import com.greg.skitracker.core.domain.GeoPoint
 import com.greg.skitracker.core.domain.Resort
+import com.greg.skitracker.core.domain.ResortPlace
+import com.greg.skitracker.core.geo.GeoMath
 import com.greg.skitracker.core.geo.PlanProjection
 import com.greg.skitracker.core.map.MapOverlays
 import com.greg.skitracker.core.map.MapTrack
-import com.greg.skitracker.core.routing.SkiNetwork
-import com.greg.skitracker.core.routing.RouteTimetable
-import com.greg.skitracker.core.routing.SkiRoute
+import com.greg.skitracker.core.routing.GoalSearch
+import com.greg.skitracker.core.routing.NavigationOrigin
 import com.greg.skitracker.core.routing.NavigationService
-import com.greg.skitracker.core.domain.ResortPlace
+import com.greg.skitracker.core.routing.RouteTimetable
+import com.greg.skitracker.core.routing.SkiNetwork
+import com.greg.skitracker.core.routing.SkiRoute
+import com.greg.skitracker.core.routing.StationEnd
+import com.greg.skitracker.core.routing.station
+import com.greg.skitracker.core.routing.topOfPiste
 import com.greg.skitracker.core.status.ResortStatus
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Wc
 import com.greg.skitracker.core.store.SeasonTotals
 import com.greg.skitracker.core.tracking.TrackPoint
 import com.greg.skitracker.designsystem.AlpineScene
@@ -172,18 +177,19 @@ import com.greg.skitracker.designsystem.pressable
 import com.greg.skitracker.features.crew.rememberFriendPins
 import com.greg.skitracker.features.history.rememberSeasonTotals
 import com.greg.skitracker.features.map.ResortMap
-import com.greg.skitracker.features.map.rememberMyLocation
 import com.greg.skitracker.features.map.SunButton
 import com.greg.skitracker.features.map.SunChip
 import com.greg.skitracker.features.map.SunTimePanel
 import com.greg.skitracker.features.map.SunUpdates
+import com.greg.skitracker.features.map.rememberMyLocation
 import com.greg.skitracker.features.map.rememberSunOverlay
 import com.greg.skitracker.features.profile.AvatarSticker
+import com.greg.skitracker.features.ratings.RatingText
 import com.greg.skitracker.features.weather.WeatherCard
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -488,21 +494,36 @@ private fun LinkRow(title: String, detail: String, icon: ImageVector, onClick: (
 @Composable
 private fun Checklist(items: List<PisteCollection.Item>) {
     val nav = navigator
+    val c = LocalContext.current.container
+    val ratings by c.ratings.state.collectAsState()
+    val status by c.resortStatus.status.collectAsState()
+    val closed = status?.takeIf { it.isFresh(System.currentTimeMillis() / 1000.0) }?.closedGroups.orEmpty()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = maxOf(1, ((maxWidth + Spacing.s) / (64.dp + Spacing.s)).toInt())
         val cell = (maxWidth - Spacing.s * (columns - 1)) / columns
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
             for (item in items) {
                 val shape = RoundedCornerShape(Radius.s)
+                val stars = ratings.book.ratings[item.key]?.stars?.takeIf { item.driven }
+                val isClosed = item.key in closed
+                val spoken = listOfNotNull(
+                    item.title, if (item.driven) "gefahren" else "noch nicht gefahren",
+                    stars?.let { RatingText.stars(it.toDouble()) }, if (isClosed) "heute geschlossen" else null,
+                ).joinToString(", ")
                 Column(
-                    Modifier.width(cell).height(60.dp).pressable { nav.push(Screen.Element(item.key)) }
+                    Modifier.width(cell).height(60.dp).semantics { contentDescription = spoken }.pressable { nav.push(Screen.Element(item.key)) }
                         .background(if (item.driven) item.difficulty.color else AppColors.surface, shape)
                         .border(1.5.dp, if (item.driven) AppColors.outline else AppColors.stroke, shape),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
                     val tint = if (item.driven) AppColors.onFill(item.difficulty.color) else AppColors.textSecondary
                     Text(item.ref, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = tint, maxLines = 1)
-                    if (item.driven) Icon(Icons.Filled.Check, "gefahren", tint = tint, modifier = Modifier.size(14.dp))
+                    if (stars != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("$stars", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = tint)
+                        Icon(Icons.Filled.Star, null, tint = tint, modifier = Modifier.size(12.dp))
+                    }
+                    else if (item.driven) Icon(Icons.Filled.Check, null, tint = tint, modifier = Modifier.size(14.dp))
+                    else if (isClosed) Text("zu", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = tint)
                     else Box(Modifier.size(12.dp).border(1.5.dp, tint, CircleShape))
                 }
             }
@@ -569,7 +590,8 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
     LaunchedEffect(Unit) { c.router.pendingGoal?.let { c.router.pendingGoal = null; plan(it) } }
     LaunchedEffect(undriven.isNotEmpty()) { if (undriven.isNotEmpty()) c.router.pendingTourHours?.let { c.router.pendingTourHours = null; planTour(it) } }
     LaunchedEffect(state.ability, origin) { goal?.let { g -> if (route != null) plan(g) } }
-    val destinations = remember(resort, query) {
+    // Alle Ziele einmal sortiert, die Suche läuft nur über die fertige Liste.
+    val known = remember(resort, c.places.size) {
         val seen = HashSet<String>()
         val out = ArrayList<Destination>()
         for (l in resort.lifts.sortedWith { a, b -> PisteCollection.naturalCompare(a.title, b.title) }) {
@@ -581,8 +603,14 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
         for (h in c.places.filter { it.kind == ResortPlace.Kind.HUT }.sortedBy { it.title }) {
             out += Destination("place:${h.id}", h.title, false, AppColors.marker, h)
         }
-        if (query.isBlank()) out.filter { it.place == null } else out.filter { it.title.contains(query.trim(), ignoreCase = true) }
+        out
     }
+    val destinations = remember(known, query) {
+        if (query.isBlank()) known.filter { it.place == null } else GoalSearch.matches(known, query) { it.title }
+    }
+    val recentKeys by c.navigation.recentGoals.collectAsState()
+    /** Die letzten Ziele, die es hier gibt. */
+    val recent = remember(known, recentKeys) { recentKeys.mapNotNull { key -> known.firstOrNull { it.key == key || it.title == key } }.take(3) }
     if (pickingStart) StartPicker(resort) { pickingStart = false }
     PageScroll(spacing = Spacing.m) {
         if (state.isActive) Banner("Navigation läuft: ${state.route?.goalTitle ?: ""}", AppColors.accentText, Icons.Filled.Navigation)
@@ -627,6 +655,7 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
                     if (query.isEmpty()) Text("Lift, Piste oder Hütte suchen", color = AppColors.textTertiary, fontSize = 16.sp)
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(fontSize = 16.sp, color = AppColors.textPrimary), modifier = Modifier.fillMaxWidth())
                 }
+                if (query.isNotEmpty()) Icon(Icons.Filled.Cancel, "Suche löschen", tint = AppColors.textTertiary, modifier = Modifier.pressable { query = "" })
             }
             if (failed) Banner(if (failedTour) "In dieser Zeit geht sich keine neue Piste aus. Probier mehr Zeit oder ein anderes Können." else "Kein Weg gefunden. Probier ein anderes Können.", AppColors.danger, Icons.Filled.Warning)
             if (query.isEmpty() && undriven.isNotEmpty()) AppCard {
@@ -639,7 +668,11 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
                 }
                 Text("Reine Fahrzeit, ohne Anstehen. Nur offene Pisten, passend zum Können oben, und so, dass du danach noch heimkommst.", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
             }
-            if (c.places.isNotEmpty()) {
+            if (query.isEmpty() && recent.isNotEmpty()) {
+                SectionTitle("Zuletzt")
+                GoalList(recent, status, goal.takeIf { planning }) { plan(it.goal) }
+            }
+            if (query.isEmpty() && c.places.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     SecondaryButton("Nächste Hütte", Modifier.weight(1f), icon = Icons.Filled.Restaurant) { if (!planning) nearest(ResortPlace.Kind.HUT) }
                     SecondaryButton("Nächstes WC", Modifier.weight(1f), icon = Icons.Filled.Wc) { if (!planning) nearest(ResortPlace.Kind.TOILET) }
@@ -649,31 +682,38 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
                 Text("Ansagen sprechen", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
                 androidx.compose.material3.Switch(state.speaks, { c.navigation.setSpeaks(it) })
             }
-            for (d in destinations) {
-                val shape = RoundedCornerShape(Radius.m)
-                Row(
-                    Modifier.fillMaxWidth().height(52.dp).pressable { plan(d.goal) }.background(AppColors.surface, shape).border(1.5.dp, AppColors.stroke, shape).padding(horizontal = Spacing.m),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m),
-                ) {
-                    Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-                        if (d.place != null) {
-                            Box(Modifier.size(30.dp).background(AppColors.cobaltSoft, CircleShape), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Filled.Restaurant, null, tint = AppColors.accentText, modifier = Modifier.size(16.dp))
-                            }
-                        } else if (d.isLift) {
-                            Box(Modifier.size(30.dp).background(AppColors.marker, CircleShape), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Filled.Workspaces, null, tint = AppColors.ink, modifier = Modifier.size(16.dp))
-                            }
-                        } else PisteDot(d.color, 16.dp)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(d.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1)
-                        val st = status?.takeIf { it.isFresh(System.currentTimeMillis() / 1000.0) }?.state(d.key)
-                        if (st != null && st != ResortStatus.State.OPEN) Text(StatusText.title(st), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.danger)
-                    }
-                    if (planning && goal == d.goal) CircularProgressIndicator(Modifier.size(18.dp), color = AppColors.cobalt, strokeWidth = 2.dp)
-                    else Icon(Icons.Filled.ChevronRight, null, tint = AppColors.textTertiary)
+            if (destinations.isEmpty()) Text(
+                "Nichts gefunden. Suche nach einer Nummer („11“, „B2“) oder einem Namen.", fontSize = 15.sp, color = AppColors.textSecondary,
+            ) else GoalList(destinations, status, goal.takeIf { planning }) { plan(it.goal) }
+        }
+    }
+}
+
+/** Ziele untereinander in einer Tafel. [planned]: für dieses Ziel wird gerade geplant. */
+@Composable
+private fun GoalList(goals: List<Destination>, status: ResortStatus?, planned: NavigationService.Goal?, onPick: (Destination) -> Unit) {
+    val fresh = status?.takeIf { it.isFresh(System.currentTimeMillis() / 1000.0) }
+    val shape = RoundedCornerShape(Radius.m)
+    Column(Modifier.fillMaxWidth().background(AppColors.surface, shape).border(1.5.dp, AppColors.stroke, shape).padding(horizontal = Spacing.m)) {
+        goals.forEachIndexed { i, d ->
+            if (i > 0) HorizontalDivider(color = AppColors.stroke)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onPick(d) },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+            ) {
+                Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                    if (d.place != null || d.isLift) {
+                        Box(Modifier.size(30.dp).background(AppColors.cobaltSoft, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(if (d.isLift) Icons.Filled.Workspaces else Icons.Filled.Restaurant, null, tint = AppColors.accentText, modifier = Modifier.size(16.dp))
+                        }
+                    } else PisteDot(d.color, 16.dp)
                 }
+                Text(d.title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                fresh?.state(d.key)?.takeIf { it != ResortStatus.State.OPEN }?.let {
+                    Text(StatusText.title(it), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.danger)
+                }
+                if (planned == d.goal) CircularProgressIndicator(Modifier.size(18.dp), color = AppColors.cobalt, strokeWidth = 2.dp)
+                else Icon(Icons.Filled.ChevronRight, null, tint = AppColors.textTertiary)
             }
         }
     }

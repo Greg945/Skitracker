@@ -167,7 +167,16 @@ private fun ClosedListDialog(resort: Resort, s: ResortStatus, onDismiss: () -> U
                 section("Geschlossene Pisten", sorted(s.pistes.keys.filter { it in closed }), "Alle Pisten sind offen.")
                 val partly = sorted(s.pistes.filterValues { it == ResortStatus.State.PARTLY }.keys)
                 if (partly.isNotEmpty()) section("Teilweise offen", partly, "")
-                section("Betriebszeiten der offenen Lifte", sorted(s.lifts.filterValues { it.isOpen && it.hours != null }.keys), "")
+                item { Text("Betriebszeiten der offenen Lifte", style = AppText.eyebrow, color = AppColors.textSecondary, modifier = Modifier.padding(top = Spacing.s)) }
+                // Gleiche Zeiten zusammen; sonst stünde vierzigmal fast dasselbe untereinander.
+                val hours = sorted(s.lifts.filter { it.value.isOpen && resort.liftForGroup(it.key) != null }.keys)
+                    .groupBy { k -> s.lifts[k]?.hours?.let { "${StatusText.clock(it.opens)}–${StatusText.clock(it.closes)}" } ?: "Ohne Zeitangabe" }
+                for ((time, lifts) in hours.toSortedMap()) item {
+                    Column {
+                        Text(time, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                        Text(lifts.joinToString(", ") { title(it) }, fontSize = 14.sp, color = AppColors.textSecondary)
+                    }
+                }
                 item {
                     Text(
                         "${StatusText.asOf(s.asOf)}. Angaben von ischgl.com ohne Gewähr. Bei Wind schließen Lifte auch kurzfristig; am Berg gelten die Anzeigen vor Ort.",

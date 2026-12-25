@@ -1,22 +1,19 @@
 package com.greg.skitracker.features.history
 
-import androidx.compose.runtime.saveable.rememberSaveable
-import com.greg.skitracker.core.analysis.SkiSeason
-import com.greg.skitracker.core.analysis.SeasonFilter
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -30,21 +27,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.ArrowOutward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Height
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Landscape
-import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SouthEast
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Straighten
-import androidx.compose.material.icons.filled.SouthEast
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.ArrowOutward
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -53,9 +50,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,7 +66,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -79,7 +77,10 @@ import com.greg.skitracker.app.Screen
 import com.greg.skitracker.app.container
 import com.greg.skitracker.app.navigator
 import com.greg.skitracker.core.analysis.DayRelief
+import com.greg.skitracker.core.analysis.MonthGroup
 import com.greg.skitracker.core.analysis.RecordBook
+import com.greg.skitracker.core.analysis.SeasonFilter
+import com.greg.skitracker.core.analysis.SkiSeason
 import com.greg.skitracker.core.analysis.TechniqueTotals
 import com.greg.skitracker.core.store.DayRecord
 import com.greg.skitracker.core.store.SeasonTotals
@@ -108,8 +109,6 @@ import com.greg.skitracker.designsystem.TabHeader
 import com.greg.skitracker.designsystem.TabOption
 import com.greg.skitracker.designsystem.TileGrid
 import com.greg.skitracker.designsystem.pressable
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -118,6 +117,8 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Summen, Rekorde und Pisten-Sammlung, neu berechnet, sobald sich die Skitage ändern. */
 @Composable
@@ -253,8 +254,20 @@ private fun DaysPage(days: List<DayRecord>, totals: SeasonTotals?, allDays: List
             Text("Urlaube", style = AppText.eyebrow, color = AppColors.textPrimary, modifier = Modifier.padding(top = Spacing.s))
             for (trip in trips) TripRow(trip, days.filter { it.id in trip.dayIDs }) { nav.push(Screen.Trip(trip.id)) }
         }
-        Text("Alle Skitage", style = AppText.eyebrow, color = AppColors.textPrimary, modifier = Modifier.padding(top = Spacing.s))
-        for (day in days) DayRow(day, reliefs[day.id].orEmpty(), { nav.push(Screen.DayDetail(day.id)) }) { onDelete(day) }
+        val months = remember(days) { MonthGroup.groups(days) { it.startDate } }
+        for (month in months) {
+            Row(Modifier.padding(top = Spacing.s), verticalAlignment = Alignment.Bottom) {
+                Text(if (months.size == 1) "Alle Skitage" else DateTimeFormatter.ofPattern("MMMM yyyy", deAT).format(month.month),
+                    Modifier.weight(1f), style = AppText.eyebrow, color = AppColors.textPrimary)
+                // Bei nur einem Monat steht die Summe schon ganz oben. Testtage zählen nicht zu den Höhenmetern.
+                if (months.size > 1) Text(
+                    (if (month.items.size == 1) "1 Skitag" else "${month.items.size} Skitage") + " · " +
+                        Format.altitude(month.items.sumOf { if (it.mode == TrackingMode.SKI) it.descent else 0.0 }),
+                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary,
+                )
+            }
+            for (day in month.items) DayRow(day, reliefs[day.id].orEmpty(), { nav.push(Screen.DayDetail(day.id)) }) { onDelete(day) }
+        }
         Text("Lange drücken, um einen Tag zu löschen.", fontSize = 12.sp, color = AppColors.textTertiary)
     }
 }
