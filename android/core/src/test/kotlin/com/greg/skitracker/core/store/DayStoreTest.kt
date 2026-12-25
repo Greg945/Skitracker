@@ -135,6 +135,26 @@ class DayStoreTest {
         kotlin.test.assertNotNull(store.storedSegments(store.day(day.id)!!))
         assertEquals(0, store.refreshOutdatedDays())
     }
+
+    /** Scheitert der Start, bleibt kein leerer Skitag zurück; ohne Standort beginnt keiner (wie iOS 4.22). */
+    @Test
+    fun aFailedStartLeavesNoEmptyDay() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val store = DayStore(tempDir())
+            val broken = TrackingSession(store, scope, { throw java.io.IOException("kein GPS") })
+            broken.start()
+            assertEquals(TrackingSession.State.IDLE, broken.live.value.state)
+            assertNotNull(broken.live.value.errorMessage)
+            assertTrue(store.allDays().isEmpty())
+
+            val blocked = TrackingSession(store, scope, { emptyList() })
+            blocked.startBlocker = { "Standort fehlt" }
+            blocked.start()
+            assertEquals(TrackingSession.State.IDLE, blocked.live.value.state)
+            assertTrue(store.allDays().isEmpty())
+        } finally { scope.cancel() }
+    }
 }
 
 class SeasonTotalsTest {

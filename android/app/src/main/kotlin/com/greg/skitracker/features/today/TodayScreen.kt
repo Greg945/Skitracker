@@ -339,6 +339,27 @@ fun selectionKey(sel: MapSelection): String = when (sel) {
     is MapSelection.LiftSelection -> sel.lift.groupKey
 }
 
+/** Standort abgelehnt oder nur ungefähr (wie iOS 4.22): Antippen öffnet die App-Einstellungen. Bis zum ersten Punkt „Suche GPS …“. */
+@Composable
+private fun LocationProblemNote(live: TrackingSession.Live) {
+    val context = LocalContext.current
+    val c = context.container
+    if (c.settings.source.value.replayFileName != null) return
+    fun granted(p: String) = androidx.core.content.ContextCompat.checkSelfPermission(context, p) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    val fine = granted(android.Manifest.permission.ACCESS_FINE_LOCATION)
+    val coarse = granted(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+    val text = when {
+        !fine && coarse -> "„Genauer Standort“ ist aus. Ohne ihn werden keine Abfahrten erkannt. Hier tippen zum Einschalten."
+        !fine && live.isRecording -> "Der Standort ist abgeschaltet. Bis du ihn wieder erlaubst, wird nichts aufgezeichnet."
+        !fine -> null   // fragt beim Start
+        live.isRecording && live.lastAccuracy == null -> { Banner("Suche GPS …", AppColors.accentText, Icons.Filled.Info); null }
+        else -> null
+    } ?: return
+    Box(Modifier.pressable {
+        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}")))
+    }) { Banner(text, AppColors.danger, Icons.Filled.Warning) }
+}
+
 @Composable
 private fun Notes(live: TrackingSession.Live, walkingSetting: Boolean, resortError: String?) {
     val walking = if (live.isRecording) live.mode == TrackingMode.WALKING_TEST else walkingSetting
@@ -354,6 +375,7 @@ private fun Notes(live: TrackingSession.Live, walkingSetting: Boolean, resortErr
     }
     if (live.resumedAfterRestart && live.isRecording) Banner("Aufzeichnung nach Neustart fortgesetzt", AppColors.accent, Icons.Filled.Refresh)
     live.errorMessage?.let { Banner(it, AppColors.danger, Icons.Filled.Warning) }
+    LocationProblemNote(live)
     resortError?.let { Banner("Skigebiet konnte nicht geladen werden: $it", AppColors.danger, Icons.Filled.Warning) }
     val reason = live.autoStopReason
     if (reason != null && !live.isRecording) {

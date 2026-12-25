@@ -226,6 +226,12 @@ class AppContainer(val context: Context) {
         tracking.downhillRides = defaultResort?.let { com.greg.skitracker.core.tracking.DownhillRides(it.lifts) }
         tracking.liftStops = defaultResort?.let { com.greg.skitracker.core.tracking.LiftStops(it.lifts) }
         tracking.liftProgress = defaultResort?.let { com.greg.skitracker.core.tracking.LiftProgress(it.lifts) }
+        // Ein Replay braucht keinen Standort (iOS 4.22)
+        tracking.startBlocker = {
+            val denied = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (settings.source.value.replayFileName == null && denied) "Ohne Standort kann kein Skitag beginnen. Erlaube ihn in den Android-Einstellungen." else null
+        }
         tracking.fallDetector = FallDetector(liftBases = defaultResort?.lifts?.mapNotNull { it.line.firstOrNull() } ?: emptyList())
         tracking.onFall = { alert -> Notifications.fall(context, alert) }
         tracking.onFallCleared = { Notifications.clearFall(context) }

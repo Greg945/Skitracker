@@ -46,10 +46,12 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - **Standort fehlt** (seit iOS 4.22, `PermissionsService.locationProblem`): Ist er abgelehnt oder „Genauer Standort“ aus, steht das auf
   Heute, Antippen öffnet die iOS-Einstellungen. Abgelehnt: Der Skitag beginnt gar nicht erst. Passiert es während der Aufzeichnung, kommt
   sofort eine Mitteilung. Bis zum ersten brauchbaren Punkt steht dort „Suche GPS …“. Nie bei Replays. Vorher lief der Tag leer weiter.
+  Android (seit 4.22): Hinweis auf Heute und Antippen öffnet die App-Einstellungen; eine Mitteilung beim Abschalten gibt es nicht,
+  denn Android beendet die App, wenn man ihr den Standort entzieht.
 - **Offener Tag von früher** (seit iOS 4.29): Ist der letzte Punkt nicht von heute und älter als 2 h (z. B. Akku leer), wird der Tag beim
   nächsten Öffnen mit dem letzten Punkt abgeschlossen statt fortgesetzt; ohne Punkte wird er gelöscht. Vorher lief er weiter und zwei
   Tage wurden zu einem. Android prüfen.
-- Scheitert der Start, bleibt kein leerer Skitag zurück (seit iOS 4.22).
+- Scheitert der Start, bleibt kein leerer Skitag zurück (seit iOS 4.22, Android 4.22).
 - Höchster Punkt und Neustart der App mitten am Tag: siehe [Höhe](altitude.md).
 - Steht das GPS 20 s still und das Barometer ist ruhig, werden Stand-Punkte gesetzt (für gedrosseltes GPS).
 - Modus **Skifahren** oder **Testmodus Gehen** (eigene Schwellwerte, Gehen-Tage zählen nicht in die Statistik).

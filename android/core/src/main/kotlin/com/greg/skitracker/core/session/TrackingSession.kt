@@ -112,6 +112,8 @@ class TrackingSession(
 
     // Einstellungen (von der App gesetzt)
     var trackingMode: () -> TrackingMode = { TrackingMode.SKI }
+    /** Grund, warum ein Skitag gerade nicht beginnen kann (z. B. Standort abgelehnt), wie iOS 4.22. */
+    @Volatile var startBlocker: () -> String? = { null }
     /** Ob das Barometer in der letzten Aufnahme nicht reagiert hat, und das neue Urteil am Ende einer Aufnahme. */
     var barometerSuspect: () -> Boolean = { false }
     /** Schalter „Barometer benutzen“; aus = Höhe nur aus dem GPS. */
@@ -269,6 +271,10 @@ class TrackingSession(
     // Steuerung
 
     suspend fun start() {
+        startBlocker()?.let { reason ->   // „Heute“ zeigt dazu einen eigenen Hinweis
+            log("TAG", "nicht gestartet: $reason")
+            return
+        }
         val day = synchronized(lock) {
             if (state != State.IDLE) return
             state = State.STARTING
@@ -352,6 +358,8 @@ class TrackingSession(
         val sources = try {
             makeSources()
         } catch (e: Exception) {
+            // Sonst setzt der nächste App-Start einen leeren Tag fort (iOS 4.22).
+            runCatching { if (day.pointCount == 0) store.delete(day) }
             synchronized(lock) { fail(e) }
             return
         }
