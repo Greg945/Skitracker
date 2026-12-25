@@ -9,6 +9,8 @@ struct DayDetailView: View {
     @Environment(AppEnvironment.self) private var environment
     let day: SkiDayRecord
     @State private var segments: [Segment]?
+    /// Zu `segments` gerechnet, damit nicht jedes Zeichnen neu zählt.
+    @State private var summary = DaySummary(segments: [])
     @State private var points: [TrackPoint] = []
     /// Zeiträume mit Höhe aus dem GPS (Barometer reagierte nicht, KORREKTUR2 1.4)
     @State private var altitudeSpans: [VerticalReanalysis.Span] = []
@@ -31,7 +33,6 @@ struct DayDetailView: View {
     @State private var pisteMarker: GeoPoint?
     /// Höhe des Tagesblatts vor dem Antippen.
     @State private var detentBefore: Detent?
-    @GestureState private var panelDrag: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
 
     enum Page: Hashable { case overview, runs, data }
@@ -52,8 +53,8 @@ struct DayDetailView: View {
             ZStack(alignment: .top) {
                 mapLayer
                     .ignoresSafeArea()
-                if let i = selectedRun, let segments {
-                    let runs = DaySummary(segments: segments).runs
+                if let i = selectedRun {
+                    let runs = summary.runs
                     if runs.indices.contains(i) {
                         RunFloatCard(number: i + 1, count: runs.count, run: runs[i], points: points,
                                      resort: environment.resort(id: day.resortID)) { delta in
@@ -107,8 +108,8 @@ struct DayDetailView: View {
         .onChange(of: openRun) { _, new in if new != nil { mapSelection = nil } }
         .onDisappear { mapSelection = nil }
         .navigationDestination(item: $openRun) { i in
-            if let segments, DaySummary(segments: segments).runs.indices.contains(i) {
-                SegmentDetailView(title: "Abfahrt \(i + 1)", day: day, segment: DaySummary(segments: segments).runs[i], wait: nil)
+            if summary.runs.indices.contains(i) {
+                SegmentDetailView(title: "Abfahrt \(i + 1)", day: day, segment: summary.runs[i], wait: nil)
             }
         }
         .sensoryFeedback(.selection, trigger: selectedRun)
@@ -149,6 +150,7 @@ struct DayDetailView: View {
         guard !Task.isCancelled, day.modelContext != nil else { return }
         let segments = track.segments
         self.segments = segments
+        summary = DaySummary(segments: segments)
         toRate = day.mode == .ski ? RatePistesCard.unrated(segments, environment: environment) : []
         points = track.points
         altitudeSpans = track.spans
@@ -164,7 +166,7 @@ struct DayDetailView: View {
     @ViewBuilder
     private var mapLayer: some View {
         if let resort = mapResort, points.count >= 2, let segments {
-            let runs = DaySummary(segments: segments).runs
+            let runs = summary.runs
             let run = selectedRun.flatMap { runs.indices.contains($0) ? runs[$0].startIndex...runs[$0].endIndex : nil }
             let chosen = profileSelection.flatMap { points.indices.contains($0) ? points[$0] : nil }
             ResortMap(resort: resort,
@@ -183,29 +185,17 @@ struct DayDetailView: View {
     // MARK: Blatt
 
     private func panel(height: CGFloat) -> some View {
-        let base = height * detent.fraction
-        let h = min(max(base - panelDrag, height * 0.18), height * 0.95)
-        return VStack(spacing: 0) {
-            VStack(spacing: Spacing.s) {
-                Capsule().fill(Theme.ink).frame(width: 44, height: 5).padding(.top, Spacing.s)
-                panelHeader
-                SegmentTabs(selection: $page, options: [(.overview, String(localized: "Tag"), "sun.max.fill"),
-                                                        (.runs, String(localized: "Fahrten"), "figure.skiing.downhill"),
-                                                        (.data, String(localized: "Daten"), "waveform.path.ecg")],
-                            identifier: "detail.tabs")
-            }
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 8)
-                .updating($panelDrag) { v, state, _ in state = v.translation.height }
-                .onEnded { v in
-                    let target = base - v.predictedEndTranslation.height
-                    let next = Detent.allCases.min { abs($0.fraction * height - target) < abs($1.fraction * height - target) } ?? .medium
-                    withAnimation(Motion.bouncy) { detent = next }
-                })
+        DayPanel(height: height, detent: $detent) {
+            panelHeader
+            SegmentTabs(selection: $page, options: [(.overview, String(localized: "Tag"), "sun.max.fill"),
+                                                    (.runs, String(localized: "Fahrten"), "figure.skiing.downhill"),
+                                                    (.data, String(localized: "Daten"), "waveform.path.ecg")],
+                        identifier: "detail.tabs")
+        } content: {
             ScrollView {
                 Group {
                     if let segments {
-                        content(segments, DaySummary(segments: segments))
+                        content(segments, summary)
                     } else {
                         ProgressView().frame(maxWidth: .infinity, minHeight: 160)
                     }
@@ -218,18 +208,6 @@ struct DayDetailView: View {
             }
             .scrollIndicators(.hidden)
         }
-        .frame(height: h)
-        .frame(maxWidth: .infinity)
-        .background {
-            UnevenRoundedRectangle(topLeadingRadius: Radius.xl, topTrailingRadius: Radius.xl, style: .continuous)
-                .fill(Theme.page)
-                .overlay(UnevenRoundedRectangle(topLeadingRadius: Radius.xl, topTrailingRadius: Radius.xl, style: .continuous)
-                    .strokeBorder(Theme.outline, lineWidth: Sticker.border))
-                .ignoresSafeArea(edges: .bottom)
-        }
-        .animation(panelDrag == 0 ? Motion.bouncy : nil, value: h)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("detail.panel")
     }
 
     private var panelHeader: some View {
@@ -362,6 +340,57 @@ struct DayDetailView: View {
                 Label("Von Hand korrigiert", systemImage: "scissors").font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
             }
         }
+    }
+}
+
+// MARK: - Ziehbares Blatt
+
+/// Das Tagesblatt mit Griff. Eine eigene Ansicht, weil sich beim Ziehen nur die Höhe ändert: Karte, Zahlen und Diagramme
+/// darin werden dabei nicht neu gerechnet, das Blatt folgt dem Finger ohne Ruckeln.
+private struct DayPanel<Header: View, Content: View>: View {
+    let height: CGFloat
+    @Binding var detent: DayDetailView.Detent
+    let header: Header
+    let content: Content
+    @GestureState private var drag: CGFloat = 0
+
+    init(height: CGFloat, detent: Binding<DayDetailView.Detent>, @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) {
+        self.height = height
+        _detent = detent
+        self.header = header()
+        self.content = content()
+    }
+
+    var body: some View {
+        let base = height * detent.fraction
+        let h = min(max(base - drag, height * 0.18), height * 0.95)
+        VStack(spacing: 0) {
+            VStack(spacing: Spacing.s) {
+                Capsule().fill(Theme.ink).frame(width: 44, height: 5).padding(.top, Spacing.s)
+                header
+            }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                .updating($drag) { v, state, _ in state = v.translation.height }
+                .onEnded { v in
+                    let target = base - v.predictedEndTranslation.height
+                    let next = DayDetailView.Detent.allCases.min { abs($0.fraction * height - target) < abs($1.fraction * height - target) } ?? .medium
+                    withAnimation(Motion.bouncy) { detent = next }
+                })
+            content
+        }
+        .frame(height: h)
+        .frame(maxWidth: .infinity)
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: Radius.xl, topTrailingRadius: Radius.xl, style: .continuous)
+                .fill(Theme.page)
+                .overlay(UnevenRoundedRectangle(topLeadingRadius: Radius.xl, topTrailingRadius: Radius.xl, style: .continuous)
+                    .strokeBorder(Theme.outline, lineWidth: Sticker.border))
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .animation(drag == 0 ? Motion.bouncy : nil, value: h)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("detail.panel")
     }
 }
 

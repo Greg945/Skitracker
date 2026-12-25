@@ -574,9 +574,10 @@ Harte Regeln:
   Gemessen mit 24 Tagen zu je rund 14 000 Punkten (optimiert gebaut): Skitag öffnen hängt 100 statt 390 ms, Tabs rund 50 statt 110 bis 190 ms.
   `SettingsView.row(_:)` gibt absichtlich `AnyView` zurück: Der verschachtelte Typ aller Zeilen ließ die App beim Öffnen abstürzen (Stapelüberlauf).
   457 Unit-Tests am iPhone grün, UI-Tests nur kompiliert. DEVICE-VERIFY: Zahl der Sterne-Knöpfe in der Mitteilung, Sterne am gesperrten Bildschirm.
-- 25.12.2026: **Version 4.84 (Build 126), ohne iPhone gebaut** (Greg war weg): `GoalSearch`, `NavigationService.recentGoals`, Sterne und „zu“ auf den Pistenkacheln,
+- 25.12.2026: **Version 4.84 (Build 126 und 127), ohne iPhone gebaut** (Greg war weg): `GoalSearch`, `NavigationService.recentGoals`, Sterne und „zu“ auf den Pistenkacheln,
   Pistenblatt ohne doppelte Werte, `AnyTransition.swap` (Altes sofort weg, damit beim Wechsel Lift/Piste nichts übereinanderliegt). Kompiliert, Rechen-Tests
-  am Mac grün. **Nicht veröffentlicht:** Erst am iPhone alle Tests laufen lassen und Navi, Pistenblatt, Pistenkacheln, „Heute offen“ und die Tafel ansehen.
+  am Mac grün. Build 127: Tagesblatt als eigene Ansicht `DayPanel` (beim Ziehen wird nur die Höhe neu gerechnet), `TrackingService.summary` gespeichert statt
+  bei jeder Abfrage gerechnet, `MonthGroup` für die Liste der Skitage. **Nicht veröffentlicht:** Erst am iPhone alle Tests laufen lassen und Navi, Pistenblatt, Pistenkacheln, „Heute offen“, die Tafel, das Ziehen des Tagesblatts und die Monate im Verlauf ansehen.
 
 ## Offene Fragen
 

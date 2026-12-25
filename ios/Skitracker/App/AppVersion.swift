@@ -5,12 +5,13 @@ import Foundation
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
     static let number = "4.84"
-    static let build = 126
+    static let build = 127
     static let date = "25.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
         "4.84: Navi: Die Suche zeigt die genaue Nummer zuerst, und deine letzten Ziele stehen oben",
         "4.84: Alle Pisten: deine Sterne direkt auf der Kachel, und „zu“, wenn eine neue Piste heute geschlossen ist",
+        "4.84: Skitage sind nach Monaten gegliedert, und das Tagesblatt folgt dem Finger ohne Ruckeln",
         "4.84: Pistenblatt, Skitag und Betriebszeiten kürzer: nichts steht mehr doppelt, keine Lücken, keine abgeschnittenen Zeilen",
         "4.83: Gleich nach jeder Abfahrt fragt die App nach Sternen: auf Heute, am Sperrbildschirm und als Mitteilung (abschaltbar)",
         "4.83: Alles aufgeräumt: Karte ohne Maßstab und Hinweise, Knöpfe in einer Leiste, Pistenblatt auf drei Seiten, Einstellungen in klaren Gruppen",

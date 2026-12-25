@@ -9,7 +9,8 @@ Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lif
 - **Winter** zählen vom 1. Juli bis 30. Juni („Winter 2026/27“). Verlauf und Profil zeigen den neuesten Winter; mit mehr
   als einem gibt es eine Auswahl (dazu „Alle Winter“). Pisten-Fortschritt und Abzeichen zählen immer über alle Winter.
 - Tab **Verlauf** mit zwei Unter-Tabs:
-  - **Tage**: Saison-Gebirge, Höhenmeter groß, Kacheln, Liste mit Datum-Sticker und Relief.
+  - **Tage**: Saison-Gebirge, Höhenmeter groß, Kacheln, Liste mit Datum-Sticker und Relief. Liegen die Tage in mehreren Monaten, hat jeder
+    Monat seinen Abschnitt mit Zahl der Skitage und Höhenmetern (seit iOS 4.84; Testtage zählen nicht zu den Höhenmetern).
   - **Bestwerte**: der wichtigste Rekord als Liftticket, die anderen als Kacheln zu zweit (seit iOS 4.83, vorher alle als Lifttickets), Trend (Höhenmeter, Tempo, Technik), Sprünge, Abzeichen. Was leer wäre,
     fehlt ganz.
 - **Urlaube** (seit iOS 4.10): Skitage mit höchstens zwei Ruhetagen dazwischen stehen über der Tagesliste als ein Urlaub (ab zwei

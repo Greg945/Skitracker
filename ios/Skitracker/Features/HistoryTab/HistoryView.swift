@@ -127,31 +127,47 @@ struct HistoryView: View {
                 }
                 .themedRow()
             }
-            Section {
-                ForEach(days) { day in
-                    NavigationLink(value: day.id) {
-                        DayRow(day: day, relief: totals?.reliefs[day.id] ?? [])
-                    }
-                    .accessibilityIdentifier("history.day")
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button(role: .destructive) { pendingDelete = [day] } label: {
-                            Label("Löschen", systemImage: "trash")
+            let months = MonthGroup.groups(days) { $0.startDate }
+            ForEach(months) { month in
+                Section {
+                    ForEach(month.items) { day in
+                        NavigationLink(value: day.id) {
+                            DayRow(day: day, relief: totals?.reliefs[day.id] ?? [])
                         }
-                        .accessibilityIdentifier("history.delete")
+                        .accessibilityIdentifier("history.day")
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) { pendingDelete = [day] } label: {
+                                Label("Löschen", systemImage: "trash")
+                            }
+                            .accessibilityIdentifier("history.delete")
+                        }
+                        .contextMenu {
+                            Button("Skitag löschen", systemImage: "trash", role: .destructive) { pendingDelete = [day] }
+                        }
                     }
-                    .contextMenu {
-                        Button("Skitag löschen", systemImage: "trash", role: .destructive) { pendingDelete = [day] }
+                    .onDelete { offsets in pendingDelete = offsets.map { month.items[$0] } }
+                } header: {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(months.count == 1 ? String(localized: "Alle Skitage") : Self.monthTitle(month.id)).appText(.eyebrow).foregroundStyle(Theme.textPrimary)
+                        Spacer()
+                        // Bei nur einem Monat steht die Summe schon ganz oben
+                        if months.count > 1 {
+                            Text("\(month.items.count == 1 ? String(localized: "1 Skitag") : String(localized: "\(month.items.count) Skitage")) · \(Format.altitude(month.items.reduce(0) { $0 + ($1.mode == .ski ? $1.descent : 0) }))")
+                                .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.textSecondary)
+                        }
                     }
+                    .accessibilityElement(children: .combine)
                 }
-                .onDelete { offsets in pendingDelete = offsets.map { days[$0] } }
-            } header: {
-                Text("Alle Skitage").appText(.eyebrow).foregroundStyle(Theme.textPrimary)
+                .themedRow()
             }
-            .themedRow()
         }
         .appScreen()
         .accessibilityIdentifier("history.list")
         .environment(\.editMode, $editMode)
+    }
+
+    private static func monthTitle(_ date: Date) -> String {
+        date.formatted(.dateTime.month(.wide).year().locale(Locale(identifier: "de_AT")))
     }
 
     // MARK: Bestwerte (P10, P31)

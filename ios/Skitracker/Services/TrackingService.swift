@@ -19,8 +19,9 @@ final class TrackingService {
     private(set) var errorMessage: String?
     private(set) var resumedAfterRestart = false
     /// Abschnitte des laufenden Tages (gedrosselt neu berechnet, nur bei sichtbarer UI).
-    private(set) var segments: [Segment] = []
-    var summary: DaySummary { DaySummary(segments: segments) }
+    private(set) var segments: [Segment] = [] { didSet { summary = DaySummary(segments: segments) } }
+    /// Zu `segments`, einmal je Änderung gerechnet: Die Tafel fragt mehrmals je Zeichnen danach.
+    private(set) var summary = DaySummary(segments: [])
     /// Zählt hoch, wenn die Live-Abschnitte (und damit der Track) neu berechnet wurden.
     private(set) var trackRevision = 0
     /// Alle Punkte des laufenden Tages (für die Karte).
@@ -226,7 +227,7 @@ final class TrackingService {
     var liveMetrics: TrackingMetrics { engine.metrics }
     /// Höhenmeter bergab auf Ski: die Summe der Abfahrten bis jetzt, wie später im Verlauf. Ohne Gondel ins Tal, Auto und Skibus.
     var skiDescent: Double {
-        mode == .ski && !segments.isEmpty ? segments.filter { $0.kind == .run }.map(\.descent).reduce(0, +) : metrics.descent
+        mode == .ski && !segments.isEmpty ? summary.runs.reduce(0) { $0 + $1.descent } : metrics.descent
     }
     /// Abfahrten bis jetzt; in der Tasche bei jeder Liftfahrt neu gezählt.
     @ObservationIgnored private(set) var liveRuns = 0
