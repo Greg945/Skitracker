@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.LocationOff
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -218,7 +219,7 @@ fun TodayScreen() {
         Column(Modifier.fillMaxWidth().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s)) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                if (live.isRecording) live.lastAccuracy?.let { FrostChip("GPS ±${Format.distance(it)}", Icons.Filled.GpsFixed) }
+                live.poorReception?.let { FrostChip("GPS ±${Format.distance(it)}", Icons.Filled.GpsFixed) }
                 weather?.let { FrostChip("${it.summit.current.temperature.roundToInt()}° am Berg", Icons.Filled.Thermostat) }
                 if (resort != null) SunChip()
             }
@@ -443,6 +444,12 @@ private fun information(live: TrackingSession.Live, walkingSetting: Boolean): Li
     storage?.let { notes += { Banner(it, AppColors.warning, Icons.Filled.Warning) } }
     if (source.replayFileName == null && locationProblem(context, live.isRecording) == null && live.isRecording && live.lastAccuracy == null) {
         notes += { Banner("Suche GPS … Am besten kurz unter freiem Himmel warten.", AppColors.accentText, Icons.Filled.Info) }
+    }
+    live.poorReception?.let { accuracy ->
+        notes += {
+            Banner("GPS seit einigen Minuten nur auf ±${accuracy.roundToInt()} m genau. Trag das Handy weiter außen, nicht unter Rucksack oder Metall.",
+                AppColors.warning, Icons.Filled.LocationOff)
+        }
     }
     if (if (live.isRecording) live.mode == TrackingMode.WALKING_TEST else walkingSetting) {
         notes += { Banner("Testmodus Gehen: Gehen zählt als Abfahrt, bergauf als Lift", AppColors.accent, Icons.Filled.DirectionsWalk) }

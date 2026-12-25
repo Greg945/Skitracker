@@ -12,8 +12,8 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
   verworfen (`TrackingTuning.maxLocationAgeAtStart`).
 - **Grobe Orte** (seit 4.67): Normal zählen Orte bis 25 m Genauigkeit. Kam 3 s lang kein solcher, zählt auch einer bis 60 m, wenn sein
   Doppler-Tempo verlässlich ist (höchstens 2 m/s Fehler). Orte ohne Tempo (WLAN, Mobilfunk) nie, sie sprängen in der Hütte hin und her.
-- **Hinweis bei schlechtem Empfang** (seit iOS 4.70, `ReceptionMonitor`, Android ⏳): Ist das GPS in der Fahrt im Mittel über etwa 90 s schlechter als 25 m,
-  steht auf „Heute“ ein Hinweis mit dem Wert und dem Rat, das iPhone weiter außen zu tragen; er verschwindet unter 18 m. Lifte und Pausen zählen
+- **Hinweis bei schlechtem Empfang** (seit 4.70, `ReceptionMonitor`): Ist das GPS in der Fahrt im Mittel über etwa 90 s schlechter als 25 m,
+  steht auf „Heute“ ein Hinweis mit dem Wert und dem Rat, das Handy weiter außen zu tragen; er verschwindet unter 18 m. Lifte und Pausen zählen
   nicht, dort ist das GPS absichtlich gedrosselt. Beginn und Ende stehen im Protokoll. Vorher zeigte ein Chip auf der Karte nur den letzten Wert.
 - Höhe: Barometer-Höhe mit Versatz aus dem GPS, solange das Barometer zum GPS passt, sonst GPS-Höhe; Höhenmeter mit
   Hysterese 2 m (GPS-Modus 4 m). Details: [Höhe und Barometer-Prüfung](altitude.md).

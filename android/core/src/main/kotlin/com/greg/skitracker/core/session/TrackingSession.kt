@@ -77,6 +77,8 @@ class TrackingSession(
         val state: State = State.IDLE,
         val metrics: TrackingMetrics = TrackingMetrics(),
         val lastAccuracy: Double? = null,
+        /** Mittlere GPS-Genauigkeit (m), wenn der Empfang in der Fahrt schon länger schlecht ist; sonst null (iOS 4.70). */
+        val poorReception: Double? = null,
         val activeDayID: String? = null,
         val sourceName: String = "",
         val errorMessage: String? = null,
@@ -203,6 +205,7 @@ class TrackingSession(
     private var technique = LiveTechnique()
     private var sensors = SensorSnapshot()
     private var latestAccuracy: Double? = null
+    private var reception = com.greg.skitracker.core.tracking.ReceptionMonitor()
     private var latestLocation: LocationReading? = null
     private var lastHeartbeat = 0.0
     private var lastFlush = 0.0
@@ -343,6 +346,7 @@ class TrackingSession(
             try {
                 mode = trackingMode()
                 engine = TrackingEngine(trackingTuning(mode))
+                reception = com.greg.skitracker.core.tracking.ReceptionMonitor()
                 dayPoints = ArrayList()
                 segments = emptyList()
                 technique = LiveTechnique()
@@ -616,6 +620,7 @@ class TrackingSession(
         if (event is SensorEvent.Motion) fallDetector.noteMotion(event.reading)
         if (event is SensorEvent.Location) {
             latestAccuracy = event.reading.horizontalAccuracy
+            noteReception(event.reading)
             latestLocation = event.reading
             fallAlert?.let { alert ->
                 if (fallDetector.hasRecovered(alert, event.reading)) {
@@ -731,6 +736,15 @@ class TrackingSession(
         return level.isOnMountain(p.coordinate, engine.metrics.currentAltitude ?: p.altitude)
     }
 
+    private fun noteReception(r: LocationReading) {
+        val wasPoor = reception.poorAccuracy != null
+        // Absichtlich grob eingestelltes GPS ist kein schlechter Empfang
+        reception.add(r.horizontalAccuracy, r.timestamp,
+            isRiding = policy.state == PowerPolicy.State.MOVING && policy.configuration.accuracy != LocationConfiguration.Accuracy.HUNDRED_METERS)
+        val poor = reception.poorAccuracy
+        if (wasPoor != (poor != null)) log("GPS", poor?.let { "Empfang anhaltend schlecht, im Mittel ±${it.toInt()} m" } ?: "Empfang wieder gut")
+    }
+
     /** Höchstens einmal pro Minute (Sensorzeit) prüfen, ob der Tag automatisch enden soll. */
     private fun checkAutoStop(time: Time): Boolean {
         if (time - lastAutoStopCheck < 60) return false
@@ -769,6 +783,7 @@ class TrackingSession(
             liftProgress?.status(dayPoints.takeLast(200)) else null
         _live.value = Live(
             state = state, metrics = engine.metrics.copy(), lastAccuracy = latestAccuracy,
+            poorReception = reception.poorAccuracy.takeIf { state == State.RECORDING },
             activeDayID = if (state == State.RECORDING) day?.id else null, sourceName = sourceName,
             errorMessage = errorMessage, resumedAfterRestart = resumed, segments = segments,
             trackRevision = trackRevision, powerState = policy.state,
