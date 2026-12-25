@@ -101,6 +101,8 @@ data class SegmentTuning(
     val maxRunInterruption: Double = 120.0,
     val minLiftAscent: Double = 50.0,
     val minLiftDuration: Double = 60.0,
+    /** Schneller (m/s, über 3 Punkte gehalten) fährt keine Bahn: Dann war es ein Auto oder der Skibus. */
+    val maxLiftSpeed: Double = 15.0,
     val minRunDescent: Double = 30.0,
     val minRunMaxSpeed: Double = 4.0,
     val maxQueueDuration: Double = 20 * 60.0,
@@ -117,8 +119,8 @@ data class SegmentTuning(
  * Rein und deterministisch. Gegenstück zu `Core/Tracking/SegmentDetector.swift`.
  */
 object SegmentDetector {
-    /** Bei Änderungen am Verfahren erhöhen (wie iOS). */
-    const val VERSION = 2
+    /** Bei Änderungen am Verfahren erhöhen (wie iOS). 3: Autofahrt bergauf ist keine Liftfahrt. */
+    const val VERSION = 3
 
     fun detect(points: List<TrackPoint>, tuning: SegmentTuning = SegmentTuning.standard): List<Segment> {
         if (points.size < 2) return emptyList()
@@ -215,6 +217,7 @@ object SegmentDetector {
     private fun relabelImplausible(input: List<Segment>, tuning: SegmentTuning): MutableList<Segment> =
         input.map { s ->
             when {
+                s.kind == SegmentKind.LIFT && s.maxSpeed > tuning.maxLiftSpeed -> s.copy(kind = SegmentKind.OTHER)
                 s.kind == SegmentKind.LIFT && (s.ascent < tuning.minLiftAscent || s.duration < tuning.minLiftDuration) ->
                     s.copy(kind = SegmentKind.WALK)
                 s.kind == SegmentKind.RUN && (s.descent < tuning.minRunDescent || s.maxSpeed < tuning.minRunMaxSpeed) ->
@@ -286,7 +289,9 @@ class DayAnalyzer(
         val segments = SegmentDetector.detect(points, tuning).toMutableList()
         val elevation = if (vertical.corrected) elevation(points, tuning) else null
         val resort = resortFor(points) ?: return Result(segments, null, vertical.spans, elevation, points)
-        return Result(match(segments, points, resort), resort.id, vertical.spans, elevation, points)
+        var s: List<Segment> = excludeTravel(segments, points, resort)
+        s = DownhillRides(resort.lifts).apply(s, points, tuning)
+        return Result(match(s, points, resort), resort.id, vertical.spans, elevation, points)
     }
 
     /** Zuordnung einer fertigen Abfahrt während der Aufnahme. Gilt nur bis zu diesem Ende: Nach einem kurzen Halt
@@ -298,9 +303,17 @@ class DayAnalyzer(
          * Abschnitte des laufenden Tages. Höhe aus dem GPS wird vorher geglättet wie am Tagesende, sonst teilt ihr
          * Rauschen Lifte bei gedrosseltem GPS in mehrere.
          */
-        fun liveSegments(points: List<TrackPoint>, tuning: SegmentTuning = SegmentTuning.standard): List<Segment> {
-            if (points.none { it.altitudeSource == AltitudeSource.GPS }) return SegmentDetector.detect(points, tuning)
-            return SegmentDetector.detect(VerticalReanalysis.analyze(points, checksBarometer = false).points, tuning)
+        fun liveSegments(input: List<TrackPoint>, tuning: SegmentTuning = SegmentTuning.standard, downhill: DownhillRides? = null): List<Segment> {
+            val points = if (input.any { it.altitudeSource == AltitudeSource.GPS }) VerticalReanalysis.analyze(input, checksBarometer = false).points else input
+            val segments = SegmentDetector.detect(points, tuning)
+            return downhill?.apply(segments, points, tuning) ?: segments
+        }
+
+        /** Was überwiegend außerhalb des Skigebiets liegt, war An- oder Heimreise: keine Abfahrt und kein Lift. */
+        fun excludeTravel(segments: List<Segment>, points: List<TrackPoint>, resort: Resort): List<Segment> = segments.map { s ->
+            if (s.kind != SegmentKind.RUN && s.kind != SegmentKind.LIFT) return@map s
+            val inside = (s.startIndex..s.endIndex).count { resort.manifest.contains(points[it].coordinate) }
+            if (inside * 2 < s.endIndex - s.startIndex + 1) s.copy(kind = SegmentKind.OTHER) else s
         }
 
         /** Zeit und Tempo je Teil, für Bestwerte pro Piste. */
@@ -350,8 +363,9 @@ class DayAnalyzer(
             return edited.map { s -> matched.firstOrNull { it.startIndex == s.startIndex } ?: s }
         }
 
-        /** Bei Änderungen an Erkennung, Zuordnung oder Skigebietsdaten erhöhen (wie iOS). 5: Höhe nachträglich geprüft. */
-        const val VERSION = 5
+        /** Bei Änderungen an Erkennung, Zuordnung oder Skigebietsdaten erhöhen (wie iOS). 5: Höhe nachträglich geprüft.
+         *  6: Talfahrten mit einer Kabinenbahn sind Liftfahrten ([DownhillRides]), Autofahrten weder Lift noch Abfahrt. */
+        const val VERSION = 6
 
         /** Höhenmeter (bergauf, bergab) aus den Punkten, mit der Hysterese der jeweiligen Höhenquelle. */
         fun elevation(points: List<TrackPoint>, tuning: SegmentTuning, vertical: VerticalTuning = VerticalTuning.standard): Pair<Double, Double> {

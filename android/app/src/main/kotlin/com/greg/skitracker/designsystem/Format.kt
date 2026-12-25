@@ -172,8 +172,8 @@ val PowerProfile.summary: String
 
 val PowerProfile.explanation: String
     get() = when (this) {
-        PowerProfile.BATTERY_SAVER -> "Akku-Sparer: GPS auf etwa 10 m genau, ein Punkt alle 12 m, im Lift und in Pausen stark gedrosselt, keine Bewegungssensoren."
-        PowerProfile.BALANCED -> "Ausgewogen: beste Genauigkeit, ein Punkt alle 5 m, im Lift und in Pausen gedrosselt; Gyroskop und Beschleunigung mit 25 Hz für Aufkantwinkel, Kurven und Sprünge."
+        PowerProfile.BATTERY_SAVER -> "Akku-Sparer: GPS auf etwa 10 m genau, im Lift und in Pausen stark gedrosselt, keine Bewegungssensoren."
+        PowerProfile.BALANCED -> "Ausgewogen: beste Genauigkeit, im Lift und in Pausen gedrosselt; Gyroskop und Beschleunigung mit 25 Hz für Aufkantwinkel, Kurven und Sprünge."
         PowerProfile.TECHNIQUE -> "Technik: jede GPS-Messung, Bewegungssensoren mit 50 Hz als Rohdaten; nach jeder Abfahrt rechnet die Fusion die Bahn und die Schwünge (Radius, Kurvenlage, Dauer). Braucht mehr Akku."
         PowerProfile.PRECISE -> "Maximal: jede GPS-Messung im Navigationsmodus, Bewegungssensoren mit 100 Hz, auch im Lift (Sturz-Hinweis), Rohdaten bleiben, bis du sie löschst. Höchste Genauigkeit, braucht am meisten Akku."
         PowerProfile.CUSTOM -> "Benutzerdefiniert: jeden Teil des Plans selbst wählen."

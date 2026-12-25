@@ -52,9 +52,11 @@ data class LocationConfiguration(
     }
 
     companion object {
-        val balanced = LocationConfiguration(Accuracy.BEST, 5.0)
+        /** In Fahrt kein Mindestabstand: Er spart am GPS-Empfänger nichts, aber wer steht (oder nach einem Sturz liegt),
+         *  liefert dann keine Punkte mehr. Tacho, Pausen und Sturz-Hinweis brauchen sie (wie iOS 4.7). */
+        val balanced = LocationConfiguration(Accuracy.BEST, 0.0)
         val precise = LocationConfiguration(Accuracy.NAVIGATION, 0.0)
-        val batterySaver = LocationConfiguration(Accuracy.TEN_METERS, 12.0)
+        val batterySaver = LocationConfiguration(Accuracy.TEN_METERS, 0.0)
         val idle = LocationConfiguration(Accuracy.HUNDRED_METERS, 50.0)
     }
 }

@@ -76,6 +76,8 @@ import com.greg.skitracker.core.analysis.TurnAnalysis
 import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.map.MapTrack
 import com.greg.skitracker.core.store.DayRecord
+import com.greg.skitracker.core.tracking.isDownhillRide
+import com.greg.skitracker.core.tracking.rideElevation
 import com.greg.skitracker.core.tracking.DaySummary
 import com.greg.skitracker.core.tracking.Segment
 import com.greg.skitracker.core.tracking.TrackPoint
@@ -244,7 +246,7 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
                     listOfNotNull(
                         "Dauer" to Format.duration(segment.duration),
                         "Strecke" to Format.distance(segment.distance),
-                        if (isRun) "Bergab" to Format.altitude(segment.descent) else "Bergauf" to Format.altitude(segment.ascent),
+                        if (isRun) "Bergab" to Format.altitude(segment.descent) else (if (segment.isDownhillRide) "Talfahrt" else "Bergauf") to Format.altitude(segment.rideElevation),
                         "Höchsttempo" to Format.speed(segment.maxSpeed),
                         "Ø Tempo" to Format.speed(segment.averageSpeed),
                         "Start" to Format.time(segment.start),

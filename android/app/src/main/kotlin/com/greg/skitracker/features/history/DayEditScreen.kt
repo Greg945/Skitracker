@@ -55,6 +55,7 @@ import com.greg.skitracker.core.tracking.DayEdits
 import com.greg.skitracker.core.tracking.Segment
 import com.greg.skitracker.core.tracking.TrackPoint
 import com.greg.skitracker.core.tracking.TrackingMode
+import com.greg.skitracker.core.tracking.isDownhillRide
 import com.greg.skitracker.core.tracking.VerticalReanalysis
 import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
@@ -271,7 +272,7 @@ private fun SegmentRow(s: Segment, outside: Boolean, onPick: (SegmentKind) -> Un
         ) {
             Icon(s.kind.icon, null, tint = s.kind.color, modifier = Modifier.width(26.dp))
             Text(s.kind.title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
-            val amount = if (s.kind == SegmentKind.LIFT) "↑ ${Format.altitude(s.ascent)}" else "↓ ${Format.altitude(s.descent)}"
+            val amount = if (s.kind == SegmentKind.LIFT && !s.isDownhillRide) "↑ ${Format.altitude(s.ascent)}" else "↓ ${Format.altitude(s.descent)}"
             Text("${Format.time(s.start)} · $amount", fontSize = 14.sp, color = AppColors.textSecondary)
             Icon(Icons.Filled.UnfoldMore, null, tint = AppColors.textTertiary, modifier = Modifier.size(16.dp))
         }

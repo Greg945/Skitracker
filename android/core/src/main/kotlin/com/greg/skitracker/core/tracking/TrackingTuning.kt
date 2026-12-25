@@ -19,6 +19,18 @@ data class TrackingTuning(
     val stationarySpeed: Double = 1.0,
     /** Doppler-Geschwindigkeit nur nutzen, wenn ihre Genauigkeit besser ist (m/s). */
     val maxSpeedAccuracy: Double = 2.0,
+    /** So stark (m/s²) kann man beim Skifahren höchstens beschleunigen bzw. bremsen ([SpeedGate]). Beschleunigen begrenzt
+     *  die Schwerkraft (45° ≈ 7 m/s²); beim Bremsen lässt der Wert auch harte Stürze durch. */
+    val maxAcceleration: Double = 8.0,
+    val maxDeceleration: Double = 25.0,
+    /** Ein unmöglicher Tempo-Sprung zählt erst, wenn so viele Messungen hintereinander zueinander passen. */
+    val speedOutlierConfirmations: Int = 3,
+    /** Nach einer längeren Lücke (s) lässt sich ein Sprung nicht mehr beurteilen. */
+    val maxSpeedCheckGap: Double = 5.0,
+    /** Kommt so lange (s) kein GPS-Punkt, bleibt der Tacho nicht auf dem letzten Wert stehen: Weiter als
+     *  [speedHoldDistance] (m) ist man in der Zeit nicht gekommen, sonst gäbe es einen Punkt. */
+    val speedHoldTime: Double = 4.0,
+    val speedHoldDistance: Double = 20.0,
     /** Ohne Doppler: Tempo aus den Positionen über so viele Sekunden, sonst wird GPS-Zittern zu Tempo und Strecke. */
     val positionSpeedWindow: Double = 10.0,
     /** Höchstgeschwindigkeit zählt erst nach so vielen Punkten in Folge. */

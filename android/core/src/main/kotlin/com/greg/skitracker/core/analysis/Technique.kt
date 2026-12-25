@@ -4,6 +4,7 @@ import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.domain.Time
 import com.greg.skitracker.core.geo.LocalProjection
 import com.greg.skitracker.core.sensors.MotionTuning
+import com.greg.skitracker.core.tracking.isDownhillRide
 import com.greg.skitracker.core.tracking.Segment
 import com.greg.skitracker.core.tracking.TrackPoint
 import java.time.Instant
@@ -331,7 +332,7 @@ class WaitTimes(days: List<DayInput>, zone: ZoneId = ZoneId.systemDefault()) {
         val all = mutableListOf<Sample>()
         for (day in days) {
             for ((i, s) in day.segments.withIndex()) {
-                if (s.kind != SegmentKind.LIFT) continue
+                if (s.kind != SegmentKind.LIFT || s.isDownhillRide) continue
                 val wait = if (i > 0 && day.segments[i - 1].kind == SegmentKind.QUEUE) day.segments[i - 1].duration else 0.0
                 val hour = Instant.ofEpochSecond(s.start.toLong()).atZone(zone).hour
                 val sample = Sample(s.start, hour, wait, day.id)

@@ -98,6 +98,8 @@ import com.greg.skitracker.core.domain.Resort
 import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.map.MapTrack
 import com.greg.skitracker.core.store.DayRecord
+import com.greg.skitracker.core.tracking.isDownhillRide
+import com.greg.skitracker.core.tracking.rideElevation
 import com.greg.skitracker.core.tracking.DaySummary
 import com.greg.skitracker.core.tracking.Segment
 import com.greg.skitracker.core.tracking.TrackPoint
@@ -591,7 +593,7 @@ private fun SegmentCard(number: Int, segment: Segment, wait: Double?, resort: Re
                         Text("↓ ${Format.altitude(segment.descent)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
                         Text(Format.speed(segment.maxSpeed), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.accentText)
                     } else {
-                        Text("↑ ${Format.altitude(segment.ascent)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
+                        Text("${if (segment.isDownhillRide) "↓" else "↑"} ${Format.altitude(segment.rideElevation)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
                         wait?.let { Text("⏳ ${Format.duration(it)}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary) }
                     }
                 }

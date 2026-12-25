@@ -1,6 +1,6 @@
 # Skitag aufzeichnen (Tracking)
 
-**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 0.2; Tempo-Prüfung, frischer Tacho und Schutz vor Abbruch: iOS ✅ seit 4.7, Android ⏳
+**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 0.2; Tempo-Prüfung, frischer Tacho und Schutz vor Abbruch: iOS ✅ seit 4.7, Android ✅ seit 4.7 (Build 44)
 
 ## Was es tut
 Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Zeit in Bewegung, Live-Werte.
@@ -67,6 +67,9 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 ## Plattform-Unterschiede
 - Android: Aufzeichnung als Vordergrunddienst (`foregroundServiceType="location"`) mit dauerhafter Mitteilung und
   „Beenden“-Knopf; nach einem Neustart der App läuft ein offener Tag weiter.
+- Schutz vor Abbruch auf Android: kein Neustart durch das System (ein Standort-Vordergrunddienst darf nicht aus dem
+  Hintergrund starten), nur die Mitteilung „Aufzeichnung unterbrochen“ über einen Wecker (`RecordingGuard.kt`). Nach
+  Mitteilungen fragt Android schon beim ersten Öffnen der App.
 - Android hat keinen Bewegungs-Coprozessor wie `CMMotionActivity`: Es gibt keine Aktivitäts-Ereignisse. Die Erkennung
   kommt ohne aus (Stillstand und Lift über Tempo und Barometer).
 - GPS-Höhe: Android liefert Höhe über dem Ellipsoid. Ab Android 14 wird die Meereshöhe des Systems genommen, davor

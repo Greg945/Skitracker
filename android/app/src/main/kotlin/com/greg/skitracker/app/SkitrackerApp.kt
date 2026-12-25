@@ -213,6 +213,7 @@ class AppContainer(val context: Context) {
         }
         tracking.automationSettings = { settings.automation.value }
         tracking.resortRegion = region
+        tracking.downhillRides = defaultResort?.let { com.greg.skitracker.core.tracking.DownhillRides(it.lifts) }
         tracking.fallDetector = FallDetector(liftBases = defaultResort?.lifts?.mapNotNull { it.line.firstOrNull() } ?: emptyList())
         tracking.onFall = { alert -> Notifications.fall(context, alert) }
         tracking.onFallCleared = { Notifications.clearFall(context) }
@@ -233,6 +234,7 @@ class AppContainer(val context: Context) {
         tracking.fusion = fusion
         tracking.deviceState = { deviceState() }
         tracking.onDayFinished = {
+            com.greg.skitracker.services.RecordingGuard.end(context)
             settings.updatePower { it.copy(maximumForDay = null) }
             scope.launch { autoBackup.run() }
         }
@@ -247,7 +249,10 @@ class AppContainer(val context: Context) {
     /** Eigener Standort und Anschluss der Live-Crew. */
     val crewLocation = CrewLocation(context, crew, crewLive, tracking) { settings.source.value.replayFileName != null }.also {
         val crewTick = tracking.onHeartbeat
-        tracking.onHeartbeat = { crewTick?.invoke(); pocketTick() }
+        tracking.onHeartbeat = {
+            crewTick?.invoke(); pocketTick()
+            if (settings.source.value.replayFileName == null) com.greg.skitracker.services.RecordingGuard.pulse(context)
+        }
     }
 
     /** Echte Sensoren. `motion`: Bewegungssensoren laut Plan (Rate, Rohdaten). */

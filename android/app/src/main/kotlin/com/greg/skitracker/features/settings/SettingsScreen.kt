@@ -449,6 +449,9 @@ private fun CustomPlanEditor(plan: SensorPlan, onChange: (SensorPlan) -> Unit) {
         onMinus = { onChange(plan.copy(runGPS = plan.runGPS.copy(distanceFilter = (plan.runGPS.distanceFilter - 1).coerceAtLeast(0.0)))) },
         onPlus = { onChange(plan.copy(runGPS = plan.runGPS.copy(distanceFilter = (plan.runGPS.distanceFilter + 1).coerceAtMost(50.0)))) },
     )
+    if (plan.runGPS.distanceFilter > 0) {
+        Text("Wer stillsteht, liefert so keine Punkte. Der Sturz-Hinweis braucht „jede Messung“.", style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
+    }
     ToggleRow("GPS im Lift drosseln", plan.throttleInLift) { onChange(plan.copy(throttleInLift = it)) }
     if (plan.throttleInLift) {
         PickerRow("GPS im Lift", LocationConfiguration.Accuracy.entries, plan.liftGPS.accuracy, { it.title }) { a ->

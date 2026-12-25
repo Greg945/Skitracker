@@ -27,6 +27,7 @@ object Notifications {
     private const val AUTOSTART_ID = 3
     private const val WAYHOME_ID = 4
     private const val FRIEND_FALL_ID = 5
+    private const val INTERRUPTED_ID = 6
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -98,6 +99,23 @@ object Notifications {
             .build()
         NotificationManagerCompat.from(context).notify(WAYHOME_ID, n)
     }
+
+    /** Die Aufzeichnung ist abgerissen ([RecordingGuard]). */
+    @SuppressLint("MissingPermission")
+    fun interrupted(context: Context) {
+        if (!allowed(context)) return
+        val n = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Aufzeichnung unterbrochen")
+            .setContentText("Skitracker zeichnet seit etwa 20 Minuten nichts mehr auf. Öffne die App, dann geht dein Skitag weiter.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("Skitracker zeichnet seit etwa 20 Minuten nichts mehr auf. Öffne die App, dann geht dein Skitag weiter."))
+            .setAutoCancel(true)
+            .setContentIntent(openApp(context))
+            .build()
+        NotificationManagerCompat.from(context).notify(INTERRUPTED_ID, n)
+    }
+
+    fun clearInterrupted(context: Context) = NotificationManagerCompat.from(context).cancel(INTERRUPTED_ID)
 
     /** Auto-Start: „Skitag starten?“ mit Knopf. */
     @SuppressLint("MissingPermission")

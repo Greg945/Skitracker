@@ -52,6 +52,10 @@ data class TrackingMetrics(
 class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
     var metrics = TrackingMetrics()
         private set
+    /** Mindestabstand der GPS-Punkte laut Akku-Steuerung (Lift, Pause), m: So selten kommen sie auch bei gutem Signal. */
+    var gpsDistanceFilter: Double? = null
+    /** Verwirft unmögliche Tempo-Sprünge. */
+    private val speedGate = SpeedGate()
 
     private val filter = LocationFilter()
     /** Höhe ([VerticalEstimator]). */
@@ -105,6 +109,7 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
         if (metrics.startDate == null) metrics.startDate = event.timestamp
         metrics.lastDate = max(metrics.lastDate ?: event.timestamp, event.timestamp)
 
+        if (event !is SensorEvent.Location) limitStaleSpeed(event.timestamp)
         return when (event) {
             is SensorEvent.Altitude -> {
                 updateVertical { it.addBarometer(event.reading.relativeAltitude, event.timestamp, tuning.vertical) }
@@ -152,11 +157,12 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
         updateVertical { it.addGPS(r.altitude, r.verticalAccuracy, r.speed?.takeIf { v -> v >= 0 }, r.timestamp, tuning.vertical) }
         val estimator = vertical ?: VerticalEstimator()
 
-        val doppler = dopplerSpeed(r)
+        val doppler = checkedDopplerSpeed(r)
         val last = lastPoint
         recentPositions.removeAll { r.timestamp - it.time > tuning.positionSpeedWindow }
         val raw = doppler ?: positionSpeed(r)
         recentPositions.add(TimedPosition(r.timestamp, r.coordinate))
+        if (last != null && r.timestamp - last.timestamp > tuning.maxSpeedCheckGap) speed.restartSmoothing()
         speed.add(raw ?: 0.0, tuning, isDoppler = doppler != null)
         metrics.currentSpeed = speed.current
         metrics.maxSpeed = speed.maxSpeed
@@ -228,6 +234,21 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
         val from = recentPositions.firstOrNull() ?: lastPoint?.let { TimedPosition(it.timestamp, it.coordinate) } ?: return null
         val dt = r.timestamp - from.time
         return if (dt > 0) GeoMath.distance(from.coordinate, r.coordinate) / dt else null
+    }
+
+    private fun checkedDopplerSpeed(r: LocationReading): Double? {
+        val v = dopplerSpeed(r) ?: return null
+        return if (speedGate.accepts(SpeedGate.Sample(r.timestamp, v, r.speedAccuracy ?: 0.0), tuning)) v else null
+    }
+
+    /** Ohne neue GPS-Punkte (Signal weg) sinkt das angezeigte Tempo, statt stehen zu bleiben. */
+    private fun limitStaleSpeed(time: Time) {
+        if (metrics.currentSpeed <= 0) return
+        val last = filter.lastAccepted ?: return
+        val age = time - last.timestamp
+        if (age <= tuning.speedHoldTime) return
+        val limit = (tuning.speedHoldDistance + 1.5 * (gpsDistanceFilter ?: 0.0)) / age
+        metrics.currentSpeed = min(metrics.currentSpeed, if (limit < tuning.stationarySpeed) 0.0 else limit)
     }
 
     private fun dopplerSpeed(r: LocationReading): Double? {

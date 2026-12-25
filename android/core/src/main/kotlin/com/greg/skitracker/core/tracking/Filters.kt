@@ -102,6 +102,9 @@ class SpeedEstimator {
         }
     }
 
+    /** Nach einer Lücke zählt der alte Wert nicht mehr für die Glättung. */
+    fun restartSmoothing() { current = 0.0 }
+
     fun resetCurrent() {
         current = 0.0
         recent.clear()

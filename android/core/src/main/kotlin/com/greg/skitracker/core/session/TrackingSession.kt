@@ -2,6 +2,7 @@ package com.greg.skitracker.core.session
 
 import com.greg.skitracker.core.domain.Resort
 import com.greg.skitracker.core.tracking.DayAnalyzer
+import com.greg.skitracker.core.tracking.DownhillRides
 import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.domain.Time
 import com.greg.skitracker.core.analysis.LiveTechnique
@@ -111,6 +112,8 @@ class TrackingSession(
     var powerSettings: () -> PowerSettings = { PowerSettings.standard }
     var automationSettings: () -> AutomationSettings = { AutomationSettings() }
     var resortRegion: ResortRegion? = null
+    /** Erkennt Talfahrten mit der Bahn, damit sie nicht als Abfahrt zählen. */
+    @Volatile var downhillRides: DownhillRides? = null
     var fallDetector = FallDetector()
     var onFall: ((FallDetector.Alert) -> Unit)? = null
     /** Weitergefahren, ohne zu antworten: Der Hinweis ist hinfällig. */
@@ -423,8 +426,12 @@ class TrackingSession(
         }
     }
 
+    /** Abschnitte bis jetzt, mit Talfahrten (wie `detectSegments` auf iOS). */
+    fun detectSegments(): List<Segment> = DayAnalyzer.liveSegments(dayPoints, mode.segmentTuning, downhillRides)
+
     private fun applyConfiguration(c: LocationConfiguration) {
         for (source in configurables) source.configuration = c
+        engine.gpsDistanceFilter = c.distanceFilter
         updateMotionPause()
     }
 
@@ -530,7 +537,7 @@ class TrackingSession(
         val f = fusion ?: return
         val d = day ?: return
         if (!plan.fusionEnabled || plan.fusion != SensorPlan.FusionTiming.AFTER_RUN) return
-        val run = DayAnalyzer.liveSegments(dayPoints, mode.segmentTuning).lastOrNull { it.kind == SegmentKind.RUN && it.end < time } ?: return
+        val run = detectSegments().lastOrNull { it.kind == SegmentKind.RUN && it.end < time } ?: return
         if (!fusionTriggered.add(run.start)) return
         recorder?.flush()
         val from = run.start - 60
@@ -558,7 +565,7 @@ class TrackingSession(
         val t = now()
         lastPublish = t
         if (state == State.RECORDING && t - lastDetection >= DETECTION_INTERVAL) {
-            segments = DayAnalyzer.liveSegments(dayPoints, mode.segmentTuning)
+            segments = detectSegments()
             lastDetection = t
             trackRevision++
         }
