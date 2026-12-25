@@ -89,13 +89,14 @@ class AutoBackupService(private val context: Context, private val store: DayStor
     private fun cleanUp() {
         val resolver = context.contentResolver
         val found = HashMap<String, Long>()
+        val sizes = HashMap<String, Long>()
         resolver.query(
-            collection, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME),
+            collection, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE),
             "${MediaStore.MediaColumns.RELATIVE_PATH} = ?", arrayOf(folder), null,
         )?.use { c ->
-            while (c.moveToNext()) found[c.getString(1)] = c.getLong(0)
+            while (c.moveToNext()) { found[c.getString(1)] = c.getLong(0); sizes[c.getString(1)] = c.getLong(2) }
         }
-        for (old in AutoBackup.outdated(found.keys.toList())) {
+        for (old in AutoBackup.outdated(sizes)) {
             found[old]?.let { resolver.delete(ContentUris.withAppendedId(collection, it), null, null) }
         }
     }

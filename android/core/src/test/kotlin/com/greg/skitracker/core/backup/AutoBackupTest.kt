@@ -25,4 +25,13 @@ class AutoBackupTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test fun automaticBackupsKeepTheMostCompleteOne() {
+        fun name(day: Int) = "Skitracker-Auto-2027-01-0$day-1700.json"
+        // Tag 4 bis 6 nach einem Datenverlust: viel kleiner
+        val files = mapOf(name(1) to 800L, name(2) to 900L, name(3) to 1000L, name(4) to 100L, name(5) to 200L, name(6) to 300L, "Skitracker-Backup-2027.json" to 5L)
+        assertEquals(listOf(name(1), name(2)), AutoBackup.outdated(files))
+        assertEquals(listOf(name(1)), AutoBackup.outdated(mapOf(name(1) to 1L, name(2) to 2L, name(3) to 3L, name(4) to 4L)))
+        assertTrue(AutoBackup.outdated(mapOf(name(1) to 9L)).isEmpty())
+    }
 }

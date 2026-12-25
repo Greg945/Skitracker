@@ -22,9 +22,15 @@ object AutoBackup {
     fun fileName(t: Time, zone: ZoneId = ZoneId.systemDefault()): String =
         PREFIX + format.format(Instant.ofEpochSecond(t.toLong()).atZone(zone)) + ".json"
 
-    /** Nur eigene Dateien, die ältesten zuerst; der Name sortiert nach Datum. */
-    fun outdated(names: List<String>): List<String> =
-        names.filter { it.startsWith(PREFIX) && it.endsWith(".json") }.sorted().dropLast(KEEP)
+    /**
+     * Nur eigene Dateien, die ältesten zuerst; der Name sortiert nach Datum. Die größte bleibt immer (wie iOS 4.17): Nach einem
+     * Datenverlust würden sonst drei neue Skitage die letzte vollständige Sicherung verdrängen.
+     */
+    fun outdated(sizes: Map<String, Long>): List<String> {
+        val own = sizes.filterKeys { it.startsWith(PREFIX) && it.endsWith(".json") }
+        val largest = own.entries.maxWithOrNull(compareBy<Map.Entry<String, Long>> { it.value }.thenBy { it.key })?.key
+        return own.keys.sorted().dropLast(KEEP).filter { it != largest }
+    }
 
     fun needsExport(dayCount: Int, lastExport: Time?, now: Time): Boolean =
         dayCount > 0 && now - (lastExport ?: Double.NEGATIVE_INFINITY) > EXPORT_REMINDER
@@ -36,7 +42,8 @@ object AutoBackup {
         val tmp = File(directory, target.name + ".tmp")
         tmp.writeText(text)
         if (!tmp.renameTo(target)) { target.delete(); tmp.renameTo(target) }
-        for (old in outdated(directory.list()?.toList() ?: emptyList())) File(directory, old).delete()
+        val files = directory.listFiles()?.associate { it.name to it.length() } ?: emptyMap()
+        for (old in outdated(files)) File(directory, old).delete()
         return target
     }
 }
