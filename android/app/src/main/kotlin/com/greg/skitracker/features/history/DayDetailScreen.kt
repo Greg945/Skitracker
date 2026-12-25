@@ -73,6 +73,7 @@ import com.greg.skitracker.core.analysis.ElevationProfile
 import com.greg.skitracker.core.analysis.MotionTechnique
 import com.greg.skitracker.core.analysis.SpeedHeatmap
 import com.greg.skitracker.core.analysis.SpeedScale
+import com.greg.skitracker.core.analysis.TopSpeedSlope
 import com.greg.skitracker.core.analysis.TurnAnalysis
 import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.map.MapTrack
@@ -254,6 +255,10 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
                     }
                 }
             }
+            // Gefälle an der schnellsten Stelle (nur Abfahrten)
+            val slope by produceState<TopSpeedSlope?>(null, segment, data.points.size) {
+                value = withContext(Dispatchers.Default) { c.terrain(data.day.resortID)?.let { TopSpeedSlope.of(segment, data.points, it) } }
+            }
             AppCard {
                 SectionTitle("Kennzahlen")
                 StatGrid(
@@ -264,8 +269,14 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
                         "Höchsttempo" to Format.speed(segment.maxSpeed),
                         "Ø Tempo" to Format.speed(segment.averageSpeed),
                         "Start" to Format.time(segment.start),
+                        slope?.let { "Gefälle bei der Spitze" to "${it.gradient.roundToInt()} %" },
+                        slope?.let { "Spitze am Hang" to "≈ ${Format.speed(it.speed)}" },
                     ),
                     columns = 3,
+                )
+                if (slope != null) Text(
+                    "Das GPS misst waagrecht, am Hang ist man etwas schneller: geschätzt aus dem Gefälle des Geländes. Das Höchsttempo bleibt der gemessene Wert.",
+                    style = MaterialTheme.typography.bodySmall, color = AppColors.textTertiary,
                 )
             }
             if (isRun && !data.day.isActive) {
