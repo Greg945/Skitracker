@@ -255,6 +255,17 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
         return store(analyzer(updated.mode).analyze(storedPoints(updated)), updated)
     }
 
+    /**
+     * Schließt einen liegen gebliebenen Tag ab (iOS 4.29/4.30). Seine Werte stehen seit dem letzten Speichern fest und bleiben,
+     * auch wenn der Engine-Zustand nicht mehr lesbar ist.
+     */
+    fun closeLeftover(day: DayRecord, end: Time): DayRecord {
+        val updated = (day(day.id) ?: day).copy(isActive = false, endDate = end)
+        File(dir(updated.id), ENGINE).delete()
+        save(updated)
+        return store(analyzer(updated.mode).analyze(storedPoints(updated)), updated)
+    }
+
     /** Speichert Abschnitte und die Zähler für die Liste. */
     @Synchronized
     fun store(result: DayAnalyzer.Result, day: DayRecord): DayRecord {

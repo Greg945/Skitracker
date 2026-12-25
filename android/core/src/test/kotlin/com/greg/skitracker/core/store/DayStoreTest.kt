@@ -155,6 +155,41 @@ class DayStoreTest {
             assertTrue(store.allDays().isEmpty())
         } finally { scope.cancel() }
     }
+    /** Gestern war der Akku leer: Heute beginnt kein Anhängsel an den alten Tag, und seine Werte bleiben (iOS 4.29/4.30). */
+    @Test
+    fun yesterdaysOpenDayIsClosedInsteadOfResumed() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val store = DayStore(tempDir())
+            val now = System.currentTimeMillis() / 1000.0
+            val yesterday = now - 26 * 3600
+            var day = store.startDay(yesterday)
+            val engine = com.greg.skitracker.core.tracking.TrackingEngine()
+            for (i in 0 until 40) engine.process(com.greg.skitracker.core.sensors.SensorEvent.Location(com.greg.skitracker.core.sensors.LocationReading(
+                yesterday + i, com.greg.skitracker.core.domain.GeoPoint(46.98 + i * 1e-4, 10.32), 2300.0, 5.0, 5.0, 11.0, 0.5)))
+            day = store.append(engine.drainPoints(), engine, day)
+            val distance = day.distance
+            assertTrue(distance > 100)
+            val empty = store.startDay(yesterday)
+
+            val session = TrackingSession(store, scope, { emptyList() }, now = { now })
+            session.restoreIfNeeded()
+            assertEquals(TrackingSession.State.IDLE, session.live.value.state)
+            val closed = store.day(day.id)!!
+            assertTrue(!closed.isActive && closed.pointCount == 40 && closed.distance == distance)
+            assertTrue(kotlin.math.abs(closed.endDate!! - (yesterday + 39)) < 1)
+            kotlin.test.assertNull(store.day(empty.id))
+        } finally { scope.cancel() }
+    }
+
+    @Test
+    fun openDayIsOnlyOverOnAnotherDay() {
+        val zone = java.time.ZoneId.of("Europe/Vienna")
+        fun at(d: Int, h: Int) = java.time.ZonedDateTime.of(2027, 1, d, h, 0, 0, 0, zone).toEpochSecond().toDouble()
+        assertTrue(!TrackingSession.isOver(at(5, 9), at(5, 15), zone))
+        assertTrue(!TrackingSession.isOver(at(5, 23), at(6, 0), zone))
+        assertTrue(TrackingSession.isOver(at(5, 16), at(6, 9), zone))
+    }
 }
 
 class SeasonTotalsTest {

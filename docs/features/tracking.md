@@ -50,7 +50,7 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
   denn Android beendet die App, wenn man ihr den Standort entzieht.
 - **Offener Tag von früher** (seit iOS 4.29): Ist der letzte Punkt nicht von heute und älter als 2 h (z. B. Akku leer), wird der Tag beim
   nächsten Öffnen mit dem letzten Punkt abgeschlossen statt fortgesetzt; ohne Punkte wird er gelöscht. Vorher lief er weiter und zwei
-  Tage wurden zu einem. Android prüfen.
+  Tage wurden zu einem. Android seit 4.29 gleich; dort öffnete „Zum Tag“ den fertigen Tag schon vorher direkt.
 - Scheitert der Start, bleibt kein leerer Skitag zurück (seit iOS 4.22, Android 4.22).
 - Höchster Punkt und Neustart der App mitten am Tag: siehe [Höhe](altitude.md).
 - Steht das GPS 20 s still und das Barometer ist ruhig, werden Stand-Punkte gesetzt (für gedrosseltes GPS).

@@ -302,10 +302,24 @@ class TrackingSession(
         begin(day)
     }
 
+    /** Offene Tage von früher abschließen, sonst liefe der alte Skitag heute weiter und zwei Tage würden zu einem (iOS 4.29). */
+    private fun closeOldDays(now: Time) {
+        for (day in store.allDays().filter { it.isActive }) {
+            val points = store.storedPoints(day)
+            if (!isOver(points.lastOrNull()?.timestamp ?: day.startDate, now)) continue
+            log("TAG", "Skitag vom ${java.time.Instant.ofEpochSecond(day.startDate.toLong()).atZone(java.time.ZoneId.systemDefault()).toLocalDate()} nachträglich abgeschlossen, ${points.size} Punkte")
+            runCatching {
+                val last = points.lastOrNull()
+                if (last != null) store.closeLeftover(day, last.timestamp) else store.delete(day)
+            }.onFailure { errorMessage = it.message }
+        }
+    }
+
     /** Nach einem Neustart der App eine laufende Aufzeichnung fortsetzen. */
-    suspend fun restoreIfNeeded() {
+    suspend fun restoreIfNeeded(now: Time = now()) {
         val day = synchronized(lock) {
             if (state != State.IDLE) return
+            closeOldDays(now)
             val d = store.activeDay() ?: return
             state = State.STARTING
             mode = d.mode
@@ -672,6 +686,14 @@ class TrackingSession(
     }
 
     companion object {
+        /** So lange nach dem letzten Punkt geht ein Skitag auch über Mitternacht weiter, s. */
+        const val RESUME_OVERNIGHT = 2 * 3600.0
+
+        /** Ob ein offener Tag nicht mehr von heute ist, z. B. weil gestern der Akku leer war. */
+        fun isOver(lastPoint: Time, now: Time, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Boolean {
+            fun date(t: Time) = java.time.Instant.ofEpochSecond(t.toLong()).atZone(zone).toLocalDate()
+            return date(lastPoint) != date(now) && now - lastPoint > RESUME_OVERNIGHT
+        }
         /** So lange darf man auf „Alles in Ordnung?“ antworten, bevor die Crew davon erfährt, s. */
         const val FALL_ANSWER_TIME = 90.0
         /** Live-Erkennung höchstens so oft, s. */
