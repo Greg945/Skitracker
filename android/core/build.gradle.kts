@@ -25,6 +25,8 @@ dependencies {
     testImplementation(libs.kotlin.test)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Liest die WebP-Kacheln des Geländemodells in den Tests
+    testRuntimeOnly(libs.imageio.webp)
 }
 
 // Die Replays der iOS-App sind die gemeinsamen Test-Daten beider Plattformen.

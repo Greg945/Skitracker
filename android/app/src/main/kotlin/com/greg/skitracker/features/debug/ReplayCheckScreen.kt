@@ -13,6 +13,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -21,16 +23,21 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.greg.skitracker.app.AppVersion
 import com.greg.skitracker.app.container
 import com.greg.skitracker.app.navigator
+import com.greg.skitracker.core.replay.PoorReception
 import com.greg.skitracker.core.replay.ReplayCheck
 import com.greg.skitracker.core.replay.ReplayLog
+import com.greg.skitracker.core.replay.hardness
 import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.AppText
@@ -48,9 +55,22 @@ private data class CheckResult(
     val problems: List<String> = emptyList(),
     val expected: ReplayLog.Expected? = null,
     val error: String? = null,
+    /** Härtetest je Stufe; leer, wenn er aus ist oder keine Piste erkannt wurde. */
+    val hardness: List<PoorReception.Hardness> = emptyList(),
 ) {
     val state: String get() = error ?: if (expected == null) "ohne Sollwerte" else if (problems.isEmpty()) "ok" else problems.joinToString("; ")
     val isGood: Boolean get() = error == null && problems.isEmpty()
+}
+
+private fun detail(h: PoorReception.Hardness): String {
+    fun range(value: (ReplayCheck.Outcome) -> Int): String {
+        val v = h.outcomes.map(value)
+        val low = v.minOrNull() ?: 0
+        val high = v.maxOrNull() ?: 0
+        return if (low == high) "$low" else "$low–$high"
+    }
+    fun share(v: Double) = Format.decimal(v * 100, 1) + " %"
+    return "${range { it.runs }} Abfahrten, ${range { it.lifts }} Lifte · daneben: Strecke ${share(h.distance)}, bergab ${share(h.descent)}"
 }
 
 /**
@@ -66,11 +86,13 @@ fun ReplayCheckScreen() {
     val live by c.tracking.live.collectAsState()
     val items = remember { c.assets.replays() }
     val results = remember { mutableStateMapOf<String, CheckResult>() }
+    var poor by rememberSaveable { mutableStateOf(false) }
     var running by remember { mutableStateOf<String?>(null) }
 
     fun check() {
         results.clear()
         running = items.firstOrNull()?.name ?: return
+        val testsPoorReception = poor
         scope.launch {
             val checker = ReplayCheck(c.store.analyzer)
             for (item in items) {
@@ -83,7 +105,9 @@ fun ReplayCheckScreen() {
                             val p = checker.problems(baro, e)
                             p + checker.problems(gps, e).filter { it !in p }.map { "Nur GPS: $it" }
                         } ?: emptyList()
-                        CheckResult(baro, gps, problems, log.header.expected)
+                        // Abseits echter Pisten fehlen Trassen und Gelände, dort sagt der Härtetest nichts über das Skigebiet
+                        val hardness = if (testsPoorReception && gps.matchedRuns > 0) PoorReception.levels.map { checker.hardness(log, gps, it) } else emptyList()
+                        CheckResult(baro, gps, problems, log.header.expected, hardness = hardness)
                     }.getOrElse { CheckResult(error = it.message ?: "Fehler") }
                 }
             }
@@ -94,7 +118,9 @@ fun ReplayCheckScreen() {
     fun report(): String {
         fun line(o: ReplayCheck.Outcome) = "${o.runs} Abfahrten (${o.matchedRuns} mit Piste), ${o.lifts} Lifte, ${o.distance.toInt()} m, ${o.descent.toInt()} hm, ${Format.speed(o.maxSpeed)}"
         return "Skitracker ${AppVersion.display}\n" + items.mapNotNull { item ->
-            results[item.name]?.let { r -> "\n${item.displayName}: ${r.state}" + if (r.error == null) "\n  Barometer: ${line(r.baro)}\n  nur GPS:   ${line(r.gps)}" else "" }
+            results[item.name]?.let { r -> "\n${item.displayName}: ${r.state}" + (if (r.error == null) "\n  Barometer: ${line(r.baro)}\n  nur GPS:   ${line(r.gps)}" else "") + r.hardness.joinToString("") {
+                "\n  GPS ${it.level.title}: ${it.exact} von ${it.outcomes.size} genau, ${detail(it)}"
+            } }
         }.joinToString("\n")
     }
 
@@ -115,6 +141,13 @@ fun ReplayCheckScreen() {
                         bad == 0 -> "Alles in Ordnung."
                         else -> "$bad von ${results.size} weichen ab."
                     }, fontSize = 15.sp, color = AppColors.textSecondary)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Härtetest: schlechter Empfang", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+                            Text("Stört das GPS in vier Stufen, je dreimal, ohne Barometer. Dauert länger.", fontSize = 13.sp, color = AppColors.textSecondary)
+                        }
+                        Switch(poor, { poor = it }, enabled = running == null, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.accent))
+                    }
                     PrimaryButton(if (running == null) "Alle prüfen" else "Rechnet ${results.size + 1} von ${items.size} …", Modifier.fillMaxWidth(),
                         enabled = running == null && items.isNotEmpty() && !live.isRecording) { check() }
                 }
@@ -146,6 +179,15 @@ fun ReplayCheckScreen() {
                         Value("Höchsttempo", r.expected?.let { "Soll " + Format.speed(it.maxSpeed) }) { Format.speed(it.maxSpeed) }
                         Value("Punkte", "${r.baro.rejected} verworfen") { "${it.points}" }
                         Value("Rechenzeit", Format.decimal(r.baro.seconds, 2) + " s") { "" }
+                        if (r.hardness.isNotEmpty()) Text("Bei schlechtem Empfang", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                        for (h in r.hardness) Column(Modifier.semantics(mergeDescendants = true) {}) {
+                            Row {
+                                Text("GPS auf ${h.level.title} genau", Modifier.weight(1f), fontSize = 14.sp, color = AppColors.textPrimary)
+                                Text("${h.exact} von ${h.outcomes.size} genau richtig", fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                    color = if (h.exact == h.outcomes.size) AppColors.success else AppColors.textPrimary)
+                            }
+                            Text(detail(h), fontSize = 13.sp, color = AppColors.textSecondary)
+                        }
                     }
                 }
             }

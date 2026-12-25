@@ -4,6 +4,7 @@ import com.greg.skitracker.core.Fixtures
 import com.greg.skitracker.core.tracking.DayAnalyzer
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class ReplayCheckTest {
@@ -22,5 +23,20 @@ class ReplayCheckTest {
             checked++
         }
         assertTrue(checked >= 2)
+    }
+
+    /** Schlechter Empfang ohne Barometer: Am echten Tag bleiben alle Abfahrten und Lifte erhalten (iOS 4.69). */
+    @Test
+    fun poorReceptionKeepsRunsAndLifts() {
+        val log = Fixtures.replay("ischgl_real_day.skireplay")
+        val check = ReplayCheck(DayAnalyzer(resortFor = { Fixtures.ischgl }, terrain = Fixtures.terrain))
+        val normal = check.run(log, usesBarometer = false)
+        for (level in PoorReception.levels) {
+            assertEquals(level.apply(log, 1).entries, level.apply(log, 1).entries)
+            assertNotEquals(level.apply(log, 1).entries, level.apply(log, 2).entries)
+            val result = check.hardness(log, normal, level)
+            assertEquals(result.outcomes.size, result.exact, level.title)
+            assertTrue(result.distance < 0.03 && result.descent < 0.08, "${level.title}: ${result.distance} ${result.descent}")
+        }
     }
 }

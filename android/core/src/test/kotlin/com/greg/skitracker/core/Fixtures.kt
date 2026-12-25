@@ -1,12 +1,14 @@
 package com.greg.skitracker.core
 
 import com.greg.skitracker.core.domain.Resort
+import com.greg.skitracker.core.geo.TerrainTiles
 import com.greg.skitracker.core.replay.ReplayLog
 import com.greg.skitracker.core.replay.ReplayParser
 import com.greg.skitracker.core.resort.ResortParser
 import com.greg.skitracker.core.tracking.TrackPoint
 import com.greg.skitracker.core.tracking.TrackingEngine
 import java.io.File
+import javax.imageio.ImageIO
 
 /** Gemeinsame Test-Daten aus der iOS-App (Replays, Ischgl-Paket). */
 object Fixtures {
@@ -32,6 +34,15 @@ object Fixtures {
             File(dir, "ischgl.runs.geojson").readText(),
             File(dir, "ischgl.lifts.geojson").readText(),
         )
+    }
+
+    /** Das mitgelieferte Geländemodell. */
+    val terrain: TerrainTiles by lazy {
+        TerrainTiles(File(resortDir, "ischgl/ischgl.terrain.pmtiles").readBytes()) { bytes ->
+            ImageIO.read(bytes.inputStream())?.let { img ->
+                TerrainTiles.Image(img.width, img.height, img.getRGB(0, 0, img.width, img.height, null, 0, img.width))
+            }
+        }
     }
 
     /** Spielt ein Replay durch die Engine und gibt Engine und Punkte zurück. */

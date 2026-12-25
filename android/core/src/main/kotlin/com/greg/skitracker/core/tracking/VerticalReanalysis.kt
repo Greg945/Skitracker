@@ -47,6 +47,9 @@ object VerticalReanalysis {
         /** Fehler der Geländehöhe: fester Teil (Lift über dem Boden), m, und je Meter Lagefehler (Hangneigung). */
         val groundError: Double = 6.0,
         val groundErrorPerMeter: Double = 0.3,
+        /** Der mittlere Unterschied Gelände–GPS (Median) darf höchstens so groß sein wie dieses Vielfache der gemeldeten Genauigkeit,
+         *  sonst passt das Modell nicht zur Aufnahme. */
+        val maxPoorDeviation: Double = 1.2,
     )
 
     /**
@@ -58,7 +61,8 @@ object VerticalReanalysis {
         terrain: com.greg.skitracker.core.geo.ElevationModel, tuning: TerrainTuning = TerrainTuning(),
     ): List<Double> {
         val out = heights.toMutableList()
-        var changed = false
+        val deviations = mutableListOf<Double>()
+        val accuracies = mutableListOf<Double>()
         for (k in fixes.indices) {
             val p = points[fixes[k]]
             val accuracy = p.gpsVerticalAccuracy ?: continue
@@ -68,9 +72,11 @@ object VerticalReanalysis {
             val share = min((accuracy - tuning.poorAccuracyFrom) / (tuning.poorAccuracyFull - tuning.poorAccuracyFrom), 1.0) *
                 accuracy * accuracy / (accuracy * accuracy + error * error)
             out[k] += share * (ground + tuning.phoneHeight - heights[k])
-            changed = true
+            deviations += abs(ground + tuning.phoneHeight - heights[k])
+            accuracies += accuracy
         }
-        return if (changed) movingAverage(out, times, SMOOTHING_HALF_WIDTH) else heights
+        if (deviations.isEmpty() || VerticalEstimator.median(deviations) > tuning.maxPoorDeviation * VerticalEstimator.median(accuracies)) return heights
+        return movingAverage(out, times, SMOOTHING_HALF_WIDTH)
     }
 
     /** Unterschied Gelände minus GPS je Fix, geglättet und über Liftfahrten linear verbunden; null = Gelände passt nicht (wie iOS 4.18). */
@@ -138,8 +144,8 @@ object VerticalReanalysis {
                 tuning.isReliable(p.gpsVerticalAccuracy) ||
                     p.altitudeSource == AltitudeSource.GPS && (
                         tuning.usableAccuracy(p.gpsVerticalAccuracy) != null ||
-                            // Unbrauchbar ungenau, aber dann zählt fast nur das Gelände (`groundedHeights`)
-                            terrain != null && (p.gpsVerticalAccuracy ?: 0.0) > 0
+                            // Noch ungenauer: geglättet immer noch viel besser als eine stehende Höhe
+                            (p.gpsVerticalAccuracy ?: 0.0) > 0
                         )
                 )
         }
