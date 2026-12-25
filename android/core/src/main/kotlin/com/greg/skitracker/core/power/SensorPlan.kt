@@ -18,7 +18,7 @@ data class SensorPlan(
     /** GPS im Lift, wenn [throttleInLift]. */
     val liftGPS: LocationConfiguration = LocationConfiguration.idle,
     /** GPS in der Auto-Pause. */
-    val pauseGPS: LocationConfiguration = LocationConfiguration(LocationConfiguration.Accuracy.HUNDRED_METERS, 100.0),
+    val pauseGPS: LocationConfiguration = LocationConfiguration.idle,
     val throttleInLift: Boolean = true,
     val autoPause: Boolean = true,
     val motion: MotionLevel = MotionLevel.BASIC,

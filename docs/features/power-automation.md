@@ -30,7 +30,7 @@ Spart Akku durch angepasste GPS-Raten und startet/stoppt optional automatisch.
   Sparprofil wechseln (Standard Akku-Sparer, „Maximal für heute“ endet dann). Prüfung höchstens 1× pro Minute;
   Banner auf Heute nennt den Grund. Lädt der Akku wieder über die Grenze, bleibt das Sparen bis zum Ende der Aufzeichnung.
 - Raus aus dem Lift nach 8 s ohne Steigen, Auto-Pause nach 2 min Stillstand, Aufwachen per Tempo,
-  Höhenänderung ≥ 4 m oder Aktivität. Seit iOS 4.28 (Android ⏳) weckt auch der Ort: mehr als 50 m und mehr als die gemeldete
+  Höhenänderung ≥ 4 m oder Aktivität. Seit iOS 4.28 und Android 4.28 weckt auch der Ort: mehr als 50 m und mehr als die gemeldete
   Genauigkeit vom Beginn der Pause entfernt. Grobe Ortungen haben oft kein Tempo, ohne Barometer fehlt die Höhenänderung, dann bliebe
   nur die Geh-Erkennung. Absicherung: In den Replays weckte schon vorher immer etwas anderes, höchstens ein Aufwachen mehr am Tag. Mindestabstand in der Pause jetzt 50 statt 100 m (Ausgewogen, Technik).
 - Bewegungssensoren, die im Lift ruhen (z. B. „Technik“), starten schon, sobald es im Lift 3 s lang nicht mehr

@@ -144,6 +144,9 @@ class PowerPolicy(settings: PowerSettings = PowerSettings.standard, var tuning: 
         val liftEndingWindow: Double = 3.0,
         val wakeSpeed: Double = 1.5,
         val wakeAltitudeChange: Double = 4.0,
+        /** So weit (m, und weiter als die gemeldete Genauigkeit) vom Ort der Pause weckt auch ohne Tempo: Grobe Ortungen haben oft
+         *  keins, und ohne Barometer fehlt die Höhenänderung. Umsonst wecken kostet 2 min GPS, Verschlafen die Abfahrt (iOS 4.28). */
+        val wakeDistance: Double = 50.0,
         val minSwitchInterval: Double = 20.0,
         /** Höhe kommt aus dem GPS: längere Fenster, sonst täuscht das GPS-Rauschen einen Lift vor oder beendet ihn. */
         val gpsLiftWindow: Double = 60.0,
@@ -171,6 +174,8 @@ class PowerPolicy(settings: PowerSettings = PowerSettings.standard, var tuning: 
     private var lastSwitch: Time? = null
     private var stillSince: Time? = null
     private var stillAltitude: Double? = null
+    /** Ort, an dem die Pause begann. */
+    private var stillAt: GeoPoint? = null
     private val altitudes = mutableListOf<Pair<Time, Double>>()
     val vertical = VerticalEstimator()
     private var seenModeChanges = 0
@@ -204,10 +209,10 @@ class PowerPolicy(settings: PowerSettings = PowerSettings.standard, var tuning: 
                 if (gpsMode) recordAltitude(time)
                 r.speed?.let { lastSpeed = it }
                 val v = r.speed ?: lastSpeed ?: 0.0
-                if (v >= tuning.wakeSpeed && state == State.STATIONARY) wake(time)
+                if (state == State.STATIONARY && (v >= tuning.wakeSpeed || movedAway(r))) wake(time)
                 if (v < tuning.stationarySpeed) {
                     if (stillSince == null) {
-                        stillSince = time; stillAltitude = altitudes.lastOrNull()?.second
+                        stillSince = time; stillAltitude = altitudes.lastOrNull()?.second; stillAt = r.coordinate
                     }
                 } else if (v >= tuning.wakeSpeed || state != State.STATIONARY) {
                     stillSince = null
@@ -253,9 +258,16 @@ class PowerPolicy(settings: PowerSettings = PowerSettings.standard, var tuning: 
         if (stillSince != null && stillAltitude == null) stillAltitude = h
     }
 
+    private fun movedAway(r: com.greg.skitracker.core.sensors.LocationReading): Boolean {
+        val at = stillAt ?: return false
+        if (r.horizontalAccuracy < 0) return false
+        return GeoMath.distance(at, r.coordinate) > max(tuning.wakeDistance, r.horizontalAccuracy)
+    }
+
     private fun wake(time: Time) {
         stillSince = null
         stillAltitude = null
+        stillAt = null
         set(State.MOVING, time)
     }
 

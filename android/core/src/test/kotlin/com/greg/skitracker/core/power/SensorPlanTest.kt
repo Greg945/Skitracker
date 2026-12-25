@@ -128,4 +128,21 @@ class SensorPlanTest {
         assertTrue(abs(SensorPlan.template(PowerProfile.PRECISE).rawMegabytesPerHour - 15.8) < 0.2)
         assertEquals(0.0, SensorPlan.template(PowerProfile.BALANCED).rawMegabytesPerHour)
     }
+
+    /** Nach der Hütte ohne Barometer: Grobe Ortungen ohne Tempo wecken über den Ort, Zittern in der Hütte nicht (iOS 4.28). */
+    @Test
+    fun coarseFixesWithoutSpeedWakeFromAPause() {
+        val policy = PowerPolicy(tuning = PowerPolicy.Tuning(vertical = com.greg.skitracker.core.tracking.VerticalTuning(usesBarometer = false)))
+        val t0 = 1_800_000_000.0
+        val hut = com.greg.skitracker.core.domain.GeoPoint(46.98, 10.32)
+        fun fix(s: Double, meters: Double, accuracy: Double, speed: Double?) = com.greg.skitracker.core.sensors.SensorEvent.Location(
+            com.greg.skitracker.core.sensors.LocationReading(t0 + s, com.greg.skitracker.core.geo.GeoMath.destination(hut, 90.0, meters),
+                altitude = 2300.0, horizontalAccuracy = accuracy, verticalAccuracy = 8.0, speed = speed))
+        for (s in 0..130) policy.process(fix(s.toDouble(), 0.0, 6.0, 0.0))
+        kotlin.test.assertEquals(PowerPolicy.State.STATIONARY, policy.state)
+        policy.process(fix(600.0, 70.0, 100.0, null))   // Zittern: näher als die gemeldete Genauigkeit
+        kotlin.test.assertEquals(PowerPolicy.State.STATIONARY, policy.state)
+        policy.process(fix(900.0, 120.0, 65.0, null))
+        kotlin.test.assertEquals(PowerPolicy.State.MOVING, policy.state)
+    }
 }
