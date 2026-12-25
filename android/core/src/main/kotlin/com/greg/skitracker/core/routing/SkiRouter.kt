@@ -188,32 +188,68 @@ class SkiNetwork(resort: Resort, val tuning: Tuning = Tuning()) {
 
     data class Hop(val from: GeoPoint, val to: GeoPoint, val kind: EdgeKind, val distance: Double, val time: Double)
 
-    /** Schnellster Weg vom Standort zu einem der Zielknoten. null, wenn kein Weg existiert.
-     *  [avoiding]: heute geschlossene Lifte und Pisten (`groupKey`). */
-    fun route(start: GeoPoint, goals: List<Int>, ability: Ability, avoiding: Set<String> = emptySet()): List<Hop>? {
-        val goalSet = goals.toHashSet()
-        if (goalSet.isEmpty()) return null
+    /** Einstieg ins Netz: Knoten um den Standort mit der Zeit dorthin. */
+    fun starts(p: GeoPoint): List<Pair<Int, Double>> =
+        near(p, tuning.startRadius).map { it to GeoMath.distance(p, nodes[it].point) / tuning.walkSpeed * 0.5 }
+
+    /** Fahrzeiten ab einem Start zu allen Knoten (Dijkstra), wie `SkiNetwork.Search` (iOS 4.24). */
+    class Search internal constructor(private val best: DoubleArray, private val prev: IntArray, private val prevEdge: Array<Edge?>) {
+        var reached: Int? = null; internal set
+        /** Knoten mit der längsten Fahrzeit. */
+        var farthest: Int? = null; internal set
+
+        fun cost(node: Int): Double = best[node]
+
+        /** Weg zum Knoten, leer am Start selbst. */
+        fun hops(goal: Int, net: SkiNetwork): List<Hop> {
+            val hops = ArrayList<Hop>()
+            var node = goal
+            while (prev[node] >= 0) {
+                val e = prevEdge[node] ?: break
+                hops += Hop(net.nodes[prev[node]].point, net.nodes[node].point, e.kind, e.distance, e.time)
+                node = prev[node]
+            }
+            return hops.reversed()
+        }
+    }
+
+    /** [goals]: Suche endet beim ersten erreichten; leer = überallhin. */
+    fun search(starts: List<Pair<Int, Double>>, goals: Set<Int> = emptySet(), ability: Ability, avoiding: Set<String> = emptySet()): Search =
+        search(starts, goals) { e ->
+            when (val k = e.kind) {
+                is EdgeKind.Piste -> ability.allows(k.difficulty) && k.key !in avoiding
+                is EdgeKind.Lift -> k.key !in avoiding
+                EdgeKind.Walk -> true
+            }
+        }
+
+    /** Nur auf dieser Piste, mit Übergängen zwischen ihren Teilstücken. */
+    fun search(starts: List<Pair<Int, Double>>, along: String, ability: Ability? = null): Search {
+        fun isOn(node: Int) = edges[node].any { (it.kind as? EdgeKind.Piste)?.key == along }
+        return search(starts, emptySet()) { e ->
+            when (val k = e.kind) {
+                is EdgeKind.Piste -> k.key == along && (ability == null || ability.allows(k.difficulty))
+                is EdgeKind.Lift -> false
+                EdgeKind.Walk -> isOn(e.to)
+            }
+        }
+    }
+
+    private fun search(starts: List<Pair<Int, Double>>, goals: Set<Int>, allows: (Edge) -> Boolean): Search {
         val best = DoubleArray(nodes.size) { Double.POSITIVE_INFINITY }
         val prev = IntArray(nodes.size) { -1 }
         val prevEdge = arrayOfNulls<Edge>(nodes.size)
+        val s = Search(best, prev, prevEdge)
         // Gleiche Kosten: kleinerer Knoten zuerst, damit das Ergebnis eindeutig ist
         val heap = java.util.PriorityQueue<Pair<Double, Int>>(compareBy({ it.first }, { it.second }))
-        for (j in near(start, tuning.startRadius)) {
-            val t = GeoMath.distance(start, nodes[j].point) / tuning.walkSpeed * 0.5
-            if (t < best[j]) { best[j] = t; heap += t to j }
-        }
-        var reached: Int? = null
+        for ((j, t) in starts) if (t < best[j]) { best[j] = t; heap += t to j }
         while (heap.isNotEmpty()) {
             val (cost, node) = heap.poll()
             if (cost > best[node]) continue
-            if (node in goalSet) { reached = node; break }
+            s.farthest = node
+            if (node in goals) { s.reached = node; break }
             for (e in edges[node]) {
-                val k = e.kind
-                when (k) {
-                    is EdgeKind.Piste -> if (!ability.allows(k.difficulty) || k.key in avoiding) continue
-                    is EdgeKind.Lift -> if (k.key in avoiding) continue
-                    EdgeKind.Walk -> {}
-                }
+                if (!allows(e)) continue
                 val c = cost + e.time
                 if (c < best[e.to]) {
                     best[e.to] = c; prev[e.to] = node; prevEdge[e.to] = e
@@ -221,16 +257,18 @@ class SkiNetwork(resort: Resort, val tuning: Tuning = Tuning()) {
                 }
             }
         }
-        val goal = reached ?: return null
-        val hops = ArrayList<Hop>()
-        var node = goal
-        while (prev[node] >= 0) {
-            val e = prevEdge[node] ?: break
-            hops += Hop(nodes[prev[node]].point, nodes[node].point, e.kind, e.distance, e.time)
-            node = prev[node]
-        }
+        return s
+    }
+
+    /** Schnellster Weg vom Standort zu einem der Zielknoten. null, wenn kein Weg existiert.
+     *  [avoiding]: heute geschlossene Lifte und Pisten (`groupKey`). */
+    fun route(start: GeoPoint, goals: List<Int>, ability: Ability, avoiding: Set<String> = emptySet()): List<Hop>? {
+        if (goals.isEmpty()) return null
+        val found = search(starts(start), goals.toHashSet(), ability, avoiding)
+        val goal = found.reached ?: return null
+        val hops = found.hops(goal, this)
         if (hops.isEmpty()) return listOf(Hop(start, nodes[goal].point, EdgeKind.Walk, GeoMath.distance(start, nodes[goal].point), 0.0))
-        return hops.reversed()
+        return hops
     }
 
     companion object {

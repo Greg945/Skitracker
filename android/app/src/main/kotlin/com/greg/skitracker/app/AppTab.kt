@@ -56,6 +56,8 @@ class AppRouter {
     var showsLifts by mutableStateOf(false)
     /** Ziel, das ein anderer Bildschirm für „Navi“ vorgibt (z. B. „Hinführen“ zur nächsten Piste). */
     var pendingGoal by mutableStateOf<com.greg.skitracker.core.routing.NavigationService.Goal?>(null)
+    /** Runde über neue Pisten, die ein anderer Bildschirm vorgibt (Stunden). */
+    var pendingTourHours by mutableStateOf<Int?>(null)
 
     /** Öffnet „Navi“ mit diesem Ziel. */
     fun guide(goal: com.greg.skitracker.core.routing.NavigationService.Goal) {

@@ -1,6 +1,6 @@
 # Navigation auf der Piste
 
-**Stand:** iOS ✅ seit 3.0, Ansagen und Ziele bei Freunden seit 4.0, Startort wählen seit 4.2, Runde über neue Pisten seit 4.24 (Android ⏳) · Android ✅ seit 0.4 (Build 11), Ansagen, Hütten/WCs, Heimweg und Umfahren von Geschlossenem seit 0.8 (Build 27), Ziele bei Freunden (Hinführen) seit 1.0, Startort seit 4.2 (Build 36, ohne Punkt auf der Karte)
+**Stand:** iOS ✅ seit 3.0, Ansagen und Ziele bei Freunden seit 4.0, Startort wählen seit 4.2, Runde über neue Pisten seit 4.24 · Android ✅ seit 0.4 (Build 11), Ansagen, Hütten/WCs, Heimweg und Umfahren von Geschlossenem seit 0.8 (Build 27), Ziele bei Freunden (Hinführen) seit 1.0, Startort seit 4.2 (Build 36, ohne Punkt auf der Karte), Runde über neue Pisten seit 4.24 (Build 61, mit dem Farbfix von iOS 4.80)
 
 ## Was es tut
 Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Nieve) und führt unterwegs auf Heute:

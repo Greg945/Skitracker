@@ -41,6 +41,8 @@ class NavigationService(
     sealed interface Goal {
         data class Group(val key: String) : Goal
         data class Point(val point: GeoPoint, val title: String) : Goal
+        /** Runde über diese Pisten, in dieser Reihenfolge (iOS 4.24). */
+        data class Tour(val keys: List<String>) : Goal
     }
 
     /** Ort, zu dem man fahren kann (Hütte, WC, Talstation). */
@@ -57,6 +59,8 @@ class NavigationService(
         val reroutes: Int = 0,
         /** Ansagen sprechen. */
         val speaks: Boolean = true,
+        /** Runde über neue Pisten statt eines Ziels. */
+        val isTour: Boolean = false,
     ) {
         val isActive: Boolean get() = route != null
     }
@@ -79,8 +83,8 @@ class NavigationService(
     private var saidArrived = false
     @Volatile private var rerouting = false
     private var lastReroute = Double.NEGATIVE_INFINITY
-    /** Fester Zielpunkt statt Piste oder Lift (Freund, Treffpunkt, Hütte). */
-    private var goalPoint: Goal.Point? = null
+    /** Fester Zielpunkt oder Runde statt Piste oder Lift (Freund, Treffpunkt, Hütte). */
+    private var goalPoint: Goal? = null
     /** Zählt hoch, wenn jemand eine Route startet oder beendet. */
     @Volatile private var startCount = 0
 
@@ -112,20 +116,31 @@ class NavigationService(
         val ability = _state.value.ability
         val closed = closedGroups()
         return withContext(Dispatchers.Default) {
+            var tourCount = 0
             val hops = when (goal) {
                 // Zum gewählten Ziel selbst darf man auch, wenn es zu ist.
                 is Goal.Group -> net.route(start, net.goalNodes(goal.key), ability, closed - goal.key)
                 is Goal.Point -> net.route(start, net.near(goal.point, POINT_GOAL_RADIUS), ability, closed)
+                is Goal.Tour -> PisteTour.along(goal.keys, net, start, ability, closed)?.also { tourCount = it.keys.size }?.hops
             }
             val title = when (goal) {
                 is Goal.Group -> resort.titleForGroup(goal.key)
                 is Goal.Point -> goal.title
+                is Goal.Tour -> tourTitle(tourCount)
             }
             hops?.let { SkiRoute(it, resort, title) }
         }
     }
 
     suspend fun preview(key: String, start: GeoPoint, resort: Resort): SkiRoute? = preview(Goal.Group(key), start, resort)
+
+    /** Runde über Pisten, die noch fehlen: so viele wie möglich in dieser Zeit (reine Fahrzeit), nur offene und passend zum Können. */
+    suspend fun planTour(wanted: Set<String>, start: GeoPoint, resort: Resort, maxTime: Double, maxCount: Int = 12): PisteTour? {
+        val net = prepare(resort)
+        val ability = _state.value.ability
+        val closed = closedGroups()
+        return withContext(Dispatchers.Default) { PisteTour.plan(net, start, wanted, ability, closed, maxTime, maxCount) }
+    }
 
     /** Schnellster Weg zu einem dieser Orte (nächste Hütte, nächstes WC). Luftlinie sagt am Berg wenig, deshalb wird
      *  zu jedem geplant. */
@@ -162,15 +177,15 @@ class NavigationService(
         saidArrived = false
         val s = _state.value
         val key = (goal as? Goal.Group)?.key
-        goalPoint = goal as? Goal.Point
-        _state.value = s.copy(route = route, goalKey = key, progress = location?.let { route.progress(it) }, cue = s.cue + 1)
+        goalPoint = goal.takeIf { it !is Goal.Group }
+        _state.value = s.copy(route = route, goalKey = key, progress = location?.let { route.progress(it) }, cue = s.cue + 1, isTour = goal is Goal.Tour)
     }
 
     fun stop() {
         startCount++
         goalPoint = null
         stopSpeaking()
-        _state.value = _state.value.copy(route = null, goalKey = null, progress = null)
+        _state.value = _state.value.copy(route = null, goalKey = null, progress = null, isTour = false)
     }
 
     /** Neuer Standort: Fortschritt, Hinweise, bei Bedarf neu planen. */
@@ -197,9 +212,16 @@ class NavigationService(
             say(NavigationVoice.Moment.Ahead(next), route.steps.getOrNull(p.stepIndex + 1))
         }
         _state.value = s.copy(progress = p, cue = cue)
-        val goal: Goal = goalPoint ?: s.goalKey?.let { Goal.Group(it) } ?: return
+        var goal: Goal = goalPoint ?: s.goalKey?.let { Goal.Group(it) } ?: return
         // Im Lift kann man nicht abbiegen, und unter ihm liegen fremde Pisten (iOS 4.23)
         if (p.offRoute > SkiRoute.OFF_ROUTE_LIMIT && !isOnLift() && !rerouting && now() - lastReroute >= REROUTE_INTERVAL) {
+            val current = goal
+            if (current is Goal.Tour) {
+                // Schon gefahrene Pisten der Runde nicht noch einmal ansteuern
+                val left = route.remaining(current.keys, p.along)
+                if (left.isEmpty()) return
+                goal = Goal.Tour(left)
+            }
             rerouting = true
             lastReroute = now()
             val started = startCount
@@ -225,6 +247,8 @@ class NavigationService(
     companion object {
         /** Umkreis, in dem ein Punkt neben der Piste noch als Ziel erreichbar ist, m. */
         const val POINT_GOAL_RADIUS = 150.0
+        fun tourTitle(count: Int) = if (count == 1) "1 neue Piste" else "$count neue Pisten"
+
         /** Höchstens so oft neu planen, s. */
         const val REROUTE_INTERVAL = 8.0
     }

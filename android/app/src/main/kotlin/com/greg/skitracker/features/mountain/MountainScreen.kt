@@ -215,7 +215,7 @@ fun MountainScreen() {
                     Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs))
                 if (router.showsLifts) LiftsPage(resort, totals) else PistesPage(resort, totals)
             }
-            MountainPage.NAVIGATE -> NavigatePage(resort)
+            MountainPage.NAVIGATE -> NavigatePage(resort, totals?.collection?.items.orEmpty().filter { !it.driven }.map { it.key }.toSet())
         }
     }
 }
@@ -386,18 +386,27 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
             ColorBars(col.levels.map { ColorBarItem(it.level.name, it.done, it.total, it.level.color) })
         }
         val here = me?.takeIf { resort.manifest.contains(it) } ?: fallbackStart(resort)
-        col.nearestUndriven(here, resort)?.let { (item, distance) ->
+        // Schnellste noch fehlende Piste nach Fahrzeit, nicht nach Luftlinie (iOS 4.24). Neu bei rund 200 m, anderem Können oder Stand.
+        val navState by c.navigation.state.collectAsState()
+        val closedNow = c.navigation.closedGroups()
+        val nextKey = listOf(Math.round(here.latitude * 500), Math.round(here.longitude * 350), navState.ability, closedNow, col.drivenCount)
+        val next by produceState<Pair<PisteCollection.Item, Double>?>(null, nextKey) {
+            val missing = col.items.filter { !it.driven }
+            val tour = c.navigation.planTour(missing.map { it.key }.toSet(), here, resort, 6 * 3600.0, maxCount = 1)
+            value = tour?.let { t -> missing.firstOrNull { it.key == t.keys.firstOrNull() }?.let { it to t.timeToFirst } }
+        }
+        next?.takeIf { !it.first.driven }?.let { (item, time) ->
             Box {
                 AppCard(fill = AppColors.violet) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                         Icon(Icons.Filled.Flag, null, tint = Color.White.copy(alpha = 0.75f), modifier = Modifier.size(14.dp))
-                        Text("Nächste offene Piste", style = AppText.eyebrow, color = Color.White.copy(alpha = 0.75f))
+                        Text("Schnellste neue Piste", style = AppText.eyebrow, color = Color.White.copy(alpha = 0.75f))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                         PisteDot(item.difficulty.color, 18.dp)
                         Column {
                             Text(item.title, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                            Text("${Format.distance(distance)} entfernt", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.75f))
+                            Text("in etwa ${maxOf(1, Math.round(time / 60).toInt())} min dort, ohne Anstehen", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.75f))
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -407,6 +416,10 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
                         }
                         SecondaryButton("Details", Modifier.weight(1f), Icons.Filled.Info) { nav.push(Screen.Element(item.key)) }
                     }
+                    Text("Runde über mehrere neue Pisten", Modifier.fillMaxWidth().pressable {
+                        c.router.pendingTourHours = 2
+                        c.router.mountainPage = MountainPage.NAVIGATE
+                    }.padding(vertical = Spacing.s), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
                 Box(Modifier.align(Alignment.TopEnd).offset(x = -Spacing.l, y = -Spacing.l)) {
                     Doodle(DoodleKind.PEAK_FLAG, 56.dp, ink = AppColors.ink, blob = AppColors.marker, tilt = 10f)
@@ -452,7 +465,7 @@ private fun Checklist(items: List<PisteCollection.Item>) {
 // MARK: Navi
 
 @Composable
-private fun NavigatePage(resort: Resort) {
+private fun NavigatePage(resort: Resort, undriven: Set<String>) {
     val context = LocalContext.current
     val c = context.container
     val state by c.navigation.state.collectAsState()
@@ -490,7 +503,17 @@ private fun NavigatePage(resort: Resort) {
             goal = found?.first; route = found?.second; failed = found == null
         }
     }
+    /** So viele neue Pisten wie möglich in 1 bis 3 Stunden (iOS 4.24). */
+    fun planTour(hours: Int) {
+        planning = true; failed = false; goal = null
+        scope.launch {
+            val tour = c.navigation.planTour(undriven, start, resort, hours * 3600.0)
+            if (goal != null) return@launch   // inzwischen selbst ein Ziel angetippt
+            if (tour != null) plan(NavigationService.Goal.Tour(tour.keys.toList())) else { planning = false; failed = true }
+        }
+    }
     LaunchedEffect(Unit) { c.router.pendingGoal?.let { c.router.pendingGoal = null; plan(it) } }
+    LaunchedEffect(undriven.isNotEmpty()) { if (undriven.isNotEmpty()) c.router.pendingTourHours?.let { c.router.pendingTourHours = null; planTour(it) } }
     LaunchedEffect(state.ability, origin) { goal?.let { g -> if (route != null) plan(g) } }
     val destinations = remember(resort, query) {
         val seen = HashSet<String>()
@@ -552,6 +575,16 @@ private fun NavigatePage(resort: Resort) {
                 }
             }
             if (failed) Banner("Kein Weg gefunden. Probier ein anderes Können.", AppColors.danger, Icons.Filled.Warning)
+            if (query.isEmpty() && undriven.isNotEmpty()) AppCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    Icon(Icons.Filled.Flag, null, tint = AppColors.textPrimary, modifier = Modifier.size(16.dp))
+                    Text("Runde über neue Pisten", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    for (hours in 1..3) SecondaryButton("$hours h", Modifier.weight(1f)) { if (!planning) planTour(hours) }
+                }
+                Text("Reine Fahrzeit, ohne Anstehen. Nur offene Pisten, passend zum Können oben.", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+            }
             if (c.places.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     SecondaryButton("Nächste Hütte", Modifier.weight(1f), icon = Icons.Filled.Restaurant) { if (!planning) nearest(ResortPlace.Kind.HUT) }

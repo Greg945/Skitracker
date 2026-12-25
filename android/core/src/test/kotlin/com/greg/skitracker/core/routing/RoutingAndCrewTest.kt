@@ -71,6 +71,32 @@ class RoutingAndCrewTest {
         }
     }
 
+    /** Runde über neue Pisten: jede einmal, in der Zeit, passend zum Können und ohne geschlossene (iOS 4.24). */
+    @Test
+    fun tourOverNewPistes() {
+        val start = resort.lifts.first { it.groupKey == "lift:A1" }.line.last()
+        val wanted = com.greg.skitracker.core.analysis.PisteCollection(resort, com.greg.skitracker.core.analysis.RecordBook(emptyList())).items.map { it.key }.toSet()
+        val tour = assertNotNull(PisteTour.plan(net, start, wanted, SkiNetwork.Ability.EASY, maxTime = 3600.0))
+        assertTrue(tour.keys.size >= 3, "${tour.keys}")
+        kotlin.test.assertEquals(tour.keys.size, tour.keys.toSet().size)
+        assertTrue(tour.time <= 3600)
+        assertTrue(tour.hops.zipWithNext().all { (a, b) -> com.greg.skitracker.core.geo.GeoMath.distance(a.to, b.from) < 1 })
+        for (hop in tour.hops) (hop.kind as? SkiNetwork.EdgeKind.Piste)?.let { assertTrue(SkiNetwork.Ability.EASY.allows(it.difficulty)) }
+
+        val first = tour.keys.first()
+        val other = assertNotNull(PisteTour.plan(net, start, wanted, SkiNetwork.Ability.EASY, avoiding = setOf(first), maxTime = 3600.0))
+        assertTrue(first !in other.keys)
+        assertTrue(other.hops.none { it.pisteKey == first })
+
+        // Unterwegs: Gefahrenes fällt weg, der Rest behält die Reihenfolge
+        val route = SkiRoute(tour.hops, resort, "")
+        kotlin.test.assertEquals(tour.keys, route.remaining(tour.keys, 0.0))
+        val left = route.remaining(tour.keys, route.distance * 0.6)
+        assertTrue(left.isNotEmpty() && left.size < tour.keys.size, "$left")
+        kotlin.test.assertEquals(left, PisteTour.along(left, net, start, SkiNetwork.Ability.EASY)?.keys?.toList())
+        assertTrue(route.remaining(tour.keys, route.distance).isEmpty())
+    }
+
     @Test
     fun networkConnectsVillageToGreitspitzWithBluePistesOnly() {
         assertTrue(net.nodes.size > 1000)

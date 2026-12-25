@@ -79,7 +79,7 @@ fun NavigationBanner(modifier: Modifier = Modifier) {
                 Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                     Icon(Icons.Filled.SportsScore, null, tint = AppColors.marker, modifier = Modifier.size(30.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Angekommen!", style = AppText.title, color = Color.White)
+                        Text(if (state.isTour) "Runde geschafft!" else "Angekommen!", style = AppText.title, color = Color.White)
                         Text(route.goalTitle, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
                     RoundIconButton(Icons.Filled.Close, "Navigation beenden", { c.navigation.stop() }, size = 36.dp)
@@ -112,7 +112,8 @@ fun NavigationBanner(modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "Noch ${Format.distance(progress?.remaining ?: route.distance)} bis ${route.goalTitle}", Modifier.weight(1f),
+                    if (state.isTour) "Noch ${Format.distance(progress?.remaining ?: route.distance)} · Runde: ${route.goalTitle}"
+                    else "Noch ${Format.distance(progress?.remaining ?: route.distance)} bis ${route.goalTitle}", Modifier.weight(1f),
                     fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.onAccent, maxLines = 1,
                 )
                 Icon(if (showSteps) Icons.Filled.KeyboardArrowUp else Icons.AutoMirrored.Filled.List, "Schritte", tint = AppColors.onAccent, modifier = Modifier.size(16.dp))
