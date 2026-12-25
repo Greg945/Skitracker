@@ -97,6 +97,25 @@ class RoutingAndCrewTest {
         assertTrue(route.remaining(tour.keys, route.distance).isEmpty())
     }
 
+    /** Kurz vor Betriebsschluss plant die Runde nichts mehr, von dem man nicht heimkommt (iOS 4.26). */
+    @Test
+    fun tourLeavesTimeForTheWayHome() {
+        val start = resort.lifts.first { it.groupKey == "lift:A1" }.line.last()
+        val wanted = com.greg.skitracker.core.analysis.PisteCollection(resort, com.greg.skitracker.core.analysis.RecordBook(emptyList())).items.map { it.key }.toSet()
+        val closing = resort.lifts.associate { it.groupKey to 16 * 60 }
+        val home = WayHome(net, resort, WayHome.Base.ISCHGL, closing, ability = SkiNetwork.Ability.INTERMEDIATE)
+        fun tour(hour: Double) = PisteTour.plan(net, start, wanted, SkiNetwork.Ability.INTERMEDIATE, maxTime = 3 * 3600.0,
+            limits = PisteTour.Limits(hour * 3600, closing, home))
+        val morning = assertNotNull(tour(9.0))
+        val late = tour(15.5)
+        assertTrue(morning.keys.size > (late?.keys?.size ?: 0))
+        kotlin.test.assertNull(tour(19.0))
+        if (late != null) {
+            val latest = assertNotNull(home.latestDeparture(late.hops.last().to))
+            assertTrue(15.5 * 3600 + late.time * 1.3 <= latest.latest + 60)
+        }
+    }
+
     @Test
     fun networkConnectsVillageToGreitspitzWithBluePistesOnly() {
         assertTrue(net.nodes.size > 1000)

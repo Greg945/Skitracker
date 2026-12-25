@@ -221,6 +221,17 @@ class WayHomeService(
         }
     }
 
+    /** Grenzen für eine Runde, die jetzt beginnt (iOS 4.26). null ohne Standort im Gebiet: Dann wird für einen anderen Tag geplant. */
+    fun tourLimits(hours: LiftHours?, status: ResortStatus?, now: Time = nowSeconds()): com.greg.skitracker.core.routing.PisteTour.Limits? {
+        val s = _state.value
+        if (s.info == null && !s.isStranded) return null
+        val m = model ?: return null
+        val h = hours ?: return null
+        val live = status?.takeIf { day(it.asOf) == day(now) }
+        val midnight = day(now).atStartOfDay(SunService.ZONE).toEpochSecond().toDouble()
+        return com.greg.skitracker.core.routing.PisteTour.Limits(now - midnight, h.updated(live), m)
+    }
+
     private fun remindIfNeeded(info: Info, now: Time) {
         val lift = info.lift ?: return
         if (!remind) return

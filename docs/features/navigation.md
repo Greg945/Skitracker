@@ -40,7 +40,7 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
 - **Runde über neue Pisten** (seit iOS 4.24, `PisteTour`): „1 h“, „2 h“, „3 h“ in der Navi plant so viele noch nie gefahrene Pisten mit Nummer
   wie möglich in dieser reinen Fahrzeit (höchstens 12), nur offene und passend zum Können. Als Nächstes kommt immer die Piste, die mit
   Hinweg und Abfahrt am schnellsten gefahren ist. Beginnt sie am eigenen Standort, muss man nach jeder Piste noch heimkommen (Heimweg-Rechnung
-  mit Betriebsschluss, Fahrzeit × 1,3; seit iOS 4.26); was zu 60 % auf dem Weg liegt, zählt mit. Bei einer Neuplanung fallen Pisten weg, die
+  mit Betriebsschluss, Fahrzeit × 1,3; seit iOS 4.26, Android 4.26); was zu 60 % auf dem Weg liegt, zählt mit. Bei einer Neuplanung fallen Pisten weg, die
   mindestens halb gefahren sind, der Rest behält die Reihenfolge.
   Manche Pistennummern haben Abschnitte verschiedener Farbe (z. B. Piste 64: blau, ein Stück schwarz). Seit iOS 4.80 (**Android prüfen**) fährt
   die Runde nur die Abschnitte, die zum Können passen; vorher zählte nur die Farbe des ersten, und „Nur blau“ konnte über Rot oder Schwarz führen.

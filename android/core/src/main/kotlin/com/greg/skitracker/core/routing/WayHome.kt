@@ -114,6 +114,9 @@ class WayHome(
     }
 
     /** Späteste Abfahrt von hier. null: nicht im Netz ([isOnNetwork]) oder kein Weg (mehr). */
+    /** Späteste Abfahrt an einem Knoten des Netzes (s ab Mitternacht), −∞ = kein Weg. */
+    fun latestDeparture(node: Int): Double = latest[node]
+
     fun latestDeparture(p: GeoPoint): Answer? {
         var best: Answer? = null
         for (i in network.near(p, tuning.startRadius)) {

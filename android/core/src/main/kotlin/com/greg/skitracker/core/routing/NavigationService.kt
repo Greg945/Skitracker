@@ -135,11 +135,11 @@ class NavigationService(
     suspend fun preview(key: String, start: GeoPoint, resort: Resort): SkiRoute? = preview(Goal.Group(key), start, resort)
 
     /** Runde über Pisten, die noch fehlen: so viele wie möglich in dieser Zeit (reine Fahrzeit), nur offene und passend zum Können. */
-    suspend fun planTour(wanted: Set<String>, start: GeoPoint, resort: Resort, maxTime: Double, maxCount: Int = 12): PisteTour? {
+    suspend fun planTour(wanted: Set<String>, start: GeoPoint, resort: Resort, maxTime: Double, maxCount: Int = 12, limits: PisteTour.Limits? = null): PisteTour? {
         val net = prepare(resort)
         val ability = _state.value.ability
         val closed = closedGroups()
-        return withContext(Dispatchers.Default) { PisteTour.plan(net, start, wanted, ability, closed, maxTime, maxCount) }
+        return withContext(Dispatchers.Default) { PisteTour.plan(net, start, wanted, ability, closed, maxTime, maxCount, limits) }
     }
 
     /** Schnellster Weg zu einem dieser Orte (nächste Hütte, nächstes WC). Luftlinie sagt am Berg wenig, deshalb wird

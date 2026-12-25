@@ -16,6 +16,31 @@ class PisteTour private constructor() {
     /** Fahrzeit bis zum Anfang der ersten neuen Piste, s. */
     val timeToFirst: Double get() = hops.takeWhile { it.pisteKey == null || it.pisteKey != keys.firstOrNull() }.sumOf { it.time }
 
+    /** Betriebsschluss: Nach jeder Piste der Runde muss man noch nach Hause kommen (iOS 4.26). */
+    data class Limits(
+        /** Beginn der Runde, Sekunden ab Mitternacht (Ortszeit). */
+        val start: Double,
+        /** Betriebsschluss je Lift, Minuten ab Mitternacht. */
+        val closing: Map<String, Int>,
+        val home: WayHome,
+        /** Reserve auf die reine Fahrzeit (Anstehen, Pausen), wie beim Heimweg. */
+        val timeFactor: Double = 1.3,
+    ) {
+        /** Ob man nach [elapsed] Sekunden Fahrzeit an diesem Knoten noch heimkommt. */
+        fun allowsEnd(node: Int, elapsed: Double): Boolean = start + elapsed * timeFactor <= home.latestDeparture(node)
+
+        /** Ob alle Lifte auf diesem Weg noch fahren, wenn man dort ankommt. */
+        fun allows(way: List<SkiNetwork.Hop>, elapsed: Double): Boolean {
+            var time = elapsed
+            for (hop in way) {
+                val k = hop.kind
+                if (k is SkiNetwork.EdgeKind.Lift) { val close = closing[k.key]; if (close != null && start + time * timeFactor > close * 60.0) return false }
+                time += hop.time
+            }
+            return true
+        }
+    }
+
     /** Abfahrt über eine ganze Piste. */
     private class Ride(val key: String, val difficulty: PisteDifficulty, val top: Int, val bottom: Int, val hops: List<SkiNetwork.Hop>, val time: Double, val distance: Double)
 
@@ -47,7 +72,7 @@ class PisteTour private constructor() {
         /** Runde über höchstens [maxCount] der Pisten [wanted] in höchstens [maxTime] Sekunden reiner Fahrzeit. */
         fun plan(
             net: SkiNetwork, start: GeoPoint, wanted: Set<String>, ability: SkiNetwork.Ability, avoiding: Set<String> = emptySet(),
-            maxTime: Double, maxCount: Int = 12,
+            maxTime: Double, maxCount: Int = 12, limits: Limits? = null,
         ): PisteTour? {
             val rides = rides(wanted - avoiding, net, ability)
             val open = rides.keys.toMutableSet()
@@ -62,7 +87,9 @@ class PisteTour private constructor() {
                     val ride = rides[key] ?: continue
                     if (!ability.allows(ride.difficulty)) continue
                     val time = search.cost(ride.top) + ride.time
-                    if (time <= left && time < bestTime) { bestKey = key; bestTime = time }
+                    if (time > left || time >= bestTime) continue
+                    if (limits != null && (!limits.allowsEnd(ride.bottom, tour.time + time) || !limits.allows(search.hops(ride.top, net), tour.time))) continue
+                    bestKey = key; bestTime = time
                 }
                 val ride = bestKey?.let { rides[it] } ?: break
                 open -= ride.key   // vor dem Hinweg, sonst zählt sie doppelt

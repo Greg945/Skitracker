@@ -476,6 +476,7 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
     var route by remember { mutableStateOf<SkiRoute?>(null) }
     var planning by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var failedTour by remember { mutableStateOf(false) }
     val status by c.resortStatus.status.collectAsState()
     LaunchedEffect(Unit) { c.resortStatus.refresh() }
     val isHere = me != null && resort.manifest.contains(me)
@@ -483,7 +484,7 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
     var pickingStart by remember { mutableStateOf(false) }
     val start = origin?.point ?: if (isHere) me!! else fallbackStart(resort)
     fun plan(new: NavigationService.Goal) {
-        goal = new; planning = true; failed = false
+        goal = new; planning = true; failed = false; if (new !is NavigationService.Goal.Tour) failedTour = false
         scope.launch {
             val r = c.navigation.preview(new, start, resort)
             if (goal != new) return@launch   // inzwischen anderes Ziel angetippt
@@ -505,11 +506,16 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
     }
     /** So viele neue Pisten wie möglich in 1 bis 3 Stunden (iOS 4.24). */
     fun planTour(hours: Int) {
-        planning = true; failed = false; goal = null
+        planning = true; failed = false; failedTour = false; goal = null
         scope.launch {
-            val tour = c.navigation.planTour(undriven, start, resort, hours * 3600.0)
+            // Von hier aus gilt der Betriebsschluss, bei einem selbst gewählten Start nicht (Planung für einen anderen Tag, iOS 4.26)
+            val limits = if (origin == null && isHere) {
+                c.updateWayHome(start)
+                c.wayHome.tourLimits(c.resortStatus.hours, c.resortStatus.status.value)
+            } else null
+            val tour = c.navigation.planTour(undriven, start, resort, hours * 3600.0, limits = limits)
             if (goal != null) return@launch   // inzwischen selbst ein Ziel angetippt
-            if (tour != null) plan(NavigationService.Goal.Tour(tour.keys.toList())) else { planning = false; failed = true }
+            if (tour != null) plan(NavigationService.Goal.Tour(tour.keys.toList())) else { planning = false; failed = true; failedTour = true }
         }
     }
     LaunchedEffect(Unit) { c.router.pendingGoal?.let { c.router.pendingGoal = null; plan(it) } }
@@ -574,7 +580,7 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(fontSize = 16.sp, color = AppColors.textPrimary), modifier = Modifier.fillMaxWidth())
                 }
             }
-            if (failed) Banner("Kein Weg gefunden. Probier ein anderes Können.", AppColors.danger, Icons.Filled.Warning)
+            if (failed) Banner(if (failedTour) "In dieser Zeit geht sich keine neue Piste aus. Probier mehr Zeit oder ein anderes Können." else "Kein Weg gefunden. Probier ein anderes Können.", AppColors.danger, Icons.Filled.Warning)
             if (query.isEmpty() && undriven.isNotEmpty()) AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     Icon(Icons.Filled.Flag, null, tint = AppColors.textPrimary, modifier = Modifier.size(16.dp))
@@ -583,7 +589,7 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     for (hours in 1..3) SecondaryButton("$hours h", Modifier.weight(1f)) { if (!planning) planTour(hours) }
                 }
-                Text("Reine Fahrzeit, ohne Anstehen. Nur offene Pisten, passend zum Können oben.", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                Text("Reine Fahrzeit, ohne Anstehen. Nur offene Pisten, passend zum Können oben, und so, dass du danach noch heimkommst.", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
             }
             if (c.places.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
