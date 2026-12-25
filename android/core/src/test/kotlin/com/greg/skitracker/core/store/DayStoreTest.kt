@@ -6,6 +6,8 @@ import com.greg.skitracker.core.replay.ReplaySensorSource
 import com.greg.skitracker.core.session.TrackingSession
 import com.greg.skitracker.core.tracking.DayAnalyzer
 import com.greg.skitracker.core.tracking.DaySummary
+import com.greg.skitracker.core.domain.SegmentKind
+import com.greg.skitracker.core.tracking.Segment
 import com.greg.skitracker.core.tracking.TrackingMode
 import com.greg.skitracker.core.tracking.TrackPointCodec
 import kotlinx.coroutines.CompletableDeferred
@@ -79,6 +81,20 @@ class DayStoreTest {
     }
 
     /** Unlesbare Punkte: Der Tag wird gemeldet statt leer angelegt, ein guter Stand lässt sich danach noch einspielen (iOS 4.40). */
+    /** Auch an einem gewöhnlichen Tag: Der Tag zeigt die Summe seiner Abfahrten, das Schieben zum Lift zählt nicht (iOS 4.75). */
+    @Test
+    fun dayDescentIsTheSumOfItsRuns() {
+        val store = DayStore(tempDir())
+        val day = store.startDay(1_800_000_000.0).copy(isActive = false, descent = 1260.0, ascent = 1300.0)
+        store.save(day)
+        val segments = listOf(SegmentKind.RUN to 700.0, SegmentKind.WALK to 60.0, SegmentKind.RUN to 500.0).mapIndexed { i, (kind, descent) ->
+            Segment(kind, day.startDate + i * 600, day.startDate + (i + 1) * 600, i, i, descent = descent)
+        }
+        val stored = store.store(DayAnalyzer.Result(segments), day)
+        assertEquals(1200.0, stored.descent)
+        assertEquals(1300.0, stored.ascent)
+    }
+
     @Test
     fun unreadableBackupDayDoesNotBlockAGoodOne() {
         val a = DayStore(tempDir(), analyzer())

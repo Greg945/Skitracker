@@ -97,7 +97,7 @@ class TrackingForegroundService : Service() {
         }
         val activity = when (pace?.activity) { "run" -> "Auf der Piste"; "lift" -> "Im Lift"; "pause" -> "Pause"; else -> null }
         val text = if (live.isRecording || pace != null) {
-            listOfNotNull(activity, Format.runs(live.summary.runs.size), Format.altitude(live.metrics.descent) + " bergab").joinToString(" · ")
+            listOfNotNull(activity, Format.runs(live.summary.runs.size), Format.altitude(live.skiDescent) + " bergab").joinToString(" · ")
         } else "Aufzeichnung startet …"
         return NotificationCompat.Builder(this, Notifications.CHANNEL_TRACKING)
             .setSmallIcon(R.drawable.ic_notification)

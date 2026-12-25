@@ -304,16 +304,13 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
     }
 
     /**
-     * Zu den Tageswerten zählt nur Skifahren (wie iOS 4.16): Höhenmeter bergab sind die der Abfahrten (nicht der Gondel ins Tal),
-     * und Auto oder Skibus gehören auch nicht zu Strecke und Aufstieg. Mehrfach angewendet kommt immer dasselbe heraus.
+     * Zu den Tageswerten zählt nur Skifahren (wie iOS 4.16, 4.75): Höhenmeter bergab sind immer die Summe der Abfahrten (ohne Gondel ins Tal
+     * und ohne Schieben zum Lift), und Auto oder Skibus gehören auch nicht zu Strecke und Aufstieg. Mehrfach angewendet kommt immer dasselbe heraus.
      */
     private fun leaveOutRides(segments: List<Segment>, day: DayRecord): DayRecord {
-        val travelled = segments.any { it.kind == SegmentKind.OTHER && it.distance > 500 }
-        var d = day
-        if (travelled || segments.any { it.isDownhillRide } || day.edits?.isEmpty == false) {
-            d = d.copy(descent = segments.filter { it.kind == SegmentKind.RUN }.sumOf { it.descent })
-        }
-        if (travelled) {
+        if (segments.isEmpty()) return day
+        var d = day.copy(descent = segments.filter { it.kind == SegmentKind.RUN }.sumOf { it.descent })
+        if (segments.any { it.kind == SegmentKind.OTHER && it.distance > 500 }) {
             val onMountain = segments.filter { it.kind != SegmentKind.OTHER }
             d = d.copy(distance = minOf(d.distance, onMountain.sumOf { it.distance }), ascent = minOf(d.ascent, onMountain.sumOf { it.ascent }))
         }
