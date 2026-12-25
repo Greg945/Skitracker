@@ -42,7 +42,7 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
   Hinweg und Abfahrt am schnellsten gefahren ist. Beginnt sie am eigenen Standort, muss man nach jeder Piste noch heimkommen (Heimweg-Rechnung
   mit Betriebsschluss, Fahrzeit × 1,3; seit iOS 4.26, Android 4.26); was zu 60 % auf dem Weg liegt, zählt mit. Bei einer Neuplanung fallen Pisten weg, die
   mindestens halb gefahren sind, der Rest behält die Reihenfolge.
-  Manche Pistennummern haben Abschnitte verschiedener Farbe (z. B. Piste 64: blau, ein Stück schwarz). Seit iOS 4.80 (**Android prüfen**) fährt
+  Manche Pistennummern haben Abschnitte verschiedener Farbe (z. B. Piste 64: blau, ein Stück schwarz). Seit 4.80 (Android schon seit 4.24) fährt
   die Runde nur die Abschnitte, die zum Können passen; vorher zählte nur die Farbe des ersten, und „Nur blau“ konnte über Rot oder Schwarz führen.
 - **Schnellste neue Piste** (Berg → Pisten & Lifte): seit iOS 4.24 nach Fahrzeit statt nach Luftlinie und passend zum Können.
 - **Weitere Ziele** (seit iOS 4.0): Freund auf der Karte, Treffpunkt der Crew, Heimweg. Ziel abseits der Piste = nächste
