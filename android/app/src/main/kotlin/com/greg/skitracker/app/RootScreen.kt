@@ -44,6 +44,9 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
     val router = LocalContext.current.container.router
     CompositionLocalProvider(LocalNavigator provides navigator) {
         val top = navigator.stack.lastOrNull()
+        androidx.compose.runtime.LaunchedEffect(router.showsEmergency) {
+            if (router.showsEmergency) { router.showsEmergency = false; if (top != Screen.Emergency) navigator.push(Screen.Emergency) }
+        }
         BackHandler(enabled = top != null) { navigator.pop() }
         if (top != null) {
             Box(Modifier.fillMaxSize().background(AppColors.page).systemBarsPadding()) {
@@ -61,6 +64,7 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     is Screen.FriendProfile -> com.greg.skitracker.features.profile.FriendProfileScreen(top.friendID)
                     Screen.PistePlan -> PistePlanScreen()
                     Screen.SensorDebug -> SensorDebugScreen()
+                    Screen.Emergency -> com.greg.skitracker.features.safety.EmergencyScreen()
                     Screen.RecordingLogs -> com.greg.skitracker.features.debug.RecordingLogsScreen()
                     is Screen.RecordingLog -> com.greg.skitracker.features.debug.RecordingLogScreen(top.name)
                     Screen.FusionCompare -> FusionCompareScreen()

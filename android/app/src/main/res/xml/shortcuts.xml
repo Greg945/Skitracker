@@ -34,4 +34,15 @@
             android:targetPackage="com.greg.skitracker"
             android:targetClass="com.greg.skitracker.app.MainActivity" />
     </shortcut>
+    <shortcut
+        android:shortcutId="emergency"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_emergency"
+        android:shortcutLongLabel="@string/shortcut_emergency_long">
+        <intent
+            android:action="com.greg.skitracker.EMERGENCY"
+            android:targetPackage="com.greg.skitracker"
+            android:targetClass="com.greg.skitracker.app.MainActivity" />
+    </shortcut>
 </shortcuts>

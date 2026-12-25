@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
                 container.router.profilePage = ProfilePage.CREW
             }
             ACTION_START_DAY -> requestStart()
+            ACTION_EMERGENCY -> container.router.showsEmergency = true
             ACTION_STOP_DAY -> {
                 if (container.tracking.isRecording) {
                     container.stopDay()
@@ -125,5 +126,6 @@ class MainActivity : ComponentActivity() {
         const val ACTION_START_DAY = "com.greg.skitracker.START_DAY"
         const val ACTION_STOP_DAY = "com.greg.skitracker.STOP_DAY"
         const val ACTION_DAY_STATUS = "com.greg.skitracker.DAY_STATUS"
+        const val ACTION_EMERGENCY = "com.greg.skitracker.EMERGENCY"
     }
 }

@@ -101,11 +101,4 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
     }
 }
 
-/** Notrufnummern (Ischgl in Österreich, Samnaun in der Schweiz). */
-object EmergencyNumbers {
-    val all = listOf(
-        "Euronotruf" to "112",
-        "Bergrettung Österreich" to "140",
-        "Rega Schweiz" to "1414",
-    )
-}
+

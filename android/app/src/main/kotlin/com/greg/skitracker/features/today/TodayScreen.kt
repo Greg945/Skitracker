@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.GpsFixed
@@ -209,6 +210,7 @@ fun TodayScreen() {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), horizontalAlignment = Alignment.End) {
                 val full = c.router.fullscreen
                 if (!full) RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) })
+                RoundIconButton(Icons.Filled.LocalHospital, "Notfall", { nav.push(Screen.Emergency) }, tint = AppColors.danger)
                 if (resort != null) {
                     RoundIconButton(
                         if (full) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, if (full) "Vollbild beenden" else "Vollbild",

@@ -40,6 +40,8 @@ enum class AppTab(@StringRes val title: Int, val icon: ImageVector) {
 
 /** Wohin die App gerade zeigt: Tab und Unter-Seiten, damit Bildschirme einander öffnen können. */
 class AppRouter {
+    /** Notfall-Seite öffnen (Kurzbefehl). */
+    var showsEmergency by androidx.compose.runtime.mutableStateOf(false)
     var tab by mutableStateOf(AppTab.Today)
     var mountainPage by mutableStateOf(MountainPage.OVERVIEW)
     var historyPage by mutableStateOf(HistoryPage.DAYS)

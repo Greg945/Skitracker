@@ -1,6 +1,6 @@
 # Notfall
 
-**Stand:** iOS ✅ seit 4.9 · Android ⏳
+**Stand:** iOS ✅ seit 4.9 · Android ✅ seit 4.9 (Build 46)
 
 ## Was es tut
 Zeigt sofort, was man am Telefon durchgeben muss: wo man ist, in Worten und Koordinaten, und wen man anruft.
@@ -21,7 +21,8 @@ Zeigt sofort, was man am Telefon durchgeben muss: wo man ist, in Worten und Koor
 - iOS: `Core/Safety/EmergencyLocator.swift`, `Features/Safety/EmergencyView.swift`, `App/Intents/SkiDayIntents.swift`
 
 ## Plattform-Unterschiede
-Siri nur auf iOS.
+Siri nur auf iOS. Android hat stattdessen den Kurzbefehl „Notfall“ (lange auf das App-Symbol drücken).
+Der Knopf „Anrufen“ öffnet auf Android die Telefon-App mit der Nummer, gewählt wird dort.
 
 ## Tests
-`EmergencyLocatorTests`: Beschreibung, Reihenfolge der Nummern, Koordinaten. Offen am Gerät: Anrufen, Siri-Phrase.
+`EmergencyLocatorTests` (Android `EmergencyLocatorTest`): Beschreibung, Reihenfolge der Nummern, Koordinaten. Offen am Gerät: Anrufen, Siri-Phrase.

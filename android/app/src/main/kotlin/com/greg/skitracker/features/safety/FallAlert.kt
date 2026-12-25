@@ -26,7 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.greg.skitracker.app.container
-import com.greg.skitracker.core.safety.EmergencyNumbers
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.Format
@@ -52,7 +53,7 @@ fun FallAlertHost() {
     }
     Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
         AppCard(radius = Radius.xl, padding = Spacing.xl) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 Icon(Icons.Filled.PersonalInjury, null, Modifier.size(56.dp), tint = AppColors.danger)
                 Text("Alles in Ordnung?", style = MaterialTheme.typography.headlineSmall, color = AppColors.textPrimary)
                 Text(
@@ -60,16 +61,7 @@ fun FallAlertHost() {
                     textAlign = TextAlign.Center, color = AppColors.textSecondary,
                 )
                 PrimaryButton("Mir geht's gut", icon = Icons.Filled.Check) { dismiss() }
-                for ((title, number) in EmergencyNumbers.all) {
-                    SecondaryButton("$title $number", icon = Icons.Filled.Phone, tint = AppColors.danger) {
-                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number")))
-                    }
-                }
-                SecondaryButton("Standort senden", icon = Icons.Filled.LocationOn) {
-                    val text = "Mein Standort: $lat, $lon – https://www.openstreetmap.org/?mlat=$lat&mlon=$lon#map=16/$lat/$lon"
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Standort senden"))
-                }
-                Text("Koordinaten: $lat, $lon", style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary, modifier = Modifier.padding(top = Spacing.xs))
+                EmergencyPanel(EmergencyFix(alert.coordinate, null, null, alert.time))
             }
         }
     }

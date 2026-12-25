@@ -113,6 +113,8 @@ data class ResortManifest(
     val attribution: String,
     /** Teilgebiete (z. B. Samnaun) für Abzeichen. */
     val regions: List<Region>? = null,
+    /** Pistenrettung des Skigebiets; fehlt in älteren Paketen. */
+    val emergency: List<com.greg.skitracker.core.safety.EmergencyContact>? = null,
 ) {
     @Serializable
     data class Region(

@@ -29,7 +29,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Sprach- und Kurzbefehle](voice-shortcuts.md) | ✅ | ✅ |
 | [Signatur-Ablauf](signature-expiry.md) | ✅ | ➖ |
 | [Wartezeiten](wait-times.md) | ✅ | ✅ |
-| [Notfall](emergency.md) | ✅ | ⏳ |
+| [Notfall](emergency.md) | ✅ | ✅ |
 | [Startklar?](readiness.md) | ✅ | ⏳ |
 | [Sturz-Hinweis](fall-detection.md) | ✅ | ✅ |
 | [Wetter](weather.md) | ✅ | ✅ |
