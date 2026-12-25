@@ -362,6 +362,7 @@ class AppContainer(val context: Context) {
         recordingLog.add("APP", "App gestartet, Version ${AppVersion.display}, Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
         logExitReasons()
         if (store.activeDay() != null) TrackingForegroundService.start(context)
+        else com.greg.skitracker.services.RecordingGuard.end(context)   // Rest einer beendeten Sitzung (wie iOS 4.32)
         AutoStart.refresh(context)
         scope.launch { weather.refresh() }
         scope.launch { updates.check(recording = store.activeDay() != null) }
