@@ -22,11 +22,11 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 
 | Richtung | Sync-Punkt | Stand Quelle | Stand Ziel | Bemerkung |
 |---|---|---|---|---|
-| iOS → Android | `a38f06c` | iOS 4.4 (Build 39) | Android 4.4 (Build 39) | Alles bis iOS 4.4, gleiche Nummern auf beiden. Offen: Sensor-Labor, Replay-Diagnose (siehe unten). Kurvenlage geklärt (22.12.): kein Portierungsfehler, siehe `docs/features/sensor-fusion.md`. |
+| iOS → Android | `ed644ae` | iOS 4.81 (Build 121) | Android 4.81 (Build 121) | Alles bis iOS 4.81, gleiche Nummern auf beiden. Offen: Sensor-Labor, Replay-Diagnose, Navi-Start per Tipp auf die Karte (siehe unten). |
 | Android → iOS | `facb3f9` | – | – | Startpunkt: Android-Grundgerüst, nichts zu übernehmen. |
 
 <!-- Maschinenlesbar für scripts/sync-status.sh. Beim Sync hier den vollen Commit eintragen. -->
-<!-- sync-point ios->android: a38f06ccff6508f2e4d93b70cd4a37835e93f197 -->
+<!-- sync-point ios->android: ed644ae198cb3099f599554c7bf2b5fd864e0521 -->
 <!-- sync-point android->ios: facb3f9467824d96f0f3f60b00cd5ebaf8fa3533 -->
 
 ## Offen (bei einem Teil-Sync bekannt, aber noch nicht übernommen)
@@ -36,7 +36,7 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 | Sensor-Labor (`ios/Skitracker/Features/SensorLab/`) | iOS → Android | Einzelsensoren mit Kurven und CSV-Export, reines Entwickler-Werkzeug. Bei Bedarf nachziehen. |
 | Replay-Diagnose (`ios/Skitracker/Features/Debug/SensorDebugView.swift`) | iOS → Android | Replays lassen sich über den Testmodus abspielen; die eigene Diagnose-Ansicht fehlt. |
 | Navi-Start per Tipp auf die Karte (iOS 4.2, `559df90`) | iOS → Android | Android wählt den Start aus einer Liste (Stationen, Piste oben, Hütte). Der Tipp auf die Karte öffnet dort das Pisten-Blatt. |
-| Geschlossene Lifte und Pisten blass auf der Karte (iOS 4.0) | iOS → Android | Android nennt sie in Liste, Navi und Detail, die Karte malt sie noch normal. Die Liste der geschlossenen ist ein Fenster statt einer Seite. |
+| Alter des Standorts im Notfall (Android 4.28, `eedce0b`) | Android → iOS | iOS zeigt das Alter noch als Dauer („vor 14:13:35“) und warnt nicht vor einem alten Ort (`EmergencyView.swift`). |
 
 ## Bewusst nicht übernommen
 
@@ -54,6 +54,11 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 | Geteiltes Xcode-Schema, UI-Tests (`06f18ef`, `18a78b6`) | iOS → Android | Nur Xcode. |
 | Signatur automatisch erneuern (`6529d11`, `a1fe817`), Release-Skript (`008ca69`) | iOS → Android | Nur Mac und kostenlose Apple-ID; Android-APKs laufen unbegrenzt. |
 | Replay-Liste im Testmodus sortiert (`559df90`) | iOS → Android | Reines Entwickler-Detail. |
+| Siri-Teil von iOS 4.38 | iOS → Android | Siri gibt es auf Android nicht; der Rest ist übernommen. |
+| Abstandsfilter in der App (`87e667d`, iOS 4.51) | iOS → Android | Umgeht, dass iOS die App im Hintergrund anhält. Android zeichnet mit einem Vordergrunddienst auf. |
+| SideStore (`b2de9de`), Test-Checkliste (`e183875`) | iOS → Android | Nur für die iOS-Installation bzw. den iOS-Test. |
+| Punkte „Signatur“ und „Bewegung & Fitness“ in „Startklar?“ (iOS 4.66) | iOS → Android | Gibt es auf Android nicht; dafür prüft Android die Akku-Optimierung. |
+| Reine iOS-Darstellung (Kacheln der Live-Technik 4.20, Blatt-Stil 4.14) | iOS → Android | Android hat dafür eigene Bausteine, der Inhalt ist gleich. |
 
 ## Gleichzeitig gebaut (beim nächsten Sync überspringen)
 
@@ -74,3 +79,4 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 | 23.12.2026 | iOS → Android | `5ffec5d` | iOS 3.5 (28), Android 0.6 (23) | Gedächtnis für ein ausgefallenes Barometer, Schwungradius ohne Glättungsfehler (im Mittel +1,8 %, −0,24° wie iOS), Pisten-Videos, Sonne auf den Pisten mit Zeitregler. Live-Crew (`5ffec5d`) hatte Android schon (`91d92dd`, gleichzeitig gebaut). Nur `:core`-Tests und Build in der Cloud, noch nicht am Gerät. |
 | 23.12.2026 | iOS → Android | `18a78b6` | iOS 4.1 (35), Android 1.1 (31) | Siebter Sync (7 iOS-Commits, 4.0 und 4.1): Tag korrigieren, Sturz-Erholung, Winter, Lift- und Pistenstatus, Lawinenstufe, Heimweg mit Erinnerung, Navi zu Hütten und WC mit Ansagen, Stundenwetter, Bestzeit-Vergleich, automatisches Backup, Update-Prüfung, Tempo in der Mitteilung, Crew-Treffpunkt und Sturz-Hinweis, Aufbau wie iOS 4.0 mit Rückblick. Nur `:core`-Tests und Build in der Cloud, noch nicht am Gerät. |
 | 23.12.2026 | iOS → Android | `a38f06c` | iOS 4.4 (39), Android 4.4 (39) | Achter Sync (6 iOS-Commits, 4.2 bis 4.4): Vollbild auf Heute, Navi-Start frei wählbar, Update-Suche immer aktuell, Freundes-Profile mit Werten statt Crew-Karten, App-Symbol, Schalter „Barometer benutzen“, Funkloch im Lift, Live-Zählung mit GPS-Höhe. Ab jetzt gleiche Versionsnummern wie iOS (versionCode = Build × 100). `:core`-Tests (171) und Build in der Cloud. |
+| 25.12.2026 | iOS → Android | `ed644ae` | iOS 4.81 (121), Android 4.81 (121) | Neunter Sync (iOS 4.5 bis 4.81), je Funktion ein Commit. Zuletzt: „Startklar?“, GPX-Import, Aufzeichnung bei schlechtem GPS, Ankunftszeit und Betriebsschluss in der Navi, Piste und Lift gerade jetzt, Schlange in Schritten, Sturz-Hinweis ohne GPS. `:core`-Tests (296, 1 übersprungen) und Build in der Cloud; bis 4.23 am Redmi installiert, alles danach noch nicht am Gerät. |
