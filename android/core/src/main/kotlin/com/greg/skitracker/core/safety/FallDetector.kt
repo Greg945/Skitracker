@@ -33,7 +33,16 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
         val movingFixes: Int = 3,
     )
 
-    data class Alert(val time: Time, val coordinate: GeoPoint, val speedBefore: Double)
+    data class Alert(val time: Time, val coordinate: GeoPoint, val speedBefore: Double) {
+        /** Wo die Person jetzt ist (iOS 4.42): der letzte Ort, wenn er genau und neuer ist (sie kann ein Stück gegangen sein), sonst die Sturzstelle. */
+        fun place(latest: LocationReading?): GeoPoint =
+            if (latest != null && latest.timestamp > time && latest.horizontalAccuracy in 0.0..PRECISE_ENOUGH) latest.coordinate else coordinate
+
+        companion object {
+            /** Gröbere Orte (m) helfen beim Suchen weniger als die Sturzstelle. */
+            const val PRECISE_ENOUGH = 30.0
+        }
+    }
 
     private data class Candidate(val time: Time, val at: GeoPoint, val speed: Double)
 

@@ -43,4 +43,16 @@ class FallRecoveryTest {
         assertFalse(com.greg.skitracker.core.session.TrackingSession.mayEndAutomatically(now - 5 * 3600, now))
         assertTrue(com.greg.skitracker.core.session.TrackingSession.mayEndAutomatically(now - 13 * 3600, now))
     }
+
+    /** Grobe Ortungen im Liegen ersetzen die Sturzstelle nicht (iOS 4.42). */
+    @Test fun fallPlacePrefersPreciseFixes() {
+        val t = 1_800_000_000.0
+        val other = com.greg.skitracker.core.domain.GeoPoint(46.981, 10.32)
+        val alert = FallDetector.Alert(t, at, 14.0)
+        fun fix(after: Double, accuracy: Double) = LocationReading(t + after, other, 2300.0, accuracy, 8.0, speed = 0.0)
+        kotlin.test.assertEquals(at, alert.place(null))
+        kotlin.test.assertEquals(at, alert.place(fix(600.0, 100.0)))
+        kotlin.test.assertEquals(at, alert.place(fix(-5.0, 5.0)))
+        kotlin.test.assertEquals(other, alert.place(fix(600.0, 8.0)))
+    }
 }

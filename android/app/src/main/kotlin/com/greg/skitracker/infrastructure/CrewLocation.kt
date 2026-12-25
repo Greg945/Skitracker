@@ -82,6 +82,7 @@ class CrewLocation(
 
     private fun position(): CrewPosition? {
         val now = System.currentTimeMillis() / 1000.0
+        if (!isReplay()) tracking.unansweredFallPlace()?.let { (point, fall) -> return CrewPosition.of(now, point, 0.0, CrewPosition.IDLE, fall) }
         val recorded = if (isReplay()) null else tracking.latestLocation()
         if (recorded != null) {
             val (r, state) = recorded

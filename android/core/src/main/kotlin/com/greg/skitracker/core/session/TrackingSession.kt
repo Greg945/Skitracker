@@ -226,6 +226,13 @@ class TrackingSession(
         }
         alert.time
     }
+
+    /** Ort und Zeit eines unbeantworteten Sturzes: Im Liegen kommen kaum noch Punkte, der Ort bleibt trotzdem sichtbar (iOS 4.42). */
+    fun unansweredFallPlace(): Pair<com.greg.skitracker.core.domain.GeoPoint, Double>? = synchronized(lock) {
+        val time = if (state == State.RECORDING) unansweredFall() else null
+        val alert = fallAlert
+        if (time != null && alert != null) alert.place(latestLocation) to time else null
+    }
     private var recorder: RawSensorRecorder? = null
     private val autoStop = AutoStopRule()
     private var lastMovement: Time? = null

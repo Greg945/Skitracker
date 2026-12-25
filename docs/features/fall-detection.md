@@ -21,7 +21,7 @@ Fragt nach einem möglichen Sturz „Alles in Ordnung?“ und bietet Notrufnumme
   die Crew bekommt nichts (seit iOS 4.1, Build 33). Zu Fuß oder im Stand bleibt er stehen.
 - Solange der Hinweis ohne Antwort offen ist, endet der Skitag nicht von selbst (seit iOS 4.41 und Android 4.41, höchstens 12 h): Der Auto-Stopp
   hielt einen Verletzten sonst für jemanden in der Pause, und mit dem Skitag endete auch die Position für die Crew.
-- Die Crew sieht den Ort weiter, solange der Hinweis offen ist (seit iOS 4.42, Android prüfen), auch wenn stundenlang kein neuer GPS-Punkt kommt:
+- Die Crew sieht den Ort weiter, solange der Hinweis offen ist (seit iOS 4.42 und Android 4.42), auch wenn stundenlang kein neuer GPS-Punkt kommt:
   die letzte Ortung nach dem Sturz mit höchstens ± 30 m, sonst die Sturzstelle. Vorher endete das Teilen nach 2 h im Stillstand, und eine
   Stunde später verschwand der Sturz.
 - Startet iOS die App neu, während der Hinweis offen ist, kommt er mit dem Skitag zurück und die Zeit zum Antworten läuft weiter (seit iOS 4.49,
