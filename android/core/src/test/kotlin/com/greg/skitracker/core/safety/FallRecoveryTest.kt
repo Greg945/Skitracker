@@ -22,4 +22,17 @@ class FallRecoveryTest {
         val e = FallDetector()
         for (t in 0..20) assertFalse(e.hasRecovered(alert, r(t.toDouble(), 0.002, 2.0)))
     }
+
+    /** Im Liegen springen einzelne GPS-Werte; wer wirklich weiterfährt, bewegt sich mehrmals hintereinander (iOS 4.21). */
+    @Test fun fallSurvivesSingleGPSGlitches() {
+        fun alerts(moving: Set<Int>): Int {
+            val d = FallDetector()
+            return (0 until 80).count { s ->
+                val v = if (s < 10) 14.0 else if (s == 10) 6.0 else if (s in moving) 3.0 else 0.2
+                d.process(LocationReading(1_800_000_000.0 + s, at, 2000.0, 5.0, speed = v)) != null
+            }
+        }
+        kotlin.test.assertEquals(1, alerts(setOf(20, 31, 32, 44)))
+        kotlin.test.assertEquals(0, alerts(setOf(25, 26, 27)))
+    }
 }

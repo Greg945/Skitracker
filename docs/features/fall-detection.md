@@ -7,7 +7,7 @@ Fragt nach einem möglichen Sturz „Alles in Ordnung?“ und bietet Notrufnumme
 
 ## Verhalten
 - Auslöser: ≥ 30 km/h → < 1 m/s innerhalb 3 s, danach 45 s innerhalb 15 m, nicht an einer Talstation (120 m).
-  Seit iOS 4.21 brechen erst 3 Messungen in Folge mit Bewegung (> 2 m/s oder > 15 m) ab, denn im Liegen springen einzelne GPS-Werte.
+  Seit iOS 4.21 (Android 4.21) brechen erst 3 Messungen in Folge mit Bewegung (> 2 m/s oder > 15 m) ab, denn im Liegen springen einzelne GPS-Werte.
   Mit Bewegungssensoren zusätzlich Stoß ≥ 1,5 g nötig.
 - **Schlechtes oder ausgefallenes GPS** (seit iOS 4.79, **Android prüfen**): Wer auf dem iPhone oder im Tiefschnee liegt, schirmt das GPS ab. Bis iOS 4.78
   zählten nur Orte bis 30 m Genauigkeit, dann blieb der Hinweis aus. Jetzt zählen im Liegen auch Orte bis 60 m, mit um ihre Genauigkeit größerem

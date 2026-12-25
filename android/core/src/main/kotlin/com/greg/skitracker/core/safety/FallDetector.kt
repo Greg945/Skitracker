@@ -29,6 +29,8 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
         val recoveredDistance: Double = 100.0,
         val recoveredSpeed: Double = 4.0,
         val recoveredFor: Double = 5.0,
+        /** Erst so viele Messungen in Folge mit Bewegung gelten als Weiterfahren. Im Liegen schirmt der Körper das GPS ab (iOS 4.21). */
+        val movingFixes: Int = 3,
     )
 
     data class Alert(val time: Time, val coordinate: GeoPoint, val speedBefore: Double)
@@ -37,6 +39,8 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
 
     private val recent = mutableListOf<Pair<Time, Double>>()
     private var candidate: Candidate? = null
+    /** Messungen mit Bewegung in Folge seit dem Halt. */
+    private var moved = 0
     private var lastAlert: Time? = null
     private val impacts = mutableListOf<Pair<Time, Double>>()
     /** Seit wann nach einem Hinweis wieder gefahren wird. */
@@ -82,8 +86,12 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
 
         candidate?.let { c ->
             if (GeoMath.distance(c.at, r.coordinate) > tuning.stillRadius || v > tuning.stillSpeed * 2) {
-                candidate = null
-            } else if (t - c.time >= tuning.stillFor) {
+                moved += 1
+                if (moved >= tuning.movingFixes) candidate = null   // wieder unterwegs: kein Sturz
+                return null
+            }
+            moved = 0
+            if (t - c.time >= tuning.stillFor) {
                 candidate = null
                 if (!impactConfirms(c.time)) return null
                 lastAlert = t
@@ -97,6 +105,7 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
         if (fast < tuning.fastSpeed) return null
         if (liftBases.any { GeoMath.distance(it, r.coordinate) < tuning.liftBaseRadius }) return null
         candidate = Candidate(t, r.coordinate, fast)
+        moved = 0
         return null
     }
 }
