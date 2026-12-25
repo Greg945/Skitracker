@@ -8,14 +8,15 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `date` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "4.43"
-    const val BUILD = 80
+    const val NUMBER = "4.44"
+    const val BUILD = 82
     /** Reine Android-Änderungen seit dem letzten Sync. */
     const val PATCH = 0
     const val DATE = "25.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Wie iOS 4.44: In GPS-Löchern zählt die Strecke, begrenzt durch die Luftlinie; „Ø in Bewegung“ bleibt richtig.",
         "Wie iOS 4.43: Einstellungen zeigen, ob die Aufzeichnung nach einem Abbruch weitergehen kann.",
         "Wie iOS 4.42: Die Crew sieht den Ort eines unbeantworteten Sturzes weiter.",
         "Wie iOS 4.41: Ein unbeantworteter Sturz hält den Skitag und die Position für die Crew offen.",

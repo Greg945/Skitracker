@@ -271,8 +271,10 @@ object SegmentDetector {
             val v0 = p[i - 1].speed
             val v1 = p[i].speed
             if (dt <= 0 || (v1 < tuning.stationarySpeed && v0 < tuning.stationarySpeed)) continue
-            distance += if (dt <= tuning.maxGapForDistance) (v0 + v1) / 2 * dt
-            else GeoMath.distance(p[i - 1].coordinate, p[i].coordinate)
+            distance += if (dt <= GapDistance.SHORT_STEP) (v0 + v1) / 2 * dt else {
+                val straight = GeoMath.distance(p[i - 1].coordinate, p[i].coordinate)
+                if (dt <= tuning.maxGapForDistance) GapDistance.limited((v0 + v1) / 2 * dt, straight, dt) else GapDistance.afterLongGap(straight, dt)
+            }
         }
         if (b - a + 1 < 3) maxSpeed = (a..b).minOfOrNull { p[it].speed } ?: 0.0
         return Segment(
@@ -392,8 +394,9 @@ class DayAnalyzer(
         /** Bei Änderungen an Erkennung, Zuordnung oder Skigebietsdaten erhöhen (wie iOS). 5: Höhe nachträglich geprüft.
          *  6: Talfahrten mit einer Kabinenbahn sind Liftfahrten ([DownhillRides]), Autofahrten weder Lift noch Abfahrt.
          *  7: Bleibt ein Lift unterwegs stehen, ist es eine Liftfahrt ([LiftStops]).
-         *  8: Höhe aus dem GPS vom Geländemodell gestützt, Höhenmeter des Tages aus der geprüften Höhe. */
-        const val VERSION = 8
+         *  8: Höhe aus dem GPS vom Geländemodell gestützt, Höhenmeter des Tages aus der geprüften Höhe.
+         *  9: Strecke in GPS-Löchern durch die Luftlinie begrenzt ([GapDistance]). */
+        const val VERSION = 9
 
         /** Höhenmeter (bergauf, bergab) aus den Punkten, mit der Hysterese der jeweiligen Höhenquelle. */
         fun elevation(points: List<TrackPoint>, tuning: SegmentTuning, vertical: VerticalTuning = VerticalTuning.standard): Pair<Double, Double> {

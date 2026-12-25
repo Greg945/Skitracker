@@ -134,11 +134,16 @@ data class DayEdits(
         fun totals(points: List<TrackPoint>, tuning: SegmentTuning, end: Time?): Totals? {
             if (points.size < 2) return null
             val all = SegmentDetector.makeSegment(SegmentKind.OTHER, points, 0, points.size - 1, tuning)
-            var moving = 0.0
+            var moving = 0.0; var inGaps = 0.0; var gapTime = 0.0
             for (i in 1 until points.size) {
                 val dt = points[i].timestamp - points[i - 1].timestamp
                 if (dt > 0 && dt <= tuning.maxGapForDistance && points[i].speed >= tuning.stationarySpeed) moving += dt
+                if (dt > tuning.maxGapForDistance && maxOf(points[i - 1].speed, points[i].speed) >= tuning.stationarySpeed) {
+                    val way = GapDistance.afterLongGap(com.greg.skitracker.core.geo.GeoMath.distance(points[i - 1].coordinate, points[i].coordinate), dt)
+                    if (way > 0) { inGaps += way; gapTime += dt }
+                }
             }
+            if (inGaps > 0) moving += GapDistance.movingTime(inGaps, gapTime, if (moving > 0) (all.distance - inGaps) / moving else 0.0)
             val (ascent, descent) = DayAnalyzer.elevation(points, tuning)
             return Totals(
                 startDate = points.first().timestamp, endDate = end ?: points.last().timestamp,

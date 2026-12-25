@@ -189,15 +189,24 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
         if (last != null) {
             val dt = r.timestamp - last.timestamp
             val moving = (raw ?: 0.0) >= tuning.stationarySpeed
+            val straight = GeoMath.distance(last.coordinate, r.coordinate)
             if (moving && dt > 0 && dt <= tuning.maxGapForDistance) {
                 val v0 = lastDopplerSpeed
-                metrics.distance += when {
+                val driven = when {
                     doppler != null && v0 != null -> (doppler + v0) / 2 * dt
                     doppler == null && raw != null -> raw * dt
+                    else -> null
+                }
+                metrics.distance += when {
+                    driven != null -> if (jumped) driven else GapDistance.limited(driven, straight, dt)
                     jumped -> 0.0
-                    else -> GeoMath.distance(last.coordinate, r.coordinate)
+                    else -> straight
                 }
                 metrics.movingTime += dt
+            } else if (moving && dt > 0 && !jumped) {
+                val way = GapDistance.afterLongGap(straight, dt)
+                metrics.movingTime += GapDistance.movingTime(way, dt, metrics.averageMovingSpeed)
+                metrics.distance += way
             }
         }
         lastDopplerSpeed = doppler

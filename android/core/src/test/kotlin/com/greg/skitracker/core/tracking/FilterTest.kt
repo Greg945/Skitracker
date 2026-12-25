@@ -48,4 +48,28 @@ class FilterTest {
         assertTrue(current(0.3) > 13.7)
         assertTrue(current(1.8) in 11.5..13.0, "${current(1.8)}")
     }
+
+    /** Ein Funkloch zählt mindestens die Luftlinie und nie viel mehr (iOS 4.44). */
+    @kotlin.test.Test fun distanceInGapsStaysNearTheStraightLine() {
+        fun eq(a: Double, b: Double) = kotlin.test.assertEquals(a, b, 1e-9)
+        eq(20.0, GapDistance.limited(20.0, 12.0, 1.0))        // kurze Schritte: Tempo × Zeit gilt
+        eq(600.0, GapDistance.limited(1200.0, 400.0, 60.0))   // schnell hinein und hinaus, dazwischen angehalten
+        eq(400.0, GapDistance.limited(60.0, 400.0, 60.0))     // langsam hinein und hinaus, dazwischen gefahren
+        eq(600.0, GapDistance.limited(600.0, 5000.0, 60.0))   // falscher Ort: 5 km in 60 s
+        eq(840.0, GapDistance.afterLongGap(840.0, 140.0))
+        eq(0.0, GapDistance.afterLongGap(60.0, 1800.0))       // Zittern in der Hütte
+        eq(0.0, GapDistance.afterLongGap(20_000.0, 140.0))
+    }
+
+    @kotlin.test.Test fun engineBridgesALongGap() {
+        val engine = TrackingEngine()
+        val start = com.greg.skitracker.core.domain.GeoPoint(46.98, 10.32)
+        fun fix(s: Int) = com.greg.skitracker.core.sensors.SensorEvent.Location(com.greg.skitracker.core.sensors.LocationReading(
+            1_800_000_000.0 + s, com.greg.skitracker.core.geo.GeoMath.destination(start, 90.0, s * 10.0), 2300.0, 5.0, 5.0, 10.0, 0.5))
+        for (s in 0..30) engine.process(fix(s))
+        val before = engine.metrics.distance
+        for (s in 180..190) engine.process(fix(s))   // 150 s ohne GPS
+        kotlin.test.assertTrue(kotlin.math.abs(engine.metrics.distance - before - 1600) < 40)
+        kotlin.test.assertTrue(kotlin.math.abs(engine.metrics.averageMovingSpeed - 10) < 0.2)   // der Schnitt springt nicht
+    }
 }
