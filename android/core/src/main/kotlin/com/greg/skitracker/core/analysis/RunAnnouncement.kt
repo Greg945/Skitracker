@@ -33,11 +33,23 @@ data class RunAnnouncement(
             val before = segments.dropLast(1).lastOrNull { it.kind == SegmentKind.LIFT }?.end ?: Double.NEGATIVE_INFINITY
             val run = runs.lastOrNull() ?: return null
             if (run.end <= before || run.descent < tuning.minDescent) return null
-            val isFastest = isFastest(runs, tuning)
+            return RunAnnouncement(run.start, text(runs, tuning))
+        }
+
+        /** Die letzte fertige Abfahrt, wenn jemand danach fragt. Wer gerade fährt, meint die davor (iOS 4.38). */
+        fun lastFinished(segments: List<Segment>, tuning: Tuning = Tuning()): String? {
+            val done = if (segments.lastOrNull()?.kind == SegmentKind.RUN) segments.dropLast(1) else segments
+            val runs = done.filter { it.kind == SegmentKind.RUN }
+            return if (runs.isEmpty()) null else text(runs, tuning)
+        }
+
+        /** Text zur letzten dieser Abfahrten. */
+        private fun text(runs: List<Segment>, tuning: Tuning): String {
+            val run = runs.last()
             var text = "Abfahrt ${runs.size}: ${distance(run.distance)}, ${(run.descent / 10).roundToInt() * 10} Höhenmeter, " +
                 "Spitze ${(run.maxSpeed * 3.6).roundToInt()} Kilometer pro Stunde."
-            if (isFastest) text += " Deine schnellste heute."
-            return RunAnnouncement(run.start, text)
+            if (isFastest(runs, tuning)) text += " Deine schnellste heute."
+            return text
         }
 
         /** Ob die letzte dieser Abfahrten schneller war als alle davor (bei der ersten nie). */

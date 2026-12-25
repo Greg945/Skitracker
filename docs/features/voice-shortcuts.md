@@ -7,7 +7,7 @@ Skitag starten, beenden und Stand abfragen ohne die App zu öffnen.
 
 ## Verhalten
 - Skitag starten, Skitag beenden, Stand (Abfahrten, Höhenmeter, Höchsttempo) und Notfall (`emergency.md`).
-- Letzte Abfahrt (seit iOS 4.38, Android ⏳): derselbe Text wie die Ansage im Lift (`run-voice.md`). Wer gerade fährt, hört die Abfahrt davor.
+- Letzte Abfahrt (seit iOS 4.38, Android 4.38 als Kurzbefehl, der den Text zeigt und vorliest): derselbe Text wie die Ansage im Lift (`run-voice.md`). Wer gerade fährt, hört die Abfahrt davor.
 - Deutsche Phrasen.
 
 ## Referenz-Code
@@ -16,4 +16,4 @@ Skitag starten, beenden und Stand abfragen ohne die App zu öffnen.
 
 ## Plattform-Unterschiede
 Android: App Shortcuts (`shortcuts.xml`, lange auf das Symbol drücken): „Skitag starten“, „Skitag beenden“,
-„Wie läuft's?“. Kein Siri; Google-Assistant-Anbindung und Schnellstart-Kachel gibt es (noch) nicht.
+„Wie läuft's?“, „Notfall“, „Letzte Abfahrt“. Kein Siri; Google-Assistant-Anbindung und Schnellstart-Kachel gibt es (noch) nicht.

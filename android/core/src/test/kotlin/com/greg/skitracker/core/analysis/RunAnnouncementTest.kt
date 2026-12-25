@@ -26,6 +26,19 @@ class RunAnnouncementTest {
         assertEquals("Abfahrt 2: 800 Meter, 150 Höhenmeter, Spitze 72 Kilometer pro Stunde. Deine schnellste heute.", b.text)
     }
 
+    /** Kurzbefehl: Wer gerade fährt, bekommt die Abfahrt davor (iOS 4.38). */
+    @Test
+    fun lastFinishedRunSkipsTheCurrentOne() {
+        val first = segment(SegmentKind.RUN, 0.0, 300.0, distance = 4230.0, down = 618.0, max = 18.0)
+        val lift = segment(SegmentKind.LIFT, 300.0, 700.0, up = 600.0)
+        val current = segment(SegmentKind.RUN, 700.0, 760.0, distance = 500.0, down = 90.0, max = 22.0)
+        val text = "Abfahrt 1: 4,2 Kilometer, 620 Höhenmeter, Spitze 65 Kilometer pro Stunde."
+        assertEquals(text, RunAnnouncement.lastFinished(listOf(first, lift)))
+        assertEquals(text, RunAnnouncement.lastFinished(listOf(first, lift, current)))
+        assertNull(RunAnnouncement.lastFinished(listOf(current)))
+        assertNull(RunAnnouncement.lastFinished(emptyList()))
+    }
+
     @Test
     fun staysQuietWhenThereIsNothingNew() {
         val run = segment(SegmentKind.RUN, 0.0, 300.0, distance = 4230.0, down = 618.0, max = 18.0)

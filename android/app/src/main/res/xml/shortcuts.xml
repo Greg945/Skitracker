@@ -45,4 +45,15 @@
             android:targetPackage="com.greg.skitracker"
             android:targetClass="com.greg.skitracker.app.MainActivity" />
     </shortcut>
+    <shortcut
+        android:shortcutId="last_run"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_last_run"
+        android:shortcutLongLabel="@string/shortcut_last_run_long">
+        <intent
+            android:action="com.greg.skitracker.LAST_RUN"
+            android:targetPackage="com.greg.skitracker"
+            android:targetClass="com.greg.skitracker.app.MainActivity" />
+    </shortcut>
 </shortcuts>

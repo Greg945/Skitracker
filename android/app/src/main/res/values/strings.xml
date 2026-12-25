@@ -12,6 +12,8 @@
     <string name="shortcut_stop_long">Skitag beenden und speichern</string>
     <string name="shortcut_status">Wie läuft mein Tag?</string>
     <string name="shortcut_status_long">Wie läuft mein Skitag?</string>
+    <string name="shortcut_last_run">Letzte Abfahrt</string>
+    <string name="shortcut_last_run_long">Wie war meine letzte Abfahrt?</string>
     <string name="shortcut_emergency">Notfall</string>
     <string name="shortcut_emergency_long">Notfall: wo bin ich?</string>
     <string name="channel_tracking">Aufzeichnung</string>

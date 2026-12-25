@@ -77,6 +77,13 @@ class MainActivity : ComponentActivity() {
                 } else "Gerade läuft kein Skitag."
                 Toast.makeText(this, text, Toast.LENGTH_LONG).show()
             }
+            ACTION_LAST_RUN -> {   // wie der Siri-Kurzbefehl auf iOS 4.38: anzeigen und vorlesen
+                val live = container.tracking.live.value
+                val text = if (live.isRecording) com.greg.skitracker.core.analysis.RunAnnouncement.lastFinished(live.segments) ?: "Heute noch keine fertige Abfahrt."
+                    else "Gerade läuft kein Skitag."
+                Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+                container.navigation.announce(text)
+            }
         }
         intent?.action = null
     }
@@ -127,5 +134,6 @@ class MainActivity : ComponentActivity() {
         const val ACTION_STOP_DAY = "com.greg.skitracker.STOP_DAY"
         const val ACTION_DAY_STATUS = "com.greg.skitracker.DAY_STATUS"
         const val ACTION_EMERGENCY = "com.greg.skitracker.EMERGENCY"
+        const val ACTION_LAST_RUN = "com.greg.skitracker.LAST_RUN"
     }
 }
