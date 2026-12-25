@@ -7,7 +7,7 @@ ist ein eigenes Durable Object mit SQLite. Er sieht nur verschlüsselte Daten; S
 | Datei | Inhalt |
 |---|---|
 | `src/index.ts` | Wege, Anmeldung, Begrenzung der Anfragen |
-| `src/crew.ts` | Eine Crew: Mitglieder, Einladungen, letzte Position, Aufräumen |
+| `src/crew.ts` | Eine Crew: Mitglieder, Einladungen, letzte Position, Pisten-Bewertungen, Aufräumen |
 | `src/page.ts` | Webseite hinter dem Einladungslink |
 | `test/crew.test.ts` | Tests |
 

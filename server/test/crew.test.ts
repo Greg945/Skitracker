@@ -24,6 +24,7 @@ class Phone {
   invite() { return this.call("POST", "/invites"); }
   join(code: string) { return this.call("POST", "/join", { code, profile: blob(this.name) }); }
   sync(body: object = {}) { return this.call("POST", "/sync", body); }
+  ratings(ratings?: string | null) { return this.call("POST", "/ratings", ratings === undefined ? {} : { ratings }); }
   remove(id: string) { return this.call("DELETE", `/members/${id}`); }
 }
 
@@ -98,6 +99,54 @@ describe("crew", () => {
     });
     await runDurableObjectAlarm(stubFor(greg.crew));
     expect((await greg.sync()).status).toBe(404);
+  });
+});
+
+describe("ratings", () => {
+  it("shares them with the crew and tells when they change", async () => {
+    const [greg, anna] = await crewOf("Greg", "Anna") as [Phone, Phone];
+    expect((await anna.sync()).body.members[0].ratings).toBeNull();
+    expect((await anna.ratings()).body.members).toEqual([]);
+    await greg.ratings(blob("one"));
+    const first = (await anna.sync()).body.members[0].ratings;
+    expect(first).toBeGreaterThan(0);
+    expect((await anna.ratings()).body.members).toEqual([{ id: greg.id, ratings: blob("one"), version: first }]);
+    await greg.ratings(blob("two"));
+    const second = (await anna.sync()).body.members[0].ratings;
+    expect(second).toBeGreaterThan(first);
+    await anna.ratings(blob("anna"));
+    expect((await greg.sync()).body.members.map((m: any) => m.ratings)).toEqual([second, expect.any(Number)]);
+    expect((await greg.ratings(null)).body.members.map((m: any) => m.id)).toEqual([anna.id]);
+    expect((await anna.sync()).body.members[0].ratings).toBeNull();
+  });
+
+  it("deletes them with the member", async () => {
+    const [greg, anna] = await crewOf("Greg", "Anna") as [Phone, Phone];
+    await anna.ratings(blob("anna"));
+    await anna.remove(anna.id);
+    expect((await greg.ratings()).body.members).toEqual([]);
+    expect((await anna.ratings()).status).toBe(403);
+  });
+
+  it("survives eviction and works in crews from before ratings existed", async () => {
+    const [greg] = await crewOf("Greg") as [Phone];
+    await evictDurableObject(stubFor(greg.crew));
+    expect((await greg.sync()).status).toBe(200);
+    await greg.ratings(blob("kept"));
+    await evictDurableObject(stubFor(greg.crew));
+    expect((await greg.ratings()).body.members[0].ratings).toBe(blob("kept"));
+  });
+
+  it("limits their size and rejects strangers", async () => {
+    const [greg] = await crewOf("Greg") as [Phone];
+    expect((await greg.ratings("x".repeat(32_000))).status).toBe(200);
+    expect((await greg.ratings("x".repeat(32_001))).status).toBe(400);
+    expect((await greg.ratings("x".repeat(50_000))).status).toBe(400);
+    expect((await greg.ratings("not a blob".padEnd(60, "!"))).status).toBe(400);
+    const eve = new Phone(greg.crew, "Eve");
+    expect((await eve.ratings()).status).toBe(403);
+    eve.id = greg.id;
+    expect((await eve.ratings(blob("fake"))).status).toBe(401);
   });
 });
 

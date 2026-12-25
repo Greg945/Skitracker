@@ -8,6 +8,9 @@ const SECRET = /^[\w-]{43}$/;
 /** Verschlüsselte Blöcke sind klein; alles Größere ist kein Skitracker. */
 const BLOB = /^[\w-]{38,1400}$/;
 const MAX_BODY = 4096;
+/** Bewertungen aller Pisten eines Mitglieds in einem Block. */
+const RATINGS_BLOB = /^[\w-]{38,32000}$/;
+const MAX_RATINGS_BODY = 33_000;
 
 const headers = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers });
@@ -19,10 +22,10 @@ function reply(result: { ok: true } | Failure, status = 200): Response {
   return json(body, status);
 }
 
-async function readBody(request: Request): Promise<Record<string, unknown> | null> {
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) return null;
+async function readBody(request: Request, limit = MAX_BODY): Promise<Record<string, unknown> | null> {
+  if (Number(request.headers.get("content-length") ?? 0) > limit) return null;
   const text = await request.text();
-  if (text.length > MAX_BODY) return null;
+  if (text.length > limit) return null;
   try {
     const value: unknown = text === "" ? {} : JSON.parse(text);
     return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null;
@@ -59,7 +62,7 @@ async function api(request: Request, env: Env, parts: string[]): Promise<Respons
     return ID.test(target) ? reply(await crew.remove(member, secret, target)) : error(400, "bad_request");
   }
   if (target !== "") return error(404, "not_found");
-  const body = await readBody(request);
+  const body = await readBody(request, route === "POST ratings" ? MAX_RATINGS_BODY : MAX_BODY);
   if (!body) return error(400, "bad_request");
 
   switch (route) {
@@ -79,6 +82,11 @@ async function api(request: Request, env: Env, parts: string[]): Promise<Respons
       if (position !== undefined) input.position = position;
       if (profile !== undefined) input.profile = profile;
       return reply(await crew.sync(member, secret, input));
+    }
+    case "POST ratings": {
+      const { ratings } = body;
+      if (ratings !== undefined && ratings !== null && !(typeof ratings === "string" && RATINGS_BLOB.test(ratings))) return error(400, "bad_request");
+      return reply(await crew.ratings(member, secret, ratings));
     }
     default:
       return error(404, "not_found");

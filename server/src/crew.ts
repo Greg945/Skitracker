@@ -26,6 +26,15 @@ export interface MemberView {
   position: string | null;
   /** Alter der Position in Sekunden (Serveruhr, damit falsche Handy-Uhren nicht stören). */
   age: number | null;
+  /** Stand der Pisten-Bewertungen, null = keine. Ändert er sich, holt die App sie mit `ratings`. */
+  ratings: number | null;
+}
+
+export interface RatingsView {
+  id: string;
+  /** Verschlüsselt: alle Bewertungen dieses Mitglieds. */
+  ratings: string;
+  version: number;
 }
 
 export interface SyncInput {
@@ -66,6 +75,16 @@ export class Crew extends DurableObject<Env> {
   /** Tabellen gibt es erst nach `create`, damit Anfragen an erfundene Kennungen nichts anlegen. */
   private exists(): boolean {
     return this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'members'").toArray().length > 0;
+  }
+
+  /** Die Bewertungen kamen später dazu; ältere Crews bekommen die Tabelle erst mit der ersten Bewertung. */
+  private hasRatings(): boolean {
+    return this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ratings'").toArray().length > 0;
+  }
+
+  private allRatings(): RatingsView[] {
+    if (!this.hasRatings()) return [];
+    return this.sql.exec<{ id: string; ratings: string; version: number }>("SELECT id, ratings, version FROM ratings").toArray();
   }
 
   private member(id: string): MemberRow | undefined {
@@ -166,16 +185,35 @@ export class Crew extends DurableObject<Env> {
     if (typeof input.position === "string") await this.schedule(now + POSITION_TTL);
 
     const owner = this.ownerID();
+    const versions = new Map(this.hasRatings()
+      ? this.sql.exec<{ id: string; version: number }>("SELECT id, version FROM ratings").toArray().map((x) => [x.id, x.version] as const) : []);
     const members = this.sql.exec<MemberRow>("SELECT * FROM members ORDER BY joined_at, rowid").toArray().map((m): MemberView => {
       const fresh = m.position !== null && m.position_at !== null && now - m.position_at < POSITION_TTL;
       return {
         id: m.id, owner: m.id === owner, profile: m.profile,
         position: fresh ? m.position : null,
         age: fresh ? Math.max(0, Math.round((now - m.position_at!) / 1000)) : null,
+        ratings: versions.get(m.id) ?? null,
       };
     });
     const watched = [...this.watchers].some(([w, at]) => w !== id && now - at < WATCH_WINDOW);
     return { ok: true, watched, members };
+  }
+
+  /** Bewertungen aller Mitglieder; `mine`: string = ersetzen, null = löschen, fehlt = nur abrufen. */
+  async ratings(id: string, secret: string, mine?: string | null): Promise<Result<{ members: RatingsView[] }>> {
+    const hash = await sha256(secret);
+    const row = this.authorize(id, hash);
+    if ("ok" in row) return row;
+    if (typeof mine === "string") {
+      this.sql.exec("CREATE TABLE IF NOT EXISTS ratings (id TEXT PRIMARY KEY, ratings TEXT NOT NULL, version INTEGER NOT NULL)");
+      // Immer höher als vorher, auch wenn zwei Änderungen in dieselbe Millisekunde fallen
+      this.sql.exec(`INSERT INTO ratings (id, ratings, version) VALUES (?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET ratings = excluded.ratings, version = MAX(excluded.version, version + 1)`, id, mine, Date.now());
+    } else if (mine === null && this.hasRatings()) {
+      this.sql.exec("DELETE FROM ratings WHERE id = ?", id);
+    }
+    return { ok: true, members: this.allRatings() };
   }
 
   /** Sich selbst austragen; wer die Crew gegründet hat, darf auch andere entfernen. */
@@ -185,6 +223,7 @@ export class Crew extends DurableObject<Env> {
     if ("ok" in row) return row;
     if (target !== id && this.ownerID() !== id) return fail(403, "not_owner");
     this.sql.exec("DELETE FROM members WHERE id = ?", target);
+    if (this.hasRatings()) this.sql.exec("DELETE FROM ratings WHERE id = ?", target);
     this.watchers.delete(target);
     if (this.ownerID() === undefined) await this.wipe();
     return { ok: true };
