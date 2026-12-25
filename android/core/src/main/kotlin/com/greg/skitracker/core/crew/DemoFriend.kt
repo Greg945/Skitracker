@@ -109,7 +109,36 @@ class DemoFriend(network: SkiNetwork, resort: Resort, ability: SkiNetwork.Abilit
                 topSpeed = 77.1 / 3.6, longestAirtime = 1.2, maxLean = 48.0,
                 today = CrewStats.Day.of(now, 6, 2_900.0, 19.2),
             )
-            return CrewRider(DEMO_ID, "Alex", "#7A5CFF", s, isDemo = true)
+            return CrewRider(DEMO_ID, NAME, COLOR, s, isDemo = true)
+        }
+
+        const val NAME = "Alex"
+        const val COLOR = "#7A5CFF"
+
+        /**
+         * Beispiel-Bewertungen (Gregs Wunsch vom 25.12.2026): Meinungen einer erfundenen Person. Bewusst ohne
+         * „Zustand heute“, denn danach richtet man sich vielleicht wirklich.
+         */
+        fun ratings(now: Time): RatingBook {
+            val zone = java.time.ZoneId.systemDefault()
+            val today = java.time.Instant.ofEpochSecond(now.toLong()).atZone(zone).toLocalDate().atStartOfDay(zone).toEpochSecond().toDouble()
+            fun r(stars: Int, tags: List<PisteRating.Tag>, daysAgo: Int, note: String? = null) = PisteRating.of(stars, tags, note, today - daysAgo * 24 * 3600.0)
+            return RatingBook(
+                mapOf(
+                    "piste:1" to r(4, listOf(PisteRating.Tag.VARIED), 1, "Zum Schluss des Tages immer schön"),
+                    "piste:2" to r(3, listOf(PisteRating.Tag.EASYGOING, PisteRating.Tag.CROWDED), 1),
+                    "piste:5" to r(4, listOf(PisteRating.Tag.CARVING, PisteRating.Tag.WIDE), 2),
+                    "piste:7" to r(5, listOf(PisteRating.Tag.CARVING), 2, "Mein Favorit für die erste Abfahrt"),
+                    "piste:8" to r(3, listOf(PisteRating.Tag.EASYGOING, PisteRating.Tag.FLAT), 3),
+                    "piste:11" to r(5, listOf(PisteRating.Tag.VIEW, PisteRating.Tag.VARIED), 3, "Unbedingt einmal fahren!"),
+                    "piste:13" to r(2, listOf(PisteRating.Tag.BUMPY, PisteRating.Tag.NARROW), 4, "Nicht mein Fall"),
+                    "piste:24" to r(4, listOf(PisteRating.Tag.CARVING), 4),
+                    "piste:36" to r(4, listOf(PisteRating.Tag.VIEW), 5),
+                    "piste:40" to r(5, listOf(PisteRating.Tag.WIDE, PisteRating.Tag.CARVING), 6, "Da könnte ich den ganzen Tag bleiben"),
+                    "piste:62" to r(3, listOf(PisteRating.Tag.EASYGOING), 7),
+                    "piste:80" to r(5, listOf(PisteRating.Tag.VIEW, PisteRating.Tag.VARIED), 7, "Lange Abfahrt, macht richtig Laune"),
+                ),
+            )
         }
 
         /** Stabiler Hash wie auf iOS (djb2 über UTF-8, 64 Bit mit Überlauf). */

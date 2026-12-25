@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DownhillSkiing
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -330,6 +331,18 @@ private fun CrewPage() {
                     Text("Winter und heutiger Tag, verschlüsselt für deine Crew", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
                 }
                 Switch(crew.sharesStats, { c.crew.setSharesStats(it) }, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
+            }
+            if (live.isMember) {
+                val ratings by c.ratings.state.collectAsState()
+                HorizontalDivider(color = AppColors.stroke)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    Icon(Icons.Filled.Star, null, tint = AppColors.textPrimary, modifier = Modifier.size(18.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Meine Bewertungen zeigen", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+                        Text("Sterne, Kommentare und gemeldeter Zustand der Pisten", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                    }
+                    Switch(ratings.isShared, { c.ratings.setShared(it) }, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
+                }
             }
             HorizontalDivider(color = AppColors.stroke)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {

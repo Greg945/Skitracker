@@ -84,16 +84,16 @@ data class CrewProfile(
 
         /**
          * Höchstens [count] Zeichen (wie Swift: ein Emoji mit allem Drum und Dran zählt als eins) und höchstens
-         * [MAX_NAME_BYTES] Byte UTF-8, ohne ein Zeichen zu zerteilen.
+         * [bytes] Byte UTF-8, ohne ein Zeichen zu zerteilen.
          */
-        fun limit(text: String, count: Int): String {
+        fun limit(text: String, count: Int, bytes: Int = MAX_NAME_BYTES): String {
             val it = java.text.BreakIterator.getCharacterInstance()
             it.setText(text)
             val ends = ArrayList<Int>()
             var end = it.next()
             while (end != java.text.BreakIterator.DONE && ends.size < count) { ends += end; end = it.next() }
             var k = ends.size
-            while (k > 0 && text.substring(0, ends[k - 1]).toByteArray().size > MAX_NAME_BYTES) k--
+            while (k > 0 && text.substring(0, ends[k - 1]).toByteArray().size > bytes) k--
             return if (k == 0) "" else text.substring(0, ends[k - 1])
         }
     }
@@ -185,6 +185,8 @@ class CrewSeal(membership: CrewMembership) {
 
     fun sealProfile(p: CrewProfile, member: String) = seal(p, CrewProfile.serializer(), "profile", member)
     fun sealPosition(p: CrewPosition, member: String) = seal(p, CrewPosition.serializer(), "position", member)
+    fun sealRatings(b: RatingBook, member: String) = seal(b, RatingBook.Json, "ratings", member)
+    fun openRatings(blob: String, member: String) = open(blob, RatingBook.Json, "ratings", member)
     fun openProfile(blob: String, member: String) = open(blob, CrewProfile.serializer(), "profile", member)?.let { CrewProfile.of(it.name, it.color, it.meet, it.stats) }
     fun openPosition(blob: String, member: String) = open(blob, CrewPosition.serializer(), "position", member)
         ?.takeIf { it.lat in -90.0..90.0 && it.lon in -180.0..180.0 }

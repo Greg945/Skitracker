@@ -1,6 +1,7 @@
 package com.greg.skitracker.core.store
 
 import com.greg.skitracker.core.backup.BackupFile
+import com.greg.skitracker.core.crew.RatingBook
 import com.greg.skitracker.core.domain.Time
 import com.greg.skitracker.core.fusion.FusedRun
 import com.greg.skitracker.core.fusion.FusedRunCodec
@@ -382,8 +383,8 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
     // Backup
 
     /** Alle abgeschlossenen Tage als Backup (gleiches Format wie iOS). */
-    fun exportBackup(appVersion: String, now: Time): BackupFile = BackupFile(
-        version = BackupFile.CURRENT_VERSION, exportedAt = now, appVersion = appVersion,
+    fun exportBackup(appVersion: String, now: Time, ratings: RatingBook? = null): BackupFile = BackupFile(
+        version = BackupFile.CURRENT_VERSION, exportedAt = now, appVersion = appVersion, ratings = ratings,
         days = allDays().filter { !it.isActive }.map { d ->
             BackupFile.Day(
                 id = d.id, startDate = d.startDate, endDate = d.endDate, resortID = d.resortID, note = d.note,

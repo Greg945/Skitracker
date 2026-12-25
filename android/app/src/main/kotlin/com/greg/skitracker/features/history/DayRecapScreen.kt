@@ -49,6 +49,8 @@ import com.greg.skitracker.designsystem.ScreenHeader
 import com.greg.skitracker.designsystem.SecondaryButton
 import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.StatTile
+import com.greg.skitracker.features.ratings.RatePistesCard
+import com.greg.skitracker.features.ratings.unratedPistes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -78,6 +80,11 @@ fun DayRecapScreen(dayID: String) {
             else DayEdits.suggestedEnd(c.store.trimmedPoints(d), segments) { resort.manifest.contains(it) }
             Recap(highlights, suggested, highlights.newPistes.map { resort?.titleForGroup(it) ?: it })
         }
+    }
+    // Beim Öffnen festgelegt, sonst verschwindet eine Zeile unter dem Finger
+    val toRate by produceState(emptyList<String>(), day?.id) {
+        val d = day ?: return@produceState
+        if (d.mode == TrackingMode.SKI) value = withContext(Dispatchers.Default) { unratedPistes(c.store.segments(d), c) }
     }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         ScreenHeader("Rückblick", onBack = { nav.pop() })
@@ -122,6 +129,7 @@ fun DayRecapScreen(dayID: String) {
                     Text(r.pisteTitles.joinToString(" · "), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
                 }
             }
+            if (toRate.isNotEmpty()) RatePistesCard(toRate)
             PrimaryButton("Teilen", Modifier.fillMaxWidth(), Icons.Filled.Share) { nav.push(Screen.ShareDay(dayID)) }
             SecondaryButton("Zum Tag", Modifier.fillMaxWidth()) { nav.pop(); nav.push(Screen.DayDetail(dayID)) }
         }

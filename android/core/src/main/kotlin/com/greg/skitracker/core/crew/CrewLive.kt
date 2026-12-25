@@ -66,6 +66,8 @@ class CrewLive(
         val clock: Double = 0.0,
         /** Von dir gesetzter (oder aufgehobener) Treffpunkt. */
         val myMeet: CrewMeetingPoint? = null,
+        /** Pisten-Bewertungen der Freunde, je Mitglied. */
+        val friendRatings: Map<String, RatingBook> = emptyMap(),
     ) {
         /** Der gültige Treffpunkt der Crew, egal wer ihn gesetzt hat. */
         val meetingPoint: CrewMeetingPoint?
@@ -93,11 +95,36 @@ class CrewLive(
     @Serializable
     private data class SyncReply(val watched: Boolean, val members: List<Member>) {
         @Serializable
-        data class Member(val id: String, val owner: Boolean, val profile: String, val position: String? = null, val age: Double? = null)
+        data class Member(
+            val id: String, val owner: Boolean, val profile: String, val position: String? = null, val age: Double? = null,
+            /** Stand der Bewertungen; fehlt bei keinen. */
+            val ratings: Long? = null,
+        )
     }
+
+    @Serializable
+    private data class RatingsReply(val members: List<Member>) {
+        @Serializable
+        data class Member(val id: String, val ratings: String, val version: Long)
+    }
+
+    @Serializable
+    private data class RatingState(
+        /** Zu dieser Crew gehört der Stand. */
+        val crewID: String? = null,
+        /** Stand je Mitglied beim letzten Abruf (auch der eigene). */
+        val versions: Map<String, Long> = emptyMap(),
+        val friends: Map<String, RatingBook> = emptyMap(),
+        /** Was zuletzt hochgeladen wurde. */
+        val sent: RatingBook? = null,
+    )
 
     @Serializable private data class InviteReply(val code: String)
     @Serializable private data class ErrorReply(val error: String)
+
+    /** Bewertungen in eigener Datei: Sie ändern sich selten, der Rest mit jeder Position. */
+    private val ratingsFile = file?.let { File(it.parentFile, "crew-ratings.json") }
+    private var ratingState = RatingState()
 
     private val _state = MutableStateFlow(load())
     val state: StateFlow<State> = _state.asStateFlow()
@@ -107,6 +134,8 @@ class CrewLive(
     @Volatile var profile: () -> CrewProfile = { CrewProfile("?") }
     /** Aktuelle Position oder null, wenn es keine frische gibt. Nie aus einem Replay. */
     @Volatile var currentPosition: () -> CrewPosition? = { null }
+    /** Eigene Bewertungen für die Crew; null = keine oder nicht geteilt. */
+    @Volatile var ownRatings: () -> RatingBook? = { null }
 
     /** Einladung ist auf dem Bildschirm. */
     @Volatile var isInviting = false
@@ -131,6 +160,11 @@ class CrewLive(
     private var syncing = false
     private var syncAgain = false
     private var sentProfile: CrewProfile? = null
+    private var syncingRatings = false
+    private var lastRatingsSync = Double.NEGATIVE_INFINITY
+    /** Nach einem Fehler erst dann wieder von selbst versuchen. */
+    private var retryRatingsAt = Double.NEGATIVE_INFINITY
+    private var ratingsUpload: Job? = null
     /** Beitritt, dessen Antwort verloren ging: Der nächste Versuch nimmt dieselbe Kennung. */
     private var joinAttempt: Pair<String, CrewMembership>? = null
 
@@ -176,7 +210,9 @@ class CrewLive(
     suspend fun remove(member: CrewMember) = withContext(thread) {
         val m = _state.value.membership ?: return@withContext
         request("DELETE", "/members/${member.id}", m, null)
-        _state.update { s -> s.copy(members = s.members.filter { it.id != member.id }) }
+        _state.update { s -> s.copy(members = s.members.filter { it.id != member.id }, friendRatings = s.friendRatings - member.id) }
+        ratingState = ratingState.copy(friends = ratingState.friends - member.id, versions = ratingState.versions - member.id)
+        saveRatings()
         save()
     }
 
@@ -267,6 +303,11 @@ class CrewLive(
             _state.update { it.copy(members = members, isOffline = false) }
             if (members != old) save()
             reportFalls()
+            // Bewertungen nur holen, wenn sich etwas geändert hat und jemand hinschaut; eigene gehen auch aus der Tasche weg.
+            val versions = reply.members.mapNotNull { r -> r.ratings?.let { r.id to it } }.toMap()
+            if (((isWatching && versions != ratingState.versions) || ownRatings() != ratingState.sent) && now() >= retryRatingsAt) {
+                scope.launch(thread) { syncRatings() }
+            }
         } catch (e: Failure) {
             if (e.problem == Problem.NOT_MEMBER) {
                 if (_state.value.membership == m) {
@@ -297,6 +338,71 @@ class CrewLive(
             if (p == null) known?.stats else p.stats,
         )
     }
+
+    // Bewertungen
+
+    /** Eigene Bewertung geändert: gleich hochladen, aber mehrere Tipps hintereinander zusammen. */
+    fun ratingsChanged() {
+        if (!_state.value.isMember) return
+        synchronized(this) {
+            ratingsUpload?.cancel()
+            ratingsUpload = scope.launch(thread) {
+                delay(1_500)
+                // Eigener Auftrag: Der nächste Tipp darf eine laufende Anfrage nicht abbrechen
+                scope.launch(thread) { syncRatings() }
+            }
+        }
+    }
+
+    /** Eine Ansicht zeigt Bewertungen: höchstens jede Minute nachsehen. Schickt keine Position. */
+    suspend fun refreshRatings() = withContext(thread) {
+        if (now() - lastRatingsSync >= 60 && now() >= retryRatingsAt) syncRatings()
+    }
+
+    /** Schickt die eigenen Bewertungen, wenn sie sich geändert haben, und holt die der anderen. */
+    suspend fun syncRatings(): Unit = withContext(thread) {
+        val m = _state.value.membership
+        if (syncingRatings || m == null) return@withContext
+        val seal = CrewSeal(m)
+        syncingRatings = true
+        try {
+            do {   // Während der Anfrage kann noch eine Bewertung dazugekommen sein
+                val own = ownRatings()
+                val text = request("POST", "/ratings", m) {
+                    if (own != ratingState.sent) {
+                        if (own == null) put("ratings", JsonNull) else put("ratings", seal.sealRatings(own, m.memberID))
+                    }
+                }
+                if (_state.value.membership != m) return@withContext
+                val reply = decode(RatingsReply.serializer(), text)
+                val versions = reply.members.associate { it.id to it.version }
+                val friends = reply.members.filter { it.id != m.memberID }
+                    .mapNotNull { r -> seal.openRatings(r.ratings, r.id)?.let { r.id to it } }.toMap()
+                // Kennt der Server die eigenen nicht (mehr), gehen sie beim nächsten Mal neu hin
+                ratingState = RatingState(m.crewID, versions, friends, if (m.memberID in versions) own else null)
+                _state.update { it.copy(friendRatings = friends) }
+                saveRatings()
+            } while (ownRatings() != own)
+            lastRatingsSync = now()
+            retryRatingsAt = Double.NEGATIVE_INFINITY
+        } catch (_: Failure) {
+            // Aus der Crew entfernt meldet der normale Abgleich; hier später noch einmal versuchen.
+            retryRatingsAt = now() + 60
+        } finally {
+            syncingRatings = false
+        }
+    }
+
+    /** Andere Crew oder keine mehr: Die Bewertungen der alten gehören nicht hierher. */
+    private fun forgetRatings() {
+        ratingState = RatingState(_state.value.membership?.crewID)
+        _state.update { it.copy(friendRatings = emptyMap()) }
+        lastRatingsSync = Double.NEGATIVE_INFINITY
+        retryRatingsAt = Double.NEGATIVE_INFINITY
+        saveRatings()
+    }
+
+    private fun saveRatings() { ratingsFile?.let { write(it, RatingState.serializer(), ratingState) } }
 
     // Intern
 
@@ -332,26 +438,33 @@ class CrewLive(
         lastAttempt = Double.NEGATIVE_INFINITY
         _state.update { it.copy(membership = m, members = listOf(CrewMember(m.memberID, p.name, p.color)), notice = null, isOffline = false) }
         save()
+        forgetRatings()
     }
 
     private fun forget(m: CrewMembership) {
         if (_state.value.membership != m) return
         _state.update { it.copy(membership = null, members = emptyList(), myMeet = null) }
         save()
+        forgetRatings()
     }
 
     private fun load(): State {
         val s = file?.let { runCatching { json.decodeFromString(Stored.serializer(), it.readText()) }.getOrNull() } ?: return State(clock = now())
-        return State(s.membership, s.members, s.isHidden, clock = now(), myMeet = s.myMeet)
+        ratingsFile?.let { runCatching { json.decodeFromString(RatingState.serializer(), it.readText()) }.getOrNull() }
+            ?.takeIf { it.crewID == s.membership?.crewID }?.let { ratingState = it }
+        return State(s.membership, s.members, s.isHidden, clock = now(), myMeet = s.myMeet, friendRatings = ratingState.friends)
     }
 
     private fun save() {
-        val f = file ?: return
         val s = _state.value
+        file?.let { write(it, Stored.serializer(), Stored(s.membership, s.members, s.isHidden, s.myMeet)) }
+    }
+
+    private fun <T> write(f: File, serializer: kotlinx.serialization.KSerializer<T>, value: T) {
         runCatching {
             f.parentFile?.mkdirs()
             val tmp = File(f.parentFile, f.name + ".tmp")
-            tmp.writeText(json.encodeToString(Stored.serializer(), Stored(s.membership, s.members, s.isHidden, s.myMeet)))
+            tmp.writeText(json.encodeToString(serializer, value))
             Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }

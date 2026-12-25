@@ -109,6 +109,7 @@ fun FriendProfileScreen(friendID: String) {
                     }
                 }
             }
+            com.greg.skitracker.features.ratings.FavouritePistesSection(friendID)
             val stats = rider.stats
             if (stats == null) {
                 AppCard {

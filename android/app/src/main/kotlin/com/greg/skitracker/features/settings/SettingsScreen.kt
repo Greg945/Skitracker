@@ -151,7 +151,7 @@ private fun MainPage(open: (Page) -> Unit) {
         scope.launch {
             backupMessage = withContext(Dispatchers.IO) {
                 runCatching {
-                    val text = c.store.exportBackup(AppVersion.display, System.currentTimeMillis() / 1000.0).encode()
+                    val text = c.store.exportBackup(AppVersion.display, System.currentTimeMillis() / 1000.0, c.ratings.book).encode()
                     context.contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) }
                     c.autoBackup.noteExport()
                     "Backup gespeichert."
@@ -167,11 +167,14 @@ private fun MainPage(open: (Page) -> Unit) {
             backupMessage = withContext(Dispatchers.IO) {
                 runCatching {
                     val text = context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
-                    val count = c.store.importBackup(BackupFile.decode(text))
+                    val file = BackupFile.decode(text)
+                    val count = c.store.importBackup(file)
+                    val ratings = file.ratings?.let { c.ratings.merge(it) } ?: 0
+                    val rated = when (ratings) { 0 -> ""; 1 -> " 1 Pisten-Bewertung übernommen."; else -> " $ratings Pisten-Bewertungen übernommen." }
                     val unreadable = c.store.unreadableDays
                     val done = if (count == 0 && unreadable.isEmpty()) "Alle Skitage aus dieser Datei sind schon da."
                         else if (count == 1) "1 Skitag eingespielt." else "$count Skitage eingespielt."
-                    if (unreadable.isEmpty()) done else done + " Nicht lesbar: " + unreadable.joinToString(", ") {
+                    if (unreadable.isEmpty()) done + rated else done + rated + " Nicht lesbar: " + unreadable.joinToString(", ") {
                         java.time.Instant.ofEpochSecond(it.toLong()).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy"))
                     } + ". Aktualisiere die App oder nimm ein älteres Backup."
                 }.getOrElse { "Import fehlgeschlagen: ${it.message}" }

@@ -122,6 +122,98 @@ class LiveCrewTest {
         assertEquals(profile, seal.openProfile(blob, vector.memberID))
     }
 
+    // Bewertungen
+
+    private fun ratings(stars: Int, note: String? = null) =
+        RatingBook(mapOf("piste:1" to PisteRating.of(stars, listOf(PisteRating.Tag.VIEW), note, System.currentTimeMillis() / 1000.0)))
+
+    @Test
+    fun friendsSeeRatingsUntilTheyAreSwitchedOff() = runBlocking {
+        val server = MemoryCrewServer()
+        val greg = live(server, "Greg")
+        val anna = live(server, "Anna")
+        var book: RatingBook? = ratings(5, "Traumhaft")
+        anna.ownRatings = { book }
+        anna.join(greg.makeInvite())
+        val id = anna.state.value.membership!!.memberID
+        anna.syncRatings(); greg.syncRatings()
+        assertEquals("Traumhaft", greg.state.value.friendRatings[id]?.ratings?.get("piste:1")?.note)
+        assertTrue(anna.state.value.friendRatings.isEmpty())
+        assertFalse("Traumhaft" in server.log || "piste:1" in server.log)
+        book = null
+        anna.syncRatings(); greg.syncRatings()
+        assertTrue(greg.state.value.friendRatings.isEmpty())
+    }
+
+    /** Unverändertes geht nie doppelt hinaus, auch nicht nach einem Neustart; geholt wird nur, wenn sich etwas geändert hat. */
+    @Test
+    fun ratingsTravelOnlyWhenTheyChange() = runBlocking {
+        val dir = java.nio.file.Files.createTempDirectory("crew").toFile()
+        try {
+            val server = MemoryCrewServer()
+            val greg = live(server, "Greg")
+            val file = File(dir, "crew-live.json")
+            val anna = live(server, "Anna", file)
+            val book = ratings(4)
+            anna.ownRatings = { book }
+            anna.join(greg.makeInvite())
+            delay(200)
+            anna.syncRatings(); anna.syncRatings()
+            val again = live(server, "Anna", file)
+            again.ownRatings = { book }
+            again.syncRatings()
+            assertEquals(1, server.ratingUploads)
+
+            greg.isWatching = true
+            greg.sync()
+            delay(300)
+            assertEquals(1, greg.state.value.friendRatings.size)
+            val calls = server.ratingCalls
+            greg.sync()
+            delay(300)
+            assertEquals(calls, server.ratingCalls)
+            greg.isWatching = false
+        } finally { dir.deleteRecursively() }
+    }
+
+    /** Ohne Netz bewertet: Der nächste Abgleich bringt es nach. Beim Verlassen der Crew verschwinden die der anderen. */
+    @Test
+    fun ratingsSurviveNoNetworkAndLeaveWithTheCrew() = runBlocking {
+        val server = MemoryCrewServer()
+        var clock = 1_797_940_800.0
+        val greg = live(server, "Greg")
+        val anna = live(server, "Anna", now = { clock })
+        anna.join(greg.makeInvite())
+        val book = ratings(3)
+        anna.ownRatings = { book }
+        server.dropAnswer = true
+        anna.syncRatings()
+        clock += 61
+        anna.sync()
+        delay(300)
+        greg.syncRatings()
+        assertEquals(1, greg.state.value.friendRatings.size)
+        greg.leave()
+        assertTrue(greg.state.value.friendRatings.isEmpty())
+    }
+
+    /** Der Server nimmt höchstens 32.000 Zeichen (`RATINGS_BLOB` in server/src/index.ts). */
+    @Test
+    fun longestRatingsFitTheServer() = runBlocking {
+        val server = MemoryCrewServer()
+        val greg = live(server, "Greg")
+        greg.makeInvite()
+        val big = RatingBook((0 until 400).associate {
+            "piste:$it" to PisteRating.of(5, PisteRating.Tag.entries, "👨‍👩‍👧‍👦".repeat(100), 1_797_940_800.0 + it)
+        })
+        val shared = assertNotNull(big.shared(1_797_940_800.0))
+        greg.ownRatings = { shared }
+        greg.syncRatings()
+        assertTrue(server.longestRatings in 20_001..32_000, "${server.longestRatings}")
+        assertNotNull(shared.ratings["piste:399"])   // die neuesten bleiben
+        Unit
+    }
+
     @Test
     fun opensSharedTestVector() {
         val seal = CrewSeal(vector)
@@ -285,13 +377,16 @@ class LiveCrewTest {
 
 /** Verhält sich wie `server/src/crew.ts`, so weit die App es braucht. */
 private class MemoryCrewServer : CrewTransport {
-    private class Member(val id: String, val auth: String, var profile: String, var position: String? = null)
+    private class Member(val id: String, val auth: String, var profile: String, var position: String? = null, var ratings: String? = null, var version: Long = 0)
     private val crews = HashMap<String, MutableList<Member>>()
     private val codes = HashSet<String>()
     var dropAnswer = false
     var fixed: CrewTransport.Reply? = null
     var log = ""
     var syncs = 0
+    var ratingCalls = 0
+    var ratingUploads = 0
+    var longestRatings = 0
 
     override suspend fun send(method: String, path: String, authorization: String, body: String?): CrewTransport.Reply = synchronized(this) {
         log += path + body
@@ -319,6 +414,20 @@ private class MemoryCrewServer : CrewTransport {
         return when (action) {
             "invites" -> Base64Url.random(16).let { codes += it; CrewTransport.Reply(201, """{"code":"$it","expiresIn":86400}""") }
             "members" -> { crews[crew]!!.removeAll { it.id == parts[4] }; CrewTransport.Reply(200, "{}") }
+            "ratings" -> {
+                ratingCalls++
+                input["ratings"]?.let {
+                    me.ratings = if (it is JsonNull) null else it.jsonPrimitive.content
+                    me.version++
+                    ratingUploads++
+                    longestRatings = maxOf(longestRatings, me.ratings?.length ?: 0)
+                }
+                CrewTransport.Reply(200, buildJsonObject {
+                    putJsonArray("members") {
+                        for (m in crews[crew]!!) m.ratings?.let { r -> addJsonObject { put("id", m.id); put("ratings", r); put("version", m.version) } }
+                    }
+                }.toString())
+            }
             else -> {
                 syncs++
                 if (profile != null) me.profile = profile
@@ -330,6 +439,7 @@ private class MemoryCrewServer : CrewTransport {
                             addJsonObject {
                                 put("id", m.id); put("owner", i == 0); put("profile", m.profile)
                                 put("position", m.position); put("age", if (m.position == null) null else 0)
+                                put("ratings", if (m.ratings == null) null else m.version)
                             }
                         }
                     }

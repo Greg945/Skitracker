@@ -386,6 +386,11 @@ private fun Overview(
             TileGrid(3, kinds.map { k -> { m: Modifier -> StatTile(k.title, Format.duration(summary.time(k)), m, icon = k.icon, tint = k.color) } })
         }
     }
+    val c = LocalContext.current.container
+    val toRate = remember(day.id, data.segments) {
+        if (day.mode == TrackingMode.SKI) com.greg.skitracker.features.ratings.unratedPistes(data.segments, c) else emptyList()
+    }
+    if (toRate.isNotEmpty()) com.greg.skitracker.features.ratings.RatePistesCard(toRate)
     if (data.points.size > 2) {
         AppCard {
             Text("Höhenverlauf", style = AppText.eyebrow, color = AppColors.textPrimary)

@@ -66,6 +66,10 @@ import com.greg.skitracker.features.map.ResortMap
 import com.greg.skitracker.features.map.rememberMyLocation
 import com.greg.skitracker.features.history.rememberSeasonTotals
 import com.greg.skitracker.features.today.selectionKey
+import com.greg.skitracker.features.ratings.PisteRatingSection
+import com.greg.skitracker.features.ratings.RatingText
+import com.greg.skitracker.features.ratings.StarsView
+import com.greg.skitracker.features.ratings.rememberCrewRatings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -139,6 +143,12 @@ fun ElementDetailContent(
             Dot(piste?.difficulty?.color ?: AppColors.lift)
             Text(piste?.difficulty?.title ?: lift?.kind?.title ?: "", color = AppColors.textSecondary)
         }
+        if (piste != null) rememberCrewRatings().summary(groupKey)?.let { r ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                StarsView(r.average)
+                Text("${RatingText.average(r.average)} · ${RatingText.count(r.count)}", fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+            }
+        }
         Actions(groupKey, isOverMap, onLeave)
         if (piste != null) {
             sunDay?.let { SunWindowsLabel(it) }
@@ -148,6 +158,7 @@ fun ElementDetailContent(
         }
         map()
         TodayStateRow(groupKey)
+        if (piste != null) PisteRatingSection(piste)
         AppCard {
             SectionTitle(if (isLift) "Lift" else "Piste")
             StatGrid(

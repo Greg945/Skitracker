@@ -18,6 +18,7 @@ import com.greg.skitracker.core.replay.RawDataStore
 import com.greg.skitracker.core.session.FusionService
 import com.greg.skitracker.core.crew.CrewLive
 import com.greg.skitracker.core.crew.CrewStore
+import com.greg.skitracker.core.crew.RatingStore
 import com.greg.skitracker.core.routing.NavigationService
 import com.greg.skitracker.core.routing.WayHome
 import com.greg.skitracker.core.status.ResortStatusService
@@ -132,8 +133,14 @@ class AppContainer(val context: Context) {
     /** Crew: dein Profil, Karten deiner Freunde, Beispielfreund. */
     val crew = CrewStore(File(context.filesDir, "crew.json"), scope)
 
+    /** Deine Pisten-Bewertungen. */
+    val ratings = RatingStore(File(context.filesDir, "ratings.json"))
+
     /** Live-Positionen der Crew über den eigenen Server. */
-    val crewLive = CrewLive(File(context.filesDir, "crew-live.json"), scope)
+    val crewLive = CrewLive(File(context.filesDir, "crew-live.json"), scope).also { live ->
+        live.ownRatings = { ratings.shared }
+        ratings.onChanged = { live.ratingsChanged() }
+    }
 
     private val navPrefs = context.getSharedPreferences("navigation", Context.MODE_PRIVATE)
 
@@ -180,7 +187,7 @@ class AppContainer(val context: Context) {
     val updates = com.greg.skitracker.infrastructure.UpdateService(context)
 
     /** Sichert nach jedem Skitag in „Downloads/Skitracker“. */
-    val autoBackup = com.greg.skitracker.infrastructure.AutoBackupService(context, store)
+    val autoBackup = com.greg.skitracker.infrastructure.AutoBackupService(context, store) { ratings.book }
 
     /** Heimweg starten: zur schnellsten Talstation im Ort, nie nur zu einer Mittelstation. */
     suspend fun startWayHome(from: GeoPoint): Boolean {

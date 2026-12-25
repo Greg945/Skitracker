@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsScore
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Verified
@@ -453,6 +454,7 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
         }
         LinkCard("Fortschritt auf der Karte", "Was du gefahren bist und was noch fehlt", Icons.Filled.Map) { nav.push(Screen.CollectionMap) }
         LinkCard("Pisten vergleichen", "Die steilsten, die längsten und die ohne Flachstück", Icons.Filled.Straighten) { nav.push(Screen.PisteCompare) }
+        LinkCard("Bewertungen", "Die besten Pisten und Tipps deiner Crew", Icons.Filled.Star) { nav.push(Screen.CrewRatings) }
         SecondaryButton("Sammlung und Abzeichen", Modifier.fillMaxWidth(), Icons.Filled.Hexagon) { nav.push(Screen.PisteCollection) }
         val levels = col.levels.map { it.level }
         if (levels.isNotEmpty()) {

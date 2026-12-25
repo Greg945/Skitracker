@@ -1,5 +1,6 @@
 package com.greg.skitracker.core.backup
 
+import com.greg.skitracker.core.crew.RatingBook
 import com.greg.skitracker.core.domain.Time
 import com.greg.skitracker.core.replay.ReplayParser
 import com.greg.skitracker.core.tracking.TrackPoint
@@ -27,6 +28,8 @@ data class BackupFile(
     val exportedAt: Time,
     val appVersion: String,
     val days: List<Day>,
+    /** Eigene Pisten-Bewertungen; fehlt in älteren Backups und wenn es keine gibt. */
+    val ratings: RatingBook? = null,
 ) {
     data class Day(
         /** UUID als Text (iOS schreibt Großbuchstaben). */
@@ -85,6 +88,7 @@ data class BackupFile(
             })
         })
         put("exportedAt", iso(exportedAt))
+        ratings?.takeIf { !it.isEmpty }?.let { put("ratings", it.toJson()) }
         put("version", version)
     }.toString()
 
@@ -130,6 +134,7 @@ data class BackupFile(
                 exportedAt = o.str("exportedAt")?.let { ReplayParser.parseIso(it) } ?: 0.0,
                 appVersion = o.str("appVersion") ?: "",
                 days = days,
+                ratings = o["ratings"]?.let { RatingBook.fromJson(it) },
             )
         }
 

@@ -7,6 +7,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import com.greg.skitracker.app.AppVersion
 import com.greg.skitracker.core.backup.AutoBackup
+import com.greg.skitracker.core.crew.RatingBook
 import com.greg.skitracker.core.store.DayStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +19,7 @@ import kotlinx.coroutines.withContext
  * Sichert nach jedem Skitag von selbst in „Downloads/Skitracker“ und behält die letzten [AutoBackup.KEEP] Stände
  * (wie `AutoBackupService.swift`). Anders als auf dem iPhone überstehen die Dateien dort auch ein Löschen der App.
  */
-class AutoBackupService(private val context: Context, private val store: DayStore) {
+class AutoBackupService(private val context: Context, private val store: DayStore, private val ratings: () -> RatingBook) {
     data class State(val enabled: Boolean, val lastBackup: Double?, val lastExport: Double?, val error: String? = null)
 
     private val prefs = context.getSharedPreferences("autobackup", Context.MODE_PRIVATE)
@@ -51,7 +52,7 @@ class AutoBackupService(private val context: Context, private val store: DayStor
         val now = System.currentTimeMillis() / 1000.0
         val error = withContext(Dispatchers.IO) {
             runCatching {
-                val text = store.exportBackup(AppVersion.display, now).encode()
+                val text = store.exportBackup(AppVersion.display, now, ratings()).encode()
                 write(AutoBackup.fileName(now), text)
                 cleanUp()
             }.exceptionOrNull()?.message
