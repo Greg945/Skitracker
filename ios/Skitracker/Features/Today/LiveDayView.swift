@@ -72,7 +72,7 @@ struct LiveDayView: View {
                 StatTile(title: "Abfahrten", value: "\(summary.runs.count)")
                     .accessibilityIdentifier("live.runCount")
                 StatTile(title: "Lifte", value: "\(summary.lifts.count)")
-                StatTile(title: "Spitze", value: Format.speed(m.maxSpeed))
+                StatTile(title: "Spitze", value: Format.speed(tracking.topSpeed))
                 StatTile(title: "Strecke", value: Format.distance(m.distance))
             }
             NavigationLink {

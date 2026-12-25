@@ -206,7 +206,7 @@ struct TodayBoard: View {
                         .accessibilityIdentifier("today.piste")
                 }
                 Spacer()
-                Text(Format.duration(m.elapsed))
+                Text(Format.timer(m.elapsed))
                     .monospacedDigit()
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -226,14 +226,14 @@ struct TodayBoard: View {
                 .background(Theme.field, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
                 .transition(.swap)
             } else {
-                SpeedReadout(speed: m.currentSpeed, maxSpeed: m.maxSpeed).transition(.swap)
+                SpeedReadout(speed: m.currentSpeed, maxSpeed: tracking.topSpeed).transition(.swap)
             }
             HStack(alignment: .top, spacing: Spacing.m) {
                 FigureLabel(value: "\(tracking.summary.runs.count)", title: "Abfahrten")
                     .accessibilityIdentifier("today.runs")
                 FigureLabel(value: Format.altitude(tracking.skiDescent), title: "Bergab")
                 if showsLastRun {
-                    FigureLabel(value: Format.speed(m.maxSpeed), title: "Höchsttempo").transition(.swap)
+                    FigureLabel(value: Format.speed(tracking.topSpeed), title: "Höchsttempo").transition(.swap)
                 } else {
                     FigureLabel(value: Format.distance(m.distance), title: "Strecke").transition(.swap)
                         .accessibilityIdentifier("today.distance")
@@ -271,7 +271,7 @@ struct TodayBoard: View {
             }
             GridRow {
                 FigureLabel(value: Format.speed(m.averageMovingSpeed), title: "Ø in Bewegung")
-                FigureLabel(value: Format.duration(m.movingTime), title: "In Bewegung")
+                FigureLabel(value: Format.hoursMinutes(m.movingTime), title: "In Bewegung")
                 if let battery = tracking.batteryOutlook {
                     FigureLabel(value: "≈ " + battery.lastsUntil.formatted(date: .omitted, time: .shortened), title: "Akku reicht bis")
                         .accessibilityIdentifier("today.battery")
@@ -282,8 +282,10 @@ struct TodayBoard: View {
         }
         .padding(.horizontal, Spacing.xs)   // auf einer Linie mit den drei Werten darüber
         if !summary.runs.isEmpty {
-            RunsBarChart(runs: summary.runs.map(matched), resort: environment.defaultResort, selected: $selectedRun) { _ in onOpenRuns() }
-                .insetPanel(padding: Spacing.m)
+            if summary.runs.count > 1 {   // ein Balken allein vergleicht nichts
+                RunsBarChart(runs: summary.runs.map(matched), resort: environment.defaultResort, selected: $selectedRun) { _ in onOpenRuns() }
+                    .insetPanel(padding: Spacing.m)
+            }
             LiveRunsCard()
         }
         if tracking.technique.hasData { LiveTechniqueCard() }

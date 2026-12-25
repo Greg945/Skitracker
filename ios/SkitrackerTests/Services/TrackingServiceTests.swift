@@ -53,6 +53,20 @@ struct TrackingServiceTests {
         return service
     }
 
+    /// Auf der Tafel und später im Verlauf steht dasselbe Höchsttempo wie bei der schnellsten Abfahrt.
+    @Test func topSpeedIsTheFastestRun() async throws {
+        let live = try await runningService(backgroundFrom: .max)
+        live.isUIVisible = true
+        #expect(live.topSpeed == live.summary.runs.map(\.maxSpeed).max())
+        live.stop()
+
+        let (service, repo, _) = try await makeService()
+        await service.start()
+        for _ in 0..<200 where service.state != .idle { try await Task.sleep(for: .milliseconds(50)) }
+        let day = try #require(try repo.allDays().first)
+        #expect(day.maxSpeed == repo.segments(of: day).filter { $0.kind == .run }.map(\.maxSpeed).max())
+    }
+
     /// Lange Tage werden neben dem Hauptthread ausgewertet, mit demselben Ergebnis.
     @Test func backgroundEvaluationGivesTheSameSegments() async throws {
         let direct = try await runningService(backgroundFrom: .max), background = try await runningService(backgroundFrom: 1)

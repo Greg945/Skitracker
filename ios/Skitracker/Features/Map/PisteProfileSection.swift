@@ -155,7 +155,8 @@ struct PisteProfileChart: View {
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { v in
                 AxisGridLine()
-                AxisValueLabel { if let d = v.as(Double.self) { Text(Format.distance(d)) } }
+                // Ganz am Rand ist kein Platz: Dort stünde nur „1,0…“
+                AxisValueLabel { if let d = v.as(Double.self), d <= profile.length * 0.93 { Text(Format.distance(d)) } }
             }
         }
         .chartYAxis {

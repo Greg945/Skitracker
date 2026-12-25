@@ -249,7 +249,7 @@ struct ElementDetailSheet: View {
                         .accessibilityIdentifier("map.detail.length")
                 }
                 if let t = f.estimatedRunTime {
-                    StatCell(title: "Fahrzeit", value: "ca. \(Format.duration(t))",
+                    StatCell(title: "Fahrzeit", value: "ca. \(Format.hoursMinutes(max(t, 60)))",
                              detail: "bei Ø \(Int((ElementFacts.typicalRunSpeed * 3.6).rounded())) km/h")
                 }
                 if let drop = f.drop { StatCell(title: "Höhenunterschied", value: Format.altitude(drop)) }

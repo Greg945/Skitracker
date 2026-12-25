@@ -581,7 +581,7 @@ struct DayRunsCards: View {
             switch group {
             case .runs:
                 if summary.runs.count > 1 {
-                    RunsBarChart(runs: summary.runs, resort: resort, title: "Höhenmeter je Abfahrt", selected: $selectedBar) { onShow?($0) }
+                    RunsBarChart(runs: summary.runs, resort: resort, title: "Höhenmeter", selected: $selectedBar) { onShow?($0) }
                         .card(padding: Spacing.m)
                 }
                 ForEach(Array(summary.runs.enumerated()), id: \.element.id) { i, run in
@@ -645,7 +645,7 @@ private struct SegmentCard: View {
                     Text(Format.duration(segment.duration))
                     if segment.kind == .lift {
                         Text("\(segment.isDownhillRide ? "↓" : "↑") \(Format.altitude(segment.rideElevation))")
-                        if let wait { Text("⏳ \(Format.duration(wait))") }
+                        if let wait { Label(Format.duration(wait), systemImage: "hourglass").labelStyle(CompactLabelStyle()).accessibilityLabel("Angestanden \(Format.duration(wait))") }
                     } else {
                         Text("↓ \(Format.altitude(segment.descent))")
                         Text(Format.speed(segment.maxSpeed)).foregroundStyle(Theme.accentText)

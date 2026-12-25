@@ -174,7 +174,7 @@ private struct PistesPage: View {
                 HStack {
                     VStack(alignment: .leading, spacing: Spacing.xs) {
                         Text("Insgesamt angestanden").appText(.eyebrow).foregroundStyle(Theme.textSecondary)
-                        BigNumber(formatted: Format.duration(t.waits.total), style: .metric)
+                        BigNumber(formatted: Format.hoursMinutes(t.waits.total), style: .metric)
                         Text("bei \(t.waits.liftRides) Liftfahrten").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                     }
                     Spacer()

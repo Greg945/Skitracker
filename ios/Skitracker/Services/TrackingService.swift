@@ -229,6 +229,9 @@ final class TrackingService {
     var skiDescent: Double {
         mode == .ski && !segments.isEmpty ? summary.runs.reduce(0) { $0 + $1.descent } : metrics.descent
     }
+    /// Höchsttempo für die Anzeige: das der schnellsten Abfahrt, sonst stünde neben „65,6 km/h“ der Abfahrt „65,5“ für den Tag (der Tacho misst
+    /// ungeglättet). Vor der ersten Abfahrt der Tacho.
+    var topSpeed: Double { summary.runs.map(\.maxSpeed).max() ?? metrics.maxSpeed }
     /// Abfahrten bis jetzt; in der Tasche bei jeder Liftfahrt neu gezählt.
     @ObservationIgnored private(set) var liveRuns = 0
 

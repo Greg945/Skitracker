@@ -161,7 +161,9 @@ struct HistoryView: View {
                 .themedRow()
             }
         }
-        .appScreen()
+        // Ohne eigenen Hintergrund: Sein Verlauf begänne unter dem Kopf neu, das gäbe eine Kante.
+        .scrollContentBackground(.hidden)
+        .tint(Theme.cobalt)
         .accessibilityIdentifier("history.list")
         .environment(\.editMode, $editMode)
     }
@@ -489,18 +491,18 @@ private struct SeasonHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
-            ZStack(alignment: .topTrailing) {
-                range
-                    .frame(height: 70)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, Spacing.l)
-                StickerChip(text: totals.map { $0.days == 1 ? "1 Skitag" : "\($0.days) Skitage" } ?? "–", systemImage: "snowflake")
-            }
+            range
+                .frame(height: 70)
+                .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 0) {
                 BigNumber(formatted: Format.altitude(totals?.descent ?? 0), style: .hero)
-                Text(season.map { "bergab im Winter \($0.name)" } ?? "bergab in allen Wintern")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.textSecondary)
+                HStack(spacing: Spacing.s) {
+                    Text(season.map { "bergab im Winter \($0.name)" } ?? "bergab in allen Wintern")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                    Spacer(minLength: 0)
+                    StickerChip(text: totals.map { $0.days == 1 ? "1 Skitag" : "\($0.days) Skitage" } ?? "–", systemImage: "snowflake")
+                }
             }
             TileGrid(columns: 3) {
                 StatTile(title: "Abfahrten", value: "\(totals?.runs ?? 0)", systemImage: "figure.skiing.downhill")

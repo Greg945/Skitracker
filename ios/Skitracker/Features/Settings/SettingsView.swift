@@ -262,8 +262,10 @@ struct SettingsView: View {
         case .whatsNew:
             NavigationLink {
                 SettingsPage(title: "Was ist neu") {
-                    Section("Version \(AppVersion.display), \(AppVersion.date)") {
-                        ForEach(AppVersion.changes, id: \.self) { Text($0).font(.subheadline) }
+                    ForEach(AppVersion.releases, id: \.version) { release in
+                        Section(release.version == AppVersion.number ? "\(AppVersion.display), \(AppVersion.date)" : release.version) {
+                            ForEach(release.changes, id: \.self) { Text($0).font(.subheadline) }
+                        }
                     }
                 }
             } label: {

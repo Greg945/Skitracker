@@ -71,7 +71,7 @@ struct SensorDebugView: View {
             ProgressView(value: replay.progress) {
                 Text(replay.log.header.name).font(.caption)
             }
-            LabeledContent("Position im Tag", value: "\(Format.duration(replay.currentOffset)) / \(Format.duration(replay.log.duration))")
+            LabeledContent("Position im Tag", value: "\(Format.timer(replay.currentOffset)) / \(Format.timer(replay.log.duration))")
             if let truth = replay.currentTruth {
                 LabeledContent("Soll-Segment", value: truth.rawValue)
                     .accessibilityIdentifier("debug.truth")

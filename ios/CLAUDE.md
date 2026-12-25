@@ -584,6 +584,10 @@ Harte Regeln:
 - 25.12.2026: **4.85 (Build 130): flüssiger** (Gregs Schwerpunkt: UI und Reaktion, keine neuen Funktionen). `LiveEvaluation` rechnet ab 4000 Punkten neben dem Hauptthread
   (am Mac gemessen: 1,5 ms je 4000 Punkte, 10 ms bei 25 000, alle 3 s). Die Karte bekommt während der Aufnahme nur die letzten zwei Abschnitte neu (`MapTrack.split`, Quelle
   `track-open`). Bilder zum Teilen entstehen erst nach der Öffnen-Animation. Am iPhone noch nicht angesehen: Spur während der Aufnahme (Farben, Übergang, Lift gestrichelt).
+- 25.12.2026: **4.85 (Build 131): Seiten am Mac angesehen.** Neues lokales Werkzeug `build/mac/all.sh ["Namensteile" …]` (nicht im Repo): übersetzt dieselben Quellen für
+  Mac Catalyst (ohne Simulator) und zeichnet alle Seiten nach `build/mac/out`. Statt MapLibre die vereinfachte Karte; Glas-Leisten (Titel, Tabs) und Schatten an Kapseln
+  sind in den Bildern falsch, Aufteilung und Texte stimmen. Danach behoben: Dauer immer mit „min“/„h“ (`Format.duration`, laufende Uhr `Format.timer`), ein Höchsttempo
+  überall (`DayAnalyzer.version` 16, `TrackingService.topSpeed`), Kante auf „Tage“, einzelne Wetterstunde, Diagramm mit einem Balken, „Was ist neu“ nach Version.
 
 ## Offene Fragen
 

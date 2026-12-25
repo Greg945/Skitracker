@@ -90,7 +90,7 @@ struct ElementHeroCard: View {
         if isLift {
             FigureLabel(value: facts.duration.map(Format.duration) ?? "–", title: "Fahrzeit")
         } else {
-            FigureLabel(value: facts.estimatedRunTime.map { "ca. " + Format.duration($0) } ?? "–", title: "Fahrzeit")
+            FigureLabel(value: facts.estimatedRunTime.map { "ca. " + Format.hoursMinutes(max($0, 60)) } ?? "–", title: "Fahrzeit")
         }
     }
 

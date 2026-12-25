@@ -86,7 +86,7 @@ struct EmergencyPanel: View {
         if let altitude { parts.append(Format.altitude(altitude)) }
         if let accuracy { parts.append("± \(Int(accuracy.rounded())) m") }
         let age = now.timeIntervalSince(time)
-        parts.append(age < 10 ? String(localized: "gerade eben") : String(localized: "vor \(Format.duration(age))"))
+        parts.append(age < 10 ? String(localized: "gerade eben") : String(localized: "vor \(age < 60 ? "\(Int(age)) s" : Format.hoursMinutes(age))"))
         return parts.joined(separator: " · ")
     }
 }

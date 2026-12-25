@@ -4,11 +4,25 @@ import Foundation
 /// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
+    /// `changes` nach Version, ohne die Nummer vor jeder Zeile. Ohne Nummer = aus der Zeit davor.
+    static var releases: [(version: String, changes: [String])] {
+        var out: [(version: String, changes: [String])] = []
+        for line in changes {
+            // „4.85: Text“
+            let parts = line.split(separator: ": ", maxSplits: 1).map(String.init)
+            let hasVersion = parts.count == 2 && !parts[0].isEmpty && parts[0].allSatisfy { $0.isNumber || $0 == "." }
+            let version = hasVersion ? parts[0] : String(localized: "Früher"), text = hasVersion ? parts[1] : line
+            if let i = out.firstIndex(where: { $0.version == version }) { out[i].changes.append(text) } else { out.append((version, [text])) }
+        }
+        return out
+    }
+
     static let number = "4.85"
-    static let build = 130
+    static let build = 131
     static let date = "25.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.85: Zeiten stehen mit „min“ da statt wie eine Uhrzeit, und das Höchsttempo ist überall dieselbe Zahl",
         "4.85: Karte und Tafel bleiben auch am Ende eines langen Skitags flüssig, Abfahrts- und Pistenblatt gehen ruckelfrei auf",
         "4.85: Sprünge werden jetzt erkannt, auch wenn das iPhone in der Tasche nie ganz schwerelos ist",
         "4.85: Der Skitag zeigt deine längsten Sprünge, und ohne Sensordaten sagt die Abfahrt, warum keine da sind",

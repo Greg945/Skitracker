@@ -31,7 +31,8 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - **Tacho ohne neue Punkte** (seit iOS 4.7): Kommt 4 s lang kein GPS-Punkt, sinkt das angezeigte Tempo auf höchstens
   (20 m + 1,5 × Mindestabstand) / Alter, unter 1 m/s auf 0. Vorher blieb der letzte Wert stehen.
 - **Höchsttempo des Tages** gehört zu einer Abfahrt: War man außerhalb der Abfahrten schneller (Auto, Skibus), gilt das der
-  schnellsten Abfahrt (seit iOS 4.7).
+  schnellsten Abfahrt (seit iOS 4.7). Seit iOS 4.85 ist es immer genau das der schnellsten Abfahrt, auch auf der Tafel während der Aufnahme: Der Tacho misst
+  ungeglättet, und Tag, Abfahrt und Rekord zeigten bis zu 0,2 km/h Unterschied. Gespeicherte Tage werden einmal neu ausgewertet. Android noch wie vorher.
 - **Strecke in GPS-Löchern** (seit iOS 4.44 und Android 4.44, `GapDistance`): Über 10 s ohne Punkt zählt Tempo × Zeit nur zwischen Luftlinie und
   dem 1,5-fachen davon; über 120 s die Luftlinie ab 100 m (vorher am Tag gar nichts). Nie bei mehr als 40 m/s. Die Bewegungszeit wächst so mit, dass
   „Ø in Bewegung“ gleich bleibt. `ischgl_hard_day` mit 140 s

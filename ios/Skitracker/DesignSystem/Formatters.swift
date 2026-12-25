@@ -38,8 +38,13 @@ enum Format {
         String(localized: "Sprung") + " " + airtime.formatted(.number.precision(.fractionLength(1))) + " s"
     }
 
-    /// Sekunden → „1:05:09“ bzw. „5:09“
+    /// Dauer mit Einheit → „5:09 min“ bzw. „1:05:09 h“. Ohne sie läse sich „9:57“ neben einer Uhrzeit wie eine zweite Uhrzeit.
     static func duration(_ seconds: TimeInterval) -> String {
+        timer(seconds) + (seconds.rounded() >= 3600 ? " h" : " min")
+    }
+
+    /// Laufende Uhr ohne Einheit → „1:05:09“ bzw. „5:09“
+    static func timer(_ seconds: TimeInterval) -> String {
         let s = Int(seconds.rounded())
         let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)

@@ -67,7 +67,7 @@ struct WeatherCard: View {
                     ?? w.summit.days.first.flatMap(WeatherCode.hint) {
                     Banner(text: hint, systemImage: "exclamationmark.triangle")
                 }
-                if let first = hours.first {
+                if let first = hours.first, hours.count > 2 {   // am Abend bliebe eine einzelne Stunde übrig
                     if !SunService.calendar.isDateInToday(first.time) {
                         Text("Morgen am Berg").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                     }
