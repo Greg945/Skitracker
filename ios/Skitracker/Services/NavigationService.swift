@@ -23,6 +23,9 @@ final class NavigationService {
     /// Selbst gewählter Start für die Planung; nil = eigener Standort. Gilt bis zum Beenden der App, damit
     /// morgen niemand versehentlich von der Hütte von gestern losgeschickt wird.
     var origin: NavigationOrigin?
+    /// Zuletzt gestartete Ziele, das neueste zuerst: `groupKey`, bei Orten der Titel.
+    private(set) var recentGoals: [String]
+    static let recentLimit = 8
     private(set) var route: SkiRoute?
     private(set) var goal: Goal?
     var goalKey: String? { if case .group(let key)? = goal { key } else { nil } }
@@ -69,6 +72,7 @@ final class NavigationService {
         ability = defaults.string(forKey: "navigationAbility").flatMap(SkiNetwork.Ability.init(rawValue:)) ?? .intermediate
         speaks = defaults.object(forKey: "navigationVoice") as? Bool ?? true
         announcesRuns = defaults.bool(forKey: "runVoice")
+        recentGoals = defaults.stringArray(forKey: "navigationRecent") ?? []
     }
 
     var isActive: Bool { route != nil }
@@ -175,8 +179,21 @@ final class NavigationService {
     func start(_ route: SkiRoute, goal: Goal, at location: GeoPoint?) {
         startCount += 1
         warnedClosings = []
+        remember(goal)
         set(route, goal: goal, at: location)
         say(.start, step: route.steps.first)
+    }
+
+    /// Runden zählen nicht: Ihre Pisten hat man danach ja gefahren.
+    func remember(_ goal: Goal) {
+        let key: String
+        switch goal {
+        case .group(let group): key = group
+        case .point(_, let title): key = title
+        case .tour: return
+        }
+        recentGoals = Array(([key] + recentGoals.filter { $0 != key }).prefix(Self.recentLimit))
+        defaults.set(recentGoals, forKey: "navigationRecent")
     }
 
     private func set(_ route: SkiRoute, goal: Goal, at location: GeoPoint?) {

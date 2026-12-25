@@ -14,6 +14,10 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
   nächste Piste oder Station, höchstens 500 m), Tal- oder Bergstation eines Lifts, oben an einer Piste, Hütte. Suche über
   alles. Eine offene Vorschau wird neu geplant. Die Wahl gilt bis zum Beenden der App. Unterwegs zählt immer der echte
   Standort: Ist man im Skigebiet, aber nicht am gewählten Start, plant die Führung ab dort neu; ein Hinweis sagt das.
+- **Suche** (seit iOS 4.84, `GoalSearch`): Eine genau getroffene Nummer steht zuerst („1“ zeigt Piste 1 vor 1a, 11 und 21), dann Wörter, die so
+  beginnen, dann der Rest. Umlaut-Punkte und Groß/klein sind egal. Ohne Treffer steht ein Hinweis, ein Kreuz löscht den Text.
+- **Zuletzt** (seit iOS 4.84): die letzten drei gestarteten Ziele (Lift, Piste, Hütte) über der Liste. Gemerkt werden acht, nur auf dem Handy; Runden
+  zählen nicht, Ziele bei Freunden erscheinen dort nicht.
 - Vorschau: Karte mit der Route (Mint mit Tinte-Rand), Zeit, Strecke, Lifte, Schritte mit Richtung (links/rechts/
   geradeaus aus dem Kurs, Schwelle 30°), „Los geht's“ springt zu Heute.
 - Routenplanung offline: Graph aus allen Pisten (alle 20 m ein Knoten, **nur bergab**, Richtung aus den Höhen im

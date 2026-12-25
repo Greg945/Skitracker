@@ -22,6 +22,7 @@ Bestenliste, Tipps für neue Pisten und der Zustand von heute.
   „Nach Sternen fragen“ ab (Einstellungen → Nach der Abfahrt, Standard an). Replays schicken keine Mitteilung.
 - **Nach dem Skitag** (Rückblick) und im Tagesdetail: die gefahrenen Pisten mit Nummer ohne eigene Bewertung, meistgefahrene
   zuerst, erst 4, dann alle. Eine bewertete Zeile bleibt stehen, bis man die Ansicht neu öffnet. Nicht beim Test Gehen.
+- **Berg → Pisten & Lifte → „Alle Pisten“:** Gefahrene Pisten mit eigener Bewertung zeigen ihre Sterne statt des Hakens (seit iOS 4.84).
 - **Berg → Pisten & Lifte → „Bewertungen“:**
   - *Beste:* alle bewerteten Pisten nach Schnitt; bei gleichem Schnitt zählen mehr Stimmen.
   - *Tipps für dich:* Schnitt der Freunde mindestens 4 Sterne, selbst weder gefahren noch bewertet.

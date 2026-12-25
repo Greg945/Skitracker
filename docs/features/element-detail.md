@@ -30,8 +30,10 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
 - Pisten: Sonnenzeiten von heute im Kopf und Abschnitt „Sonne heute“ (`sun.md`).
 - „Die Piste“ / „Der Lift“: Länge, Start/Ziel-Höhe, Gefälle, geschätzte Fahrzeit (25 km/h); Lifte: Fahrzeit laut
   Plan, Tempo, Kapazität.
-- „Deine Zeiten“: Anzahl, Tage, Bestzeit, Ø-Zeit, Höchsttempo, bestes Ø-Tempo, Strecke; Lifte: Ø/längste Wartezeit,
-  Ø Fahrzeit, Höhenmeter. Bestzeit/Ø nur aus Fahrten ab der halben üblichen Strecke.
+- „Deine Fahrten“, oben (seit iOS 4.84 nur, was nicht schon im Kopf oder in der Liste steht): Ø-Zeit, bestes Ø-Tempo, Strecke insgesamt, erste Fahrt; Lifte:
+  längste Wartezeit, erste Fahrt. Im Kopf: Bestzeit, Höchsttempo, Länge bzw. Ø-Wartezeit, Ø-Fahrzeit, Höhenmeter. Bestzeit/Ø nur aus Fahrten ab
+  der halben üblichen Strecke. Android zeigt weiter alle Werte in einer Tafel.
+- Pisten ohne eigenen Namen heißen im Kopf nach ihrer Schwierigkeit („Mittel (rot)“), die Nummer steht im Kreis daneben (seit iOS 4.84).
 - „Deine Fahrten“: Liste, führt zum Tag.
 
 ## Referenz-Code

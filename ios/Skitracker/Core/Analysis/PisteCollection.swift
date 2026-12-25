@@ -91,7 +91,7 @@ nonisolated struct PisteCollection: Sendable {
             badges.append(Badge(id: "all-\(level.rawValue)", title: title, detail: "\(done) von \(all.count)",
                                 systemImage: image, achieved: done == all.count, progress: Double(done) / Double(all.count)))
         }
-        badges.append(Badge(id: "complete", title: "\(resort.manifest.name) komplett",
+        badges.append(Badge(id: "complete", title: "Alle Pisten",
                             detail: "\(drivenCount) von \(items.count) Pisten", systemImage: "checkmark.seal.fill",
                             achieved: !items.isEmpty && drivenCount == items.count, progress: progress))
         // Höchster Lift des Skigebiets

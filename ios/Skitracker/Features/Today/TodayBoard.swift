@@ -212,9 +212,9 @@ struct TodayBoard: View {
             }
             .font(.subheadline.weight(.bold))
             if let lift = tracking.liftStatus {
-                LiftProgressRow(status: lift).transition(.opacity)
+                LiftProgressRow(status: lift).transition(.swap)
                 // An der Mittelstation steigt kaum jemand aus.
-                if !lift.endsAtMiddleStation { LiftExitsRow(key: lift.key) }
+                if !lift.endsAtMiddleStation { LiftExitsRow(key: lift.key).transition(.swap) }
             }
             // Im Lift zählt die Abfahrt davor, nicht das Tempo der Gondel.
             if showsLastRun {
@@ -224,18 +224,18 @@ struct TodayBoard: View {
                 }
                 .padding(.horizontal, Spacing.m).padding(.vertical, Spacing.xs)
                 .background(Theme.field, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
-                .transition(.opacity)
+                .transition(.swap)
             } else {
-                SpeedReadout(speed: m.currentSpeed, maxSpeed: m.maxSpeed)
+                SpeedReadout(speed: m.currentSpeed, maxSpeed: m.maxSpeed).transition(.swap)
             }
             HStack(alignment: .top, spacing: Spacing.m) {
                 FigureLabel(value: "\(tracking.summary.runs.count)", title: "Abfahrten")
                     .accessibilityIdentifier("today.runs")
                 FigureLabel(value: Format.altitude(tracking.skiDescent), title: "Bergab")
                 if showsLastRun {
-                    FigureLabel(value: Format.speed(m.maxSpeed), title: "Höchsttempo")
+                    FigureLabel(value: Format.speed(m.maxSpeed), title: "Höchsttempo").transition(.swap)
                 } else {
-                    FigureLabel(value: Format.distance(m.distance), title: "Strecke")
+                    FigureLabel(value: Format.distance(m.distance), title: "Strecke").transition(.swap)
                         .accessibilityIdentifier("today.distance")
                 }
             }

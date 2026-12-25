@@ -509,6 +509,9 @@ extension AnyTransition {
     static var page: AnyTransition {
         Motion.isReduced ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(x: 24)), removal: .opacity)
     }
+
+    /// Tauscht Inhalt am selben Platz: Das Alte ist sofort weg, das Neue blendet ein. So liegen nie zwei Texte übereinander.
+    static var swap: AnyTransition { .asymmetric(insertion: .opacity, removal: .identity) }
 }
 
 #Preview {

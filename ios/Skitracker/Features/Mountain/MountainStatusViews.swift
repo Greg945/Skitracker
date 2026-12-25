@@ -96,10 +96,12 @@ struct ClosedListView: View {
                     let partly = s.pistes.filter { $0.value == .partly }.map(\.key)
                     if !partly.isEmpty { section(String(localized: "Teilweise offen"), keys: partly, empty: "") }
                     Section("Betriebszeiten") {
-                        ForEach(sorted(s.lifts.filter { $0.value.isOpen && resort.lift(forGroup: $0.key) != nil }.map(\.key)), id: \.self) { key in
-                            LabeledContent(resort.title(forGroup: key)) {
-                                if let h = s.lifts[key]?.hours { Text("\(StatusText.clock(h.opens))–\(StatusText.clock(h.closes))").monospacedDigit() }
+                        ForEach(openingHours(s), id: \.hours) { group in
+                            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                                Text(group.hours).font(.headline.weight(.bold)).monospacedDigit().foregroundStyle(Theme.textPrimary)
+                                Text(group.lifts.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.textSecondary)
                             }
+                            .accessibilityElement(children: .combine)
                         }
                     }
                     Section {
@@ -115,6 +117,15 @@ struct ClosedListView: View {
         .navigationTitle("Heute offen")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await service.refresh(force: true) }
+    }
+
+    /// Offene Lifte mit denselben Zeiten zusammen; sonst stünde vierzigmal fast dasselbe untereinander.
+    private func openingHours(_ s: ResortStatus) -> [(hours: String, lifts: [String])] {
+        let open = sorted(s.lifts.filter { $0.value.isOpen && resort.lift(forGroup: $0.key) != nil }.map(\.key))
+        let groups = Dictionary(grouping: open) { key in
+            s.lifts[key]?.hours.map { "\(StatusText.clock($0.opens))–\(StatusText.clock($0.closes))" } ?? String(localized: "Ohne Zeitangabe")
+        }
+        return groups.map { (hours: $0.key, lifts: $0.value.map(resort.title(forGroup:))) }.sorted { $0.hours < $1.hours }
     }
 
     private func section(_ title: String, keys: [String], empty: String) -> some View {

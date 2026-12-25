@@ -39,7 +39,7 @@ struct RunsBarChart: View {
         let maxDescent = max(runs.map(\.descent).max() ?? 1, 1)
         VStack(alignment: .leading, spacing: Spacing.m) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).appText(.eyebrow).foregroundStyle(Theme.textPrimary)
+                Text(title).font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                 Spacer()
                 Text(Format.rides(runs.count, pistes: pisteCount))
                     .font(.caption.weight(.bold))

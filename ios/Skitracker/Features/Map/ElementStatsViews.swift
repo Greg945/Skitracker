@@ -17,7 +17,7 @@ struct ElementHeroCard: View {
             HStack(alignment: .center, spacing: Spacing.m) {
                 badge
                 VStack(alignment: .leading, spacing: Spacing.xxs) {
-                    Text(subtitle).font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(Theme.textSecondary) }
                     Text(title)
                         .appText(.title)
                         .foregroundStyle(Theme.textPrimary)
@@ -112,13 +112,18 @@ struct ElementHeroCard: View {
     private var title: String {
         switch selection {
         // Die Nummer steht schon links im Kreis
-        case .piste(let p): p.name.flatMap { $0 == p.ref ? nil : $0 } ?? p.title
+        case .piste(let p): Self.name(p) ?? p.difficulty.title.prefix(1).uppercased() + p.difficulty.title.dropFirst()
         case .lift(let l): l.title
         }
     }
 
-    private var subtitle: String {
+    /// Eigener Name der Piste, falls sie einen hat.
+    private static func name(_ p: Piste) -> String? { p.name.flatMap { $0 == p.ref || $0.isEmpty ? nil : $0 } }
+
+    /// Ohne Namen steht die Schwierigkeit schon im Titel.
+    private var subtitle: String? {
         switch selection {
+        case .piste(let p) where Self.name(p) == nil: p.isConnection ? String(localized: "Verbindung") : nil
         case .piste(let p): p.isConnection ? String(localized: "Verbindung · \(p.difficulty.title)") : "Piste · \(p.difficulty.title)"
         case .lift(let l): l.kind.title
         }

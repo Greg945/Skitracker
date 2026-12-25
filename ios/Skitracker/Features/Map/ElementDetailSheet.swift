@@ -42,6 +42,7 @@ struct ElementDetailSheet: View {
                     }
                     .heroHeader()
                 }
+                .listSectionSpacing(0)   // der Abschnitt ist leer, sonst klafft unter der Auswahl eine Lücke
                 Group {
                     switch shownPage {
                     case .info:
@@ -282,50 +283,32 @@ struct ElementDetailSheet: View {
 
     // MARK: Deine Werte
 
-    @ViewBuilder
+    /// Nur, was weder im Kopf (Bestzeit, Höchsttempo) noch in der Liste darunter steht.
     private func yourPisteStats(_ s: ElementStats) -> some View {
         Section {
-            StatGroup(title: "Bestwerte", systemImage: "trophy.fill") {
-                if let best = s.fastestTime { record("Schnellste Zeit", Format.duration(best.duration), best.start) }
-                if let top = s.topSpeed { record("Höchsttempo", Format.speed(top.maxSpeed), top.start) }
-                if let fast = s.fastestAverage { record("Bestes Ø-Tempo", Format.speed(fast.averageSpeed), fast.start) }
-            }
-            StatGroup(title: "Insgesamt", systemImage: "sum") {
+            StatGrid {
                 if let avg = s.averageTime { StatCell(title: "Ø Zeit", value: Format.duration(avg)) }
-                StatCell(title: "Strecke", value: Format.distance(s.totalDistance))
-                firstAndLast(s)
+                if let fast = s.fastestAverage { StatCell(title: "Bestes Ø-Tempo", value: Format.speed(fast.averageSpeed), highlight: Theme.record) }
+                StatCell(title: "Strecke insgesamt", value: Format.distance(s.totalDistance))
+                firstRide(s)
             }
+            .padding(.vertical, Spacing.xs)
         }
     }
 
-    @ViewBuilder
     private func yourLiftStats(_ s: ElementStats) -> some View {
         Section {
-            StatGroup(title: "Warten & Fahren", systemImage: "hourglass") {
-                if let w = s.averageWait { StatCell(title: "Ø Wartezeit", value: Format.duration(w)) }
+            StatGrid {
                 if let w = s.longestWait, w > 0 { StatCell(title: "Längste Wartezeit", value: Format.duration(w)) }
-                if let t = s.averageRideTime { StatCell(title: "Ø Fahrzeit", value: Format.duration(t)) }
+                firstRide(s)
             }
-            StatGroup(title: "Insgesamt", systemImage: "sum") {
-                StatCell(title: "Bergauf", value: Format.altitude(s.totalAscent))
-                firstAndLast(s)
-            }
+            .padding(.vertical, Spacing.xs)
         }
     }
 
     @ViewBuilder
-    private func firstAndLast(_ s: ElementStats) -> some View {
-        if let first = s.firstRide {
-            StatCell(title: "Erste Fahrt", value: first.start.formatted(Self.dayFormat), detail: Self.time(first.start))
-        }
-        if let last = s.lastRide, s.count > 1 {
-            StatCell(title: "Letzte Fahrt", value: last.start.formatted(Self.dayFormat), detail: Self.time(last.start))
-        }
-    }
-
-    /// Bestwert in Gold mit Datum darunter.
-    private func record(_ title: LocalizedStringKey, _ value: String, _ date: Date) -> some View {
-        StatCell(title: title, value: value, detail: date.formatted(Self.dayFormat), highlight: Theme.record)
+    private func firstRide(_ s: ElementStats) -> some View {
+        if let first = s.firstRide { StatCell(title: "Erste Fahrt", value: first.start.formatted(Self.dayFormat)) }
     }
 
     @ViewBuilder
@@ -349,11 +332,6 @@ struct ElementDetailSheet: View {
     /// „17. Jän. 2026“ – wie im Rest der App immer österreichisch.
     private static let dayFormat = Date.FormatStyle.dateTime.day().month(.abbreviated).year()
         .locale(Locale(identifier: "de_AT"))
-
-    /// „10:08“
-    private static func time(_ date: Date) -> String {
-        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "de_AT")))
-    }
 
     private static func percent(_ value: Double) -> String {
         "\(Int(value.rounded())) %"

@@ -323,8 +323,10 @@ private struct PistesPage: View {
     }
 
     private func checklist(_ items: [PisteCollection.Item], totals: SeasonTotals) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: Spacing.s)], spacing: Spacing.s) {
+        let closed = environment.status.fresh?.closedGroups ?? [], ratings = environment.ratings.book.ratings
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: Spacing.s)], spacing: Spacing.s) {
             ForEach(items) { item in
+                let isClosed = closed.contains(item.key), stars = ratings[item.key]?.stars
                 Button {
                     if let p = resort.piste(forGroup: item.key) { onSelect(.piste(p)) }
                 } label: {
@@ -332,8 +334,16 @@ private struct PistesPage: View {
                         Text(item.ref)
                             .font(.system(.headline, weight: .heavy).width(.expanded))
                             .lineLimit(1).minimumScaleFactor(0.6)
-                        Image(systemName: item.driven ? "checkmark" : "circle.dashed")
-                            .font(.caption.weight(.heavy))
+                        Group {
+                            if item.driven, let stars {
+                                HStack(spacing: 1) { Text("\(stars)"); Image(systemName: "star.fill") }
+                            } else if isClosed, !item.driven {
+                                Text("zu")
+                            } else {
+                                Image(systemName: item.driven ? "checkmark" : "circle.dashed")
+                            }
+                        }
+                        .font(.caption.weight(.heavy)).monospacedDigit()
                     }
                     .foregroundStyle(item.driven ? Theme.onFill(item.difficulty.mapColor) : Theme.textSecondary)
                     .frame(maxWidth: .infinity)
@@ -344,7 +354,8 @@ private struct PistesPage: View {
                             .strokeBorder(item.driven ? Theme.outline : Theme.stroke, lineWidth: 1.5)))
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("\(item.title), \(item.driven ? "gefahren" : "offen")")
+                .accessibilityLabel(([item.title, item.driven ? String(localized: "gefahren") : String(localized: "noch nicht gefahren")]
+                    + (item.driven ? stars.map { [RatingText.stars(Double($0))] } ?? [] : []) + (isClosed ? [String(localized: "heute geschlossen")] : [])).joined(separator: ", "))
             }
         }
     }
@@ -377,6 +388,8 @@ struct NavigatePage: View {
     let undriven: Set<String>
     @State private var query = ""
     @State private var list = ListKind.lifts
+    @State private var known = Destinations()
+    @FocusState private var searching: Bool
     @State private var goal: NavigationService.Goal?
     @State private var route: SkiRoute?
     @State private var planning = false
@@ -413,34 +426,42 @@ struct NavigatePage: View {
         return (fallback, false)
     }
 
-    private var lifts: [Destination] {
-        var seen = Set<String>()
-        return resort.lifts.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-            .filter { seen.insert($0.groupKey).inserted }
-            .map { Destination(id: $0.groupKey, goal: .group($0.groupKey), title: resort.title(forGroup: $0.groupKey)) }
-    }
+    /// Alle Ziele, einmal beim Öffnen sortiert: Die Seite zeichnet sich mit jeder neuen Position neu.
+    private struct Destinations {
+        var lifts: [Destination] = []
+        var pistes: [Destination] = []
+        var huts: [Destination] = []
+        var all: [Destination] { lifts + huts + pistes }
 
-    private var pistes: [Destination] {
-        var seen = Set<String>()
-        return resort.pistes.filter { !$0.isArea && $0.ref?.isEmpty == false }
-            .sorted { ($0.ref ?? "").localizedStandardCompare($1.ref ?? "") == .orderedAscending }
-            .filter { seen.insert($0.groupKey).inserted }
-            .map { Destination(id: $0.groupKey, goal: .group($0.groupKey), title: $0.title, piste: $0.difficulty.mapColor) }
-    }
+        init() {}
 
-    private var huts: [Destination] {
-        environment.places.filter { $0.kind != .toilet }
-            .map { Destination(id: $0.id, goal: .point($0.point, title: $0.title), title: $0.title, systemImage: $0.systemImage) }
-    }
-
-    /// Mit Suchtext über alles, sonst nur die gewählte Liste.
-    private var destinations: [Destination] {
-        guard query.isEmpty else { return (lifts + huts + pistes).filter { $0.title.localizedCaseInsensitiveContains(query) } }
-        return switch list {
-        case .lifts: lifts
-        case .pistes: pistes
-        case .huts: huts
+        @MainActor init(resort: Resort, places: [ResortPlace]) {
+            var seen = Set<String>()
+            lifts = resort.lifts.filter { seen.insert($0.groupKey).inserted }
+                .map { Destination(id: $0.groupKey, goal: .group($0.groupKey), title: resort.title(forGroup: $0.groupKey)) }
+                .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+            pistes = resort.pistes.filter { !$0.isArea && $0.ref?.isEmpty == false && seen.insert($0.groupKey).inserted }
+                .sorted { ($0.ref ?? "").localizedStandardCompare($1.ref ?? "") == .orderedAscending }
+                .map { Destination(id: $0.groupKey, goal: .group($0.groupKey), title: $0.title, piste: $0.difficulty.mapColor) }
+            huts = places.filter { $0.kind != .toilet }
+                .map { Destination(id: $0.id, goal: .point($0.point, title: $0.title), title: $0.title, systemImage: $0.systemImage) }
         }
+    }
+
+    /// Mit Suchtext über alles, die besten Treffer zuerst, sonst nur die gewählte Liste.
+    private var destinations: [Destination] {
+        guard query.trimmingCharacters(in: .whitespaces).isEmpty else { return GoalSearch.matches(known.all, query: query, title: \.title) }
+        return switch list {
+        case .lifts: known.lifts
+        case .pistes: known.pistes
+        case .huts: known.huts
+        }
+    }
+
+    /// Die letzten Ziele, die es hier gibt.
+    private var recent: [Destination] {
+        let all = known.all
+        return Array(environment.navigation.recentGoals.compactMap { key in all.first { $0.id == key || $0.title == key } }.prefix(3))
     }
 
     var body: some View {
@@ -506,7 +527,18 @@ struct NavigatePage: View {
                     Image(systemName: "magnifyingglass").foregroundStyle(Theme.textTertiary)
                     TextField("Lift, Piste oder Hütte suchen", text: $query)
                         .textFieldStyle(.plain)
+                        .focused($searching)
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
                         .accessibilityIdentifier("navigate.search")
+                    if !query.isEmpty {
+                        Button { query = "" } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.textTertiary).frame(width: 44, height: 28).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Suche löschen")
+                        .accessibilityIdentifier("navigate.search.clear")
+                    }
                 }
                 .padding(Spacing.m)
                 .background(Theme.surface, in: Capsule())
@@ -515,7 +547,11 @@ struct NavigatePage: View {
                     Banner(text: failedTour ? String(localized: "In dieser Zeit geht sich keine neue Piste aus. Probier mehr Zeit oder ein anderes Können.")
                            : String(localized: "Kein Weg gefunden. Probier ein anderes Können."), systemImage: "exclamationmark.triangle", tint: Theme.danger)
                 }
-                if !environment.places.isEmpty {
+                if query.isEmpty, !recent.isEmpty {
+                    SectionTitle(title: "Zuletzt")
+                    goalList(recent, identifier: "navigate.recent")
+                }
+                if query.isEmpty, !environment.places.isEmpty {
                     HStack(spacing: Spacing.s) {
                         nearest(.hut, "Nächste Hütte", "fork.knife")
                         nearest(.toilet, "Nächstes WC", "toilet.fill")
@@ -524,38 +560,16 @@ struct NavigatePage: View {
                 if query.isEmpty, !undriven.isEmpty { tourCard }
                 if query.isEmpty {
                     GroupPicker(selection: $list, options: [(.lifts, String(localized: "Lifte")), (.pistes, String(localized: "Pisten"))]
-                        + (huts.isEmpty ? [] : [(.huts, String(localized: "Hütten"))]))
+                        + (known.huts.isEmpty ? [] : [(.huts, String(localized: "Hütten"))]))
                         .accessibilityIdentifier("navigate.list")
                 }
-                LazyVStack(spacing: Spacing.s) {
-                    ForEach(destinations) { d in
-                        Button { plan(to: d.goal) } label: {
-                            HStack(spacing: Spacing.m) {
-                                if let color = d.piste {
-                                    PisteDot(color: color, size: 16).frame(width: 30)
-                                } else {
-                                    Image(systemName: d.systemImage).font(.footnote.weight(.bold)).foregroundStyle(Theme.accentText)
-                                        .frame(width: 30, height: 30).background(Circle().fill(Theme.cobaltSoft))
-                                }
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text(d.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                                    if let state = environment.status.fresh?.state(forGroup: d.id), state != .open {
-                                        Text(StatusText.title(state)).font(.caption.weight(.semibold)).foregroundStyle(Theme.danger)
-                                    }
-                                }
-                                Spacer()
-                                if planning && goal == d.goal { ProgressView() } else {
-                                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
-                                }
-                            }
-                            .padding(.horizontal, Spacing.m)
-                            .frame(height: 52)
-                            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(Theme.stroke, lineWidth: 1.5))
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityIdentifier("navigate.goal.\(d.id)")
-                    }
+                let found = destinations
+                if found.isEmpty, !query.isEmpty {
+                    Text("Nichts gefunden. Suche nach einer Nummer („11“, „B2“) oder einem Namen.")
+                        .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                        .accessibilityIdentifier("navigate.search.empty")
+                } else if !found.isEmpty {   // leer nur im ersten Augenblick, bevor sortiert ist
+                    goalList(found, identifier: "navigate.goal")
                 }
             }
         }
@@ -567,7 +581,44 @@ struct NavigatePage: View {
         .onDisappear { environment.compass.stop() }
         .onChange(of: environment.navigation.ability) { if let goal { plan(to: goal) } }
         .onChange(of: environment.navigation.origin) { if let goal { plan(to: goal) } }
+        .task(id: environment.places.count) { known = Destinations(resort: resort, places: environment.places) }
         .sheet(isPresented: $choosingStart) { StartPicker(resort: resort, isHereUsable: here != nil) }
+    }
+
+    /// Ziele untereinander in einer Tafel.
+    private func goalList(_ goals: [Destination], identifier: String) -> some View {
+        LazyVStack(spacing: 0) {
+            ForEach(goals) { d in
+                if d.id != goals.first?.id { Divider().overlay(Theme.stroke) }
+                Button {
+                    searching = false
+                    plan(to: d.goal)
+                } label: {
+                    HStack(spacing: Spacing.m) {
+                        if let color = d.piste {
+                            PisteDot(color: color, size: 16).frame(width: 30)
+                        } else {
+                            Image(systemName: d.systemImage).font(.footnote.weight(.bold)).foregroundStyle(Theme.accentText)
+                                .frame(width: 30, height: 30).background(Circle().fill(Theme.cobaltSoft))
+                        }
+                        Text(d.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                        Spacer(minLength: 0)
+                        if let state = environment.status.fresh?.state(forGroup: d.id), state != .open {
+                            Text(StatusText.title(state)).font(.caption.weight(.semibold)).foregroundStyle(Theme.danger)
+                        }
+                        if planning && goal == d.goal { ProgressView() } else {
+                            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                        }
+                    }
+                    .frame(minHeight: 52)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("\(identifier).\(d.id)")
+            }
+        }
+        .padding(.horizontal, Spacing.m)
+        .background { StickerShape(raised: false) }
     }
 
     private var startTitle: String {

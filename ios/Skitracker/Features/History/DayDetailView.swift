@@ -240,7 +240,7 @@ struct DayDetailView: View {
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text("\(environment.resort(id: day.resortID)?.manifest.name ?? "") · \(day.startDate.formatted(date: .omitted, time: .shortened))–\((day.endDate ?? day.startDate).formatted(date: .omitted, time: .shortened))")
+                Text("\(day.startDate.formatted(date: .omitted, time: .shortened))–\((day.endDate ?? day.startDate).formatted(date: .omitted, time: .shortened))")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
@@ -337,7 +337,7 @@ struct DayDetailView: View {
                             Circle().fill(kind.color).frame(width: 10, height: 10)
                             Text(kind.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textPrimary)
                             Spacer()
-                            Text(Format.duration(summary.time(kind))).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(Theme.textPrimary)
+                            Text(Format.hoursMinutes(summary.time(kind))).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(Theme.textPrimary)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -346,7 +346,7 @@ struct DayDetailView: View {
             }
             if points.count > 2 {
                 VStack(alignment: .leading, spacing: Spacing.s) {
-                    Text("Höhenverlauf").appText(.eyebrow).foregroundStyle(Theme.textPrimary)
+                    Text("Höhenverlauf").font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                     DayProfileChart(points: points, segments: segments, selection: $profileSelection)
                         .padding(.top, Spacing.s)   // die Werte der gewählten Stelle legen sich über die Überschrift
                         .zIndex(1)
