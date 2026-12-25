@@ -686,6 +686,7 @@ class TrackingSession(
     private fun checkAutoStop(time: Time): Boolean {
         if (time - lastAutoStopCheck < 60) return false
         lastAutoStopCheck = time
+        if (!mayEndAutomatically(fallRaised, now())) return false
         // Ohne Bewegung seit dem (Neu-)Start zählt die Ruhe ab jetzt, nicht ab Tagesbeginn: Sonst endet der Tag nach einem Neustart sofort (iOS 4.30).
         if (lastMovement == null) lastMovement = time
         val moved = lastMovement
@@ -736,6 +737,12 @@ class TrackingSession(
     }
 
     companion object {
+        /** Ein unbeantworteter Sturz hält den Skitag offen, denn mit ihm endete auch die Position für die Crew (iOS 4.41). Höchstens
+         *  so lange, s: Danach war es wohl ein übersehener Fehlalarm. */
+        const val FALL_KEEPS_RECORDING = 12 * 3600.0
+
+        fun mayEndAutomatically(fallRaised: Time?, now: Time): Boolean = fallRaised == null || now - fallRaised >= FALL_KEEPS_RECORDING
+
         /** So lange nach dem letzten Punkt geht ein Skitag auch über Mitternacht weiter, s. */
         const val RESUME_OVERNIGHT = 2 * 3600.0
 

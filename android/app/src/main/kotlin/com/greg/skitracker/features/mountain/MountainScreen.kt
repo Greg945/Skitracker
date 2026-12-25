@@ -197,7 +197,11 @@ private fun withToday(totals: SeasonTotals?): SeasonTotals? {
     val skiing = live.isRecording && live.mode == com.greg.skitracker.core.tracking.TrackingMode.SKI
     LaunchedEffect(finishedEnd, skiing) {
         val resort = c.defaultResort
-        today = if (skiing && resort != null) c.tracking.matchFinishedRuns(today, resort) else emptyMap()
+        if (!skiing || resort == null) { today = emptyMap(); return@LaunchedEffect }
+        val matches = c.tracking.matchFinishedRuns(today, resort)
+        // Verschiebt sich der Beginn einer Abfahrt nachträglich, soll die alte Fassung nicht doppelt zählen.
+        val starts = c.tracking.live.value.segments.filter { it.kind == com.greg.skitracker.core.domain.SegmentKind.RUN }.map { it.start }.toSet()
+        today = matches.filterKeys { it in starts }
     }
     if (totals == null || today.isEmpty()) return totals
     val counts = mutableMapOf<String, Int>()

@@ -35,4 +35,12 @@ class FallRecoveryTest {
         kotlin.test.assertEquals(1, alerts(setOf(20, 31, 32, 44)))
         kotlin.test.assertEquals(0, alerts(setOf(25, 26, 27)))
     }
+
+    /** Wer nach einem Sturz nicht antwortet, soll für die Crew sichtbar bleiben (iOS 4.41). */
+    @Test fun openFallAlertKeepsTheDayRunning() {
+        val now = 1_800_000_000.0
+        assertTrue(com.greg.skitracker.core.session.TrackingSession.mayEndAutomatically(null, now))
+        assertFalse(com.greg.skitracker.core.session.TrackingSession.mayEndAutomatically(now - 5 * 3600, now))
+        assertTrue(com.greg.skitracker.core.session.TrackingSession.mayEndAutomatically(now - 13 * 3600, now))
+    }
 }
