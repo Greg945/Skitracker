@@ -23,7 +23,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Akku-Profile und Automatik](power-automation.md) | ✅ | ✅ |
 | [Skitage, Tagesdetail, Verlauf und Profil](history.md) | ✅ | ✅ |
 | [Backup](backup.md) | ✅ | ✅ |
-| [Skitage aus anderer App (GPX)](gpx-import.md) | ✅ | ⏳ |
+| [Skitage aus anderer App (GPX)](gpx-import.md) | ✅ | ✅ |
 | [Teilen-Bild](share-image.md) | ✅ | ✅ |
 | [Tag abspielen](day-replay.md) | ✅ | ✅ |
 | [Sprach- und Kurzbefehle](voice-shortcuts.md) | ✅ | ✅ |

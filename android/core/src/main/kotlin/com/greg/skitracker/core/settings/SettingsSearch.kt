@@ -17,7 +17,7 @@ enum class SettingsItem(val title: String, private val keywords: String, val pag
     MOTION_ANALYSIS("Technik-Analyse", "aufkantwinkel sprünge kurven gyroskop schwünge"),
     MAP_ONLINE("Weltkarte online", "karte offline internet daten"),
     AUTO_BACKUP("Automatisches Backup", "backup sicherung downloads kopie"),
-    BACKUP("Backup exportieren oder importieren", "backup export import einspielen kopie sicherung wiederherstellen google drive"),
+    BACKUP("Backup exportieren oder importieren", "backup export import einspielen kopie sicherung wiederherstellen google drive gpx andere app slopes ski tracks übernehmen"),
     SENSORS_LIVE("Sensoren live", "entwickler rohwerte messwerte gps barometer", developer = true),
     FUSION_COMPARE("Fusion A/B", "entwickler vergleich gyroskop", developer = true),
     TEST_MODE("Testmodus", "entwickler gehen replay spaziergang", developer = true),

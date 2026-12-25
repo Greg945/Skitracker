@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sensors
@@ -84,6 +85,7 @@ import com.greg.skitracker.core.power.PowerSettings
 import com.greg.skitracker.core.power.SensorPlan
 import com.greg.skitracker.core.replay.RawDataStore
 import com.greg.skitracker.core.settings.SettingsItem
+import com.greg.skitracker.core.store.GpxImportService
 import com.greg.skitracker.designsystem.summary
 import com.greg.skitracker.core.sensors.LocationConfiguration
 import com.greg.skitracker.designsystem.AppCard
@@ -177,6 +179,21 @@ private fun MainPage(open: (Page) -> Unit) {
             importing = false
         }
     }
+    var gpxMessage by remember { mutableStateOf<String?>(null) }
+    val gpxImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
+        if (uris.isEmpty() || importing) return@rememberLauncherForActivityResult
+        importing = true
+        gpxMessage = "Skitage werden übernommen …"
+        scope.launch {
+            gpxMessage = withContext(Dispatchers.Default) {
+                GpxImportService(c.store).importFiles(uris.map { uri ->
+                    val name = fileName(context, uri)
+                    GpxImportService.Source(name) { context.contentResolver.openInputStream(uri)!!.use { it.readBytes() } }
+                }).text
+            }
+            importing = false
+        }
+    }
 
     val update by c.updates.state.collectAsState()
     val recording by c.tracking.live.collectAsState()
@@ -260,6 +277,11 @@ private fun MainPage(open: (Page) -> Unit) {
         }
         ActionRow("Backup importieren", Icons.Filled.Download) { if (!importing) importer.launch(arrayOf("application/json", "application/octet-stream", "*/*")) }
         backupMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary) }
+        ActionRow("Skitage aus anderer App (GPX)", Icons.Filled.Route, if (recording.isRecording) AppColors.textTertiary else AppColors.accent) {
+            if (recording.isRecording) gpxMessage = "Geht erst nach dem Skitag."
+            else if (!importing) gpxImporter.launch(arrayOf("application/gpx+xml", "application/xml", "text/xml", "application/octet-stream", "*/*"))
+        }
+        gpxMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary) }
     }
 
     val devPrefs = remember { context.getSharedPreferences("developer", android.content.Context.MODE_PRIVATE) }
@@ -579,6 +601,10 @@ private fun TestModePage() {
         ToggleRow("Rohdaten mitschreiben", source.recordRawData) { on -> c.settings.updateSource { it.copy(recordRawData = on) } }
     }
 }
+
+private fun fileName(context: Context, uri: Uri): String = runCatching {
+    context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+}.getOrNull() ?: "Datei"
 
 private fun granted(context: Context, permission: String) =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED

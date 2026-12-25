@@ -1,12 +1,12 @@
 # Skitage aus anderer App übernehmen (GPX)
 
-**Stand:** iOS ✅ seit 4.77 · Android ⏳
+**Stand:** iOS ✅ seit 4.77 · Android ✅ seit 4.77
 
 ## Was es tut
 Holt früher mit einer anderen App aufgezeichnete Skitage in Verlauf, Rekorde und Pisten-Fortschritt.
 
 ## Verhalten
-- Einstellungen → Deine Skitage sichern → „Skitage aus anderer App (GPX)“, mehrere Dateien auf einmal. Alles auf dem iPhone, ohne Netz. Nicht während einer
+- Einstellungen → Deine Skitage sichern → „Skitage aus anderer App (GPX)“, mehrere Dateien auf einmal. Alles auf dem Handy, ohne Netz. Nicht während einer
   Aufzeichnung.
 - Die Punkte laufen durch dieselbe Kette wie eine Aufzeichnung (Filter, Erkennung, Pisten). Nach über 5 h ohne Punkt beginnt ein neuer Tag.
 - Gibt es zu dieser Zeit schon einen Skitag, bleibt er, und der Tag aus der Datei wird ausgelassen. Ebenso Tage ohne Abfahrt.
@@ -18,9 +18,10 @@ Holt früher mit einer anderen App aufgezeichnete Skitage in Verlauf, Rekorde un
 
 ## Referenz-Code
 - iOS: `Core/Analysis/GPXImport.swift` (Datei lesen), `Services/GPXImportService.swift`
+- Android: `core/analysis/GpxImport.kt`, `core/store/GpxImportService.kt`
 
 ## Plattform-Unterschiede
-Keine geplant.
+Keine. Android: Eintrag unter „Backup“ in den Einstellungen.
 
 ## Tests
-`GPXImportTests`
+`GPXImportTests` (iOS), `GpxImportTest` (Android)

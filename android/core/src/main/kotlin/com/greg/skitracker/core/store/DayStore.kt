@@ -255,6 +255,19 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
         return store(analyzer(updated.mode).analyze(storedPoints(updated)), updated)
     }
 
+    /** Legt einen fertigen Tag an (aus einer Datei). Er gilt nie als laufend, auch wenn die App mittendrin beendet wird. */
+    @Synchronized
+    fun addFinished(start: Time, engine: TrackingEngine, points: List<TrackPoint>): DayRecord {
+        val day = DayRecord(id = UUID.randomUUID().toString().uppercase(), startDate = start, isActive = false, trackingMode = TrackingMode.SKI.raw)
+        try {
+            save(day)
+            return finish(day, engine, points, now = start)
+        } catch (e: Exception) {
+            delete(day)
+            throw e
+        }
+    }
+
     /**
      * Schließt einen liegen gebliebenen Tag ab (iOS 4.29/4.30). Seine Werte stehen seit dem letzten Speichern fest und bleiben,
      * auch wenn der Engine-Zustand nicht mehr lesbar ist.
