@@ -141,6 +141,7 @@ private fun MainPage(open: (Page) -> Unit) {
     val automation by c.settings.automation.collectAsState()
     val source by c.settings.source.collectAsState()
     var backupMessage by remember { mutableStateOf<String?>(null) }
+    var importing by remember { mutableStateOf(false) }
 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -156,7 +157,9 @@ private fun MainPage(open: (Page) -> Unit) {
         }
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null || importing) return@rememberLauncherForActivityResult
+        importing = true
+        backupMessage = "Backup wird eingespielt …"
         scope.launch {
             backupMessage = withContext(Dispatchers.IO) {
                 runCatching {
@@ -170,6 +173,7 @@ private fun MainPage(open: (Page) -> Unit) {
                     } + ". Aktualisiere die App oder nimm ein älteres Backup."
                 }.getOrElse { "Import fehlgeschlagen: ${it.message}" }
             }
+            importing = false
         }
     }
 
@@ -252,7 +256,7 @@ private fun MainPage(open: (Page) -> Unit) {
         ActionRow("Backup exportieren", Icons.Filled.Upload) {
             exporter.launch("Skitracker-Backup-${LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)}.json")
         }
-        ActionRow("Backup importieren", Icons.Filled.Download) { importer.launch(arrayOf("application/json", "application/octet-stream", "*/*")) }
+        ActionRow("Backup importieren", Icons.Filled.Download) { if (!importing) importer.launch(arrayOf("application/json", "application/octet-stream", "*/*")) }
         backupMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary) }
     }
 

@@ -396,35 +396,39 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
         private set
 
     /** Liest ein Backup ein. Vorhandene Tage (gleiche ID) werden übersprungen. Gibt die Zahl neuer Tage zurück. */
-    @Synchronized
     fun importBackup(file: BackupFile): Int {
-        var imported = 0
         unreadableDays = emptyList()
-        for (d in file.days) {
-            if (day(d.id) != null) continue
+        return file.days.count { d ->
+            if (day(d.id) != null) return@count false
             // Nicht als leeren Tag anlegen: Er würde später den guten Stand mit derselben ID aussperren (iOS 4.40).
-            if (d.points.isEmpty() && d.pointCount > 0) { unreadableDays = unreadableDays + d.startDate; continue }
-            var day = DayRecord(
-                id = d.id.uppercase(), startDate = d.startDate, endDate = d.endDate, isActive = false,
-                resortID = d.resortID, note = d.note, distance = d.distance, movingTime = d.movingTime,
-                maxSpeed = d.maxSpeed, ascent = d.ascent, descent = d.descent, maxAltitude = d.maxAltitude,
-                minAltitude = d.minAltitude, pointCount = d.pointCount,
-                trackingMode = (TrackingMode.fromRaw(d.mode) ?: TrackingMode.SKI).raw,
-                edits = d.edits?.takeIf { !it.isEmpty },
-            )
-            val dir = dir(day.id)
-            if (d.points.isNotEmpty()) {
-                writeAtomic(chunkFile(dir, 0), TrackPointCodec.encode(d.points))
-                day = day.copy(chunkCount = 1)
-            }
-            save(day)
-            // Fusionierte Abfahrten mitsichern: Die Rohdaten werden nach einiger Zeit gelöscht.
-            for (f in d.fusedRuns) storeFusedPayload(f.payload, f.startDate, f.endDate, f.algorithmVersion, day)
+            if (d.points.isEmpty() && d.pointCount > 0) { unreadableDays = unreadableDays + d.startDate; return@count false }
+            // Auswerten dauert je Tag Sekunden und läuft ohne Sperre, sonst stünde so lange eine laufende Aufzeichnung (iOS 4.47).
             // Abschnitte werden nicht gesichert, sondern aus den Punkten neu berechnet.
-            store(analyzer(day.mode).analyze(d.edits?.adjust(d.points) ?: d.points), day)
-            imported++
+            insert(d, analyzer(TrackingMode.fromRaw(d.mode) ?: TrackingMode.SKI).analyze(d.edits?.adjust(d.points) ?: d.points))
         }
-        return imported
+    }
+
+    @Synchronized
+    private fun insert(d: BackupFile.Day, analysis: DayAnalyzer.Result): Boolean {
+        if (day(d.id) != null) return false   // während des Auswertens dazugekommen
+        var day = DayRecord(
+            id = d.id.uppercase(), startDate = d.startDate, endDate = d.endDate, isActive = false,
+            resortID = d.resortID, note = d.note, distance = d.distance, movingTime = d.movingTime,
+            maxSpeed = d.maxSpeed, ascent = d.ascent, descent = d.descent, maxAltitude = d.maxAltitude,
+            minAltitude = d.minAltitude, pointCount = d.pointCount,
+            trackingMode = (TrackingMode.fromRaw(d.mode) ?: TrackingMode.SKI).raw,
+            edits = d.edits?.takeIf { !it.isEmpty },
+        )
+        val dir = dir(day.id)
+        if (d.points.isNotEmpty()) {
+            writeAtomic(chunkFile(dir, 0), TrackPointCodec.encode(d.points))
+            day = day.copy(chunkCount = 1)
+        }
+        save(day)
+        // Fusionierte Abfahrten mitsichern: Die Rohdaten werden nach einiger Zeit gelöscht.
+        for (f in d.fusedRuns) storeFusedPayload(f.payload, f.startDate, f.endDate, f.algorithmVersion, day)
+        store(analysis, day)
+        return true
     }
 
     // Intern
