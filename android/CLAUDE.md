@@ -38,7 +38,7 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   `HttpCrewTransport.kt`, `QrCode.kt` (eigener QR-Code statt Bibliothek), `infrastructure/CrewLocation.kt`, `features/crew/`.
   Auf Gregs Mac gebaut (JDK in `~/.local/jdk`, SDK in `~/Library/Android/sdk`). Ansichten nur als Bild geprüft, noch nicht
   auf einem Handy: Link öffnen, Senden bei gesperrtem Bildschirm, MIUI-Akkusparmodus.
-- 25.12.2026: **Neunter Sync iOS → Android** (Version 4.81, Build 121), Stand iOS 4.81. Bis 4.23 am Redmi installiert, alles danach
+- 25.12.2026: **Zehnter Sync iOS → Android** (Version 4.85, Build 133), Stand iOS 4.85. Bis 4.81 am Redmi installiert, alles danach
   nur mit `:core`-Tests und Build in der Cloud geprüft.
 - Fehlt noch: Sensor-Labor, eigene Replay-Diagnose (siehe `../SYNC.md` → „Offen“).
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber

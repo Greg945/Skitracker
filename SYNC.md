@@ -22,11 +22,11 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 
 | Richtung | Sync-Punkt | Stand Quelle | Stand Ziel | Bemerkung |
 |---|---|---|---|---|
-| iOS → Android | `ed644ae` | iOS 4.81 (Build 121) | Android 4.81 (Build 121) | Alles bis iOS 4.81, gleiche Nummern auf beiden. Offen: Sensor-Labor, Replay-Diagnose, Navi-Start per Tipp auf die Karte (siehe unten). |
+| iOS → Android | `b2bcd79` | iOS 4.85 (Build 133) | Android 4.85 (Build 133) | Alles bis iOS 4.85, gleiche Nummern auf beiden. Offen: Sensor-Labor, Replay-Diagnose, Navi-Start per Tipp auf die Karte (siehe unten). |
 | Android → iOS | `facb3f9` | – | – | Startpunkt: Android-Grundgerüst, nichts zu übernehmen. |
 
 <!-- Maschinenlesbar für scripts/sync-status.sh. Beim Sync hier den vollen Commit eintragen. -->
-<!-- sync-point ios->android: ed644ae198cb3099f599554c7bf2b5fd864e0521 -->
+<!-- sync-point ios->android: b2bcd7940559c9af32f6547b99329d0d15f2b0a9 -->
 <!-- sync-point android->ios: facb3f9467824d96f0f3f60b00cd5ebaf8fa3533 -->
 
 ## Offen (bei einem Teil-Sync bekannt, aber noch nicht übernommen)
@@ -59,6 +59,9 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 | SideStore (`b2de9de`), Test-Checkliste (`e183875`) | iOS → Android | Nur für die iOS-Installation bzw. den iOS-Test. |
 | Punkte „Signatur“ und „Bewegung & Fitness“ in „Startklar?“ (iOS 4.66) | iOS → Android | Gibt es auf Android nicht; dafür prüft Android die Akku-Optimierung. |
 | Reine iOS-Darstellung (Kacheln der Live-Technik 4.20, Blatt-Stil 4.14) | iOS → Android | Android hat dafür eigene Bausteine, der Inhalt ist gleich. |
+| Sterne in der Live-Aktivität (iOS 4.83, `7434f3b`) | iOS → Android | Android erlaubt an der dauerhaften Mitteilung höchstens drei Knöpfe. Dafür kommt eine eigene Mitteilung mit fünf Sternen (`piste-ratings.md`). |
+| Live-Auswertung neben dem Hauptthread (iOS 4.85, `cb6a9f3`) | iOS → Android | Die Aufzeichnung läuft auf Android schon neben der Oberfläche. Die geteilte Live-Spur auf der Karte ist übernommen. |
+| Pistenplan zeigte nur Himmel (iOS 4.83, `0f6d9cd`) | iOS → Android | Fehler von `UIScrollView`; der Plan auf Android passt sich von selbst ein. |
 
 ## Gleichzeitig gebaut (beim nächsten Sync überspringen)
 
@@ -80,3 +83,4 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 | 23.12.2026 | iOS → Android | `18a78b6` | iOS 4.1 (35), Android 1.1 (31) | Siebter Sync (7 iOS-Commits, 4.0 und 4.1): Tag korrigieren, Sturz-Erholung, Winter, Lift- und Pistenstatus, Lawinenstufe, Heimweg mit Erinnerung, Navi zu Hütten und WC mit Ansagen, Stundenwetter, Bestzeit-Vergleich, automatisches Backup, Update-Prüfung, Tempo in der Mitteilung, Crew-Treffpunkt und Sturz-Hinweis, Aufbau wie iOS 4.0 mit Rückblick. Nur `:core`-Tests und Build in der Cloud, noch nicht am Gerät. |
 | 23.12.2026 | iOS → Android | `a38f06c` | iOS 4.4 (39), Android 4.4 (39) | Achter Sync (6 iOS-Commits, 4.2 bis 4.4): Vollbild auf Heute, Navi-Start frei wählbar, Update-Suche immer aktuell, Freundes-Profile mit Werten statt Crew-Karten, App-Symbol, Schalter „Barometer benutzen“, Funkloch im Lift, Live-Zählung mit GPS-Höhe. Ab jetzt gleiche Versionsnummern wie iOS (versionCode = Build × 100). `:core`-Tests (171) und Build in der Cloud. |
 | 25.12.2026 | iOS → Android | `ed644ae` | iOS 4.81 (121), Android 4.81 (121) | Neunter Sync (iOS 4.5 bis 4.81), je Funktion ein Commit. Zuletzt: „Startklar?“, GPX-Import, Aufzeichnung bei schlechtem GPS, Ankunftszeit und Betriebsschluss in der Navi, Piste und Lift gerade jetzt, Schlange in Schritten, Sturz-Hinweis ohne GPS. `:core`-Tests (296, 1 übersprungen) und Build in der Cloud; bis 4.23 am Redmi installiert, alles danach noch nicht am Gerät. |
+| 25.12.2026 | iOS → Android | `b2bcd79` | iOS 4.85 (133), Android 4.85 (133) | Zehnter Sync (iOS 4.82 bis 4.85): Pisten bewerten mit Crew-Abgleich, Sterne gleich nach der Abfahrt, aufgeräumte Seiten und Einstellungen, Zielsuche mit letzten Zielen, Skitage nach Monaten, neue Sprung-Erkennung mit den längsten Sprüngen des Tages, Zeiten mit Einheit, ein Höchsttempo überall. `:core`-Tests (331, 1 übersprungen) und Build in der Cloud, noch nicht am Gerät. |

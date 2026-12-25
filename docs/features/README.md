@@ -49,7 +49,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [App aktualisieren](app-update.md) | ✅ | ✅ |
 | [App-Symbol](app-icon.md) | ✅ | ✅ |
 
-Android-Stand 4.81 (Build 121, 25.12.2026): auf iOS-Stand 4.81 gebracht, mit denselben Versionsnummern wie iOS
+Android-Stand 4.85 (Build 133, 25.12.2026): auf iOS-Stand 4.85 gebracht, mit denselben Versionsnummern wie iOS
 (`../../SYNC.md` → „Versionsnummern“). Offen: Sensor-Labor, Replay-Diagnose, ein echter Tag am Berg.
 Was fehlt oder anders ist, steht in der jeweiligen Datei unter „Plattform-Unterschiede“ und in [`../../SYNC.md`](../../SYNC.md).
 
