@@ -23,8 +23,83 @@ object VerticalReanalysis {
     const val REANALYSIS_RESIDUAL_MARGIN = 1.5
     const val SMOOTHING_HALF_WIDTH = 10.0
 
-    /** [checksBarometer] false: nur Strecken glätten, die live schon aus dem GPS kamen (schnell, für die Live-Anzeige). */
-    fun analyze(input: List<TrackPoint>, tuning: VerticalTuning = VerticalTuning.standard, checksBarometer: Boolean = true): Result {
+    /** Stütze der GPS-Höhe durch das Geländemodell: Auf Ski steht man auf dem Schnee, dort ist die Geländehöhe genauer als das GPS. */
+    data class TerrainTuning(
+        /** Höhe des Handys über dem Gelände, m. */
+        val phoneHeight: Double = 1.0,
+        /** Nur Fixes mit so genauer Lage (m): Am Hang wird aus einem Fehler in der Lage einer in der Höhe. */
+        val maxHorizontalAccuracy: Double = 15.0,
+        /** Schnelleres Steigen (m/s) ist ein Lift, der über dem Boden hängt. */
+        val maxClimb: Double = 0.3,
+        /** So weit darf der Unterschied zum GPS vom üblichen des Tages abweichen, m (Gondel ins Tal, Brücke, Tunnel). */
+        val maxDeviation: Double = 20.0,
+        /** Größer ist der übliche Unterschied nie, sonst passt das Modell nicht zur Aufnahme, m. */
+        val maxOffset: Double = 30.0,
+        /** Mindestens dieser Anteil der Fixes muss zum Gelände passen. */
+        val minAgreement: Double = 0.6,
+        /** Halbe Breite des Mittels über den Unterschied, s. */
+        val halfWidth: Double = 60.0,
+        /** So viele Fixes braucht ein Mittelwert. */
+        val minFixes: Int = 5,
+    )
+
+    /** Unterschied Gelände minus GPS je Fix, geglättet und über Liftfahrten linear verbunden; null = Gelände passt nicht (wie iOS 4.18). */
+    fun terrainOffset(
+        points: List<TrackPoint>, fixes: List<Int>, times: List<Double>, heights: List<Double>,
+        terrain: com.greg.skitracker.core.geo.ElevationModel, tuning: TerrainTuning = TerrainTuning(),
+    ): List<Double>? {
+        val t = mutableListOf<Double>()
+        val d = mutableListOf<Double>()
+        var lo = 0
+        var hi = 0
+        for (k in fixes.indices) {
+            while (times[lo] < times[k] - 15) lo++
+            while (hi + 1 < times.size && times[hi + 1] <= times[k] + 15) hi++
+            val p = points[fixes[k]]
+            if (p.horizontalAccuracy < 0 || p.horizontalAccuracy > tuning.maxHorizontalAccuracy) continue
+            if (hi <= lo || (heights[hi] - heights[lo]) / (times[hi] - times[lo]) > tuning.maxClimb) continue
+            val ground = terrain.elevation(p.coordinate.latitude, p.coordinate.longitude) ?: continue
+            t += times[k]
+            d += ground + tuning.phoneHeight - heights[k]
+        }
+        if (d.size < 30) return null
+        val usual = VerticalEstimator.median(d)
+        val fits = d.indices.filter { kotlin.math.abs(d[it] - usual) <= tuning.maxDeviation }
+        if (kotlin.math.abs(usual) > tuning.maxOffset || fits.size < tuning.minAgreement * d.size) return null
+        val ft = fits.map { t[it] }
+        val mean = movingAverage(fits.map { d[it] }, ft, tuning.halfWidth)
+        // Einzelne Fixes ohne Nachbarn (Halt mitten im Lift) sagen zu wenig
+        val anchors = mutableListOf<kotlin.Pair<Double, Double>>()
+        lo = 0; hi = 0
+        for (k in ft.indices) {
+            while (ft[lo] < ft[k] - tuning.halfWidth) lo++
+            while (hi + 1 < ft.size && ft[hi + 1] <= ft[k] + tuning.halfWidth) hi++
+            if (hi - lo + 1 >= tuning.minFixes) anchors += ft[k] to mean[k]
+        }
+        val first = anchors.firstOrNull() ?: return null
+        val last = anchors.last()
+        var a = 0
+        return times.map { time ->
+            when {
+                time <= first.first -> first.second
+                time >= last.first -> last.second
+                else -> {
+                    while (anchors[a + 1].first < time) a++
+                    val p = anchors[a]; val q = anchors[a + 1]
+                    p.second + (q.second - p.second) * (time - p.first) / max(q.first - p.first, 1e-6)
+                }
+            }
+        }
+    }
+
+    /**
+     * [terrain]: Geländemodell, stützt die GPS-Höhe ([terrainOffset]). [checksBarometer] false: nur Strecken glätten, die live
+     * schon aus dem GPS kamen (schnell, für die Live-Anzeige).
+     */
+    fun analyze(
+        input: List<TrackPoint>, tuning: VerticalTuning = VerticalTuning.standard, checksBarometer: Boolean = true,
+        terrain: com.greg.skitracker.core.geo.ElevationModel? = null,
+    ): Result {
         val points = input.toMutableList()
         // Wo die Höhe live aus dem GPS kam, zählen wie dort auch ungenaue Fixes (Handy ohne Barometer)
         val fixes = points.indices.filter {
@@ -37,7 +112,9 @@ object VerticalReanalysis {
         if (fixes.size < tuning.referenceFixes) return Result(points, spans(points, emptyMap(), tuning), false)
         val times = fixes.map { points[it].timestamp }
         val (reference, counts) = medianReference(fixes.map { points[it].gpsAltitude!! }, times, tuning)
-        val smooth = movingAverage(reference, times, SMOOTHING_HALF_WIDTH)
+        var smooth = movingAverage(reference, times, SMOOTHING_HALF_WIDTH)
+        // Immer aus den rohen GPS-Höhen gerechnet, deshalb kommt beim zweiten Mal dasselbe heraus
+        if (terrain != null) terrainOffset(points, fixes, times, smooth, terrain)?.let { offset -> smooth = smooth.mapIndexed { k, v -> v + offset[k] } }
 
         fun gps(t: Double): Double {
             var a = 0

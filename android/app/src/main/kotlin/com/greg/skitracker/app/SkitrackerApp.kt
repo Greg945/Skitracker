@@ -112,7 +112,7 @@ class AppContainer(val context: Context) {
         DayAnalyzer(resortFor = { points ->
             if (points.isEmpty()) null
             else points[points.size / 2].coordinate.let { mid -> resorts.firstOrNull { it.manifest.contains(mid) } }
-        }),
+        }, terrain = com.greg.skitracker.core.geo.ElevationModel { lat, lon -> terrain(null)?.elevation(lat, lon) }),
     )
 
     val weather = WeatherService(defaultResort?.let { WeatherPoints.of(it) }, File(context.cacheDir, "weather.txt"))

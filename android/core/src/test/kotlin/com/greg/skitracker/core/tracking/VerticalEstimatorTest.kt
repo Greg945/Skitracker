@@ -343,4 +343,48 @@ class VerticalEstimatorTest {
         val old = points.map { it.copy(altitudeSource = null, gpsAltitude = null, gpsVerticalAccuracy = null) }
         assertEquals(old, VerticalReanalysis.analyze(old).points)
     }
+
+    /** Gelände unter [skiProfile]: Die Länge steht für die Zeit. Im Lift hängt man 40 m darüber (wie iOS 4.18). */
+    private fun profileTerrain(error: Double = 0.0) = com.greg.skitracker.core.geo.ElevationModel { _, lon ->
+        val t = kotlin.math.round((lon - 10) * 1e5)
+        val onLift = t % 1000 < 600
+        skiProfile(t) - 1 - (if (onLift) 40 else 0) + error
+    }
+
+    /** GPS-Höhe mit festem Fehler und Rauschen, ohne Barometer. */
+    private fun gpsDay(bias: Double): List<TrackPoint> {
+        val noise = Noise(5UL)
+        return (0..4000).map { i ->
+            val t = i.toDouble()
+            val h = skiProfile(t) + bias + 3 * noise.gauss()
+            TrackPoint(t0 + t, com.greg.skitracker.core.domain.GeoPoint(47.0, 10 + t * 1e-5), h, 8.0, 5.0,
+                altitudeSource = AltitudeSource.GPS, gpsAltitude = h, gpsVerticalAccuracy = 6.0)
+        }
+    }
+
+    @Test fun terrainRemovesTheGPSAltitudeError() {
+        fun error(r: VerticalReanalysis.Result): Double {
+            val e = r.points.map { it.altitude - skiProfile(it.timestamp - t0) }
+            return sqrt(e.sumOf { it * it } / e.size)
+        }
+        val day = gpsDay(12.0)
+        assertTrue(error(VerticalReanalysis.analyze(day)) > 11)
+        val result = VerticalReanalysis.analyze(day, terrain = profileTerrain())
+        assertTrue(error(result) < 3, "${error(result)}")
+        assertFalse(VerticalReanalysis.analyze(result.points, terrain = profileTerrain()).corrected)
+    }
+
+    @Test fun terrainThatDoesNotFitIsIgnored() {
+        val day = gpsDay(0.0)
+        kotlin.test.assertEquals(VerticalReanalysis.analyze(day).points, VerticalReanalysis.analyze(day, terrain = profileTerrain(60.0)).points)
+    }
+
+    /** Die Höhenmeter eines Tages mit GPS-Höhe kommen aus der geglätteten Höhe, nicht aus dem Zählwerk der Aufnahme. */
+    @Test fun finishedGPSDayUsesTheSmoothedClimb() {
+        val store = com.greg.skitracker.core.store.DayStore(java.nio.file.Files.createTempDirectory("gpsday").toFile())
+        val day = store.startDay(t0)
+        val done = store.finish(day, TrackingEngine(), gpsDay(0.0), now = t0 + 4000)
+        assertTrue(kotlin.math.abs(done.descent - 1200) / 1200 < 0.05, "${done.descent}")
+        assertTrue(kotlin.math.abs(done.ascent - 1200) / 1200 < 0.05, "${done.ascent}")
+    }
 }

@@ -69,7 +69,7 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
   gleitendes Mittel ±10 s), stetig an die Nachbarn angeschlossen:
   - unplausible Barometer-Strecken ab 60 s (wenn k passt, muss der Restfehler über 1,5 × der Grenze liegen),
   - Strecken, die live schon aus dem GPS kamen (hier zählen auch Fixes bis 40 m Genauigkeit).
-  - **Geländemodell** (seit iOS 4.18, Android noch nicht): Auf Ski steht man auf dem Schnee, deshalb wird die GPS-Höhe an Gelände + 1 m
+  - **Geländemodell** (seit iOS 4.18, Android 4.18): Auf Ski steht man auf dem Schnee, deshalb wird die GPS-Höhe an Gelände + 1 m
     angelehnt. Je Fix der Unterschied zum Gelände, gemittelt über ±60 s und über Liftfahrten linear verbunden. Es zählen nur Fixes mit
     höchstens 15 m Lagefehler, die nicht schneller als 0,3 m/s steigen (Lift) und höchstens 20 m vom üblichen Unterschied des Tages
     abweichen. Passen weniger als 60 % oder liegt der übliche Unterschied über 30 m, bleibt das Gelände weg.

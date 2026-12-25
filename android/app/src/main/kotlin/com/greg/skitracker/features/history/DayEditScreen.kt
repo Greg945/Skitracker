@@ -104,7 +104,7 @@ fun DayEditScreen(dayID: String) {
         withContext(Dispatchers.Default) {
             val raw = c.store.storedPoints(d)
             val e = d.edits ?: DayEdits()
-            val pts = VerticalReanalysis.analyze(e.applyAltitudeSource(raw)).points
+            val pts = c.store.analyzer.vertical(e.applyAltitudeSource(raw)).points
             val all = c.store.analyzer(d.mode).analyze(pts).segments
             val resort = c.resort(d.resortID)
             val s = resort?.let { r -> DayEdits.suggestedEnd(pts, all) { r.manifest.contains(it) } }
@@ -135,7 +135,7 @@ fun DayEditScreen(dayID: String) {
         val e = edits
         val m = mode
         val (pts, all) = withContext(Dispatchers.Default) {
-            val p = VerticalReanalysis.analyze(e.applyAltitudeSource(stored)).points
+            val p = c.store.analyzer.vertical(e.applyAltitudeSource(stored)).points
             p to c.store.analyzer(m).analyze(p).segments
         }
         points = pts; segments = e.apply(all)

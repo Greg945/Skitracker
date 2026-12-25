@@ -90,7 +90,7 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
 
     /** Alle Punkte eines Tages in zeitlicher Reihenfolge, Höhe nachträglich geprüft ([VerticalReanalysis]),
      *  ohne das, was von Hand abgeschnitten wurde ([DayEdits]). */
-    fun points(day: DayRecord): List<TrackPoint> = VerticalReanalysis.analyze(trimmedPoints(day)).points
+    fun points(day: DayRecord): List<TrackPoint> = analyzer.vertical(trimmedPoints(day)).points
 
     /** Gespeicherte Punkte ohne das Abgeschnittene. */
     fun trimmedPoints(day: DayRecord): List<TrackPoint> = day.edits?.adjust(storedPoints(day)) ?: storedPoints(day)
@@ -190,7 +190,7 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
     }
 
     /** Auswertung mit den Schwellwerten des Modus (Skitag oder Testmodus Gehen). */
-    fun analyzer(mode: TrackingMode): DayAnalyzer = DayAnalyzer(mode.segmentTuning, analyzer.resortFor)
+    fun analyzer(mode: TrackingMode): DayAnalyzer = DayAnalyzer(mode.segmentTuning, analyzer.resortFor, analyzer.terrain)
 
     @Synchronized
     fun engine(day: DayRecord): TrackingEngine? {
@@ -307,7 +307,7 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
         val analyzer = analyzer(current.mode)
         var totals = original
         if (edits.isTrimmed || edits.usesGpsAltitudeOnly) {
-            val new = DayEdits.totals(VerticalReanalysis.analyze(trimmed).points, analyzer.tuning,
+            val new = DayEdits.totals(analyzer.vertical(trimmed).points, analyzer.tuning,
                 if (edits.trimEnd == null) original.endDate else null)
             if (new != null) totals = if (edits.isTrimmed) new else original.copy(
                 // nur die Höhe ist neu, Strecke und Tempo bleiben

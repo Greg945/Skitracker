@@ -115,7 +115,7 @@ fun rememberDayData(dayID: String): DayData? {
     val data by produceState<DayData?>(null, day?.id, day?.segmentsVersion, day?.note, day?.edits) {
         value = day?.let { d ->
             withContext(Dispatchers.IO) {
-                val vertical = VerticalReanalysis.analyze(c.store.trimmedPoints(d))
+                val vertical = c.store.analyzer.vertical(c.store.trimmedPoints(d))
                 DayData(d, vertical.points, c.store.segments(d), vertical.spans)
             }
         }

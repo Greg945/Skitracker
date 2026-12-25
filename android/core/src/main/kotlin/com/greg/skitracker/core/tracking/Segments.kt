@@ -271,7 +271,12 @@ class DayAnalyzer(
     val tuning: SegmentTuning = SegmentTuning.standard,
     /** Liefert das Skigebiet zu den Punkten (oder null, dann ohne Zuordnung). */
     val resortFor: (List<TrackPoint>) -> Resort? = { null },
+    /** Geländemodell für die Höhe aus dem GPS (null = ohne). */
+    val terrain: com.greg.skitracker.core.geo.ElevationModel? = null,
 ) {
+    /** Höhe nachträglich geprüft. Überall diesen Weg nehmen: Ohne Gelände käme für denselben Tag eine andere Höhe heraus. */
+    fun vertical(points: List<TrackPoint>): VerticalReanalysis.Result = VerticalReanalysis.analyze(points, terrain = terrain)
+
     data class Result(
         val segments: List<Segment>,
         val resortID: String? = null,
@@ -284,7 +289,7 @@ class DayAnalyzer(
     )
 
     fun analyze(input: List<TrackPoint>): Result {
-        val vertical = VerticalReanalysis.analyze(input)
+        val vertical = vertical(input)
         val points = vertical.points
         val segments = SegmentDetector.detect(points, tuning).toMutableList()
         val elevation = if (vertical.corrected) elevation(points, tuning) else null
@@ -369,8 +374,9 @@ class DayAnalyzer(
 
         /** Bei Änderungen an Erkennung, Zuordnung oder Skigebietsdaten erhöhen (wie iOS). 5: Höhe nachträglich geprüft.
          *  6: Talfahrten mit einer Kabinenbahn sind Liftfahrten ([DownhillRides]), Autofahrten weder Lift noch Abfahrt.
-         *  7: Bleibt ein Lift unterwegs stehen, ist es eine Liftfahrt ([LiftStops]). */
-        const val VERSION = 7
+         *  7: Bleibt ein Lift unterwegs stehen, ist es eine Liftfahrt ([LiftStops]).
+         *  8: Höhe aus dem GPS vom Geländemodell gestützt, Höhenmeter des Tages aus der geprüften Höhe. */
+        const val VERSION = 8
 
         /** Höhenmeter (bergauf, bergab) aus den Punkten, mit der Hysterese der jeweiligen Höhenquelle. */
         fun elevation(points: List<TrackPoint>, tuning: SegmentTuning, vertical: VerticalTuning = VerticalTuning.standard): Pair<Double, Double> {
