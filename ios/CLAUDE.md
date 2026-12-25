@@ -564,6 +564,10 @@ Harte Regeln:
   Simulator und iPhone; 428 Tests grün mit 4.80 (gut 5 min, mit Filter unter 1 min). Es fehlen Tests, die `AppEnvironment`, Farben oder Karten brauchen.
 - 25.12.2026: **Build 121 am iPhone geprüft:** 439 Unit-Tests grün; ein vorübergehender Test zeichnet 25 Bildschirme samt laufendem Replay als PNG
   (`build/lookrun.sh`, Vorlage `build/look/ZZLookTests.swift`, nicht im Repo). Antippen und Ziehen, UI-Tests und Sensoren sind damit nicht geprüft.
+- 25.12.2026: **Version 4.82 (Build 122): Pisten bewerten** (`../docs/features/piste-ratings.md`). `Core/Crew/PisteRating.swift` (`RatingBook`, `CrewRatings`),
+  `RatingStore` (eigene), `CrewLiveService.syncRatings` (die der Crew, eigene Server-Route und eigene Datei `crew-ratings.json`), `Features/Ratings`. Alle Bewertungen
+  zusammen immer über `AppEnvironment.crewRatings` holen (mit Alex, solange er mitfährt). 452 Unit-Tests am iPhone grün, neue Bildschirme dort gezeichnet; der UI-Test
+  `testRatings` ist nur kompiliert (kein Platz für den Runner). DEVICE-VERIFY: Austausch zwischen zwei echten Handys.
 
 ## Offene Fragen
 

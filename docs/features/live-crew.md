@@ -35,13 +35,14 @@ E-Mail, zwischen iPhone und Android. Dahinter steht ein kleiner eigener Server (
 - **Profil eines Freunds** (seit iOS 4.3): Freund antippen, siehe `crew.md`. Winter- und Tageswerte reisen verschlüsselt im
   Profil mit, sobald sich etwas ändert, im selben Takt wie die Position. Schalter **„Meine Werte zeigen“** (Standard an),
   unabhängig von der Position. Ein Replay oder der Testmodus Gehen zählt nie.
+- **Pisten-Bewertungen** (seit iOS 4.82): siehe `piste-ratings.md`, eigener Schalter „Meine Bewertungen zeigen“.
 - **Unbeantworteter Sturz-Hinweis** (seit iOS 4.0): siehe `fall-detection.md`. Wer unsichtbar ist, schickt auch das nicht.
 - **Unsichtbar** löscht die Position auch auf dem Server. Man sieht die anderen weiter.
 - **Entfernt oder Crew weg:** Die App vergisst die Crew und sagt es. Unklare Antworten (z. B. Anmeldeseite eines
   Hotel-WLANs) beenden die Mitgliedschaft nie.
 
 ## Datenschutz
-- Name, Farbe, Werte (seit iOS 4.3) und Position werden auf dem Handy verschlüsselt (AES-256-GCM). Der Schlüssel steht nur im Link hinter `#`,
+- Name, Farbe, Werte (seit iOS 4.3), Pisten-Bewertungen (seit iOS 4.82) und Position werden auf dem Handy verschlüsselt (AES-256-GCM). Der Schlüssel steht nur im Link hinter `#`,
   und diesen Teil schicken Browser nicht an den Server.
 - Der Server kennt nur zufällige Kennungen und die Zeiten, behält je Mitglied **eine** Position und löscht sie nach 24 h.
   Eine Crew ohne Nutzung wird nach einem Jahr gelöscht. Keine Verläufe, keine Protokolle.

@@ -348,6 +348,8 @@ struct SettingsView: View {
                 let unreadable = environment.backup.unreadableDays
                 var message = count == 0 && unreadable.isEmpty ? String(localized: "Alle Skitage aus dieser Datei sind schon da.")
                     : count == 1 ? String(localized: "1 Skitag eingespielt.") : String(localized: "\(count) Skitage eingespielt.")
+                let ratings = environment.backup.importedRatings
+                if ratings > 0 { message += " " + (ratings == 1 ? String(localized: "1 Pisten-Bewertung übernommen.") : String(localized: "\(ratings) Pisten-Bewertungen übernommen.")) }
                 if !unreadable.isEmpty {
                     message += " " + String(localized: "Nicht lesbar: \(unreadable.map { $0.formatted(date: .numeric, time: .omitted) }.formatted()). Aktualisiere die App oder nimm ein älteres Backup.")
                 }

@@ -34,6 +34,8 @@ final class AppEnvironment {
     let crew: CrewStore
     /// Live-Positionen der Crew über den eigenen Server.
     let crewLive: CrewLiveService
+    /// Deine Pisten-Bewertungen.
+    let ratings: RatingStore
     @ObservationIgnored private var crewUsesCompass = false
     /// Navigation auf der Piste.
     let navigation: NavigationService
@@ -120,6 +122,8 @@ final class AppEnvironment {
         crewLive = ProcessInfo.processInfo.arguments.contains("-crewSample")   // UI-Test: Crew ohne Netz
             ? SampleCrewTransport.service()
             : CrewLiveService(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
+        ratings = RatingStore(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
+        backup.ratings = ratings
         navigation = NavigationService(defaults: inMemory ? Self.testDefaults() : defaults)
         mapSettings = MapSettings(defaults: inMemory ? Self.testDefaults() : defaults)
         power = PowerSettingsStore(defaults: inMemory ? Self.testDefaults() : defaults)
@@ -245,6 +249,8 @@ final class AppEnvironment {
         live.currentPosition = { [weak self] in self?.sharedPosition }
         live.onStateChanged = { [weak self] in self?.updateCrewWatching() }
         live.onFriendFall = { friend, time in FallNotifier.notify(friend: friend.name, time: time) }
+        live.ownRatings = { [ratings] in ratings.shared }
+        ratings.onChanged = { live.ratingsChanged() }
         crew.hasLiveCrew = { live.isMember }
         tracking.onHeartbeat = { [weak self] in
             live.tick()

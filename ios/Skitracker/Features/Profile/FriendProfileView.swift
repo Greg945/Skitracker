@@ -20,6 +20,7 @@ struct FriendProfileView: View {
         .toolbar(.visible, for: .navigationBar)
         .onAppear { environment.crew.startLive() }
         .onDisappear { environment.crew.stopLive() }
+        .task { await environment.crewLive.refreshRatings() }
     }
 
     private func content(_ rider: CrewRider, member: CrewMember?) -> some View {
@@ -65,6 +66,7 @@ struct FriendProfileView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("friend.noStats")
             }
+            FavouritePistesSection(friendID: friendID)
         }
     }
 

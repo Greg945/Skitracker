@@ -42,12 +42,18 @@ nonisolated struct BackupFile: Codable, Sendable {
     var exportedAt: Date
     var appVersion: String
     var days: [Day]
+    /// Eigene Pisten-Bewertungen; fehlt in älteren Backups.
+    var ratings: RatingBook? = nil
 }
 
 final class BackupService {
     private let repository: DayRepository
     /// Tage aus der zuletzt eingespielten Datei, deren Punkte nicht lesbar waren (beschädigt oder aus einer neueren App).
     private(set) var unreadableDays: [Date] = []
+    /// Pisten-Bewertungen, die mitgesichert werden.
+    var ratings: RatingStore?
+    /// So viele Bewertungen kamen aus der zuletzt eingespielten Datei dazu.
+    private(set) var importedRatings = 0
 
     init(repository: DayRepository) {
         self.repository = repository
@@ -74,7 +80,8 @@ final class BackupService {
                 },
                 edits: day.edits.isEmpty ? nil : day.edits)
         }
-        return BackupFile(version: BackupFile.currentVersion, exportedAt: .now, appVersion: appVersion, days: days)
+        return BackupFile(version: BackupFile.currentVersion, exportedAt: .now, appVersion: appVersion, days: days,
+                          ratings: ratings.flatMap { $0.book.isEmpty ? nil : $0.book })
     }
 
     nonisolated static func encode(_ file: BackupFile) throws -> Data {
@@ -95,6 +102,7 @@ final class BackupService {
     nonisolated struct Prepared: Sendable {
         var days: [PreparedDay] = []
         var unreadable: [Date] = []
+        var ratings: RatingBook?
     }
 
     /// Liest ein Backup ein. Bereits vorhandene Tage (gleiche ID) werden übersprungen.
@@ -124,7 +132,7 @@ final class BackupService {
         guard file.version <= BackupFile.currentVersion else {
             throw CocoaError(.fileReadUnsupportedScheme)
         }
-        var result = Prepared()
+        var result = Prepared(ratings: file.ratings)
         for d in file.days where !existing.contains(d.id) {
             let points = TrackPointCodec.decode(d.points)
             // Nicht als leeren Tag anlegen: Er würde später den guten Stand mit derselben ID aussperren.
@@ -169,6 +177,7 @@ final class BackupService {
             imported += 1
         }
         try context.save()
+        importedRatings = prepared.ratings.flatMap { ratings?.merge($0) } ?? 0
         return imported
     }
 

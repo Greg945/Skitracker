@@ -30,7 +30,7 @@ struct ElementDetailSheet: View {
                 Section {
                 } header: {
                     VStack(spacing: Spacing.l) {
-                        ElementHeroCard(selection: selection, stats: stats, facts: facts, sunDay: sunDay)
+                        ElementHeroCard(selection: selection, stats: stats, facts: facts, sunDay: sunDay, rating: environment.crewRatings.summary(for: key))
                         actions
                         if let video { PisteVideoCard(video: video).id(video) }
                     }
@@ -38,6 +38,7 @@ struct ElementDetailSheet: View {
                 }
                 Group {
                     todayStatus
+                    if case .piste(let p) = selection { PisteRatingSection(piste: p) }
                     connections
                     if let profiles, !profiles.isEmpty { PisteProfileSection(profiles: profiles, marker: marker) }
                     if let sunDay { SunSection(day: sunDay) }

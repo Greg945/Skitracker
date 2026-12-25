@@ -13,6 +13,8 @@ struct DayDetailView: View {
     /// Zeiträume mit Höhe aus dem GPS (Barometer reagierte nicht, KORREKTUR2 1.4)
     @State private var altitudeSpans: [VerticalReanalysis.Span] = []
     @State private var standing: DayStanding?
+    /// Pisten des Tages ohne Bewertung.
+    @State private var toRate: [String] = []
     @State private var sharing = false
     @State private var editing = false
     @State private var confirmDelete = false
@@ -143,7 +145,9 @@ struct DayDetailView: View {
     private func load() {
         selectedRun = nil
         profileSelection = nil
-        segments = environment.repository.segments(of: day)
+        let segments = environment.repository.segments(of: day)
+        self.segments = segments
+        toRate = day.mode == .ski ? RatePistesCard.unrated(segments, environment: environment) : []
         let vertical = environment.repository.vertical(of: day)
         points = vertical.points
         altitudeSpans = vertical.spans
@@ -351,6 +355,7 @@ struct DayDetailView: View {
                 }
                 .card()
             }
+            if !toRate.isEmpty { RatePistesCard(keys: toRate) }
             if !day.edits.isEmpty {
                 Label("Von Hand korrigiert", systemImage: "scissors").font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
             }

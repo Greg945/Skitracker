@@ -28,6 +28,8 @@ final class CrewLiveService {
     private(set) var lastSync: Date?
     /// Die letzten Versuche sind gescheitert (Funkloch).
     private(set) var isOffline = false
+    /// Pisten-Bewertungen der Freunde, je Mitglied.
+    private(set) var friendRatings: [String: RatingBook] = [:]
     /// Zuletzt von dir gesetzter (oder aufgehobener) Treffpunkt.
     private(set) var myMeet: CrewMeetingPoint?
     /// Ein Freund hat auf den Sturz-Hinweis nicht geantwortet (einmal je Sturz).
@@ -57,8 +59,19 @@ final class CrewLiveService {
     /// Aktuelle Position oder nil, wenn es keine frische gibt. Nie aus einem Replay.
     @ObservationIgnored var currentPosition: () -> CrewPosition? = { nil }
 
+    /// Eigene Bewertungen für die Crew; nil = keine oder nicht geteilt.
+    @ObservationIgnored var ownRatings: () -> RatingBook? = { nil }
+
     @ObservationIgnored private let transport: any CrewTransport
     @ObservationIgnored private let file: URL?
+    /// Bewertungen in eigener Datei: Sie ändern sich selten, der Rest mit jeder Position.
+    @ObservationIgnored private let ratingsFile: URL?
+    @ObservationIgnored private var ratingState = RatingState()
+    @ObservationIgnored private var syncingRatings = false
+    @ObservationIgnored private var lastRatingsSync = Date.distantPast
+    /// Nach einem Fehler erst dann wieder von selbst versuchen.
+    @ObservationIgnored private var retryRatingsAt = Date.distantPast
+    @ObservationIgnored private var ratingsUpload: Task<Void, Never>?
     @ObservationIgnored private let policy: CrewSyncPolicy
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var ticker: Task<Void, Never>?
@@ -78,9 +91,20 @@ final class CrewLiveService {
         var myMeet: CrewMeetingPoint?
     }
 
+    private struct RatingState: Codable {
+        /// Zu dieser Crew gehört der Stand.
+        var crewID: String?
+        /// Stand je Mitglied beim letzten Abruf (auch der eigene).
+        var versions: [String: Int] = [:]
+        var friends: [String: RatingBook] = [:]
+        /// Was zuletzt hochgeladen wurde.
+        var sent: RatingBook?
+    }
+
     init(directory: URL?, membership: CrewMembership? = nil, transport: any CrewTransport = HTTPCrewTransport(), policy: CrewSyncPolicy = .init(),
          now: @escaping () -> Date = { .now }) {
         file = directory?.appendingPathComponent("crew-live.json")
+        ratingsFile = directory?.appendingPathComponent("crew-ratings.json")
         self.transport = transport
         self.policy = policy
         self.now = now
@@ -91,6 +115,11 @@ final class CrewLiveService {
             myMeet = s.myMeet
         } else {
             self.membership = membership
+        }
+        if let ratingsFile, let data = try? Data(contentsOf: ratingsFile), let s = try? JSONDecoder().decode(RatingState.self, from: data),
+           s.crewID == self.membership?.crewID {
+            ratingState = s
+            friendRatings = s.friends
         }
     }
 
@@ -176,7 +205,11 @@ final class CrewLiveService {
         guard let m = membership else { return }
         _ = try await request("DELETE", "/members/\(member.id)", m, body: nil)
         members.removeAll { $0.id == member.id }
+        friendRatings[member.id] = nil
+        ratingState.friends[member.id] = nil
+        ratingState.versions[member.id] = nil
         save()
+        saveRatings()
     }
 
     func setHidden(_ hidden: Bool) {
@@ -256,6 +289,11 @@ final class CrewLiveService {
             let updated = reply.members.map { $0.member(seal: seal, now: now(), old: members) }
             if updated != members { members = updated; save() }
             reportFalls()
+            // Bewertungen nur holen, wenn sich etwas geändert hat und jemand hinschaut; eigene gehen auch aus der Tasche weg.
+            let versions = Dictionary(reply.members.compactMap { r in r.ratings.map { (r.id, $0) } }) { $1 }
+            if (isWatching && versions != ratingState.versions) || ownRatings() != ratingState.sent, now() >= retryRatingsAt {
+                Task { await syncRatings() }
+            }
         } catch Failure.notMember {
             guard membership == m else { return }
             forget(m)
@@ -264,6 +302,71 @@ final class CrewLiveService {
             failures += 1
             isOffline = failures >= 2
         }
+    }
+
+    // MARK: Bewertungen
+
+    /// Eigene Bewertung geändert: gleich hochladen, aber mehrere Tipps hintereinander zusammen.
+    func ratingsChanged() {
+        guard isMember else { return }
+        ratingsUpload?.cancel()
+        ratingsUpload = Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { await syncRatings() }
+        }
+    }
+
+    /// Eine Ansicht zeigt Bewertungen: höchstens jede Minute nachsehen. Schickt keine Position.
+    func refreshRatings() async {
+        guard now().timeIntervalSince(lastRatingsSync) >= 60, now() >= retryRatingsAt else { return }
+        await syncRatings()
+    }
+
+    /// Schickt die eigenen Bewertungen, wenn sie sich geändert haben, und holt die der anderen.
+    func syncRatings() async {
+        guard !syncingRatings, let m = membership, let seal = CrewSeal(membership: m) else { return }
+        syncingRatings = true
+        defer { syncingRatings = false }
+        do {
+            var own: RatingBook?
+            repeat {   // Während der Anfrage kann noch eine Bewertung dazugekommen sein
+                own = ownRatings()
+                var body: [String: Any] = [:]
+                if own != ratingState.sent { body["ratings"] = try own.map { try seal.seal($0, kind: .ratings, member: m.memberID) } ?? NSNull() }
+                let data = try await request("POST", "/ratings", m, body: body)
+                guard membership == m else { return }
+                let reply = try JSONDecoder().decode(RatingsReply.self, from: data)
+                var state = RatingState(crewID: m.crewID)
+                for r in reply.members {
+                    state.versions[r.id] = r.version
+                    if r.id != m.memberID { state.friends[r.id] = seal.open(RatingBook.self, r.ratings, kind: .ratings, member: r.id) }
+                }
+                // Kennt der Server die eigenen nicht (mehr), gehen sie beim nächsten Mal neu hin
+                state.sent = state.versions[m.memberID] == nil ? nil : own
+                ratingState = state
+                if state.friends != friendRatings { friendRatings = state.friends }
+                saveRatings()
+            } while ownRatings() != own
+            lastRatingsSync = now()
+            retryRatingsAt = .distantPast
+        } catch {
+            // Aus der Crew entfernt meldet der normale Abgleich; hier später noch einmal versuchen.
+            retryRatingsAt = now().addingTimeInterval(60)
+        }
+    }
+
+    private struct RatingsReply: Decodable {
+        struct Member: Decodable {
+            var id: String
+            var ratings: String
+            var version: Int
+        }
+        var members: [Member]
+    }
+
+    private func saveRatings() {
+        guard let ratingsFile else { return }
+        write(ratingState, to: ratingsFile)
     }
 
     private func reportFalls() {
@@ -280,6 +383,8 @@ final class CrewLiveService {
             var profile: String
             var position: String?
             var age: Double?
+            /// Stand der Bewertungen; fehlt bei keinen.
+            var ratings: Int?
 
             func member(seal: CrewSeal, now: Date, old: [CrewMember]) -> CrewMember {
                 let p = seal.open(CrewProfile.self, profile, kind: .profile, member: id)
@@ -335,6 +440,16 @@ final class CrewLiveService {
         isOffline = false
         lastAttempt = .distantPast
         save()
+        forgetRatings()
+    }
+
+    /// Andere Crew oder keine mehr: Die Bewertungen der alten gehören nicht hierher.
+    private func forgetRatings() {
+        ratingState = RatingState(crewID: membership?.crewID)
+        friendRatings = [:]
+        lastRatingsSync = .distantPast
+        retryRatingsAt = .distantPast
+        saveRatings()
     }
 
     private func forget(_ m: CrewMembership) {
@@ -344,14 +459,19 @@ final class CrewLiveService {
         members = []
         lastSync = nil
         save()
+        forgetRatings()
     }
 
     private func save() {
-        guard var file else { return }
-        let stored = Stored(membership: membership, members: members, isHidden: isHidden, myMeet: myMeet)
+        guard let file else { return }
+        write(Stored(membership: membership, members: members, isHidden: isHidden, myMeet: myMeet), to: file)
+    }
+
+    private func write(_ value: some Encodable, to file: URL) {
+        var file = file
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         // Lesbar ab dem ersten Entsperren: Im Hintergrund ist das iPhone meist gesperrt.
-        try? JSONEncoder().encode(stored).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try? JSONEncoder().encode(value).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         // Der Zugang gehört zu diesem iPhone, nicht in ein iCloud- oder Computer-Backup
         var values = URLResourceValues()
         values.isExcludedFromBackup = true

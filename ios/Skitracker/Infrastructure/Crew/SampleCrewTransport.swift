@@ -9,6 +9,8 @@ actor SampleCrewTransport: CrewTransport {
     private let seal: CrewSeal
     private var friends: [Friend]
     private var ownProfile: String
+    private var ownRatings: String?
+    private var ownVersion = 0
 
     private init(membership: CrewMembership) {
         self.membership = membership
@@ -31,6 +33,25 @@ actor SampleCrewTransport: CrewTransport {
         return s
     }
 
+    /// Bewertungen von Mia (Platz 0) und Jonas (Platz 1).
+    private static func ratings(_ friend: Int) -> RatingBook? {
+        let day = 24 * 3600.0
+        var book = RatingBook()
+        switch friend {
+        case 0:
+            book.ratings = ["piste:1": PisteRating(stars: 5, tags: [.view, .wide], note: "Früh am Morgen ein Traum", at: .now - day),
+                            "piste:13": PisteRating(stars: 4, tags: [.carving], at: .now - 2 * day),
+                            "piste:4": PisteRating(stars: 2, tags: [.crowded, .flat], note: "Ab Mittag überall Leute", at: .now - 3 * day),
+                            "piste:20": PisteRating(stars: 5, tags: [.varied, .view], at: .now - 4 * day)]
+            book.reports = ["piste:1": PisteReport(.groomed, at: .now)]
+        case 1:
+            book.ratings = ["piste:1": PisteRating(stars: 4, tags: [.view], at: .now - 3 * day),
+                            "piste:20": PisteRating(stars: 4, tags: [.varied, .bumpy], at: .now - day)]
+        default: return nil
+        }
+        return book
+    }
+
     @MainActor static func service() -> CrewLiveService {
         let m = CrewMembership.founding()
         return CrewLiveService(directory: nil, membership: m, transport: SampleCrewTransport(membership: m))
@@ -45,11 +66,18 @@ actor SampleCrewTransport: CrewTransport {
             if friends.count == 2 {
                 friends.append(Friend(id: Base64URL.random(bytes: 16), name: "Lena", color: "#7A5CFF", position: nil, age: 0))
             }
+        } else if path.hasSuffix("/ratings") {
+            if let new = input["ratings"] { ownRatings = new as? String; ownVersion += 1 }
+            var members: [[String: Any]] = try friends.enumerated().compactMap { i, f in
+                try Self.ratings(i).map { ["id": f.id, "ratings": try seal.seal($0, kind: .ratings, member: f.id), "version": 1] }
+            }
+            if let ownRatings { members.append(["id": membership.memberID, "ratings": ownRatings, "version": ownVersion]) }
+            reply = ["members": members]
         } else if path.hasSuffix("/sync") {
             let own: [String: Any] = ["id": membership.memberID, "owner": true, "profile": ownProfile,
-                                      "position": NSNull(), "age": NSNull()]
-            reply = ["watched": false, "members": try [own] + friends.map { f in
-                ["id": f.id, "owner": false,
+                                      "position": NSNull(), "age": NSNull(), "ratings": ownRatings == nil ? NSNull() : ownVersion]
+            reply = ["watched": false, "members": try [own] + friends.enumerated().map { i, f in
+                ["id": f.id, "ratings": Self.ratings(i) == nil ? NSNull() : 1, "owner": false,
                  "profile": try seal.seal(CrewProfile(name: f.name, color: f.color, stats: f.stats), kind: .profile, member: f.id),
                  "position": try f.position.map { try seal.seal($0, kind: .position, member: f.id) } ?? NSNull(),
                  "age": f.position == nil ? NSNull() : f.age] as [String: Any]

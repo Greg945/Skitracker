@@ -97,6 +97,7 @@ Referenz: `ios/Skitracker/Infrastructure/Backup/BackupService.swift`.
 Seit iOS 4.0 darf ein Tag `edits` haben (Korrekturen von Hand, `features/day-edit.md`):
 `{"trimStart": "<ISO 8601>", "trimEnd": "<ISO 8601>", "kinds": [{"start": "…", "end": "…", "kind": "run"}], "original": {…}}`.
 Seit iOS 4.5 dazu optional `"gpsAltitudeOnly": true` (Höhe nur aus dem GPS); fehlt = nein. Android liest und schreibt es seit 4.5.
+Seit iOS 4.82 darf neben `days` ein Feld `ratings` stehen: eigene Pisten-Bewertungen, Format wie „Bewertungen“ bei der Live-Crew.
 `points` bleibt dabei ungekürzt; die Kennzahlen des Tages sind schon die korrigierten, `original` enthält die davor.
 
 Daten ISO 8601, Schlüssel sortiert. `fusedRuns` (seit iOS 2.3) fehlt, wenn ein Tag keine fusionierte Abfahrt hat.
@@ -191,7 +192,7 @@ Schlüssel der Crew und Geheimnis des Mitglieds je 32 Bytes (43 Zeichen).
 Die App findet sie auch mitten in einer Nachricht.
 
 **Verschlüsselt** (AES-256-GCM): `base64url(Nonce 12 Byte | Text | Prüfsumme 16 Byte)`, mitgeprüft wird
-`skitracker-crew-1|<crew>|<mitglied>|<profile oder position>`. Inhalt JSON:
+`skitracker-crew-1|<crew>|<mitglied>|<profile, position oder ratings>`. Inhalt JSON:
 - Profil `{"name":"Zoë","color":"#7A5CFF"}` (Name höchstens 40 Zeichen und 160 Byte)
   - seit iOS 4.0 wahlweise `"meet":{"t":1797940800,"lat":46.98,"lon":10.31,"title":"Idalp","at":1797944400}`: Treffpunkt, `t` = gesetzt
     am, `at` = ausgemachte Zeit (darf fehlen), Titel höchstens 40 Zeichen und 160 Byte. Es gilt der neueste aller Mitglieder; ohne
@@ -204,6 +205,11 @@ Die App findet sie auch mitten in einer Nachricht.
 - Position `{"t":1797940800,"lat":46.98123,"lon":10.31456,"speed":13.4,"activity":"run"}`: `t` in s seit 1970, 5 Nachkommastellen,
   Tempo in m/s, `activity` = `run`, `lift` oder `idle` (Unbekanntes wie `idle` behandeln)
   - seit iOS 4.0 wahlweise `"fall":1797940800`: unbeantworteter Sturz-Hinweis, Zeitpunkt in s seit 1970
+- Bewertungen (seit iOS 4.82) `{"ratings":{"piste:1":{"g":["view","wide"],"n":"Früh am besten","s":5,"t":1797940800}},"reports":{"piste:1":{"c":"icy","t":1797940800}}}`,
+  je `Piste.groupKey`. `s` = Sterne 1 bis 5, `t` = geändert in s seit 1970, `g` und `n` dürfen fehlen. Kommentar `n`: eine Zeile, höchstens 100 Zeichen
+  und 240 Byte. Eigenschaften `g`: `view`, `carving`, `wide`, `varied`, `easygoing`, `crowded`, `narrow`, `flat`, `bumpy`. Zustand `c`: `groomed`,
+  `powder`, `icy`, `slushy`, `moguls`, `stones`, `crowded`; gilt nur am Kalendertag von `t`. Unbekanntes wird übersprungen, ohne den Rest zu verwerfen.
+  Verschlüsselt höchstens 32.000 Zeichen; der Absender lässt sonst zuerst die ältesten Kommentare weg, dann die ältesten Bewertungen.
 
 **Prüf-Datensatz** (in den Tests beider Apps, ergibt genau die zwei Beispiele oben): Crew `AQEBAQEBAQEBAQEBAQEBAQ`, Mitglied
 `AgICAgICAgICAgICAgICAg`, Schlüssel `AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`
@@ -220,7 +226,8 @@ position ZGVmZ2hpamtsbW5vMzmqREPYYacJW2vY4lVa0WCuZ36pVsdEieiUecmQiWr4hi7idiOrKs7
 | `PUT /v1/crews/<crew>` | `{profile}` | 201, gründet die Crew |
 | `POST /v1/crews/<crew>/invites` | – | 201 `{code, expiresIn}` |
 | `POST /v1/crews/<crew>/join` | `{code, profile}` | 200 |
-| `POST /v1/crews/<crew>/sync` | `{watching, position?, profile?}` (`position: null` löscht sie) | `{watched, members: [{id, owner, profile, position, age}]}`, `age` in s |
+| `POST /v1/crews/<crew>/sync` | `{watching, position?, profile?}` (`position: null` löscht sie) | `{watched, members: [{id, owner, profile, position, age, ratings}]}`, `age` in s, `ratings` = Stand der Bewertungen oder null |
+| `POST /v1/crews/<crew>/ratings` | `{ratings?}` (`null` löscht die eigenen, fehlt = nur abrufen) | `{members: [{id, ratings, version}]}`, nur wer welche hat |
 | `DELETE /v1/crews/<crew>/members/<mitglied>` | – | 200, sich selbst oder als Gründer andere |
 | `GET /j` | – | Webseite zur Einladung |
 

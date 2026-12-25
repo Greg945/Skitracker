@@ -104,6 +104,34 @@ nonisolated struct DemoFriend: Sendable {
         s.longestAirtime = 1.2
         s.maxLean = 48
         s.today = .init(date: .now, runs: 6, descent: 2_900, topSpeed: 19.2)
-        return CrewRider(id: id, name: "Alex", color: "#7A5CFF", stats: s, isDemo: true)
+        return CrewRider(id: id, name: name, color: color, stats: s, isDemo: true)
+    }
+
+    static let name = "Alex"
+    static let color = "#7A5CFF"
+
+    /// Beispiel-Bewertungen (Gregs Wunsch vom 25.12.2026): Meinungen einer erfundenen Person. Bewusst ohne „Zustand heute“,
+    /// denn danach richtet man sich vielleicht wirklich.
+    static func ratings(at now: Date = .now) -> RatingBook {
+        let today = Calendar.current.startOfDay(for: now)
+        func r(_ stars: Int, _ tags: [PisteRating.Tag], _ note: String? = nil, daysAgo: Double) -> PisteRating {
+            PisteRating(stars: stars, tags: tags, note: note, at: today.addingTimeInterval(-daysAgo * 24 * 3600))
+        }
+        var book = RatingBook()
+        book.ratings = [
+            "piste:1": r(4, [.varied], "Zum Schluss des Tages immer schön", daysAgo: 1),
+            "piste:2": r(3, [.easygoing, .crowded], daysAgo: 1),
+            "piste:5": r(4, [.carving, .wide], daysAgo: 2),
+            "piste:7": r(5, [.carving], "Mein Favorit für die erste Abfahrt", daysAgo: 2),
+            "piste:8": r(3, [.easygoing, .flat], daysAgo: 3),
+            "piste:11": r(5, [.view, .varied], "Unbedingt einmal fahren!", daysAgo: 3),
+            "piste:13": r(2, [.bumpy, .narrow], "Nicht mein Fall", daysAgo: 4),
+            "piste:24": r(4, [.carving], daysAgo: 4),
+            "piste:36": r(4, [.view], daysAgo: 5),
+            "piste:40": r(5, [.wide, .carving], "Da könnte ich den ganzen Tag bleiben", daysAgo: 6),
+            "piste:62": r(3, [.easygoing], daysAgo: 7),
+            "piste:80": r(5, [.view, .varied], "Lange Abfahrt, macht richtig Laune", daysAgo: 7),
+        ]
+        return book
     }
 }

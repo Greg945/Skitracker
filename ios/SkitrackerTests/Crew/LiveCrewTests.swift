@@ -115,6 +115,92 @@ struct LiveCrewTests {
         #expect(await server.longestProfile <= 1400)
     }
 
+    // MARK: Bewertungen
+
+    private func ratings(_ stars: Int, note: String? = nil) -> RatingBook {
+        var b = RatingBook()
+        b.ratings["piste:1"] = PisteRating(stars: stars, tags: [.view], note: note, at: .now)
+        return b
+    }
+
+    @Test func friendsSeeRatingsUntilTheyAreSwitchedOff() async throws {
+        let server = MemoryCrewServer()
+        let greg = service(server, "Greg"), anna = service(server, "Anna")
+        var book: RatingBook? = ratings(5, note: "Traumhaft")
+        anna.ownRatings = { book }
+        try await anna.join(greg.makeInvite())
+        let id = try #require(anna.membership?.memberID)
+        await anna.syncRatings(); await greg.syncRatings()
+        #expect(greg.friendRatings[id]?.ratings["piste:1"]?.note == "Traumhaft")
+        #expect(anna.friendRatings.isEmpty)
+        #expect(await !server.log.contains("Traumhaft"))
+        #expect(await !server.log.contains("piste:1"))
+        book = nil
+        await anna.syncRatings(); await greg.syncRatings()
+        #expect(greg.friendRatings.isEmpty)
+    }
+
+    /// Unverändertes geht nie doppelt hinaus, auch nicht nach einem Neustart; geholt wird nur, wenn sich etwas geändert hat.
+    @Test func ratingsTravelOnlyWhenTheyChange() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let server = MemoryCrewServer()
+        let greg = service(server, "Greg"), anna = service(server, "Anna", directory: dir)
+        let book = ratings(4)
+        anna.ownRatings = { book }
+        try await anna.join(greg.makeInvite())
+        await anna.syncRatings(); await anna.syncRatings()
+        let again = service(server, "Anna", directory: dir)
+        again.ownRatings = { book }
+        await again.syncRatings()
+        #expect(await server.ratingUploads == 1)
+
+        greg.isWatching = true
+        await greg.sync()
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(greg.friendRatings.count == 1)
+        let calls = await server.ratingCalls
+        await greg.sync()
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(await server.ratingCalls == calls)
+        greg.isWatching = false
+    }
+
+    /// Ohne Netz bewertet: Der nächste Abgleich bringt es nach. Beim Verlassen der Crew verschwinden die der anderen.
+    @Test func ratingsSurviveNoNetworkAndLeaveWithTheCrew() async throws {
+        let server = MemoryCrewServer(), clock = TestClock()
+        let greg = service(server, "Greg"), anna = service(server, "Anna", clock: clock)
+        try await anna.join(greg.makeInvite())
+        let book = ratings(3)
+        anna.ownRatings = { book }
+        await server.loseNextAnswer()
+        await anna.syncRatings()
+        clock.now += 61
+        await anna.sync()
+        try await Task.sleep(for: .milliseconds(150))
+        await greg.syncRatings()
+        #expect(greg.friendRatings.count == 1)
+        try await greg.leave()
+        #expect(greg.friendRatings.isEmpty)
+    }
+
+    /// Der Server nimmt höchstens 32.000 Zeichen (`RATINGS_BLOB` in server/src/index.ts).
+    @Test func longestRatingsFitTheServer() async throws {
+        let server = MemoryCrewServer()
+        let greg = service(server, "Greg")
+        _ = try await greg.makeInvite()
+        var big = RatingBook()
+        for i in 0..<400 {
+            big.ratings["piste:\(i)"] = PisteRating(stars: 5, tags: PisteRating.Tag.allCases, note: String(repeating: "👨‍👩‍👧‍👦", count: 100), at: .now + Double(i))
+        }
+        let shared = try #require(big.shared(at: .now))
+        greg.ownRatings = { shared }
+        await greg.syncRatings()
+        let longest = await server.longestRatings
+        #expect(longest > 20_000 && longest <= 32_000)
+        #expect(shared.ratings["piste:399"] != nil)   // die neuesten bleiben
+    }
+
     @Test func hidingDeletesThePosition() async throws {
         let server = MemoryCrewServer()
         let greg = service(server, "Greg"), anna = service(server, "Anna")
@@ -210,7 +296,7 @@ private extension URL { func fragment() -> String? { URLComponents(url: self, re
 
 /// Verhält sich wie `server/src/crew.ts`, so weit die App es braucht.
 private actor MemoryCrewServer: CrewTransport {
-    struct Member { var auth: String; var profile: String; var position: Any? }
+    struct Member { var auth: String; var profile: String; var position: Any?; var ratings: String?; var version = 0 }
     private var crews: [String: [(id: String, member: Member)]] = [:]
     private var codes: Set<String> = []
     private var dropAnswer = false
@@ -218,6 +304,9 @@ private actor MemoryCrewServer: CrewTransport {
     private(set) var log = ""
     private(set) var syncs = 0
     private(set) var longestProfile = 0
+    private(set) var ratingCalls = 0
+    private(set) var ratingUploads = 0
+    private(set) var longestRatings = 0
 
     func loseNextAnswer() { dropAnswer = true }
     func answerEverything(with reply: (Int, Data)) { fixed = reply }
@@ -264,7 +353,14 @@ private actor MemoryCrewServer: CrewTransport {
             if let p = input["position"] { crews[crew]![index].member.position = p is NSNull ? nil : p }
             return (200, ["watched": false, "members": crews[crew]!.enumerated().map { i, m in
                 ["id": m.id, "owner": i == 0, "profile": m.member.profile, "position": m.member.position ?? NSNull(),
-                 "age": m.member.position == nil ? NSNull() : 0] as [String: Any]
+                 "age": m.member.position == nil ? NSNull() : 0, "ratings": m.member.ratings == nil ? NSNull() : m.member.version] as [String: Any]
+            }])
+        case "ratings":
+            ratingCalls += 1
+            if let new = input["ratings"] { crews[crew]![index].member.ratings = new as? String; crews[crew]![index].member.version += 1; ratingUploads += 1 }
+            longestRatings = max(longestRatings, (input["ratings"] as? String)?.count ?? 0)
+            return (200, ["members": crews[crew]!.compactMap { m in
+                m.member.ratings.map { ["id": m.id, "ratings": $0, "version": m.member.version] as [String: Any] }
             }])
         default: return (404, ["error": "not_found"])
         }

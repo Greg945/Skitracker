@@ -4,11 +4,15 @@ import Foundation
 /// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
-    static let number = "4.81"
-    static let build = 121
+    static let number = "4.82"
+    static let build = 122
     static let date = "25.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.82: Pisten bewerten: Sterne, Eigenschaften und Kommentar im Pistenblatt oder gleich nach dem Skitag",
+        "4.82: Deine Crew sieht deine Bewertungen und du ihre, verschlüsselt wie die Position (abschaltbar bei Profil → Crew)",
+        "4.82: Berg → Pisten & Lifte → „Bewertungen“: die besten Pisten und Tipps deiner Freunde, die dir noch fehlen",
+        "4.82: „Zustand heute“ melden, zum Beispiel eisig oder frisch präpariert; Lieblingspisten im Profil deiner Freunde",
         "4.81: Karten zeigen beim Öffnen das ganze Skigebiet bzw. die ganze Spur über der Tafel; im Notfall ist keine Nummer mehr abgeschnitten",
         "4.81: Neu seit 4.6: Höhenprofil bei jeder Piste, Restzeit im Lift, Pisten ab der Bergstation, Navi mit Ankunftszeit und Runde über neue Pisten",
         "4.81: Neu seit 4.6: Notfall-Seite mit Ort und Pistenrettung, „Startklar?“ vor dem Skitag, Skitage aus anderen Apps übernehmen (GPX)",

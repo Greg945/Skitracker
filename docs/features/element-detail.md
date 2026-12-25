@@ -23,6 +23,7 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
 - **Pisten vergleichen** (seit 4.56, `PisteRanking`; Berg → Pisten & Lifte): alle Pisten mit Nummer nach steilstem Stück, Länge,
   Höhenunterschied oder nur die ohne Flachstück, dazu nach Farbe gefiltert. Jede Zeile mit kleinem Profil, geschlossene mit „zu“; Antippen
   öffnet das Pistenblatt.
+- Pisten: Bewertungen von dir und der Crew und „Zustand heute“ (seit iOS 4.82, `piste-ratings.md`).
 - Pisten: Sonnenzeiten von heute im Kopf und Abschnitt „Sonne heute“ (`sun.md`).
 - „Die Piste“ / „Der Lift“: Länge, Start/Ziel-Höhe, Gefälle, geschätzte Fahrzeit (25 km/h); Lifte: Fahrzeit laut
   Plan, Tempo, Kapazität.

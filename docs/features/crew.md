@@ -16,6 +16,7 @@ Die Freunde kommen aus der [Live-Crew](live-crew.md); ein Beispielfreund „Alex
   - **Winter:** Skitage, Abfahrten, bergab, Strecke, Spitze, Pisten „31 von 77“ (über alle Winter), dazu längster Sprung und
     Kurvenlage, wenn er sie hat.
   - **Kopf an Kopf** mit Punktestand und je Wert ein Balken zur Seite des Führenden, nur bei gleichem Winter.
+  - **Lieblingspisten** (seit iOS 4.82), wenn er welche mit mindestens 4 Sternen bewertet hat (`piste-ratings.md`).
   - Noch keine Werte (ältere Version oder dort ausgeschaltet): ein kurzer Hinweis, woran es liegt.
 - Die Werte kommen von selbst, nichts muss verschickt werden. Jeder kann seine mit „Meine Werte zeigen“ ausschalten.
 - Banner „X hat dich überholt“, wenn ein Freund mehr Prozent der Pisten hat (mit „Aufholen“ → Berg → Pisten).

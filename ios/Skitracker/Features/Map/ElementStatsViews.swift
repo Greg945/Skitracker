@@ -9,6 +9,8 @@ struct ElementHeroCard: View {
     let facts: ElementFacts
     /// Sonnenzeiten heute; nil bei Liften oder solange gerechnet wird.
     var sunDay: SunDay?
+    /// Schnitt von dir und deiner Crew; nil = noch keine Bewertung.
+    var rating: CrewRatings.Summary?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.l) {
@@ -23,6 +25,15 @@ struct ElementHeroCard: View {
                         .minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 0)
+            }
+            if let rating {
+                HStack(spacing: Spacing.s) {
+                    StarsView(value: rating.average)
+                    Text("\(RatingText.average(rating.average)) · \(RatingText.count(rating.count))")
+                        .font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.textSecondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("map.detail.stars")
             }
             if let sunDay {
                 Label(SunText.windows(sunDay), systemImage: sunDay.windows.isEmpty ? "cloud.sun" : "sun.max.fill")

@@ -99,6 +99,16 @@ struct CrewLiveSection: View {
             .tint(Theme.cobalt)
             .padding(.top, Spacing.m)
             .accessibilityIdentifier("crewLive.shareStats")
+            Toggle(isOn: Bindable(environment.ratings).isShared) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Meine Bewertungen zeigen").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                    Text("Sterne, Kommentare und gemeldeter Zustand der Pisten")
+                        .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .tint(Theme.cobalt)
+            .padding(.top, Spacing.m)
+            .accessibilityIdentifier("crewLive.shareRatings")
         }
         .card(padding: Spacing.m)
     }

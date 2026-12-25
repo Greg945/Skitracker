@@ -9,6 +9,7 @@ struct FinishedDayView: View {
     @State private var highlights: DayHighlights?
     @State private var relief: [DayRelief.Sample] = []
     @State private var suggestedEnd: Date?
+    @State private var toRate: [String] = []
     @State private var sharing = false
     @State private var message: String?
 
@@ -32,6 +33,7 @@ struct FinishedDayView: View {
                     if !h.records.isEmpty { records(h.records) }
                     if !h.newPistes.isEmpty { newPistes(h.newPistes) }
                 }
+                if !toRate.isEmpty { RatePistesCard(keys: toRate) }
                 if let end = suggestedEnd { trimHint(end) }
                 if let message { Banner(text: message, systemImage: "info.circle", tint: Theme.accentText) }
                 VStack(spacing: Spacing.m) {
@@ -63,6 +65,7 @@ struct FinishedDayView: View {
         let repository = environment.repository
         let segments = repository.segments(of: day)
         relief = DayRelief.samples(segments: segments)
+        if toRate.isEmpty, day.mode == .ski { toRate = RatePistesCard.unrated(segments, environment: environment) }
         let before = ((try? repository.allDays()) ?? []).filter { $0.id != day.id && !$0.isActive && $0.mode == .ski && $0.startDate < day.startDate }
         func input(_ d: SkiDayRecord, _ s: [Segment]) -> RecordBook.DayInput {
             .init(id: d.id, date: d.startDate, segments: s, maxAltitude: d.maxAltitude, descent: d.descent)

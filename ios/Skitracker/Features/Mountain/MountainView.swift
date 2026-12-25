@@ -150,6 +150,11 @@ private struct PistesPage: View {
                 }
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("pistes.compare")
+                NavigationLink { CrewRatingsView(resort: resort, undriven: Set(collection.items.filter { !$0.driven }.map(\.key))) } label: {
+                    LinkCard(title: "Bewertungen", detail: "Die besten Pisten und Tipps deiner Crew", systemImage: "star.fill")
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("pistes.ratings")
                 let levels = collection.levels.map(\.level)
                 GroupPicker(selection: $level, options: levels.map { ($0, $0.title) })
                 checklist(collection.items(levels.contains(level) ? level : levels.first ?? .blue), totals: totals)

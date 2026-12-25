@@ -74,6 +74,37 @@ final class CrewLiveUITests: XCTestCase {
         XCTAssertTrue(app.switches["crewLive.shareStats"].firstMatch.waitForExistence(timeout: 5))
     }
 
+    /// Bestenliste, Bewertungen der Freunde im Pistenblatt, selbst bewerten.
+    @MainActor
+    func testRatings() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTesting", "YES", "-crewSample"]
+        app.launch()
+        app.tabBars.buttons["Berg"].tap()
+        app.buttons["Pisten & Lifte"].firstMatch.tap()
+        let link = app.buttons["pistes.ratings"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 15))
+        for _ in 0..<4 where !link.isHittable { app.swipeUp() }
+        link.tap()
+        let row = app.buttons["ratings.row"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        attach(app, "B1-Bewertungen")
+        row.tap()
+        let star = app.buttons["rating.star.4"].firstMatch
+        XCTAssertTrue(app.descendants(matching: .any)["map.detail"].firstMatch.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !(star.exists && star.isHittable) { app.swipeUp() }
+        XCTAssertTrue(app.descendants(matching: .any)["rating.friend.Mia"].firstMatch.waitForExistence(timeout: 5))
+        star.tap()
+        XCTAssertTrue(app.buttons["rating.edit"].waitForExistence(timeout: 5))
+        attach(app, "B2-Pistenblatt")
+        app.buttons["rating.edit"].tap()
+        XCTAssertTrue(app.buttons["editor.tag.view"].waitForExistence(timeout: 5))
+        app.buttons["editor.tag.view"].tap()
+        attach(app, "B3-Bearbeiten")
+        app.buttons["editor.save"].tap()
+        XCTAssertTrue(app.staticTexts["Traumblick"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     /// Einladungslink: Nachfrage, bevor etwas geteilt wird.
     @MainActor
     func testInviteLinkAsksBeforeJoining() throws {

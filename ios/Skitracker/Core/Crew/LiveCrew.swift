@@ -185,7 +185,7 @@ nonisolated struct CrewPosition: Codable, Equatable, Sendable {
 /// Ver- und Entschlüsseln: AES-256-GCM, Ergebnis `base64url(Nonce 12 | Text | Prüfsumme 16)`.
 /// Crew, Mitglied und Art sind mit eingerechnet, der Server kann also nichts unbemerkt vertauschen.
 nonisolated struct CrewSeal: Sendable {
-    enum Kind: String, Sendable { case profile, position }
+    enum Kind: String, Sendable { case profile, position, ratings }
 
     private let key: SymmetricKey
     private let crewID: String

@@ -184,6 +184,10 @@ struct RoutingAndCrewTests {
         let resort = try resort()
         let net = SkiNetwork(resort: resort)
         let alex = DemoFriend(network: net, resort: resort)
+        // Seine Bewertungen gehören zu Pisten, die es gibt
+        let rated = Set(DemoFriend.ratings().ratings.keys)
+        #expect(rated.count >= 10 && rated.isSubset(of: PisteCollection.numberedPistes(of: resort).keys))
+        #expect(DemoFriend.ratings().reports.isEmpty)
         #expect(!alex.isEmpty)
         #expect(alex.cycle > 20 * 60)
         #expect(alex.pisteKeys.count >= 3)
