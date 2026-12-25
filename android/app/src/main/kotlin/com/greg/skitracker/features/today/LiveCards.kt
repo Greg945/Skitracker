@@ -42,7 +42,17 @@ import kotlin.math.sin
 
 /** Großes Tempo mit Höchstwert (wie `SpeedReadout.swift`). */
 @Composable
-fun SpeedReadout(speed: Double, maxSpeed: Double) {
+fun SpeedReadout(speed: Double, maxSpeed: Double, compact: Boolean = false) {
+    // Im Lift und in der Pause: eine Zeile, denn dort zählt die letzte Abfahrt mehr als das Tempo (iOS 4.46)
+    if (compact) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            Text("${(speed * 3.6).roundToInt()} km/h", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+            Spacer(Modifier.weight(1f))
+            Text("Max", fontSize = 13.sp, color = AppColors.textSecondary)
+            Text(Format.speed(maxSpeed), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.record)
+        }
+        return
+    }
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Text("${(speed * 3.6).roundToInt()}", fontSize = 64.sp, fontWeight = FontWeight.Light, fontStyle = FontStyle.Italic, color = AppColors.textPrimary)
         Text("km/h", style = MaterialTheme.typography.titleMedium, fontStyle = FontStyle.Italic, color = AppColors.textSecondary, modifier = Modifier.padding(bottom = 12.dp))

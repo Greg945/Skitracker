@@ -531,11 +531,11 @@ private fun LiveContent(live: TrackingSession.Live, resort: com.greg.skitracker.
     val m = live.metrics
     val summary = live.summary
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        SpeedReadout(m.currentSpeed, m.maxSpeed)
-        live.liftStatus?.let { LiftProgressRow(it) }
         // Im Lift, beim Anstehen und in der Pause ist Zeit zum Schauen
         val showsLastRun = live.currentActivity in listOf(com.greg.skitracker.core.domain.SegmentKind.LIFT,
             com.greg.skitracker.core.domain.SegmentKind.QUEUE, com.greg.skitracker.core.domain.SegmentKind.PAUSE) && summary.runs.isNotEmpty()
+        SpeedReadout(m.currentSpeed, m.maxSpeed, compact = showsLastRun)
+        live.liftStatus?.let { LiftProgressRow(it) }
         if (showsLastRun) LastRunRow(matchedRuns(live, resort), resort, onOpenRuns)
         InsetPanel {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
