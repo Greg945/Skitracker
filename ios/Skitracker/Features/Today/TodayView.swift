@@ -13,6 +13,9 @@ struct TodayView: View {
     @State private var boardSize: TodayBoard.Size = .normal
     /// Nur Karte bzw. Pistenplan mit ihren Knöpfen, ohne Tafel und Tab-Leiste.
     @State private var fullScreen = false
+    /// Oberkante der Tafel und der Kartenknöpfe: Dazwischen ist Platz für die Leiste.
+    @State private var boardTop: CGFloat = .infinity
+    @State private var controlsTop: CGFloat = 0
     // Karte
     @State private var follow: UserFollowMode = .off
     @State private var planCenter = 0
@@ -68,6 +71,7 @@ struct TodayView: View {
                             } onOpenRuns: {
                                 openRuns = true
                             }
+                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("today")).minY.rounded() } action: { boardTop = $0 }
                             .padding(.horizontal, Spacing.m)
                             .padding(.bottom, Spacing.s)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -76,6 +80,7 @@ struct TodayView: View {
                     }
                 }
             }
+            .coordinateSpace(.named("today"))
             .toolbar(.hidden, for: .navigationBar)
             .toolbar(fullScreen ? .hidden : .automatic, for: .tabBar)
             .sensoryFeedback(.selection, trigger: fullScreen)
@@ -197,6 +202,7 @@ struct TodayView: View {
                     .padding(.top, 6)   // Mitte des Knopfs daneben
                     Spacer(minLength: 0)
                     mapControls
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("today")).minY.rounded() } action: { controlsTop = $0 }
                 }
             }
         }
@@ -204,19 +210,27 @@ struct TodayView: View {
         .padding(.top, Spacing.s)
     }
 
+    /// Nur so viele Knöpfe, wie über der Tafel ganz zu sehen sind. Vollbild bleibt immer: Dort sind alle da.
     private var mapControls: some View {
-        MapControls {
-            if environment.router.mapMode == .map {
-                LocateButton(mode: $follow)
-            } else if isOnPlan {
-                Button { planCenter += 1 } label: { Image(systemName: "location") }
-                    .accessibilityLabel("Zu meinem Standort")
-                    .accessibilityIdentifier("plan.locate")
+        let onMap = environment.router.mapMode == .map
+        let hasLocate = onMap || isOnPlan, hasTrack = onMap && (tracking.isRecording || !days.isEmpty)
+        let room = fullScreen || selection != nil ? Int.max : ControlColumn.capacity(in: boardTop - controlsTop - Spacing.s)
+        let fitsAll = room >= 2 + (hasLocate ? 1 : 0) + (hasTrack ? 1 : 0)
+        return MapControls {
+            if hasLocate, fitsAll || room >= 2 {
+                if onMap {
+                    LocateButton(mode: $follow)
+                } else {
+                    Button { planCenter += 1 } label: { Image(systemName: "location") }
+                        .accessibilityLabel("Zu meinem Standort")
+                        .accessibilityIdentifier("plan.locate")
+                }
             }
-            SunButton()
-            if environment.router.mapMode == .map, tracking.isRecording || !days.isEmpty { trackMenu }
+            if fitsAll || room >= 3 { SunButton() }
+            if hasTrack, fitsAll { trackMenu }
             fullScreenButton
         }
+        .animation(Motion.enter, value: room)
     }
 
     private var fullScreenButton: some View {

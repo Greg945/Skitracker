@@ -588,6 +588,8 @@ Harte Regeln:
   Mac Catalyst (ohne Simulator) und zeichnet alle Seiten nach `build/mac/out`. Statt MapLibre die vereinfachte Karte; Glas-Leisten (Titel, Tabs) und Schatten an Kapseln
   sind in den Bildern falsch, Aufteilung und Texte stimmen. Danach behoben: Dauer immer mit „min“/„h“ (`Format.duration`, laufende Uhr `Format.timer`), ein Höchsttempo
   überall (`DayAnalyzer.version` 16, `TrackingService.topSpeed`), Kante auf „Tage“, einzelne Wetterstunde, Diagramm mit einem Balken, „Was ist neu“ nach Version.
+- 25.12.2026: **4.85 (Build 132): Kartenknöpfe nur ganz.** `ControlColumn.capacity(in:)` zählt, wie viele Knöpfe zwischen Umschalter und Tafel passen; der Rest ist im Vollbild.
+  Titel „Das war dein Tag“ einzeilig, sonst ragt der Marker-Strich über das letzte Wort.
 
 ## Offene Fragen
 

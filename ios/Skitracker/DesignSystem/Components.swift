@@ -245,7 +245,7 @@ struct MapControls<Content: View>: View {
         VStack(spacing: 0) {
             Group(subviews: content) { buttons in
                 ForEach(buttons) { button in
-                    if button.id != buttons.first?.id { Rectangle().fill(Theme.stroke).frame(width: 28, height: 1) }
+                    if button.id != buttons.first?.id { Rectangle().fill(Theme.stroke).frame(width: 28, height: ControlColumn.separator) }
                     button
                 }
             }
@@ -262,7 +262,7 @@ private struct MapControlStyle: ButtonStyle {
         configuration.label
             .font(.system(size: 18, weight: .bold))
             .foregroundStyle(Theme.textPrimary)
-            .frame(width: 48, height: 52)
+            .frame(width: 48, height: ControlColumn.buttonHeight)
             .opacity(configuration.isPressed ? 0.5 : 1)
             .contentShape(Rectangle())
     }
