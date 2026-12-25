@@ -373,6 +373,11 @@ private fun Notes(live: TrackingSession.Live, walkingSetting: Boolean, resortErr
             AppColors.warning, Icons.Filled.BatteryAlert,
         )
     }
+    live.batteryOutlook?.takeIf { live.isRecording && it.isTooShort }?.let { b ->
+        val saving = LocalContext.current.container.settings.power.value.activeProfile() == com.greg.skitracker.core.power.PowerProfile.BATTERY_SAVER || live.savingReason != null
+        Banner("Der Akku reicht nur bis etwa ${Format.time(b.lastsUntil)}." + if (saving) "" else " Der Akku-Sparer in den Einstellungen hilft.",
+            AppColors.warning, Icons.Filled.BatteryAlert)
+    }
     if (live.resumedAfterRestart && live.isRecording) Banner("Aufzeichnung nach Neustart fortgesetzt", AppColors.accent, Icons.Filled.Refresh)
     live.errorMessage?.let { Banner(it, AppColors.danger, Icons.Filled.Warning) }
     LocationProblemNote(live)
@@ -556,6 +561,7 @@ private fun ExpandedContent(live: TrackingSession.Live) {
         Row {
             Stat("Ø in Bewegung", Format.speed(m.averageMovingSpeed), Modifier.weight(1f))
             Stat("In Bewegung", Format.duration(m.movingTime), Modifier.weight(1f))
+            live.batteryOutlook?.let { Stat("Akku reicht bis", "≈ ${Format.time(it.lastsUntil)}", Modifier.weight(1f)) }
         }
     }
     LiveMeasurementCard(live)

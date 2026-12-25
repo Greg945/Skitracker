@@ -55,6 +55,8 @@ interface BatteryMeter {
     /** [key]: `PowerSettings.batteryKey()` (Profil bzw. Plan), damit jede Einstellung ihre eigene Statistik hat. */
     fun split(key: String)
     fun end(key: String)
+    /** Einmal pro Minute: Stand merken und vorhersagen, wie lange der Akku reicht. null beim Laden oder ohne genug Messung (iOS 4.35). */
+    fun sample(key: String, now: Time): com.greg.skitracker.core.power.BatteryOutlook? = null
 }
 
 /**
@@ -92,6 +94,8 @@ class TrackingSession(
         val liveBodyTurnRatio: Double = 1.0,
         /** Warum gerade gespart wird (null = gar nicht). */
         val savingReason: PowerSettings.AutoSave.Reason? = null,
+        /** Wie lange der Akku noch reicht (jede Minute neu), null ohne genug Messung oder beim Laden. */
+        val batteryOutlook: com.greg.skitracker.core.power.BatteryOutlook? = null,
         /** Im Lift: wie weit es noch bis zur Station ist, sonst null (iOS 4.20). */
         val liftStatus: com.greg.skitracker.core.tracking.LiftProgress.Status? = null,
     ) {
@@ -180,6 +184,8 @@ class TrackingSession(
     private var pausables: List<MotionPausable> = emptyList()
     private var motionSources: List<MotionConfigurable> = emptyList()
     private var savingReason: PowerSettings.AutoSave.Reason? = null
+    private var batteryOutlook: com.greg.skitracker.core.power.BatteryOutlook? = null
+    private var lastBatterySample = Double.NEGATIVE_INFINITY
     private var lastAutoSaveCheck = Double.NEGATIVE_INFINITY
     /** GPS und Barometer des laufenden Tages im Speicher, damit die Fusion nach einer Abfahrt nicht die Datei lesen muss. */
     private var dayLocations = ArrayList<LocationReading>()
@@ -396,6 +402,8 @@ class TrackingSession(
             this.day = day
             sourceName = sources.joinToString(", ") { it.name }
             savingReason = null
+            batteryOutlook = null
+            lastBatterySample = Double.NEGATIVE_INFINITY
             lastAutoSaveCheck = Double.NEGATIVE_INFINITY
             checkAutoSave(force = true)
             val suspect = barometerSuspect()
@@ -596,7 +604,16 @@ class TrackingSession(
      * Höchstens einmal pro Minute Akku und Stromsparmodus prüfen. Wegen wenig Akku bleibt es bis zum Ende des Tages
      * beim Sparen; der Stromsparmodus gilt, solange er an ist.
      */
+    private fun sampleBattery() {
+        val t = now()
+        val meter = battery ?: return
+        if (t - lastBatterySample < AUTO_SAVE_INTERVAL) return
+        lastBatterySample = t
+        batteryOutlook = meter.sample(policy.settings.batteryKey(), t)
+    }
+
     private fun checkAutoSave(force: Boolean = false) {
+        sampleBattery()
         val settings = powerSettings()
         if (!settings.autoSave.isEnabled) {
             if (savingReason != null) { savingReason = null; settingsChangedLocked() }
@@ -701,7 +718,7 @@ class TrackingSession(
             trackRevision = trackRevision, powerState = policy.state,
             locationConfiguration = policy.configuration, autoStopReason = autoStopReason,
             sensors = sensors.snapshot(), mode = mode, technique = technique, fallAlert = fallAlert,
-            liveBodyTurnRatio = engine.bodyTurnRatio, savingReason = savingReason, liftStatus = liftStatus,
+            liveBodyTurnRatio = engine.bodyTurnRatio, savingReason = savingReason, batteryOutlook = batteryOutlook, liftStatus = liftStatus,
         )
     }
 

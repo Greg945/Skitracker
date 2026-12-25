@@ -454,6 +454,8 @@ private fun AppContainer.cleanRawData() {
 class AndroidBatteryMeter(private val context: Context, private val settings: SettingsStore) : BatteryMeter {
     private var startLevel: Double? = null
     private var startTime: Double? = null
+    /** Letzter Stand ohne Ladekabel. */
+    private var last: Pair<Double, Double>? = null
 
     private fun level(): Double? {
         val i: Intent = ContextCompat.registerReceiver(
@@ -471,6 +473,23 @@ class AndroidBatteryMeter(private val context: Context, private val settings: Se
     override fun begin() {
         startLevel = level()
         startTime = now()
+        last = startLevel?.let { it to now() }
+    }
+
+    /** Laden unterwegs (Powerbank) beendet den Messabschnitt, sonst sähe der Tag viel zu sparsam aus (wie iOS 4.35). */
+    override fun sample(key: String, now: Double): com.greg.skitracker.core.power.BatteryOutlook? {
+        val level = level()
+        if (level == null) {
+            val s = startLevel; val t = startTime; val l = last
+            if (s != null && t != null && l != null) settings.updateBattery { it.recording(key, s, l.first, l.second - t) }
+            startLevel = null; startTime = null; last = null
+            return null
+        }
+        if (startLevel == null || level > (last?.first ?: 1.0) + 0.001) begin()
+        last = level to now
+        val s = startLevel ?: return null
+        val t = startTime ?: return null
+        return com.greg.skitracker.core.power.BatteryOutlook.make(level, (s - level) * 100, (now - t) / 3600, settings.battery.value.entries[key], now)
     }
 
     override fun split(key: String) {
@@ -483,6 +502,7 @@ class AndroidBatteryMeter(private val context: Context, private val settings: Se
         val t = startTime
         startLevel = null
         startTime = null
+        last = null
         val e = level() ?: return
         if (s == null || t == null) return
         settings.updateBattery { it.recording(key, s, e, now() - t) }

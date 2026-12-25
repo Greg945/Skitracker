@@ -48,7 +48,7 @@ Spart Akku durch angepasste GPS-Raten und startet/stoppt optional automatisch.
   Ist er aus (Standard), kommt unter denselben Bedingungen einmal je Tag die Erinnerung „Dein Skitag läuft noch“.
   Wird auch sie übersehen, endet der Tag nach 4 h ohne Bewegung zwischen 18 und 6 Uhr von selbst (seit iOS 4.37), auch bei ausgeschaltetem
   Auto-Stopp, sonst liefe das GPS die ganze Nacht.
-- **Akku reicht bis** (seit iOS 4.35, `BatteryOutlook`, Android ⏳): auf der hochgezogenen Tafel, jede Minute neu, auf 10 min gerundet, bis 10 % Reserve.
+- **Akku reicht bis** (seit iOS 4.35 und Android 4.35, `BatteryOutlook`): auf der hochgezogenen Tafel, jede Minute neu, auf 10 min gerundet, bis 10 % Reserve.
   Verbrauch aus heute und früheren Messungen desselben Profils (diese zählen höchstens 2 h mit); ohne frühere erst nach 1 h und 3 %. Beim
   Laden nichts. Wäre der Akku vor 17 Uhr leer, steht nach einer halben Stunde ein Hinweis auf Heute. Laden unterwegs beendet jetzt den
   Messabschnitt, vorher senkte es den gemessenen Verbrauch.
