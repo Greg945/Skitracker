@@ -449,6 +449,8 @@ class AppContainer(val context: Context) {
 
 /** App kommt in den Vordergrund: bei „Fusion nur beim Laden“ fehlende Abfahrten nachrechnen. */
 fun AppContainer.appBecameActive() {
+    // „Heute“ bleibt offen liegen: Ohne das bliebe der Stand der Lifte der vom ersten Öffnen (höchstens alle 15 min).
+    if (router.tab == AppTab.Today || navigation.state.value.isActive) scope.launch { resortStatus.refresh() }
     val plan = settings.power.value.plan()
     if (!plan.fusionEnabled || plan.fusion != SensorPlan.FusionTiming.WHILE_CHARGING || tracking.isRecording) return
     if (deviceState().first != null) return   // nicht am Strom

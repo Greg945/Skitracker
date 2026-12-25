@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.SportsScore
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,6 +76,13 @@ fun NavigationBanner(modifier: Modifier = Modifier) {
     Box(modifier.padding(end = 4.dp, bottom = 4.dp)) {
         Box(Modifier.matchParentSize().offset(4.dp, 4.dp).background(AppColors.hardShadow, shape))
         Column(Modifier.fillMaxWidth().clip(shape).background(AppColors.ink).border(Sticker.border, AppColors.outline, shape).animateContentSize()) {
+            if (state.blocked.isNotEmpty()) Row(
+                Modifier.fillMaxWidth().background(AppColors.marker).padding(horizontal = Spacing.m, vertical = Spacing.s),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            ) {
+                Icon(Icons.Filled.Warning, null, tint = AppColors.ink)
+                Text("${state.blocked.joinToString(", ")} zu, kein anderer Weg gefunden", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AppColors.ink)
+            }
             if (progress?.arrived == true) {
                 Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                     Icon(Icons.Filled.SportsScore, null, tint = AppColors.marker, modifier = Modifier.size(30.dp))

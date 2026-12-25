@@ -48,6 +48,36 @@ class NavigationServiceTest {
         Unit
     }
 
+    /** Schließt unterwegs ein Lift auf der Route, geht es anders weiter oder man erfährt es. */
+    @Test
+    fun closureOnTheRouteLeadsAroundIt() = runBlocking {
+        suspend fun settle() { coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.join() } }
+        val nav = NavigationService(this, initialSpeaks = false)
+        val idalp = com.greg.skitracker.core.domain.GeoPoint(46.98, 10.3215)
+        val first = assertNotNull(nav.preview("lift:D1", idalp, resort))
+        val lift = first.steps.drop(1).first { it.kind == SkiRoute.Step.Kind.Lift && it.key != "lift:D1" }.key!!
+        nav.start(first, "lift:D1", idalp)
+        nav.update(idalp); settle()
+        assertEquals(0, nav.state.value.reroutes)
+
+        nav.closedGroups = { setOf(lift) }
+        nav.update(idalp); settle()
+        val s = nav.state.value
+        assertTrue(s.route!!.steps.none { it.key == lift } || s.blocked == listOf(resort.titleForGroup(lift)))
+        assertEquals("lift:D1", s.goalKey)
+
+        // Alles zu: kein anderer Weg, die alte Route bleibt, und nach dem Öffnen verschwindet der Hinweis.
+        nav.start(first, "lift:D1", idalp)
+        val all = resort.lifts.map { it.groupKey }.toSet()
+        nav.closedGroups = { all }
+        nav.update(idalp); settle()
+        assertEquals(first, nav.state.value.route)
+        assertTrue(nav.state.value.blocked.isNotEmpty())
+        nav.closedGroups = { emptySet() }
+        nav.update(idalp)
+        assertTrue(nav.state.value.blocked.isEmpty())
+    }
+
     @Test
     fun trendLineThroughValues() {
         assertNull(TechniqueTotals.trend(listOf(5.0)))
@@ -66,6 +96,12 @@ class NavigationVoiceTest {
         kotlin.test.assertEquals("Piste 14 a, Idjochabfahrt", NavigationVoice.spoken("14a Idjochabfahrt"))
         kotlin.test.assertEquals("Piste 1", NavigationVoice.spoken("Piste 1"))
         kotlin.test.assertEquals("Idjochbahn", NavigationVoice.spoken("B3 Idjochbahn"))
+        kotlin.test.assertEquals("den Skiweg", NavigationVoice.spoken("Skiweg"))
+        kotlin.test.assertEquals("Idjochbahn ist zu. Neue Route.", NavigationVoice.text(NavigationVoice.Moment.Detour(listOf("B3 Idjochbahn")), null, ""))
+        kotlin.test.assertEquals(
+            "Achtung, Idjochbahn und Piste 7 sind zu. Ich finde keinen anderen Weg.",
+            NavigationVoice.text(NavigationVoice.Moment.Blocked(listOf("B3 Idjochbahn", "Piste 7")), null, ""),
+        )
         kotlin.test.assertEquals("Du bist da: Ischgl.", NavigationVoice.text(NavigationVoice.Moment.Arrived, null, "Ischgl"))
     }
 }

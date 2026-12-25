@@ -61,6 +61,8 @@ class NavigationService(
         val speaks: Boolean = true,
         /** Runde über neue Pisten statt eines Ziels. */
         val isTour: Boolean = false,
+        /** Titel der Lifte und Pisten auf der Route, die inzwischen zu sind und für die es keinen anderen Weg gibt; leer = alles gut. */
+        val blocked: List<String> = emptyList(),
     ) {
         val isActive: Boolean get() = route != null
     }
@@ -88,6 +90,8 @@ class NavigationService(
     private var lastReroute = Double.NEGATIVE_INFINITY
     /** Fester Zielpunkt oder Runde statt Piste oder Lift (Freund, Treffpunkt, Hütte). */
     private var goalPoint: Goal? = null
+    /** Für diese Sperren auf der Route wurde schon neu geplant. */
+    private var handledClosures: Set<String> = emptySet()
     /** Zählt hoch, wenn jemand eine Route startet oder beendet. */
     @Volatile private var startCount = 0
 
@@ -171,6 +175,7 @@ class NavigationService(
 
     fun start(route: SkiRoute, goal: Goal, location: GeoPoint?) {
         startCount++
+        handledClosures = emptySet()
         set(route, goal, location)
         say(NavigationVoice.Moment.Start, route.steps.firstOrNull())
     }
@@ -182,14 +187,15 @@ class NavigationService(
         val s = _state.value
         val key = (goal as? Goal.Group)?.key
         goalPoint = goal.takeIf { it !is Goal.Group }
-        _state.value = s.copy(route = route, goalKey = key, progress = location?.let { route.progress(it) }, cue = s.cue + 1, isTour = goal is Goal.Tour)
+        _state.value = s.copy(route = route, goalKey = key, progress = location?.let { route.progress(it) }, cue = s.cue + 1, isTour = goal is Goal.Tour, blocked = emptyList())
     }
 
     fun stop() {
         startCount++
         goalPoint = null
+        handledClosures = emptySet()
         stopSpeaking()
-        _state.value = _state.value.copy(route = null, goalKey = null, progress = null, isTour = false)
+        _state.value = _state.value.copy(route = null, goalKey = null, progress = null, isTour = false, blocked = emptyList())
     }
 
     /** Neuer Standort: Fortschritt, Hinweise, bei Bedarf neu planen. */
@@ -216,29 +222,50 @@ class NavigationService(
             say(NavigationVoice.Moment.Ahead(next), route.steps.getOrNull(p.stepIndex + 1))
         }
         _state.value = s.copy(progress = p, cue = cue)
-        var goal: Goal = goalPoint ?: s.goalKey?.let { Goal.Group(it) } ?: return
         // Im Lift kann man nicht abbiegen, und unter ihm liegen fremde Pisten (iOS 4.23)
-        if (p.offRoute > SkiRoute.OFF_ROUTE_LIMIT && !isOnLift() && !rerouting && now() - lastReroute >= REROUTE_INTERVAL) {
-            val current = goal
-            if (current is Goal.Tour) {
-                // Schon gefahrene Pisten der Runde nicht noch einmal ansteuern
-                val left = route.remaining(current.keys, p.along)
-                if (left.isEmpty()) return
-                goal = Goal.Tour(left)
-            }
-            rerouting = true
-            lastReroute = now()
-            val started = startCount
-            scope.launch {
-                try {
-                    val new = preview(goal, location, resort) ?: return@launch
-                    // Inzwischen beendet oder ein anderes Ziel gewählt: Die neue Wahl gilt.
-                    if (_state.value.route == null || startCount != started || new == _state.value.route) return@launch
-                    set(new, goal, location)
-                    _state.value = _state.value.copy(reroutes = _state.value.reroutes + 1)
-                    say(NavigationVoice.Moment.Reroute, null)
-                } finally { rerouting = false }
-            }
+        if (isOnLift() || rerouting) return
+        val closed = closures(route, p.stepIndex, s.goalKey)
+        if (closed.isEmpty() && s.blocked.isNotEmpty()) _state.value = _state.value.copy(blocked = emptyList())   // wieder offen
+        if (!handledClosures.containsAll(closed)) {
+            handledClosures = closed
+            replan(route, location, p.along, resort, closed)
+        } else if (p.offRoute > SkiRoute.OFF_ROUTE_LIMIT && now() - lastReroute >= REROUTE_INTERVAL) {
+            replan(route, location, p.along, resort, emptySet())
+        }
+    }
+
+    /** Was nach diesem Schritt noch auf der Route liegt und inzwischen zu ist. Das Ziel selbst darf zu sein. */
+    private fun closures(route: SkiRoute, step: Int, goalKey: String?): Set<String> {
+        val closed = closedGroups()
+        if (closed.isEmpty()) return emptySet()
+        return route.steps.drop(step + 1).mapNotNull { it.key }.filter { it in closed && it != goalKey }.toSet()
+    }
+
+    /** [closed]: der Grund, wenn auf der Route etwas zugemacht hat; leer = von der Route abgekommen. */
+    private fun replan(route: SkiRoute, location: GeoPoint, along: Double, resort: Resort, closed: Set<String>) {
+        val current: Goal = goalPoint ?: _state.value.goalKey?.let { Goal.Group(it) } ?: return
+        // Schon gefahrene Pisten der Runde nicht noch einmal ansteuern
+        val goal = if (current is Goal.Tour) Goal.Tour(route.remaining(current.keys, along).ifEmpty { return }) else current
+        rerouting = true
+        lastReroute = now()
+        val started = startCount
+        scope.launch {
+            try {
+                val new = preview(goal, location, resort)
+                // Inzwischen beendet oder ein anderes Ziel gewählt: Die neue Wahl gilt.
+                if (_state.value.route == null || startCount != started) return@launch
+                val titles = closed.map { resort.titleForGroup(it) }.sorted()
+                if (new == null) {
+                    if (titles.isEmpty()) return@launch
+                    _state.value = _state.value.let { it.copy(blocked = titles, cue = it.cue + 1) }
+                    say(NavigationVoice.Moment.Blocked(titles), null)
+                    return@launch
+                }
+                if (new == _state.value.route) return@launch
+                set(new, goal, location)
+                _state.value = _state.value.copy(reroutes = _state.value.reroutes + 1)
+                say(if (titles.isEmpty()) NavigationVoice.Moment.Reroute else NavigationVoice.Moment.Detour(titles), null)
+            } finally { rerouting = false }
         }
     }
 
@@ -269,15 +296,24 @@ object NavigationVoice {
         data object Now : Moment
         data object Reroute : Moment
         data object Arrived : Moment
+        /** Auf der Route hat etwas zugemacht: neue Route. */
+        data class Detour(val titles: List<String>) : Moment
+        /** Auf der Route hat etwas zugemacht, und es gibt keinen anderen Weg. */
+        data class Blocked(val titles: List<String>) : Moment
     }
 
     fun text(moment: Moment, step: SkiRoute.Step?, goal: String): String = when (moment) {
         Moment.Arrived -> "Du bist da: ${spoken(goal)}."
         Moment.Reroute -> "Neue Route."
+        is Moment.Detour -> "${closed(moment.titles)}. Neue Route."
+        is Moment.Blocked -> "Achtung, ${closed(moment.titles)}. Ich finde keinen anderen Weg."
         Moment.Start -> if (step == null) "Los geht's nach ${spoken(goal)}." else "Los geht's nach ${spoken(goal)}. ${action(step)}."
         is Moment.Ahead -> if (step == null) "" else "In ${maxOf(10, (Math.round(moment.meters / 10) * 10).toInt())} Metern: ${action(step)}."
         Moment.Now -> if (step == null) "" else action(step) + "."
     }
+
+    /** „Idjochbahn ist zu“ */
+    private fun closed(titles: List<String>) = titles.joinToString(" und ") { spoken(it) } + if (titles.size == 1) " ist zu" else " sind zu"
 
     fun action(step: SkiRoute.Step): String {
         val name = spoken(step.title)
@@ -297,6 +333,9 @@ object NavigationVoice {
 
     /** „14a Idjochabfahrt“ → „Piste 14 a, Idjochabfahrt“, damit die Stimme Nummern richtig liest. */
     fun spoken(title: String): String {
+        // „Links auf den Skiweg“ statt „Links auf Skiweg“
+        if (title == "Skiweg") return "den Skiweg"
+        if (title == "Piste ohne Namen") return "die Piste ohne Nummer"
         piste.matchEntire(title)?.let { m ->
             var out = "Piste ${m.groupValues[1]}"
             if (m.groupValues[2].isNotEmpty()) out += " ${m.groupValues[2]}"

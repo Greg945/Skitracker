@@ -48,7 +48,7 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
 - **Weitere Ziele** (seit iOS 4.0): Freund auf der Karte, Treffpunkt der Crew, Heimweg. Ziel abseits der Piste = nächste
   Stelle im Netz.
 - Geschlossene Pisten und Lifte (`resort-status.md`) werden umfahren, solange der Stand frisch ist. Schließt unterwegs etwas auf der weiteren Route (seit
-  iOS 4.65, Android ⏳), wird sofort neu geplant (im Lift erst nach dem Aussteigen) und angesagt: „Idjochbahn ist zu. Neue Route.“ Gibt es keinen anderen Weg,
+  4.65), wird sofort neu geplant (im Lift erst nach dem Aussteigen) und angesagt: „Idjochbahn ist zu. Neue Route.“ Gibt es keinen anderen Weg,
   bleibt die alte Route, und die Leiste sagt es. Das Ziel selbst darf zu sein.
 - Kein Weg (z. B. nur blau ins Tal): Hinweis „Kein Weg gefunden. Probier ein anderes Können.“
 
