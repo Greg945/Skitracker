@@ -23,11 +23,11 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
   Seit 4.71 (Android: Pistenblatt dort seit 4.54, Platz dafür seit 4.71) auch auf der Karte eines Skitags im Verlauf: Das Tagesblatt wird dabei klein und danach wieder so groß wie vorher; Teilen, Korrigieren
   und Löschen schließen zuerst das Pistenblatt.
 - Pistenplan: zoombares Bild mit eigenem Standort (Thin-Plate-Spline über Passpunkte) und Kompass. Ist man nicht auf dem Plan, fehlt nur der
-  Standort-Knopf, einen Hinweis gibt es dazu nicht mehr (seit iOS 4.83). Er öffnet immer in ganzer Höhe und mittig; ändert sich die Fläche (Vollbild),
+  Standort-Knopf, einen Hinweis gibt es dazu nicht mehr (seit 4.83). Er öffnet immer in ganzer Höhe und mittig; ändert sich die Fläche (Vollbild),
   bleibt der Ausschnitt. Vorher stand er manchmal in voller Größe am oberen Rand, und man sah nur Himmel.
-- **Knöpfe** (seit iOS 4.83): Standort, Sonne, Skitag wählen und Vollbild stehen rechts in einer gemeinsamen Leiste, oben nur Umschalter und
+- **Knöpfe** (seit 4.83): Standort, Sonne, Skitag wählen und Vollbild stehen rechts in einer gemeinsamen Leiste, oben nur Umschalter und
   Zahnrad, links Notfall und Sonnen-Hinweis. Eine hohe Tafel (große Schrift, kleines iPhone) wird scrollbar, und die Leiste zeigt nur die Knöpfe,
-  die darüber ganz Platz haben (seit iOS 4.85: erst fällt „Skitag wählen“ weg, dann Sonne, dann Standort; Vollbild bleibt immer, dort sind alle da).
+  die darüber ganz Platz haben (seit 4.85: erst fällt „Skitag wählen“ weg, dann Sonne, dann Standort; Vollbild bleibt immer, dort sind alle da).
   „Skitag starten“ bzw. „Skitag beenden“ bleibt immer sichtbar. Kein Maßstabsbalken. Quellenangabe kurz „© OpenStreetMap · OpenSkiMap“, ausführlich in den Einstellungen.
 - Seit iOS 4.0 liegen Karte und Pistenplan zusammen auf **Heute** (Umschalter oben links). Seit iOS 4.2 hat die
   Sonne wieder ihren eigenen Knopf (`sun.md`); ein Knopf wählt, welcher Skitag auf der Karte liegt. Geschlossene Pisten und Lifte sind auf der Karte blass (`resort-status.md`).

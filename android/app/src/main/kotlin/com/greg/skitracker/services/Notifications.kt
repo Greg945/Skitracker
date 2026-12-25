@@ -30,6 +30,7 @@ object Notifications {
     private const val INTERRUPTED_ID = 6
     private const val AUTOSTOP_ID = 7
     private const val STILL_RUNNING_ID = 8
+    private const val RATE_ID = 9
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -146,6 +147,45 @@ object Notifications {
 
     fun clearInterrupted(context: Context) = NotificationManagerCompat.from(context).cancel(INTERRUPTED_ID)
 
+    /**
+     * „Wie war Piste 11?“ mit fünf Sternen zum Antippen, auch am Sperrbildschirm (iOS 4.83). Knöpfe gäbe es höchstens drei,
+     * deshalb eine eigene Ansicht. [silent]: Folgefrage nach der zweiten Piste, ohne noch einmal zu läuten.
+     */
+    @SuppressLint("MissingPermission")
+    fun rate(context: Context, piste: com.greg.skitracker.core.domain.Piste, silent: Boolean) {
+        if (!allowed(context)) return
+        val title = "Wie war Piste ${piste.ref ?: piste.title}?"
+        val starIDs = listOf(R.id.star1, R.id.star2, R.id.star3, R.id.star4, R.id.star5)
+        fun view(layout: Int) = android.widget.RemoteViews(context.packageName, layout).apply {
+            setTextViewText(R.id.title, title)
+            starIDs.forEachIndexed { i, id ->
+                val stars = i + 1
+                setContentDescription(id, if (stars == 1) "1 Stern" else "$stars Sterne")
+                setOnClickPendingIntent(id, PendingIntent.getBroadcast(
+                    context, piste.groupKey.hashCode() * 10 + stars,
+                    Intent(context, RatePisteReceiver::class.java).putExtra(RatePisteReceiver.PISTE, piste.groupKey).putExtra(RatePisteReceiver.STARS, stars),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ))
+            }
+        }
+        val n = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText("Tippe auf die Sterne.")
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(view(R.layout.notification_rate_small))
+            .setCustomBigContentView(view(R.layout.notification_rate))
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setSilent(silent)
+            .setTimeoutAfter((com.greg.skitracker.core.crew.RatingPrompt.Tuning().validFor * 1000).toLong())
+            .setAutoCancel(true)
+            .setContentIntent(openApp(context))
+            .build()
+        NotificationManagerCompat.from(context).notify(RATE_ID, n)
+    }
+
+    fun clearRate(context: Context) = NotificationManagerCompat.from(context).cancel(RATE_ID)
+
     /** Auto-Start: „Skitag starten?“ mit Knopf. */
     @SuppressLint("MissingPermission")
     fun askToStart(context: Context) {
@@ -159,6 +199,22 @@ object Notifications {
             .addAction(0, "Skitag starten", openApp(context, MainActivity.ACTION_START_DAY))
             .build()
         NotificationManagerCompat.from(context).notify(AUTOSTART_ID, n)
+    }
+}
+
+/** Sterne aus der Mitteilung [Notifications.rate], ohne die App zu öffnen. */
+class RatePisteReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val key = intent.getStringExtra(PISTE) ?: return
+        val stars = intent.getIntExtra(STARS, 0)
+        if (stars !in 1..5) return
+        context.container.ratings.rate(key, stars)
+        context.container.ratingPrompt.answeredInNotification()
+    }
+
+    companion object {
+        const val PISTE = "piste"
+        const val STARS = "stars"
     }
 }
 

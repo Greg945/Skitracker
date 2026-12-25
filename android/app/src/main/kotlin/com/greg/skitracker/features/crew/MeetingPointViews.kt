@@ -55,25 +55,27 @@ fun MeetingPointCard() {
     val c = LocalContext.current.container
     val live by c.crewLive.state.collectAsState()
     var choosing by remember { mutableStateOf(false) }
-    val meet = live.meetingPoint
+    val meet = live.meetingPoint ?: return
     AppCard(padding = Spacing.m) {
         Text("Treffpunkt", style = AppText.eyebrow, color = AppColors.textSecondary)
-        if (meet != null) {
-            Text(meet.title.ifBlank { "Treffpunkt" }, style = AppText.title, color = AppColors.textPrimary)
-            Text(meetingDetail(live), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                PrimaryButton("Hinführen", Modifier.weight(1f), Icons.Filled.Navigation) {
-                    meet.point?.let { c.router.guide(NavigationService.Goal.Point(it, meet.title.ifBlank { "Treffpunkt" })) }
-                }
-                SecondaryButton("Ändern", Modifier.weight(1f)) { choosing = true }
+        Text(meet.title.ifBlank { "Treffpunkt" }, style = AppText.title, color = AppColors.textPrimary)
+        Text(meetingDetail(live), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            PrimaryButton("Hinführen", Modifier.weight(1f), Icons.Filled.Navigation) {
+                meet.point?.let { c.router.guide(NavigationService.Goal.Point(it, meet.title.ifBlank { "Treffpunkt" })) }
             }
-            SecondaryButton("Treffpunkt aufheben", Modifier.fillMaxWidth(), tint = AppColors.danger) { c.crewLive.clearMeetingPoint() }
-        } else {
-            Text("Macht aus, wo ihr euch trefft. Alle in der Crew sehen ihn auf der Karte und können sich hinführen lassen.",
-                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-            SecondaryButton("Treffpunkt ausmachen", Modifier.fillMaxWidth(), Icons.Filled.Flag) { choosing = true }
+            SecondaryButton("Ändern", Modifier.weight(1f)) { choosing = true }
         }
+        SecondaryButton("Treffpunkt aufheben", Modifier.fillMaxWidth(), tint = AppColors.danger) { c.crewLive.clearMeetingPoint() }
     }
+    if (choosing) MeetingPointPicker { choosing = false }
+}
+
+/** Noch keiner ausgemacht: nur ein Knopf neben „Einladen“. */
+@Composable
+fun MeetingPointButton(title: String, modifier: Modifier) {
+    var choosing by remember { mutableStateOf(false) }
+    SecondaryButton(title, modifier, Icons.Filled.Flag) { choosing = true }
     if (choosing) MeetingPointPicker { choosing = false }
 }
 

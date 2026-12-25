@@ -150,7 +150,7 @@ fun TripScreen(tripID: String) {
             TimeShares(s)
             if (s.records.orderedEntries.isNotEmpty()) {
                 SectionTitle("Das Beste")
-                for (entry in s.records.orderedEntries) RecordTicket(entry) { nav.push(Screen.DayDetail(entry.dayID)) }
+                RecordList(s.records.orderedEntries)
             }
         }
     }

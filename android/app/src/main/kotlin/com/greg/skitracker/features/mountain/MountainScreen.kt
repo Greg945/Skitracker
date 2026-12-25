@@ -452,9 +452,13 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
                 }
             }
         }
-        LinkCard("Fortschritt auf der Karte", "Was du gefahren bist und was noch fehlt", Icons.Filled.Map) { nav.push(Screen.CollectionMap) }
-        LinkCard("Pisten vergleichen", "Die steilsten, die längsten und die ohne Flachstück", Icons.Filled.Straighten) { nav.push(Screen.PisteCompare) }
-        LinkCard("Bewertungen", "Die besten Pisten und Tipps deiner Crew", Icons.Filled.Star) { nav.push(Screen.CrewRatings) }
+        AppCard(padding = Spacing.m) {
+            LinkRow("Fortschritt auf der Karte", "Was du gefahren bist und was noch fehlt", Icons.Filled.Map) { nav.push(Screen.CollectionMap) }
+            HorizontalDivider(color = AppColors.stroke)
+            LinkRow("Pisten vergleichen", "Die steilsten, die längsten und die ohne Flachstück", Icons.Filled.Straighten) { nav.push(Screen.PisteCompare) }
+            HorizontalDivider(color = AppColors.stroke)
+            LinkRow("Bewertungen und Tipps", "Die besten Pisten und Tipps deiner Crew", Icons.Filled.Star) { nav.push(Screen.CrewRatings) }
+        }
         SecondaryButton("Sammlung und Abzeichen", Modifier.fillMaxWidth(), Icons.Filled.Hexagon) { nav.push(Screen.PisteCollection) }
         val levels = col.levels.map { it.level }
         if (levels.isNotEmpty()) {
@@ -467,18 +471,16 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
 
 /** Zeile, die zu einer eigenen Seite führt. */
 @Composable
-private fun LinkCard(title: String, detail: String, icon: ImageVector, onClick: () -> Unit) {
-    AppCard(padding = Spacing.m, onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-            Box(Modifier.size(36.dp).background(AppColors.cobaltSoft, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = AppColors.accentText, modifier = Modifier.size(20.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-                Text(detail, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-            }
-            Icon(Icons.Filled.ChevronRight, null, tint = AppColors.textTertiary)
+private fun LinkRow(title: String, detail: String, icon: ImageVector, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().pressable(onClick), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        Box(Modifier.size(36.dp).background(AppColors.cobaltSoft, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = AppColors.accentText, modifier = Modifier.size(20.dp))
         }
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+            Text(detail, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+        }
+        Icon(Icons.Filled.ChevronRight, null, tint = AppColors.textTertiary)
     }
 }
 

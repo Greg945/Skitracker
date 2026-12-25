@@ -20,6 +20,10 @@ class SettingsSearchTest {
         assertTrue(gps.indexOfFirst { !it.title.contains("GPS") } > gps.indexOfLast { it.title.contains("GPS") })
     }
 
+    @Test fun findsTheStarsAfterARun() {
+        assertEquals(listOf(SettingsItem.RATING_REMINDER), SettingsItem.matching("piste bewerten"))
+    }
+
     @Test fun developerEntriesStayHidden() {
         assertTrue(SettingsItem.TEST_MODE in SettingsItem.matching("replay"))
         assertTrue(SettingsItem.TEST_MODE !in SettingsItem.matching("replay", developer = false))

@@ -128,6 +128,7 @@ import com.greg.skitracker.designsystem.TileGrid
 import com.greg.skitracker.designsystem.hexColor
 import com.greg.skitracker.designsystem.pressable
 import com.greg.skitracker.features.crew.CrewLiveSection
+import com.greg.skitracker.features.crew.CrewSharingCard
 import com.greg.skitracker.features.history.rememberSeasonTotals
 import com.greg.skitracker.features.history.rememberTechniqueTotals
 import com.greg.skitracker.features.history.shortDate
@@ -211,20 +212,22 @@ private fun MePage(totals: SeasonTotals?, technique: TechniqueTotals?, allDays: 
                     } else {
                         Row(Modifier.pressable { editing = true }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                             Text(crew.myName, style = AppText.title, color = AppColors.textPrimary)
-                            Icon(Icons.Filled.Edit, "Name ändern", tint = AppColors.textTertiary, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Filled.Edit, "Name und Farbe ändern", tint = AppColors.textTertiary, modifier = Modifier.size(14.dp))
                         }
                     }
                     Text(if (days == 1) "1 Skitag diesen Winter" else "$days Skitage diesen Winter", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                for (hex in CrewStore.PALETTE) {
-                    val selected = hex == crew.myColor
-                    val scale by animateFloatAsState(if (selected) 1.15f else 1f, label = "color")
-                    Box(
-                        Modifier.size(28.dp).scale(scale).background(hexColor(hex), CircleShape)
-                            .border(if (selected) 3.dp else 1.dp, AppColors.outline, CircleShape).pressable { c.crew.setColor(hex) },
-                    )
+            if (editing) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                    for (hex in CrewStore.PALETTE) {
+                        val selected = hex == crew.myColor
+                        val scale by animateFloatAsState(if (selected) 1.15f else 1f, label = "color")
+                        Box(
+                            Modifier.size(28.dp).scale(scale).background(hexColor(hex), CircleShape)
+                                .border(if (selected) 3.dp else 1.dp, AppColors.outline, CircleShape).pressable { c.crew.setColor(hex) },
+                        )
+                    }
                 }
             }
         }
@@ -323,34 +326,7 @@ private fun CrewPage() {
                 }
             }
         }
-        AppCard(padding = Spacing.m) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                Icon(Icons.Filled.BarChart, null, tint = AppColors.textPrimary, modifier = Modifier.size(18.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Meine Werte zeigen", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
-                    Text("Winter und heutiger Tag, verschlüsselt für deine Crew", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                }
-                Switch(crew.sharesStats, { c.crew.setSharesStats(it) }, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
-            }
-            if (live.isMember) {
-                val ratings by c.ratings.state.collectAsState()
-                HorizontalDivider(color = AppColors.stroke)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    Icon(Icons.Filled.Star, null, tint = AppColors.textPrimary, modifier = Modifier.size(18.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Meine Bewertungen zeigen", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
-                        Text("Sterne, Kommentare und gemeldeter Zustand der Pisten", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                    }
-                    Switch(ratings.isShared, { c.ratings.setShared(it) }, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
-                }
-            }
-            HorizontalDivider(color = AppColors.stroke)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                Icon(Icons.Filled.DownhillSkiing, null, tint = AppColors.textPrimary, modifier = Modifier.size(18.dp))
-                Text("Beispielfreund Alex fährt mit", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
-                Switch(c.crew.showsDemo(live.isMember), { c.crew.setShowDemoFriend(it) }, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
-            }
-        }
+        CrewSharingCard()
     }
 }
 

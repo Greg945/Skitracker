@@ -346,7 +346,7 @@ private fun RecordsPage(totals: SeasonTotals?, t: TechniqueTotals?) {
         val entries = totals?.records?.orderedEntries.orEmpty()
         if (entries.isNotEmpty()) {
             SectionTitle("Lifttickets deiner Rekorde")
-            for (e in entries) RecordTicket(e) { nav.push(Screen.DayDetail(e.dayID)) }
+            RecordList(entries)
         } else {
             Text("Rekorde gibt es nach dem ersten Skitag (Testtage beim Gehen zählen nicht)", fontSize = 13.sp, color = AppColors.textSecondary)
         }
@@ -376,12 +376,12 @@ private fun RecordSticker(
 }
 
 fun RecordBook.Entry.title(): String = when (kind) {
-    RecordBook.Entry.Kind.TOP_SPEED -> "Höchstgeschwindigkeit"
+    RecordBook.Entry.Kind.TOP_SPEED -> "Höchsttempo"
     RecordBook.Entry.Kind.FASTEST_RUN -> "Schnellste Abfahrt (Ø)"
     RecordBook.Entry.Kind.LONGEST_RUN -> "Längste Abfahrt"
-    RecordBook.Entry.Kind.BIGGEST_RUN_DESCENT -> "Meiste Höhenmeter in einer Abfahrt"
-    RecordBook.Entry.Kind.MOST_DESCENT_DAY -> "Meiste Höhenmeter an einem Tag"
-    RecordBook.Entry.Kind.MOST_RUNS_DAY -> "Meiste Abfahrten an einem Tag"
+    RecordBook.Entry.Kind.BIGGEST_RUN_DESCENT -> "Höhenmeter in einer Abfahrt"
+    RecordBook.Entry.Kind.MOST_DESCENT_DAY -> "Höhenmeter an einem Tag"
+    RecordBook.Entry.Kind.MOST_RUNS_DAY -> "Abfahrten an einem Tag"
     RecordBook.Entry.Kind.HIGHEST_POINT -> "Höchster Punkt"
 }
 
@@ -399,6 +399,30 @@ private fun RecordBook.Entry.icon() = when (kind) {
     RecordBook.Entry.Kind.BIGGEST_RUN_DESCENT, RecordBook.Entry.Kind.MOST_DESCENT_DAY -> Icons.Filled.SouthEast
     RecordBook.Entry.Kind.MOST_RUNS_DAY -> Icons.Filled.DownhillSkiing
     RecordBook.Entry.Kind.HIGHEST_POINT -> Icons.Filled.Landscape
+}
+
+/** Der erste Rekord als Liftticket, die übrigen als halbe Kacheln. Antippen öffnet den Tag. */
+@Composable
+internal fun RecordList(entries: List<RecordBook.Entry>) {
+    val nav = navigator
+    val first = entries.firstOrNull() ?: return
+    RecordTicket(first) { nav.push(Screen.DayDetail(first.dayID)) }
+    TileGrid(2, entries.drop(1).map { e -> { m: Modifier -> RecordTile(e, m) { nav.push(Screen.DayDetail(e.dayID)) } } })
+}
+
+@Composable
+private fun RecordTile(entry: RecordBook.Entry, modifier: Modifier, onClick: () -> Unit) {
+    AppCard(modifier.pressable(onClick), padding = Spacing.m) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(28.dp).background(AppColors.cobaltSoft, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(entry.icon(), null, tint = AppColors.accentText, modifier = Modifier.size(16.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            Text(shortDate(entry.date), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textTertiary, maxLines = 1)
+        }
+        BigNumber(formatted = entry.valueText(), style = AppText.metricSmall)
+        Text(entry.title(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary, maxLines = 2)
+    }
 }
 
 /** Ein Rekord als Liftticket: Abriss links mit Symbol, rechts Titel, Wert und Datum. */

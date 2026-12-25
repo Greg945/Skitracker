@@ -8,7 +8,7 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
 ## Verhalten
 - Öffnet sich beim Antippen auf der Karte oder aus Listen („deine Pisten/Lifte“).
 - **Kopf:** Nummer, Name, Sterne, Sonnenzeit und „5× gefahren an 5 Tagen“ bzw. „Noch nicht gefahren“.
-- **Drei Seiten** (seit iOS 4.83, vorher eine lange Liste): „Die Piste“ / „Der Lift“ (Fakten, Höhenprofil, Lifte, Sonne, Video ganz unten), „Bewertungen“
+- **Drei Seiten** (seit 4.83, vorher eine lange Liste): „Die Piste“ / „Der Lift“ (Fakten, Höhenprofil, Lifte, Sonne, Video ganz unten), „Bewertungen“
   (nur Pisten) und „Deine Fahrten“ (nur wenn gefahren). Gibt es nur eine Seite, fehlt die Auswahl. Noch nie gefahrene Pisten zeigen keine eigene
   Tafel „Zahlen“, weil Länge, Höhenmeter und Fahrzeit schon im Kopf stehen.
 - Knöpfe unter dem Kopf (seit 4.59): **Hinführen** startet die Navi zum Start der Piste bzw. zur Talstation (nur mit Standort im
@@ -30,10 +30,10 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
 - Pisten: Sonnenzeiten von heute im Kopf und Abschnitt „Sonne heute“ (`sun.md`).
 - „Die Piste“ / „Der Lift“: Länge, Start/Ziel-Höhe, Gefälle, geschätzte Fahrzeit (25 km/h); Lifte: Fahrzeit laut
   Plan, Tempo, Kapazität.
-- „Deine Fahrten“, oben (seit iOS 4.84 nur, was nicht schon im Kopf oder in der Liste steht): Ø-Zeit, bestes Ø-Tempo, Strecke insgesamt, erste Fahrt; Lifte:
+- „Deine Fahrten“, oben (seit 4.84 nur, was nicht schon im Kopf oder in der Liste steht): Ø-Zeit, bestes Ø-Tempo, Strecke insgesamt, erste Fahrt; Lifte:
   längste Wartezeit, erste Fahrt. Im Kopf: Bestzeit, Höchsttempo, Länge bzw. Ø-Wartezeit, Ø-Fahrzeit, Höhenmeter. Bestzeit/Ø nur aus Fahrten ab
-  der halben üblichen Strecke. Android zeigt weiter alle Werte in einer Tafel.
-- Pisten ohne eigenen Namen heißen im Kopf nach ihrer Schwierigkeit („Mittel (rot)“), die Nummer steht im Kreis daneben (seit iOS 4.84).
+  der halben üblichen Strecke.
+- Pisten ohne eigenen Namen heißen im Kopf nach ihrer Schwierigkeit („Mittel (rot)“), die Nummer steht im Kreis daneben (seit 4.84).
 - „Deine Fahrten“: Liste, führt zum Tag.
 
 ## Referenz-Code

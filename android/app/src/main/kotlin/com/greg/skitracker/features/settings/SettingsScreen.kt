@@ -40,6 +40,10 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Upload
@@ -103,7 +107,11 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-private enum class Page(val title: String) { MAIN("Einstellungen"), POWER("Akku & GPS"), AUTOMATION("Automatik"), TEST("Testmodus") }
+private enum class Page(val title: String) { MAIN("Einstellungen"), POWER("Akku & GPS"), AUTOMATION("Automatik & Sicherheit"), TEST("Testmodus"),
+    BACKUP("Skitage sichern"), NEWS("Was ist neu"), SOURCES("Quellen und Lizenzen"), DEVELOPER("Entwickler");
+
+    val parent: Page get() = if (this == TEST) DEVELOPER else MAIN
+}
 
 /** Einstellungen (wie `SettingsView.swift`), Unterseiten ohne eigene Navigation. */
 @Composable
@@ -111,12 +119,12 @@ fun SettingsScreen(embedded: Boolean = false) {
     val nav = navigator
     var page by remember { mutableStateOf(Page.MAIN) }
     var query by remember { mutableStateOf("") }
-    BackHandler(page != Page.MAIN) { page = Page.MAIN }
+    BackHandler(page != Page.MAIN) { page = page.parent }
     BackHandler(page == Page.MAIN && query.isNotEmpty()) { query = "" }
     Column(Modifier.fillMaxSize()) {
         // Im Profil-Tab eingebettet: kein Kopf auf der Hauptseite, Unterseiten führen zurück zur Hauptseite.
         if (!embedded || page != Page.MAIN) {
-            ScreenHeader(page.title, onBack = { if (page == Page.MAIN) nav.pop() else page = Page.MAIN })
+            ScreenHeader(page.title, onBack = { if (page == Page.MAIN) nav.pop() else page = page.parent })
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s),
@@ -124,25 +132,132 @@ fun SettingsScreen(embedded: Boolean = false) {
         ) {
             if (page == Page.MAIN) SearchField(query) { query = it }
             when (page) {
-                Page.MAIN -> if (query.isBlank()) MainPage { page = it } else SearchResults(query, open = { page = it }, clear = { query = "" })
+                Page.MAIN -> if (query.isBlank()) MainPage { page = it } else SearchResults(query) { page = it }
                 Page.POWER -> PowerPage()
                 Page.AUTOMATION -> AutomationPage()
                 Page.TEST -> TestModePage()
+                Page.BACKUP -> BackupPage()
+                Page.NEWS -> NewsPage()
+                Page.SOURCES -> SourcesPage()
+                Page.DEVELOPER -> DeveloperPage { page = it }
             }
             Spacer(Modifier.size(Spacing.xl))
         }
     }
 }
 
+/** Fünf Gruppen nach Frage: Was misst sie? Was meldet sie? Wo ist Zuhause? Meine Daten. Die App selbst (iOS 4.83). */
 @Composable
 private fun MainPage(open: (Page) -> Unit) {
-    val context = LocalContext.current
-    val c = context.container
+    val c = LocalContext.current.container
     val nav = navigator
-    val scope = rememberCoroutineScope()
     val power by c.settings.power.collectAsState()
     val automation by c.settings.automation.collectAsState()
     val source by c.settings.source.collectAsState()
+    val update by c.updates.state.collectAsState()
+    val recording by c.tracking.live.collectAsState()
+    LaunchedEffect(Unit) { c.updates.check(recording = recording.isRecording, interval = com.greg.skitracker.infrastructure.UpdateService.SETTINGS_INTERVAL) }
+
+    // Oben nur, wenn es wirklich etwas Neues gibt
+    if (update.newer != null) Group("Neue Version", footer = "Das APK lädt der Browser; antippen installiert es.") { UpdateRows() }
+
+    Group("Skitag") {
+        NavRow("Startklar?", Icons.Filled.Checklist, AppColors.success) { nav.push(Screen.Readiness) }
+        NavRow("Akku & GPS", Icons.Filled.BatteryStd, AppColors.success, power.activeProfile().title) { open(Page.POWER) }
+        NavRow(Page.AUTOMATION.title, Icons.Filled.AutoAwesome, AppColors.accent, automationSummary(automation)) { open(Page.AUTOMATION) }
+    }
+
+    Group("Nach der Abfahrt") {
+        RatingReminderRow()
+        RunVoiceRow()
+    }
+
+    Group("Unterwegs", footer = "Die Erinnerung kommt eine halbe Stunde, bevor der letzte Weg nach Hause schließt.") {
+        HomeBaseRow()
+        HomeReminderRow()
+        NavigationVoiceRow()
+    }
+
+    Group("Daten und Karte") {
+        NavRow("Skitage sichern", Icons.Filled.Upload, AppColors.success) { open(Page.BACKUP) }
+        ToggleRow("Weltkarte online", source.mapOnlineDetail, icon = Icons.Filled.Public) { on -> c.settings.updateSource { it.copy(mapOnlineDetail = on) } }
+    }
+
+    Group("App") {
+        if (update.newer == null) UpdateRows()
+        NavRow("Was ist neu", Icons.Filled.AutoAwesome, AppColors.accent, AppVersion.display) { open(Page.NEWS) }
+        NavRow("Quellen und Lizenzen", Icons.Filled.Public, AppColors.accent) { open(Page.SOURCES) }
+        NavRow("Entwickler", Icons.Filled.Science, AppColors.warning, if (source.replayFileName != null || source.walkingTest) "Testmodus an" else null) { open(Page.DEVELOPER) }
+    }
+}
+
+/** Neue Version laden oder danach suchen. */
+@Composable
+private fun UpdateRows() {
+    val context = LocalContext.current
+    val c = context.container
+    val scope = rememberCoroutineScope()
+    val update by c.updates.state.collectAsState()
+    val u = update.newer
+    if (u != null) {
+        Text("Neu: ${u.number} (Build ${u.build})" + (u.size?.let { " · ${com.greg.skitracker.designsystem.Format.bytes(it)}" } ?: ""),
+            style = MaterialTheme.typography.bodyMedium, color = AppColors.textPrimary)
+        for (n in u.notes.take(6)) Text("• $n", style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
+        ActionRow("Neue Version laden", Icons.Filled.Download) {
+            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(u.download)))
+        }
+    } else {
+        ActionRow(if (update.checking) "Suche …" else "Nach Update suchen", Icons.Filled.Refresh) { scope.launch { c.updates.check(force = true) } }
+        update.checked?.let {
+            Text(
+                if (update.failed) "Gerade nicht erreichbar." else "Aktuell (geprüft ${com.greg.skitracker.designsystem.Format.shortDay(it)}, ${com.greg.skitracker.designsystem.Format.time(it)}).",
+                style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RatingReminderRow() {
+    val c = LocalContext.current.container
+    val on by c.ratingPrompt.reminds.collectAsState()
+    ToggleRow(SettingsItem.RATING_REMINDER.title, on, icon = Icons.Filled.Star) { c.ratingPrompt.setReminds(it) }
+}
+
+@Composable
+private fun RunVoiceRow() {
+    val c = LocalContext.current.container
+    var on by remember { mutableStateOf(c.announcesRuns) }
+    ToggleRow(SettingsItem.RUN_VOICE.title, on, icon = Icons.Filled.Headphones) { on = it; c.announcesRuns = it }
+}
+
+@Composable
+private fun HomeBaseRow() {
+    val c = LocalContext.current.container
+    var base by remember { mutableStateOf(c.wayHome.base) }
+    PickerRow(SettingsItem.HOME_BASE.title, com.greg.skitracker.core.routing.WayHome.Base.entries, base, { it.title }) { base = it; c.wayHome.base = it }
+}
+
+@Composable
+private fun HomeReminderRow() {
+    val c = LocalContext.current.container
+    var on by remember { mutableStateOf(c.wayHome.remind) }
+    ToggleRow(SettingsItem.HOME_REMINDER.title, on, icon = Icons.Filled.Notifications) { on = it; c.wayHome.remind = it }
+}
+
+@Composable
+private fun NavigationVoiceRow() {
+    val c = LocalContext.current.container
+    val state by c.navigation.state.collectAsState()
+    ToggleRow(SettingsItem.NAVIGATION_VOICE.title, state.speaks, icon = Icons.AutoMirrored.Filled.VolumeUp) { c.navigation.setSpeaks(it) }
+}
+
+@Composable
+private fun BackupPage() {
+    val context = LocalContext.current
+    val c = context.container
+    val scope = rememberCoroutineScope()
+    val recording by c.tracking.live.collectAsState()
     var backupMessage by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
 
@@ -198,70 +313,6 @@ private fun MainPage(open: (Page) -> Unit) {
         }
     }
 
-    val update by c.updates.state.collectAsState()
-    val recording by c.tracking.live.collectAsState()
-    LaunchedEffect(Unit) { c.updates.check(recording = recording.isRecording, interval = com.greg.skitracker.infrastructure.UpdateService.SETTINGS_INTERVAL) }
-    Group(
-        "App",
-        footer = "Sucht auf GitHub nach einer neueren Android-Version (beim Öffnen höchstens einmal pro Stunde, nie während einer Aufzeichnung). " +
-            "Das APK lädt der Browser; antippen installiert es. Ein Update geht nur mit demselben Signaturschlüssel wie die installierte App.",
-    ) {
-        val u = update.newer
-        if (u != null) {
-            Text("Neu: ${u.number} (Build ${u.build})" + (u.size?.let { " · ${com.greg.skitracker.designsystem.Format.bytes(it)}" } ?: ""),
-                style = MaterialTheme.typography.bodyMedium, color = AppColors.textPrimary)
-            for (n in u.notes.take(6)) Text("• $n", style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
-            ActionRow("Neue Version laden", Icons.Filled.Download) {
-                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(u.download)))
-            }
-        } else {
-            ActionRow(if (update.checking) "Suche …" else "Nach Update suchen", Icons.Filled.Refresh) { scope.launch { c.updates.check(force = true) } }
-            update.checked?.let {
-                Text(
-                    if (update.failed) "Gerade nicht erreichbar." else "Aktuell (geprüft ${com.greg.skitracker.designsystem.Format.shortDay(it)}, ${com.greg.skitracker.designsystem.Format.time(it)}).",
-                    style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary,
-                )
-            }
-        }
-    }
-
-    Group("Aufzeichnung") {
-        NavRow("Startklar?", Icons.Filled.Checklist, AppColors.success) { nav.push(Screen.Readiness) }
-        NavRow("Akku & GPS", Icons.Filled.BatteryStd, AppColors.success, power.profile.title) { open(Page.POWER) }
-        NavRow("Automatik", Icons.Filled.AutoAwesome, AppColors.accent, automationSummary(automation)) { open(Page.AUTOMATION) }
-        if (c.hasBarometer) {
-            ToggleRow("Barometer benutzen", source.usesBarometer) { on ->
-                c.settings.updateSource { it.copy(usesBarometer = on) }
-                c.tracking.settingsChanged()
-            }
-            Text("Aus: Höhe nur aus dem GPS, wie auf einem Handy ohne Barometer. Gilt sofort.", style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
-        }
-    }
-
-    Group(
-        "Aufkantwinkel & Sprünge",
-        footer = "Misst während der Abfahrten mit Gyroskop und Beschleunigungssensor Aufkantwinkel, Kurven, G-Kraft und Sprünge. " +
-            "Im Lift und in Pausen aus. Kostet etwas Akku (geschätzt 1–3 % pro Skitag); ausschalten spart ihn. Gilt ab der nächsten Aufzeichnung." +
-            when (power.profile) {
-                PowerProfile.BATTERY_SAVER -> " Im Akku-Sparer immer aus."
-                PowerProfile.TECHNIQUE, PowerProfile.PRECISE -> " In „Technik“ und „Maximal“ immer an."
-                PowerProfile.CUSTOM -> " Bei „Benutzerdefiniert“ im eigenen Plan einstellbar."
-                PowerProfile.BALANCED -> ""
-            },
-    ) {
-        ToggleRow("Technik-Analyse", power.motionAnalysis, icon = Icons.Filled.DownhillSkiing, enabled = power.profile == PowerProfile.BALANCED) { on ->
-            c.settings.updatePower { it.copy(motionAnalysis = on) }; c.tracking.settingsChanged()
-        }
-    }
-
-    Group(
-        "Karte",
-        footer = "Offline an Bord: Ischgl im Detail, Alpenraum und die ganze Welt grob. Mit „Weltkarte online“ lädt die Karte außerhalb davon " +
-            "Straßen und Orte aus dem Netz (OpenFreeMap). Die Aufzeichnung braucht nie Netz.",
-    ) {
-        ToggleRow("Weltkarte online", source.mapOnlineDetail, icon = Icons.Filled.Public) { on -> c.settings.updateSource { it.copy(mapOnlineDetail = on) } }
-    }
-
     val auto by c.autoBackup.state.collectAsState()
     val days by c.store.days.collectAsState()
     Group(
@@ -286,48 +337,61 @@ private fun MainPage(open: (Page) -> Unit) {
         }
         gpxMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary) }
     }
+}
 
-    val devPrefs = remember { context.getSharedPreferences("developer", android.content.Context.MODE_PRIVATE) }
-    var devShown by remember { mutableStateOf(devPrefs.getBoolean("shown", false)) }
-    var devTaps by remember { mutableStateOf(0) }
-    // Versteckt wie auf iOS: siebenmal auf die Version tippen. Ein laufender Testmodus bleibt immer sichtbar.
-    if (devShown || source.replayFileName != null || source.walkingTest) Group("Entwickler", footer = "Sensoren live: was die Aufzeichnung bekommt. Fusion A/B: beide Lage-Varianten an einer echten Abfahrt vergleichen. Testmodus: Replays statt echter Sensoren und Test beim Gehen.") {
+/** Alle Neuerungen, nach Version zusammengefasst. */
+@Composable
+private fun NewsPage() {
+    for (release in AppVersion.releases) {
+        Group(if (release.version == AppVersion.NUMBER) "${AppVersion.display}, ${AppVersion.DATE}" else release.version) {
+            for (change in release.changes) Text(change, style = MaterialTheme.typography.bodyMedium, color = AppColors.textPrimary, modifier = Modifier.padding(vertical = 2.dp))
+        }
+    }
+}
+
+/** Woher Karte, Wetter, Lawinenstufe und Betriebsstatus kommen. */
+@Composable
+private fun SourcesPage() {
+    val c = LocalContext.current.container
+    Group("Karte") {
+        for (line in listOfNotNull(
+            "Kartendaten © OpenStreetMap-Mitwirkende, aufbereitet von OpenSkiMap (ODbL).", c.defaultResort?.manifest?.attribution,
+            com.greg.skitracker.core.map.MapStyle.ONLINE_ATTRIBUTION, "Gelände © Mapterhorn, Grundkarte Protomaps.",
+        ).distinct()) SourceLine(line)
+    }
+    Group("Aktuelles") {
+        SourceLine(com.greg.skitracker.core.weather.OpenMeteo.ATTRIBUTION)
+        SourceLine("Lawinenstufe: ${com.greg.skitracker.core.status.AvalancheBulletin.ATTRIBUTION}")
+        SourceLine("Offene Lifte und Pisten: ischgl.com, ohne Gewähr")
+    }
+}
+
+@Composable
+private fun SourceLine(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AppColors.textPrimary, modifier = Modifier.padding(vertical = 2.dp))
+
+@Composable
+private fun DeveloperPage(open: (Page) -> Unit) {
+    val c = LocalContext.current.container
+    val nav = navigator
+    val source by c.settings.source.collectAsState()
+    Group("Sensoren", footer = if (c.hasBarometer) "Barometer aus: Höhe nur aus dem GPS, wie auf einem Handy ohne Barometer. Gilt sofort." else null) {
         NavRow("Sensoren live", Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.SensorDebug) }
-        NavRow("Fusion A/B", Icons.Filled.CompareArrows, AppColors.accent) { nav.push(Screen.FusionCompare) }
+        if (c.hasBarometer) ToggleRow("Barometer benutzen", source.usesBarometer) { on ->
+            c.settings.updateSource { it.copy(usesBarometer = on) }
+            c.tracking.settingsChanged()
+        }
+    }
+    Group("Erkennung") {
         NavRow("Auswertung prüfen", Icons.Filled.Science, AppColors.accent) { nav.push(Screen.ReplayCheck) }
         NavRow("Erkennung ausprobieren", Icons.Filled.Tune, AppColors.accent) { nav.push(Screen.DetectionLab) }
-        NavRow("Protokolle", Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.RecordingLogs) }
+        NavRow("Fusion A/B", Icons.Filled.CompareArrows, AppColors.accent) { nav.push(Screen.FusionCompare) }
+    }
+    Group("Testen und Fehler suchen") {
         NavRow(
             "Testmodus", Icons.Filled.Science, AppColors.warning,
             when { source.replayFileName != null -> "Replay"; source.walkingTest -> "Gehen"; else -> "Aus" },
         ) { open(Page.TEST) }
-    }
-
-    Group("Info") {
-        Text("Kartendaten © OpenStreetMap-Mitwirkende, aufbereitet von OpenSkiMap (ODbL).", style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
-    }
-
-    Group("Diese Version") {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable {
-            devTaps++
-            if (devTaps >= 7) {
-                devTaps = 0
-                devShown = !devShown
-                devPrefs.edit().putBoolean("shown", devShown).apply()
-                android.widget.Toast.makeText(context, if (devShown) "Entwickler-Bereich eingeblendet" else "Entwickler-Bereich ausgeblendet", android.widget.Toast.LENGTH_SHORT).show()
-            }
-        }) {
-            Text("Version ${AppVersion.display}", style = MaterialTheme.typography.titleSmall, color = AppColors.textPrimary)
-            Spacer(Modifier.weight(1f))
-            Text(AppVersion.DATE, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
-        }
-        for (change in AppVersion.changes) {
-            Row {
-                Icon(Icons.Filled.Check, null, tint = AppColors.textSecondary, modifier = Modifier.size(16.dp).padding(top = 2.dp))
-                Spacer(Modifier.width(Spacing.xs))
-                Text(change, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
-            }
-        }
+        NavRow("Protokolle", Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.RecordingLogs) }
     }
 }
 
@@ -390,6 +454,22 @@ private fun PowerPage() {
                     update { it.copy(customPlan = it.plan(it.profile), profile = PowerProfile.CUSTOM) }
                 }
             }
+        }
+    }
+
+    Group(
+        "Aufkantwinkel & Sprünge",
+        footer = "Misst während der Abfahrten mit Gyroskop und Beschleunigungssensor Aufkantwinkel, Kurven, G-Kraft und Sprünge. " +
+            "Im Lift und in Pausen aus. Kostet etwas Akku (geschätzt 1–3 % pro Skitag); ausschalten spart ihn. Gilt ab der nächsten Aufzeichnung." +
+            when (power.profile) {
+                PowerProfile.BATTERY_SAVER -> " Im Akku-Sparer immer aus."
+                PowerProfile.TECHNIQUE, PowerProfile.PRECISE -> " In „Technik“ und „Maximal“ immer an."
+                PowerProfile.CUSTOM -> " Bei „Benutzerdefiniert“ im eigenen Plan einstellbar."
+                PowerProfile.BALANCED -> ""
+            },
+    ) {
+        ToggleRow("Technik-Analyse", power.motionAnalysis, icon = Icons.Filled.DownhillSkiing, enabled = power.profile == PowerProfile.BALANCED) { on ->
+            c.settings.updatePower { it.copy(motionAnalysis = on) }; c.tracking.settingsChanged()
         }
     }
 
@@ -548,19 +628,6 @@ private fun AutomationPage() {
             ValueLine("Nach Abbruch weiter aufzeichnen", if (background) "an" else "Einschalten")
         }
     }
-    var homeBase by remember { mutableStateOf(c.wayHome.base) }
-    var homeRemind by remember { mutableStateOf(c.wayHome.remind) }
-    Group(
-        "Am Berg",
-        footer = "Für den letzten Heimweg: Skitracker rechnet aus Betriebszeiten und Pisten, bis wann du spätestens los musst. " +
-            "Die Erinnerung kommt 30 Minuten vorher, nur während einer Aufzeichnung. " +
-            "Die Ansage im Lift nennt Länge, Höhenmeter und Spitze der letzten Abfahrt, auch wenn das Handy in der Tasche steckt.",
-    ) {
-        PickerRow("Zuhause", com.greg.skitracker.core.routing.WayHome.Base.entries, homeBase, { it.title }) { b -> homeBase = b; c.wayHome.base = b }
-        ToggleRow("Heimweg-Erinnerung", homeRemind) { on -> homeRemind = on; c.wayHome.remind = on }
-        var runVoice by remember { mutableStateOf(c.announcesRuns) }
-        ToggleRow("Abfahrt im Lift ansagen", runVoice) { on -> runVoice = on; c.announcesRuns = on }
-    }
 }
 
 private val speeds = listOf("1×" to 1.0, "60×" to 60.0, "300×" to 300.0, "Sofort" to 0.0)
@@ -627,16 +694,14 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
 
 /** Treffer: Schalter der Hauptseite direkt bedienbar, alles andere als Link an seinen Ort. */
 @Composable
-private fun SearchResults(query: String, open: (Page) -> Unit, clear: () -> Unit) {
+private fun SearchResults(query: String, open: (Page) -> Unit) {
     val context = LocalContext.current
     val c = context.container
     val nav = navigator
     val power by c.settings.power.collectAsState()
     val source by c.settings.source.collectAsState()
     val auto by c.autoBackup.state.collectAsState()
-    val developer = remember { context.getSharedPreferences("developer", Context.MODE_PRIVATE).getBoolean("shown", false) } ||
-        source.replayFileName != null || source.walkingTest
-    val hits = remember(query, developer) { SettingsItem.matching(query, developer).filter { it != SettingsItem.BAROMETER || c.hasBarometer } }
+    val hits = remember(query) { SettingsItem.matching(query).filter { it != SettingsItem.BAROMETER || c.hasBarometer } }
     if (hits.isEmpty()) {
         Text("Keine Einstellung zu „${query.trim()}“.", style = MaterialTheme.typography.bodyMedium, color = AppColors.textSecondary,
             modifier = Modifier.padding(Spacing.s))
@@ -647,11 +712,17 @@ private fun SearchResults(query: String, open: (Page) -> Unit, clear: () -> Unit
             SettingsItem.BAROMETER -> ToggleRow(item.title, source.usesBarometer) { on ->
                 c.settings.updateSource { it.copy(usesBarometer = on) }; c.tracking.settingsChanged()
             }
-            SettingsItem.MOTION_ANALYSIS -> ToggleRow(item.title, power.motionAnalysis, icon = Icons.Filled.DownhillSkiing, enabled = power.profile == PowerProfile.BALANCED) { on ->
-                c.settings.updatePower { it.copy(motionAnalysis = on) }; c.tracking.settingsChanged()
-            }
             SettingsItem.MAP_ONLINE -> ToggleRow(item.title, source.mapOnlineDetail, icon = Icons.Filled.Public) { on -> c.settings.updateSource { it.copy(mapOnlineDetail = on) } }
             SettingsItem.AUTO_BACKUP -> ToggleRow(item.title, auto.enabled, icon = Icons.Filled.Upload) { on -> c.autoBackup.setEnabled(on) }
+            SettingsItem.RATING_REMINDER -> RatingReminderRow()
+            SettingsItem.RUN_VOICE -> RunVoiceRow()
+            SettingsItem.HOME_BASE -> HomeBaseRow()
+            SettingsItem.HOME_REMINDER -> HomeReminderRow()
+            SettingsItem.NAVIGATION_VOICE -> NavigationVoiceRow()
+            SettingsItem.UPDATE -> UpdateRows()
+            SettingsItem.BACKUP -> NavRow(item.title, Icons.Filled.Upload, AppColors.success) { open(Page.BACKUP) }
+            SettingsItem.WHATS_NEW -> NavRow(item.title, Icons.Filled.AutoAwesome, AppColors.accent, AppVersion.display) { open(Page.NEWS) }
+            SettingsItem.SOURCES -> NavRow(item.title, Icons.Filled.Public, AppColors.accent) { open(Page.SOURCES) }
             SettingsItem.POWER -> NavRow(item.title, Icons.Filled.BatteryStd, AppColors.success, power.profile.title) { open(Page.POWER) }
             SettingsItem.READINESS -> NavRow(item.title, Icons.Filled.Checklist, AppColors.success) { nav.push(Screen.Readiness) }
             SettingsItem.AUTOMATION -> NavRow(item.title, Icons.Filled.AutoAwesome, AppColors.accent) { open(Page.AUTOMATION) }
@@ -661,15 +732,7 @@ private fun SearchResults(query: String, open: (Page) -> Unit, clear: () -> Unit
             SettingsItem.REPLAY_CHECK -> NavRow(item.title, Icons.Filled.Science, AppColors.accent) { nav.push(Screen.ReplayCheck) }
             SettingsItem.DETECTION_LAB -> NavRow(item.title, Icons.Filled.Tune, AppColors.accent) { nav.push(Screen.DetectionLab) }
             SettingsItem.LOGS -> NavRow(item.title, Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.RecordingLogs) }
-            else -> {
-                val where = item.page
-                if (where != null) {
-                    NavRow(item.title, Icons.Filled.Search, AppColors.accent, where.title) { open(Page.valueOf(where.name)) }
-                } else {
-                    // Aktionen der Hauptseite (Update, Backup, Version): dort zeigen, wo sie stehen
-                    NavRow(item.title, Icons.Filled.Search, AppColors.accent, "Einstellungen") { clear() }
-                }
-            }
+            else -> item.page?.let { where -> NavRow(item.title, Icons.Filled.Search, AppColors.accent, where.title) { open(Page.valueOf(where.name)) } }
         }
     }
 }

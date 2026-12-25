@@ -45,6 +45,7 @@ import com.greg.skitracker.designsystem.RoundIconButton
 import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.Sticker
 import com.greg.skitracker.features.element.ElementDetailContent
+import com.greg.skitracker.features.element.shortTitleForGroup
 
 /** Ganz aufgezogen bleibt oben ein Streifen Karte stehen. */
 private const val LARGE = 0.92f
@@ -95,7 +96,7 @@ fun ElementSheet(groupKey: String?, onClose: () -> Unit, onMarker: (GeoPoint?) -
                     Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.xs),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s),
                 ) {
-                    Text(resort.titleForGroup(groupKey), Modifier.weight(1f), style = AppText.title, color = AppColors.textPrimary, maxLines = 2)
+                    Text(resort.shortTitleForGroup(groupKey), Modifier.weight(1f), style = AppText.title, color = AppColors.textPrimary, maxLines = 2)
                     RoundIconButton(Icons.Filled.Close, "Schließen", onClose, size = 40.dp)
                 }
             }

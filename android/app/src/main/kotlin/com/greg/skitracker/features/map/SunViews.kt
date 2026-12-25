@@ -57,7 +57,6 @@ import com.greg.skitracker.core.sun.SunText
 import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.AppText
-import com.greg.skitracker.designsystem.Banner
 import com.greg.skitracker.designsystem.BigNumber
 import com.greg.skitracker.designsystem.Format
 import com.greg.skitracker.designsystem.Radius
@@ -92,10 +91,15 @@ fun rememberSunOverlay(): SunSnapshot? {
 
 /** Knopf „Sonne auf den Pisten“ (Karte und Pistenplan). */
 @Composable
-fun SunButton(dark: Boolean = false) {
+fun SunButton(dark: Boolean = false, inBar: Boolean = false) {
     val sun = LocalContext.current.container.sun
     val on by sun.isOn.collectAsState()
-    RoundIconButton(
+    if (inBar) com.greg.skitracker.designsystem.MapControlButton(
+        if (on) Icons.Filled.WbSunny else Icons.Outlined.WbSunny,
+        if (on) "Sonne auf den Pisten: an" else "Sonne auf den Pisten: aus",
+        tint = if (on) AppColors.accent else AppColors.textPrimary,
+    ) { sun.setOn(!on) }
+    else RoundIconButton(
         if (on) Icons.Filled.WbSunny else Icons.Outlined.WbSunny,
         if (on) "Sonne auf den Pisten: an" else "Sonne auf den Pisten: aus",
         { sun.setOn(!on) },
@@ -123,7 +127,7 @@ fun SunChip() {
     val (text, icon) = when {
         p != null -> "${SunText.time(p)} Uhr: $count sonnig" to Icons.Filled.WbSunny
         s.sun.elevation <= 0 -> "Sonne ist weg" to Icons.Filled.DarkMode
-        SunService.isOvercast(weather, sun.now) -> "Bewölkt, sonst $count sonnig" to Icons.Filled.Cloud
+        SunService.isOvercast(weather, sun.now) -> "Bewölkt" to Icons.Filled.Cloud
         else -> (if (count == 1) "1 Piste sonnig" else "$count Pisten sonnig") to Icons.Filled.WbSunny
     }
     Row(
@@ -198,13 +202,11 @@ fun SunSection(day: SunDay) {
         SectionTitle("Sonne heute")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Icon(if (day.isSunny(shown)) Icons.Filled.WbSunny else Icons.Filled.FilterDrama, null, Modifier.size(18.dp), tint = AppColors.textPrimary)
-            Text(SunText.status(day, now, preview), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+            // Nur wenn die Piste jetzt sonst in der Sonne läge (nachts oder im Schatten verdecken Wolken nichts)
+            val clouded = preview == null && day.isSunny(now) && SunService.isOvercast(weather, now)
+            Text(if (clouded) "Gerade verdecken Wolken die Sonne" else SunText.status(day, now, preview), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
         }
         if (day.shares.isNotEmpty()) SunDayBar(day, shown, Modifier.padding(vertical = Spacing.s))
-        // Nur wenn die Piste jetzt sonst in der Sonne läge (nachts oder im Schatten verdecken Wolken nichts)
-        if (preview == null && day.isSunny(now) && SunService.isOvercast(weather, now)) {
-            Banner("Gerade verdecken Wolken die Sonne.", AppColors.accent, Icons.Filled.Cloud)
-        }
         StatGrid(
             listOf(
                 "Sonne heute" to Format.hoursMinutes(day.total),

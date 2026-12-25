@@ -40,7 +40,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Navigation auf der Piste](navigation.md) | ✅ | ✅ |
 | [Freunde-Profile, Rangliste und Beispielfreund](crew.md) | ✅ | ✅ |
 | [Live-Crew: Freunde live auf der Karte](live-crew.md) | ✅ | ✅ |
-| [Pisten bewerten](piste-ratings.md) | ✅ | ⏳ |
+| [Pisten bewerten](piste-ratings.md) | ✅ | ✅ |
 | [Abfahrt im Lift ansagen](run-voice.md) | ✅ | ✅ |
 | [Tempo am Sperrbildschirm](lock-screen.md) | ✅ | ✅ |
 | [Offene Lifte und Pisten, Lawinenstufe](resort-status.md) | ✅ | ✅ |

@@ -139,10 +139,24 @@ class AppContainer(val context: Context) {
     /** Live-Positionen der Crew über den eigenen Server. */
     val crewLive = CrewLive(File(context.filesDir, "crew-live.json"), scope).also { live ->
         live.ownRatings = { ratings.shared }
-        ratings.onChanged = { live.ratingsChanged() }
+        ratings.onChanged = { live.ratingsChanged(); ratingPrompt.ratingsChanged() }
     }
 
     private val navPrefs = context.getSharedPreferences("navigation", Context.MODE_PRIVATE)
+
+    /** Fragt gleich nach der Abfahrt nach Sternen (Tafel und Mitteilung). */
+    val ratingPrompt: com.greg.skitracker.core.crew.RatingPromptService = com.greg.skitracker.core.crew.RatingPromptService(
+        navPrefs.getBoolean("ratingAfterRun", true),
+        saveReminds = { on -> navPrefs.edit().putBoolean("ratingAfterRun", on).apply() },
+    ).also { p ->
+        p.rated = { ratings.book.ratings.keys }
+        p.notify = { key, followUp ->
+            // Bei offener App stehen die Sterne auf der Tafel; ein Replay soll niemanden stören.
+            val piste = defaultResort?.pisteForGroup(key)
+            if (piste != null && (followUp || !tracking.isUIVisible) && settings.source.value.replayFileName == null) Notifications.rate(context, piste, silent = followUp)
+        }
+        p.withdraw = { Notifications.clearRate(context) }
+    }
 
     /** Navigation auf der Piste (offline). */
     val navigation = NavigationService(
@@ -212,6 +226,7 @@ class AppContainer(val context: Context) {
         val t = System.currentTimeMillis() / 1000.0
         if (t - lastPocketTick < 3) return
         lastPocketTick = t
+        ratingPrompt.update(tracking.currentDescent())
         scope.launch {
             val location = tracking.latestLocation()?.first?.coordinate ?: return@launch
             if (navigation.state.value.isActive) navigation.update(location)
@@ -224,6 +239,7 @@ class AppContainer(val context: Context) {
         private set
 
     init {
+        tracking.isUIVisible = false   // erst die MainActivity macht sichtbar; nach einem Neustart des Dienstes gibt es keine
         tracking.trackingMode = { if (settings.source.value.walkingTest) TrackingMode.WALKING_TEST else TrackingMode.SKI }
         tracking.powerSettings = { settings.power.value }
         // Replays bringen ihr eigenes Barometer mit und sagen nichts über dieses Handy
@@ -276,10 +292,14 @@ class AppContainer(val context: Context) {
                 RawSensorRecorder(assets.replayDirectory, System.currentTimeMillis() / 1000.0)
             } else null
         }
+        tracking.onRunFinished = { segments, points ->
+            defaultResort?.let { resort -> scope.launch { if (tracking.isRecording) ratingPrompt.runFinished(segments, points, tracking.currentDescent(), resort) } }
+        }
         tracking.fusion = fusion
         tracking.deviceState = { deviceState() }
         tracking.onDayFinished = {
             com.greg.skitracker.services.RecordingGuard.end(context)
+            ratingPrompt.reset()
             settings.updatePower { it.copy(maximumForDay = null) }
             scope.launch { autoBackup.run() }
         }

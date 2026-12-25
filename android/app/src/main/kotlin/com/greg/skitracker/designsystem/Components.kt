@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Shape
@@ -31,6 +32,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -198,6 +201,43 @@ fun RoundIconButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, tint = if (dark) AppColors.marker else tint, modifier = Modifier.size(size * 0.45f))
+    }
+}
+
+/** Karte zum Aufklappen: Titel, kurze Angabe rechts, Inhalt erst auf Antippen (wie `FoldCard` auf iOS). */
+@Composable
+fun FoldCard(title: String, summary: String? = null, initiallyOpen: Boolean = false, padding: Dp = Spacing.m, content: @Composable ColumnScope.() -> Unit) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable(title) { androidx.compose.runtime.mutableStateOf(initiallyOpen) }
+    AppCard(padding = padding) {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            Text(title, Modifier.weight(1f), style = AppText.headline, color = AppColors.textPrimary)
+            summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AppColors.textSecondary, maxLines = 1) }
+            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (open) "Einklappen" else "Aufklappen", tint = AppColors.textSecondary)
+        }
+        if (open) content()
+    }
+}
+
+/** Knöpfe auf der Karte in einer Leiste (wie `MapControls` auf iOS), mit Strich dazwischen. */
+@Composable
+fun MapControls(buttons: List<@Composable () -> Unit>, modifier: Modifier = Modifier) {
+    Column(modifier.padding(end = Sticker.offset, bottom = Sticker.offset).width(48.dp).sticker(RoundedCornerShape(24.dp), AppColors.surface).clip(RoundedCornerShape(24.dp)),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        buttons.forEachIndexed { i, button ->
+            if (i > 0) Box(Modifier.size(28.dp, com.greg.skitracker.core.map.ControlColumn.SEPARATOR.dp).background(AppColors.stroke))
+            button()
+        }
+    }
+}
+
+/** Ein Knopf in [MapControls]. */
+@Composable
+fun MapControlButton(icon: ImageVector, description: String, tint: Color = AppColors.textPrimary, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp, com.greg.skitracker.core.map.ControlColumn.BUTTON_HEIGHT.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, description, tint = tint, modifier = Modifier.size(22.dp))
     }
 }
 

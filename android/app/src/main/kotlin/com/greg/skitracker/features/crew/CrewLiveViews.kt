@@ -73,6 +73,7 @@ import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.AppText
 import com.greg.skitracker.designsystem.Banner
+import com.greg.skitracker.designsystem.FoldCard
 import com.greg.skitracker.designsystem.PrimaryButton
 import com.greg.skitracker.designsystem.Radius
 import com.greg.skitracker.designsystem.RoundIconButton
@@ -115,15 +116,8 @@ fun CrewLiveSection() {
                 }
                 if (live.friends.isEmpty()) Note("Noch bist du allein. Zeig den QR-Code oder schick den Link.")
                 for (f in live.friends) {
+                    if (f.id != live.friends.first().id) HorizontalDivider(color = AppColors.stroke)
                     FriendRow(f, live, onRemove = { removing = f }, onShow = { c.router.tab = AppTab.Today }, onOpen = { nav.push(com.greg.skitracker.app.Screen.FriendProfile(f.id)) }, onGuide = { p -> c.router.guide(com.greg.skitracker.core.routing.NavigationService.Goal.Point(p, f.name)) })
-                    HorizontalDivider(color = AppColors.stroke)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Meine Position teilen", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-                        Text(if (live.isHidden) "Du bist unsichtbar" else "Bei laufendem Skitag oder offener Karte", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                    }
-                    Switch(!live.isHidden, { c.crewLive.setHidden(!it) }, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
                 }
             }
         } else {
@@ -132,8 +126,17 @@ fun CrewLiveSection() {
                 Note("Lade deine Freunde ein, dann seht ihr euch gegenseitig live auf der Karte und im Pistenplan. Ohne Konto, mit iPhone und Android.")
             }
         }
-        if (live.isMember) MeetingPointCard()
-        PrimaryButton(if (live.isMember) "Freund einladen" else "Freunde einladen", Modifier.fillMaxWidth(), Icons.Filled.QrCode) { inviting = true }
+        // Mit Freunden sind Treffpunkt und Einladen gleich wichtig, ohne zählt nur das Einladen.
+        if (live.isMember && live.friends.isNotEmpty() && live.meetingPoint == null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                MeetingPointButton("Treffpunkt", Modifier.weight(1f))
+                SecondaryButton("Einladen", Modifier.weight(1f), Icons.Filled.QrCode) { inviting = true }
+            }
+        } else {
+            if (live.meetingPoint != null) MeetingPointCard()
+            if (live.friends.isNotEmpty()) SecondaryButton("Freund einladen", Modifier.fillMaxWidth(), Icons.Filled.QrCode) { inviting = true }
+            else PrimaryButton(if (live.isMember) "Freund einladen" else "Freunde einladen", Modifier.fillMaxWidth(), Icons.Filled.QrCode) { inviting = true }
+        }
         if (!live.isMember) SecondaryButton("Einladung einfügen", Modifier.fillMaxWidth(), Icons.Filled.ContentPaste) { paste() }
         (message ?: live.notice)?.let { Banner(it, AppColors.accentText, Icons.Filled.Info) }
     }
@@ -150,6 +153,45 @@ fun CrewLiveSection() {
         }
     }
     removing?.let { f -> Confirm("${f.name} entfernen?", null, "Entfernen", { removing = null }) { run { c.crewLive.remove(f) } } }
+}
+
+/** Was die Crew von dir sieht, zugeklappt, weil man es selten ändert. Ist etwas aus, steht es schon in der Zeile. */
+@Composable
+fun CrewSharingCard() {
+    val c = LocalContext.current.container
+    val live by c.crewLive.state.collectAsState()
+    val crew by c.crew.state.collectAsState()
+    val ratings by c.ratings.state.collectAsState()
+    val demo = @Composable {
+        SharingToggle("Beispielfreund Alex", "Fährt zum Ausprobieren mit", c.crew.showsDemo(live.isMember)) { c.crew.setShowDemoFriend(it) }
+    }
+    if (!live.isMember) {
+        AppCard(padding = Spacing.m) { demo() }
+        return
+    }
+    val summary = when {
+        live.isHidden -> "Unsichtbar"
+        crew.sharesStats && ratings.isShared -> "Alles"
+        else -> "Teilweise"
+    }
+    FoldCard("Was die Crew sieht", summary) {
+        SharingToggle("Meine Position", if (live.isHidden) "Du bist unsichtbar" else "Bei laufendem Skitag oder offener Karte", !live.isHidden) { c.crewLive.setHidden(!it) }
+        SharingToggle("Meine Werte", "Skitage, Abfahrten, Tempo und Pisten", crew.sharesStats) { c.crew.setSharesStats(it) }
+        SharingToggle("Meine Bewertungen", "Sterne, Kommentare und Zustand der Pisten", ratings.isShared) { c.ratings.setShared(it) }
+        HorizontalDivider(color = AppColors.stroke)
+        demo()
+    }
+}
+
+@Composable
+private fun SharingToggle(title: String, detail: String, isOn: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+            Text(detail, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+        }
+        Switch(isOn, onChange, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
+    }
 }
 
 @Composable

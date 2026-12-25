@@ -10,7 +10,7 @@ E-Mail, zwischen iPhone und Android. Dahinter steht ein kleiner eigener Server (
 - **Crew:** Alle in einer Crew sehen einander (höchstens 12). Man ist in höchstens einer. Wer sie gründet (die erste
   Einladung genügt), darf andere entfernen.
 - **Profil → Crew**, ganz oben: ohne Crew „Freunde einladen“ und „Einladung einfügen“ (Zwischenablage). Mit Crew die
-  Liste mit Stand je Freund, Knopf zur Karte, Schalter **„Meine Position teilen“** (seit iOS 4.83 mit den anderen Schaltern in der Tafel „Was die Crew sieht“), Crew verlassen.
+  Liste mit Stand je Freund, Knopf zur Karte, Schalter **„Meine Position teilen“** (seit 4.83 mit den anderen Schaltern in der Tafel „Was die Crew sieht“), Crew verlassen.
 - **Einladen:** QR-Code und „Link schicken“. Gilt 24 Stunden und für eine Person. Tritt jemand bei, solange die Ansicht
   offen ist, kommt „X ist dabei!“ und gleich der nächste Code.
 - **Name:** Solange er noch „Ich“ ist, fragen Einladen und Beitreten zuerst nach einem Namen.

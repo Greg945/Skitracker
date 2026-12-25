@@ -53,6 +53,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".services.RatePisteReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".services.RecordingGuardReceiver"
             android:exported="false" />
 

@@ -349,6 +349,20 @@ private fun RatingEditor(key: String, title: String, onDismiss: () -> Unit) {
 
 private const val RATE_LIMIT = 4
 
+/** Eine Zeile Sterne unter der letzten Abfahrt; ist die erste Piste bewertet, kommt die zweite. */
+@Composable
+fun RateRunRow(keys: List<String>) {
+    val c = LocalContext.current.container
+    val own by c.ratings.state.collectAsState()
+    val key = keys.firstOrNull { it !in own.book.ratings } ?: keys.lastOrNull() ?: return
+    val piste = c.defaultResort?.pisteForGroup(key) ?: return
+    Row(Modifier.fillMaxWidth().semantics { contentDescription = "Wie war ${piste.title}?" }, verticalAlignment = Alignment.CenterVertically) {
+        PisteNumber(piste.ref ?: "?", piste.difficulty)
+        Spacer(Modifier.weight(1f))
+        StarPicker(own.book.ratings[key]?.stars, 26.dp) { c.ratings.rate(key, it) }
+    }
+}
+
 /**
  * Die gefahrenen Pisten eines Tages, die noch keine Bewertung haben, zum schnellen Durchtippen. [keys] ist beim Öffnen
  * festgelegt, sonst verschwindet eine Zeile unter dem Finger.

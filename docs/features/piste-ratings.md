@@ -1,6 +1,6 @@
 # Pisten bewerten
 
-**Stand:** iOS ✅ seit 4.82 (Build 122), Frage gleich nach der Abfahrt seit 4.83 · Android ⏳ (alte Versionen ignorieren die Bewertungen, Freunde mit Android sehen und schicken noch keine)
+**Stand:** iOS ✅ seit 4.82 (Build 122), Frage gleich nach der Abfahrt seit 4.83 · Android ✅ seit 4.82 (Build 122), Frage nach der Abfahrt seit 4.83
 
 ## Was es tut
 Pisten Sterne geben, dazu Eigenschaften und einen Kommentar, und sehen, was die eigene Crew sagt. Daraus entstehen eine
@@ -22,7 +22,7 @@ Bestenliste, Tipps für neue Pisten und der Zustand von heute.
   „Nach Sternen fragen“ ab (Einstellungen → Nach der Abfahrt, Standard an). Replays schicken keine Mitteilung.
 - **Nach dem Skitag** (Rückblick) und im Tagesdetail: die gefahrenen Pisten mit Nummer ohne eigene Bewertung, meistgefahrene
   zuerst, erst 4, dann alle. Eine bewertete Zeile bleibt stehen, bis man die Ansicht neu öffnet. Nicht beim Test Gehen.
-- **Berg → Pisten & Lifte → „Alle Pisten“:** Gefahrene Pisten mit eigener Bewertung zeigen ihre Sterne statt des Hakens (seit iOS 4.84).
+- **Berg → Pisten & Lifte → „Alle Pisten“:** Gefahrene Pisten mit eigener Bewertung zeigen ihre Sterne statt des Hakens (seit 4.84).
 - **Berg → Pisten & Lifte → „Bewertungen“:**
   - *Beste:* alle bewerteten Pisten nach Schnitt; bei gleichem Schnitt zählen mehr Stimmen.
   - *Tipps für dich:* Schnitt der Freunde mindestens 4 Sterne, selbst weder gefahren noch bewertet.
@@ -44,12 +44,14 @@ Bestenliste, Tipps für neue Pisten und der Zustand von heute.
   `CrewLiveService.syncRatings`,
   `Core/Crew/RatingPrompt.swift` (Regeln der Frage), `Services/RatingPromptService.swift`, `Shared/RatePisteIntent.swift`, `Core/Crew/DemoFriend.swift` (Alex), `Features/Ratings/`
 - Server: `server/src/crew.ts` (`ratings`)
-- Android: –
+- Android: `core/crew/PisteRating.kt`, `core/crew/RatingPrompt.kt`, `core/crew/CrewLive.kt` (Abgleich), `features/ratings/`, `services/Notifications.kt` (`rate`)
 
 ## Plattform-Unterschiede
-Sterne am Sperrbildschirm sind auf iOS Teil der Live-Aktivität; auf Android gehören sie als Knöpfe in die dauerhafte Mitteilung.
+Sterne am Sperrbildschirm sind auf iOS Teil der Live-Aktivität; auf Android kommt
+eine eigene Mitteilung „Wie war Piste 11?“ mit fünf antippbaren Sternen, auch am Sperrbildschirm, weil Android an der dauerhaften Mitteilung höchstens drei Knöpfe
+erlaubt. Bei zwei Pisten fragt dieselbe Mitteilung danach leise nach der zweiten. Zeigt das Handy am Sperrbildschirm keine Inhalte, muss man es entsperren.
 Offen am iPhone: wie viele der fünf Knöpfe iOS in der Mitteilung zeigt und ob die Sterne ohne Entsperren wirken.
 
 ## Tests
 `RatingPromptTests` (wann und welche Pisten gefragt werden, nur einmal, Ablauf), `PisteRatingTests` (Format, Zustand, Schnitt, Tipps, Speicher, Backup), `LiveCrewTests` (Ankommen, Abschalten, nur bei Änderung, ohne Netz, Größe),
-`RoutingAndCrewTests` (Alex bewertet nur echte Pisten), `server/test/crew.test.ts` („ratings“), UI-Test `testRatings`.
+`RoutingAndCrewTests` (Alex bewertet nur echte Pisten), `server/test/crew.test.ts` („ratings“), UI-Test `testRatings`. Android: `RatingPromptTest`, `PisteRatingTest`, `LiveCrewTest`.

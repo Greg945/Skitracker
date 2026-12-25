@@ -104,10 +104,11 @@ class TrackingSession(
         val currentPiste: String? = null,
     ) {
         val isRecording: Boolean get() = state == State.RECORDING
-        val summary: DaySummary get() = DaySummary(segments)
+        /** Zu [segments], einmal gerechnet: Die Tafel fragt mehrmals je Zeichnen danach. */
+        val summary: DaySummary by lazy(LazyThreadSafetyMode.PUBLICATION) { DaySummary(segments) }
         /** Höhenmeter bergab auf Ski: die Summe der Abfahrten bis jetzt, wie später im Verlauf (iOS 4.75). Ohne Gondel ins Tal, Auto und Skibus. */
         val skiDescent: Double get() = if (mode == TrackingMode.SKI && segments.isNotEmpty())
-            segments.filter { it.kind == SegmentKind.RUN }.sumOf { it.descent } else metrics.descent
+            summary.runs.sumOf { it.descent } else metrics.descent
         /** Was man gerade macht (letzter Abschnitt). Kurz nach dem Einsteigen gilt die Fahrt in der Erkennung noch als Gehen; folgt man einer
          *  Trasse bergauf, ist es der Lift (iOS 4.76). */
         val currentActivity: SegmentKind? get() = if (!isRecording) null else if (liftStatus != null) SegmentKind.LIFT else segments.lastOrNull()?.kind
@@ -160,6 +161,11 @@ class TrackingSession(
     /** Wann im Lift als Nächstes nach einer Abfahrt zum Ansagen gesehen wird, und wie oft noch. */
     private var pendingAnnouncement: Pair<Time, Int>? = null
     private var announcedRun: Time? = null
+    /** Eine Abfahrt ist sicher zu Ende (Anstehen, Lift, längere Pause), auch in der Tasche: Abschnitte ab dieser Abfahrt und alle Punkte (iOS 4.83).
+     *  Läuft unter der Sperre: nur anstoßen. */
+    @Volatile var onRunFinished: ((List<Segment>, List<TrackPoint>) -> Unit)? = null
+    private var pendingFinish: Pair<Time, Int>? = null
+    private var finishedRun: Time? = null
     var battery: BatteryMeter? = null
     var makeRecorder: () -> RawSensorRecorder? = { null }
     /** Fusion je Abfahrt; null = keine. */
@@ -290,6 +296,9 @@ class TrackingSession(
         publish()
     }
 
+    /** Höhenmeter bergab bis jetzt, auch im Hintergrund frisch. */
+    fun currentDescent(): Double = synchronized(lock) { engine.metrics.descent }
+
     /** Alle Punkte des laufenden Tages (Kopie, für die Karte). */
     fun livePoints(): List<TrackPoint> = synchronized(lock) { dayPoints.toList() }
 
@@ -342,6 +351,8 @@ class TrackingSession(
             remindedToStop = false
             pendingAnnouncement = null
             announcedRun = null
+            pendingFinish = null
+            finishedRun = null
             try {
                 mode = trackingMode()
                 engine = TrackingEngine(trackingTuning(mode))
@@ -595,8 +606,11 @@ class TrackingSession(
             if (wasMoving && policy.state == PowerPolicy.State.LIFT) fuseFinishedRun(event.timestamp)
             pendingAnnouncement = if (policy.state == PowerPolicy.State.LIFT && mode == TrackingMode.SKI)
                 (event.timestamp + announcementTuning.delay) to announcementTuning.tries else null
+            // Beim Umsteigen vom Anstehen in den Lift bleibt die Frage offen, erst in Fahrt verfällt sie.
+            pendingFinish = if (policy.state != PowerPolicy.State.MOVING && mode == TrackingMode.SKI) (event.timestamp + FINISH_DELAY) to FINISH_TRIES else null
         }
         checkAnnouncement(event.timestamp)
+        checkFinishedRun(event.timestamp)
         engine.process(event)?.let { point ->
             dayPoints.add(point)
             technique = technique.adding(point, mode.trackingTuning.motion)
@@ -726,6 +740,22 @@ class TrackingSession(
         announce(run.text)
     }
 
+    /** Alle 20 s nachsehen, bis die Abfahrt fest zu Ende ist, höchstens 4 Minuten je Halt. */
+    private fun checkFinishedRun(time: Time) {
+        val pending = pendingFinish ?: return
+        if (time < pending.first) return
+        pendingFinish = null
+        val callback = onRunFinished ?: return
+        val segments = detectSegments()
+        val index = com.greg.skitracker.core.crew.RatingPrompt.finishedRun(segments)
+        if (index == null || segments[index].start == finishedRun) {
+            if (pending.second > 1) pendingFinish = (time + FINISH_DELAY) to pending.second - 1
+            return
+        }
+        finishedRun = segments[index].start
+        callback(segments.drop(index), dayPoints.toList())
+    }
+
     private fun isOnMountain(): Boolean {
         val level = valleyLevel ?: return false
         if (mode != TrackingMode.SKI) return false
@@ -824,6 +854,9 @@ class TrackingSession(
         const val FALL_ANSWER_TIME = 90.0
         /** Live-Erkennung höchstens so oft, s. */
         const val DETECTION_INTERVAL = 3.0
+        /** Nach dem Anhalten so oft (s) nachsehen, ob die Abfahrt zu Ende ist, und wie oft höchstens. */
+        const val FINISH_DELAY = 20.0
+        const val FINISH_TRIES = 12
         /** Speichern spätestens nach so vielen Sekunden bzw. Punkten. */
         const val FLUSH_INTERVAL = 30.0
         const val FLUSH_POINT_LIMIT = 300

@@ -7,7 +7,7 @@ Findet jede Einstellung über ein Suchfeld, auch auf Unterseiten.
 
 ## Verhalten
 - Suchfeld oben in den Einstellungen, immer sichtbar. Leer = normale Ansicht.
-- **Gruppen** (seit iOS 4.83): Skitag, Nach der Abfahrt, Unterwegs, Daten und Karte, App. „Skitage sichern“ und „Entwickler“ (Sensoren, Testmodus, Diagnose) sind
+- **Gruppen** (seit 4.83): Skitag, Nach der Abfahrt, Unterwegs, Daten und Karte, App. „Skitage sichern“ und „Entwickler“ (Sensoren, Testmodus, Diagnose) sind
   eigene Unterseiten. Ein verfügbares Update steht ganz oben, sonst nur eine Zeile unter „App“.
 - Gesucht wird in Titel und Stichwörtern (z. B. „Batterie“ findet Genauigkeit & Akku, „Höhenmeter“ das Barometer). Groß/klein und
   Umlaut-Punkte sind egal; bei mehreren Wörtern müssen alle vorkommen. Treffer im Titel stehen oben.

@@ -7,8 +7,8 @@ Sagt, was heute offen ist und wie hoch die Lawinengefahr ist.
 
 ## Verhalten
 - Berg → **Übersicht**, ganz oben: „44 von 46 Lifte offen“, „53 von 64 Pisten offen“ mit Uhrzeit des Stands. Antippen zeigt,
-  was zu ist, und die Betriebszeiten der offenen Lifte, gleiche Zeiten zusammengefasst (seit iOS 4.84).
-- Berg → Pisten & Lifte → „Alle Pisten“: Eine noch nicht gefahrene Piste, die heute zu ist, zeigt „zu“ (seit iOS 4.84).
+  was zu ist, und die Betriebszeiten der offenen Lifte, gleiche Zeiten zusammengefasst (seit 4.84).
+- Berg → Pisten & Lifte → „Alle Pisten“: Eine noch nicht gefahrene Piste, die heute zu ist, zeigt „zu“ (seit 4.84).
 - Karte: geschlossene Pisten und Lifte sind blass gezeichnet. Navi: plant nicht über Geschlossenes. Pisten-/Lift-Blatt:
   „Heute offen“ bzw. „Heute geschlossen“ mit Betriebszeit.
 - **Quelle** ist die öffentliche Seite „Open facilities“ auf ischgl.com (keine Schnittstelle). Gelesen werden Nummer,

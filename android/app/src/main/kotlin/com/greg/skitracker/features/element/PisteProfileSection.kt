@@ -79,7 +79,7 @@ fun PisteProfileSection(profiles: List<PisteProfile>, onMarker: (GeoPoint?) -> U
     AppCard {
         SectionTitle("Höhenprofil")
         if (profiles.size > 1) {
-            GroupPicker(part, profiles.indices.map { it to if (it == 0) "Längste" else "Teil ${it + 1}" }, { part = it })
+            GroupPicker(part, profiles.indices.map { it to if (it == 0) "Längste" else "Variante $it" }, { part = it })
         }
         // Steht fest über dem Diagramm, damit der Finger nichts verdeckt.
         val s = selection
@@ -111,7 +111,7 @@ fun PisteProfileSection(profiles: List<PisteProfile>, onMarker: (GeoPoint?) -> U
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
             Fact("Steilstes Stück", percent(profile.steepest), "auf 100 m, bei ${Format.distance(profile.steepestAt)}", Modifier.weight(1f))
             val flat = profile.flat
-            if (flat != null) Fact("Flachstück", Format.distance(flat.endInclusive - flat.start), "ab ${Format.distance(flat.start)}, Schwung mitnehmen", Modifier.weight(1f))
+            if (flat != null) Fact("Flachstück", Format.distance(flat.endInclusive - flat.start), "ab ${Format.distance(flat.start)}, mit Schwung", Modifier.weight(1f))
             else Fact("Flachstück", "keins", "über 120 m Länge", Modifier.weight(1f))
         }
         if (profiles.size > 1) {

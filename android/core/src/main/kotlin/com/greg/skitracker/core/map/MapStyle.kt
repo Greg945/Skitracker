@@ -38,6 +38,8 @@ fun json(value: Any?): JsonElement = when (value) {
 object MapStyle {
     val fonts = listOf("NotoSansRegular", "NotoSansMedium", "NotoSansItalic")
     const val ONLINE_TILE_JSON = "https://tiles.openfreemap.org/planet"
+    /** Kurz an der Karte; ausführlich in den Einstellungen unter „Quellen und Lizenzen“. */
+    const val SHORT_ATTRIBUTION = "© OpenStreetMap · OpenSkiMap"
     const val ONLINE_ATTRIBUTION = "Online-Karte: OpenFreeMap © OpenMapTiles, Daten © OpenStreetMap-Mitwirkende"
 
     /** Quellen, die zur Laufzeit befüllt werden. */

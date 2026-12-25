@@ -47,6 +47,7 @@ import com.greg.skitracker.core.safety.ReadinessCheck.Topic
 import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.AppText
+import com.greg.skitracker.designsystem.FoldCard
 import com.greg.skitracker.designsystem.Format
 import com.greg.skitracker.designsystem.PageScroll
 import com.greg.skitracker.designsystem.ScreenHeader
@@ -98,8 +99,10 @@ fun ReadinessScreen() {
                     }
                 }
             }
-            AppCard(padding = Spacing.m) {
-                check.items.forEachIndexed { i, item ->
+            val open = check.items.filter { it.level != Level.GOOD }
+            val good = check.items - open.toSet()
+            val rows: @Composable (List<ReadinessCheck.Item>) -> Unit = { items ->
+                items.forEachIndexed { i, item ->
                     Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                         Icon(
                             item.level.icon, if (item.level == Level.GOOD) "In Ordnung" else if (item.level == Level.HINT) "Hinweis" else "Problem",
@@ -110,9 +113,11 @@ fun ReadinessScreen() {
                             Text(detail(item, input), fontSize = 13.sp, color = AppColors.textSecondary)
                         }
                     }
-                    if (i < check.items.lastIndex) HorizontalDivider(color = AppColors.stroke)
+                    if (i < items.lastIndex) HorizontalDivider(color = AppColors.stroke)
                 }
             }
+            if (open.isNotEmpty()) AppCard(padding = Spacing.m) { rows(open) }
+            if (good.isNotEmpty()) FoldCard("In Ordnung", "${good.size}", initiallyOpen = open.isEmpty()) { rows(good) }
             SecondaryButton("Android-Einstellungen für Skitracker", Modifier.fillMaxWidth(), Icons.Filled.Settings) {
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
             }
@@ -172,8 +177,8 @@ private fun detail(item: ReadinessCheck.Item, i: ReadinessCheck.Input): String {
             good -> "Erlaubt und genau."
             else -> "„Genauer Standort“ ist aus, so werden keine Abfahrten erkannt. Berechtigungen → Standort."
         }
-        Topic.MODE -> if (i.replayMode) "Testmodus: Es läuft ein Replay statt der Sensoren. Einstellungen → Testmodus → Datenquelle."
-            else if (i.walkingTest) "„Test beim Gehen“ ist an, der Tag zählt dann nicht. Einstellungen → Testmodus." else "Kein Testmodus an."
+        Topic.MODE -> if (i.replayMode) "Testmodus: Es läuft ein Replay statt der Sensoren. Einstellungen → Entwickler → Testmodus → Datenquelle."
+            else if (i.walkingTest) "„Test beim Gehen“ ist an, der Tag zählt dann nicht. Einstellungen → Entwickler → Testmodus." else "Kein Testmodus an."
         Topic.STORAGE -> i.freeSpace?.let { free -> if (good) "${Format.bytes(free)} frei." else "Nur ${Format.bytes(free)} frei. Schaff vor dem Skitag etwas Platz." } ?: "Unbekannt."
         Topic.MAP -> if (good) "An Bord, geht ohne Netz." else "Fehlt oder lässt sich nicht öffnen. Installiere die App neu, vorher ein Backup machen."
         Topic.BATTERY -> {
@@ -190,7 +195,7 @@ private fun detail(item: ReadinessCheck.Item, i: ReadinessCheck.Input): String {
             else "Android kann die App zum Stromsparen beenden. Stell Skitracker auf „Keine Beschränkungen“; auf Xiaomi zusätzlich „Autostart“ erlauben."
         Topic.NOTIFICATIONS -> if (good) "Erlaubt." else "Aus. Dann erfährst du nichts, wenn die Aufzeichnung abbricht oder der letzte Heimweg schließt."
         Topic.RESTART -> if (good) "Beendet Android die App, geht der Skitag von selbst weiter."
-            else "Beendet Android die App, musst du sie selbst wieder öffnen. Einstellungen → Automatik → „Nach Abbruch weiter aufzeichnen“."
-        Topic.BACKUP -> if (good) "Aktuell genug." else "Schon lange keine Kopie außerhalb des Handys. Einstellungen → Backup exportieren."
+            else "Beendet Android die App, musst du sie selbst wieder öffnen. Einstellungen → Automatik & Sicherheit → „Nach Abbruch weiter aufzeichnen“."
+        Topic.BACKUP -> if (good) "Aktuell genug." else "Schon lange keine Kopie außerhalb des Handys. Einstellungen → Skitage sichern."
     }
 }

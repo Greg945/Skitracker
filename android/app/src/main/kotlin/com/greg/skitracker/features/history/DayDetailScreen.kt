@@ -99,6 +99,7 @@ import com.greg.skitracker.designsystem.title
 import com.greg.skitracker.features.map.ResortMap
 import com.greg.skitracker.features.today.SegmentRows
 import com.greg.skitracker.features.today.selectionKey
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Punkte und Abschnitte eines Tages, im Hintergrund geladen. */
@@ -191,6 +192,7 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
                     val a = segment.points(cmp.key, data.points)
                     val b = other.points(cmp.key, others)
                     if (a == null || b == null) null else com.greg.skitracker.core.analysis.RunDuel.of(a, b)
+                        ?.takeIf { d -> d.samples.any { abs(it.gap) >= 1 } }   // praktisch gleich schnell: nichts zu zeigen
                 }
             }
             val shownComparison = comparison

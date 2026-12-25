@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -67,7 +68,7 @@ fun RunsBarChart(
                 val isSel = selected == i
                 val shape = RoundedCornerShape(4.dp)
                 Box(
-                    Modifier.weight(1f).height(maxOf(10.0, 96 * run.descent / maxDescent).dp * (if (isSel) 1.06f else 1f))
+                    Modifier.weight(1f, fill = false).widthIn(max = 72.dp).fillMaxWidth().height(maxOf(10.0, 96 * run.descent / maxDescent).dp * (if (isSel) 1.06f else 1f))
                         .alpha(if (selected == null || isSel) 1f else 0.45f)
                         .pressable {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
