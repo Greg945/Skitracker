@@ -106,6 +106,11 @@ data class SegmentTuning(
     val minRunDescent: Double = 30.0,
     val minRunMaxSpeed: Double = 4.0,
     val maxQueueDuration: Double = 20 * 60.0,
+    /** Eine Schlange rückt in Schritten vor: So weit weg vom Einstieg gehört Stehen und Aufrücken noch dazu, m, */
+    val queueRadius: Double = 120.0,
+    /** so lange steht sie dabei höchstens am Stück, s (länger ist es die Hütte daneben), und so weit rückt sie höchstens auf, m. */
+    val maxQueueStop: Double = 4 * 60.0,
+    val maxQueueStep: Double = 60.0,
     val altitudeHysteresis: Double = 2.0,
     val maxGapForDistance: Double = 120.0,
 ) {
@@ -119,8 +124,9 @@ data class SegmentTuning(
  * Rein und deterministisch. Gegenstück zu `Core/Tracking/SegmentDetector.swift`.
  */
 object SegmentDetector {
-    /** Bei Änderungen am Verfahren erhöhen (wie iOS). 3: Autofahrt bergauf ist keine Liftfahrt. */
-    const val VERSION = 3
+    /** Bei Änderungen am Verfahren erhöhen (wie iOS). 3: Autofahrt bergauf ist keine Liftfahrt.
+     *  4: Eine Schlange, die in Schritten vorrückt, ist ein einziges Anstehen. */
+    const val VERSION = 4
 
     fun detect(points: List<TrackPoint>, tuning: SegmentTuning = SegmentTuning.standard): List<Segment> {
         if (points.size < 2) return emptyList()
@@ -147,6 +153,40 @@ object SegmentDetector {
             ) {
                 segs[i] = segs[i].copy(kind = SegmentKind.QUEUE)
             }
+        }
+        return joinMovingQueues(segs, points, tuning)
+    }
+
+    /** Stehen, ein Stück aufrücken, wieder stehen: Vor einem Lift ist das zusammen ein Anstehen. Beginnt immer mit Stehen, der Weg zur Schlange
+     *  gehört nicht dazu. */
+    private fun joinMovingQueues(segs: MutableList<Segment>, p: List<TrackPoint>, tuning: SegmentTuning): List<Segment> {
+        var i = segs.size - 1
+        while (i > 0) {
+            if (segs[i].kind == SegmentKind.LIFT) {
+                val boarding = p[segs[i].startIndex]
+                var first: Int? = null
+                var k = i - 1
+                while (k >= 0 && boarding.timestamp - segs[k].start <= tuning.maxQueueDuration) {
+                    val s = segs[k]
+                    val fits = when (s.kind) {
+                        SegmentKind.QUEUE -> true
+                        SegmentKind.PAUSE -> s.duration <= tuning.maxQueueStop
+                        SegmentKind.WALK -> s.distance <= tuning.maxQueueStep
+                        else -> false
+                    }
+                    if (!fits || s.kind != SegmentKind.QUEUE &&
+                        (s.startIndex..s.endIndex).any { GeoMath.distance(p[it].coordinate, boarding.coordinate) > tuning.queueRadius }) break
+                    if (s.kind != SegmentKind.WALK) first = k
+                    k--
+                }
+                if (first != null && first < i - 1) {
+                    val queue = makeSegment(SegmentKind.QUEUE, p, segs[first].startIndex, segs[i - 1].endIndex, tuning)
+                    segs.subList(first, i).clear()
+                    segs.add(first, queue)
+                    i = first
+                }
+            }
+            i--
         }
         return segs
     }
@@ -396,7 +436,7 @@ class DayAnalyzer(
          *  7: Bleibt ein Lift unterwegs stehen, ist es eine Liftfahrt ([LiftStops]).
          *  8: Höhe aus dem GPS vom Geländemodell gestützt, Höhenmeter des Tages aus der geprüften Höhe.
          *  9: Strecke in GPS-Löchern durch die Luftlinie begrenzt ([GapDistance]). */
-        const val VERSION = 14
+        const val VERSION = 15
 
         /** Höhenmeter (bergauf, bergab) aus den Punkten, mit der Hysterese der jeweiligen Höhenquelle. */
         fun elevation(points: List<TrackPoint>, tuning: SegmentTuning, vertical: VerticalTuning = VerticalTuning.standard): Pair<Double, Double> {

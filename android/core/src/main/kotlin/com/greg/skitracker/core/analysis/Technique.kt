@@ -322,6 +322,8 @@ class WaitTimes(days: List<DayInput>, zone: ZoneId = ZoneId.systemDefault()) {
 
     val lifts: List<LiftStats>
     val byHour: Map<Int, Double>
+    /** Liftfahrten je Stunde. */
+    val ridesByHour: Map<Int, Int>
     var total = 0.0
         private set
     var liftRides = 0
@@ -345,13 +347,14 @@ class WaitTimes(days: List<DayInput>, zone: ZoneId = ZoneId.systemDefault()) {
         lifts = perLift.map { LiftStats(it.key, it.value.sortedBy { s -> s.date }) }
             .sortedWith(compareByDescending<LiftStats> { it.average }.thenBy { it.key })
         byHour = average(all)
+        ridesByHour = all.groupingBy { it.hour }.eachCount()
     }
 
     fun stats(key: String) = lifts.firstOrNull { it.key == key }
 
-    /** Die ruhigsten Stunden mit Daten. */
-    fun quietestHours(limit: Int = 2): List<Int> =
-        byHour.entries.sortedWith(compareBy<Map.Entry<Int, Double>> { it.value }.thenBy { it.key })
+    /** Die ruhigsten Stunden. Stunden mit weniger als [minRides] Fahrten sagen nichts aus. */
+    fun quietestHours(limit: Int = 2, minRides: Int = 3): List<Int> =
+        byHour.entries.filter { (ridesByHour[it.key] ?: 0) >= minRides }.sortedWith(compareBy<Map.Entry<Int, Double>> { it.value }.thenBy { it.key })
             .take(limit).map { it.key }.sorted()
 
     companion object {

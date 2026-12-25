@@ -102,6 +102,34 @@ class DownhillRidesTest {
         }
     }
 
+    /** Eine Schlange, die alle 60 s 15 m vorrückt, ist ein einziges Anstehen; die Mittagspause neben der Station gehört nicht dazu (iOS 4.78). */
+    @Test fun movingQueueCountsAsOneWait() {
+        val lift = resort.lifts.filter { it.kind == com.greg.skitracker.core.domain.LiftKind.CHAIR_LIFT }.maxBy { it.length }
+        val base = lift.line[0]
+        val back = GeoMath.bearing(base, lift.line[1]) + 180
+        fun at(meters: Double) = GeoMath.destination(base, back, meters)
+        fun MutableList<TrackPoint>.standAt(p: GeoPoint, seconds: Int) { addAll(stand(last().copy(coordinate = p), seconds)) }
+        val arrival = ride(listOf(at(1500.0), at(75.0)), 2300.0, 2000.0, 12.0, t0)
+        val queue = arrival.toMutableList()
+        for (step in 0 until 5) {
+            queue.standAt(at(75 - step * 15.0), 60)
+            queue += ride(listOf(at(75 - step * 15.0), at(60 - step * 15.0)), 2000.0, 2000.0, 1.2, queue.last().timestamp + 1)
+        }
+        queue.standAt(base, 60)
+        val wait = queue.last().timestamp - arrival.last().timestamp
+        queue += ride(lift.line, 2000.0, 2500.0, 5.0, queue.last().timestamp + 1)
+        val segments = SegmentDetector.detect(queue)
+        assertEquals(listOf(SegmentKind.RUN, SegmentKind.QUEUE, SegmentKind.LIFT), segments.map { it.kind })
+        assertTrue(abs(segments[1].duration - wait) < 20, "${segments[1].duration} $wait")
+
+        val lunch = arrival.toMutableList()
+        lunch.standAt(at(40.0), 900)
+        lunch += ride(listOf(at(40.0), base), 2000.0, 2000.0, 1.3, lunch.last().timestamp + 1)
+        lunch.standAt(base, 60)
+        lunch += ride(lift.line, 2000.0, 2500.0, 5.0, lunch.last().timestamp + 1)
+        assertTrue((SegmentDetector.detect(lunch).firstOrNull { it.kind == SegmentKind.QUEUE }?.duration ?: 0.0) < 90)
+    }
+
     /** An der Station umsteigen und wieder anstehen bleibt getrennt. */
     @Test fun changingLiftsAtAStationStaysTwoRides() {
         val lift = resort.lifts.filter { it.kind == com.greg.skitracker.core.domain.LiftKind.CHAIR_LIFT }.maxBy { it.length }
