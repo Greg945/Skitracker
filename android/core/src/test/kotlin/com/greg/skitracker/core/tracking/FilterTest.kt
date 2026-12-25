@@ -30,6 +30,19 @@ class FilterTest {
         assertTrue(!f.movedAfterJump)
     }
 
+    /** Bei dauernd schlechtem Empfang zählt der grobe Ort, aber nur mit verlässlichem Tempo und nur, wenn kein besserer kommt (iOS 4.67). */
+    @Test fun coarseFixesCountOnlyWhenNothingBetterCame() {
+        val f = LocationFilter()
+        fun accept(s: Double, north: Double, acc: Double, speed: Double? = 10.0) =
+            f.accept(fix(s, north, speed).copy(horizontalAccuracy = acc), TrackingTuning.standard)
+        assertNull(accept(0.0, 0.0, 5.0))
+        assertEquals(LocationFilter.Rejection.ACCURACY, accept(1.0, 10.0, 40.0))
+        assertEquals(LocationFilter.Rejection.ACCURACY, accept(4.0, 40.0, 40.0, speed = null))   // WLAN-Ort ohne Tempo
+        assertEquals(LocationFilter.Rejection.ACCURACY, accept(5.0, 50.0, 80.0))                 // zu grob
+        assertNull(accept(6.0, 60.0, 40.0))
+        assertEquals(LocationFilter.Rejection.ACCURACY, accept(7.0, 70.0, 40.0))
+    }
+
     @Test fun confirmedJumpAddsNoDistance() {
         val engine = TrackingEngine()
         for (s in 0 until 30) engine.process(SensorEvent.Location(fix(s.toDouble(), north = 5000.0, speed = 0.1)))

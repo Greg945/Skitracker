@@ -379,6 +379,18 @@ class VerticalEstimatorTest {
         kotlin.test.assertEquals(VerticalReanalysis.analyze(day).points, VerticalReanalysis.analyze(day, terrain = profileTerrain(60.0)).points)
     }
 
+    /** Unbrauchbare GPS-Höhe (gemeldet 52 m, wandert um ±60 m): Dann zählt fast nur das Gelände unter dem Ort (iOS 4.67). */
+    @Test fun terrainReplacesAnUnusableGPSAltitude() {
+        val day = gpsDay(0.0).mapIndexed { i, p ->
+            val h = p.altitude + 60 * sin(i / 50.0)
+            p.copy(altitude = h, gpsAltitude = h, gpsVerticalAccuracy = 52.0, horizontalAccuracy = 40.0)
+        }
+        val ground = com.greg.skitracker.core.geo.ElevationModel { _, lon -> skiProfile(kotlin.math.round((lon - 10) * 1e5)) - 1 }
+        val result = VerticalReanalysis.analyze(day, terrain = ground)
+        val mean = result.points.map { abs(it.altitude - skiProfile(it.timestamp - t0)) }.average()
+        assertTrue(mean < 8, "$mean")
+    }
+
     /** Die Höhenmeter eines Tages mit GPS-Höhe kommen aus der geglätteten Höhe, nicht aus dem Zählwerk der Aufnahme. */
     @Test fun finishedGPSDayUsesTheSmoothedClimb() {
         val store = com.greg.skitracker.core.store.DayStore(java.nio.file.Files.createTempDirectory("gpsday").toFile())

@@ -77,6 +77,20 @@ class DownhillRidesTest {
         assertEquals(0.0, com.greg.skitracker.core.analysis.WaitTimes(listOf(com.greg.skitracker.core.analysis.DayInput("d", t0, result.segments, null))).total)
     }
 
+    /** Schlechter Empfang: Die Höhe bleibt mitten im Lift stehen oder fällt sogar. Der Ort zeigt, dass es eine Fahrt ist (iOS 4.67). */
+    @Test fun liftWithWrongAltitudeOnTheWayIsOneRide() {
+        val lift = resort.lifts.filter { it.kind == com.greg.skitracker.core.domain.LiftKind.CHAIR_LIFT }.maxBy { it.length }
+        for (change in listOf(0.0, -80.0)) {
+            val up = ride(lift.line, 2000.0, 2500.0, 5.0, t0)
+            val points = up.mapIndexed { i, p ->
+                val f = i.toDouble() / (up.size - 1)
+                p.copy(altitude = if (f < 0.4) 2000 + 500 * f else if (f < 0.6) 2200 + change * (f - 0.4) / 0.2 else 2200 + change + 500 * (f - 0.6))
+            }
+            assertTrue(SegmentDetector.detect(points).size > 1)
+            assertEquals(listOf(SegmentKind.LIFT), analyzer.analyze(points).segments.map { it.kind }, "$change")
+        }
+    }
+
     /** An der Station umsteigen und wieder anstehen bleibt getrennt. */
     @Test fun changingLiftsAtAStationStaysTwoRides() {
         val lift = resort.lifts.filter { it.kind == com.greg.skitracker.core.domain.LiftKind.CHAIR_LIFT }.maxBy { it.length }

@@ -13,6 +13,13 @@ import kotlinx.serialization.Serializable
 data class TrackingTuning(
     /** GPS-Punkte mit schlechterer Genauigkeit (m) werden verworfen. */
     val maxHorizontalAccuracy: Double = 25.0,
+    /**
+     * Bis hier zählt ein grober Ort, m, wenn so lange kein besserer kam, s, und das Doppler-Tempo verlässlich ist. Sonst ginge bei
+     * dauernd schlechtem Empfang (tief in der Jacke, Gondel, Wald) der ganze Tag verloren.
+     * DEVICE-VERIFY: bisher nur mit künstlich verschlechterten Replays geprüft.
+     */
+    val maxCoarseAccuracy: Double = 60.0,
+    val coarseAfter: Double = 3.0,
     /** Schneller als das (m/s) zwischen zwei Punkten = Sprung/Ausreißer. */
     val maxPlausibleSpeed: Double = 45.0,
     /** Unter dieser Geschwindigkeit (m/s) gilt man als stehend. */

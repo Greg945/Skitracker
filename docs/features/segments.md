@@ -17,7 +17,7 @@ Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
 - **Lift bleibt stehen** (seit iOS 4.12, `LiftStops`): Steht man mitten auf einer Trasse (höchstens 40 m daneben, mindestens 80 m von beiden
   Stationen, höchstens 60 m Streuung, bis 90 min) und folgt ihr davor und danach je mindestens 60 m bergauf, ist es eine Liftfahrt.
   Das Stehen zählt zur Fahrzeit, nicht als Anstehen. Vorher wurden daraus ab etwa 15 s Stillstand zwei Fahrten.
-- **Lift bei schlechtem Empfang** (seit iOS 4.67, `LiftStops`, Android ⏳): Bleibt mitten auf der Trasse nur die Höhe stehen oder fällt sie, wurden
+- **Lift bei schlechtem Empfang** (seit 4.67, `LiftStops`): Bleibt mitten auf der Trasse nur die Höhe stehen oder fällt sie, wurden
   daraus zwei Fahrten oder sogar eine Abfahrt. Folgen zwei Abschnitte direkt hintereinander derselben Trasse bergauf (je mindestens 30 m, mindestens
   1,8 m/s, 80 m Abstand zu den Stationen), ist es eine Liftfahrt. Eine „Abfahrt“ zählt nur dazu, wenn 80 % ihrer Punkte an der Trasse liegen und sie
   nach oben führt.

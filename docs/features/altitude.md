@@ -74,7 +74,7 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
     höchstens 15 m Lagefehler, die nicht schneller als 0,3 m/s steigen (Lift) und höchstens 20 m vom üblichen Unterschied des Tages
     abweichen. Passen weniger als 60 % oder liegt der übliche Unterschied über 30 m, bleibt das Gelände weg.
     Grenze: Eine Gondel ins Tal, die weniger als 20 m über dem Boden fährt, zählt mit.
-  - **Unbrauchbare GPS-Höhe** (seit iOS 4.67, `groundedHeights`, Android ⏳): Meldet das GPS mehr als 35 m Höhenfehler, zählt die Geländehöhe unter dem
+  - **Unbrauchbare GPS-Höhe** (seit 4.67, `groundedHeights`): Meldet das GPS mehr als 35 m Höhenfehler, zählt die Geländehöhe unter dem
     Ort mit, ab 50 m voll, gewichtet nach den Fehlern beider (Gelände: 6 m + 0,3 × Lagefehler). Liegt der mittlere Unterschied über dem 1,2-Fachen der gemeldeten
     Genauigkeit, passt das Modell nicht und bleibt weg (seit 4.69). Fixes über 40 m zählen seit 4.69 auch ohne Geländemodell mit: Geglättet sind sie
     viel besser als eine stehende Höhe (Härtetest: 5 statt 98 % Fehler).

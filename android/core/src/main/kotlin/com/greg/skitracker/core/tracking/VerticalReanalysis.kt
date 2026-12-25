@@ -41,7 +41,37 @@ object VerticalReanalysis {
         val halfWidth: Double = 60.0,
         /** So viele Fixes braucht ein Mittelwert. */
         val minFixes: Int = 5,
+        /** Ab dieser gemeldeten Höhengenauigkeit (m) zählt das Gelände mit ([groundedHeights]), ab der zweiten voll. */
+        val poorAccuracyFrom: Double = 35.0,
+        val poorAccuracyFull: Double = 50.0,
+        /** Fehler der Geländehöhe: fester Teil (Lift über dem Boden), m, und je Meter Lagefehler (Hangneigung). */
+        val groundError: Double = 6.0,
+        val groundErrorPerMeter: Double = 0.3,
     )
+
+    /**
+     * Bei sehr ungenauer GPS-Höhe die Geländehöhe unter dem Ort dazunehmen, gewichtet nach den Fehlern beider. Ein Lift hängt zwar
+     * darüber, aber viel weniger, als die GPS-Höhe dann wandert. Bei gutem Empfang ändert sich nichts.
+     */
+    fun groundedHeights(
+        heights: List<Double>, points: List<TrackPoint>, fixes: List<Int>, times: List<Double>,
+        terrain: com.greg.skitracker.core.geo.ElevationModel, tuning: TerrainTuning = TerrainTuning(),
+    ): List<Double> {
+        val out = heights.toMutableList()
+        var changed = false
+        for (k in fixes.indices) {
+            val p = points[fixes[k]]
+            val accuracy = p.gpsVerticalAccuracy ?: continue
+            if (accuracy <= tuning.poorAccuracyFrom || p.horizontalAccuracy < 0) continue
+            val ground = terrain.elevation(p.coordinate.latitude, p.coordinate.longitude) ?: continue
+            val error = tuning.groundError + tuning.groundErrorPerMeter * p.horizontalAccuracy
+            val share = min((accuracy - tuning.poorAccuracyFrom) / (tuning.poorAccuracyFull - tuning.poorAccuracyFrom), 1.0) *
+                accuracy * accuracy / (accuracy * accuracy + error * error)
+            out[k] += share * (ground + tuning.phoneHeight - heights[k])
+            changed = true
+        }
+        return if (changed) movingAverage(out, times, SMOOTHING_HALF_WIDTH) else heights
+    }
 
     /** Unterschied Gelände minus GPS je Fix, geglättet und über Liftfahrten linear verbunden; null = Gelände passt nicht (wie iOS 4.18). */
     fun terrainOffset(
@@ -106,13 +136,18 @@ object VerticalReanalysis {
             val p = points[it]
             p.gpsAltitude != null && (
                 tuning.isReliable(p.gpsVerticalAccuracy) ||
-                    p.altitudeSource == AltitudeSource.GPS && tuning.usableAccuracy(p.gpsVerticalAccuracy) != null
+                    p.altitudeSource == AltitudeSource.GPS && (
+                        tuning.usableAccuracy(p.gpsVerticalAccuracy) != null ||
+                            // Unbrauchbar ungenau, aber dann zählt fast nur das Gelände (`groundedHeights`)
+                            terrain != null && (p.gpsVerticalAccuracy ?: 0.0) > 0
+                        )
                 )
         }
         if (fixes.size < tuning.referenceFixes) return Result(points, spans(points, emptyMap(), tuning), false)
         val times = fixes.map { points[it].timestamp }
         val (reference, counts) = medianReference(fixes.map { points[it].gpsAltitude!! }, times, tuning)
         var smooth = movingAverage(reference, times, SMOOTHING_HALF_WIDTH)
+        if (terrain != null) smooth = groundedHeights(smooth, points, fixes, times, terrain)
         // Immer aus den rohen GPS-Höhen gerechnet, deshalb kommt beim zweiten Mal dasselbe heraus
         if (terrain != null) terrainOffset(points, fixes, times, smooth, terrain)?.let { offset -> smooth = smooth.mapIndexed { k, v -> v + offset[k] } }
 

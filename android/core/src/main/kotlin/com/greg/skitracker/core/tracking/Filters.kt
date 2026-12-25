@@ -51,10 +51,17 @@ class LocationFilter {
         return max(0.0, d) / (b.timestamp - a.timestamp) > tuning.maxPlausibleSpeed
     }
 
+    /** Grob, aber besser als nichts. Orte aus WLAN und Mobilfunk haben kein Tempo: Sie sprängen in der Hütte hin und her. */
+    private fun isUsableCoarse(r: LocationReading, tuning: TrackingTuning): Boolean {
+        val speed = r.speed ?: return false
+        val accuracy = r.speedAccuracy ?: return false
+        if (r.horizontalAccuracy > tuning.maxCoarseAccuracy || speed < 0 || accuracy < 0 || accuracy > tuning.maxSpeedAccuracy) return false
+        return lastAccepted?.let { r.timestamp - it.timestamp >= tuning.coarseAfter } ?: true
+    }
+
     private fun check(r: LocationReading, tuning: TrackingTuning): Rejection? {
-        if (r.horizontalAccuracy < 0 || r.horizontalAccuracy > tuning.maxHorizontalAccuracy || !r.coordinate.isValid) {
-            return Rejection.ACCURACY
-        }
+        if (r.horizontalAccuracy < 0 || !r.coordinate.isValid) return Rejection.ACCURACY
+        if (r.horizontalAccuracy > tuning.maxHorizontalAccuracy && !isUsableCoarse(r, tuning)) return Rejection.ACCURACY
         val last = lastAccepted ?: return null
         val dt = r.timestamp - last.timestamp
         if (dt < 0) return Rejection.OUT_OF_ORDER

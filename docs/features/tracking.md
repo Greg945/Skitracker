@@ -10,7 +10,7 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - Läuft im Hintergrund weiter, auch nach App-Neustart oder Absturz (Zustand wird wiederhergestellt).
 - Filter für GPS-Punkte: Ausreißer, schlechte Genauigkeit, Sprünge; beim Start werden zu alte (gecachte) Punkte
   verworfen (`TrackingTuning.maxLocationAgeAtStart`).
-- **Grobe Orte** (seit iOS 4.67, Android ⏳): Normal zählen Orte bis 25 m Genauigkeit. Kam 3 s lang kein solcher, zählt auch einer bis 60 m, wenn sein
+- **Grobe Orte** (seit 4.67): Normal zählen Orte bis 25 m Genauigkeit. Kam 3 s lang kein solcher, zählt auch einer bis 60 m, wenn sein
   Doppler-Tempo verlässlich ist (höchstens 2 m/s Fehler). Orte ohne Tempo (WLAN, Mobilfunk) nie, sie sprängen in der Hütte hin und her.
 - **Hinweis bei schlechtem Empfang** (seit iOS 4.70, `ReceptionMonitor`, Android ⏳): Ist das GPS in der Fahrt im Mittel über etwa 90 s schlechter als 25 m,
   steht auf „Heute“ ein Hinweis mit dem Wert und dem Rat, das iPhone weiter außen zu tragen; er verschwindet unter 18 m. Lifte und Pausen zählen
