@@ -24,6 +24,7 @@ sealed interface Screen {
     data object SensorDebug : Screen
     data object Emergency : Screen
     data object RecordingLogs : Screen
+    data object Readiness : Screen
     data object ReplayCheck : Screen
     data object DetectionLab : Screen
     data class RecordingLog(val name: String) : Screen

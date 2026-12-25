@@ -283,7 +283,7 @@ class AppContainer(val context: Context) {
 
     fun checkStorage() { storageWarning.value = com.greg.skitracker.core.store.StorageSpace.warning(freeStorage()) }
 
-    private fun freeStorage(): Long? = runCatching { context.filesDir.usableSpace }.getOrNull()?.takeIf { it > 0 }
+    fun freeStorage(): Long? = runCatching { context.filesDir.usableSpace }.getOrNull()?.takeIf { it > 0 }
 
     /** Eigener Standort und Anschluss der Live-Crew. */
     val crewLocation = CrewLocation(context, crew, crewLive, tracking) { settings.source.value.replayFileName != null }.also {

@@ -1,6 +1,6 @@
 # Startklar?
 
-**Stand:** iOS ✅ seit 4.66 · Android ⏳
+**Stand:** iOS ✅ seit 4.66 · Android ✅ seit 4.66
 
 ## Was es tut
 Prüft am Abend davor, ob ein Skitag vollständig aufgezeichnet würde, und sagt, was fehlt und wo man es ändert.
@@ -17,9 +17,12 @@ Prüft am Abend davor, ob ein Skitag vollständig aufgezeichnet würde, und sagt
 
 ## Referenz-Code
 - iOS: `Core/Safety/ReadinessCheck.swift` (Regeln), `Features/Settings/ReadinessView.swift`
+- Android: `core/safety/ReadinessCheck.kt`, `features/settings/ReadinessScreen.kt`
 
 ## Plattform-Unterschiede
-Signatur nur iOS (kostenlose Apple-ID). Android braucht dafür die Akku-Optimierung des Herstellers als eigenen Punkt.
+Signatur und „Bewegung & Fitness“ nur iOS. Android hat neun Punkte, dafür mit der Akku-Optimierung (Hinweis, wenn Android die App zum Stromsparen
+beenden darf, mit eigenem Knopf). Xiaomis „Autostart“ lässt sich nicht abfragen und steht nur im Text. „Noch nicht gefragt“ kann Android nicht von
+„abgelehnt“ unterscheiden, beides ist ein Problem.
 
 ## Tests
 `ReadinessCheckTests`

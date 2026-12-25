@@ -10,6 +10,7 @@ import java.text.Normalizer
 enum class SettingsItem(val title: String, private val keywords: String, val page: Page? = null, val developer: Boolean = false) {
     // Hauptseite
     UPDATE("Nach Update suchen", "aktualisieren neue version apk installieren"),
+    READINESS("Startklar?", "prüfen vorbereitung berechtigung standort erlaubnis check bereit"),
     POWER("Akku & GPS", "batterie strom verbrauch gps profil genauigkeit"),
     AUTOMATION("Automatik", "automatisch start stopp sturz sicherheit"),
     BAROMETER("Barometer benutzen", "höhe höhenmeter luftdruck gps sensor"),

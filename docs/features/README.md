@@ -30,7 +30,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Signatur-Ablauf](signature-expiry.md) | ✅ | ➖ |
 | [Wartezeiten](wait-times.md) | ✅ | ✅ |
 | [Notfall](emergency.md) | ✅ | ✅ |
-| [Startklar?](readiness.md) | ✅ | ⏳ |
+| [Startklar?](readiness.md) | ✅ | ✅ |
 | [Sturz-Hinweis](fall-detection.md) | ✅ | ✅ |
 | [Wetter](weather.md) | ✅ | ✅ |
 | [Messqualität, Protokoll und Export](recording-log.md) | ✅ | ✅ |

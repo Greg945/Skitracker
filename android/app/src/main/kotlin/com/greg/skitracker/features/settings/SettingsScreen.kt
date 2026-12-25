@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Download
@@ -205,6 +206,7 @@ private fun MainPage(open: (Page) -> Unit) {
     }
 
     Group("Aufzeichnung") {
+        NavRow("Startklar?", Icons.Filled.Checklist, AppColors.success) { nav.push(Screen.Readiness) }
         NavRow("Akku & GPS", Icons.Filled.BatteryStd, AppColors.success, power.profile.title) { open(Page.POWER) }
         NavRow("Automatik", Icons.Filled.AutoAwesome, AppColors.accent, automationSummary(automation)) { open(Page.AUTOMATION) }
         if (c.hasBarometer) {
@@ -622,6 +624,7 @@ private fun SearchResults(query: String, open: (Page) -> Unit, clear: () -> Unit
             SettingsItem.MAP_ONLINE -> ToggleRow(item.title, source.mapOnlineDetail, icon = Icons.Filled.Public) { on -> c.settings.updateSource { it.copy(mapOnlineDetail = on) } }
             SettingsItem.AUTO_BACKUP -> ToggleRow(item.title, auto.enabled, icon = Icons.Filled.Upload) { on -> c.autoBackup.setEnabled(on) }
             SettingsItem.POWER -> NavRow(item.title, Icons.Filled.BatteryStd, AppColors.success, power.profile.title) { open(Page.POWER) }
+            SettingsItem.READINESS -> NavRow(item.title, Icons.Filled.Checklist, AppColors.success) { nav.push(Screen.Readiness) }
             SettingsItem.AUTOMATION -> NavRow(item.title, Icons.Filled.AutoAwesome, AppColors.accent) { open(Page.AUTOMATION) }
             SettingsItem.SENSORS_LIVE -> NavRow(item.title, Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.SensorDebug) }
             SettingsItem.FUSION_COMPARE -> NavRow(item.title, Icons.Filled.CompareArrows, AppColors.accent) { nav.push(Screen.FusionCompare) }
