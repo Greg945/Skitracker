@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SportsScore
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.greg.skitracker.app.container
+import com.greg.skitracker.core.routing.RouteTimetable
 import com.greg.skitracker.core.routing.SkiRoute
 import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.AppText
@@ -69,6 +71,11 @@ fun NavigationBanner(modifier: Modifier = Modifier) {
     LaunchedEffect(state.cue) { if (state.cue > 0) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
     LaunchedEffect(state.reroutes) { if (state.reroutes > 0) haptics.performHapticFeedback(HapticFeedbackType.Reject) }
     val progress = state.progress
+    val status by c.resortStatus.status.collectAsState()
+    // Rechnet mit jedem neuen Standort neu
+    val timetable = remember(route, progress, state.goalKey, status) {
+        RouteTimetable.today(route, progress?.along ?: 0.0, state.goalKey, System.currentTimeMillis() / 1000.0, c.resortStatus.hours, status)
+    }
     val index = progress?.stepIndex ?: 0
     val current = route.steps.getOrNull(index) ?: route.steps.firstOrNull()
     val next = route.steps.getOrNull(index + 1)
@@ -93,6 +100,15 @@ fun NavigationBanner(modifier: Modifier = Modifier) {
                     RoundIconButton(Icons.Filled.Close, "Navigation beenden", { c.navigation.stop() }, size = 36.dp)
                 }
                 return@Column
+            }
+            if (state.blocked.isEmpty()) timetable?.riskText?.let { text ->
+                Row(
+                    Modifier.fillMaxWidth().background(AppColors.marker).padding(horizontal = Spacing.m, vertical = Spacing.s),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+                ) {
+                    Icon(Icons.Filled.Schedule, null, tint = AppColors.ink)
+                    Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AppColors.ink)
+                }
             }
             val step = (if (progress == null) current else next ?: current) ?: return@Column
             Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
@@ -124,6 +140,9 @@ fun NavigationBanner(modifier: Modifier = Modifier) {
                     else "Noch ${Format.distance(progress?.remaining ?: route.distance)} bis ${route.goalTitle}", Modifier.weight(1f),
                     fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.onAccent, maxLines = 1,
                 )
+                timetable?.let {
+                    Text("an ca. ${RouteTimetable.clock(it.arrival)}", Modifier.padding(horizontal = Spacing.s), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.onAccent, maxLines = 1)
+                }
                 Icon(if (showSteps) Icons.Filled.KeyboardArrowUp else Icons.AutoMirrored.Filled.List, "Schritte", tint = AppColors.onAccent, modifier = Modifier.size(16.dp))
             }
             if (showSteps) {

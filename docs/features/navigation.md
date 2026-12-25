@@ -30,7 +30,7 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
   Neuplanung und am Ziel. Musik wird dabei leiser. Während einer Aufzeichnung auch bei gesperrtem iPhone.
 - **Hütten** (seit iOS 4.1): eigene Liste neben Lifte und Pisten, die Suche geht über alles. „Nächste Hütte“ und
   „Nächstes WC“ planen zu jedem Ort und nehmen den schnellsten Weg, nicht die Luftlinie.
-- **Ankunft und Betriebsschluss** (seit iOS 4.73, `RouteTimetable`, Android ⏳): Beginnt die Route am eigenen Standort, zeigen Vorschau und Leiste die
+- **Ankunft und Betriebsschluss** (seit 4.73, `RouteTimetable`): Beginnt die Route am eigenen Standort, zeigen Vorschau und Leiste die
   Ankunftszeit (auf 5 min gerundet, reine Fahrzeit ohne Anstehen). Schließt ein Lift der Route oder der Ziellift, bevor man dort ist, steht dort eine
   Warnung mit beiden Uhrzeiten; „Knapp“ ab weniger als 5 min, wobei Pisten und Gehen dafür × 1,3 zählen. Wer schon im Lift sitzt, bekommt für ihn
   keine. Die Stimme sagt es einmal je Lift und Route, nach der laufenden Ansage (seit 4.74). Zeiten vom heutigen Stand, sonst aus dem Paket. Vor 7 und ab 17 Uhr nichts davon, da plant man für einen anderen Tag.

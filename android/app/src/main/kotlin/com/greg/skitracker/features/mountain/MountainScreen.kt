@@ -126,6 +126,7 @@ import com.greg.skitracker.core.geo.PlanProjection
 import com.greg.skitracker.core.map.MapOverlays
 import com.greg.skitracker.core.map.MapTrack
 import com.greg.skitracker.core.routing.SkiNetwork
+import com.greg.skitracker.core.routing.RouteTimetable
 import com.greg.skitracker.core.routing.SkiRoute
 import com.greg.skitracker.core.routing.NavigationService
 import com.greg.skitracker.core.domain.ResortPlace
@@ -181,6 +182,7 @@ import com.greg.skitracker.features.weather.WeatherCard
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -607,7 +609,7 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
         val r = route
         val g = goal
         if (r != null && g != null) {
-            RoutePreview(resort, r, onStart = {
+            RoutePreview(resort, r, goalKey = (g as? NavigationService.Goal.Group)?.key, startsHere = origin == null && isHere, onStart = {
                 c.navigation.start(r, g, if (isHere) start else null)
                 c.router.tab = AppTab.Today
             }, onClose = { route = null; goal = null })
@@ -718,8 +720,9 @@ private class Destination(val key: String, val title: String, val isLift: Boolea
 }
 
 /** Vorschau einer Route: Karte mit der Linie, Zusammenfassung und die Schritte. */
+/** [startsHere]: beginnt am eigenen Standort, dann gelten Uhrzeit und Betriebsschluss. */
 @Composable
-private fun RoutePreview(resort: Resort, route: SkiRoute, onStart: () -> Unit, onClose: () -> Unit) {
+private fun RoutePreview(resort: Resort, route: SkiRoute, goalKey: String?, startsHere: Boolean, onStart: () -> Unit, onClose: () -> Unit) {
     val track = remember(route) {
         val points = route.line.mapIndexed { i, p -> TrackPoint(i.toDouble(), p, 0.0, 0.0, 5.0) }
         MapTrack(points, emptyList(), points.size)
@@ -734,7 +737,16 @@ private fun RoutePreview(resort: Resort, route: SkiRoute, onStart: () -> Unit, o
                 .mapNotNull { step -> PisteProfile.along(step.line, terrain)?.let { step.index to it.steepest } }.toMap()
         }
     }
+    val status by c.resortStatus.status.collectAsState()
+    val timetable by produceState<RouteTimetable?>(null, route, goalKey, startsHere, status) {
+        while (startsHere) {
+            value = RouteTimetable.today(route, goalKey = goalKey, at = System.currentTimeMillis() / 1000.0, hours = c.resortStatus.hours, status = status)
+            delay(60_000)
+        }
+        value = null
+    }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        timetable?.riskText?.let { Banner(it, AppColors.danger, Icons.Filled.Schedule) }
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text("Ziel", style = AppText.eyebrow, color = AppColors.textSecondary)
@@ -761,7 +773,8 @@ private fun RoutePreview(resort: Resort, route: SkiRoute, onStart: () -> Unit, o
             }
             Row(Modifier.padding(vertical = Spacing.s), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 Box(Modifier.width(36.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.SportsScore, null, tint = AppColors.textPrimary) }
-                Text("Ankunft: ${route.goalTitle}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                Text("Ankunft: ${route.goalTitle}", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                timetable?.let { Text("ca. ${RouteTimetable.clock(it.arrival)}", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary) }
             }
         }
     }
