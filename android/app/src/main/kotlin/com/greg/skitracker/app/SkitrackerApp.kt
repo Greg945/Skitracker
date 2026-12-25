@@ -171,6 +171,11 @@ class AppContainer(val context: Context) {
 
     private val voice = VoiceGuide(context)
 
+    /** Im Lift die Abfahrt davor ansagen (Standard aus: Niemand soll in der Gondel überrascht werden, iOS 4.31). */
+    var announcesRuns: Boolean
+        get() = navPrefs.getBoolean("runVoice", false)
+        set(value) { navPrefs.edit().putBoolean("runVoice", value).apply(); if (!value) voice.stop() }
+
     /** Neue Version auf GitHub. */
     val updates = com.greg.skitracker.infrastructure.UpdateService(context)
 
@@ -243,6 +248,7 @@ class AppContainer(val context: Context) {
         crewLive.onFriendFall = { friend, time -> Notifications.friendFall(context, friend.name, time) }
         navigation.speak = { text -> voice.say(text) }
         navigation.stopSpeaking = { voice.stop() }
+        tracking.announceRun = { if (announcesRuns) navigation::announce else null }
         tracking.battery = AndroidBatteryMeter(context, settings)
         tracking.makeRecorder = {
             val s = settings.source.value

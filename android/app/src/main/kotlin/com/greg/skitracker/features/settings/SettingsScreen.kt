@@ -510,10 +510,13 @@ private fun AutomationPage() {
     Group(
         "Am Berg",
         footer = "Für den letzten Heimweg: Skitracker rechnet aus Betriebszeiten und Pisten, bis wann du spätestens los musst. " +
-            "Die Erinnerung kommt 30 Minuten vorher, nur während einer Aufzeichnung.",
+            "Die Erinnerung kommt 30 Minuten vorher, nur während einer Aufzeichnung. " +
+            "Die Ansage im Lift nennt Länge, Höhenmeter und Spitze der letzten Abfahrt, auch wenn das Handy in der Tasche steckt.",
     ) {
         PickerRow("Zuhause", com.greg.skitracker.core.routing.WayHome.Base.entries, homeBase, { it.title }) { b -> homeBase = b; c.wayHome.base = b }
         ToggleRow("Heimweg-Erinnerung", homeRemind) { on -> homeRemind = on; c.wayHome.remind = on }
+        var runVoice by remember { mutableStateOf(c.announcesRuns) }
+        ToggleRow("Abfahrt im Lift ansagen", runVoice) { on -> runVoice = on; c.announcesRuns = on }
     }
 }
 

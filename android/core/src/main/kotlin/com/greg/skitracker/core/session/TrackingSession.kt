@@ -145,6 +145,12 @@ class TrackingSession(
     /** Der Tag wurde von selbst beendet (Mitteilung). */
     var onAutoStop: ((AutoStopRule.Reason) -> Unit)? = null
     private var remindedToStop = false
+    /** Ansage im Lift über die Abfahrt davor; null = ausgeschaltet, dann wird nichts gerechnet (iOS 4.31). */
+    @Volatile var announceRun: () -> ((String) -> Unit)? = { null }
+    private val announcementTuning = com.greg.skitracker.core.analysis.RunAnnouncement.Tuning()
+    /** Wann im Lift als Nächstes nach einer Abfahrt zum Ansagen gesehen wird, und wie oft noch. */
+    private var pendingAnnouncement: Pair<Time, Int>? = null
+    private var announcedRun: Time? = null
     var battery: BatteryMeter? = null
     var makeRecorder: () -> RawSensorRecorder? = { null }
     /** Fusion je Abfahrt; null = keine. */
@@ -288,6 +294,8 @@ class TrackingSession(
             resumed = false
             autoStopReason = null
             remindedToStop = false
+            pendingAnnouncement = null
+            announcedRun = null
             try {
                 mode = trackingMode()
                 engine = TrackingEngine(trackingTuning(mode))
@@ -525,7 +533,10 @@ class TrackingSession(
             lastPowerState = policy.state
             updateMotionPause()
             if (wasMoving && policy.state == PowerPolicy.State.LIFT) fuseFinishedRun(event.timestamp)
+            pendingAnnouncement = if (policy.state == PowerPolicy.State.LIFT && mode == TrackingMode.SKI)
+                (event.timestamp + announcementTuning.delay) to announcementTuning.tries else null
         }
+        checkAnnouncement(event.timestamp)
         engine.process(event)?.let { point ->
             dayPoints.add(point)
             technique = technique.adding(point, mode.trackingTuning.motion)
@@ -629,6 +640,21 @@ class TrackingSession(
                 memoryImu.filter { it.timestamp >= from }, recorder?.let { listOf(it.imuFile) } ?: emptyList(),
             ),
         )
+    }
+
+    private fun checkAnnouncement(time: Time) {
+        val pending = pendingAnnouncement ?: return
+        if (time < pending.first) return
+        pendingAnnouncement = null
+        val announce = announceRun() ?: return
+        val run = com.greg.skitracker.core.analysis.RunAnnouncement.latest(detectSegments(), announcementTuning)
+        if (run == null) {
+            if (pending.second > 1) pendingAnnouncement = (time + announcementTuning.delay) to pending.second - 1
+            return
+        }
+        if (run.start == announcedRun) return
+        announcedRun = run.start
+        announce(run.text)
     }
 
     private fun isOnMountain(): Boolean {

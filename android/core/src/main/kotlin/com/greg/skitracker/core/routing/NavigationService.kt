@@ -238,6 +238,9 @@ class NavigationService(
         }
     }
 
+    /** Etwas anderes als eine Anweisung sagen (Ansage im Lift). Eine Anweisung danach hat Vorrang und bricht es ab. */
+    fun announce(text: String) = speak(text)
+
     private fun say(moment: NavigationVoice.Moment, step: SkiRoute.Step?) {
         if (!_state.value.speaks) return
         val text = NavigationVoice.text(moment, step, _state.value.route?.goalTitle ?: "")
