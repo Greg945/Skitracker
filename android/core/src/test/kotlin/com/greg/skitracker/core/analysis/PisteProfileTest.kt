@@ -4,6 +4,7 @@ import com.greg.skitracker.core.Fixtures
 import com.greg.skitracker.core.domain.GeoPoint
 import com.greg.skitracker.core.domain.Piste
 import com.greg.skitracker.core.domain.PisteDifficulty
+import com.greg.skitracker.core.geo.ElevationModel
 import com.greg.skitracker.core.geo.GeoMath
 import kotlin.math.abs
 import kotlin.test.Test
@@ -77,5 +78,14 @@ class PisteProfileTest {
         assertTrue(blue.isNotEmpty() && blue.size < ranking.entries.size)
         assertTrue(blue.all { PisteCollection.Level.of(it.difficulty) == PisteCollection.Level.BLUE })
         assertTrue(ranking.sorted(PisteRanking.Order.NO_FLAT).all { it.profile.flat == null })
+    }
+
+    @Test
+    fun profileAlongARouteStep() {
+        // 30 % Gefälle nach Osten
+        val slope = ElevationModel { latitude, longitude -> 2500 - 0.3 * GeoMath.distance(GeoPoint(latitude, 10.32), GeoPoint(latitude, longitude)) }
+        val line = listOf(0.0, 300.0, 500.0).map { GeoMath.destination(start, 90.0, it) }
+        assertEquals(30.0, PisteProfile.along(line, slope)!!.steepest, 1.0)
+        assertNull(PisteProfile.along(line.take(1), slope))
     }
 }

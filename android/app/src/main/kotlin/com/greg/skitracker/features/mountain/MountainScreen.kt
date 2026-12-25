@@ -115,6 +115,7 @@ import com.greg.skitracker.app.container
 import com.greg.skitracker.app.navigator
 import com.greg.skitracker.core.analysis.LevelProgress
 import com.greg.skitracker.core.analysis.PisteCollection
+import com.greg.skitracker.core.analysis.PisteProfile
 import com.greg.skitracker.core.analysis.RecordBook
 import com.greg.skitracker.core.analysis.levels
 import com.greg.skitracker.core.analysis.nearestUndriven
@@ -716,6 +717,16 @@ private fun RoutePreview(resort: Resort, route: SkiRoute, onStart: () -> Unit, o
         val points = route.line.mapIndexed { i, p -> TrackPoint(i.toDouble(), p, 0.0, 0.0, 5.0) }
         MapTrack(points, emptyList(), points.size)
     }
+    // Steilstes Stück je Pistenschritt, Prozent auf 100 m; nur der gefahrene Teil
+    val c = LocalContext.current.container
+    val steepest by produceState<Map<Int, Double>>(emptyMap(), route) {
+        value = emptyMap()
+        value = withContext(Dispatchers.Default) {
+            val terrain = c.terrain(resort.id) ?: return@withContext emptyMap()
+            route.steps.filter { it.kind is SkiRoute.Step.Kind.Piste }
+                .mapNotNull { step -> PisteProfile.along(step.line, terrain)?.let { step.index to it.steepest } }.toMap()
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
@@ -738,7 +749,7 @@ private fun RoutePreview(resort: Resort, route: SkiRoute, onStart: () -> Unit, o
         )
         AppCard(padding = Spacing.m) {
             for (step in route.steps) {
-                RouteStepRow(step)
+                RouteStepRow(step, steepest = steepest[step.index])
                 HorizontalDivider(color = AppColors.stroke)
             }
             Row(Modifier.padding(vertical = Spacing.s), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
@@ -773,7 +784,7 @@ val SkiRoute.Step.instruction: String
 
 /** Ein Schritt der Route: Symbol (Richtung oder Lift), Strecke groß, „Links auf Piste 14“. */
 @Composable
-fun RouteStepRow(step: SkiRoute.Step, highlighted: Boolean = false) {
+fun RouteStepRow(step: SkiRoute.Step, highlighted: Boolean = false, steepest: Double? = null) {
     Row(
         Modifier.fillMaxWidth().background(if (highlighted) AppColors.markerSoft else Color.Transparent).padding(vertical = Spacing.s),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m),
@@ -787,6 +798,12 @@ fun RouteStepRow(step: SkiRoute.Step, highlighted: Boolean = false) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 (step.kind as? SkiRoute.Step.Kind.Piste)?.let { PisteDot(it.difficulty.color, 10.dp) }
                 Text(step.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1)
+            }
+            steepest?.let {
+                Text(
+                    "am steilsten ${it.roundToInt()} %", fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (PisteProfile.Steepness.of(it) == PisteProfile.Steepness.STEEP) AppColors.textPrimary else AppColors.textSecondary,
+                )
             }
         }
         Column(horizontalAlignment = Alignment.End) {

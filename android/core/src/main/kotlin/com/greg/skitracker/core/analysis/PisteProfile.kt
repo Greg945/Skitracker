@@ -92,6 +92,12 @@ data class PisteProfile(
             return result
         }
 
+        /** Profil entlang einer fertigen Linie, z. B. eines Schritts der Navigation. null ohne Gelände oder unter 60 m. */
+        fun along(line: List<GeoPoint>, terrain: ElevationModel, tuning: Tuning = Tuning()): PisteProfile? {
+            val nodes = line.map { p -> Node(p, terrain.elevation(p.latitude, p.longitude) ?: return null, way = 0, order = 0.0) }
+            return if (nodes.size < 2) null else profile(nodes, terrain, tuning)
+        }
+
         private fun length(nodes: List<Node>) = nodes.zipWithNext { a, b -> GeoMath.distance(a.point, b.point) }.sum()
 
         private fun between(a: GeoPoint, b: GeoPoint, f: Double) =
