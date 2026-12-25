@@ -16,11 +16,39 @@ class LocationFilter {
         private set
     var rejectedCount = 0
         private set
+    /** Letzter Punkt nach einem Sprung und wie viele davon schon zueinander passen (Rückweg nach einem falschen Ort). */
+    private var jumpCandidate: LocationReading? = null
+    private var jumpCount = 0
+    /** Der zuletzt angenommene Punkt liegt nach einem bestätigten Sprung woanders: Die Strecke dorthin ist keine Fahrt. */
+    var movedAfterJump = false
+        private set
 
     fun accept(r: LocationReading, tuning: TrackingTuning): Rejection? {
-        val rejection = check(r, tuning)
-        if (rejection == null) lastAccepted = r else rejectedCount += 1
+        val rejection = check(r, tuning) ?: return take(r, afterJump = false)
+        if (rejection == Rejection.JUMP) {
+            val candidate = jumpCandidate
+            val fits = candidate != null && r.timestamp > candidate.timestamp && !isJump(candidate, r, tuning)
+            val count = if (fits) jumpCount + 1 else 1
+            if (count >= tuning.jumpConfirmations) return take(r, afterJump = true)
+            jumpCandidate = r
+            jumpCount = count
+        }
+        rejectedCount += 1
         return rejection
+    }
+
+    private fun take(r: LocationReading, afterJump: Boolean): Rejection? {
+        lastAccepted = r
+        jumpCandidate = null
+        jumpCount = 0
+        movedAfterJump = afterJump
+        return null
+    }
+
+    /** Strecke abzüglich beider Messungenauigkeiten schneller als möglich. */
+    private fun isJump(a: LocationReading, b: LocationReading, tuning: TrackingTuning): Boolean {
+        val d = GeoMath.distance(a.coordinate, b.coordinate) - a.horizontalAccuracy - b.horizontalAccuracy
+        return max(0.0, d) / (b.timestamp - a.timestamp) > tuning.maxPlausibleSpeed
     }
 
     private fun check(r: LocationReading, tuning: TrackingTuning): Rejection? {
@@ -31,10 +59,7 @@ class LocationFilter {
         val dt = r.timestamp - last.timestamp
         if (dt < 0) return Rejection.OUT_OF_ORDER
         if (dt == 0.0) return Rejection.DUPLICATE
-        val d = GeoMath.distance(last.coordinate, r.coordinate)
-        val slack = r.horizontalAccuracy + last.horizontalAccuracy
-        if (max(0.0, d - slack) / dt > tuning.maxPlausibleSpeed) return Rejection.JUMP
-        return null
+        return if (isJump(last, r, tuning)) Rejection.JUMP else null
     }
 }
 
@@ -67,7 +92,10 @@ class ElevationCounter {
     }
 }
 
-/** Glättet die Geschwindigkeit; Höchstgeschwindigkeit zählt erst, wenn über mehrere Punkte gehalten. */
+/**
+ * Glättet die Geschwindigkeit nach ihrer gemeldeten Genauigkeit (Kalman-Filter mit einer Größe): Gute Messungen zeigt der
+ * Tacho sofort, ungenaue mittelt er. Höchstgeschwindigkeit zählt erst, wenn über mehrere Punkte gehalten.
+ */
 @Serializable
 class SpeedEstimator {
     var current = 0.0
@@ -75,6 +103,9 @@ class SpeedEstimator {
     var maxSpeed = 0.0
         private set
     private val recent = mutableListOf<Double>()
+    /** Unsicherheit von [current] (m²/s²) und Zeit der letzten Messung. */
+    private var variance: Double? = null
+    private var lastTime: Time? = null
 
     /** Ob es in dieser Aufnahme schon verlässliches Doppler-Tempo gab. */
     private var hasDoppler = false
@@ -83,9 +114,20 @@ class SpeedEstimator {
      * [isDoppler] false: Tempo aus GPS-Positionen. Es zählt nur dann fürs Höchsttempo, wenn das Handy (noch) gar kein
      * verlässliches Tempo liefert, denn Positionsfehler sehen wie Tempospitzen aus.
      */
-    fun add(rawSpeed: Double, tuning: TrackingTuning, isDoppler: Boolean = true) {
+    fun add(rawSpeed: Double, accuracy: Double, time: Time, tuning: TrackingTuning, isDoppler: Boolean = true) {
         val v = max(0.0, rawSpeed)
-        current = if (current == 0.0) v else current + tuning.speedSmoothing * (v - current)
+        val noise = max(accuracy, 0.3).let { it * it }
+        val old = variance; val last = lastTime
+        if (old != null && last != null) {
+            val predicted = old + tuning.speedProcessNoise * tuning.speedProcessNoise * max(0.0, time - last)
+            val gain = predicted / (predicted + noise)
+            current += gain * (v - current)
+            variance = (1 - gain) * predicted
+        } else {
+            current = v
+            variance = noise
+        }
+        lastTime = time
         if (isDoppler && !hasDoppler) {
             hasDoppler = true
             maxSpeed = 0.0
@@ -103,10 +145,11 @@ class SpeedEstimator {
     }
 
     /** Nach einer Lücke zählt der alte Wert nicht mehr für die Glättung. */
-    fun restartSmoothing() { current = 0.0 }
+    fun restartSmoothing() { variance = null }
 
     fun resetCurrent() {
         current = 0.0
+        variance = null
         recent.clear()
     }
 }

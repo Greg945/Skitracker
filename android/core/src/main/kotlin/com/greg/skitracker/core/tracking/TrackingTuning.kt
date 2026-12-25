@@ -36,7 +36,15 @@ data class TrackingTuning(
     /** Höchstgeschwindigkeit zählt erst nach so vielen Punkten in Folge. */
     val maxSpeedConsecutiveSamples: Int = 3,
     /** Glättung der angezeigten Geschwindigkeit (0…1). */
-    val speedSmoothing: Double = 0.5,
+    /**
+     * Wie schnell sich das Tempo beim Skifahren von selbst ändert (m/s je √s): Gewicht der neuen Messung gegen die alten
+     * (`SpeedEstimator`). 1,5 trifft in den Fusions-Replays das wahre Tempo bei gutem Empfang auf 0,15 m/s.
+     */
+    val speedProcessNoise: Double = 1.5,
+    /** Genauigkeit des Tempos aus Positionen statt Doppler, m/s. */
+    val positionSpeedAccuracy: Double = 1.5,
+    /** Ein Ort nach einem „unmöglichen“ Sprung gilt, wenn so viele Punkte hintereinander zueinander passen. */
+    val jumpConfirmations: Int = 3,
     /** Höhenmeter erst zählen, wenn sich die Höhe so weit (m) bewegt hat (Barometer-Modus; GPS-Modus: `vertical.gpsHysteresis`). */
     val altitudeHysteresis: Double = 2.0,
     /** Lücke (s), ab der zwei Punkte nicht mehr verbunden werden. */

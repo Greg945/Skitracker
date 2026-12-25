@@ -23,10 +23,10 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
   Doppler-Tempo gab; mit dem ersten beginnt das Höchsttempo neu. Vorher machte GPS-Zittern daraus Tempospitzen und zu viel Strecke.
 - **Unmögliche Tempo-Sprünge** (seit iOS 4.7, `SpeedGate`): Ein Doppler-Wert, der mehr als 8 m/s² Beschleunigung oder 25 m/s² Bremsen
   (plus 3 × Messfehler) bräuchte, zählt nicht. Passen 3 Messungen hintereinander zueinander, gilt der neue Wert.
-- **Tempo-Glättung nach Genauigkeit** (seit iOS 4.11, `SpeedEstimator`, vorher fest 50 %): Kalman-Filter mit einer Größe, Messfehler =
+- **Tempo-Glättung nach Genauigkeit** (seit iOS 4.11, Android 4.11, `SpeedEstimator`, vorher fest 50 %): Kalman-Filter mit einer Größe, Messfehler =
   gemeldete Tempo-Genauigkeit (mindestens 0,3 m/s, ohne Doppler 1,5 m/s), Prozessrauschen 1,5 m/s je √s. Abweichung vom wahren
   Tempo in den Fusions-Replays: 0,15 statt 0,6–0,7 m/s; mit zusätzlichem Rauschen von 1,5 m/s etwa gleich (1,1–1,2).
-- **Rückweg nach einem falschen Ort** (seit iOS 4.11, `LocationFilter`): Passen 3 als Sprung verworfene Punkte zueinander, gilt der neue
+- **Rückweg nach einem falschen Ort** (seit iOS 4.11, Android 4.11, `LocationFilter`): Passen 3 als Sprung verworfene Punkte zueinander, gilt der neue
   Ort. Die Strecke dorthin zählt nicht.
 - **Tacho ohne neue Punkte** (seit iOS 4.7): Kommt 4 s lang kein GPS-Punkt, sinkt das angezeigte Tempo auf höchstens
   (20 m + 1,5 × Mindestabstand) / Alter, unter 1 m/s auf 0. Vorher blieb der letzte Wert stehen.

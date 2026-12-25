@@ -161,11 +161,15 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
 
         val doppler = checkedDopplerSpeed(r)
         val last = lastPoint
+        // Nach einem bestätigten Sprung verbindet nichts den alten mit dem neuen Ort: weder Tempo noch Strecke.
+        val jumped = filter.movedAfterJump
+        if (jumped) recentPositions.clear()
         recentPositions.removeAll { r.timestamp - it.time > tuning.positionSpeedWindow }
-        val raw = doppler ?: positionSpeed(r)
+        val raw = doppler ?: if (jumped) speed.current else positionSpeed(r)
         recentPositions.add(TimedPosition(r.timestamp, r.coordinate))
         if (last != null && r.timestamp - last.timestamp > tuning.maxSpeedCheckGap) speed.restartSmoothing()
-        speed.add(raw ?: 0.0, tuning, isDoppler = doppler != null)
+        speed.add(raw ?: 0.0, if (doppler == null) tuning.positionSpeedAccuracy else r.speedAccuracy ?: tuning.positionSpeedAccuracy,
+            r.timestamp, tuning, isDoppler = doppler != null)
         metrics.currentSpeed = speed.current
         metrics.maxSpeed = speed.maxSpeed
 
@@ -190,6 +194,7 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
                 metrics.distance += when {
                     doppler != null && v0 != null -> (doppler + v0) / 2 * dt
                     doppler == null && raw != null -> raw * dt
+                    jumped -> 0.0
                     else -> GeoMath.distance(last.coordinate, r.coordinate)
                 }
                 metrics.movingTime += dt
