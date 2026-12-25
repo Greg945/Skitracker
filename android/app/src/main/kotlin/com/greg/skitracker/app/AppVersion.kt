@@ -8,14 +8,15 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `date` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "4.62"
-    const val BUILD = 101
+    const val NUMBER = "4.63"
+    const val BUILD = 102
     /** Reine Android-Änderungen seit dem letzten Sync. */
     const val PATCH = 0
     const val DATE = "25.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Wie iOS 4.63: Fortschritt auf der Karte; Geschlossenes ist auf der Karte blass",
         "Wie iOS 4.62: Heute zeigt die Nummer der Piste, auf der du gerade bist",
         "Wie iOS 4.61: Entwickler: Schwellwerte der Erkennung an einem gespeicherten Tag ausprobieren",
         "Wie iOS 4.60: Im Lift steht, welche Pisten oben losgehen; Lifte und Pisten sind verbunden",

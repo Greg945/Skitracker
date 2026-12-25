@@ -49,8 +49,8 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [App-Symbol](app-icon.md) | ✅ | ✅ |
 
 Android-Stand 4.4 (Build 39, 23.12.2026): auf iOS-Stand 4.4 gebracht, seitdem mit denselben Versionsnummern wie iOS
-(`../../SYNC.md` → „Versionsnummern“). Offen: Sensor-Labor, Replay-Diagnose, geschlossene Lifte blass
-auf der Karte, ein echter Tag am Berg.
+(`../../SYNC.md` → „Versionsnummern“). Offen: Sensor-Labor, Replay-Diagnose,
+ein echter Tag am Berg.
 Was fehlt oder anders ist, steht in der jeweiligen Datei unter „Plattform-Unterschiede“ und in [`../../SYNC.md`](../../SYNC.md).
 
 Gemeinsame Dateiformate: [`../formats.md`](../formats.md).

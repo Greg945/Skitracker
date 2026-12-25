@@ -253,7 +253,8 @@ private class MapHolder(val resort: Resort) {
             shownOverlays = overlays
             s.getSourceAs<GeoJsonSource>(MapStyle.ROUTE_SOURCE)?.setGeoJson(MapTrack.routeGeoJson(overlays.route))
             s.getSourceAs<GeoJsonSource>(MapStyle.FRIENDS_SOURCE)?.setGeoJson(MapTrack.friendsGeoJson(overlays.friends))
-            s.getSourceAs<GeoJsonSource>(MapStyle.SUN_SOURCE)?.setGeoJson(MapTrack.sunGeoJson(overlays.sun?.lit ?: emptyList()))
+            s.getSourceAs<GeoJsonSource>(MapStyle.SUN_SOURCE)?.setGeoJson(MapTrack.linesGeoJson(overlays.sun?.lit ?: emptyList()))
+            s.getSourceAs<GeoJsonSource>(MapStyle.FADED_SOURCE)?.setGeoJson(MapTrack.linesGeoJson(overlays.faded))
         }
         val highlight = overlays.highlight
         if (highlight != shownHighlight) {

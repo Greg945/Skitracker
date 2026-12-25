@@ -46,6 +46,7 @@ object MapStyle {
     const val ME_SOURCE = "me"
     const val ROUTE_SOURCE = "route"
     const val SUN_SOURCE = "sun"
+    const val FADED_SOURCE = "faded"
     const val HIGHLIGHT_SOURCE = "highlight"
     const val FRIENDS_SOURCE = "friends"
 
@@ -366,6 +367,13 @@ object MapStyle {
             "id" to "lifts-line", "type" to "line", "source" to "lifts",
             "paint" to mapOf("line-color" to "#1a1a1a", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 1.2, 16, 2.5)),
         )
+        // Heller Strich über den Linien: Geschlossenes tritt zurück, die Nummern bleiben lesbar.
+        sources[FADED_SOURCE] = mapOf("type" to "geojson", "data" to mapOf("type" to "FeatureCollection", "features" to emptyList<Any>()))
+        layers += mapOf(
+            "id" to "faded-line", "type" to "line", "source" to FADED_SOURCE,
+            "layout" to mapOf("line-cap" to "round", "line-join" to "round"),
+            "paint" to mapOf("line-color" to "#ffffff", "line-opacity" to 0.78, "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 3, 15, 5.5, 17, 9)),
+        )
         // Angetippte Piste: dick in ihrer Farbe mit weißem Saum und Tinte-Rand, hebt sich von jeder Pistenfarbe ab. Die Nummern liegen darüber.
         sources[HIGHLIGHT_SOURCE] = mapOf("type" to "geojson", "data" to mapOf("type" to "FeatureCollection", "features" to emptyList<Any>()))
         for ((id, color, widths) in listOf(
@@ -640,8 +648,8 @@ data class MapTrack(
             ),
         ).toString()
 
-        /** GeoJSON für [MapStyle.SUN_SOURCE]: Pistenstücke in der Sonne. */
-        fun sunGeoJson(lines: List<List<GeoPoint>>): String = json(
+        /** GeoJSON aus mehreren Linien ohne Eigenschaften, für [MapStyle.SUN_SOURCE] und [MapStyle.FADED_SOURCE]. */
+        fun linesGeoJson(lines: List<List<GeoPoint>>): String = json(
             mapOf(
                 "type" to "FeatureCollection",
                 "features" to if (lines.isEmpty()) emptyList() else listOf(
@@ -712,6 +720,8 @@ data class MapOverlays(
     val friends: List<FriendPin> = emptyList(),
     /** Pistenstücke in der Sonne; null = Ebene aus. */
     val sun: com.greg.skitracker.core.sun.SunSnapshot? = null,
+    /** Diese Linien sind auf der Karte blass: heute geschlossen oder gerade nicht gefragt. */
+    val faded: List<List<GeoPoint>> = emptyList(),
     /** Angetippte Piste oder Lift. */
     val highlight: MapHighlight? = null,
 ) {

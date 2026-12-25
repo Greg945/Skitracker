@@ -149,6 +149,14 @@ fun TodayScreen() {
     var element by rememberSaveable { mutableStateOf<String?>(null) }
     var profileMarker by remember { mutableStateOf<com.greg.skitracker.core.domain.GeoPoint?>(null) }
     val highlight = remember(element, c.defaultResort) { element?.let { key -> c.defaultResort?.let { com.greg.skitracker.core.map.MapHighlight.of(key, it) } } }
+    // Heute geschlossene Pisten und Lifte sind blass.
+    val status by c.resortStatus.status.collectAsState()
+    val closed = status?.takeIf { it.isFresh(System.currentTimeMillis() / 1000.0) }?.closedGroups ?: emptySet()
+    val faded = remember(closed, c.defaultResort) {
+        val resort = c.defaultResort
+        if (resort == null || closed.isEmpty()) emptyList()
+        else resort.pistes.filter { !it.isArea && it.groupKey in closed }.map { it.line } + resort.lifts.filter { it.groupKey in closed }.map { it.line }
+    }
     LaunchedEffect(c.router.mapTarget) { c.router.mapTarget?.let { element = it; c.router.mapTarget = null } }
     // Wichtigeres schließt das Blatt sofort; ein anderer Bildschirm oder Tab verlässt „Heute“ ohnehin.
     LaunchedEffect(live.fallAlert != null) { if (live.fallAlert != null) element = null }
@@ -199,7 +207,7 @@ fun TodayScreen() {
                 resort, Modifier.fillMaxSize(), track = track, follow = follow,
                 onFollowChange = { follow = it },
                 marker = profileMarker,
-                overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins, sun = sunOverlay, highlight = highlight),
+                overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins, sun = sunOverlay, faded = faded, highlight = highlight),
                 onSelect = { sel -> element = selectionKey(sel) },
             )
         } else {

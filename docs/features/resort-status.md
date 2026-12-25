@@ -1,6 +1,6 @@
 # Offene Lifte und Pisten, Lawinenstufe
 
-**Stand:** iOS ✅ seit 4.0 · Android ✅ seit 0.8 (Build 27), blasse Karte ⏳
+**Stand:** iOS ✅ seit 4.0 · Android ✅ seit 0.8 (Build 27), blasse Karte seit 4.63
 
 ## Was es tut
 Sagt, was heute offen ist und wie hoch die Lawinengefahr ist.
@@ -32,7 +32,7 @@ ohne Gewähr.
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/status/` (`ResortStatus.kt`, `StatusServices.kt`), `app/.../features/mountain/StatusViews.kt`
 
 ## Plattform-Unterschiede
-Android: Was zu ist, steht in einem Dialog statt auf einer eigenen Seite. Die Karte zeichnet Geschlossenes noch nicht blass.
+Android: Was zu ist, steht in einem Dialog statt auf einer eigenen Seite.
 
 ## Tests
 iOS `StatusTests`, Android `StatusTest` mit nachgebauter Seite. Gegen die echte Seite geprüft am 23.12.2026: 46 Lifte, 64 Pisten, alle Liftnummern

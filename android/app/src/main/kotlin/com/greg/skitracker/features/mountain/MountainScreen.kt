@@ -190,7 +190,7 @@ import kotlinx.coroutines.withContext
  */
 /** Mit den Pisten des laufenden Skitags, sonst gälten sie bis zum Beenden als „noch nicht gefahren“ (wie iOS 4.39). */
 @Composable
-private fun withToday(totals: SeasonTotals?): SeasonTotals? {
+internal fun withToday(totals: SeasonTotals?): SeasonTotals? {
     val c = LocalContext.current.container
     val live by c.tracking.live.collectAsState()
     var today by remember { mutableStateOf<Map<Double, com.greg.skitracker.core.tracking.DayAnalyzer.FinishedRun>>(emptyMap()) }
@@ -449,24 +449,31 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
                 }
             }
         }
-        AppCard(padding = Spacing.m, onClick = { nav.push(Screen.PisteCompare) }) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                Box(Modifier.size(36.dp).background(AppColors.cobaltSoft, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Straighten, null, tint = AppColors.accentText, modifier = Modifier.size(20.dp))
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Pisten vergleichen", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-                    Text("Die steilsten, die längsten und die ohne Flachstück", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-                }
-                Icon(Icons.Filled.ChevronRight, null, tint = AppColors.textTertiary)
-            }
-        }
+        LinkCard("Fortschritt auf der Karte", "Was du gefahren bist und was noch fehlt", Icons.Filled.Map) { nav.push(Screen.CollectionMap) }
+        LinkCard("Pisten vergleichen", "Die steilsten, die längsten und die ohne Flachstück", Icons.Filled.Straighten) { nav.push(Screen.PisteCompare) }
         SecondaryButton("Sammlung und Abzeichen", Modifier.fillMaxWidth(), Icons.Filled.Hexagon) { nav.push(Screen.PisteCollection) }
         val levels = col.levels.map { it.level }
         if (levels.isNotEmpty()) {
             val shown = if (level in levels) level else levels.first()
             GroupPicker(shown, levels.map { it to it.title }, { level = it })
             Checklist(col.items(shown))
+        }
+    }
+}
+
+/** Zeile, die zu einer eigenen Seite führt. */
+@Composable
+private fun LinkCard(title: String, detail: String, icon: ImageVector, onClick: () -> Unit) {
+    AppCard(padding = Spacing.m, onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            Box(Modifier.size(36.dp).background(AppColors.cobaltSoft, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = AppColors.accentText, modifier = Modifier.size(20.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                Text(detail, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+            }
+            Icon(Icons.Filled.ChevronRight, null, tint = AppColors.textTertiary)
         }
     }
 }
