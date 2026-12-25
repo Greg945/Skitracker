@@ -508,6 +508,8 @@ private fun ActivityRow(live: TrackingSession.Live) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(live.currentActivity?.color ?: AppColors.danger).border(1.5.dp, AppColors.outline, RoundedCornerShape(50)))
         Text(live.currentActivity?.activityTitle ?: "Aufzeichnung läuft", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+        val piste = live.currentPiste?.let { LocalContext.current.container.defaultResort?.pisteForGroup(it) }
+        piste?.ref?.takeIf { it.isNotEmpty() }?.let { com.greg.skitracker.designsystem.PisteNumber(it, piste.difficulty) }
         Spacer(Modifier.weight(1f))
         Text(Format.duration(live.metrics.elapsed), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
     }

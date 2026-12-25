@@ -4,8 +4,10 @@ import com.greg.skitracker.core.domain.GeoPoint
 import com.greg.skitracker.core.domain.Lift
 import com.greg.skitracker.core.domain.Piste
 import com.greg.skitracker.core.domain.Resort
+import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.geo.GeoMath
 import com.greg.skitracker.core.geo.LocalProjection
+import com.greg.skitracker.core.tracking.Segment
 import com.greg.skitracker.core.tracking.TrackPoint
 import kotlinx.serialization.Serializable
 import kotlin.math.floor
@@ -156,7 +158,29 @@ class MapMatcher(private val elements: List<Element>, val tuning: Tuning = Tunin
         return m.copy(distance = d)
     }
 
+    /**
+     * Piste am letzten Punkt (iOS 4.62); null abseits, im Lift und solange die Abfahrt erst beginnt. Nach der Abfahrt bleibt sie stehen,
+     * bis man die Piste verlässt oder in den Lift steigt. [segments]: Abschnitte dieser Punkte bis jetzt.
+     */
+    fun currentPiste(points: List<TrackPoint>, segments: List<Segment>): String? {
+        val i = segments.indexOfLast { it.kind == SegmentKind.RUN }
+        if (i < 0 || segments.drop(i).any { it.kind == SegmentKind.LIFT || it.kind == SegmentKind.QUEUE }) return null
+        val end = segments.last().endIndex
+        val start = segments[i].startIndex
+        if (end >= points.size || end - start < MIN_LIVE_POINTS) return null
+        return match(points, max(start, end - LIVE_POINTS)..end).lastOrNull()?.key
+    }
+
     companion object {
+        /** So viele Punkte zurück reichen für die Piste von jetzt. */
+        private const val LIVE_POINTS = 60
+        private const val MIN_LIVE_POINTS = 10
+
+        /** Für „auf welcher Piste bin ich gerade“: kürzere Teile gelten schon, sonst käme eine Abzweigung über 100 m zu spät. */
+        fun livePistes(resort: Resort) = MapMatcher(
+            resort.pistes.filter { !it.isArea }.map { Element(it.id, it.groupKey, it.line) }, Tuning(minPartDistance = 30.0),
+        )
+
         fun pistes(resort: Resort) = MapMatcher(
             resort.pistes.filter { !it.isArea }.map { Element(it.id, it.groupKey, it.line) },
         )

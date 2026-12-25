@@ -229,6 +229,7 @@ class AppContainer(val context: Context) {
         tracking.automationSettings = { settings.automation.value }
         tracking.resortRegion = region
         tracking.downhillRides = defaultResort?.let { com.greg.skitracker.core.tracking.DownhillRides(it.lifts) }
+        tracking.pisteMatcher = defaultResort?.let { com.greg.skitracker.core.matching.MapMatcher.livePistes(it) }
         tracking.liftStops = defaultResort?.let { com.greg.skitracker.core.tracking.LiftStops(it.lifts) }
         navigation.isOnLift = { tracking.live.value.let { it.isRecording && it.powerState == com.greg.skitracker.core.power.PowerPolicy.State.LIFT } }
         tracking.liftProgress = defaultResort?.let { com.greg.skitracker.core.tracking.LiftProgress(it.lifts) }

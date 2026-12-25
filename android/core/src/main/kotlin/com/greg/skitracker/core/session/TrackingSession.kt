@@ -98,6 +98,8 @@ class TrackingSession(
         val batteryOutlook: com.greg.skitracker.core.power.BatteryOutlook? = null,
         /** Im Lift: wie weit es noch bis zur Station ist, sonst null (iOS 4.20). */
         val liftStatus: com.greg.skitracker.core.tracking.LiftProgress.Status? = null,
+        /** `Piste.groupKey`, auf der man gerade ist (alle paar Sekunden neu). */
+        val currentPiste: String? = null,
     ) {
         val isRecording: Boolean get() = state == State.RECORDING
         val summary: DaySummary get() = DaySummary(segments)
@@ -138,6 +140,8 @@ class TrackingSession(
     @Volatile var liftStops: com.greg.skitracker.core.tracking.LiftStops? = null
     @Volatile var liftProgress: com.greg.skitracker.core.tracking.LiftProgress? = null
     private var liftStatus: com.greg.skitracker.core.tracking.LiftProgress.Status? = null
+    @Volatile var pisteMatcher: com.greg.skitracker.core.matching.MapMatcher? = null
+    private var currentPiste: String? = null
     var fallDetector = FallDetector()
     var onFall: ((FallDetector.Alert) -> Unit)? = null
     /** Weitergefahren, ohne zu antworten: Der Hinweis ist hinfällig. */
@@ -757,6 +761,7 @@ class TrackingSession(
         lastPublish = t
         if (state == State.RECORDING && t - lastDetection >= DETECTION_INTERVAL) {
             segments = detectSegments()
+            currentPiste = if (mode == TrackingMode.SKI) pisteMatcher?.currentPiste(dayPoints, segments) else null
             lastDetection = t
             trackRevision++
         }
@@ -770,6 +775,7 @@ class TrackingSession(
             locationConfiguration = policy.configuration, autoStopReason = autoStopReason,
             sensors = sensors.snapshot(), mode = mode, technique = technique, fallAlert = fallAlert,
             liveBodyTurnRatio = engine.bodyTurnRatio, savingReason = savingReason, batteryOutlook = batteryOutlook, liftStatus = liftStatus,
+            currentPiste = currentPiste.takeIf { state == State.RECORDING },
         )
     }
 
