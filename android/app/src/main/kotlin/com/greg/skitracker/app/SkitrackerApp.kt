@@ -348,6 +348,10 @@ class AppContainer(val context: Context) {
         AutoStart.refresh(context)
         scope.launch { weather.refresh() }
         scope.launch { updates.check(recording = store.activeDay() != null) }
+        if (store.activeDay() == null) scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            val refreshed = store.refreshOutdatedDays()
+            if (refreshed > 0) recordingLog.add("APP", "$refreshed gespeicherte Tage mit der neuen Erkennung ausgewertet")
+        }
         scope.launch { cleanRawData() }
         // Navigationsnetz und Beispielfreund im Hintergrund vorbereiten (offline).
         defaultResort?.let { r -> scope.launch { runCatching { crew.prepareDemo(navigation.prepare(r), r) } } }

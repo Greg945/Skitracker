@@ -123,6 +123,18 @@ class DayStoreTest {
             assertEquals(1, day.runCount); assertEquals(2, day.liftCount)
         }
     }
+
+    @Test
+    fun outdatedDaysAreEvaluatedAgainOnce() {
+        val store = DayStore(tempDir(), analyzer())
+        val (engine, points) = Fixtures.track("ischgl_synthetic_day.skireplay")
+        val day = store.finish(store.startDay(points.first().timestamp), engine, points.take(400), points[399].timestamp)
+        assertEquals(0, store.refreshOutdatedDays())
+        store.save(day.copy(segmentsVersion = DayAnalyzer.VERSION - 1))
+        assertEquals(1, store.refreshOutdatedDays())
+        kotlin.test.assertNotNull(store.storedSegments(store.day(day.id)!!))
+        assertEquals(0, store.refreshOutdatedDays())
+    }
 }
 
 class SeasonTotalsTest {

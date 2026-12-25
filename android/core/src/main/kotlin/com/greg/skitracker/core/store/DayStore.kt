@@ -124,6 +124,25 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
         return if (stored) storedSegments(day(day.id) ?: day) ?: result.segments else result.segments
     }
 
+    /**
+     * Nach einem Update mit neuer Erkennung (wie iOS 4.19): veraltete Tage nacheinander neu auswerten, die neuesten zuerst.
+     * Sonst rechnet die erste Ansicht alle Tage auf einmal. Gibt die Anzahl zurück. Nicht auf dem Hauptthread aufrufen.
+     */
+    fun refreshOutdatedDays(): Int {
+        var count = 0
+        for (id in allDays().filter { !it.isActive && storedSegments(it) == null }.sortedByDescending { it.startDate }.map { it.id }) {
+            // Neu holen: In der Zwischenzeit kann der Tag gelöscht oder schon ausgewertet sein.
+            val day = day(id) ?: continue
+            if (day.isActive || storedSegments(day) != null) continue
+            val edits = day.edits
+            val result = analyzer(day.mode).analyze(trimmedPoints(day))
+            val now = day(id) ?: continue
+            if (now.edits != edits || storedSegments(now) != null) continue
+            if (runCatching { store(result, now) }.isSuccess) count++
+        }
+        return count
+    }
+
     /** Zeiträume mit Höhe aus dem GPS (aus der letzten Auswertung). */
     @Synchronized
     fun altitudeSpans(day: DayRecord): List<VerticalReanalysis.Span> {

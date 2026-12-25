@@ -27,7 +27,7 @@ Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
 - **Auto und Skibus** (seit iOS 4.7): „Lift“ mit über 15 m/s (3 Punkte gehalten) und alles, was überwiegend außerhalb des Skigebiets
   liegt, ist „Sonstiges“ und zählt (seit iOS 4.16, Android 4.16) nicht zu Strecke und Höhenmetern des Tages.
 - Ändert ein Update die Erkennung, werden gespeicherte Tage beim nächsten Start im Hintergrund neu ausgewertet, die neuesten
-  zuerst (seit iOS 4.19; vorher erst beim Öffnen, dann alle auf einmal).
+  zuerst (seit iOS 4.19, Android 4.19; vorher erst beim Öffnen, dann alle auf einmal).
 - Deterministisch, versioniert (`SegmentDetector.version`); bei neuer Version wird aus den Punkten neu berechnet.
 - Ergebnis wird am Tag zwischengespeichert, nicht im Backup.
 - **Letzte Abfahrt** (seit iOS 4.34, Android ⏳): Im Lift, beim Anstehen und in der Pause zeigt die Tafel auf Heute die Abfahrt davor mit Nummer,
