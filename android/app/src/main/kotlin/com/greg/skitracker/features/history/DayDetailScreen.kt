@@ -159,7 +159,7 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
                 samples = ElevationProfile.samples(data.points, range),
                 fastest = if (isRun) SpeedHeatmap.fastestIndex(data.points, range) else null,
                 turns = if (isRun) TurnAnalysis.analyze(slice) else null,
-                motion = if (isRun) MotionTechnique.analyze(slice, range.first, data.day.mode.trackingTuning.motion) else null,
+                motion = if (isRun) MotionTechnique.analyze(segment, data.points, data.day.mode.trackingTuning.motion) else null,
             )
         }
         val motion = remember(analysis.motion, fused) { fused?.let { analysis.motion?.refineJumps(it) } ?: analysis.motion }
@@ -184,10 +184,12 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
                         resort, Modifier.fillMaxSize(),
                         track = if (fused != null) {
                             val turn = selectedTurn?.let { i -> turnReport?.turns?.firstOrNull { it.index == i } }
-                            MapTrack.fused(fused, turnReport?.leanTrack, coloring, turn?.let { it.startSample..it.endSample })
+                            MapTrack.fused(fused, turnReport?.leanTrack, coloring, turn?.let { it.startSample..it.endSample },
+                                jumps = motion?.jumps.orEmpty(), topSpeed = segment.maxSpeed)
                         } else MapTrack(data.points, data.segments, data.day.pointCount, highlight = range, heatmap = isRun),
                         fitToTrack = true, embedded = true,
                         marker = cursor?.let { data.points.getOrNull(it.index)?.coordinate },
+                        markerLabel = cursor?.let { Format.speed(it.speed) },
                         onSelect = { nav.push(Screen.Element(selectionKey(it))) },
                     )
                 }
@@ -202,12 +204,38 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
             if (isRun) { if (coloring == MapTrack.Coloring.LEAN && fused != null) LeanLegend() else SpeedLegend() }
             AppCard {
                 SectionTitle("Höhenprofil")
-                ElevationChart(analysis.samples, cursor) { cursor = it }
+                ElevationChart(analysis.samples, cursor, jumps = motion?.jumps?.map { it.index }.orEmpty()) { cursor = it }
                 cursor?.let {
                     Text(
-                        "${Format.distance(it.distance)} · ${Format.altitude(it.altitude)} · ${Format.speed(it.speed)}",
-                        style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary,
+                        "${Format.speed(it.speed)} · ${Format.altitude(it.altitude)} · ${Format.distance(it.distance)}",
+                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary,
                     )
+                }
+            }
+            // Sprünge der Abfahrt, immer offen; ohne Bewegungsdaten gar keine Liste (wie iOS 4.6)
+            motion?.let { m ->
+                AppCard {
+                    SectionTitle("Sprünge")
+                    if (m.jumps.isEmpty()) Text("Keine erkannt.", style = MaterialTheme.typography.bodyMedium, color = AppColors.textSecondary)
+                    m.jumps.forEachIndexed { k, j ->
+                        val speed = data.points.getOrNull(j.index)?.speed
+                        Row(
+                            Modifier.fillMaxWidth().clickable { cursor = ElevationProfile.nearestToIndex(analysis.samples, j.index) }.padding(vertical = Spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Sprung ${k + 1} · ${Format.decimal(j.airtime, 1)} s", fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                                Text(
+                                    listOfNotNull(
+                                        "Höhe ≈ ${Format.decimal(j.height, 1)} m", "Weite ≈ ${Format.decimal(j.distance, 0)} m",
+                                        j.landingG?.let { "Landung ${Format.decimal(it, 1)} G" }, speed?.let { Format.speed(it) },
+                                    ).joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary,
+                                )
+                            }
+                            Text(Format.time(j.time), style = MaterialTheme.typography.bodySmall, color = AppColors.textTertiary)
+                        }
+                    }
                 }
             }
             AppCard {
@@ -305,7 +333,7 @@ fun SpeedLegend() {
 
 /** Höhenprofil über die Strecke, eingefärbt nach Tempo; Ziehen zeigt die Stelle auf der Karte. */
 @Composable
-fun ElevationChart(samples: List<ElevationProfile.Sample>, cursor: ElevationProfile.Sample?, onCursor: (ElevationProfile.Sample?) -> Unit) {
+fun ElevationChart(samples: List<ElevationProfile.Sample>, cursor: ElevationProfile.Sample?, jumps: List<Int> = emptyList(), onCursor: (ElevationProfile.Sample?) -> Unit) {
     if (samples.size < 2) {
         Text("Zu wenige Punkte", color = AppColors.textTertiary)
         return
@@ -337,6 +365,10 @@ fun ElevationChart(samples: List<ElevationProfile.Sample>, cursor: ElevationProf
             val a = samples[i - 1]
             val b = samples[i]
             drawLine(Color(SpeedScale.argb(b.speed)), Offset(x(a.distance), y(a.altitude)), Offset(x(b.distance), y(b.altitude)), strokeWidth = 3.dp.toPx())
+        }
+        for (j in jumps) ElevationProfile.nearestToIndex(samples, j)?.let {
+            drawCircle(Color(0xFF3EE0A8), 4.dp.toPx(), Offset(x(it.distance), y(it.altitude)))
+            drawCircle(Color(0xFF14182E), 4.dp.toPx(), Offset(x(it.distance), y(it.altitude)), style = Stroke(1.5.dp.toPx()))
         }
         cursor?.let {
             drawLine(AppColors.textSecondary, Offset(x(it.distance), 0f), Offset(x(it.distance), size.height), strokeWidth = 1.dp.toPx())

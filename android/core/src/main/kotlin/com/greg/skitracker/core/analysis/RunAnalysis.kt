@@ -92,6 +92,11 @@ object SpeedHeatmap {
      * Tempo, das um diesen Punkt drei Messungen lang gehalten wurde. Am schnellsten Punkt ist das genau die
      * Höchstgeschwindigkeit der Abfahrt (`Segment.maxSpeed`), damit beide Anzeigen dieselbe Zahl nennen.
      */
+    /** Stelle, an der die Höchstgeschwindigkeit des Tages gefahren wurde. Schnellere Punkte zählen nicht: Die hat die
+     *  Aufzeichnung als Messfehler verworfen, sonst stünde die Spitze an der falschen Stelle. */
+    fun indexOfTopSpeed(top: Double, points: List<TrackPoint>): Int? =
+        (1 until points.size - 1).filter { held(points, it) <= top + 0.05 }.maxByOrNull { held(points, it) }
+
     fun held(p: List<TrackPoint>, i: Int): Double {
         if (i - 1 !in p.indices || i + 1 !in p.indices) return p[i].speed
         return minOf(p[i - 1].speed, p[i].speed, p[i + 1].speed)
@@ -129,6 +134,9 @@ object ElevationProfile {
     }
 
     fun nearest(samples: List<Sample>, distance: Double): Sample? = samples.minByOrNull { abs(it.distance - distance) }
+
+    /** Der Punkt des Profils, der einem Trackpunkt am nächsten liegt (Sprung im ausgedünnten Profil). */
+    fun nearestToIndex(samples: List<Sample>, index: Int): Sample? = samples.minByOrNull { abs(it.index - index) }
 }
 
 /** Was Rekorde, Statistik und Wartezeiten von einem Tag brauchen (ohne Trackpunkte). */

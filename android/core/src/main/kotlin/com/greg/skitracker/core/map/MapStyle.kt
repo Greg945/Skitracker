@@ -411,16 +411,18 @@ object MapStyle {
         layers += mapOf(
             "id" to "track-points-circle", "type" to "circle", "source" to TRACK_POINTS_SOURCE,
             "paint" to mapOf(
-                "circle-radius" to listOf("match", listOf("get", "role"), "cursor", 7, "jump", 7, 6),
+                "circle-radius" to listOf("match", listOf("get", "role"), "cursor", 7, "jump", 8, 6),
                 "circle-color" to listOf("match", listOf("get", "role"), "cursor", "#7B4DFF", "jump", "#3EE0A8", "#14182E"),
-                "circle-stroke-color" to "#ffffff", "circle-stroke-width" to 2.5,
+                "circle-stroke-color" to listOf("match", listOf("get", "role"), "jump", "#14182E", "#ffffff"), "circle-stroke-width" to 2.5,
             ),
         )
-        layers += mapOf(
-            "id" to "track-points-label", "type" to "symbol", "source" to TRACK_POINTS_SOURCE,
+        // Sprünge: eigene Ebene ohne Überlappung, sonst sind viele Sprünge an einer Stelle unlesbar (der Punkt bleibt).
+        for ((id, isJump) in listOf("track-points-jump-label" to true, "track-points-label" to false)) layers += mapOf(
+            "id" to id, "type" to "symbol", "source" to TRACK_POINTS_SOURCE,
+            "filter" to listOf(if (isJump) "==" else "!=", listOf("get", "role"), "jump"),
             "layout" to mapOf(
                 "text-field" to listOf("get", "label"), "text-font" to listOf("NotoSansMedium"), "text-size" to 12,
-                "text-offset" to listOf(0, -1.4), "text-allow-overlap" to true,
+                "text-offset" to listOf(0, -1.4), "text-allow-overlap" to !isJump,
             ),
             "paint" to mapOf("text-halo-color" to "#ffffff", "text-halo-width" to 2),
         )
@@ -483,13 +485,21 @@ data class MapTrack(
     val heatmap: Boolean = false,
     /** Was die Farbe zeigt. Bei [Coloring.LEAN] steht im Tempo-Feld die Kurvenlage, umgerechnet auf die Tempo-Skala. */
     val coloring: Coloring = Coloring.SPEED,
+    /** Höchstgeschwindigkeit aus der Auswertung, damit die Karte dieselbe Zahl nennt wie die Werte darunter. Ohne
+     *  [highlight] (ganzer Tag): Spitze des Tages, die Karte markiert dann nur diese Stelle (wie iOS 4.6). */
+    val topSpeed: Double? = null,
+    /** Sprünge, wenn sie nicht in den Punkten stehen (die fusionierte Bahn hat keine Bewegungsdaten); null = aus den Punkten. */
+    val jumps: List<JumpMark>? = null,
 ) {
     enum class Coloring { SPEED, LEAN }
 
+    /** Ein Sprung auf der Karte: Ort der Landung und Flugzeit. */
+    data class JumpMark(val coordinate: GeoPoint, val airtime: Double)
+
     /** Beschriftung des markierten Punkts (schnellster bzw. stärkste Kurvenlage). */
-    fun label(p: TrackPoint): String = when (coloring) {
-        Coloring.SPEED -> speedLabel(p.speed)
-        Coloring.LEAN -> "${(p.speed / (SpeedScale.maxKmh / 3.6) * LEAN_SCALE_MAX).roundToInt()}°"
+    fun label(index: Int): String = when (coloring) {
+        Coloring.SPEED -> speedLabel(topSpeed ?: SpeedHeatmap.held(points, index))
+        Coloring.LEAN -> "${(points[index].speed / (SpeedScale.maxKmh / 3.6) * LEAN_SCALE_MAX).roundToInt()}°"
     }
 
     data class Part(val range: IntRange, val kind: SegmentKind, val dim: Boolean)
@@ -497,7 +507,8 @@ data class MapTrack(
         val segments: List<Part> = emptyList(),
         val heat: List<SpeedHeatmap.Piece> = emptyList(),
         val fastest: Int? = null,
-        val jumps: List<Int> = emptyList(),
+        /** Sprünge der gezeigten Abfahrt; auf der Karte des ganzen Tages keine (Gregs Wunsch). */
+        val jumps: List<JumpMark> = emptyList(),
     )
 
     fun parts(): Parts {
@@ -513,13 +524,19 @@ data class MapTrack(
             val dim = highlight?.let { h -> h.last < lo || h.first > hi } ?: false
             out += Part(lo..hi, s.kind, dim)
         }
-        if (heatRange == null) return Parts(out)
+        if (heatRange == null) {
+            val top = topSpeed?.takeIf { highlight == null && it > 0 }?.let { SpeedHeatmap.indexOfTopSpeed(it, points) }
+            return Parts(out, fastest = top)
+        }
         val r = heatRange.first..minOf(heatRange.last + 1, points.size - 1)
         return Parts(
             segments = out,
             heat = SpeedHeatmap.pieces(points, r),
             fastest = SpeedHeatmap.fastestIndex(points, heatRange),
-            jumps = heatRange.filter { it in points.indices && (points[it].motion?.airtime ?: 0.0) > 0 },
+            // Ein Punkt trägt die Flugzeit seit dem vorigen: Die Landung am Ende der Abfahrt steht im Punkt danach (in r).
+            jumps = jumps ?: r.mapNotNull { i ->
+                points.getOrNull(i)?.let { p -> p.motion?.airtime?.takeIf { it > 0 }?.let { JumpMark(p.coordinate, it) } }
+            },
         )
     }
 
@@ -544,15 +561,15 @@ data class MapTrack(
     }
 
     /** GeoJSON für [MapStyle.TRACK_POINTS_SOURCE]: schnellster Punkt, Sprünge und eine Markierung. */
-    fun pointsGeoJson(parts: Parts = parts(), marker: GeoPoint? = null): String {
+    fun pointsGeoJson(parts: Parts = parts(), marker: GeoPoint? = null, markerLabel: String? = null): String {
         val features = mutableListOf<Any?>()
         fun point(p: GeoPoint, role: String, label: String) = mapOf(
             "type" to "Feature", "properties" to mapOf("role" to role, "label" to label),
             "geometry" to mapOf("type" to "Point", "coordinates" to listOf(p.longitude, p.latitude)),
         )
-        parts.fastest?.let { features += point(points[it].coordinate, "fastest", label(points[it])) }
-        for (i in parts.jumps) features += point(points[i].coordinate, "jump", jumpLabel(points[i].motion?.airtime ?: 0.0))
-        if (marker != null) features += point(marker, "cursor", "")
+        parts.fastest?.let { features += point(points[it].coordinate, "fastest", label(it)) }
+        for (j in parts.jumps) features += point(j.coordinate, "jump", jumpLabel(j.airtime))
+        if (marker != null) features += point(marker, "cursor", markerLabel ?: "")
         return json(mapOf("type" to "FeatureCollection", "features" to features)).toString()
     }
 
@@ -561,7 +578,10 @@ data class MapTrack(
         const val LEAN_SCALE_MAX = 60.0
 
         /** Fusionierte Bahn als Track (5 Punkte pro Sekunde), eingefärbt nach Tempo oder Kurvenlage (wie `MapTrack.fused`). */
-        fun fused(run: FusedRun, lean: List<Double>?, coloring: Coloring, highlight: IntRange? = null): MapTrack {
+        fun fused(
+            run: FusedRun, lean: List<Double>?, coloring: Coloring, highlight: IntRange? = null,
+            jumps: List<com.greg.skitracker.core.analysis.MotionTechnique.Jump> = emptyList(), topSpeed: Double? = null,
+        ): MapTrack {
             val n = run.samples.size
             val dt = (run.samples.lastOrNull()?.t ?: 1.0) / maxOf(n, 1)
             val step = maxOf(1, (0.2 / maxOf(dt, 0.01)).roundToInt())
@@ -589,7 +609,8 @@ data class MapTrack(
             return MapTrack(
                 points, listOf(segment),
                 revision = points.size + (if (coloring == Coloring.LEAN) 1_000_000 else 0) + (mapped?.first ?: -1) * 7,
-                highlight = mapped ?: 0..(points.size - 1), heatmap = true, coloring = coloring,
+                highlight = mapped ?: 0..(points.size - 1), heatmap = true, coloring = coloring, topSpeed = topSpeed,
+                jumps = jumps.mapNotNull { j -> points.minByOrNull { abs(it.timestamp - j.time) }?.let { JumpMark(it.coordinate, j.airtime) } },
             )
         }
 

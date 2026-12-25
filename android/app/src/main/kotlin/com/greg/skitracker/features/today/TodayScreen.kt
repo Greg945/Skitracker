@@ -166,7 +166,7 @@ fun TodayScreen() {
     }
     val dayTrack by produceState<MapTrack?>(null, selectedDay?.id, selectedDay?.pointCount) {
         value = selectedDay?.let { d ->
-            withContext(Dispatchers.IO) { MapTrack(c.store.points(d), c.store.segments(d), d.pointCount) }
+            withContext(Dispatchers.IO) { MapTrack(c.store.points(d), c.store.segments(d), d.pointCount, topSpeed = d.maxSpeed) }
         }
     }
     val track = when {

@@ -195,6 +195,13 @@ data class MotionTechnique(
             return min(angle, 75.0) * (if (m.yawRate >= 0) 1 else -1)
         }
 
+        /** Technik einer Abfahrt. Ein Punkt trägt die Werte seit dem vorigen, darum gehört der Punkt nach dem Ende noch dazu
+         *  (Landung im letzten Augenblick). null auch, wenn der Abschnitt nicht zu den Punkten passt. */
+        fun analyze(segment: com.greg.skitracker.core.tracking.Segment, points: List<TrackPoint>, tuning: MotionTuning = MotionTuning.standard): MotionTechnique? {
+            if (segment.startIndex !in points.indices || segment.endIndex !in points.indices || segment.startIndex > segment.endIndex) return null
+            return analyze(points.subList(segment.startIndex, minOf(segment.endIndex + 1, points.size - 1) + 1), segment.startIndex, tuning)
+        }
+
         /** [offset] = Index des ersten Punkts im Tages-Array (für Sprung-Indizes). */
         fun analyze(points: List<TrackPoint>, offset: Int = 0, tuning: MotionTuning = MotionTuning.standard): MotionTechnique? {
             val withMotion = points.filter { it.motion != null }

@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -165,6 +167,8 @@ fun DayDetailScreen(dayID: String) {
     var detent by remember { mutableStateOf(1) }
     var drag by remember { mutableFloatStateOf(0f) }
     var selectedRun by remember { mutableStateOf<Int?>(null) }
+    /** Im Höhenverlauf gewählter Punkt, auf der Karte markiert */
+    var profileIndex by remember { mutableStateOf<Int?>(null) }
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var editNote by remember { mutableStateOf(false) }
@@ -188,8 +192,11 @@ fun DayDetailScreen(dayID: String) {
             val highlight = selectedRun?.let { runs.getOrNull(it) }?.let { it.startIndex..it.endIndex }
             ResortMap(
                 resort, Modifier.fillMaxSize(),
-                track = MapTrack(data.points, data.segments, data.points.size + (highlight?.first ?: -1) * 31, highlight = highlight, heatmap = highlight != null),
+                track = MapTrack(data.points, data.segments, data.points.size + (highlight?.first ?: -1) * 31, highlight = highlight, heatmap = highlight != null,
+                    topSpeed = if (highlight == null) data.day.maxSpeed else null),
                 fitToTrack = true,
+                marker = profileIndex?.let { data.points.getOrNull(it)?.coordinate },
+                markerLabel = profileIndex?.let { data.points.getOrNull(it) }?.let { Format.speed(it.speed) },
                 onSelect = { nav.push(Screen.Element(selectionKey(it))) },
             )
         } else {
@@ -261,7 +268,7 @@ fun DayDetailScreen(dayID: String) {
                 if (data == null || summary == null) {
                     Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AppColors.cobalt) }
                 } else when (page) {
-                    DayPage.DAY -> Overview(data, summary, resort, selectedRun, { selectedRun = it }, ::openRun) { page = DayPage.RIDES; part = RidesPart.RUNS }
+                    DayPage.DAY -> Overview(data, summary, resort, selectedRun, { selectedRun = it; profileIndex = null }, ::openRun, profileIndex, { profileIndex = it }) { page = DayPage.RIDES; part = RidesPart.RUNS }
                     DayPage.RIDES -> {
                         GroupPicker(part, listOf(RidesPart.RUNS to "Abfahrten", RidesPart.TURNS to "Schwünge", RidesPart.JUMPS to "Sprünge", RidesPart.AREA to "Pisten"), { part = it })
                         when (part) {
@@ -320,7 +327,8 @@ private fun PanelHeader(day: DayRecord, resort: Resort?, canReplay: Boolean, onR
 
 @Composable
 private fun Overview(
-    data: DayData, summary: DaySummary, resort: Resort?, selected: Int?, onSelect: (Int?) -> Unit, onOpen: (Int) -> Unit, onOpenRuns: () -> Unit,
+    data: DayData, summary: DaySummary, resort: Resort?, selected: Int?, onSelect: (Int?) -> Unit, onOpen: (Int) -> Unit,
+    profileIndex: Int?, onProfile: (Int?) -> Unit, onOpenRuns: () -> Unit,
 ) {
     val day = data.day
     day.note?.let { Text(it, fontSize = 15.sp, color = AppColors.textSecondary) }
@@ -356,7 +364,7 @@ private fun Overview(
                 Spacer(Modifier.weight(1f))
                 Text("höchster Punkt", fontSize = 12.sp, color = AppColors.textTertiary)
             }
-            DayReliefView(relief, Modifier.fillMaxWidth().height(140.dp), lineWidth = 2.dp, filled = false)
+            DayProfilePicker(data.points, relief, profileIndex, onProfile)
             Row {
                 Text(Format.altitude(day.minAltitude), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textTertiary)
                 Spacer(Modifier.weight(1f))
@@ -366,6 +374,52 @@ private fun Overview(
         }
     }
     Text("${day.pointCount} GPS-Punkte", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textTertiary)
+}
+
+/** Höhenverlauf des Tages nach Uhrzeit. Kurz antippen oder halten und ziehen wählt eine Stelle; sie bleibt stehen, Tempo,
+ *  Höhe und Uhrzeit stehen darüber, auf der Karte steht das Tempo an der Markierung (wie iOS 4.6). Sprünge sind
+ *  eingezeichnet; ein Sprung in der Nähe des Fingers (1 % der Breite) zieht die Auswahl an. */
+@Composable
+private fun DayProfilePicker(points: List<TrackPoint>, relief: List<DayRelief.Sample>, selection: Int?, onSelect: (Int?) -> Unit) {
+    val first = points.first().timestamp
+    val total = maxOf(1.0, points.last().timestamp - first)
+    val jumps = remember(points) { points.indices.filter { (points[it].motion?.airtime ?: 0.0) > 0 } }
+    fun pick(share: Double): Int {
+        val t = first + share.coerceIn(0.0, 1.0) * total
+        jumps.minByOrNull { abs(points[it].timestamp - t) }?.takeIf { abs(points[it].timestamp - t) <= 0.01 * total }?.let { return it }
+        var a = 0; var b = points.size - 1
+        while (a < b) { val m = (a + b) / 2; if (points[m].timestamp < t) a = m + 1 else b = m }
+        return if (a > 0 && abs(points[a - 1].timestamp - t) < abs(points[a].timestamp - t)) a - 1 else a
+    }
+    val chosen = selection?.let { points.getOrNull(it) }
+    Text(
+        chosen?.let { "${Format.speed(it.speed)} · ${Format.altitude(it.altitude)} · ${Format.time(it.timestamp)}" } ?: "Antippen zeigt Tempo und Höhe",
+        fontSize = 13.sp, fontWeight = if (chosen != null) FontWeight.Bold else FontWeight.Normal,
+        color = if (chosen != null) AppColors.textPrimary else AppColors.textTertiary,
+    )
+    Box(
+        Modifier.fillMaxWidth().height(140.dp)
+            .pointerInput(points) { detectTapGestures { onSelect(pick((it.x / size.width).toDouble())) } }
+            .pointerInput(points) { detectHorizontalDragGestures { change, _ -> onSelect(pick((change.position.x / size.width).toDouble())) } },
+    ) {
+        DayReliefView(relief, Modifier.fillMaxSize(), lineWidth = 2.dp, filled = false)
+        val lo = relief.minOf { it.altitude }
+        val range = maxOf(relief.maxOf { it.altitude } - lo, 50.0)
+        Canvas(Modifier.fillMaxSize()) {
+            val lw = 2.dp.toPx()
+            fun pt(p: TrackPoint) = Offset(((p.timestamp - first) / total * size.width).toFloat(), (lw + (1 - (p.altitude - lo) / range) * (size.height - lw * 2)).toFloat())
+            for (j in jumps) {
+                drawCircle(Color(0xFF3EE0A8), 3.5.dp.toPx(), pt(points[j]))
+                drawCircle(Color(0xFF14182E), 3.5.dp.toPx(), pt(points[j]), style = Stroke(1.dp.toPx()))
+            }
+            chosen?.let {
+                val q = pt(it)
+                drawLine(AppColors.textSecondary, Offset(q.x, 0f), Offset(q.x, size.height), strokeWidth = 1.dp.toPx())
+                drawCircle(Color(0xFF7B4DFF), 5.dp.toPx(), q)
+                drawCircle(Color.White, 5.dp.toPx(), q, style = Stroke(2.dp.toPx()))
+            }
+        }
+    }
 }
 
 /** Hinweis, wenn die Höhe zeitweise aus dem GPS kam (wie `AltitudeSourceNote`). */
@@ -609,7 +663,7 @@ private fun JumpsPage(points: List<TrackPoint>, runs: List<Segment>, onSelect: (
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             runs.mapIndexedNotNull { i, run ->
                 if (run.endIndex >= points.size) null
-                else MotionTechnique.analyze(points.subList(run.startIndex, run.endIndex + 1), run.startIndex)?.let { i to it.jumps }
+                else MotionTechnique.analyze(run, points)?.let { i to it.jumps }
             }
         }
     }

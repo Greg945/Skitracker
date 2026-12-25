@@ -61,6 +61,8 @@ fun ResortMap(
     track: MapTrack? = null,
     fitToTrack: Boolean = false,
     marker: GeoPoint? = null,
+    /** Text an der Markierung, z. B. das Tempo an dieser Stelle. */
+    markerLabel: String? = null,
     embedded: Boolean = false,
     follow: FollowMode? = null,
     onFollowChange: (FollowMode) -> Unit = {},
@@ -131,6 +133,7 @@ fun ResortMap(
                 holder.track = track
                 holder.fitToTrack = fitToTrack
                 holder.marker = marker
+                holder.markerLabel = markerLabel
                 holder.overlays = overlays
                 holder.setStyle(styleJson)
                 holder.refresh()
@@ -148,6 +151,8 @@ private class MapHolder(val resort: Resort) {
     var track: MapTrack? = null
     var fitToTrack = false
     var marker: GeoPoint? = null
+    var markerLabel: String? = null
+    private var shownMarkerLabel: String? = null
     var overlays = MapOverlays.NONE
     private var shownOverlays: MapOverlays? = null
     var me: GeoPoint? = null
@@ -234,10 +239,11 @@ private class MapHolder(val resort: Resort) {
                 runCatching { m.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 80)) }
             }
         }
-        if (trackChanged || shownMarker != marker) {
+        if (trackChanged || shownMarker != marker || shownMarkerLabel != markerLabel) {
             shownMarker = marker
-            val json = if (t != null) t.pointsGeoJson(parts ?: t.parts(), marker)
-            else MapTrack(emptyList(), emptyList()).pointsGeoJson(MapTrack.Parts(), marker)
+            shownMarkerLabel = markerLabel
+            val json = if (t != null) t.pointsGeoJson(parts ?: t.parts(), marker, markerLabel)
+            else MapTrack(emptyList(), emptyList()).pointsGeoJson(MapTrack.Parts(), marker, markerLabel)
             s.getSourceAs<GeoJsonSource>(MapStyle.TRACK_POINTS_SOURCE)?.setGeoJson(json)
         }
         if (overlays != shownOverlays) {
