@@ -33,6 +33,7 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
         val movingFixes: Int = 3,
     )
 
+    @kotlinx.serialization.Serializable
     data class Alert(val time: Time, val coordinate: GeoPoint, val speedBefore: Double) {
         /** Wo die Person jetzt ist (iOS 4.42): der letzte Ort, wenn er genau und neuer ist (sie kann ein Stück gegangen sein), sonst die Sturzstelle. */
         fun place(latest: LocationReading?): GeoPoint =
@@ -43,6 +44,10 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
             const val PRECISE_ENOUGH = 30.0
         }
     }
+
+    /** Offener Hinweis eines laufenden Tages, damit er einen Neustart der App übersteht (iOS 4.49). */
+    @kotlinx.serialization.Serializable
+    data class OpenAlert(val dayID: String, val alert: Alert, /** Seit wann er ohne Antwort offen ist. */ val raised: Time)
 
     private data class Candidate(val time: Time, val at: GeoPoint, val speed: Double)
 

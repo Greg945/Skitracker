@@ -240,6 +240,9 @@ class AppContainer(val context: Context) {
         }
         tracking.fallDetector = FallDetector(liftBases = defaultResort?.lifts?.mapNotNull { it.line.firstOrNull() } ?: emptyList())
         tracking.onFall = { alert -> Notifications.fall(context, alert) }
+        val fallPrefs = context.getSharedPreferences("safety", Context.MODE_PRIVATE)
+        tracking.saveOpenFall = { json -> fallPrefs.edit().putString("openFall", json).apply() }
+        tracking.loadOpenFall = { fallPrefs.getString("openFall", null) }
         tracking.onFallCleared = { Notifications.clearFall(context) }
         tracking.valleyLevel = defaultResort?.let { com.greg.skitracker.core.power.ValleyLevel(it) }
         tracking.onForgottenStop = { if (settings.source.value.replayFileName == null) Notifications.stillRunning(context) }

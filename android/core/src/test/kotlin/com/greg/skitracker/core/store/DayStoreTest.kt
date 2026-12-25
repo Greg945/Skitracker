@@ -207,6 +207,38 @@ class DayStoreTest {
         assertTrue(StorageSpace.warning(50_000_000)!!.contains("nicht mitgeschrieben"))
     }
 
+    /** Startet die App neu, während jemand liegt, bleibt der Hinweis offen, aber nur am selben Tag (iOS 4.49). */
+    @Test
+    fun openFallSurvivesARestart() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val raised = System.currentTimeMillis() / 1000.0 - 300
+            val alert = com.greg.skitracker.core.safety.FallDetector.Alert(raised - 45, com.greg.skitracker.core.domain.GeoPoint(46.98, 10.32), 14.0)
+            var saved: String? = null
+            fun json(day: String) = kotlinx.serialization.json.Json.encodeToString(com.greg.skitracker.core.safety.FallDetector.OpenAlert.serializer(),
+                com.greg.skitracker.core.safety.FallDetector.OpenAlert(day, alert, raised))
+            fun session(store: DayStore) = TrackingSession(store, scope, { emptyList() }).also { s -> s.saveOpenFall = { saved = it }; s.loadOpenFall = { saved } }
+
+            val store = DayStore(tempDir())
+            saved = json(store.startDay(raised - 60).id)
+            val s = session(store)
+            s.restoreIfNeeded()
+            assertEquals(alert, s.live.value.fallAlert)
+            assertEquals(alert.time, s.unansweredFall())   // die 90 s zum Antworten sind längst um
+            s.dismissFall()
+            kotlin.test.assertNull(saved)
+            s.stop()
+
+            val other = DayStore(tempDir())
+            saved = json("ein anderer Tag")
+            other.startDay(raised - 60)
+            val o = session(other)
+            o.restoreIfNeeded()
+            kotlin.test.assertNull(o.live.value.fallAlert)
+            o.stop()
+        } finally { scope.cancel() }
+    }
+
     @Test
     fun openDayIsOnlyOverOnAnotherDay() {
         val zone = java.time.ZoneId.of("Europe/Vienna")

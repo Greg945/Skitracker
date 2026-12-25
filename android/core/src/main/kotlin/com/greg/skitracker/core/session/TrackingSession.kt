@@ -215,7 +215,31 @@ class TrackingSession(
         set(value) {
             if (value == null) fallRaised = null else if (value != field) fallRaised = now()
             field = value
+            storeOpenFall()
         }
+
+    /** Hier überlebt ein offener Hinweis den Neustart der App (JSON, null = löschen bzw. keiner). */
+    @Volatile var saveOpenFall: ((String?) -> Unit)? = null
+    @Volatile var loadOpenFall: (() -> String?)? = null
+
+    private fun storeOpenFall() {
+        val save = saveOpenFall ?: return
+        val alert = fallAlert; val raised = fallRaised; val id = day?.id
+        save(if (alert != null && raised != null && id != null)
+            kotlinx.serialization.json.Json.encodeToString(FallDetector.OpenAlert.serializer(), FallDetector.OpenAlert(id, alert, raised)) else null)
+    }
+
+    /** Nach einem Neustart mitten am Tag: Wer liegt und nicht antwortet, darf nicht aus der Crew verschwinden. */
+    private fun restoreOpenFall(dayID: String) {
+        if (fallAlert != null) return
+        val open = loadOpenFall?.invoke()?.let {
+            runCatching { kotlinx.serialization.json.Json.decodeFromString(FallDetector.OpenAlert.serializer(), it) }.getOrNull() } ?: return
+        if (open.dayID != dayID) return
+        fallAlert = open.alert
+        fallRaised = open.raised   // die Zeit zum Antworten läuft weiter, nicht von vorn
+        storeOpenFall()
+        log("STURZ", "Offener Hinweis nach Neustart wieder da")
+    }
     private var fallRaised: Double? = null
 
     /** Sturz, auf den niemand geantwortet hat (für die Crew); null während man gerade wieder losfährt. */
@@ -443,6 +467,7 @@ class TrackingSession(
             loggedAltitudeSource = null
             log("TAG", "${if (resumed) "nach Neustart fortgesetzt, ${dayPoints.size} Punkte" else "gestartet"} | ${mode.raw} | Profil ${policy.settings.activeProfile().name.lowercase()} | Barometer ${if (usesBarometer()) "an" else "aus"} | $sourceName")
             lastDetection = 0.0
+            if (resumed) restoreOpenFall(day.id)
             publish()
             val flow = SensorHub(sources).events()
             consumer = scope.launch {
