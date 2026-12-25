@@ -21,7 +21,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Sensorfusion und Schwung-Analyse](sensor-fusion.md) | ✅ | ✅ |
 | [Höhe und Barometer-Prüfung](altitude.md) | ✅ | 🟡 |
 | [Akku-Profile und Automatik](power-automation.md) | ✅ | ✅ |
-| [Skitage, Tagesdetail, Verlauf und Profil](history.md) | ✅ | 🟡 (Urlaube) |
+| [Skitage, Tagesdetail, Verlauf und Profil](history.md) | ✅ | ✅ |
 | [Backup](backup.md) | ✅ | ✅ |
 | [Skitage aus anderer App (GPX)](gpx-import.md) | ✅ | ⏳ |
 | [Teilen-Bild](share-image.md) | ✅ | ✅ |

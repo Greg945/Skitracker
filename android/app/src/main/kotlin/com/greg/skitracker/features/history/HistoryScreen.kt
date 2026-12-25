@@ -248,6 +248,11 @@ private fun DaysPage(days: List<DayRecord>, totals: SeasonTotals?, allDays: List
     PageScroll(spacing = Spacing.m) {
         SeasonPicker(allDays)
         SeasonHeader(totals, days, reliefs)
+        val trips = skiTrips(days)
+        if (trips.isNotEmpty()) {
+            Text("Urlaube", style = AppText.eyebrow, color = AppColors.textPrimary, modifier = Modifier.padding(top = Spacing.s))
+            for (trip in trips) TripRow(trip, days.filter { it.id in trip.dayIDs }) { nav.push(Screen.Trip(trip.id)) }
+        }
         Text("Alle Skitage", style = AppText.eyebrow, color = AppColors.textPrimary, modifier = Modifier.padding(top = Spacing.s))
         for (day in days) DayRow(day, reliefs[day.id].orEmpty(), { nav.push(Screen.DayDetail(day.id)) }) { onDelete(day) }
         Text("Lange drücken, um einen Tag zu löschen.", fontSize = 12.sp, color = AppColors.textTertiary)
@@ -398,7 +403,7 @@ private fun RecordBook.Entry.icon() = when (kind) {
 
 /** Ein Rekord als Liftticket: Abriss links mit Symbol, rechts Titel, Wert und Datum. */
 @Composable
-private fun RecordTicket(entry: RecordBook.Entry, onClick: () -> Unit) {
+internal fun RecordTicket(entry: RecordBook.Entry, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Radius.m)
     Row(
         Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).pressable(onClick)

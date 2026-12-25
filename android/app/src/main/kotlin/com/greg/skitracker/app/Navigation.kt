@@ -9,6 +9,7 @@ sealed interface Screen {
     data class DayDetail(val dayID: String) : Screen
     data class DayReplay(val dayID: String) : Screen
     data class ShareDay(val dayID: String) : Screen
+    data class Trip(val tripID: String) : Screen
     data class DayEdit(val dayID: String) : Screen
     data class DayRecap(val dayID: String) : Screen
     data class FriendProfile(val friendID: String) : Screen

@@ -64,6 +64,7 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     is Screen.FriendProfile -> com.greg.skitracker.features.profile.FriendProfileScreen(top.friendID)
                     Screen.PistePlan -> PistePlanScreen()
                     Screen.SensorDebug -> SensorDebugScreen()
+                    is Screen.Trip -> com.greg.skitracker.features.history.TripScreen(top.tripID)
                     Screen.Emergency -> com.greg.skitracker.features.safety.EmergencyScreen()
                     Screen.RecordingLogs -> com.greg.skitracker.features.debug.RecordingLogsScreen()
                     is Screen.RecordingLog -> com.greg.skitracker.features.debug.RecordingLogScreen(top.name)

@@ -1,6 +1,6 @@
 # Skitage, Tagesdetail und Verlauf
 
-**Stand:** iOS ✅ seit 1.0, neu gegliedert seit 3.0 und 4.0, Urlaube seit 4.10 (Android ⏳) · Android ✅ seit 0.4 (Build 14), Aufbau wie iOS 4.0 seit 1.1 (Build 30)
+**Stand:** iOS ✅ seit 1.0, neu gegliedert seit 3.0 und 4.0, Urlaube seit 4.10 (Android ✅ seit 4.10, Build 47) · Android ✅ seit 0.4 (Build 14), Aufbau wie iOS 4.0 seit 1.1 (Build 30)
 
 ## Was es tut
 Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lifte.
