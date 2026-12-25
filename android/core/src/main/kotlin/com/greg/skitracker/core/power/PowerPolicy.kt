@@ -340,16 +340,41 @@ data class AutoStopRule(
     val earliestHour: Int = 15,
     val idleDuration: Double = 45 * 60.0,
     val outsideDuration: Double = 20 * 60.0,
+    /** Am Berg beendet Ruhe den Tag erst ab dieser Stunde: Nach der Hütte kommt noch die Talabfahrt (iOS 4.27). */
+    val earliestHourOnMountain: Int = 19,
     val zone: ZoneId = ZoneId.systemDefault(),
 ) {
     enum class Reason { LEFT_RESORT, IDLE_IN_AFTERNOON }
 
-    fun shouldStop(now: Time, lastMovement: Time?, leftResortAt: Time?): Reason? {
+    /** [onMountain]: noch oben, also nicht im Ort ([ValleyLevel]). */
+    fun shouldStop(now: Time, lastMovement: Time?, leftResortAt: Time?, onMountain: Boolean = false): Reason? {
         if (leftResortAt != null && now - leftResortAt >= outsideDuration) return Reason.LEFT_RESORT
         if (lastMovement != null && now - lastMovement >= idleDuration &&
-            Instant.ofEpochSecond(now.toLong()).atZone(zone).hour >= earliestHour
+            Instant.ofEpochSecond(now.toLong()).atZone(zone).hour >= (if (onMountain) earliestHourOnMountain else earliestHour)
         ) return Reason.IDLE_IN_AFTERNOON
         return null
+    }
+}
+
+/** Ob man noch am Berg ist oder schon im Ort: verglichen mit der nächsten Talstation, denn Samnaun liegt rund 400 m höher als Ischgl. */
+class ValleyLevel(val stations: List<Pair<GeoPoint, Double>>) {
+    constructor(resort: com.greg.skitracker.core.domain.Resort) : this(
+        com.greg.skitracker.core.routing.WayHome.Base.entries.flatMap { it.liftKeys }.mapNotNull { key ->
+            resort.lifts.filter { it.groupKey == key }.mapNotNull { lift ->
+                val p = lift.line.firstOrNull(); val e = lift.bottomElevation
+                if (p != null && e != null) p to e else null
+            }.minByOrNull { it.second }
+        }
+    )
+
+    fun isOnMountain(p: GeoPoint, altitude: Double): Boolean {
+        val nearest = stations.minByOrNull { GeoMath.distance(it.first, p) } ?: return false
+        return altitude > nearest.second + MARGIN
+    }
+
+    companion object {
+        /** So viel höher als die Talstation ist man am Berg, m. */
+        const val MARGIN = 200.0
     }
 }
 

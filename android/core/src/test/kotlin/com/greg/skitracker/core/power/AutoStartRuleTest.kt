@@ -32,4 +32,21 @@ class AutoStartRuleTest {
         assertFalse(rule.shouldTrigger(at(5, 13), null, at(5, 9)))
         assertFalse(rule.shouldTrigger(at(5, 20), null, null))
     }
+
+    /** Späte Hütte: Der Tag läuft weiter bis zur Talabfahrt (iOS 4.27). */
+    @Test
+    fun longBreakOnTheMountainDoesNotEndTheDay() {
+        val zone = java.time.ZoneId.of("Europe/Vienna")
+        val rule = AutoStopRule(zone = zone)
+        fun at(h: Int, m: Int = 0) = java.time.ZonedDateTime.of(2026, 1, 17, h, m, 0, 0, zone).toEpochSecond().toDouble()
+        kotlin.test.assertNull(rule.shouldStop(at(15), at(14, 10), null, onMountain = true))
+        kotlin.test.assertEquals(AutoStopRule.Reason.IDLE_IN_AFTERNOON, rule.shouldStop(at(15), at(14, 10), null, onMountain = false))
+        kotlin.test.assertEquals(AutoStopRule.Reason.IDLE_IN_AFTERNOON, rule.shouldStop(at(19), at(16), null, onMountain = true))
+
+        val level = ValleyLevel(com.greg.skitracker.core.Fixtures.ischgl)
+        kotlin.test.assertEquals(5, level.stations.size)
+        kotlin.test.assertTrue(level.isOnMountain(com.greg.skitracker.core.domain.GeoPoint(46.983, 10.32), 2320.0))
+        kotlin.test.assertFalse(level.isOnMountain(com.greg.skitracker.core.domain.GeoPoint(47.012, 10.293), 1380.0))
+        kotlin.test.assertFalse(level.isOnMountain(com.greg.skitracker.core.domain.GeoPoint(46.944, 10.358), 1845.0))
+    }
 }

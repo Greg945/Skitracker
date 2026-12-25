@@ -139,6 +139,12 @@ class TrackingSession(
     /** Weitergefahren, ohne zu antworten: Der Hinweis ist hinfällig. */
     var onFallCleared: (() -> Unit)? = null
     var onStopped: (() -> Unit)? = null
+    @Volatile var valleyLevel: com.greg.skitracker.core.power.ValleyLevel? = null
+    /** Der Skitag ist wohl vorbei, läuft aber noch, weil der Auto-Stopp aus ist (einmal je Tag). */
+    var onForgottenStop: (() -> Unit)? = null
+    /** Der Tag wurde von selbst beendet (Mitteilung). */
+    var onAutoStop: ((AutoStopRule.Reason) -> Unit)? = null
+    private var remindedToStop = false
     var battery: BatteryMeter? = null
     var makeRecorder: () -> RawSensorRecorder? = { null }
     /** Fusion je Abfahrt; null = keine. */
@@ -281,6 +287,7 @@ class TrackingSession(
             errorMessage = null
             resumed = false
             autoStopReason = null
+            remindedToStop = false
             try {
                 mode = trackingMode()
                 engine = TrackingEngine(trackingTuning(mode))
@@ -610,11 +617,25 @@ class TrackingSession(
         )
     }
 
+    private fun isOnMountain(): Boolean {
+        val level = valleyLevel ?: return false
+        if (mode != TrackingMode.SKI) return false
+        val p = dayPoints.lastOrNull() ?: return false
+        return level.isOnMountain(p.coordinate, engine.metrics.currentAltitude ?: p.altitude)
+    }
+
     /** Höchstens einmal pro Minute (Sensorzeit) prüfen, ob der Tag automatisch enden soll. */
     private fun checkAutoStop(time: Time): Boolean {
-        if (!automationSettings().autoStop || time - lastAutoStopCheck < 60) return false
+        if (time - lastAutoStopCheck < 60) return false
         lastAutoStopCheck = time
-        val reason = autoStop.shouldStop(time, lastMovement ?: day?.startDate, leftResortAt) ?: return false
+        val reason = autoStop.shouldStop(time, lastMovement ?: day?.startDate, leftResortAt, isOnMountain()) ?: return false
+        if (!automationSettings().autoStop) {
+            // Nicht eingeschaltet: nur einmal erinnern
+            if (!remindedToStop) { remindedToStop = true; onForgottenStop?.invoke() }
+            return false
+        }
+        log("TAG", "Auto-Stopp: ${reason.name}")
+        onAutoStop?.invoke(reason)
         stopLocked()
         autoStopReason = reason
         publish()

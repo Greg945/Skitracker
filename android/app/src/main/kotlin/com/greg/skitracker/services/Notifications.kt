@@ -28,6 +28,8 @@ object Notifications {
     private const val WAYHOME_ID = 4
     private const val FRIEND_FALL_ID = 5
     private const val INTERRUPTED_ID = 6
+    private const val AUTOSTOP_ID = 7
+    private const val STILL_RUNNING_ID = 8
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -113,6 +115,31 @@ object Notifications {
             .setContentIntent(openApp(context))
             .build()
         NotificationManagerCompat.from(context).notify(INTERRUPTED_ID, n)
+    }
+
+    /** Der Auto-Stopp hat den Tag beendet. Ohne Mitteilung merkt es niemand, der noch weiterfährt (iOS 4.27). */
+    fun autoStop(context: Context, reason: com.greg.skitracker.core.power.AutoStopRule.Reason) = simple(context, AUTOSTOP_ID, "Skitag beendet",
+        if (reason == com.greg.skitracker.core.power.AutoStopRule.Reason.LEFT_RESORT)
+            "Du bist nicht mehr im Skigebiet, der Tag ist gespeichert. Fährst du noch weiter? Dann starte ihn neu."
+        else "Seit 45 Minuten keine Bewegung, der Tag ist gespeichert. Fährst du noch weiter? Dann starte ihn neu.", high = false)
+
+    /** Der Skitag ist wohl vorbei, aber niemand hat ihn beendet. */
+    fun stillRunning(context: Context) = simple(context, STILL_RUNNING_ID, "Dein Skitag läuft noch",
+        "Fertig für heute? Öffne Skitracker und beende ihn, das spart Akku.", high = true)
+
+    @SuppressLint("MissingPermission")
+    private fun simple(context: Context, id: Int, title: String, text: String, high: Boolean) {
+        if (!allowed(context)) return
+        val n = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(if (high) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(openApp(context))
+            .build()
+        NotificationManagerCompat.from(context).notify(id, n)
     }
 
     fun clearInterrupted(context: Context) = NotificationManagerCompat.from(context).cancel(INTERRUPTED_ID)

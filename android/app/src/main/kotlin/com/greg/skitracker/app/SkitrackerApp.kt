@@ -236,6 +236,9 @@ class AppContainer(val context: Context) {
         tracking.fallDetector = FallDetector(liftBases = defaultResort?.lifts?.mapNotNull { it.line.firstOrNull() } ?: emptyList())
         tracking.onFall = { alert -> Notifications.fall(context, alert) }
         tracking.onFallCleared = { Notifications.clearFall(context) }
+        tracking.valleyLevel = defaultResort?.let { com.greg.skitracker.core.power.ValleyLevel(it) }
+        tracking.onForgottenStop = { if (settings.source.value.replayFileName == null) Notifications.stillRunning(context) }
+        tracking.onAutoStop = { reason -> if (settings.source.value.replayFileName == null) Notifications.autoStop(context, reason) }
         navigation.closedGroups = { resortStatus.closedGroups }
         crewLive.onFriendFall = { friend, time -> Notifications.friendFall(context, friend.name, time) }
         navigation.speak = { text -> voice.say(text) }

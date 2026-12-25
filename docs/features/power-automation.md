@@ -40,7 +40,7 @@ Spart Akku durch angepasste GPS-Raten und startet/stoppt optional automatisch.
   tiefsten Talstation: Idalp und Alp Trida). Höchstens einmal am Tag, nur von 7 bis 15 Uhr und nicht, wenn es heute schon
   einen Skitag gibt. Geht der direkte Start nicht, fragt die App per Mitteilung. Android seit 4.15 ebenso, fragt dort aber immer per Mitteilung. Vorher ein Kreis von bis zu 10 km um das
   Gebiet: Wer dort übernachtet, verlässt ihn nie, dann kam nur bei der Anreise etwas.
-- Auto-Stopp: 20 min außerhalb des Gebiets oder ab 15 Uhr 45 min Ruhe. Seit iOS 4.27 (`ValleyLevel`, Android ⏳) gilt die
+- Auto-Stopp: 20 min außerhalb des Gebiets oder ab 15 Uhr 45 min Ruhe. Seit iOS 4.27 und Android 4.27 (`ValleyLevel`) gilt die
   Ruhe am Berg (mehr als 200 m über der nächsten Talstation im Ort) erst ab 19 Uhr: Vorher endete der Tag auf der Hütte, und die
   Abfahrten danach fehlten. Der Auto-Stopp meldet sich jetzt mit einer Mitteilung.
   Nach einem Neustart der App zählt die Ruhe neu (seit iOS 4.30, Android prüfen): Vorher galt der Tagesbeginn als letzte Bewegung, und
