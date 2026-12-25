@@ -12,7 +12,7 @@ Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
 - **Talfahrt mit der Bahn** (seit iOS 4.7, `DownhillRides`): Folgt man einer Pendel-, Gondel- oder Kombibahn auf mindestens 70 % einer
   Sektion am Stück bergab (höchstens 40 m daneben, im Mittel höchstens 13 m/s, Ausreißer bis 15 s und 10 %), ist es eine
   Liftfahrt „↓“, keine Abfahrt. In Ischgl liegt keine Piste auf mehr als 27 % einer Trasse am Stück so nah (gemessen mit 35 m). Der Teil davor und
-  danach bleibt Abfahrt; Warten an der Bergstation wird Anstehen. Zählt als Liftfahrt, aber nicht für Wartezeiten und (seit iOS 4.16) nicht zu den Höhenmetern bergab. Sessellifte nicht
+  danach bleibt Abfahrt; Warten an der Bergstation wird Anstehen. Zählt als Liftfahrt, aber nicht für Wartezeiten und (seit iOS 4.16, Android 4.16) nicht zu den Höhenmetern bergab. Sessellifte nicht
   (von Hand mit „Tag korrigieren“).
 - **Lift bleibt stehen** (seit iOS 4.12, `LiftStops`): Steht man mitten auf einer Trasse (höchstens 40 m daneben, mindestens 80 m von beiden
   Stationen, höchstens 60 m Streuung, bis 90 min) und folgt ihr davor und danach je mindestens 60 m bergauf, ist es eine Liftfahrt.
@@ -25,7 +25,7 @@ Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
   wird eine Liftfahrt, wenn 80 % der Punkte an einer Trasse liegen und mindestens die Hälfte der Trasse bergauf geht (flacher Lift, unruhige
   Höhe, ein ausgerissener Tempowert). Bei Orten schlechter als 15 m darf man um den Unterschied weiter neben jeder Trasse sein, höchstens 30 m mehr.
 - **Auto und Skibus** (seit iOS 4.7): „Lift“ mit über 15 m/s (3 Punkte gehalten) und alles, was überwiegend außerhalb des Skigebiets
-  liegt, ist „Sonstiges“ und zählt (seit iOS 4.16) nicht zu Strecke und Höhenmetern des Tages.
+  liegt, ist „Sonstiges“ und zählt (seit iOS 4.16, Android 4.16) nicht zu Strecke und Höhenmetern des Tages.
 - Ändert ein Update die Erkennung, werden gespeicherte Tage beim nächsten Start im Hintergrund neu ausgewertet, die neuesten
   zuerst (seit iOS 4.19; vorher erst beim Öffnen, dann alle auf einmal).
 - Deterministisch, versioniert (`SegmentDetector.version`); bei neuer Version wird aus den Punkten neu berechnet.

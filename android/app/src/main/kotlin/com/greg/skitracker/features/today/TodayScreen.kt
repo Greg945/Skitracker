@@ -470,7 +470,7 @@ private fun LiveContent(live: TrackingSession.Live) {
                     Stat("Strecke", Format.distance(m.distance), Modifier.weight(1f))
                 }
                 Row {
-                    Stat("Bergab", Format.altitude(m.descent), Modifier.weight(1f))
+                    Stat("Bergab", Format.altitude(live.skiDescent), Modifier.weight(1f))
                     Stat("Bergauf", Format.altitude(m.ascent), Modifier.weight(1f))
                     Stat("Höhe", Format.altitude(m.currentAltitude), Modifier.weight(1f))
                 }
@@ -542,7 +542,7 @@ private fun CompactLive(live: TrackingSession.Live, onClick: () -> Unit) {
         Text("${(live.metrics.currentSpeed * 3.6).roundToInt()}", style = MaterialTheme.typography.headlineMedium, color = AppColors.textPrimary)
         Text("km/h", color = AppColors.textSecondary)
         Spacer(Modifier.weight(1f))
-        Text("${Format.runs(live.summary.runs.size)} · ${Format.altitude(live.metrics.descent)}", color = AppColors.textSecondary, maxLines = 1)
+        Text("${Format.runs(live.summary.runs.size)} · ${Format.altitude(live.skiDescent)}", color = AppColors.textSecondary, maxLines = 1)
     }
 }
 

@@ -30,6 +30,7 @@ import com.greg.skitracker.core.store.DayRecord
 import com.greg.skitracker.core.store.DayStore
 import com.greg.skitracker.core.tracking.DaySummary
 import com.greg.skitracker.core.tracking.Segment
+import com.greg.skitracker.core.tracking.isDownhillRide
 import com.greg.skitracker.core.tracking.SegmentDetector
 import com.greg.skitracker.core.tracking.TrackData
 import com.greg.skitracker.core.tracking.TrackPoint
@@ -94,6 +95,8 @@ class TrackingSession(
     ) {
         val isRecording: Boolean get() = state == State.RECORDING
         val summary: DaySummary get() = DaySummary(segments)
+        /** Höhenmeter bergab auf Ski: ohne Gondel ins Tal und ohne Auto oder Skibus (iOS 4.16). */
+        val skiDescent: Double get() = maxOf(0.0, metrics.descent - segments.filter { it.isDownhillRide || it.kind == SegmentKind.OTHER }.sumOf { it.descent })
         /** Was man gerade macht (letzter Abschnitt). */
         val currentActivity: SegmentKind? get() = if (isRecording) segments.lastOrNull()?.kind else null
     }

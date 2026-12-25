@@ -103,6 +103,26 @@ class DayStoreTest {
         assertEquals(log.header.expected!!.lifts, summary.lifts.size)
         assertEquals(TrackingSession.State.IDLE, session.live.value.state)
     }
+    /** Gondel ins Tal und Heimfahrt im Auto sind kein Skifahren; zweimal speichern ändert nichts mehr (wie iOS 4.16). */
+    @Test
+    fun dayTotalsCountOnlySkiing() {
+        val store = DayStore(tempDir())
+        val start = 1_800_000_000.0
+        var day = store.startDay(start).copy(isActive = false, distance = 30_000.0, ascent = 1_150.0, descent = 1_700.0, maxSpeed = 25.0)
+        store.save(day)
+        fun part(kind: com.greg.skitracker.core.domain.SegmentKind, i: Int, distance: Double, ascent: Double, descent: Double, top: Double) =
+            com.greg.skitracker.core.tracking.Segment(kind, start + i * 600, start + (i + 1) * 600, i, i, distance, ascent, descent, top, 2000.0, 2000.0)
+                val segments = listOf(part(com.greg.skitracker.core.domain.SegmentKind.LIFT, 0, 3_000.0, 1_000.0, 0.0, 6.0), part(com.greg.skitracker.core.domain.SegmentKind.RUN, 1, 4_000.0, 0.0, 700.0, 18.0),
+            part(com.greg.skitracker.core.domain.SegmentKind.LIFT, 2, 3_000.0, 0.0, 900.0, 6.0), part(com.greg.skitracker.core.domain.SegmentKind.OTHER, 3, 20_000.0, 150.0, 100.0, 25.0))
+        repeat(2) {
+            day = store.store(DayAnalyzer.Result(segments), day)
+            assertEquals(700.0, day.descent)
+            assertEquals(1_000.0, day.ascent)
+            assertEquals(10_000.0, day.distance)
+            assertEquals(18.0, day.maxSpeed)
+            assertEquals(1, day.runCount); assertEquals(2, day.liftCount)
+        }
+    }
 }
 
 class SeasonTotalsTest {
@@ -119,4 +139,5 @@ class SeasonTotalsTest {
         assertTrue(t.collection!!.drivenCount > 0)
         assertNotNull(t.records.entry(com.greg.skitracker.core.analysis.RecordBook.Entry.Kind.TOP_SPEED))
     }
+
 }

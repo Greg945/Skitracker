@@ -7,6 +7,7 @@ import com.greg.skitracker.core.fusion.FusedRunCodec
 import com.greg.skitracker.core.tracking.DayAnalyzer
 import com.greg.skitracker.core.tracking.DayEdits
 import com.greg.skitracker.core.tracking.Segment
+import com.greg.skitracker.core.tracking.isDownhillRide
 import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.tracking.TrackPoint
 import com.greg.skitracker.core.tracking.TrackPointCodec
@@ -258,7 +259,7 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
         val fastestOther = segments.filter { it.kind != SegmentKind.RUN }.maxOfOrNull { it.maxSpeed }
         val maxSpeed = if (!current.isActive && current.mode == TrackingMode.SKI && fastestRun != null && fastestOther != null &&
             fastestOther > fastestRun * 1.05) minOf(current.maxSpeed, fastestRun) else current.maxSpeed
-        val updated = current.copy(
+        var updated = current.copy(
             maxSpeed = maxSpeed,
             resortID = result.resortID ?: current.resortID,
             ascent = if (e != null && !current.isActive) e.first else current.ascent,
@@ -267,8 +268,26 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
             runCount = segments.count { it.kind == SegmentKind.RUN },
             liftCount = segments.count { it.kind == SegmentKind.LIFT },
         )
+        if (!updated.isActive && updated.mode == TrackingMode.SKI) updated = leaveOutRides(segments, updated)
         save(updated)
         return updated
+    }
+
+    /**
+     * Zu den Tageswerten zählt nur Skifahren (wie iOS 4.16): Höhenmeter bergab sind die der Abfahrten (nicht der Gondel ins Tal),
+     * und Auto oder Skibus gehören auch nicht zu Strecke und Aufstieg. Mehrfach angewendet kommt immer dasselbe heraus.
+     */
+    private fun leaveOutRides(segments: List<Segment>, day: DayRecord): DayRecord {
+        val travelled = segments.any { it.kind == SegmentKind.OTHER && it.distance > 500 }
+        var d = day
+        if (travelled || segments.any { it.isDownhillRide } || day.edits?.isEmpty == false) {
+            d = d.copy(descent = segments.filter { it.kind == SegmentKind.RUN }.sumOf { it.descent })
+        }
+        if (travelled) {
+            val onMountain = segments.filter { it.kind != SegmentKind.OTHER }
+            d = d.copy(distance = minOf(d.distance, onMountain.sumOf { it.distance }), ascent = minOf(d.ascent, onMountain.sumOf { it.ascent }))
+        }
+        return d
     }
 
     /** Übernimmt Korrekturen und rechnet den Tag neu. Leere Korrekturen stellen die alten Werte wieder her.
@@ -383,7 +402,7 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
 
     private fun chunkFile(dir: File, index: Int) = File(dir, "chunk-%05d.bin".format(index))
 
-    private fun save(day: DayRecord) {
+    internal fun save(day: DayRecord) {
         val dir = dir(day.id)
         dir.mkdirs()
         writeAtomic(File(dir, DAY), json.encodeToString(DayRecord.serializer(), day).toByteArray())
