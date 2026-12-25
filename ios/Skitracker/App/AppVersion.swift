@@ -5,13 +5,14 @@ import Foundation
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
     static let number = "4.83"
-    static let build = 124
+    static let build = 125
     static let date = "25.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
         "4.83: Gleich nach jeder Abfahrt fragt die App nach Sternen: auf Heute, am Sperrbildschirm und als Mitteilung (abschaltbar)",
         "4.83: Alles aufgeräumt: Karte ohne Maßstab und Hinweise, Knöpfe in einer Leiste, Pistenblatt auf drei Seiten, Einstellungen in klaren Gruppen",
         "4.83: Der Pistenplan zeigt beim Öffnen immer die Pisten; während der Aufnahme war manchmal nur Himmel zu sehen",
+        "4.83: Auch mit großer Schrift und auf kleinen iPhones bleiben „Skitag starten“, Zahlen und Knöpfe ganz sichtbar",
         "4.83: Schneller: Skitage, Abfahrten und Bestwerte laden im Hintergrund, die App bleibt dabei bedienbar",
         "4.82: Pisten bewerten: Sterne, Eigenschaften und Kommentar im Pistenblatt oder gleich nach dem Skitag",
         "4.82: Deine Crew sieht deine Bewertungen und du ihre, verschlüsselt wie die Position (abschaltbar bei Profil → Crew)",

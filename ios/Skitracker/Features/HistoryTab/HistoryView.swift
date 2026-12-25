@@ -601,7 +601,7 @@ extension RecordBook.Entry.Kind {
 }
 
 /// Ein Rekord als halbe Kachel.
-private struct RecordTile: View {
+struct RecordTile: View {
     let entry: RecordBook.Entry
 
     var body: some View {

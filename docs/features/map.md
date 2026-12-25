@@ -26,7 +26,8 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
   Standort-Knopf, einen Hinweis gibt es dazu nicht mehr (seit iOS 4.83). Er öffnet immer in ganzer Höhe und mittig; ändert sich die Fläche (Vollbild),
   bleibt der Ausschnitt. Vorher stand er manchmal in voller Größe am oberen Rand, und man sah nur Himmel.
 - **Knöpfe** (seit iOS 4.83): Standort, Sonne, Skitag wählen und Vollbild stehen rechts in einer gemeinsamen Leiste, oben nur Umschalter und
-  Zahnrad, links Notfall und Sonnen-Hinweis. Kein Maßstabsbalken. Quellenangabe kurz „© OpenStreetMap · OpenSkiMap“, ausführlich in den Einstellungen.
+  Zahnrad, links Notfall und Sonnen-Hinweis. Eine hohe Tafel (große Schrift, kleines iPhone) legt sich über diese Knöpfe und wird scrollbar,
+  „Skitag starten“ bzw. „Skitag beenden“ bleibt immer sichtbar. Kein Maßstabsbalken. Quellenangabe kurz „© OpenStreetMap · OpenSkiMap“, ausführlich in den Einstellungen.
 - Seit iOS 4.0 liegen Karte und Pistenplan zusammen auf **Heute** (Umschalter oben links). Seit iOS 4.2 hat die
   Sonne wieder ihren eigenen Knopf (`sun.md`); ein Knopf wählt, welcher Skitag auf der Karte liegt. Geschlossene Pisten und Lifte sind auf der Karte blass (`resort-status.md`).
 - Sonnige Pisten sind auf Karte und Pistenplan markiert (`sun.md`); auf dem Pistenplan öffnet Antippen einer

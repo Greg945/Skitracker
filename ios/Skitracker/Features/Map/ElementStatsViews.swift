@@ -21,8 +21,9 @@ struct ElementHeroCard: View {
                     Text(title)
                         .appText(.title)
                         .foregroundStyle(Theme.textPrimary)
-                        .lineLimit(2)
+                        .lineLimit(3)
                         .minimumScaleFactor(0.7)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }
@@ -40,6 +41,7 @@ struct ElementHeroCard: View {
                     .font(.subheadline.weight(.bold))
                     .monospacedDigit()
                     .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Spacing.m)
                     .padding(.vertical, Spacing.s)
                     .background(sunDay.windows.isEmpty ? Theme.field : Theme.marker, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))

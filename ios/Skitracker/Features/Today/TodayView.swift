@@ -32,6 +32,8 @@ struct TodayView: View {
     @State private var openRuns = false
 
     private var tracking: TrackingService { environment.tracking }
+    /// Umschalter und Zahnrad bleiben immer frei.
+    private static let topBarHeight: CGFloat = 64
 
     var body: some View {
         @Bindable var router = environment.router
@@ -40,6 +42,8 @@ struct TodayView: View {
                 ZStack(alignment: .bottom) {
                     mapLayer
                         .ignoresSafeArea()
+                    // Oben und unten getrennt: Eine hohe Tafel (große Schrift, kleines iPhone) legt sich über die Kartenknöpfe,
+                    // statt mit „Skitag starten“ unter die Tab-Leiste zu rutschen.
                     VStack(spacing: 0) {
                         topBar(mode: $router.mapMode)
                         if environment.navigation.isActive {
@@ -48,7 +52,10 @@ struct TodayView: View {
                                 .padding(.top, Spacing.s)
                                 .transition(.move(edge: .top).combined(with: .opacity))
                         }
-                        Spacer(minLength: Spacing.l)
+                        Spacer(minLength: 0)
+                    }
+                    VStack(spacing: 0) {
+                        Spacer(minLength: Self.topBarHeight)
                         SunTimePanel()
                             .padding(.horizontal, Spacing.m)
                             .padding(.bottom, Spacing.s)
@@ -56,7 +63,7 @@ struct TodayView: View {
                         if fullScreen {
                             if let attribution { MapAttribution(text: attribution).padding(.horizontal, Spacing.m) }
                         } else {
-                            TodayBoard(size: $boardSize, maxHeight: geo.size.height * 0.62, attribution: attribution) {
+                            TodayBoard(size: $boardSize, maxHeight: min(geo.size.height * 0.62, geo.size.height - Self.topBarHeight - TodayBoard.fixedHeight), attribution: attribution) {
                                 confirmStop = true
                             } onOpenRuns: {
                                 openRuns = true

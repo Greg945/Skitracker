@@ -207,13 +207,19 @@ struct TripView: View {
     private func best(_ s: TripSummary) -> some View {
         if !s.records.orderedEntries.isEmpty {
             SectionTitle(title: "Das Beste", systemImage: "trophy.fill")
-            ForEach(s.records.orderedEntries) { entry in
-                NavigationLink(value: entry.dayID) { RecordTicket(entry: entry) }
-                    .buttonStyle(.pressable)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isButton)
+            // Wie bei den Bestwerten: der erste groß, die anderen zu zweit
+            if let first = s.records.orderedEntries.first { record(first) { RecordTicket(entry: first) } }
+            TileLayout(columns: 2, spacing: Spacing.m) {
+                ForEach(s.records.orderedEntries.dropFirst()) { entry in record(entry) { RecordTile(entry: entry) } }
             }
         }
+    }
+
+    private func record(_ entry: RecordBook.Entry, @ViewBuilder label: () -> some View) -> some View {
+        NavigationLink(value: entry.dayID, label: label)
+            .buttonStyle(.pressable)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
     }
 }
 

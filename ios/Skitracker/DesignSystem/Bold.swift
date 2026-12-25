@@ -17,10 +17,11 @@ struct BigNumber: View {
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)
+                .minimumScaleFactor(0.4)
             if let unit, !unit.isEmpty {
                 Text(unit)
                     .appText(.unit)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)   // sonst bleibt neben „km/h“ kein Platz für die Zahl
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                     .fixedSize()
@@ -240,7 +241,7 @@ struct StatTile: View {
                     .appText(.eyebrow)
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.5)
                 Spacer(minLength: 0)
                 if action != nil {
                     Image(systemName: "arrow.up.right")

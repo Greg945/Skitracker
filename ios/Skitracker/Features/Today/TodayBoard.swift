@@ -32,8 +32,10 @@ struct TodayBoard: View {
                     mostUrgentNote
                     compactLive
                 case .normal:
-                    notes
-                    liveContent
+                    capped {
+                        notes
+                        liveContent
+                    }
                     stopButton
                 case .large:
                     ScrollView {
@@ -49,7 +51,7 @@ struct TodayBoard: View {
                     stopButton
                 }
             } else {
-                if size == .small { mostUrgentNote } else { idleContent }
+                if size == .small { mostUrgentNote } else { capped { idleContent } }
                 startControl
             }
             if let attribution {
@@ -76,6 +78,20 @@ struct TodayBoard: View {
         .onChange(of: size) { showsAllNotes = false }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today.board")
+    }
+
+    /// Griff, Knopf, Quellenangabe und Ränder: So viel braucht die Tafel außer ihrem Inhalt.
+    static let fixedHeight: CGFloat = 170
+
+    /// So hoch wie der Inhalt, aber nie höher als der Platz: Dann lässt er sich scrollen, und der Knopf darunter bleibt sichtbar.
+    private func capped(@ViewBuilder _ content: () -> some View) -> some View {
+        let stack = VStack(alignment: .leading, spacing: Spacing.m, content: content)
+        return CappedHeight(maxHeight: maxHeight) {
+            ViewThatFits(in: .vertical) {
+                stack
+                ScrollView { stack.padding(.horizontal, 1) }.scrollIndicators(.visible)
+            }
+        }
     }
 
     /// Vor dem Start gibt es nur klein und normal.
