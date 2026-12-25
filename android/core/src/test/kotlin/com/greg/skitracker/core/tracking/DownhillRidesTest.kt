@@ -91,6 +91,17 @@ class DownhillRidesTest {
         }
     }
 
+    /** Steigt der Lift zu flach oder reißt das Tempo aus, sieht die Fahrt aus wie Gehen oder Autofahren. Die Trasse entscheidet (iOS 4.68). */
+    @Test fun rideAlongALiftLineIsALift() {
+        val lift = resort.lifts.filter { it.kind == com.greg.skitracker.core.domain.LiftKind.CHAIR_LIFT }.maxBy { it.length }
+        for (outlier in listOf(false, true)) {
+            val points = ride(lift.line, 2000.0, 2000 + lift.length / 5 * (if (outlier) 1.0 else 0.25), 5.0, t0)
+                .mapIndexed { i, p -> if (outlier && i in 100..103) p.copy(speed = 17.0) else p }
+            assertEquals(listOf(if (outlier) SegmentKind.OTHER else SegmentKind.WALK), SegmentDetector.detect(points).map { it.kind })
+            assertEquals(listOf(SegmentKind.LIFT), analyzer.analyze(points).segments.map { it.kind })
+        }
+    }
+
     /** An der Station umsteigen und wieder anstehen bleibt getrennt. */
     @Test fun changingLiftsAtAStationStaysTwoRides() {
         val lift = resort.lifts.filter { it.kind == com.greg.skitracker.core.domain.LiftKind.CHAIR_LIFT }.maxBy { it.length }

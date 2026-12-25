@@ -61,7 +61,13 @@ class LiftStops(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
         val minMovingProgress: Double = 30.0,
         /** Langsamer als das ist es ohne Halt wirklich Gehen, m/s. */
         val minMovingSpeed: Double = 1.8,
-        /** So viele Punkte einer vermeintlichen Abfahrt müssen an der Trasse liegen. */
+        /** Bei ungenaueren Orten (m) darf man um den Unterschied weiter weg sein, höchstens um den zweiten Wert, m. */
+        val goodAccuracy: Double = 15.0,
+        val maxExtraOffset: Double = 30.0,
+        /** Gehen oder Sonstiges ist eine Liftfahrt, wenn es diesem Anteil einer Trasse bergauf folgt, im Mittel höchstens so schnell, m/s. */
+        val minRideShare: Double = 0.5,
+        val maxMeanSpeed: Double = 13.0,
+        /** So viele Punkte einer vermeintlichen Abfahrt oder Liftfahrt müssen an der Trasse liegen. */
         val minRunShare: Double = 0.8,
         /** So weit streut das GPS im Stand, m. */
         val maxDrift: Double = 60.0,
@@ -74,7 +80,9 @@ class LiftStops(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
     private val lines = lifts.mapNotNull { LiftLine.of(it) }
 
     fun apply(segments: List<Segment>, points: List<TrackPoint>, segmentTuning: SegmentTuning): List<Segment> {
-        val segs = segments.toMutableList()
+        val segs = segments.map { s ->
+            if (isUnseenRide(s, points, segmentTuning)) SegmentDetector.makeSegment(SegmentKind.LIFT, points, s.startIndex, s.endIndex, segmentTuning) else s
+        }.toMutableList()
         var i = 0
         while (i < segs.size) {
             val next = if (canRide(segs[i].kind) || segs[i].kind == SegmentKind.RUN) continuation(i, segs, points) else null
@@ -99,8 +107,8 @@ class LiftStops(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
         if (segs[i].kind != SegmentKind.LIFT && segs[j].kind != SegmentKind.LIFT) return null
         if (segs[j].endIndex >= points.size || segs[j].start - segs[i].end > tuning.maxStop) return null
         val stop = segs[i + 1].startIndex..segs[j - 1].endIndex
-        val at = points[stop.first].coordinate
-        if (stop.any { GeoMath.distance(points[it].coordinate, at) > tuning.maxDrift }) return null
+        val at = points[stop.first]
+        if (stop.any { GeoMath.distance(points[it].coordinate, at.coordinate) > tuning.maxDrift }) return null
         val rides = lines.any { line ->
             val s = position(at, line) ?: return@any false
             if (s < tuning.stationMargin || s > line.length - tuning.stationMargin) return@any false
@@ -117,7 +125,7 @@ class LiftStops(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
         if (!canRide(b.kind) && b.kind != SegmentKind.RUN) return false
         if (a.kind != SegmentKind.LIFT && b.kind != SegmentKind.LIFT || b.endIndex >= points.size) return false
         if (listOf(a, b).any { it.kind != SegmentKind.LIFT && it.averageSpeed < tuning.minMovingSpeed }) return false
-        val at = points[b.startIndex].coordinate
+        val at = points[b.startIndex]
         return lines.any { line ->
             val s = position(at, line) ?: return@any false
             if (s < tuning.stationMargin || s > line.length - tuning.stationMargin) return@any false
@@ -127,7 +135,7 @@ class LiftStops(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
 
     /** Ob der Abschnitt an der Trasse liegt und die verlangte Stelle erreicht. Gehen muss ganz an der Trasse liegen. */
     private fun follows(s: Segment, points: List<TrackPoint>, line: LiftLine, reaches: (Double) -> Boolean): Boolean {
-        val positions = (s.startIndex..s.endIndex).map { position(points[it].coordinate, line) }
+        val positions = (s.startIndex..s.endIndex).map { position(points[it], line) }
         if (positions.none { it != null && reaches(it) }) return false
         if (s.kind == SegmentKind.RUN) {
             // Eine echte Abfahrt führt nur ein Stück an der Trasse entlang, und dann nach unten.
@@ -137,5 +145,21 @@ class LiftStops(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
         return s.kind == SegmentKind.LIFT || positions.all { it != null }
     }
 
-    private fun position(c: GeoPoint, line: LiftLine): Double? = line.position(c)?.takeIf { it.first <= tuning.maxOffset }?.second
+    /** Gehen oder Sonstiges, das einem Lift über einen großen Teil der Trasse bergauf folgt, zügig und ohne Ausreißer im Mittel. */
+    private fun isUnseenRide(s: Segment, points: List<TrackPoint>, segmentTuning: SegmentTuning): Boolean {
+        if (s.kind != SegmentKind.WALK && s.kind != SegmentKind.OTHER || s.endIndex >= points.size) return false
+        if (s.duration < segmentTuning.minLiftDuration || s.ascent < segmentTuning.minLiftAscent) return false
+        if (s.averageSpeed !in tuning.minMovingSpeed..tuning.maxMeanSpeed) return false
+        return lines.any { line ->
+            val positions = (s.startIndex..s.endIndex).map { position(points[it], line) }
+            val along = positions.filterNotNull()
+            along.isNotEmpty() && along.size >= tuning.minRunShare * positions.size &&
+                along.last() - along.first() >= tuning.minRideShare * line.length
+        }
+    }
+
+    private fun position(p: TrackPoint, line: LiftLine): Double? {
+        val limit = tuning.maxOffset + min(max(0.0, p.horizontalAccuracy - tuning.goodAccuracy), tuning.maxExtraOffset)
+        return line.position(p.coordinate)?.takeIf { it.first <= limit }?.second
+    }
 }
