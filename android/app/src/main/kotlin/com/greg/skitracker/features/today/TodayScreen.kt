@@ -5,6 +5,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.ui.unit.sp
+import com.greg.skitracker.designsystem.pressable
 import com.greg.skitracker.designsystem.AppText
 import com.greg.skitracker.designsystem.Doodle
 import com.greg.skitracker.designsystem.DoodleKind
@@ -485,11 +486,42 @@ private fun ExpandedContent(live: TrackingSession.Live) {
             Stat("In Bewegung", Format.duration(m.movingTime), Modifier.weight(1f))
         }
     }
+    LiveMeasurementCard(live)
     MaximumTodayToggle()
     Text(
         "${powerTitle(live)} · Quelle: ${live.sourceName}",
         fontSize = 12.sp, color = AppColors.textTertiary,
     )
+}
+
+/** Messwerte der laufenden Aufnahme (wie `LiveMeasurementCard.swift`): wie gut das GPS gerade ist und was die
+ *  Auswertung damit macht. */
+@Composable
+private fun LiveMeasurementCard(live: TrackingSession.Live) {
+    val c = LocalContext.current.container
+    val nav = navigator
+    val snap = live.sensors
+    val fix = snap.location
+    val m = live.metrics
+    fun rate(interval: Double?) = interval?.takeIf { it > 0 }?.let { String.format(java.util.Locale.GERMANY, "%.1f Hz", 1 / it) } ?: "–"
+    InsetPanel {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            Text("Messung", style = AppText.eyebrow, color = AppColors.textSecondary)
+            Row {
+                Stat("GPS-Genauigkeit", fix?.let { "± ${it.horizontalAccuracy.roundToInt()} m" } ?: "–", Modifier.weight(1f))
+                Stat("Letzter Punkt", snap.locationAge?.let { "vor ${it.toInt()} s" } ?: "–", Modifier.weight(1f))
+                Stat("Rate", rate(snap.locationInterval), Modifier.weight(1f))
+            }
+            Row {
+                Stat("Doppler", fix?.speed?.let { Format.speed(it) } ?: "–", Modifier.weight(1f))
+                Stat("Höhe aus", when (m.altitudeSource) { com.greg.skitracker.core.tracking.AltitudeSource.GPS -> "GPS"; com.greg.skitracker.core.tracking.AltitudeSource.BAROMETER -> "Barometer"; null -> "–" }, Modifier.weight(1f))
+                Stat("Verworfen", "${m.rejectedCount} · ${c.tracking.rejectedSpeedCount}", Modifier.weight(1f))
+            }
+            Text("Verworfen: Orte · Tempo-Sprünge", fontSize = 11.sp, color = AppColors.textTertiary)
+            Text("Alle Sensoren live", Modifier.pressable { nav.push(com.greg.skitracker.app.Screen.SensorDebug) }.padding(vertical = Spacing.xs),
+                fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AppColors.accentText)
+        }
+    }
 }
 
 private fun powerTitle(live: TrackingSession.Live): String = when (live.powerState) {

@@ -145,7 +145,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private enum class DayPage { DAY, RIDES }
+private enum class DayPage { DAY, RIDES, DATA }
 
 /** Unter „Fahrten“: was als Karten darunter steht. */
 private enum class RidesPart { RUNS, TURNS, JUMPS, AREA }
@@ -258,7 +258,7 @@ fun DayDetailScreen(dayID: String) {
                 SegmentTabs(
                     page,
                     listOf(
-                        TabOption(DayPage.DAY, "Tag"), TabOption(DayPage.RIDES, "Fahrten"),
+                        TabOption(DayPage.DAY, "Tag"), TabOption(DayPage.RIDES, "Fahrten"), TabOption(DayPage.DATA, "Daten"),
                     ),
                     { page = it },
                 )
@@ -280,6 +280,7 @@ fun DayDetailScreen(dayID: String) {
                             RidesPart.AREA -> AreaPage(summary, resort) { nav.push(Screen.Element(it)) }
                         }
                     }
+                    DayPage.DATA -> DayDataPage(data.day.startDate, data.points, data.segments)
                 }
             }
         }

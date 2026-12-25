@@ -56,6 +56,8 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
     var gpsDistanceFilter: Double? = null
     /** Verwirft unmögliche Tempo-Sprünge. */
     private val speedGate = SpeedGate()
+    /** Wie viele unmögliche Tempo-Sprünge nicht gezählt wurden. */
+    val rejectedSpeedCount: Int get() = speedGate.rejectedCount
 
     private val filter = LocationFilter()
     /** Höhe ([VerticalEstimator]). */

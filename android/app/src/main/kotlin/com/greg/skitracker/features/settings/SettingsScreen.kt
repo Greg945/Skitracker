@@ -258,6 +258,7 @@ private fun MainPage(open: (Page) -> Unit) {
     if (devShown || source.replayFileName != null || source.walkingTest) Group("Entwickler", footer = "Sensoren live: was die Aufzeichnung bekommt. Fusion A/B: beide Lage-Varianten an einer echten Abfahrt vergleichen. Testmodus: Replays statt echter Sensoren und Test beim Gehen.") {
         NavRow("Sensoren live", Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.SensorDebug) }
         NavRow("Fusion A/B", Icons.Filled.CompareArrows, AppColors.accent) { nav.push(Screen.FusionCompare) }
+        NavRow("Protokolle", Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.RecordingLogs) }
         NavRow(
             "Testmodus", Icons.Filled.Science, AppColors.warning,
             when { source.replayFileName != null -> "Replay"; source.walkingTest -> "Gehen"; else -> "Aus" },
@@ -606,6 +607,7 @@ private fun SearchResults(query: String, open: (Page) -> Unit, clear: () -> Unit
             SettingsItem.SENSORS_LIVE -> NavRow(item.title, Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.SensorDebug) }
             SettingsItem.FUSION_COMPARE -> NavRow(item.title, Icons.Filled.CompareArrows, AppColors.accent) { nav.push(Screen.FusionCompare) }
             SettingsItem.TEST_MODE -> NavRow(item.title, Icons.Filled.Science, AppColors.warning) { open(Page.TEST) }
+            SettingsItem.LOGS -> NavRow(item.title, Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.RecordingLogs) }
             else -> {
                 val where = item.page
                 if (where != null) {

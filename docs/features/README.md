@@ -33,7 +33,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Startklar?](readiness.md) | ✅ | ⏳ |
 | [Sturz-Hinweis](fall-detection.md) | ✅ | ✅ |
 | [Wetter](weather.md) | ✅ | ✅ |
-| [Messqualität, Protokoll und Export](recording-log.md) | ✅ | ⏳ |
+| [Messqualität, Protokoll und Export](recording-log.md) | ✅ | ✅ |
 | [Entwickler-Werkzeuge](developer-tools.md) | ✅ | 🟡 |
 | [Einstellungen durchsuchen](settings-search.md) | ✅ | ✅ |
 | [Design „Kobalt & Violett“](design-kobalt-violett.md) | ✅ | ✅ |

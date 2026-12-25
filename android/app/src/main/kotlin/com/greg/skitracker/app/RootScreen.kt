@@ -61,6 +61,8 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     is Screen.FriendProfile -> com.greg.skitracker.features.profile.FriendProfileScreen(top.friendID)
                     Screen.PistePlan -> PistePlanScreen()
                     Screen.SensorDebug -> SensorDebugScreen()
+                    Screen.RecordingLogs -> com.greg.skitracker.features.debug.RecordingLogsScreen()
+                    is Screen.RecordingLog -> com.greg.skitracker.features.debug.RecordingLogScreen(top.name)
                     Screen.FusionCompare -> FusionCompareScreen()
                     is Screen.FusionCompareDetail -> FusionCompareDetailScreen(top.dayID, top.segmentIndex)
                 }

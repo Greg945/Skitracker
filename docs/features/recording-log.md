@@ -1,6 +1,6 @@
 # Messqualität, Protokoll und Export
 
-**Stand:** iOS ✅ seit 4.8 · Android ⏳
+**Stand:** iOS ✅ seit 4.8 · Android ✅ seit 4.8 (Build 45)
 
 ## Was es tut
 Zeigt, wie gut ein Skitag gemessen wurde, was die Aufzeichnung wann entschieden hat und warum sie abriss. Alles lässt sich exportieren.
@@ -32,7 +32,11 @@ Zeigt, wie gut ein Skitag gemessen wurde, was die Aufzeichnung wann entschieden 
   `Features/History/DayDataPage.swift`, `Features/Debug/RecordingLogView.swift`, `Features/Today/LiveMeasurementCard.swift`
 
 ## Plattform-Unterschiede
-Die Berichte von iOS gibt es auf Android nicht (dort `ApplicationExitInfo`).
+Die Berichte von iOS gibt es auf Android nicht. Dort schreibt die App beim Start, warum Android sie zuletzt beendet hat
+(`ApplicationExitInfo`, Bereich SYSTEM), z. B. „vom System beendet (z. B. Akku-Optimierung)“. Die Protokolle liegen in den
+App-Dateien (`Android/data/com.greg.skitracker/files/Protokolle`); auf Android ist der Entwickler-Bereich versteckt (7× auf die Version).
+Android: `core/.../core/analysis/RecordingQuality.kt`, `core/.../core/log/RecordingLog.kt`, `app/.../features/history/DayDataPage.kt`,
+`app/.../features/debug/RecordingLogScreen.kt`
 
 ## Tests
 `RecordingQualityTests`: Urteil, Lücken, Export-Zeilen, Protokoll. Offen am Gerät: ob iOS die Berichte bei selbst signierten Apps liefert.

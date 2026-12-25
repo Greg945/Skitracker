@@ -8,14 +8,15 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `date` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "4.7"
-    const val BUILD = 44
+    const val NUMBER = "4.8"
+    const val BUILD = 45
     /** Reine Android-Änderungen seit dem letzten Sync. */
     const val PATCH = 0
     const val DATE = "25.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Wie iOS 4.8: Tagesdetail → Daten zeigt die Messqualität, Lücken und Abschnitte roh, Export als CSV und GPX; Protokoll der Aufzeichnung (auch warum Android die App beendet hat); Messwerte auf der großen Tafel",
         "Wie iOS 4.7: Talfahrt mit der Bahn zählt als Liftfahrt, Auto und Skibus weder als Lift noch als Abfahrt; unmögliche Tempo-Sprünge zählen nicht, der Tacho sinkt ohne GPS; Sturz-Hinweis in allen Profilen; Mitteilung, wenn die Aufzeichnung abreißt",
         "Wie iOS 4.6: Sprünge auch auf der fusionierten Bahn und als Liste je Abfahrt, die Karte des ganzen Tages zeigt nur die Spitze; Höhenprofil antippen zeigt Tempo, auch im Höhenverlauf des Tages",
         "Wie iOS 4.5: Einstellungen durchsuchen; Barometer standardmäßig aus; „Tag korrigieren“ rechnet einen Tag ohne Barometer oder als Test beim Gehen neu",

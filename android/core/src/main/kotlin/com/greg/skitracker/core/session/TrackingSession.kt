@@ -112,6 +112,12 @@ class TrackingSession(
     var powerSettings: () -> PowerSettings = { PowerSettings.standard }
     var automationSettings: () -> AutomationSettings = { AutomationSettings() }
     var resortRegion: ResortRegion? = null
+    /** Ereignis-Protokoll (GPS-Raten, Lücken, Neustarts): Bereich und Text (wie `RecordingLog` auf iOS). */
+    @Volatile var log: (String, String) -> Unit = { _, _ -> }
+    private var lastLogSummary = Double.NEGATIVE_INFINITY
+    private var loggedAltitudeSource: com.greg.skitracker.core.tracking.AltitudeSource? = null
+    /** Verworfene Tempo-Sprünge der laufenden Aufnahme. */
+    val rejectedSpeedCount: Int get() = synchronized(lock) { engine.rejectedSpeedCount }
     /** Erkennt Talfahrten mit der Bahn, damit sie nicht als Abfahrt zählen. */
     @Volatile var downhillRides: DownhillRides? = null
     var fallDetector = FallDetector()
@@ -364,6 +370,9 @@ class TrackingSession(
             battery?.begin()
             state = State.RECORDING
             lastFlush = now()
+            lastLogSummary = now()
+            loggedAltitudeSource = null
+            log("TAG", "${if (resumed) "nach Neustart fortgesetzt, ${dayPoints.size} Punkte" else "gestartet"} | ${mode.raw} | Profil ${policy.settings.activeProfile().name.lowercase()} | Barometer ${if (usesBarometer()) "an" else "aus"} | $sourceName")
             lastDetection = 0.0
             publish()
             val flow = SensorHub(sources).events()
@@ -377,6 +386,8 @@ class TrackingSession(
 
     private fun stopLocked() {
         if (state == State.IDLE) return
+        logSummary()
+        log("TAG", "beendet (${mode.raw})")
         battery?.end(policy.settings.batteryKey())
         consumer?.cancel()
         consumer = null
@@ -430,6 +441,9 @@ class TrackingSession(
     fun detectSegments(): List<Segment> = DayAnalyzer.liveSegments(dayPoints, mode.segmentTuning, downhillRides)
 
     private fun applyConfiguration(c: LocationConfiguration) {
+        if (state == State.RECORDING && configurables.firstOrNull()?.configuration != c) {
+            log("GPS", "${c.accuracy.name.lowercase()}, Mindestabstand ${c.distanceFilter.toInt()} m (Zustand ${policy.state.name.lowercase()})")
+        }
         for (source in configurables) source.configuration = c
         engine.gpsDistanceFilter = c.distanceFilter
         updateMotionPause()
@@ -448,7 +462,13 @@ class TrackingSession(
     private fun handle(event: SensorEvent) {
         sensors.record(event)
         when (event) {
-            is SensorEvent.Location -> dayLocations.add(event.reading)
+            is SensorEvent.Location -> {
+                val last = dayLocations.lastOrNull()?.timestamp
+                if (last != null && policy.state == PowerPolicy.State.MOVING && event.reading.timestamp - last >= LOG_GAP) {
+                    log("GPS", "Lücke ${(event.reading.timestamp - last).toInt()} s in Fahrt, danach ±${event.reading.horizontalAccuracy.toInt()} m")
+                }
+                dayLocations.add(event.reading)
+            }
             is SensorEvent.Altitude -> dayAltitudes.add(event.reading)
             is SensorEvent.Imu -> if (recorder == null) {
                 memoryImu.addLast(event.batch)
@@ -476,18 +496,28 @@ class TrackingSession(
             }
         }
         recorder?.record(event)
+        engine.metrics.altitudeSource?.let { source ->
+            if (source != loggedAltitudeSource) {
+                log("HOEHE", "Quelle ${if (source == com.greg.skitracker.core.tracking.AltitudeSource.GPS) "GPS" else "Barometer"}" +
+                    (engine.metrics.barometerSlope?.let { String.format(java.util.Locale.US, ", k = %.2f", it) } ?: ""))
+                loggedAltitudeSource = source
+            }
+        }
+        if (now() - lastLogSummary >= LOG_INTERVAL) logSummary()
         if (event is SensorEvent.Motion) fallDetector.noteMotion(event.reading)
         if (event is SensorEvent.Location) {
             latestAccuracy = event.reading.horizontalAccuracy
             latestLocation = event.reading
             fallAlert?.let { alert ->
                 if (fallDetector.hasRecovered(alert, event.reading)) {
+                    log("STURZ", "Hinweis zurückgenommen: wieder in Fahrt")
                     fallAlert = null
                     onFallCleared?.invoke()
                 }
             }
             if (mode.usesSkiSafetyRules && automationSettings().fallHint) {
                 fallDetector.process(event.reading)?.let { alert ->
+                    log("STURZ", "Hinweis: aus ${(alert.speedBefore * 3.6).toInt()} km/h abrupt angehalten")
                     fallAlert = alert
                     onFall?.invoke(alert)
                 }
@@ -527,8 +557,18 @@ class TrackingSession(
         var reason = settings.autoSave.reason(battery, lowPower)
         if (savingReason is PowerSettings.AutoSave.Reason.LowBattery && reason == null) reason = savingReason
         if (reason == savingReason) return
+        log("AKKU", "Automatisch sparen: ${reason ?: "aus"}")
         savingReason = reason
         settingsChangedLocked()
+    }
+
+    /** Stand der Aufnahme in einer Protokoll-Zeile. */
+    private fun logSummary() {
+        lastLogSummary = now()
+        val m = engine.metrics
+        val (battery, lowPower) = deviceState()
+        log("AKKU", "Akku ${battery?.let { "${(it * 100).toInt()} %" } ?: "–"}${if (lowPower) ", Energiesparmodus" else ""} | " +
+            "${m.pointCount} Punkte, ${m.rejectedCount} Orte und ${engine.rejectedSpeedCount} Tempowerte verworfen | ±${latestAccuracy?.toInt() ?: -1} m")
     }
 
     /** Im Lift: die gerade beendete Abfahrt fusionieren (Plan „nach jeder Abfahrt“). */
@@ -597,6 +637,9 @@ class TrackingSession(
         const val FLUSH_INTERVAL = 30.0
         const val FLUSH_POINT_LIMIT = 300
         const val HEARTBEAT_INTERVAL = 3.0
+        /** Kurzer Stand ins Protokoll höchstens so oft, s; GPS-Lücken in Fahrt ab [LOG_GAP] s. */
+        const val LOG_INTERVAL = 600.0
+        const val LOG_GAP = 15.0
         const val AUTO_SAVE_INTERVAL = 60.0
         const val MEMORY_IMU_LIMIT = 30 * 60.0
     }

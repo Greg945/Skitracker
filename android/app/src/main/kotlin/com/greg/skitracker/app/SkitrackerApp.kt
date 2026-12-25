@@ -141,7 +141,12 @@ class AppContainer(val context: Context) {
         saveSpeaks = { on -> navPrefs.edit().putBoolean("voice", on).apply() },
     )
 
-    val tracking = TrackingSession(store, scope, { makeTrackingSources() })
+    /** Ereignis-Protokoll der Aufzeichnung, eine Datei pro Tag in den App-Dateien („Protokolle“). */
+    val recordingLog = com.greg.skitracker.core.log.RecordingLog(java.io.File(context.getExternalFilesDir(null) ?: context.filesDir, "Protokolle"))
+
+    val tracking = TrackingSession(store, scope, { makeTrackingSources() }).also { t ->
+        t.log = { tag, text -> recordingLog.add(tag, text) }
+    }
 
     /** Offene Lifte und Pisten, Lawinenstufe (nur auf Nachfrage geladen). */
     val resortStatus = ResortStatusService(defaultResort?.let { assets.liftHours(it.id) }, File(context.cacheDir, "resort-status.json"))
@@ -331,6 +336,8 @@ class AppContainer(val context: Context) {
 
     /** Beim Start der App: laufenden Tag fortsetzen, Auto-Start einrichten, Wetter laden. */
     fun launch() {
+        recordingLog.add("APP", "App gestartet, Version ${AppVersion.display}, Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+        logExitReasons()
         if (store.activeDay() != null) TrackingForegroundService.start(context)
         AutoStart.refresh(context)
         scope.launch { weather.refresh() }
@@ -343,6 +350,32 @@ class AppContainer(val context: Context) {
             store.days.map { days -> days.filter { !it.isActive }.map { Triple(it.id, it.segmentsVersion, it.edits) } }
                 .distinctUntilChanged().collectLatest { delay(1500); runCatching { refreshCrewStats() } }
         }
+    }
+
+    /** Warum Android die App zuletzt beendet hat (Gegenstück zu den Berichten von iOS), einmal je Ereignis ins Protokoll. */
+    private fun logExitReasons() {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        val prefs = context.getSharedPreferences("developer", Context.MODE_PRIVATE)
+        val seen = prefs.getLong("exitSeen", 0)
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val exits = runCatching { am.getHistoricalProcessExitReasons(context.packageName, 0, 10) }.getOrNull() ?: return
+        val fresh = exits.filter { it.timestamp > seen }.sortedBy { it.timestamp }
+        for (e in fresh) {
+            val reason = when (e.reason) {
+                android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "Speicher knapp"
+                android.app.ApplicationExitInfo.REASON_CRASH, android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "Absturz"
+                android.app.ApplicationExitInfo.REASON_ANR -> "hängt (ANR)"
+                android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "vom Nutzer beendet"
+                android.app.ApplicationExitInfo.REASON_USER_STOPPED -> "vom Nutzer gestoppt"
+                android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "selbst beendet"
+                android.app.ApplicationExitInfo.REASON_SIGNALED -> "vom System beendet (Signal)"
+                android.app.ApplicationExitInfo.REASON_OTHER -> "vom System beendet (z. B. Akku-Optimierung)"
+                else -> "Grund ${e.reason}"
+            }
+            val at = java.time.Instant.ofEpochMilli(e.timestamp).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withNano(0)
+            recordingLog.add("SYSTEM", "Zuletzt beendet um $at: $reason${e.description?.let { " ($it)" } ?: ""}, Wichtigkeit ${e.importance}")
+        }
+        fresh.lastOrNull()?.let { prefs.edit().putLong("exitSeen", it.timestamp).apply() }
     }
 
     /** Eigene Werte neu zusammenzählen: neuester Winter und heute (wie `refreshCrewStats` auf iOS). */
