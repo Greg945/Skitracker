@@ -46,7 +46,7 @@ fun DayReliefView(samples: List<DayRelief.Sample>, modifier: Modifier = Modifier
                 if (samples[j].kind != kind) break
                 j++
             }
-            val color = when (kind) { SegmentKind.RUN -> AppColors.run; SegmentKind.LIFT -> AppColors.lift; else -> AppColors.textTertiary }
+            val color = when (kind) { SegmentKind.RUN -> AppColors.run; SegmentKind.LIFT -> AppColors.lift; else -> AppColors.quiet }
             drawPath(line, color, alpha = alpha, style = Stroke(lw, cap = StrokeCap.Round, join = StrokeJoin.Round))
             if (j >= samples.size) break
             i = minOf(j, samples.size - 1)

@@ -37,14 +37,14 @@ Verworfen wurden ein dunkelblaues Glas-Design und die Farben Tangerine/Orange mi
   - Zahl groß, Einheit klein daneben (`BigNumber`).
   - Kleine Etiketten in normaler Schreibung, halbfett, ohne Versalien und Sperrung.
 - Sticker-Stil:
-  - Schrift hat mindestens 4,5 : 1 Kontrast auf Weiß, Papier und Feldern (seit iOS 4.52, Android ⏳): Nebensächliches `#666B83`, Grün als Schrift
+  - Schrift hat mindestens 4,5 : 1 Kontrast auf Weiß, Papier und Feldern (seit 4.52): Nebensächliches `#666B83`, Grün als Schrift
     `#267A4B`. Das frühere helle Grau `#9398AD` (`Theme.quiet`, 2,9 : 1) ist nur noch für Hilfslinien und ruhige Flächen da.
   - Schrift auf einer Farbe kommt aus `Theme.onFill`: Weiß auf Kobalt, Violett, Tinte und den Pisten, Tinte auf Mint und auf dem Orange der
     Skirouten; auf Violett und Kobalt nie durchscheinend (seit iOS 4.55, Android ⏳).
   - Auf der kleinen Heute-Tafel steht nur der dringendste Hinweis: Sturz eines Freundes, Standort fehlt, Sichern geht nicht, letzter Lift in
     höchstens 30 min, Akku reicht nicht (seit iOS 4.58, Android ⏳).
   - Auf der Heute-Tafel stehen höchstens zwei Hinweise, die wichtigsten zuerst (Sturz eines Freundes, Standort, Speicher, Heimweg, Akku, dann
-    Auskünfte); „x weitere Hinweise“ klappt den Rest auf. Hochgezogen stehen alle da (seit iOS 4.52, Android ⏳).
+    Auskünfte); „x weitere Hinweise“ klappt den Rest auf. Hochgezogen stehen alle da (seit 4.52).
   - Tafeln mit 1,5 pt Tinte-Rand und hartem Versatz-Schatten (3 pt, ohne Unschärfe).
   - Knöpfe drücken sich beim Antippen in ihren Schatten.
   - Kein Blur (Akku).

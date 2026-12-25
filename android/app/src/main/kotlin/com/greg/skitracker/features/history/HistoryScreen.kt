@@ -629,7 +629,7 @@ private fun JumpDotChart(days: List<TechniqueTotals.Day>, onSelect: (String) -> 
                     }
                     if (dots == 0) {
                         Canvas(Modifier.size(9.dp)) {
-                            drawCircle(AppColors.textTertiary, size.minDimension / 2, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx()))))
+                            drawCircle(AppColors.quiet, size.minDimension / 2, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx()))))
                         }
                     }
                 }

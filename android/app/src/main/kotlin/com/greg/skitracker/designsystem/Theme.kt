@@ -58,7 +58,10 @@ object AppColors {
     // Text
     val textPrimary = Color(0xFF14182E)
     val textSecondary = Color(0xFF555A72)
-    val textTertiary = Color(0xFF9398AD)
+    /** Nebensächliches, aber lesbar: mindestens 4,5 : 1 auf Weiß, Papier und [field]. */
+    val textTertiary = Color(0xFF666B83)
+    /** Hilfslinien und ruhige Flächen, nie Schrift (nur 2,9 : 1). */
+    val quiet = Color(0xFF9398AD)
     val onInk = Color.White
     val onAccent = Color.White
 
@@ -72,8 +75,8 @@ object AppColors {
     val pause = Color(0xFFB3B7C7)
     val queue = Color(0xFFD9363E)
     val walk = Color(0xFF2E8A57)
-    val success = Color(0xFF2E8A57)
-    val warning = Color(0xFFB86A00)
+    val success = Color(0xFF267A4B)
+    val warning = Color(0xFF9A2F7A)
     val danger = Color(0xFFD9363E)
     /** Bestwerte als Schrift; als Fläche [marker]. */
     val record = markerInk

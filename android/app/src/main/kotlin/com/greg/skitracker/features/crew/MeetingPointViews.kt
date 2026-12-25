@@ -148,20 +148,30 @@ private fun MeetingPointPicker(onDismiss: () -> Unit) {
     )
 }
 
-/** Hinweise aus der Crew für „Heute“: ein Freund antwortet nicht nach einem Sturz, ein Treffpunkt steht. */
+/** Hinweise aus der Crew für „Heute“: ein Freund antwortet nicht nach einem Sturz. */
 @Composable
-fun CrewNotes() {
+fun crewFallNotes(): List<@Composable () -> Unit> {
     val c = LocalContext.current.container
     val live by c.crewLive.state.collectAsState()
-    if (!live.isMember) return
-    for (f in live.friends) {
-        val t = f.fallTime(live.clock) ?: continue
-        Banner("${f.name} hat um ${Format.time(t)} abrupt angehalten und antwortet nicht. Ruf kurz an.", AppColors.danger, Icons.Filled.Warning) {
-            f.shownPosition(live.clock)?.let { c.router.guide(NavigationService.Goal.Point(it.point, f.name)) }
+    if (!live.isMember) return emptyList()
+    return live.friends.mapNotNull { f ->
+        val t = f.fallTime(live.clock) ?: return@mapNotNull null
+        @Composable {
+            Banner("${f.name} hat um ${Format.time(t)} abrupt angehalten und antwortet nicht. Ruf kurz an.", AppColors.danger, Icons.Filled.Warning) {
+                f.shownPosition(live.clock)?.let { c.router.guide(NavigationService.Goal.Point(it.point, f.name)) }
+            }
         }
     }
-    live.meetingPoint?.let { m ->
-        val text = "Treffpunkt: ${m.title.ifBlank { "Treffpunkt" }}" + (m.at?.let { " um ${Format.time(it)}" } ?: "") + " · hinführen"
+}
+
+/** Der Treffpunkt der Crew als Hinweis; Antippen führt hin. */
+@Composable
+fun meetingPointNote(): (@Composable () -> Unit)? {
+    val c = LocalContext.current.container
+    val live by c.crewLive.state.collectAsState()
+    val m = live.meetingPoint?.takeIf { live.isMember } ?: return null
+    val text = "Treffpunkt: ${m.title.ifBlank { "Treffpunkt" }}" + (m.at?.let { " um ${Format.time(it)}" } ?: "") + " · hinführen"
+    return {
         Banner(text, AppColors.accentText, Icons.Filled.Schedule) {
             m.point?.let { c.router.guide(NavigationService.Goal.Point(it, m.title.ifBlank { "Treffpunkt" })) }
         }

@@ -8,14 +8,15 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `date` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "4.50"
-    const val BUILD = 88
+    const val NUMBER = "4.52"
+    const val BUILD = 90
     /** Reine Android-Änderungen seit dem letzten Sync. */
     const val PATCH = 0
     const val DATE = "25.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Wie iOS 4.52: Kleine Schrift besser lesbar, höchstens zwei Hinweise auf der Tafel, der Rest auf Antippen",
         "Wie iOS 4.50: Einstellungen → Entwickler → „Auswertung prüfen“ testet die Auswertung an allen Replays.",
         "Wie iOS 4.49: Ein offener Sturz-Hinweis übersteht einen Neustart der App.",
         "Wie iOS 4.48: Warnung bei wenig Speicher, fehlgeschlagenes Sichern wird wiederholt.",

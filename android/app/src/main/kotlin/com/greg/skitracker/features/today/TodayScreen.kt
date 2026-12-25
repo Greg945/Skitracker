@@ -269,16 +269,15 @@ fun TodayScreen() {
             Column(Modifier.padding(Spacing.m).animateContentSize(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 // Griff: Tippen klappt die Tafel ein.
                 Box(Modifier.fillMaxWidth().height(14.dp).clickable { minimized = !minimized }, contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(width = 36.dp, height = 5.dp).clip(RoundedCornerShape(50)).background(AppColors.textTertiary.copy(alpha = 0.5f)))
+                    Box(Modifier.size(width = 36.dp, height = 5.dp).clip(RoundedCornerShape(50)).background(AppColors.quiet.copy(alpha = 0.5f)))
                 }
                 if (minimized) {
                     if (live.isRecording) CompactLive(live) { minimized = false } else Controls(live, expanded, { expanded = !expanded }, { confirmStop = true })
                 } else {
                     val content: @Composable () -> Unit = {
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                            Notes(live, source.walkingTest, c.resortError)
-                            com.greg.skitracker.features.crew.CrewNotes()
-                            if (live.isRecording) com.greg.skitracker.features.mountain.WayHomeRow()
+                            Notes(live, source.walkingTest, c.resortError, showsAll = expanded)
+                            if (live.isRecording && expanded) com.greg.skitracker.features.mountain.WayHomeRow()
                             when (live.state) {
                                 TrackingSession.State.RECORDING -> {
                                     ActivityRow(live)
@@ -339,59 +338,101 @@ fun selectionKey(sel: MapSelection): String = when (sel) {
     is MapSelection.LiftSelection -> sel.lift.groupKey
 }
 
-/** Standort abgelehnt oder nur ungefähr (wie iOS 4.22): Antippen öffnet die App-Einstellungen. Bis zum ersten Punkt „Suche GPS …“. */
-@Composable
-private fun LocationProblemNote(live: TrackingSession.Live) {
-    val context = LocalContext.current
-    val c = context.container
-    if (c.settings.source.value.replayFileName != null) return
+/** Standort abgelehnt oder nur ungefähr (wie iOS 4.22). `null`: alles in Ordnung oder die App fragt beim Start selbst. */
+private fun locationProblem(context: android.content.Context, isRecording: Boolean): String? {
     fun granted(p: String) = androidx.core.content.ContextCompat.checkSelfPermission(context, p) == android.content.pm.PackageManager.PERMISSION_GRANTED
-    val fine = granted(android.Manifest.permission.ACCESS_FINE_LOCATION)
-    val coarse = granted(android.Manifest.permission.ACCESS_COARSE_LOCATION)
-    val text = when {
-        !fine && coarse -> "„Genauer Standort“ ist aus. Ohne ihn werden keine Abfahrten erkannt. Hier tippen zum Einschalten."
-        !fine && live.isRecording -> "Der Standort ist abgeschaltet. Bis du ihn wieder erlaubst, wird nichts aufgezeichnet."
-        !fine -> null   // fragt beim Start
-        live.isRecording && live.lastAccuracy == null -> { Banner("Suche GPS …", AppColors.accentText, Icons.Filled.Info); null }
+    if (granted(android.Manifest.permission.ACCESS_FINE_LOCATION)) return null
+    return when {
+        granted(android.Manifest.permission.ACCESS_COARSE_LOCATION) -> "„Genauer Standort“ ist aus. Ohne ihn werden keine Abfahrten erkannt. Hier tippen zum Einschalten."
+        isRecording -> "Der Standort ist abgeschaltet. Bis du ihn wieder erlaubst, wird nichts aufgezeichnet."
         else -> null
-    } ?: return
-    Box(Modifier.pressable {
-        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}")))
-    }) { Banner(text, AppColors.danger, Icons.Filled.Warning) }
+    }
 }
 
+/** So viele Hinweise stehen auf der normalen Tafel, sonst verdecken sie die Karte. */
+private const val SHOWN_NOTES = 2
+
+/** Die wichtigsten Hinweise, der Rest auf Antippen (hochgezogen immer alle). */
 @Composable
-private fun Notes(live: TrackingSession.Live, walkingSetting: Boolean, resortError: String?) {
-    val walking = if (live.isRecording) live.mode == TrackingMode.WALKING_TEST else walkingSetting
-    if (walking) Banner("Testmodus Gehen: Gehen zählt als Abfahrt, bergauf als Lift", AppColors.accent, Icons.Filled.DirectionsWalk)
-    live.savingReason?.let { r ->
-        Banner(
-            when (r) {
-                is PowerSettings.AutoSave.Reason.LowBattery -> "Gespart wegen Akku unter ${r.percent} %"
-                PowerSettings.AutoSave.Reason.LowPowerMode -> "Gespart wegen Energiesparmodus"
-            },
-            AppColors.warning, Icons.Filled.BatteryAlert,
-        )
+private fun Notes(live: TrackingSession.Live, walkingSetting: Boolean, resortError: String?, showsAll: Boolean) {
+    val all = allNotes(live, walkingSetting, resortError, showsAll)
+    var open by remember(showsAll) { mutableStateOf(false) }
+    val shown = if (showsAll || open || all.size <= SHOWN_NOTES) all.size else SHOWN_NOTES
+    for (note in all.take(shown)) note()
+    val more = all.size - shown
+    if (more > 0) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 40.dp).pressable { open = true }, contentAlignment = Alignment.Center) {
+            Text(if (more == 1) "1 weiterer Hinweis" else "$more weitere Hinweise", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = AppColors.accentText)
+        }
     }
+}
+
+/** Nur was jetzt zählt. Die Reihenfolge ist die Wichtigkeit: Menschen, Datenverlust, Heimweg, Akku, dann Auskünfte. */
+@Composable
+private fun allNotes(live: TrackingSession.Live, walkingSetting: Boolean, resortError: String?, isLarge: Boolean): List<@Composable () -> Unit> {
+    val context = LocalContext.current
+    val c = context.container
+    val storage by c.storageWarning.collectAsState()
+    val wayHome by c.wayHome.state.collectAsState()
+    val crewFalls = com.greg.skitracker.features.crew.crewFallNotes()
+    val meetingPoint = com.greg.skitracker.features.crew.meetingPointNote()
+    val source by c.settings.source.collectAsState()
+    val replays = source.replayFileName != null
+    val problem = if (replays) null else locationProblem(context, live.isRecording)
+    val notes = mutableListOf<@Composable () -> Unit>()
+
+    notes += crewFalls
+    problem?.let { text ->
+        notes += {
+            Box(Modifier.pressable {
+                context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}")))
+            }) { Banner(text, AppColors.danger, Icons.Filled.Warning) }
+        }
+    }
+    resortError?.let { notes += { Banner("Skigebiet konnte nicht geladen werden: $it", AppColors.danger, Icons.Filled.Warning) } }
+    live.errorMessage?.let { notes += { Banner(it, AppColors.danger, Icons.Filled.Warning) } }
+    storage?.let { notes += { Banner(it, AppColors.warning, Icons.Filled.Warning) } }
+    if (live.isRecording && !isLarge) {
+        val left = wayHome.info?.takeIf { it.lift != null }?.remaining(System.currentTimeMillis() / 1000.0)
+        if (wayHome.isStranded || (left != null && left <= 3600)) notes += { com.greg.skitracker.features.mountain.WayHomeRow() }
+    }
+    meetingPoint?.let { notes += it }
     live.batteryOutlook?.takeIf { live.isRecording && it.isTooShort }?.let { b ->
-        val saving = LocalContext.current.container.settings.power.value.activeProfile() == com.greg.skitracker.core.power.PowerProfile.BATTERY_SAVER || live.savingReason != null
-        Banner("Der Akku reicht nur bis etwa ${Format.time(b.lastsUntil)}." + if (saving) "" else " Der Akku-Sparer in den Einstellungen hilft.",
-            AppColors.warning, Icons.Filled.BatteryAlert)
+        val saving = c.settings.power.value.activeProfile() == com.greg.skitracker.core.power.PowerProfile.BATTERY_SAVER || live.savingReason != null
+        notes += {
+            Banner("Der Akku reicht nur bis etwa ${Format.time(b.lastsUntil)}." + if (saving) "" else " Der Akku-Sparer in den Einstellungen hilft.",
+                AppColors.warning, Icons.Filled.BatteryAlert)
+        }
     }
-    if (live.resumedAfterRestart && live.isRecording) Banner("Aufzeichnung nach Neustart fortgesetzt", AppColors.accent, Icons.Filled.Refresh)
-    val storage by LocalContext.current.container.storageWarning.collectAsState()
-    storage?.let { Banner(it, AppColors.warning, Icons.Filled.Warning) }
-    live.errorMessage?.let { Banner(it, AppColors.danger, Icons.Filled.Warning) }
-    LocationProblemNote(live)
-    resortError?.let { Banner("Skigebiet konnte nicht geladen werden: $it", AppColors.danger, Icons.Filled.Warning) }
+    if (!replays && problem == null && live.isRecording && live.lastAccuracy == null) {
+        notes += { Banner("Suche GPS … Am besten kurz unter freiem Himmel warten.", AppColors.accentText, Icons.Filled.Info) }
+    }
+    if (if (live.isRecording) live.mode == TrackingMode.WALKING_TEST else walkingSetting) {
+        notes += { Banner("Testmodus Gehen: Gehen zählt als Abfahrt, bergauf als Lift", AppColors.accent, Icons.Filled.DirectionsWalk) }
+    }
+    live.savingReason?.let { r ->
+        notes += {
+            Banner(
+                when (r) {
+                    is PowerSettings.AutoSave.Reason.LowBattery -> "Gespart wegen Akku unter ${r.percent} %"
+                    PowerSettings.AutoSave.Reason.LowPowerMode -> "Gespart wegen Energiesparmodus"
+                },
+                AppColors.warning, Icons.Filled.BatteryAlert,
+            )
+        }
+    }
+    if (live.resumedAfterRestart && live.isRecording) notes += { Banner("Aufzeichnung nach Neustart fortgesetzt", AppColors.accent, Icons.Filled.Refresh) }
     val reason = live.autoStopReason
     if (reason != null && !live.isRecording) {
-        Banner(
-            if (reason == AutoStopRule.Reason.LEFT_RESORT) "Skitag automatisch beendet: Skigebiet verlassen"
-            else "Skitag automatisch beendet: lange keine Bewegung",
-            AppColors.textSecondary, Icons.Filled.Stop,
-        )
+        notes += {
+            Banner(
+                if (reason == AutoStopRule.Reason.LEFT_RESORT) "Skitag automatisch beendet: Skigebiet verlassen"
+                else "Skitag automatisch beendet: lange keine Bewegung",
+                AppColors.textSecondary, Icons.Filled.Stop,
+            )
+        }
     }
+    return notes
 }
 
 @Composable

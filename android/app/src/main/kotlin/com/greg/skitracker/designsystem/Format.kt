@@ -137,7 +137,7 @@ val SegmentKind.color: Color
         SegmentKind.PAUSE -> AppColors.pause
         SegmentKind.QUEUE -> AppColors.queue
         SegmentKind.WALK -> AppColors.walk
-        SegmentKind.OTHER -> AppColors.textTertiary
+        SegmentKind.OTHER -> AppColors.quiet
     }
 
 /** Pistenfarbe wie auf der Karte. */

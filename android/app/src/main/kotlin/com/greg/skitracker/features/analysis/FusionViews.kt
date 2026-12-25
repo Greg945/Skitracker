@@ -281,7 +281,7 @@ private fun TurnChart(turns: List<Turn>, selection: Int?, onSelect: (Int?) -> Un
             },
         ) {
             val mid = size.height / 2
-            drawLine(AppColors.textTertiary.copy(alpha = 0.5f), Offset(0f, mid), Offset(size.width, mid), 1.dp.toPx())
+            drawLine(AppColors.quiet.copy(alpha = 0.5f), Offset(0f, mid), Offset(size.width, mid), 1.dp.toPx())
             for (turn in turns) {
                 val x0 = ((turn.start - t0) / (t1 - t0) * size.width).toFloat()
                 val x1 = ((turn.end - t0) / (t1 - t0) * size.width).toFloat()

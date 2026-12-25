@@ -94,12 +94,12 @@ fun RunDuelCard(duel: RunDuel, otherDate: Double) {
                 val values = duel.samples.map { it.gap }
                 val lo = minOf(values.min(), 0.0) - 1; val hi = maxOf(values.max(), 0.0) + 1
                 val zero = (size.height * (1 - (0 - lo) / (hi - lo))).toFloat()
-                drawLine(AppColors.textTertiary, Offset(0f, zero), Offset(size.width, zero), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
+                drawLine(AppColors.quiet, Offset(0f, zero), Offset(size.width, zero), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)))
                 drawPath(line(values, lo, hi), AppColors.cobalt, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
             } else {
                 val all = duel.samples.flatMap { listOf(it.speed, it.otherSpeed) }
                 val lo = 0.0; val hi = all.max() * 1.1
-                drawPath(line(duel.samples.map { it.otherSpeed }, lo, hi), AppColors.textTertiary, style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
+                drawPath(line(duel.samples.map { it.otherSpeed }, lo, hi), AppColors.quiet, style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
                 drawPath(line(duel.samples.map { it.speed }, lo, hi), AppColors.cobalt, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
             }
             if (selected >= 0) drawLine(AppColors.ink, Offset(x(selected), 0f), Offset(x(selected), size.height), 1.5.dp.toPx())

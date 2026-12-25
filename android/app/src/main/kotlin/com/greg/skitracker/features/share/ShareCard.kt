@@ -121,7 +121,7 @@ object ShareCard {
         for (s in segs.filter { it.kind != SegmentKind.RUN }) {
             val hi = min(s.endIndex + 1, points.size - 1)
             if (hi <= s.startIndex) continue
-            val p = stroke(if (s.kind == SegmentKind.LIFT) AppColors.lift else AppColors.textTertiary.copy(alpha = 0.6f), 1.5f)
+            val p = stroke(if (s.kind == SegmentKind.LIFT) AppColors.lift else AppColors.quiet.copy(alpha = 0.6f), 1.5f)
             if (s.kind == SegmentKind.LIFT) p.pathEffect = DashPathEffect(floatArrayOf(3f, 3f), 0f)
             c.drawPath(path(s.startIndex..hi), p)
         }
