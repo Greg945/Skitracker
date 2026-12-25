@@ -55,7 +55,7 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - Höchster Punkt und Neustart der App mitten am Tag: siehe [Höhe](altitude.md).
 - Steht das GPS 20 s still und das Barometer ist ruhig, werden Stand-Punkte gesetzt (für gedrosseltes GPS).
 - Modus **Skifahren** oder **Testmodus Gehen** (eigene Schwellwerte, Gehen-Tage zählen nicht in die Statistik).
-- **Speicher voll** (seit iOS 4.48, `StorageSpace`, Android ⏳): Unter 300 MB frei warnt „Heute“ (geprüft beim Öffnen der App), unter 100 MB
+- **Speicher voll** (seit iOS 4.48 und Android 4.48, `StorageSpace`): Unter 300 MB frei warnt „Heute“ (geprüft beim Öffnen der App), unter 100 MB
   werden keine Rohdaten mehr mitgeschrieben. Klappt das Sichern nicht, steht das auf „Heute“, die Punkte bleiben vorgemerkt und der nächste
   Versuch folgt im normalen Takt; danach verschwindet die Meldung.
 - Rohdaten können zusätzlich als `.skireplay` gespeichert werden (Schalter im Testmodus, Standard an).

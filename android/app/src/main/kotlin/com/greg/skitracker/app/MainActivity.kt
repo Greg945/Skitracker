@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         container.tracking.isUIVisible = true
         container.crewLocation.isUIVisible = true
+        container.checkStorage()
         container.appBecameActive()
     }
 

@@ -379,6 +379,8 @@ private fun Notes(live: TrackingSession.Live, walkingSetting: Boolean, resortErr
             AppColors.warning, Icons.Filled.BatteryAlert)
     }
     if (live.resumedAfterRestart && live.isRecording) Banner("Aufzeichnung nach Neustart fortgesetzt", AppColors.accent, Icons.Filled.Refresh)
+    val storage by LocalContext.current.container.storageWarning.collectAsState()
+    storage?.let { Banner(it, AppColors.warning, Icons.Filled.Warning) }
     live.errorMessage?.let { Banner(it, AppColors.danger, Icons.Filled.Warning) }
     LocationProblemNote(live)
     resortError?.let { Banner("Skigebiet konnte nicht geladen werden: $it", AppColors.danger, Icons.Filled.Warning) }

@@ -255,7 +255,7 @@ class AppContainer(val context: Context) {
             // Mit gespeicherten IMU-Rohdaten (Technik, Maximal) immer mitschreiben: die Fusion braucht GPS mit
             // Kurs und Genauigkeiten aus der Rohdatei, nicht nur die Trackpunkte.
             val raw = s.recordRawData || settings.power.value.plan().motion.storesRaw
-            if (s.replayFileName == null && raw) {
+            if (s.replayFileName == null && raw && (freeStorage() ?: Long.MAX_VALUE) >= com.greg.skitracker.core.store.StorageSpace.CRITICAL) {
                 RawSensorRecorder(assets.replayDirectory, System.currentTimeMillis() / 1000.0)
             } else null
         }
@@ -273,6 +273,13 @@ class AppContainer(val context: Context) {
         // Dienst beenden, wenn die Aufzeichnung (auch automatisch) endet.
         tracking.onStopped = { TrackingForegroundService.stop(context) }
     }
+
+    /** Hinweis, wenn am Handy kaum noch Platz ist (wie iOS 4.48), geprüft beim Öffnen der App. */
+    val storageWarning = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    fun checkStorage() { storageWarning.value = com.greg.skitracker.core.store.StorageSpace.warning(freeStorage()) }
+
+    private fun freeStorage(): Long? = runCatching { context.filesDir.usableSpace }.getOrNull()?.takeIf { it > 0 }
 
     /** Eigener Standort und Anschluss der Live-Crew. */
     val crewLocation = CrewLocation(context, crew, crewLive, tracking) { settings.source.value.replayFileName != null }.also {

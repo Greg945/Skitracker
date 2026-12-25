@@ -206,6 +206,9 @@ class TrackingSession(
     private var lastDetection = 0.0
     private var sourceName = ""
     private var errorMessage: String? = null
+    /** Das letzte Sichern ging schief (z. B. Speicher voll): diese Punkte fehlen noch auf der Platte. */
+    private var saveFailed = false
+    private var unsaved: List<TrackPoint> = emptyList()
     private var resumed = false
     private var autoStopReason: AutoStopRule.Reason? = null
     private var fallAlert: FallDetector.Alert? = null
@@ -433,6 +436,8 @@ class TrackingSession(
             fusionTriggered.clear()
             battery?.begin()
             state = State.RECORDING
+            unsaved = emptyList()
+            saveFailed = false
             lastFlush = now()
             lastLogSummary = now()
             loggedAltitudeSource = null
@@ -462,7 +467,7 @@ class TrackingSession(
         day?.let {
             var finished: DayRecord? = null
             try {
-                finished = store.finish(it, engine, engine.drainPoints(), now())
+                finished = store.finish(it, engine, unsaved + engine.drainPoints(), now())
             } catch (e: Exception) {
                 errorMessage = e.message
             }
@@ -492,13 +497,21 @@ class TrackingSession(
     private fun flushLocked() {
         val d = day ?: return
         if (state != State.RECORDING) return
+        lastFlush = now()   // auch nach einem Fehler: sonst käme der nächste Versuch mit jedem Messwert
+        val points = unsaved + engine.drainPoints()
         try {
-            day = store.append(engine.drainPoints(), engine, d)
-            recorder?.flush()
-            lastFlush = now()
+            day = store.append(points, engine, d)
+            unsaved = emptyList()
+            if (saveFailed) { log("TAG", "Sichern klappt wieder"); errorMessage = null }
+            saveFailed = false
         } catch (e: Exception) {
-            errorMessage = e.message
+            // Die Punkte bleiben vorgemerkt und gehen mit dem nächsten Sichern mit (iOS 4.48).
+            unsaved = points
+            if (!saveFailed) log("TAG", "Sichern fehlgeschlagen: ${e.message}")
+            saveFailed = true
+            errorMessage = "Der Skitag lässt sich gerade nicht sichern (${e.message}). Es wird weiter versucht."
         }
+        runCatching { recorder?.flush() }
     }
 
     /** Abschnitte bis jetzt, mit Talfahrten (wie `detectSegments` auf iOS). */

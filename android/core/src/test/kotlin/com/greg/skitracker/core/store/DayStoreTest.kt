@@ -200,6 +200,14 @@ class DayStoreTest {
     }
 
     @Test
+    fun warnsOnlyWhenStorageIsLow() {
+        kotlin.test.assertNull(StorageSpace.warning(null))
+        kotlin.test.assertNull(StorageSpace.warning(5_000_000_000))
+        assertTrue(StorageSpace.warning(250_000_000)!!.contains("Schaff vor dem Skitag"))
+        assertTrue(StorageSpace.warning(50_000_000)!!.contains("nicht mitgeschrieben"))
+    }
+
+    @Test
     fun openDayIsOnlyOverOnAnotherDay() {
         val zone = java.time.ZoneId.of("Europe/Vienna")
         fun at(d: Int, h: Int) = java.time.ZonedDateTime.of(2027, 1, d, h, 0, 0, 0, zone).toEpochSecond().toDouble()
