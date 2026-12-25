@@ -376,6 +376,9 @@ class SkiRoute(hops: List<SkiNetwork.Hop>, resort: Resort, val goalTitle: String
         /** Abstand zur Route, ab dem neu geplant wird, m (iOS `NavigationService.offRouteLimit`). */
         const val OFF_ROUTE_LIMIT = 40.0
 
+        /** So weit voraus wird zuerst gesucht, m. */
+        const val LOOK_AHEAD = 1500.0
+
         /** Vorwarnung vor dem nächsten Schritt, m. */
         const val CUE_DISTANCE = 100.0
     }
@@ -393,16 +396,30 @@ class SkiRoute(hops: List<SkiNetwork.Hop>, resort: Resort, val goalTitle: String
         val arrived: Boolean,
     )
 
-    /** Fortschritt für einen Standort. [hint] = bisherige Strecke, damit die Suche nicht zurückspringt. */
+    /**
+     * Fortschritt für einen Standort. [hint] = bisherige Strecke, damit die Suche nicht zurückspringt. Gemessen wird zu den
+     * Strecken zwischen den Punkten: Ein Lift hat nur Anfang und Ende (iOS 4.23).
+     */
     fun progress(p: GeoPoint, hint: Double = 0.0): Progress {
-        var bestI = 0
-        var bestD = Double.POSITIVE_INFINITY
+        val projection = com.greg.skitracker.core.geo.LocalProjection(p)
+        val xy = line.map { projection.project(it) }
+        var nearAlong = 0.0; var nearD = Double.POSITIVE_INFINITY
+        var anyAlong = 0.0; var anyD = Double.POSITIVE_INFINITY
         for (i in line.indices) {
-            if (cumulative[i] < hint - 150) continue
-            val d = GeoMath.distance(p, line[i])
-            if (d < bestD) { bestD = d; bestI = i }
+            val from = max(i - 1, 0)
+            val a = xy[from]; val b = xy[i]
+            val dx = b.east - a.east; val dy = b.north - a.north; val length2 = dx * dx + dy * dy
+            val t = if (length2 > 0) (-(a.east * dx + a.north * dy) / length2).coerceIn(0.0, 1.0) else 0.0
+            val along = cumulative[from] + (cumulative[i] - cumulative[from]) * t
+            if (along < hint - 150) continue
+            val d = kotlin.math.hypot(a.east + t * dx, a.north + t * dy)
+            if (d < anyD) { anyD = d; anyAlong = along }
+            // Fährt eine Route zweimal denselben Lift, gilt der nächste, nicht der spätere.
+            if (along <= hint + LOOK_AHEAD && d < nearD) { nearD = d; nearAlong = along }
         }
-        val along = if (cumulative.isEmpty()) 0.0 else cumulative[bestI]
+        val useNear = nearD <= anyD + 15
+        val along = if (useNear) nearAlong else anyAlong
+        val bestD = if (useNear) nearD else anyD
         val stepIndex = steps.indexOfLast { it.offset <= along + 1 }.let { if (it < 0) 0 else it }
         val toNext = if (stepIndex + 1 < steps.size) max(0.0, steps[stepIndex + 1].offset - along) else null
         val remaining = max(0.0, distance - along)

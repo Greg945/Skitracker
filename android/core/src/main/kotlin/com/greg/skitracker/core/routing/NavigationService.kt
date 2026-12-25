@@ -27,6 +27,8 @@ class NavigationService(
     private val saveSpeaks: (Boolean) -> Unit = {},
     private val now: () -> Double = { System.currentTimeMillis() / 1000.0 },
 ) {
+    /** Ob man gerade im Lift sitzt (aus der laufenden Aufzeichnung). */
+    @Volatile var isOnLift: () -> Boolean = { false }
     /**
      * Selbst gewählter Start für die Planung; null = eigener Standort. Gilt bis zum Beenden der App, damit morgen
      * niemand versehentlich von der Hütte von gestern losgeschickt wird.
@@ -196,7 +198,8 @@ class NavigationService(
         }
         _state.value = s.copy(progress = p, cue = cue)
         val goal: Goal = goalPoint ?: s.goalKey?.let { Goal.Group(it) } ?: return
-        if (p.offRoute > SkiRoute.OFF_ROUTE_LIMIT && !rerouting && now() - lastReroute >= REROUTE_INTERVAL) {
+        // Im Lift kann man nicht abbiegen, und unter ihm liegen fremde Pisten (iOS 4.23)
+        if (p.offRoute > SkiRoute.OFF_ROUTE_LIMIT && !isOnLift() && !rerouting && now() - lastReroute >= REROUTE_INTERVAL) {
             rerouting = true
             lastReroute = now()
             val started = startCount

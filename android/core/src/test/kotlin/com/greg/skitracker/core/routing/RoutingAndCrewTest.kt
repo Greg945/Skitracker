@@ -54,6 +54,23 @@ class RoutingAndCrewTest {
         assertTrue(resort.pistes.count { it.elevations != null } > resort.pistes.size / 2)
     }
 
+    /** Ein Lift hat in der Route nur Anfang und Ende. Mitten auf der Fahrt ist man trotzdem auf der Route (iOS 4.23). */
+    @Test
+    fun ridingALiftIsOnTheRoute() {
+        val start = resort.lifts.first { it.groupKey == "lift:A2" }.line.first()
+        val hops = assertNotNull(net.route(start, net.goalNodes("lift:B4"), SkiNetwork.Ability.INTERMEDIATE))
+        val route = SkiRoute(hops, resort, "B4")
+        val lifts = route.steps.filter { it.kind is SkiRoute.Step.Kind.Lift }
+        assertTrue(lifts.isNotEmpty())
+        for (step in lifts) {
+            val a = step.line[0]; val b = step.line[1]
+            val middle = com.greg.skitracker.core.domain.GeoPoint((a.latitude + b.latitude) / 2, (a.longitude + b.longitude) / 2)
+            val p = route.progress(middle, step.offset)
+            assertTrue(p.offRoute < SkiRoute.OFF_ROUTE_LIMIT, "${step.title}: ${p.offRoute}")
+            kotlin.test.assertEquals(step.index, p.stepIndex)
+        }
+    }
+
     @Test
     fun networkConnectsVillageToGreitspitzWithBluePistesOnly() {
         assertTrue(net.nodes.size > 1000)

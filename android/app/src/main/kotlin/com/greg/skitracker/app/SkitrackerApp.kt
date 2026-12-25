@@ -225,6 +225,7 @@ class AppContainer(val context: Context) {
         tracking.resortRegion = region
         tracking.downhillRides = defaultResort?.let { com.greg.skitracker.core.tracking.DownhillRides(it.lifts) }
         tracking.liftStops = defaultResort?.let { com.greg.skitracker.core.tracking.LiftStops(it.lifts) }
+        navigation.isOnLift = { tracking.live.value.let { it.isRecording && it.powerState == com.greg.skitracker.core.power.PowerPolicy.State.LIFT } }
         tracking.liftProgress = defaultResort?.let { com.greg.skitracker.core.tracking.LiftProgress(it.lifts) }
         // Ein Replay braucht keinen Standort (iOS 4.22)
         tracking.startBlocker = {
