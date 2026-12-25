@@ -421,14 +421,14 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
             Box {
                 AppCard(fill = AppColors.violet) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                        Icon(Icons.Filled.Flag, null, tint = Color.White.copy(alpha = 0.75f), modifier = Modifier.size(14.dp))
-                        Text("Schnellste neue Piste", style = AppText.eyebrow, color = Color.White.copy(alpha = 0.75f))
+                        Icon(Icons.Filled.Flag, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                        Text("Schnellste neue Piste", style = AppText.eyebrow, color = Color.White)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                         PisteDot(item.difficulty.color, 18.dp)
                         Column {
                             Text(item.title, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                            Text("in etwa ${maxOf(1, Math.round(time / 60).toInt())} min dort, ohne Anstehen", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.75f))
+                            Text("in etwa ${maxOf(1, Math.round(time / 60).toInt())} min dort, ohne Anstehen", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -474,7 +474,7 @@ private fun Checklist(items: List<PisteCollection.Item>) {
                         .border(1.5.dp, if (item.driven) AppColors.outline else AppColors.stroke, shape),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
-                    val tint = if (item.driven) Color.White else AppColors.textSecondary
+                    val tint = if (item.driven) AppColors.onFill(item.difficulty.color) else AppColors.textSecondary
                     Text(item.ref, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = tint, maxLines = 1)
                     if (item.driven) Icon(Icons.Filled.Check, "gefahren", tint = tint, modifier = Modifier.size(14.dp))
                     else Box(Modifier.size(12.dp).border(1.5.dp, tint, CircleShape))

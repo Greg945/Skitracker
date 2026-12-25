@@ -371,7 +371,7 @@ private fun RecordSticker(
         Text(title, style = AppText.eyebrow, color = AppColors.ink.copy(alpha = 0.75f), maxLines = 1)
         BigNumber(value, unit, AppText.metric)
         Text(note, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif, color = AppColors.ink)
-        Text("Abfahrt ${best.run} · ${shortDate(best.date)}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppColors.ink.copy(alpha = 0.6f))
+        Text("Abfahrt ${best.run} · ${shortDate(best.date)}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppColors.ink.copy(alpha = 0.75f))
     }
 }
 

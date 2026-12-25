@@ -143,10 +143,10 @@ val SegmentKind.color: Color
 /** Pistenfarbe wie auf der Karte. */
 val PisteDifficulty.color: Color
     get() = when (this) {
-        PisteDifficulty.NOVICE, PisteDifficulty.EASY -> Color(0xFF2A6FDB)
-        PisteDifficulty.INTERMEDIATE -> Color(0xFFD92A2A)
-        PisteDifficulty.ADVANCED, PisteDifficulty.EXPERT -> Color(0xFF1B1B1B)
-        PisteDifficulty.FREERIDE, PisteDifficulty.EXTREME -> Color(0xFFE8890C)
+        PisteDifficulty.NOVICE, PisteDifficulty.EASY -> AppColors.pisteBlue
+        PisteDifficulty.INTERMEDIATE -> AppColors.pisteRed
+        PisteDifficulty.ADVANCED, PisteDifficulty.EXPERT -> AppColors.pisteBlack
+        PisteDifficulty.FREERIDE, PisteDifficulty.EXTREME -> AppColors.pisteOrange
         PisteDifficulty.UNKNOWN -> Color(0xFF7D7D7D)
     }
 

@@ -40,9 +40,9 @@ Verworfen wurden ein dunkelblaues Glas-Design und die Farben Tangerine/Orange mi
   - Schrift hat mindestens 4,5 : 1 Kontrast auf Weiß, Papier und Feldern (seit 4.52): Nebensächliches `#666B83`, Grün als Schrift
     `#267A4B`. Das frühere helle Grau `#9398AD` (`Theme.quiet`, 2,9 : 1) ist nur noch für Hilfslinien und ruhige Flächen da.
   - Schrift auf einer Farbe kommt aus `Theme.onFill`: Weiß auf Kobalt, Violett, Tinte und den Pisten, Tinte auf Mint und auf dem Orange der
-    Skirouten; auf Violett und Kobalt nie durchscheinend (seit iOS 4.55, Android ⏳).
+    Skirouten; auf Violett und Kobalt nie durchscheinend (seit 4.55).
   - Auf der kleinen Heute-Tafel steht nur der dringendste Hinweis: Sturz eines Freundes, Standort fehlt, Sichern geht nicht, letzter Lift in
-    höchstens 30 min, Akku reicht nicht (seit iOS 4.58, Android ⏳).
+    höchstens 30 min, Akku reicht nicht (seit 4.58).
   - Auf der Heute-Tafel stehen höchstens zwei Hinweise, die wichtigsten zuerst (Sturz eines Freundes, Standort, Speicher, Heimweg, Akku, dann
     Auskünfte); „x weitere Hinweise“ klappt den Rest auf. Hochgezogen stehen alle da (seit 4.52).
   - Tafeln mit 1,5 pt Tinte-Rand und hartem Versatz-Schatten (3 pt, ohne Unschärfe).

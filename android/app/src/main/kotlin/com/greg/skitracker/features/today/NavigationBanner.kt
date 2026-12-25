@@ -97,7 +97,7 @@ fun NavigationBanner(modifier: Modifier = Modifier) {
                     when {
                         progress == null -> Text("Los geht's", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.marker)
                         toNext != null && next != null -> BigNumber(formatted = Format.distance(toNext), style = AppText.metric, color = Color.White)
-                        else -> Text("Bis zum Ziel", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.7f))
+                        else -> Text("Bis zum Ziel", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text(step.instruction, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White)

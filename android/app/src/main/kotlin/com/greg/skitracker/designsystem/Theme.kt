@@ -96,7 +96,7 @@ object AppColors {
     fun fill(index: Int) = fills[((index % fills.size) + fills.size) % fills.size]
 
     /** Lesbare Schrift auf einer Füllung: weiß auf Kobalt, Violett und Tinte, sonst Tinte. */
-    fun onFill(fill: Color) = if (fill in listOf(cobalt, cobaltDeep, violet, violetDeep, ink)) Color.White else textPrimary
+    fun onFill(fill: Color) = if (fill in listOf(cobalt, cobaltDeep, violet, violetDeep, ink, pisteBlue, pisteRed, pisteBlack)) Color.White else textPrimary
 }
 
 object Spacing {

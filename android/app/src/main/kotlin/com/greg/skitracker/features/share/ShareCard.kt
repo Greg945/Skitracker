@@ -43,7 +43,7 @@ object ShareCard {
         val summary = DaySummary(segments)
         val pad = 24f
         val white = Color.White
-        val soft = Color.White.copy(alpha = 0.85f)
+        val soft = Color.White
         val weekday = java.time.format.DateTimeFormatter.ofPattern("EEEE, d. MMMM", java.util.Locale.forLanguageTag("de-AT"))
             .format(java.time.Instant.ofEpochMilli((day.startDate * 1000).toLong()).atZone(java.time.ZoneId.systemDefault()))
         text(c, fit(weekday, 24f, W - 2 * pad), pad, 46f, 24f, white, Typeface.BOLD)
@@ -72,7 +72,7 @@ object ShareCard {
             text(c, fit(v, 17f, col - 4f), pad + i * col, 400f, 17f, white, Typeface.BOLD)
             text(c, l, pad + i * col, 414f, 11f, soft, Typeface.NORMAL)
         }
-        text(c, "Skitracker", pad, 436f, 11f, Color.White.copy(alpha = 0.7f), Typeface.BOLD)
+        text(c, "Skitracker", pad, 436f, 11f, Color.White, Typeface.BOLD)
         return bitmap
     }
 

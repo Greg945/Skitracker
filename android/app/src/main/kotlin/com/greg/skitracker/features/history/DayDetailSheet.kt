@@ -765,12 +765,13 @@ private fun AreaPage(summary: DaySummary, resort: Resort?, onSelect: (String) ->
             for ((key, count) in pistes) {
                 val piste = resort.pisteForGroup(key)
                 val shape = RoundedCornerShape(Radius.s)
+                val onFill = AppColors.onFill(piste?.difficulty?.color ?: AppColors.run)
                 Column(
                     Modifier.width(cell).height(52.dp).pressable { onSelect(key) }.background(piste?.difficulty?.color ?: AppColors.run, shape).border(1.5.dp, AppColors.outline, shape),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(piste?.ref ?: resort.titleForGroup(key), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
-                    Text("$count×", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.85f))
+                    Text(piste?.ref ?: resort.titleForGroup(key), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = onFill, maxLines = 1)
+                    Text("$count×", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = onFill)
                 }
             }
         }
