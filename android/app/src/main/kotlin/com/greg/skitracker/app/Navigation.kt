@@ -22,6 +22,7 @@ sealed interface Screen {
     data object SensorDebug : Screen
     data object Emergency : Screen
     data object RecordingLogs : Screen
+    data object ReplayCheck : Screen
     data class RecordingLog(val name: String) : Screen
     data object FusionCompare : Screen
     data class FusionCompareDetail(val dayID: String, val segmentIndex: Int) : Screen

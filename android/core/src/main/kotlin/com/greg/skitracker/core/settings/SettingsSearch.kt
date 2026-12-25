@@ -20,6 +20,7 @@ enum class SettingsItem(val title: String, private val keywords: String, val pag
     SENSORS_LIVE("Sensoren live", "entwickler rohwerte messwerte gps barometer", developer = true),
     FUSION_COMPARE("Fusion A/B", "entwickler vergleich gyroskop", developer = true),
     TEST_MODE("Testmodus", "entwickler gehen replay spaziergang", developer = true),
+    REPLAY_CHECK("Auswertung prüfen", "entwickler selbsttest sollwerte replay erkennung vergleich", developer = true),
     LOGS("Protokolle", "entwickler protokoll log ereignisse abbruch beendet", developer = true),
     VERSION("Version", "build nummer info was ist neu neuerungen änderungen"),
     SOURCES("Quellen und Lizenzen", "openstreetmap openskimap karte impressum"),

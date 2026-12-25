@@ -11,7 +11,7 @@ Hilft beim Prüfen ohne echten Skitag.
   Läuft ein Testmodus, bleibt er auf Android sichtbar.
 - Einstellungen → Entwickler → **Sensoren live**: Rohwerte aller Sensoren mit Rate, Alter, Zählern.
 - **Sensor-Labor** (wie phyphox): 10 Sensoren mit Live-Kurven, CSV-Export, Experimente Hangneigung und Höhen-Vergleich.
-- **Auswertung prüfen** (seit iOS 4.50, Android ⏳): Schickt alle Replays (mitgelieferte und eigene Rohdaten) durch Engine, Erkennung und Zuordnung,
+- **Auswertung prüfen** (seit iOS 4.50 und Android 4.50): Schickt alle Replays (mitgelieferte und eigene Rohdaten) durch Engine, Erkennung und Zuordnung,
   je einmal mit und ohne Barometer, und vergleicht mit den Sollwerten im Kopf der Datei: Abfahrten und Lifte genau, Strecke ± 3 %, Höhenmeter
   des ganzen Tages samt Schieben zum Lift ± 2 % (bis 4.71 nur die Abfahrten, ± 4 %), Höchsttempo ± 1,5 m/s. Eigene Dateien haben keine Sollwerte, dort zählt der Unterschied „nur GPS“. Bericht als Text teilbar. Speichert
   nichts und geht nicht während einer Aufzeichnung.
