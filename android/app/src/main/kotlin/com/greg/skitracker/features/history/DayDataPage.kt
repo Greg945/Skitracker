@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.greg.skitracker.app.container
 import com.greg.skitracker.app.navigator
 import androidx.compose.ui.Alignment
@@ -64,6 +65,9 @@ fun DayDataPage(startDate: Double, points: List<TrackPoint>, segments: List<Segm
     val context = LocalContext.current
     val quality by produceState<RecordingQuality?>(null, points, segments) {
         value = withContext(Dispatchers.Default) { RecordingQuality(points, segments) }
+    }
+    val topSpeeds by produceState(emptyList<com.greg.skitracker.core.analysis.TopSpeedCheck>(), points, segments) {
+        value = withContext(Dispatchers.Default) { com.greg.skitracker.core.analysis.TopSpeedCheck.all(points, segments) }
     }
     val q = quality
     if (q == null) {
@@ -112,6 +116,7 @@ fun DayDataPage(startDate: Double, points: List<TrackPoint>, segments: List<Segm
                 fontSize = 12.sp, color = AppColors.textSecondary)
         }
     }
+    if (topSpeeds.isNotEmpty()) TopSpeedTable(topSpeeds)
     AppCard {
         Text("Abschnitte roh · ${segments.size}", style = AppText.title, color = AppColors.textPrimary)
         Column(Modifier.horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -168,3 +173,46 @@ private fun meters(v: Double?) = v?.let { "± " + String.format(Locale.GERMANY, 
 private fun seconds(v: Double?) = v?.let { String.format(Locale.GERMANY, "%.1f", it) + " s" } ?: "–"
 private fun percent(v: Double?) = v?.let { "${(it * 100).roundToInt()} %" } ?: "–"
 private fun range(s: RecordingQuality.Spread?) = s?.let { "95 % ≤ ${it.p95.roundToInt()} m, max ${it.worst.roundToInt()} m" }
+
+/** Spitze jeder Abfahrt gegen die Orte geprüft (wie iOS 4.33). Aufklappbar. */
+@Composable
+private fun TopSpeedTable(checks: List<com.greg.skitracker.core.analysis.TopSpeedCheck>) {
+    val odd = checks.count { it.verdict == com.greg.skitracker.core.analysis.TopSpeedCheck.Verdict.TOO_FAST }
+    val confirmed = checks.count { it.verdict == com.greg.skitracker.core.analysis.TopSpeedCheck.Verdict.CONFIRMED }
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    AppCard(onClick = { open = !open }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Spitze geprüft", style = AppText.title, color = AppColors.textPrimary, modifier = Modifier.weight(1f))
+            Text(if (odd > 0) "$odd fraglich" else "$confirmed von ${checks.size} bestätigt", fontSize = 14.sp,
+                color = if (odd > 0) AppColors.warning else AppColors.textSecondary)
+        }
+        if (open) {
+            val widths = listOf(56, 64, 92, 80, 140)
+            @Composable fun RowOf(cells: List<String>, bold: Boolean, last: androidx.compose.ui.graphics.Color = AppColors.textPrimary) = Row {
+                cells.forEachIndexed { i, c -> Text(c, Modifier.width(widths[i].dp), fontSize = 12.sp, fontWeight = if (bold || i == 1) FontWeight.Bold else FontWeight.Normal,
+                    color = if (bold) AppColors.textSecondary else if (i == 4) last else AppColors.textPrimary, maxLines = 1) }
+            }
+            Column(Modifier.horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                RowOf(listOf("Abfahrt", "Spitze", "Doppler ± 3 s", "Orte ± 3 s", ""), true)
+                for (c in checks) RowOf(listOf("${c.number}", kmh(c.topSpeed), kmh(c.doppler), kmh(c.positions), c.verdict.title), false, c.verdict.color)
+            }
+            Text("Alles in km/h. Das Tempo misst das GPS getrennt von den Orten. Passen beide um die Spitze zusammen, ist sie sehr wahrscheinlich echt. " +
+                "Ausreißer unter etwa 20 km/h fallen dabei nicht auf.", fontSize = 12.sp, color = AppColors.textSecondary)
+        }
+    }
+}
+
+private fun kmh(v: Double?) = v?.let { String.format(Locale.GERMANY, "%.1f", it * 3.6) } ?: "–"
+
+private val com.greg.skitracker.core.analysis.TopSpeedCheck.Verdict.title: String get() = when (this) {
+    com.greg.skitracker.core.analysis.TopSpeedCheck.Verdict.CONFIRMED -> "✓ bestätigt"
+    com.greg.skitracker.core.analysis.TopSpeedCheck.Verdict.TOO_FAST -> "⚠ fraglich, Orte ergeben weniger"
+    com.greg.skitracker.core.analysis.TopSpeedCheck.Verdict.TOO_SLOW -> "Orte springen"
+    com.greg.skitracker.core.analysis.TopSpeedCheck.Verdict.UNKNOWN -> "zu wenige Punkte"
+}
+
+private val com.greg.skitracker.core.analysis.TopSpeedCheck.Verdict.color get() = when (this) {
+    com.greg.skitracker.core.analysis.TopSpeedCheck.Verdict.CONFIRMED -> AppColors.markerInk
+    com.greg.skitracker.core.analysis.TopSpeedCheck.Verdict.TOO_FAST -> AppColors.warning
+    else -> AppColors.textSecondary
+}

@@ -10,7 +10,7 @@ Zeigt, wie gut ein Skitag gemessen wurde, was die Aufzeichnung wann entschieden 
   - Messqualität: Median, 95 % und Höchstwert der GPS-Genauigkeit (horizontal, vertikal), Abstand der Punkte in Abfahrten, Abdeckung
     (Anteil der Abfahrtszeit mit einem Punkt alle ≤ 3 s), Punkte und Stand-Punkte, Anteil der Höhe aus dem GPS.
   - Urteil: **gut** bei Median ≤ 8 m und Abdeckung ≥ 95 %, **mittel** bei ≤ 15 m und ≥ 80 %, sonst **schwach**.
-  - Spitze geprüft (seit iOS 4.33, `TopSpeedCheck`, Android ⏳): je Abfahrt das mittlere Tempo ± 3 s um die Spitze nach Doppler und nach den
+  - Spitze geprüft (seit iOS 4.33 und Android 4.33, `TopSpeedCheck`): je Abfahrt das mittlere Tempo ± 3 s um die Spitze nach Doppler und nach den
     Orten. „Fraglich“, wenn der Doppler mehr als 2,2 m/s (bei ungenauem GPS Genauigkeit in m ÷ 4) darüber liegt; ohne Urteil bei weniger als 5 Punkten
     oder einem Loch über 2,5 s. Replays: kein Fehlalarm bei 15 Abfahrten, Ausreißer von 30 km/h alle erkannt, von 15 km/h kaum. Die Spitze
     selbst wird nicht verändert.
