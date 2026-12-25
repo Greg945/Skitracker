@@ -1,6 +1,7 @@
 package com.greg.skitracker.core.tracking
 
 import com.greg.skitracker.core.domain.Lift
+import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.geo.GeoMath
 
 /**
@@ -34,6 +35,15 @@ class LiftProgress(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
         val minSpeed: Double = 0.8,
         /** Sektionen einer Bahn schließen so nah aneinander an, m. */
         val sectionGap: Double = 200.0,
+        /** Bei ungenaueren Orten (m) darf man um den Unterschied weiter weg sein, höchstens um den zweiten Wert, m. */
+        val goodAccuracy: Double = 15.0,
+        val maxExtraOffset: Double = 30.0,
+        /** Liegt die ganze Liftfahrt im Mittel weiter von einer Bahn weg, m, ist es die daneben. */
+        val maxRideOffset: Double = 60.0,
+        /** So schnell muss man mindestens sein, solange die Erkennung die Fahrt noch für Gehen hält, m/s. */
+        val minBoardingSpeed: Double = 1.8,
+        /** Weiter weg zählt beim Vergleich zweier Trassen nicht schlechter, m. */
+        val maxComparedOffset: Double = 100.0,
     ) {
         companion object { val standard = Tuning() }
     }
@@ -49,33 +59,54 @@ class LiftProgress(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
         line to continues
     }
 
-    /** Stand beim letzten Punkt; null, wenn man an keiner Trasse entlang nach oben fährt. */
-    fun status(points: List<TrackPoint>): Status? {
+    /** Stand während der Aufzeichnung. [segments]: Abschnitte dieser Punkte bis jetzt. Kurz nach dem Einsteigen gilt die Fahrt dort noch als Gehen. */
+    fun status(points: List<TrackPoint>, segments: List<Segment>): Status? {
+        val current = segments.lastOrNull() ?: return null
+        val walking = current.kind == SegmentKind.WALK
+        if (current.kind != SegmentKind.LIFT && !walking || current.startIndex >= points.size) return null
+        return status(points.takeLast(200), points.subList(current.startIndex, points.size), if (walking) tuning.minBoardingSpeed else tuning.minSpeed)
+    }
+
+    /**
+     * Stand beim letzten Punkt; null, wenn man an keiner Trasse entlang nach oben fährt. [ride]: die ganze Fahrt bis jetzt. Laufen zwei
+     * Bahnen nebeneinander (A1 und A3 ab der Mittelstation), entscheidet sie, mit welcher man unten eingestiegen ist.
+     */
+    fun status(points: List<TrackPoint>, ride: List<TrackPoint> = emptyList(), minSpeed: Double = tuning.minSpeed): Status? {
         val last = points.lastOrNull() ?: return null
         var from = points.size
         while (from > 0 && last.timestamp - points[from - 1].timestamp <= tuning.window) from--
         val recent = points.subList(from, points.size)
         val first = recent.firstOrNull() ?: return null
         if (last.timestamp - first.timestamp < tuning.minWindow) return null
-        var bestOffset = Double.POSITIVE_INFINITY
-        var best: Status? = null
+        val found = mutableListOf<Pair<Double, Status>>()
         for ((line, middle) in lines) {
             val now = line.position(last.coordinate) ?: continue
-            if (now.first > tuning.maxOffset) continue
+            if (now.first > limit(last)) continue
             // Ab dem ersten Punkt an der Trasse, sonst zählt der Weg zum Lift mit
-            val on = recent.mapNotNull { p -> line.position(p.coordinate)?.let { Triple(p.timestamp, it.first, it.second) } }.filter { it.second <= tuning.maxOffset }
+            val on = recent.mapNotNull { p -> line.position(p.coordinate)?.takeIf { it.first <= limit(p) }?.let { Triple(p.timestamp, it.first, it.second) } }
             // und erst ab dem Losfahren, sonst zählt das Anstehen mit
             val lowest = on.minOfOrNull { it.third } ?: continue
             val start = on.lastOrNull { it.third <= lowest + tuning.startMargin } ?: continue
             val time = last.timestamp - start.first
             val progress = now.second - start.third
-            if (time < tuning.minWindow || progress < tuning.minProgress || progress / time < tuning.minSpeed) continue
+            if (time < tuning.minWindow || progress < tuning.minProgress || progress / time < minSpeed) continue
             val offset = on.sumOf { it.second } / on.size
-            if (offset >= bestOffset) continue
             val left = maxOf(line.length - now.second, 0.0)
-            bestOffset = offset
-            best = Status(line.key, minOf(now.second / line.length, 1.0), left, left / (progress / time), middle)
+            found += offset to Status(line.key, minOf(now.second / line.length, 1.0), left, left / (progress / time), middle)
         }
-        return best
+        if (ride.isEmpty()) return found.minByOrNull { it.first }?.second
+        val whole = found.map { it.second.key }.distinct().associateWith { meanOffset(ride, it) }
+        return found.filter { whole.getValue(it.second.key) <= tuning.maxRideOffset }
+            .minWithOrNull(compareBy({ whole.getValue(it.second.key) }, { it.first }))?.second
+    }
+
+    private fun limit(p: TrackPoint) = tuning.maxOffset + (p.horizontalAccuracy - tuning.goodAccuracy).coerceIn(0.0, tuning.maxExtraOffset)
+
+    /** Mittlerer Abstand der Fahrt zu allen Sektionen dieser Bahn, m. Höchstens rund 60 Punkte genügen. */
+    private fun meanOffset(ride: List<TrackPoint>, key: String): Double {
+        val own = lines.map { it.first }.filter { it.key == key }
+        return (ride.indices step maxOf(1, ride.size / 60)).map { i ->
+            minOf(own.mapNotNull { it.position(ride[i].coordinate)?.first }.minOrNull() ?: Double.POSITIVE_INFINITY, tuning.maxComparedOffset)
+        }.average()
     }
 }

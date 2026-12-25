@@ -108,8 +108,9 @@ class TrackingSession(
         /** Höhenmeter bergab auf Ski: die Summe der Abfahrten bis jetzt, wie später im Verlauf (iOS 4.75). Ohne Gondel ins Tal, Auto und Skibus. */
         val skiDescent: Double get() = if (mode == TrackingMode.SKI && segments.isNotEmpty())
             segments.filter { it.kind == SegmentKind.RUN }.sumOf { it.descent } else metrics.descent
-        /** Was man gerade macht (letzter Abschnitt). */
-        val currentActivity: SegmentKind? get() = if (isRecording) segments.lastOrNull()?.kind else null
+        /** Was man gerade macht (letzter Abschnitt). Kurz nach dem Einsteigen gilt die Fahrt in der Erkennung noch als Gehen; folgt man einer
+         *  Trasse bergauf, ist es der Lift (iOS 4.76). */
+        val currentActivity: SegmentKind? get() = if (!isRecording) null else if (liftStatus != null) SegmentKind.LIFT else segments.lastOrNull()?.kind
     }
 
     private val lock = Any()
@@ -773,12 +774,12 @@ class TrackingSession(
         lastPublish = t
         if (state == State.RECORDING && t - lastDetection >= DETECTION_INTERVAL) {
             segments = detectSegments()
-            currentPiste = if (mode == TrackingMode.SKI) pisteMatcher?.currentPiste(dayPoints, segments) else null
+            liftStatus = if (mode == TrackingMode.SKI) liftProgress?.status(dayPoints, segments) else null
+            currentPiste = if (mode == TrackingMode.SKI && liftStatus == null) pisteMatcher?.currentPiste(dayPoints, segments) else null
             lastDetection = t
             trackRevision++
         }
-        liftStatus = if (state == State.RECORDING && mode == TrackingMode.SKI && segments.lastOrNull()?.kind == SegmentKind.LIFT)
-            liftProgress?.status(dayPoints.takeLast(200)) else null
+        if (state != State.RECORDING) liftStatus = null
         _live.value = Live(
             state = state, metrics = engine.metrics.copy(), lastAccuracy = latestAccuracy,
             poorReception = reception.poorAccuracy.takeIf { state == State.RECORDING },

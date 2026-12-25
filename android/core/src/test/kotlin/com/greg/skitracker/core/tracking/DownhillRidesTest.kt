@@ -135,6 +135,30 @@ class DownhillRidesTest {
         assertEquals(null, progress.status(ride(lift.line.reversed(), 2598.0, 2318.0, 5.0, t0)))
     }
 
+    /** Schon kurz nach dem Einsteigen, wenn die Erkennung die Fahrt noch für Gehen hält; wer wirklich geht, sitzt in keinem Lift (iOS 4.76). */
+    @Test fun liftIsKnownSoonAfterBoarding() {
+        val lift = resort.lifts.filter { it.kind == com.greg.skitracker.core.domain.LiftKind.CHAIR_LIFT }.maxBy { it.length }
+        val progress = LiftProgress(resort.lifts)
+        val riding = ride(lift.line, 2000.0, 2500.0, 5.0, t0).take(35)
+        val segments = SegmentDetector.detect(riding)
+        assertEquals(SegmentKind.WALK, segments.last().kind)
+        assertEquals(lift.groupKey, progress.status(riding, segments)?.key)
+        val walking = ride(lift.line, 2000.0, 2500.0, 1.2, t0).take(80)
+        assertEquals(null, progress.status(walking, SegmentDetector.detect(walking)))
+    }
+
+    /** Ab der Mittelstation laufen A1 und A3 nebeneinander. Auch wenn der Ort näher an A3 liegt: Unten eingestiegen ist man in A1. */
+    @Test fun parallelLiftIsDecidedByTheWholeRide() {
+        val own = resort.lifts.filter { it.groupKey == "lift:A1" }.sortedBy { it.bottomElevation ?: 0.0 }
+        val middle = own.last().line.first()
+        val other = resort.lifts.filter { it.groupKey == "lift:A3" }.minBy { GeoMath.distance(it.line[0], middle) }
+        val lower = ride(own.first().line, 1377.0, 1900.0, 6.0, t0)
+        val points = lower + ride(other.line, 1900.0, 2300.0, 6.0, lower.last().timestamp + 1).take(150)
+        val progress = LiftProgress(resort.lifts)
+        assertEquals("lift:A3", progress.status(points.takeLast(120))?.key)
+        assertEquals("lift:A1", progress.status(points.takeLast(120), ride = points)?.key)
+    }
+
     @Test fun gondolaDownIsALiftRideWithTheRightLift() {
         val lift = pardatsch
         val points = ride(lift.line.reversed(), 2613.0, 1352.0, 6.0, t0) { 10 * sin(it / 40) }

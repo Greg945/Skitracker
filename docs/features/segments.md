@@ -44,7 +44,7 @@ Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
   dem Fortschritt auf der Trasse in den letzten 90 s (`LiftProgress`), nicht aus der Fahrzeit laut Plan. Nur höchstens 40 m neben der
   Trasse, bergauf, ab 20 s und 40 m Fahrt und ab 0,8 m/s; Anstehen vorher zählt nicht; steht der Lift, verschwindet die Zeile. Fährt die Bahn mit einer zweiten Sektion
   weiter, gilt die Zeit „bis zur Mittelstation“.
-  Seit iOS 4.76 (Android ⏳): Die Zeile erscheint schon etwa 20 bis 30 s nach dem Einsteigen statt nach rund einer Minute (ab 1,8 m/s die Trasse bergauf, auch
+  Seit 4.76: Die Zeile erscheint schon etwa 20 bis 30 s nach dem Einsteigen statt nach rund einer Minute (ab 1,8 m/s die Trasse bergauf, auch
   wenn die Erkennung noch „Gehen“ meint), und so lange gibt es keine Pistennummer. Laufen zwei Bahnen nebeneinander (A1 und A3 ab der
   Mittelstation), entscheidet die ganze Fahrt, mit welcher man unten eingestiegen ist. Bei Orten schlechter als 15 m sind bis zu 30 m mehr Abstand erlaubt.
   Am Replay mit echten Pisten: 124 von 125 Anzeigen richtig (vorher 110), bei schlechtem Empfang nie ein falscher Lift (vorher 13 von 122).
