@@ -488,7 +488,8 @@ private fun AutomationPage() {
         footer = "Standard ist der Start von Hand. Auto-Start fragt einmal am Tag zwischen 7 und 15 Uhr per Mitteilung, ob der Tag starten soll: " +
             "an den Talstationen in Ischgl und Samnaun oder spätestens auf Idalp und Alp Trida (direkt starten erlaubt Android aus dem Hintergrund nicht). Auto-Stopp beendet den Tag, wenn du das Skigebiet 20 Minuten verlassen hast " +
             "oder ab 15 Uhr im Tal 45 Minuten keine Bewegung war (am Berg erst ab 19 Uhr). Der Sturz-Hinweis fragt nach einem abrupten Halt aus schneller Fahrt, ob alles in Ordnung ist; " +
-            "er ruft nie selbst Hilfe.",
+            "er ruft nie selbst Hilfe. Beendet Android die App während des Skitags, kann sie nur mit dem Standort „Immer zulassen“ von selbst weitermachen. " +
+            "Sonst kommt nach 20 Minuten eine Mitteilung.",
     ) {
         ToggleRow("Auto-Start im Skigebiet", automation.autoStart) { on ->
             c.settings.updateAutomation { it.copy(autoStart = on) }
@@ -509,6 +510,10 @@ private fun AutomationPage() {
         }
         ToggleRow("Auto-Stopp", automation.autoStop) { on -> c.settings.updateAutomation { it.copy(autoStop = on) } }
         ToggleRow("Sturz-Hinweis", automation.fallHint) { on -> c.settings.updateAutomation { it.copy(fallHint = on) } }
+        // Beendet Android die App, startet der Dienst von selbst neu, bekommt im Hintergrund aber nur mit „Immer zulassen“ GPS (iOS 4.43)
+        Box(Modifier.fillMaxWidth().clickable(enabled = !background) { (context as? MainActivity)?.requestBackgroundLocation() }) {
+            ValueLine("Nach Abbruch weiter aufzeichnen", if (background) "an" else "Einschalten")
+        }
     }
     var homeBase by remember { mutableStateOf(c.wayHome.base) }
     var homeRemind by remember { mutableStateOf(c.wayHome.remind) }
