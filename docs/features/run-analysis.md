@@ -1,7 +1,7 @@
 # Abfahrts-Analyse, Rekorde und Pisten-Sammlung
 
 **Stand:** iOS ✅ seit 1.0 · Android ✅ seit 0.3 (Build 9), Bestzeit-Vergleich je Piste seit 0.9 (Build 28);
-Sprünge auch auf der fusionierten Bahn, Sprung-Liste und Tempo im Höhenprofil: iOS ✅ seit 4.6, Android ✅ seit 4.6 (Build 43); Wo die Zeit blieb: iOS ✅ seit 4.13, Android ⏳
+Sprünge auch auf der fusionierten Bahn, Sprung-Liste und Tempo im Höhenprofil: iOS ✅ seit 4.6, Android ✅ seit 4.6 (Build 43); Wo die Zeit blieb: iOS ✅ seit 4.13, Android ✅ seit 4.13 (Build 50)
 
 ## Was es tut
 Zeigt je Abfahrt Heatmap und Höhenprofil, sammelt Rekorde und gefahrene Pisten.

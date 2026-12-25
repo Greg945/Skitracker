@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.greg.skitracker.app.Screen
+import com.greg.skitracker.core.analysis.points
 import com.greg.skitracker.core.analysis.TurnReport
 import com.greg.skitracker.core.analysis.TurnSegmentation
 import com.greg.skitracker.core.fusion.FusedRun
@@ -180,6 +181,19 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
                 }
             }
             comparison?.let { cmp -> if (resort != null) PisteComparisonRow(cmp, resort.titleForGroup(cmp.key)) }
+            val duel by produceState<com.greg.skitracker.core.analysis.RunDuel?>(null, comparison) {
+                val cmp = comparison ?: return@produceState
+                val other = cmp.bestOtherSegment ?: return@produceState
+                value = withContext(Dispatchers.Default) {
+                    val others = if (cmp.bestOtherDay == null || cmp.bestOtherDay == data.day.id) data.points
+                    else c.store.day(cmp.bestOtherDay!!)?.let { c.store.points(it) } ?: return@withContext null
+                    val a = segment.points(cmp.key, data.points)
+                    val b = other.points(cmp.key, others)
+                    if (a == null || b == null) null else com.greg.skitracker.core.analysis.RunDuel.of(a, b)
+                }
+            }
+            val shownComparison = comparison
+            duel?.let { d -> if (shownComparison != null) RunDuelCard(d, shownComparison.bestOtherDate) }
             if (resort != null) {
                 Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(Radius.l))) {
                     ResortMap(

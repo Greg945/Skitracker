@@ -16,7 +16,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Pisten- und Lift-Detail](element-detail.md) | ✅ | ✅ |
 | [Pisten-Videos](piste-videos.md) | ✅ | ✅ |
 | [Sonne auf den Pisten](sun.md) | ✅ | ✅ |
-| [Abfahrts-Analyse, Rekorde, Pisten-Fortschritt](run-analysis.md) | ✅ | ⏳ (Sprung-Liste, Tempo im Höhenprofil) |
+| [Abfahrts-Analyse, Rekorde, Pisten-Fortschritt](run-analysis.md) | ✅ | ✅ |
 | [Technik-Analyse](technique.md) | ✅ | ✅ |
 | [Sensorfusion und Schwung-Analyse](sensor-fusion.md) | ✅ | ✅ |
 | [Höhe und Barometer-Prüfung](altitude.md) | ✅ | 🟡 |

@@ -25,6 +25,9 @@ data class PisteComparison(
     val rank: Int,
     /** Vergleichbare Fahrten, diese mitgezählt. */
     val count: Int,
+    /** Die ganze Abfahrt der besten anderen Fahrt und ihr Tag, für den Vergleich Meter für Meter ([RunDuel]). */
+    val bestOtherSegment: Segment? = null,
+    val bestOtherDay: String? = null,
 ) {
     /** Rückstand auf die beste andere Fahrt, s; negativ = schneller. */
     val gap: Double get() = duration - bestOther
@@ -51,6 +54,7 @@ data class PisteComparison(
             return PisteComparison(
                 key, self.duration, best.duration, best.start,
                 rank = 1 + others.count { it.duration < self.duration }, count = others.size + 1,
+                bestOtherSegment = best.segment, bestOtherDay = best.dayID,
             )
         }
     }
