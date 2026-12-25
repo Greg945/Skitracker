@@ -37,18 +37,8 @@ class DownhillRides(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
         companion object { val standard = Tuning() }
     }
 
-    private class Section(val key: String, val projection: LocalProjection, val line: List<Planar>, val along: List<Double>) {
-        val length: Double get() = along.last()
-    }
-
-    private val sections: List<Section> = lifts.mapNotNull { lift ->
-        if (lift.kind !in setOf(LiftKind.CABLE_CAR, LiftKind.GONDOLA, LiftKind.MIXED_LIFT) || lift.line.size < 2) return@mapNotNull null
-        val projection = LocalProjection(lift.line.first())
-        val line = lift.line.map { projection.project(it) }
-        val along = ArrayList<Double>(line.size).apply { add(0.0) }
-        for (i in 1 until line.size) along += along.last() + hypot(line[i].east - line[i - 1].east, line[i].north - line[i - 1].north)
-        if (along.last() <= 200) null else Section(lift.groupKey, projection, line, along)
-    }
+    private val sections: List<LiftLine> =
+        lifts.filter { it.kind in setOf(LiftKind.CABLE_CAR, LiftKind.GONDOLA, LiftKind.MIXED_LIFT) }.mapNotNull { LiftLine.of(it) }
 
     /** Ersetzt in den Abfahrten jede Talfahrt durch eine Liftfahrt; der Rest der Abfahrt bleibt. */
     fun apply(segments: List<Segment>, points: List<TrackPoint>, segmentTuning: SegmentTuning): List<Segment> {
@@ -94,7 +84,7 @@ class DownhillRides(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
         return out.map { it.second }
     }
 
-    private fun rides(section: Section, points: List<TrackPoint>, range: IntRange): List<IntRange> {
+    private fun rides(section: LiftLine, points: List<TrackPoint>, range: IntRange): List<IntRange> {
         val out = mutableListOf<IntRange>()
         var start: Int? = null
         var last = range.first   // letzter Punkt an der Trasse
@@ -112,7 +102,7 @@ class DownhillRides(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
             out += a..last
         }
         for (i in range) {
-            val p = position(points[i].coordinate, section)
+            val p = section.position(points[i].coordinate)
             if (p == null || p.first > tuning.maxOffset) {
                 if (start == null) continue
                 if (points[i].timestamp - points[last].timestamp <= tuning.maxOutlierTime) outliers += 1 else close()
@@ -130,25 +120,6 @@ class DownhillRides(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
         return out
     }
 
-    /** Abstand zur Trasse und Strecke ab der Talstation, m. */
-    private fun position(c: GeoPoint, s: Section): Pair<Double, Double>? {
-        val q = s.projection.project(c)
-        var best: Pair<Double, Double>? = null
-        for (i in 1 until s.line.size) {
-            val a = s.line[i - 1]
-            val b = s.line[i]
-            val dx = b.east - a.east
-            val dy = b.north - a.north
-            val length2 = dx * dx + dy * dy
-            if (length2 <= 0) continue
-            val t = max(0.0, min(1.0, ((q.east - a.east) * dx + (q.north - a.north) * dy) / length2))
-            val offset = hypot(a.east + t * dx - q.east, a.north + t * dy - q.north)
-            if (offset < (best?.first ?: Double.POSITIVE_INFINITY)) best = offset to (s.along[i - 1] + t * sqrt(length2))
-        }
-        return best
-    }
-
-    /** Was von der Abfahrt übrig bleibt: der Weg zur Bahn oder von ihr weg, meist mit etwas Warten. */
     private fun rest(p: List<TrackPoint>, a: Int, b: Int, tuning: SegmentTuning): List<Segment> {
         var end = b
         while (end > a && p[end].speed < tuning.stationarySpeed) end -= 1

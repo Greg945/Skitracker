@@ -120,6 +120,8 @@ class TrackingSession(
     val rejectedSpeedCount: Int get() = synchronized(lock) { engine.rejectedSpeedCount }
     /** Erkennt Talfahrten mit der Bahn, damit sie nicht als Abfahrt zählen. */
     @Volatile var downhillRides: DownhillRides? = null
+    /** Lift bleibt unterwegs stehen: bleibt eine Fahrt (iOS 4.12). */
+    @Volatile var liftStops: com.greg.skitracker.core.tracking.LiftStops? = null
     var fallDetector = FallDetector()
     var onFall: ((FallDetector.Alert) -> Unit)? = null
     /** Weitergefahren, ohne zu antworten: Der Hinweis ist hinfällig. */
@@ -438,7 +440,7 @@ class TrackingSession(
     }
 
     /** Abschnitte bis jetzt, mit Talfahrten (wie `detectSegments` auf iOS). */
-    fun detectSegments(): List<Segment> = DayAnalyzer.liveSegments(dayPoints, mode.segmentTuning, downhillRides)
+    fun detectSegments(): List<Segment> = DayAnalyzer.liveSegments(dayPoints, mode.segmentTuning, downhillRides, liftStops)
 
     private fun applyConfiguration(c: LocationConfiguration) {
         if (state == State.RECORDING && configurables.firstOrNull()?.configuration != c) {

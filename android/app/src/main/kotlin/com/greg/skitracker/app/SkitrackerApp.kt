@@ -222,6 +222,7 @@ class AppContainer(val context: Context) {
         tracking.automationSettings = { settings.automation.value }
         tracking.resortRegion = region
         tracking.downhillRides = defaultResort?.let { com.greg.skitracker.core.tracking.DownhillRides(it.lifts) }
+        tracking.liftStops = defaultResort?.let { com.greg.skitracker.core.tracking.LiftStops(it.lifts) }
         tracking.fallDetector = FallDetector(liftBases = defaultResort?.lifts?.mapNotNull { it.line.firstOrNull() } ?: emptyList())
         tracking.onFall = { alert -> Notifications.fall(context, alert) }
         tracking.onFallCleared = { Notifications.clearFall(context) }

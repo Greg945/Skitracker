@@ -1,0 +1,113 @@
+package com.greg.skitracker.core.tracking
+
+import com.greg.skitracker.core.domain.GeoPoint
+import com.greg.skitracker.core.domain.Lift
+import com.greg.skitracker.core.domain.SegmentKind
+import com.greg.skitracker.core.geo.GeoMath
+import com.greg.skitracker.core.geo.LocalProjection
+import com.greg.skitracker.core.geo.Planar
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/** Trasse eines Lifts von der Tal- zur Bergstation, in Metern (wie `LiftLine` in `LiftStops.swift`). */
+class LiftLine private constructor(val key: String, private val projection: LocalProjection, private val line: List<Planar>, private val along: List<Double>) {
+    val length: Double get() = along.last()
+
+    /** Abstand zur Trasse und Strecke ab der Talstation, m. */
+    fun position(c: GeoPoint): Pair<Double, Double>? {
+        val q = projection.project(c)
+        var best: Pair<Double, Double>? = null
+        for (i in 1 until line.size) {
+            val a = line[i - 1]
+            val b = line[i]
+            val dx = b.east - a.east
+            val dy = b.north - a.north
+            val length2 = dx * dx + dy * dy
+            if (length2 <= 0) continue
+            val t = max(0.0, min(1.0, ((q.east - a.east) * dx + (q.north - a.north) * dy) / length2))
+            val offset = hypot(a.east + t * dx - q.east, a.north + t * dy - q.north)
+            if (offset < (best?.first ?: Double.POSITIVE_INFINITY)) best = offset to (along[i - 1] + t * sqrt(length2))
+        }
+        return best
+    }
+
+    companion object {
+        fun of(lift: Lift, minLength: Double = 200.0): LiftLine? {
+            if (lift.line.size < 2) return null
+            val projection = LocalProjection(lift.line.first())
+            val line = lift.line.map { projection.project(it) }
+            val along = ArrayList<Double>(line.size).apply { add(0.0) }
+            for (i in 1 until line.size) along += along.last() + hypot(line[i].east - line[i - 1].east, line[i].north - line[i - 1].north)
+            return if (along.last() <= minLength) null else LiftLine(lift.groupKey, projection, line, along)
+        }
+    }
+}
+
+/**
+ * Fügt Liftfahrten zusammen, bei denen der Lift unterwegs stehen blieb (wie `LiftStops.swift`). Aus Tempo und Höhe allein
+ * sieht das aus wie zwei Liftfahrten mit Anstehen dazwischen. Entscheidend ist der Ort: Mitten auf der Trasse steigt niemand um.
+ */
+class LiftStops(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
+    data class Tuning(
+        /** So nah muss man an der Trasse sein, m. */
+        val maxOffset: Double = 40.0,
+        /** Näher an einer Station kann es ein echter Umstieg sein, m. */
+        val stationMargin: Double = 80.0,
+        /** So weit vor und nach dem Halt muss man derselben Trasse bergauf folgen, m. */
+        val minProgress: Double = 60.0,
+        /** So weit streut das GPS im Stand, m. */
+        val maxDrift: Double = 60.0,
+        /** Länger steht kein Lift, ohne dass geräumt wird, s. */
+        val maxStop: Double = 90 * 60.0,
+    ) {
+        companion object { val standard = Tuning() }
+    }
+
+    private val lines = lifts.mapNotNull { LiftLine.of(it) }
+
+    fun apply(segments: List<Segment>, points: List<TrackPoint>, segmentTuning: SegmentTuning): List<Segment> {
+        val segs = segments.toMutableList()
+        var i = 0
+        while (i < segs.size) {
+            val next = if (canRide(segs[i].kind)) continuation(i, segs, points) else null
+            if (next == null) { i += 1; continue }
+            val merged = SegmentDetector.makeSegment(SegmentKind.LIFT, points, segs[i].startIndex, segs[next].endIndex, segmentTuning)
+            for (k in next downTo i) segs.removeAt(k)
+            segs.add(i, merged)
+            // Ein Lift kann mehrmals stehen: denselben Abschnitt noch einmal prüfen.
+        }
+        return segs
+    }
+
+    /** Kurze Stücke vor oder nach dem Halt hält die Erkennung für Gehen, weil sie zu wenig steigen. */
+    private fun canRide(kind: SegmentKind) = kind == SegmentKind.LIFT || kind == SegmentKind.WALK
+
+    /** Abschnitt, in dem die Fahrt nach einem Halt weitergeht. */
+    private fun continuation(i: Int, segs: List<Segment>, points: List<TrackPoint>): Int? {
+        var j = i + 1
+        while (j < segs.size && (segs[j].kind == SegmentKind.PAUSE || segs[j].kind == SegmentKind.QUEUE)) j += 1
+        if (j <= i + 1 || j >= segs.size || !canRide(segs[j].kind)) return null
+        if (segs[i].kind != SegmentKind.LIFT && segs[j].kind != SegmentKind.LIFT) return null
+        if (segs[j].endIndex >= points.size || segs[j].start - segs[i].end > tuning.maxStop) return null
+        val stop = segs[i + 1].startIndex..segs[j - 1].endIndex
+        val at = points[stop.first].coordinate
+        if (stop.any { GeoMath.distance(points[it].coordinate, at) > tuning.maxDrift }) return null
+        val rides = lines.any { line ->
+            val s = position(at, line) ?: return@any false
+            if (s < tuning.stationMargin || s > line.length - tuning.stationMargin) return@any false
+            follows(segs[i], points, line) { it <= s - tuning.minProgress } && follows(segs[j], points, line) { it >= s + tuning.minProgress }
+        }
+        return if (rides) j else null
+    }
+
+    /** Ob der Abschnitt an der Trasse liegt und die verlangte Stelle erreicht. Gehen muss ganz an der Trasse liegen. */
+    private fun follows(s: Segment, points: List<TrackPoint>, line: LiftLine, reaches: (Double) -> Boolean): Boolean {
+        val positions = (s.startIndex..s.endIndex).map { position(points[it].coordinate, line) }
+        if (positions.none { it != null && reaches(it) }) return false
+        return s.kind == SegmentKind.LIFT || positions.all { it != null }
+    }
+
+    private fun position(c: GeoPoint, line: LiftLine): Double? = line.position(c)?.takeIf { it.first <= tuning.maxOffset }?.second
+}

@@ -51,6 +51,44 @@ class DownhillRidesTest {
 
     private val pardatsch get() = resort.lifts.first { it.name == "Pardatschgratbahn" }
 
+    /** Fährt die Trasse bergauf und bleibt an den genannten Stellen (Anteil der Strecke) stehen. */
+    private fun rideUp(lift: com.greg.skitracker.core.domain.Lift, stopsAt: List<Double>, seconds: Int): List<TrackPoint> {
+        val up = ride(lift.line, 2000.0, 2500.0, 5.0, t0)
+        val points = mutableListOf<TrackPoint>()
+        var delay = 0.0
+        for ((i, p0) in up.withIndex()) {
+            val p = p0.copy(timestamp = p0.timestamp + delay)
+            points += p
+            if (stopsAt.any { (it * up.size).toInt() == i }) {
+                points += stand(p, seconds)
+                delay += seconds
+            }
+        }
+        return points
+    }
+
+    @Test fun liftStandingStillOnTheWayIsOneRide() {
+        val lift = resort.lifts.filter { it.kind == com.greg.skitracker.core.domain.LiftKind.CHAIR_LIFT }.maxBy { it.length }
+        val points = rideUp(lift, listOf(0.3, 0.7), 150)
+        assertEquals(3, SegmentDetector.detect(points).count { it.kind == SegmentKind.LIFT })
+        val result = analyzer.analyze(points)
+        assertEquals(listOf(SegmentKind.LIFT), result.segments.map { it.kind })
+        assertEquals(lift.groupKey, result.segments.first().primaryKey)
+        assertEquals(0.0, com.greg.skitracker.core.analysis.WaitTimes(listOf(com.greg.skitracker.core.analysis.DayInput("d", t0, result.segments, null))).total)
+    }
+
+    /** An der Station umsteigen und wieder anstehen bleibt getrennt. */
+    @Test fun changingLiftsAtAStationStaysTwoRides() {
+        val lift = resort.lifts.filter { it.kind == com.greg.skitracker.core.domain.LiftKind.CHAIR_LIFT }.maxBy { it.length }
+        val points = rideUp(lift, emptyList(), 0).toMutableList()
+        points += stand(points.last(), 200)
+        val top = points.last()
+        val next = GeoMath.destination(top.coordinate, 0.0, 1500.0)
+        points += ride(listOf(top.coordinate, next), top.altitude, top.altitude + 400, 5.0, top.timestamp + 1)
+        val kinds = LiftStops(resort.lifts).apply(SegmentDetector.detect(points), points, SegmentTuning.standard).map { it.kind }
+        assertEquals(listOf(SegmentKind.LIFT, SegmentKind.QUEUE, SegmentKind.LIFT), kinds)
+    }
+
     @Test fun gondolaDownIsALiftRideWithTheRightLift() {
         val lift = pardatsch
         val points = ride(lift.line.reversed(), 2613.0, 1352.0, 6.0, t0) { 10 * sin(it / 40) }

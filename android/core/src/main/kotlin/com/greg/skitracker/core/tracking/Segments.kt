@@ -290,6 +290,7 @@ class DayAnalyzer(
         val elevation = if (vertical.corrected) elevation(points, tuning) else null
         val resort = resortFor(points) ?: return Result(segments, null, vertical.spans, elevation, points)
         var s: List<Segment> = excludeTravel(segments, points, resort)
+        s = LiftStops(resort.lifts).apply(s, points, tuning)
         s = DownhillRides(resort.lifts).apply(s, points, tuning)
         return Result(match(s, points, resort), resort.id, vertical.spans, elevation, points)
     }
@@ -303,9 +304,12 @@ class DayAnalyzer(
          * Abschnitte des laufenden Tages. Höhe aus dem GPS wird vorher geglättet wie am Tagesende, sonst teilt ihr
          * Rauschen Lifte bei gedrosseltem GPS in mehrere.
          */
-        fun liveSegments(input: List<TrackPoint>, tuning: SegmentTuning = SegmentTuning.standard, downhill: DownhillRides? = null): List<Segment> {
+        fun liveSegments(
+            input: List<TrackPoint>, tuning: SegmentTuning = SegmentTuning.standard, downhill: DownhillRides? = null, stops: LiftStops? = null,
+        ): List<Segment> {
             val points = if (input.any { it.altitudeSource == AltitudeSource.GPS }) VerticalReanalysis.analyze(input, checksBarometer = false).points else input
-            val segments = SegmentDetector.detect(points, tuning)
+            val detected = SegmentDetector.detect(points, tuning)
+            val segments = stops?.apply(detected, points, tuning) ?: detected
             return downhill?.apply(segments, points, tuning) ?: segments
         }
 
@@ -364,8 +368,9 @@ class DayAnalyzer(
         }
 
         /** Bei Änderungen an Erkennung, Zuordnung oder Skigebietsdaten erhöhen (wie iOS). 5: Höhe nachträglich geprüft.
-         *  6: Talfahrten mit einer Kabinenbahn sind Liftfahrten ([DownhillRides]), Autofahrten weder Lift noch Abfahrt. */
-        const val VERSION = 6
+         *  6: Talfahrten mit einer Kabinenbahn sind Liftfahrten ([DownhillRides]), Autofahrten weder Lift noch Abfahrt.
+         *  7: Bleibt ein Lift unterwegs stehen, ist es eine Liftfahrt ([LiftStops]). */
+        const val VERSION = 7
 
         /** Höhenmeter (bergauf, bergab) aus den Punkten, mit der Hysterese der jeweiligen Höhenquelle. */
         fun elevation(points: List<TrackPoint>, tuning: SegmentTuning, vertical: VerticalTuning = VerticalTuning.standard): Pair<Double, Double> {

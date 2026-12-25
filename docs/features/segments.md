@@ -1,6 +1,6 @@
 # Abfahrten und Liftfahrten erkennen
 
-**Stand:** iOS ✅ seit 1.0 · Android ✅; Talfahrten und Autofahrten: iOS ✅ seit 4.7, Android ✅ seit 4.7 (Build 44); stehender Lift: iOS ✅ seit 4.12, Android ⏳
+**Stand:** iOS ✅ seit 1.0 · Android ✅; Talfahrten und Autofahrten: iOS ✅ seit 4.7, Android ✅ seit 4.7 (Build 44); stehender Lift: iOS ✅ seit 4.12, Android ✅ seit 4.12 (Build 49)
 
 ## Was es tut
 Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
