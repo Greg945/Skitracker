@@ -173,7 +173,7 @@ struct ElementRideRow: View {
             .frame(width: 44)
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 HStack(spacing: Spacing.xs) {
-                    Text(ride.start.formatted(date: .omitted, time: .shortened))
+                    Text(ride.start.clockTime)
                         .appText(.headline)
                         .foregroundStyle(Theme.textPrimary)
                     if isBest {

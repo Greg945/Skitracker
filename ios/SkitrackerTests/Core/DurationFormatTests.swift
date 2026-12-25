@@ -13,6 +13,14 @@ struct DurationFormatTests {
     }
 }
 
+struct ClockTimeTests {
+    /// Überall gleich geschrieben, auch vor 10 Uhr.
+    @Test func hoursHaveTwoDigits() throws {
+        let date = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 17, hour: 9, minute: 5)))
+        #expect(date.clockTime == "09:05")
+    }
+}
+
 struct ReleaseNotesTests {
     @Test func changesAreGroupedByVersion() throws {
         let releases = AppVersion.releases

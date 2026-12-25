@@ -31,12 +31,12 @@ struct DayHeroCard: View {
                     DayRelief(samples: relief, lineWidth: 2.5)
                         .frame(height: 112)
                     HStack {
-                        Text(day.startDate.formatted(date: .omitted, time: .shortened))
+                        Text(day.startDate.clockTime)
                         Spacer()
                         legend(Theme.lift, "Lift")
                         legend(Theme.run, "Piste")
                         Spacer()
-                        Text((day.endDate ?? day.startDate).formatted(date: .omitted, time: .shortened))
+                        Text((day.endDate ?? day.startDate).clockTime)
                     }
                     .font(.caption)
                     .monospacedDigit()

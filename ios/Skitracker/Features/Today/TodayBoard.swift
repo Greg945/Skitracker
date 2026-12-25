@@ -273,7 +273,7 @@ struct TodayBoard: View {
                 FigureLabel(value: Format.speed(m.averageMovingSpeed), title: "Ø in Bewegung")
                 FigureLabel(value: Format.hoursMinutes(m.movingTime), title: "In Bewegung")
                 if let battery = tracking.batteryOutlook {
-                    FigureLabel(value: "≈ " + battery.lastsUntil.formatted(date: .omitted, time: .shortened), title: "Akku reicht bis")
+                    FigureLabel(value: "≈ " + battery.lastsUntil.clockTime, title: "Akku reicht bis")
                         .accessibilityIdentifier("today.battery")
                 } else {
                     Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
@@ -367,8 +367,8 @@ struct TodayBoard: View {
         }
         if isRecording, let battery = tracking.batteryOutlook, battery.isTooShort {
             Banner(text: environment.power.power.activeProfile() == .batterySaver || tracking.savingReason != nil
-                       ? String(localized: "Der Akku reicht nur bis etwa \(battery.lastsUntil.formatted(date: .omitted, time: .shortened)).")
-                       : String(localized: "Der Akku reicht nur bis etwa \(battery.lastsUntil.formatted(date: .omitted, time: .shortened)). Der Akku-Sparer in den Einstellungen hilft."),
+                       ? String(localized: "Der Akku reicht nur bis etwa \(battery.lastsUntil.clockTime).")
+                       : String(localized: "Der Akku reicht nur bis etwa \(battery.lastsUntil.clockTime). Der Akku-Sparer in den Einstellungen hilft."),
                    systemImage: "battery.25percent", tint: Theme.warning)
                 .accessibilityIdentifier("today.batteryShort")
         }
@@ -555,7 +555,7 @@ struct FriendFallBanner: View {
         let live = environment.crewLive
         ForEach(live.friends.filter { $0.fallTime(at: live.clock) != nil }) { friend in
             VStack(alignment: .leading, spacing: Spacing.s) {
-                Banner(text: String(localized: "\(friend.name) hat um \(friend.fallTime(at: live.clock)!.formatted(date: .omitted, time: .shortened)) abrupt angehalten und antwortet nicht. Ruf kurz an."),
+                Banner(text: String(localized: "\(friend.name) hat um \(friend.fallTime(at: live.clock)!.clockTime) abrupt angehalten und antwortet nicht. Ruf kurz an."),
                        systemImage: "figure.fall", tint: Theme.danger)
                 if let p = friend.position?.point { GuideButton(title: "Hinführen", point: p, name: friend.name) }
             }

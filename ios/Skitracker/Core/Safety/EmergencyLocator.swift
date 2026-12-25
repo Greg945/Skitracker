@@ -107,7 +107,7 @@ nonisolated struct EmergencyLocator: Sendable {
     /// Fertige Nachricht zum Verschicken.
     static func message(at p: GeoPoint, place: Place?, altitude: Double?, accuracy: Double?, time: Date) -> String {
         let link = String(format: "https://maps.apple.com/?ll=%.5f,%.5f", locale: Locale(identifier: "en_US_POSIX"), p.latitude, p.longitude)
-        var lines = ["Mein Standort um \(time.formatted(date: .omitted, time: .shortened)):"]
+        var lines = ["Mein Standort um \(time.clockTime):"]
         lines += [place?.piste, place?.station].compactMap { $0 }
         if let altitude { lines.append("Höhe etwa \(Int(altitude.rounded())) m") }
         lines.append(decimal(p) + (accuracy.map { " (± \(Int($0.rounded())) m)" } ?? ""))

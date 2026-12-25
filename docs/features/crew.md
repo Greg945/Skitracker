@@ -20,7 +20,7 @@ Die Freunde kommen aus der [Live-Crew](live-crew.md); ein Beispielfreund „Alex
   - Noch keine Werte (ältere Version oder dort ausgeschaltet): ein kurzer Hinweis, woran es liegt.
 - Die Werte kommen von selbst, nichts muss verschickt werden. Jeder kann seine mit „Meine Werte zeigen“ ausschalten.
 - Banner „X hat dich überholt“, wenn ein Freund mehr Prozent der Pisten hat (mit „Aufholen“ → Berg → Pisten).
-- Rangliste nach Pisten / Höhenmeter / Tempo / Fahrten; nur wer Werte aus dem neuesten Winter hat.
+- Rangliste nach Pisten / Bergab / Tempo / Fahrten; nur wer Werte aus dem neuesten Winter hat. Fehlst du deshalb selbst, steht darunter der Grund (seit iOS 4.85).
 - **Entfallen seit iOS 4.3** (Gregs Wunsch): Crew-Karten teilen und importieren.
 - Schalter „Beispielfreund Alex fährt mit“ (Standard an; seit iOS 4.0 von selbst aus, sobald man in einer echten Crew ist, außer
   man schaltet ihn bewusst ein).

@@ -58,3 +58,10 @@ enum Format {
         return m == 0 ? "\(h) h" : "\(h) h \(m) min"
     }
 }
+
+nonisolated extension Date {
+    private static let clockStyle = Date.FormatStyle.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Locale(identifier: "de_AT"))
+
+    /// Uhrzeit immer zweistellig → „09:57“, wie die Betriebszeiten: Untereinander stehen sie dann bündig.
+    var clockTime: String { formatted(Self.clockStyle) }
+}

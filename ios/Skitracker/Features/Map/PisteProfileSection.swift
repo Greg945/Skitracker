@@ -29,7 +29,7 @@ struct PisteProfileSection: View {
                                  detail: String(localized: "auf 100 m, bei \(Format.distance(profile.steepestAt))"))
                         if let flat = profile.flat {
                             StatCell(title: "Flachstück", value: Format.distance(flat.upperBound - flat.lowerBound),
-                                     detail: String(localized: "ab \(Format.distance(flat.lowerBound)), Schwung mitnehmen"))
+                                     detail: String(localized: "ab \(Format.distance(flat.lowerBound)), mit Schwung"))
                         } else {
                             StatCell(title: "Flachstück", value: String(localized: "keins"), detail: String(localized: "über 120 m Länge"))
                         }
@@ -156,7 +156,7 @@ struct PisteProfileChart: View {
             AxisMarks(values: .automatic(desiredCount: 4)) { v in
                 AxisGridLine()
                 // Ganz am Rand ist kein Platz: Dort stünde nur „1,0…“
-                AxisValueLabel { if let d = v.as(Double.self), d <= profile.length * 0.93 { Text(Format.distance(d)) } }
+                AxisValueLabel { if let d = v.as(Double.self), d <= profile.length * 0.86 { Text(Format.distance(d)) } }
             }
         }
         .chartYAxis {

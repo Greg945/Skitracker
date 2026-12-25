@@ -202,7 +202,7 @@ struct PisteRatingSection: View {
                 IconBadge(systemImage: r.report.condition.systemImage, tint: r.report.condition.tint)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(r.report.condition.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                    Text("\(r.rater.isMe ? String(localized: "Du") : r.rater.name) um \(r.report.date.formatted(date: .omitted, time: .shortened))")
+                    Text("\(r.rater.isMe ? String(localized: "Du") : r.rater.name) um \(r.report.date.clockTime)")
                         .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.textSecondary)
                 }
                 Spacer(minLength: 0)

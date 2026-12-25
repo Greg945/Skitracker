@@ -65,7 +65,7 @@ struct LiveDayView: View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             VStack(alignment: .leading, spacing: 0) {
                 BigNumber(formatted: Format.altitude(tracking.skiDescent), style: .hero)
-                Text("bergab seit \(day.startDate.formatted(date: .omitted, time: .shortened))")
+                Text("bergab seit \(day.startDate.clockTime)")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
             }
             TileGrid(columns: 2) {
@@ -93,7 +93,7 @@ struct LiveDayView: View {
         }
         DayRunsCards(day: day, segments: data.segments, summary: summary, resort: resort, data: data, onSelect: { selection = $0 })
         if let asOf = data.asOf {
-            Text("Stand \(asOf.formatted(date: .omitted, time: .shortened)). Zum Aktualisieren nach unten ziehen. Die Aufnahme läuft weiter.")
+            Text("Stand \(asOf.clockTime). Zum Aktualisieren nach unten ziehen. Die Aufnahme läuft weiter.")
                 .font(.footnote).foregroundStyle(Theme.textSecondary)
         }
     }
@@ -113,7 +113,7 @@ struct LiveRunsCard: View {
                 VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text("Bisherige Fahrten").appText(.headline).foregroundStyle(Theme.textPrimary)
                     if let last = summary.runs.last {
-                        Text("Letzte Abfahrt \(last.start.formatted(date: .omitted, time: .shortened)) · \(Format.distance(last.distance)) · \(Format.speed(last.maxSpeed))")
+                        Text("Letzte Abfahrt \(last.start.clockTime) · \(Format.distance(last.distance)) · \(Format.speed(last.maxSpeed))")
                             .font(.caption)
                             .foregroundStyle(Theme.textSecondary)
                             .lineLimit(1)

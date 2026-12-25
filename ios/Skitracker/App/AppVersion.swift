@@ -18,10 +18,11 @@ enum AppVersion {
     }
 
     static let number = "4.85"
-    static let build = 132
+    static let build = 133
     static let date = "25.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.85: Uhrzeiten überall gleich geschrieben (09:57), Beschriftungen in Diagrammen und Kacheln nicht mehr abgeschnitten",
         "4.85: Kleines iPhone oder große Schrift: Die Kartenknöpfe schauen nicht mehr halb unter der Tafel hervor",
         "4.85: Zeiten stehen mit „min“ da statt wie eine Uhrzeit, und das Höchsttempo ist überall dieselbe Zahl",
         "4.85: Karte und Tafel bleiben auch am Ende eines langen Skitags flüssig, Abfahrts- und Pistenblatt gehen ruckelfrei auf",

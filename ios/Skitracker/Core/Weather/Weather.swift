@@ -112,7 +112,9 @@ nonisolated struct WeatherPoints: Hashable, Sendable {
 
 /// Antwort von Open-Meteo lesen (zwei Orte in einer Abfrage → JSON-Array).
 nonisolated enum OpenMeteo {
+    /// Ausführlich in den Einstellungen unter „Quellen und Lizenzen“, an der Karte nur der Name.
     static let attribution = "Wetterdaten: Open-Meteo.com (CC BY 4.0)"
+    static let shortAttribution = "Open-Meteo.com"
 
     static func url(for p: WeatherPoints, timeZone: String = "Europe/Vienna") -> URL {
         var c = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!

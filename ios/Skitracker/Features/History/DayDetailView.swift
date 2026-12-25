@@ -222,7 +222,7 @@ struct DayDetailView: View {
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text("\(day.startDate.formatted(date: .omitted, time: .shortened))–\((day.endDate ?? day.startDate).formatted(date: .omitted, time: .shortened))")
+                Text("\(day.startDate.clockTime)–\((day.endDate ?? day.startDate).clockTime)")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
@@ -460,7 +460,7 @@ private struct RunFloatCard: View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             HStack(spacing: Spacing.s) {
                 Text("Abfahrt \(number)").font(.system(.headline, weight: .heavy).width(.expanded))
-                Text(run.start.formatted(date: .omitted, time: .shortened)).font(.caption.weight(.bold)).foregroundStyle(Theme.textSecondary)
+                Text(run.start.clockTime).font(.caption.weight(.bold)).foregroundStyle(Theme.textSecondary)
                 Spacer()
                 if let piste {
                     HStack(spacing: 4) {
@@ -639,7 +639,7 @@ private struct SegmentCard: View {
                 HStack {
                     Text(title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                     Spacer()
-                    Text(segment.start.formatted(date: .omitted, time: .shortened)).font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                    Text(segment.start.clockTime).font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
                 }
                 HStack(spacing: Spacing.s) {
                     Text(Format.duration(segment.duration))
@@ -798,8 +798,8 @@ struct SegmentDetailView: View {
 
     private var numbers: some View {
         StatGrid {
-            StatCell(title: "Start", value: segment.start.formatted(date: .omitted, time: .shortened), detail: Format.altitude(segment.startAltitude))
-            StatCell(title: "Ende", value: segment.end.formatted(date: .omitted, time: .shortened), detail: Format.altitude(segment.endAltitude))
+            StatCell(title: "Start", value: segment.start.clockTime, detail: Format.altitude(segment.startAltitude))
+            StatCell(title: "Ende", value: segment.end.clockTime, detail: Format.altitude(segment.endAltitude))
             StatCell(title: "Durchschnitt", value: Format.speed(segment.averageSpeed))
             if segment.kind == .lift {
                 StatCell(title: "Höchsttempo", value: Format.speed(segment.maxSpeed))
@@ -861,7 +861,7 @@ enum AltitudeSourceNote {
         guard !spans.isEmpty else { return nil }
         if spans.allSatisfy(\.noBarometer) { return String(localized: "Höhe aus GPS: Barometer ist aus, fehlt oder reagiert nicht.") }
         let times = spans.prefix(3).map { s in
-            "\(s.start.formatted(date: .omitted, time: .shortened))–\(s.end.formatted(date: .omitted, time: .shortened))"
+            "\(s.start.clockTime)–\(s.end.clockTime)"
         }.joined(separator: ", ")
         let more = spans.count > 3 ? " …" : ""
         if let k = spans.compactMap(\.slope).first {

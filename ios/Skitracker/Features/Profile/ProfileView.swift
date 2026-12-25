@@ -182,10 +182,14 @@ private struct CrewPage: View {
 
             if ranked.contains(where: { $0.id != me.id }) {
                 SectionTitle(title: "Rangliste", systemImage: "list.number")
-                GroupPicker(selection: $metric, options: [(.completion, String(localized: "Pisten")), (.descent, String(localized: "Höhenmeter")),
+                GroupPicker(selection: $metric, options: [(.completion, String(localized: "Pisten")), (.descent, String(localized: "Bergab")),
                                                           (.topSpeed, String(localized: "Tempo")), (.runs, String(localized: "Fahrten"))])
                     .accessibilityIdentifier("crew.metric")
                 LeaderboardCard(riders: ranked, metric: metric)
+                if !ranked.contains(where: { $0.id == me.id }) {
+                    Text("Nur dieser Winter zählt. Nach deinem ersten Skitag stehst du auch hier.")
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                }
             }
 
             CrewSharingCard()

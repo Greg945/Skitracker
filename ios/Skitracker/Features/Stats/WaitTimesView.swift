@@ -41,7 +41,7 @@ struct WaitTimesView: View {
                             IconBadge(systemImage: "cablecar", tint: Theme.lift, size: 36)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(resort.title(forGroup: lift.key)).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-                                Text("\(lift.count)× · längste \(Format.duration(lift.longest))")
+                                Text(lift.count == 1 ? "1 Fahrt" : "\(lift.count) Fahrten · längste \(Format.duration(lift.longest))")
                                     .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                             }
                             Spacer()

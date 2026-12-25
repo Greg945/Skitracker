@@ -590,6 +590,8 @@ Harte Regeln:
   überall (`DayAnalyzer.version` 16, `TrackingService.topSpeed`), Kante auf „Tage“, einzelne Wetterstunde, Diagramm mit einem Balken, „Was ist neu“ nach Version.
 - 25.12.2026: **4.85 (Build 132): Kartenknöpfe nur ganz.** `ControlColumn.capacity(in:)` zählt, wie viele Knöpfe zwischen Umschalter und Tafel passen; der Rest ist im Vollbild.
   Titel „Das war dein Tag“ einzeilig, sonst ragt der Marker-Strich über das letzte Wort.
+- 25.12.2026: **4.85 (Build 133): Uhrzeiten einheitlich.** Uhrzeit immer über `Date.clockTime` („09:57“, nie `.shortened`, das schreibt „9:57“), am Skigebiet weiter
+  `SunText.time` (Zeitzone des Gebiets). Wetterquelle an der Karte kurz, die Lizenz steht unter „Quellen und Lizenzen“.
 
 ## Offene Fragen
 

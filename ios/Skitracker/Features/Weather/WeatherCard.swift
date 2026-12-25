@@ -78,7 +78,7 @@ struct WeatherCard: View {
                 HStack(spacing: Spacing.s) {
                     ForEach(w.summit.days) { day($0) }
                 }
-                Text("\(StatusText.asOf(w.fetched)) · \(OpenMeteo.attribution)")
+                Text("\(StatusText.asOf(w.fetched)) · \(OpenMeteo.shortAttribution)")
                     .font(.caption2).foregroundStyle(Theme.textTertiary)
             } else {
                 Text(service.errorMessage ?? String(localized: "Wetter wird geladen …"))
@@ -128,7 +128,7 @@ struct WeatherCard: View {
         VStack(spacing: Spacing.xs) {
             Text(d.date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "de_AT"))))
                 .font(.caption.weight(.bold)).foregroundStyle(Theme.textPrimary)
-            WeatherIcon(code: d.code)
+            WeatherIcon(code: d.code).frame(height: 20)   // Symbole sind verschieden hoch, die Zeilen darunter sollen fluchten
             Text("\(Int(d.minTemperature.rounded()))° / \(Int(d.maxTemperature.rounded()))°").font(.caption).monospacedDigit()
                 .foregroundStyle(Theme.textPrimary)
             Label(d.snowfall >= 0.5 ? "\(Int(d.snowfall.rounded())) cm" : "\(Int(d.sunshine.rounded())) h",

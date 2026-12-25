@@ -124,7 +124,7 @@ struct FinishedDayView: View {
     private func trimHint(_ end: Date) -> some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             Text("Heimfahrt mitgezählt?").font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
-            Text("Nach \(end.formatted(date: .omitted, time: .shortened)) hast du das Skigebiet verlassen. Ohne diesen Teil stimmen Strecke und Höchsttempo.")
+            Text("Nach \(end.clockTime) hast du das Skigebiet verlassen. Ohne diesen Teil stimmen Strecke und Höchsttempo.")
                 .font(.subheadline).foregroundStyle(Theme.textSecondary)
             Button {
                 var edits = day.edits

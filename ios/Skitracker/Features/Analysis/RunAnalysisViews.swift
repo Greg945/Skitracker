@@ -151,7 +151,7 @@ struct RunProfileChart: View {
             AxisMarks { v in
                 AxisGridLine()
                 // Ganz am Rand ist kein Platz: Dort stünde nur „1,0…“
-                AxisValueLabel { if let d = v.as(Double.self), d <= total * 0.93 { Text(Format.distance(d)) } }
+                AxisValueLabel { if let d = v.as(Double.self), d <= total * 0.86 { Text(Format.distance(d)) } }
             }
         }
         .chartYAxis {
@@ -239,7 +239,7 @@ struct DayProfileChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 1.5))
                     .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .fit, y: .disabled)) {
                         ProfileBubble(speed: p.speed,
-                                      detail: "\(p.timestamp.formatted(date: .omitted, time: .shortened)) · \(Format.altitude(p.altitude))",
+                                      detail: "\(p.timestamp.clockTime) · \(Format.altitude(p.altitude))",
                                       airtime: p.motion.flatMap { $0.airtime > 0 ? $0.airtime : nil })
                     }
                 PointMark(x: .value("Zeit", p.timestamp), y: .value("Höhe", p.altitude))

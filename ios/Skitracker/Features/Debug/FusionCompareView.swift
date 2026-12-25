@@ -21,7 +21,7 @@ struct FusionCompareView: View {
                             NavigationLink {
                                 FusionCompareDetail(day: day, segment: segment)
                             } label: {
-                                LabeledContent(segment.start.formatted(date: .omitted, time: .shortened),
+                                LabeledContent(segment.start.clockTime,
                                                value: Format.duration(segment.end.timeIntervalSince(segment.start)))
                             }
                             .accessibilityIdentifier("fusionCompare.run.\(index)")
@@ -102,7 +102,7 @@ struct FusionCompareDetail: View {
             .themedRow()
         }
         .appScreen()
-        .navigationTitle(segment.start.formatted(date: .omitted, time: .shortened))
+        .navigationTitle(segment.start.clockTime)
         .task {
             result = await environment.fusion.compareVariants(segment: segment, in: day)
             if let result {

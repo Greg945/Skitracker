@@ -24,7 +24,7 @@ enum FallNotifier {
     static func notify(friend: String, time: Date) {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "\(friend) meldet sich nicht")
-        content.body = String(localized: "Um \(time.formatted(date: .omitted, time: .shortened)) abrupt angehalten und nicht auf „Alles in Ordnung?“ geantwortet. Ruf kurz an. Der Ort steht auf der Karte.")
+        content.body = String(localized: "Um \(time.clockTime) abrupt angehalten und nicht auf „Alles in Ordnung?“ geantwortet. Ruf kurz an. Der Ort steht auf der Karte.")
         content.sound = .defaultCritical
         content.interruptionLevel = .timeSensitive
         let request = UNNotificationRequest(identifier: "friend.fall.\(friend).\(Int(time.timeIntervalSince1970))", content: content, trigger: nil)
