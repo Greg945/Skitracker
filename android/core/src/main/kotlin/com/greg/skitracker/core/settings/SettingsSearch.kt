@@ -1,0 +1,60 @@
+package com.greg.skitracker.core.settings
+
+import java.text.Normalizer
+
+/**
+ * Alles, was die Suche in den Einstellungen findet (wie `SettingsSearch.swift`). Einträge der Hauptseite erscheinen als
+ * echte Zeile (Schalter direkt bedienbar), Einträge von Unterseiten als Link dorthin.
+ * Neue Einstellungen immer hier eintragen, sonst findet die Suche sie nicht.
+ */
+enum class SettingsItem(val title: String, private val keywords: String, val page: Page? = null, val developer: Boolean = false) {
+    // Hauptseite
+    UPDATE("Nach Update suchen", "aktualisieren neue version apk installieren"),
+    POWER("Akku & GPS", "batterie strom verbrauch gps profil genauigkeit"),
+    AUTOMATION("Automatik", "automatisch start stopp sturz sicherheit"),
+    BAROMETER("Barometer benutzen", "höhe höhenmeter luftdruck gps sensor"),
+    MOTION_ANALYSIS("Technik-Analyse", "aufkantwinkel sprünge kurven gyroskop schwünge"),
+    MAP_ONLINE("Weltkarte online", "karte offline internet daten"),
+    AUTO_BACKUP("Automatisches Backup", "backup sicherung downloads kopie"),
+    BACKUP("Backup exportieren oder importieren", "backup export import einspielen kopie sicherung wiederherstellen google drive"),
+    SENSORS_LIVE("Sensoren live", "entwickler rohwerte messwerte gps barometer", developer = true),
+    FUSION_COMPARE("Fusion A/B", "entwickler vergleich gyroskop", developer = true),
+    TEST_MODE("Testmodus", "entwickler gehen replay spaziergang", developer = true),
+    VERSION("Version", "build nummer info was ist neu neuerungen änderungen"),
+    SOURCES("Quellen und Lizenzen", "openstreetmap openskimap karte impressum"),
+    // Unterseiten
+    MAXIMUM_TODAY("Maximal für heute", "akku genau höchste", Page.POWER),
+    PROFILES("Akku-Sparer, Ausgewogen, Technik, Maximal", "profil akku batterie genauigkeit gps", Page.POWER),
+    CUSTOM_PLAN("Benutzerdefiniert", "eigener plan profil hertz", Page.POWER),
+    THROTTLE_IN_LIFT("GPS im Lift drosseln", "akku sparen", Page.POWER),
+    AUTO_PAUSE("Auto-Pause", "stillstand hütte akku", Page.POWER),
+    AUTO_SAVE("Automatisch sparen", "wenig akku energiesparmodus stromsparmodus", Page.POWER),
+    RAW_STORAGE("Speicher und Rohdaten löschen", "speicherplatz replays aufräumen", Page.POWER),
+    AUTO_START("Auto-Start im Skigebiet", "automatisch starten standort", Page.AUTOMATION),
+    AUTO_STOP("Auto-Stopp", "automatisch beenden", Page.AUTOMATION),
+    FALL_HINT("Sturz-Hinweis", "unfall hilfe notfall crew", Page.AUTOMATION),
+    HOME_REMINDER("Heimweg-Erinnerung", "mitteilung letzter lift nach hause", Page.AUTOMATION),
+    WALKING_TEST("Test beim Gehen", "testmodus spaziergang zu fuß", Page.TEST, developer = true),
+    REPLAY_SOURCE("Datenquelle", "replay testmodus sensoren abspielen", Page.TEST, developer = true),
+    RECORD_RAW("Rohdaten mitschreiben", "replay testmodus sensoren aufzeichnen", Page.TEST, developer = true);
+
+    /** Unterseite, auf der ein Eintrag steht (null = Hauptseite). */
+    enum class Page(val title: String) { POWER("Akku & GPS"), AUTOMATION("Automatik"), TEST("Testmodus") }
+
+    companion object {
+        /** Treffer in der Reihenfolge der Einstellungen, Treffer im Titel zuerst. Groß/klein und Umlaut-Punkte sind egal,
+         *  bei mehreren Wörtern müssen alle vorkommen. Ohne [developer] bleiben die Entwickler-Einträge versteckt. */
+        fun matching(query: String, developer: Boolean = true): List<SettingsItem> {
+            val words = fold(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
+            if (words.isEmpty()) return emptyList()
+            val hits = entries.filter { item ->
+                (developer || !item.developer) && fold(item.title + " " + item.keywords).let { text -> words.all { text.contains(it) } }
+            }
+            val inTitle = hits.filter { item -> fold(item.title).let { t -> words.all { t.contains(it) } } }
+            return inTitle + hits.filter { it !in inTitle }
+        }
+
+        private fun fold(s: String): String =
+            Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+    }
+}

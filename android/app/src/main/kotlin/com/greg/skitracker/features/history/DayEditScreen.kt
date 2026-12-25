@@ -26,6 +26,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +54,8 @@ import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.tracking.DayEdits
 import com.greg.skitracker.core.tracking.Segment
 import com.greg.skitracker.core.tracking.TrackPoint
+import com.greg.skitracker.core.tracking.TrackingMode
+import com.greg.skitracker.core.tracking.VerticalReanalysis
 import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.Banner
@@ -70,7 +74,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Skitag korrigieren (wie `DayEditView.swift`): Anfang und Ende abschneiden (Heimfahrt im Auto), Lift und Abfahrt
- * tauschen. Die Aufzeichnung bleibt vollständig gespeichert, alles lässt sich zurücknehmen.
+ * tauschen, ohne Barometer oder als Test beim Gehen neu berechnen. Die Aufzeichnung bleibt vollständig gespeichert, alles lässt sich zurücknehmen.
  */
 @Composable
 fun DayEditScreen(dayID: String) {
@@ -78,6 +82,10 @@ fun DayEditScreen(dayID: String) {
     val nav = navigator
     val day = remember(dayID) { c.store.day(dayID) }
     var edits by remember { mutableStateOf(DayEdits()) }
+    var mode by remember { mutableStateOf(day?.mode ?: TrackingMode.SKI) }
+    /** Punkte wie gespeichert */
+    var stored by remember { mutableStateOf<List<TrackPoint>>(emptyList()) }
+    /** Punkte mit der gewählten Höhenquelle, ungekürzt */
     var points by remember { mutableStateOf<List<TrackPoint>>(emptyList()) }
     var segments by remember { mutableStateOf<List<Segment>>(emptyList()) }
     var suggestion by remember { mutableStateOf<Double?>(null) }
@@ -93,13 +101,14 @@ fun DayEditScreen(dayID: String) {
     LaunchedEffect(dayID) {
         val d = day ?: return@LaunchedEffect
         withContext(Dispatchers.Default) {
-            val pts = c.store.storedPoints(d)
-            val all = c.store.analyzer(d.mode).analyze(pts).segments
+            val raw = c.store.storedPoints(d)
             val e = d.edits ?: DayEdits()
+            val pts = VerticalReanalysis.analyze(e.applyAltitudeSource(raw)).points
+            val all = c.store.analyzer(d.mode).analyze(pts).segments
             val resort = c.resort(d.resortID)
             val s = resort?.let { r -> DayEdits.suggestedEnd(pts, all) { r.manifest.contains(it) } }
             withContext(Dispatchers.Main) {
-                edits = e; points = pts; segments = e.apply(all); suggestion = s
+                edits = e; stored = raw; points = pts; segments = e.apply(all); suggestion = s
                 range = (e.trimStart?.let { share(it) } ?: 0f)..(e.trimEnd?.let { share(it) } ?: 1f)
             }
         }
@@ -112,12 +121,24 @@ fun DayEditScreen(dayID: String) {
     suspend fun save(new: DayEdits) {
         val d = day ?: return
         saving = true
-        val result = withContext(Dispatchers.Default) { runCatching { c.store.setEdits(new, d) } }
+        val result = withContext(Dispatchers.Default) { runCatching { c.store.setEdits(new, d, mode) } }
         saving = false
         result.onSuccess { nav.pop() }.onFailure { problem = it.message ?: "Korrektur fehlgeschlagen." }
     }
     var pending by remember { mutableStateOf<DayEdits?>(null) }
     LaunchedEffect(pending) { pending?.let { save(it); pending = null } }
+    // Höhe und Abschnitte mit der gewählten Höhenquelle und Art des Tages
+    var recalcs by remember { mutableStateOf(0) }
+    LaunchedEffect(recalcs) {
+        if (recalcs == 0) return@LaunchedEffect
+        val e = edits
+        val m = mode
+        val (pts, all) = withContext(Dispatchers.Default) {
+            val p = VerticalReanalysis.analyze(e.applyAltitudeSource(stored)).points
+            p to c.store.analyzer(m).analyze(p).segments
+        }
+        points = pts; segments = e.apply(all)
+    }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Tag korrigieren", onBack = { nav.pop() }) {
@@ -173,6 +194,23 @@ fun DayEditScreen(dayID: String) {
                     Text("Antippen und die richtige Art wählen.", Modifier.padding(top = Spacing.s), fontSize = 12.sp, color = AppColors.textSecondary)
                 }
             }
+            SectionTitle("Neu berechnen")
+            AppCard(padding = Spacing.m) {
+                Column {
+                    if (DayEdits.hasGpsAltitude(stored)) {
+                        SwitchLine("Höhe nur aus dem GPS", edits.usesGpsAltitudeOnly) { on ->
+                            edits = edits.copy(gpsAltitudeOnly = if (on) true else null); recalcs++
+                        }
+                    }
+                    SwitchLine("Test beim Gehen", mode == TrackingMode.WALKING_TEST) { on ->
+                        mode = if (on) TrackingMode.WALKING_TEST else TrackingMode.SKI; recalcs++
+                    }
+                    Text(
+                        "„Höhe nur aus dem GPS“ rechnet den Tag, als hätte es kein Barometer gegeben. Ein Test beim Gehen zählt nicht in Statistik und Rekorden.",
+                        Modifier.padding(top = Spacing.s), fontSize = 12.sp, color = AppColors.textSecondary,
+                    )
+                }
+            }
             if (day?.edits?.isEmpty == false) {
                 SecondaryButton("Alle Korrekturen zurücknehmen", icon = Icons.Filled.Undo, tint = AppColors.danger) { pending = DayEdits() }
             }
@@ -184,6 +222,14 @@ fun DayEditScreen(dayID: String) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SwitchLine(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+        Switch(checked, onChange, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
     }
 }
 

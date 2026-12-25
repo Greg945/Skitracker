@@ -35,7 +35,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Wetter](weather.md) | ✅ | ✅ |
 | [Messqualität, Protokoll und Export](recording-log.md) | ✅ | ⏳ |
 | [Entwickler-Werkzeuge](developer-tools.md) | ✅ | 🟡 |
-| [Einstellungen durchsuchen](settings-search.md) | ✅ | ⏳ |
+| [Einstellungen durchsuchen](settings-search.md) | ✅ | ✅ |
 | [Design „Kobalt & Violett“](design-kobalt-violett.md) | ✅ | ✅ |
 | [Navigation auf der Piste](navigation.md) | ✅ | ✅ |
 | [Freunde-Profile, Rangliste und Beispielfreund](crew.md) | ✅ | ✅ |
@@ -44,7 +44,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Tempo am Sperrbildschirm](lock-screen.md) | ✅ | ✅ |
 | [Offene Lifte und Pisten, Lawinenstufe](resort-status.md) | ✅ | ✅ |
 | [Letzter Heimweg](way-home.md) | ✅ | ✅ |
-| [Skitag korrigieren](day-edit.md) | ✅ | 🟡 |
+| [Skitag korrigieren](day-edit.md) | ✅ | ✅ |
 | [App aktualisieren](app-update.md) | ✅ | ✅ |
 | [App-Symbol](app-icon.md) | ✅ | ✅ |
 

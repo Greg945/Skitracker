@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.DropdownMenu
@@ -45,6 +46,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -80,6 +82,7 @@ import com.greg.skitracker.core.power.PowerProfile
 import com.greg.skitracker.core.power.PowerSettings
 import com.greg.skitracker.core.power.SensorPlan
 import com.greg.skitracker.core.replay.RawDataStore
+import com.greg.skitracker.core.settings.SettingsItem
 import com.greg.skitracker.designsystem.summary
 import com.greg.skitracker.core.sensors.LocationConfiguration
 import com.greg.skitracker.designsystem.AppCard
@@ -104,7 +107,9 @@ private enum class Page(val title: String) { MAIN("Einstellungen"), POWER("Akku 
 fun SettingsScreen(embedded: Boolean = false) {
     val nav = navigator
     var page by remember { mutableStateOf(Page.MAIN) }
+    var query by remember { mutableStateOf("") }
     BackHandler(page != Page.MAIN) { page = Page.MAIN }
+    BackHandler(page == Page.MAIN && query.isNotEmpty()) { query = "" }
     Column(Modifier.fillMaxSize()) {
         // Im Profil-Tab eingebettet: kein Kopf auf der Hauptseite, Unterseiten führen zurück zur Hauptseite.
         if (!embedded || page != Page.MAIN) {
@@ -114,8 +119,9 @@ fun SettingsScreen(embedded: Boolean = false) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s),
             verticalArrangement = Arrangement.spacedBy(Spacing.l),
         ) {
+            if (page == Page.MAIN) SearchField(query) { query = it }
             when (page) {
-                Page.MAIN -> MainPage { page = it }
+                Page.MAIN -> if (query.isBlank()) MainPage { page = it } else SearchResults(query, open = { page = it }, clear = { query = "" })
                 Page.POWER -> PowerPage()
                 Page.AUTOMATION -> AutomationPage()
                 Page.TEST -> TestModePage()
@@ -551,6 +557,64 @@ private fun TestModePage() {
 
 private fun granted(context: Context, permission: String) =
     ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+// MARK: Suche (wie `SettingsSearch.swift`)
+
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = query, onValueChange = onChange, modifier = Modifier.fillMaxWidth(), singleLine = true,
+        placeholder = { Text("Einstellungen durchsuchen") },
+        leadingIcon = { Icon(Icons.Filled.Search, null, tint = AppColors.textSecondary) },
+        trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, "Leeren") } },
+        shape = RoundedCornerShape(Radius.m),
+    )
+}
+
+/** Treffer: Schalter der Hauptseite direkt bedienbar, alles andere als Link an seinen Ort. */
+@Composable
+private fun SearchResults(query: String, open: (Page) -> Unit, clear: () -> Unit) {
+    val context = LocalContext.current
+    val c = context.container
+    val nav = navigator
+    val power by c.settings.power.collectAsState()
+    val source by c.settings.source.collectAsState()
+    val auto by c.autoBackup.state.collectAsState()
+    val developer = remember { context.getSharedPreferences("developer", Context.MODE_PRIVATE).getBoolean("shown", false) } ||
+        source.replayFileName != null || source.walkingTest
+    val hits = remember(query, developer) { SettingsItem.matching(query, developer).filter { it != SettingsItem.BAROMETER || c.hasBarometer } }
+    if (hits.isEmpty()) {
+        Text("Keine Einstellung zu „${query.trim()}“.", style = MaterialTheme.typography.bodyMedium, color = AppColors.textSecondary,
+            modifier = Modifier.padding(Spacing.s))
+        return
+    }
+    Group {
+        for (item in hits) when (item) {
+            SettingsItem.BAROMETER -> ToggleRow(item.title, source.usesBarometer) { on ->
+                c.settings.updateSource { it.copy(usesBarometer = on) }; c.tracking.settingsChanged()
+            }
+            SettingsItem.MOTION_ANALYSIS -> ToggleRow(item.title, power.motionAnalysis, icon = Icons.Filled.DownhillSkiing, enabled = power.profile == PowerProfile.BALANCED) { on ->
+                c.settings.updatePower { it.copy(motionAnalysis = on) }; c.tracking.settingsChanged()
+            }
+            SettingsItem.MAP_ONLINE -> ToggleRow(item.title, source.mapOnlineDetail, icon = Icons.Filled.Public) { on -> c.settings.updateSource { it.copy(mapOnlineDetail = on) } }
+            SettingsItem.AUTO_BACKUP -> ToggleRow(item.title, auto.enabled, icon = Icons.Filled.Upload) { on -> c.autoBackup.setEnabled(on) }
+            SettingsItem.POWER -> NavRow(item.title, Icons.Filled.BatteryStd, AppColors.success, power.profile.title) { open(Page.POWER) }
+            SettingsItem.AUTOMATION -> NavRow(item.title, Icons.Filled.AutoAwesome, AppColors.accent) { open(Page.AUTOMATION) }
+            SettingsItem.SENSORS_LIVE -> NavRow(item.title, Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.SensorDebug) }
+            SettingsItem.FUSION_COMPARE -> NavRow(item.title, Icons.Filled.CompareArrows, AppColors.accent) { nav.push(Screen.FusionCompare) }
+            SettingsItem.TEST_MODE -> NavRow(item.title, Icons.Filled.Science, AppColors.warning) { open(Page.TEST) }
+            else -> {
+                val where = item.page
+                if (where != null) {
+                    NavRow(item.title, Icons.Filled.Search, AppColors.accent, where.title) { open(Page.valueOf(where.name)) }
+                } else {
+                    // Aktionen der Hauptseite (Update, Backup, Version): dort zeigen, wo sie stehen
+                    NavRow(item.title, Icons.Filled.Search, AppColors.accent, "Einstellungen") { clear() }
+                }
+            }
+        }
+    }
+}
 
 // MARK: Bausteine
 

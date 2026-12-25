@@ -1,6 +1,6 @@
 # Skitag korrigieren
 
-**Stand:** iOS ✅ seit 4.0, „Neu berechnen“ seit 4.5 (Build 41) · Android ✅ seit 0.7 (Build 26), „Neu berechnen“ ⏳
+**Stand:** iOS ✅ seit 4.0, „Neu berechnen“ seit 4.5 (Build 41) · Android ✅ seit 0.7 (Build 26), „Neu berechnen“ seit 4.5 (Build 41)
 
 ## Was es tut
 Bringt einen falsch aufgezeichneten Tag in Ordnung, z. B. wenn die Heimfahrt im Auto mitgezählt hat.

@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 import kotlin.math.max
@@ -27,6 +28,8 @@ data class DayEdits(
     val trimEnd: Time? = null,
     /** Von Hand geänderte Abschnitte. */
     val kinds: List<KindChange> = emptyList(),
+    /** Höhe nur aus dem GPS, als hätte es kein Barometer gegeben (null = nein; fehlt in Backups vor 4.5). */
+    val gpsAltitudeOnly: Boolean? = null,
     /** Werte des Tages vor der ersten Korrektur, zum Zurücknehmen. */
     val original: Totals? = null,
 ) {
@@ -47,8 +50,19 @@ data class DayEdits(
         val minAltitude: Double? = null,
     )
 
-    val isEmpty: Boolean get() = trimStart == null && trimEnd == null && kinds.isEmpty()
+    val isEmpty: Boolean get() = trimStart == null && trimEnd == null && kinds.isEmpty() && !usesGpsAltitudeOnly
     val isTrimmed: Boolean get() = trimStart != null || trimEnd != null
+    val usesGpsAltitudeOnly: Boolean get() = gpsAltitudeOnly ?: false
+
+    /** Punkte so, wie sie nach den Korrekturen zählen. Danach [VerticalReanalysis] anwenden. */
+    fun adjust(points: List<TrackPoint>): List<TrackPoint> = trim(applyAltitudeSource(points))
+
+    /** Ohne Barometer: Alle Punkte gelten als GPS-Höhe, die [VerticalReanalysis] rechnet sie dann aus den gespeicherten
+     *  GPS-Höhen neu. Hat der Tag zu wenige davon (ältere Aufzeichnungen), bleibt er, wie er ist. */
+    fun applyAltitudeSource(points: List<TrackPoint>): List<TrackPoint> {
+        if (!usesGpsAltitudeOnly || !hasGpsAltitude(points)) return points
+        return points.map { it.copy(altitudeSource = AltitudeSource.GPS) }
+    }
 
     fun trim(points: List<TrackPoint>): List<TrackPoint> {
         if (!isTrimmed) return points
@@ -70,6 +84,7 @@ data class DayEdits(
 
     /** Für das Backup (ISO 8601 wie iOS, Schlüssel sortiert). */
     fun toJson(): JsonObject = buildJsonObject {
+        if (usesGpsAltitudeOnly) put("gpsAltitudeOnly", true)
         put("kinds", buildJsonArray {
             for (k in kinds) add(buildJsonObject {
                 put("end", BackupFile.iso(k.end)); put("kind", k.kind.raw); put("start", BackupFile.iso(k.start))
@@ -107,8 +122,13 @@ data class DayEdits(
                     maxAltitude = t.num("maxAltitude"), minAltitude = t.num("minAltitude"),
                 )
             }
-            return DayEdits(o.date("trimStart"), o.date("trimEnd"), kinds, original)
+            val gpsOnly = (o["gpsAltitudeOnly"] as? JsonPrimitive)?.booleanOrNull?.takeIf { it }
+            return DayEdits(o.date("trimStart"), o.date("trimEnd"), kinds, gpsOnly, original)
         }
+
+        /** Genug brauchbare GPS-Höhen, um den Tag ohne Barometer zu rechnen. */
+        fun hasGpsAltitude(points: List<TrackPoint>, tuning: VerticalTuning = VerticalTuning.standard): Boolean =
+            points.count { it.gpsAltitude != null && tuning.usableAccuracy(it.gpsVerticalAccuracy) != null } >= tuning.referenceFixes
 
         /** Tageswerte neu aus den übrigen Punkten. */
         fun totals(points: List<TrackPoint>, tuning: SegmentTuning, end: Time?): Totals? {

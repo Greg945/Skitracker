@@ -37,7 +37,7 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
   Barometer nicht reagiert, beginnt die nächste Aufnahme gleich im GPS-Modus, statt den Ausfall erst nach einigen
   Minuten zu finden. Misst es wieder, wechselt die laufende Prüfung zurück (etwa 2–3 min im ersten Lift).
   Replays ändern das Urteil nicht.
-- **Schalter „Barometer benutzen“** (Einstellungen → Aufzeichnung; seit iOS 4.4. Standard seit iOS 4.5 **aus**, Gregs Wunsch vom 24.12.2026, auf Android noch an): Ausgeschaltet kommt die
+- **Schalter „Barometer benutzen“** (Einstellungen → Aufzeichnung; seit iOS 4.4. Standard seit iOS 4.5 **aus**, Gregs Wunsch vom 24.12.2026, auf Android seit 4.5 ebenfalls aus): Ausgeschaltet kommt die
   Höhe nur aus dem GPS, genau wie auf einem Handy ohne Barometer. Barometer und Apples absolute Höhe werden dann weder für
   Höhenmeter noch für Lift-Erkennung, Auto-Pause oder Sensorfusion benutzt, und es gibt keine Prüfung und kein Zurückwechseln.
   - Gilt sofort, auch mitten im Skitag und nach einem Neustart der App; der Wechsel geht ohne Sprung in der Höhe.

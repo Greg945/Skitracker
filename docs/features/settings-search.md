@@ -1,6 +1,6 @@
 # Einstellungen durchsuchen
 
-**Stand:** iOS ✅ seit 4.5 (Build 41) · Android ⏳
+**Stand:** iOS ✅ seit 4.5 (Build 41) · Android ✅ seit 4.5 (Build 41)
 
 ## Was es tut
 Findet jede Einstellung über ein Suchfeld, auch auf Unterseiten.
@@ -16,9 +16,11 @@ Findet jede Einstellung über ein Suchfeld, auch auf Unterseiten.
 
 ## Referenz-Code
 - iOS: `Features/Settings/SettingsSearch.swift` (Liste und Suche), `SettingsView.swift` (`row(_:)`, `searchResults`)
+- Android: `core/settings/SettingsSearch.kt`, `features/settings/SettingsScreen.kt` (`SearchResults`)
 
 ## Plattform-Unterschiede
-Keine geplant.
+Android: Aktionen der Hauptseite (Update, Backup, Version) führen als Treffer zurück auf die Hauptseite. Die Entwickler-Einträge
+findet die Suche nur, wenn der Entwickler-Bereich eingeblendet ist (auf Android versteckt).
 
 ## Tests
 `SettingsSearchTests` (Titel, Stichwörter, Umlaute, mehrere Wörter), UI-Test `testPowerSettingsAndLiveState`.
