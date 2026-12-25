@@ -6,7 +6,7 @@
 Sichert alle Skitage in eine Datei und liest sie wieder ein (Pflicht, weil Daten nur lokal liegen).
 
 ## Verhalten
-- Einstellungen → Export: JSON-Datei über das Teilen-Menü / Dateien.
+- Einstellungen → „Skitage sichern“ (seit iOS 4.83 eine eigene Seite) → Export: JSON-Datei über das Teilen-Menü / Dateien.
 - Import: Datei wählen, vorhandene Tage (gleiche ID) werden nicht doppelt angelegt. Tage, deren Punkte sich nicht lesen lassen (beschädigt
   oder aus einer neueren App), werden mit Datum gemeldet und ausgelassen (seit iOS 4.40 und Android 4.40); vorher entstand ein leerer Tag, der
   den guten Stand später aussperrte.

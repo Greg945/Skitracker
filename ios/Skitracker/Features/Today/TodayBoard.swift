@@ -200,19 +200,34 @@ struct TodayBoard: View {
                 // An der Mittelstation steigt kaum jemand aus.
                 if !lift.endsAtMiddleStation { LiftExitsRow(key: lift.key) }
             }
-            if showsLastRun { LastRunRow(runs: tracking.summary.runs.map(matched), onOpen: onOpenRuns).transition(.opacity) }
-            SpeedReadout(speed: m.currentSpeed, maxSpeed: m.maxSpeed, compact: showsLastRun)
+            // Im Lift zählt die Abfahrt davor, nicht das Tempo der Gondel.
+            if showsLastRun {
+                VStack(alignment: .leading, spacing: 0) {
+                    LastRunRow(runs: tracking.summary.runs.map(matched), onOpen: onOpenRuns)
+                    if let prompt = environment.ratingPrompt.current { RateRunRow(keys: prompt.keys) }
+                }
+                .padding(.horizontal, Spacing.m).padding(.vertical, Spacing.xs)
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                .transition(.opacity)
+            } else {
+                SpeedReadout(speed: m.currentSpeed, maxSpeed: m.maxSpeed)
+            }
             HStack(alignment: .top, spacing: Spacing.m) {
                 FigureLabel(value: "\(tracking.summary.runs.count)", title: "Abfahrten")
                     .accessibilityIdentifier("today.runs")
                 FigureLabel(value: Format.altitude(tracking.skiDescent), title: "Bergab")
-                FigureLabel(value: Format.distance(m.distance), title: "Strecke")
-                    .accessibilityIdentifier("today.distance")
+                if showsLastRun {
+                    FigureLabel(value: Format.speed(m.maxSpeed), title: "Höchsttempo")
+                } else {
+                    FigureLabel(value: Format.distance(m.distance), title: "Strecke")
+                        .accessibilityIdentifier("today.distance")
+                }
             }
         }
         .padding(.horizontal, Spacing.xs)
         .animation(Motion.enter, value: tracking.liftStatus == nil)
         .animation(Motion.enter, value: showsLastRun)
+        .animation(Motion.enter, value: environment.ratingPrompt.current)
     }
 
     /// Im Lift, beim Anstehen und in der Pause ist Zeit zum Schauen.
@@ -230,7 +245,8 @@ struct TodayBoard: View {
     @ViewBuilder
     private var moreContent: some View {
         let m = tracking.metrics, summary = tracking.summary
-        WayHomeRow()
+        // Kommt man ohne Lift heim, gibt es nichts zu beachten.
+        if environment.wayHome.info?.lift != nil || environment.wayHome.info == nil { WayHomeRow() }
         Grid(alignment: .leading, horizontalSpacing: Spacing.m, verticalSpacing: Spacing.m) {
             GridRow {
                 FigureLabel(value: "\(summary.lifts.count)", title: "Lifte")

@@ -66,7 +66,6 @@ struct SunButton: View {
             Image(systemName: sun.isOn ? "sun.max.fill" : "sun.max")
                 .foregroundStyle(sun.isOn ? Theme.accent : Theme.textPrimary)
         }
-        .buttonStyle(RoundIconButtonStyle())
         .sensoryFeedback(.selection, trigger: sun.isOn)
         .accessibilityLabel("Sonne auf den Pisten")
         .accessibilityValue(sun.isOn ? "an" : "aus")
@@ -102,7 +101,7 @@ struct SunChip: View {
         if let preview { return (String(localized: "\(SunText.time(preview)) Uhr: \(count) sonnig"), nil) }
         if s.sun.elevation <= 0 { return (String(localized: "Sonne ist weg"), "moon.stars.fill") }
         if SunService.isOvercast(environment.weather.weather, now: environment.sun.now) {
-            return (String(localized: "Bewölkt, sonst \(count) sonnig"), "cloud.fill")
+            return (String(localized: "Bewölkt"), "cloud.fill")
         }
         return (count == 1 ? String(localized: "1 Piste sonnig") : String(localized: "\(count) Pisten sonnig"), nil)
     }
@@ -163,28 +162,20 @@ struct SunSection: View {
         let preview = environment.sun.preview
         let now = environment.sun.now
         let shown = preview ?? now
+        // Nur wenn die Piste jetzt sonst in der Sonne läge (nachts oder im Schatten verdecken Wolken nichts)
+        let clouded = preview == nil && day.isSunny(at: now) && SunService.isOvercast(environment.weather.weather, now: now)
         Section {
             VStack(alignment: .leading, spacing: Spacing.m) {
-                Label(SunText.status(day, now: now, preview: preview), systemImage: day.isSunny(at: shown) ? "sun.max.fill" : "cloud.sun")
+                Label(clouded ? String(localized: "Gerade verdecken Wolken die Sonne") : SunText.status(day, now: now, preview: preview),
+                      systemImage: clouded ? "cloud.fill" : day.isSunny(at: shown) ? "sun.max.fill" : "cloud.sun")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(Theme.textPrimary)
                     .accessibilityIdentifier("map.detail.sunStatus")
                 if !day.shares.isEmpty { SunDayBar(day: day, now: shown) }
-                // Nur wenn die Piste jetzt sonst in der Sonne läge (nachts oder im Schatten verdecken Wolken nichts)
-                if preview == nil, day.isSunny(at: now), SunService.isOvercast(environment.weather.weather, now: now) {
-                    Banner(text: String(localized: "Gerade verdecken Wolken die Sonne."), systemImage: "cloud.fill", tint: Theme.accent)
-                }
-                StatGrid {
-                    StatCell(title: "Sonne heute", value: Format.hoursMinutes(day.total))
-                    StatCell(title: preview == nil ? "Jetzt in der Sonne" : "Dann in der Sonne",
-                             value: "\(Int((day.share(at: shown) * 100).rounded())) %", detail: "der Pistenlänge")
-                }
             }
             .padding(.vertical, Spacing.xs)
         } header: {
             Text("Sonne heute")
-        } footer: {
-            Text("Berechnet aus Sonnenstand und Bergschatten, ohne Wolken. Sonnig heißt: mindestens die halbe Piste liegt in der Sonne.")
         }
     }
 }

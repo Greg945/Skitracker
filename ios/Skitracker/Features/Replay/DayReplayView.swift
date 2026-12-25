@@ -43,8 +43,9 @@ struct DayReplayView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.visible, for: .navigationBar)
         .task {
-            points = environment.repository.points(of: day)
-            segments = environment.repository.segments(of: day)
+            let track = await environment.repository.track(of: day)
+            segments = track.segments
+            points = track.points
         }
         .task(id: playing) { await play() }
         .onDisappear { playing = false }

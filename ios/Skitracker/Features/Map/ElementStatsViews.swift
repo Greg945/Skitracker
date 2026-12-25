@@ -47,21 +47,19 @@ struct ElementHeroCard: View {
                     .accessibilityIdentifier("map.detail.sun")
             }
             if let stats {
-                status(ridden: !stats.rides.isEmpty)
                 if stats.rides.isEmpty {
+                    status
                     HStack(spacing: Spacing.m) { factFigures }
                         .insetPanel(padding: Spacing.m)
                 } else {
-                    HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
-                        Text("\(stats.count)×")
-                            .appText(.hero)
-                            .foregroundStyle(Theme.textPrimary)
-                            .monospacedDigit()
+                    HStack(spacing: Spacing.s) {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.success)
+                        Text("\(stats.count)× gefahren").foregroundStyle(Theme.textPrimary)
                             .accessibilityIdentifier("map.detail.count")
-                        Text(stats.dayCount == 1 ? "an 1 Tag" : "an \(stats.dayCount) Tagen")
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.textSecondary)
+                        Text(stats.dayCount == 1 ? "an 1 Tag" : "an \(stats.dayCount) Tagen").foregroundStyle(Theme.textSecondary)
                     }
+                    .font(.subheadline.weight(.bold))
+                    .monospacedDigit()
                     HStack(spacing: Spacing.m) { figures(stats) }
                         .insetPanel(padding: Spacing.m)
                 }
@@ -74,14 +72,11 @@ struct ElementHeroCard: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// „Schon gefahren“ bzw. „Noch nicht gefahren“.
-    private func status(ridden: Bool) -> some View {
-        Label(ridden ? "Schon gefahren" : "Noch nicht gefahren",
-              systemImage: ridden ? "checkmark.circle.fill" : "circle.dashed")
+    private var status: some View {
+        Label("Noch nicht gefahren", systemImage: "circle.dashed")
+            .labelStyle(CompactLabelStyle())
             .font(.subheadline.weight(.bold))
-            .foregroundStyle(ridden ? Theme.success : Theme.textSecondary)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(ridden ? "Schon gefahren" : "Noch nicht gefahren")
+            .foregroundStyle(Theme.textSecondary)
             .accessibilityIdentifier("map.detail.status")
     }
 
@@ -114,14 +109,15 @@ struct ElementHeroCard: View {
 
     private var title: String {
         switch selection {
-        case .piste(let p): p.title
+        // Die Nummer steht schon links im Kreis
+        case .piste(let p): p.name.flatMap { $0 == p.ref ? nil : $0 } ?? p.title
         case .lift(let l): l.title
         }
     }
 
     private var subtitle: String {
         switch selection {
-        case .piste(let p): "Piste · \(p.difficulty.title)"
+        case .piste(let p): p.isConnection ? String(localized: "Verbindung · \(p.difficulty.title)") : "Piste · \(p.difficulty.title)"
         case .lift(let l): l.kind.title
         }
     }

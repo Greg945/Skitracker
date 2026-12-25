@@ -26,6 +26,9 @@ struct LockScreenPaceTests {
     @Test func changesOfActivityAndRecordsComeAtOnce() {
         #expect(pace.shouldUpdate(from: value(18, "lift"), to: value(18, "run"), elapsed: 3))
         #expect(pace.shouldUpdate(from: value(60, max: 60), to: value(61, max: 61), elapsed: 3))
+        var asked = value(18, "lift")
+        asked.rating = "piste:13 0"
+        #expect(pace.shouldUpdate(from: value(18, "lift"), to: asked, elapsed: 3))
     }
 
     /// Eine Liftfahrt von 8 Minuten mit schwankendem Tempo braucht höchstens drei Meldungen pro Minute.

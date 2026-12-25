@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 /// Summen, Rekorde, Pisten-Sammlung und Wartezeiten über alle Skitage, dazu je Tag das grobe
 /// Tagesrelief für die Liste. Einmal berechnet, von „Berg“ und „Saison“ genutzt.
@@ -15,10 +16,11 @@ struct SeasonTotals {
 
     /// Testmodus-Tage (Gehen) zählen nicht in Summen und Rekorden, bekommen aber ein Relief.
     @MainActor
-    static func compute(days: [SkiDayRecord], environment: AppEnvironment) -> SeasonTotals {
+    static func compute(days: [SkiDayRecord], environment: AppEnvironment) async -> SeasonTotals {
+        await environment.repository.prepareSegments(of: days)
         var t = SeasonTotals()
         var inputs: [RecordBook.DayInput] = []
-        for day in days {
+        for day in days where day.modelContext != nil {   // inzwischen gelöscht
             let segments = environment.repository.segments(of: day)
             t.reliefs[day.id] = DayRelief.samples(segments: segments)
             guard day.mode == .ski else { continue }
@@ -31,9 +33,11 @@ struct SeasonTotals {
             inputs.append(.init(id: day.id, date: day.startDate, segments: segments, maxAltitude: day.maxAltitude,
                                 descent: day.descent))
         }
-        t.records = RecordBook(days: inputs)
-        t.waits = WaitTimes(days: inputs)
-        if let resort = environment.defaultResort { t.collection = PisteCollection(resort: resort, records: t.records) }
+        let all = inputs, resort = environment.defaultResort
+        (t.records, t.waits, t.collection) = await Task.detached(priority: .userInitiated) {
+            let records = RecordBook(days: all)
+            return (records, WaitTimes(days: all), resort.map { PisteCollection(resort: $0, records: records) })
+        }.value
         return t
     }
 }

@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// Vorschau des Teilen-Bilds eines Skitags und Teilen-Knopf (Nachrichten, WhatsApp, Fotos …).
@@ -35,13 +36,14 @@ struct ShareDayView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Fertig") { dismiss() } }
             }
-            .task { image = render() }
+            .task { image = await render() }
         }
     }
 
-    private func render() -> UIImage? {
-        let points = environment.repository.points(of: day)
-        let segments = environment.repository.segments(of: day)
+    private func render() async -> UIImage? {
+        let track = await environment.repository.track(of: day)
+        guard day.modelContext != nil else { return nil }
+        let points = track.points, segments = track.segments
         let card = ShareCard(day: ShareCard.Info(day: day, segments: segments,
                                                  resortName: environment.resort(id: day.resortID)?.manifest.name),
                              points: points, segments: segments)

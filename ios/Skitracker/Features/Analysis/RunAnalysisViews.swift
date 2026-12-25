@@ -1,4 +1,5 @@
 import Charts
+import SwiftData
 import SwiftUI
 
 extension Color {
@@ -319,20 +320,33 @@ struct RunAnalysisSection<Figures: View>: View {
             }
         }
         .task(id: segment.id) {
-            points = data?.points ?? environment.repository.points(of: day)
-            daySegments = data?.segments ?? environment.repository.segments(of: day)
+            if let data {
+                points = data.points
+                daySegments = data.segments
+            } else {
+                let track = await environment.repository.track(of: day)
+                guard !Task.isCancelled, day.modelContext != nil else { return }
+                points = track.points
+                daySegments = track.segments
+            }
             // Abschnitt passt nicht (mehr) zu den Punkten: nichts zeigen statt abstürzen.
             guard points.indices.contains(segment.endIndex), segment.startIndex <= segment.endIndex else {
                 samples = []; fastest = nil; technique = nil; motion = nil
                 return
             }
             let range = segment.startIndex...segment.endIndex
-            samples = ElevationProfile.samples(points, range: range)
-            fastest = segment.kind == .run ? SpeedHeatmap.fastestIndex(points, range: range) : nil
-            technique = segment.kind == .run ? TurnAnalysis.analyze(points[range]) : nil
-            let mode = day.mode
-            motion = segment.kind == .run
-                ? MotionTechnique.analyze(segment, in: points, tuning: mode.trackingTuning.motion) : nil
+            let all = points, segment = segment, isRun = segment.kind == .run, tuning = day.mode.trackingTuning.motion
+            let result = await Task.detached(priority: .userInitiated) {
+                (samples: ElevationProfile.samples(all, range: range),
+                 fastest: isRun ? SpeedHeatmap.fastestIndex(all, range: range) : nil,
+                 technique: isRun ? TurnAnalysis.analyze(all[range]) : nil,
+                 motion: isRun ? MotionTechnique.analyze(segment, in: all, tuning: tuning) : nil)
+            }.value
+            guard !Task.isCancelled else { return }
+            samples = result.samples
+            fastest = result.fastest
+            technique = result.technique
+            motion = result.motion
             if let fused { motion?.refineJumps(with: fused) }
         }
         figures
@@ -348,7 +362,8 @@ struct RunAnalysisSection<Figures: View>: View {
                     }
                 }
                 RunProfileChart(samples: samples, fastest: fastest, jumps: motion?.jumps ?? [], selection: $selection)
-                    .padding(.top, Spacing.xxl + Spacing.l)   // Platz für die Werte über dem Diagramm
+                    .padding(.top, Spacing.s)   // die Werte der gewählten Stelle legen sich über die Überschrift
+                    .zIndex(1)
             }
             .card()
         }

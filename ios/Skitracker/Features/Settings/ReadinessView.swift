@@ -14,13 +14,11 @@ struct ReadinessView: View {
             if let input {
                 let check = ReadinessCheck(input)
                 header(check)
-                VStack(spacing: 0) {
-                    ForEach(check.items) { item in
-                        row(item, input)
-                        if item != check.items.last { Divider().overlay(Theme.stroke) }
-                    }
+                let open = check.items.filter { $0.level != .good }, good = check.items.filter { $0.level == .good }
+                if !open.isEmpty { rows(open, input).card(padding: Spacing.m) }
+                if !good.isEmpty {
+                    FoldCard("In Ordnung", summary: "\(good.count)", identifier: "readiness.good", isOpen: open.isEmpty) { rows(good, input) }
                 }
-                .card(padding: Spacing.m)
                 Button { openURL(URL(string: UIApplication.openSettingsURLString)!) } label: {
                     Label("iOS-Einstellungen für Skitracker", systemImage: "gear")
                 }
@@ -32,6 +30,15 @@ struct ReadinessView: View {
         .navigationTitle("Startklar?")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: scenePhase) { await collect() }   // auch nach dem Rückweg aus den iOS-Einstellungen
+    }
+
+    private func rows(_ items: [ReadinessCheck.Item], _ input: ReadinessCheck.Input) -> some View {
+        VStack(spacing: 0) {
+            ForEach(items) { item in
+                row(item, input)
+                if item != items.last { Divider().overlay(Theme.stroke) }
+            }
+        }
     }
 
     private func header(_ check: ReadinessCheck) -> some View {
@@ -146,8 +153,8 @@ struct ReadinessView: View {
                 : String(localized: "„Genauer Standort“ ist aus, so werden keine Abfahrten erkannt.")
             }
         case .mode:
-            return i.replayMode ? String(localized: "Testmodus: Es läuft ein Replay statt der Sensoren. Einstellungen → Testmodus → Datenquelle.")
-                : i.walkingTest ? String(localized: "„Test beim Gehen“ ist an, der Tag zählt dann nicht. Einstellungen → Testmodus.")
+            return i.replayMode ? String(localized: "Testmodus: Es läuft ein Replay statt der Sensoren. Einstellungen → Entwickler → Testmodus.")
+                : i.walkingTest ? String(localized: "„Test beim Gehen“ ist an, der Tag zählt dann nicht. Einstellungen → Entwickler → Testmodus.")
                 : String(localized: "Kein Testmodus an.")
         case .storage:
             guard let free = i.freeSpace else { return String(localized: "Unbekannt.") }
@@ -176,7 +183,7 @@ struct ReadinessView: View {
             return good ? String(localized: "Beendet iOS die App, geht der Skitag von selbst weiter.")
                 : String(localized: "Beendet iOS die App, musst du sie selbst wieder öffnen. Einstellungen → Automatik & Sicherheit → „Nach Abbruch weiter aufzeichnen“.")
         case .backup:
-            return good ? String(localized: "Aktuell genug.") : String(localized: "Schon lange keine Kopie außerhalb der App. Einstellungen → Deine Skitage sichern → Exportieren.")
+            return good ? String(localized: "Aktuell genug.") : String(localized: "Schon lange keine Kopie außerhalb der App. Einstellungen → Skitage sichern.")
         }
     }
 }

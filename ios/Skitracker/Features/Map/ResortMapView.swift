@@ -154,7 +154,6 @@ struct ResortMapView: UIViewRepresentable {
         map.delegate = context.coordinator
         map.logoView.isHidden = true
         map.compassViewPosition = .topRight
-        map.showsScale = true
         // Weltkarte: ganz herauszoomen erlaubt (offline grob, online genau).
         map.minimumZoomLevel = 1
         map.maximumZoomLevel = 17.5
@@ -165,10 +164,6 @@ struct ResortMapView: UIViewRepresentable {
             map.setZoomLevel(UserDefaults.standard.double(forKey: "mapZoom"), animated: false)
         }
         context.coordinator.installTapRecognizer(on: map)
-        if follow != nil {
-            // Maßstab unter den Umschalter Karte/Pistenplan und die Chips
-            map.scaleBarMargins = CGPoint(x: 20, y: 160)
-        }
         if follow != nil {
             // MapLibre zeichnet Punkt, Genauigkeitskreis und Blickrichtung (Kompass) selbst und
             // misst nur, solange die Karte sichtbar ist.

@@ -109,6 +109,8 @@ final class TrackingService {
     @ObservationIgnored var onForgottenStop: (() -> Void)?
     /// Ansage im Lift über die Abfahrt davor; nil = ausgeschaltet, dann wird nichts gerechnet.
     @ObservationIgnored var announceRun: () -> ((String) -> Void)? = { nil }
+    /// Eine Abfahrt ist sicher zu Ende (Anstehen, Lift, längere Pause), auch in der Tasche: Abschnitte ab dieser Abfahrt und alle Punkte.
+    @ObservationIgnored var onRunFinished: (([Segment], [TrackPoint]) -> Void)?
     /// Der Tag wurde von selbst beendet (Mitteilung).
     @ObservationIgnored var onAutoStop: ((AutoStopRule.Reason) -> Void)?
     /// Erkennt Talfahrten mit der Bahn, damit sie nicht als Abfahrt zählen.
@@ -199,6 +201,8 @@ final class TrackingService {
     /// Wann im Lift als Nächstes nach einer Abfahrt zum Ansagen gesehen wird, und wie oft noch.
     @ObservationIgnored private var pendingAnnouncement: (at: Date, tries: Int)?
     @ObservationIgnored private var announcedRun: Date?
+    @ObservationIgnored private var pendingFinish: (at: Date, tries: Int)?
+    @ObservationIgnored private var finishedRun: Date?
     @ObservationIgnored private var lastMovement: Date?
     @ObservationIgnored private var leftResortAt: Date?
     @ObservationIgnored private var lastAutoStopCheck = Date.distantPast
@@ -428,6 +432,8 @@ final class TrackingService {
         remindedToStop = false
         pendingAnnouncement = nil
         announcedRun = nil
+        pendingFinish = nil
+        finishedRun = nil
         latestLocation = nil
         reception = ReceptionMonitor()
         workingSensors = SensorSnapshot()
@@ -539,6 +545,8 @@ final class TrackingService {
             }
             pendingAnnouncement = powerState == .lift && mode == .ski
                 ? (event.timestamp + announcementTuning.delay, announcementTuning.tries) : nil
+            // Beim Umsteigen vom Anstehen in den Lift bleibt die Frage offen, erst in Fahrt verfällt sie.
+            pendingFinish = powerState != .moving && mode == .ski ? (event.timestamp + Self.finishDelay, Self.finishTries) : nil
         }
         if let point = engine.process(event) {
             dayPoints.append(point)
@@ -555,6 +563,7 @@ final class TrackingService {
         }
         if Date.now.timeIntervalSince(lastLogSummary) >= Self.logInterval { logSummary() }
         checkAnnouncement(at: event.timestamp)
+        checkFinishedRun(at: event.timestamp)
         checkAutoStop(at: event.timestamp)
         checkAutoSave()
         sampleBattery()
@@ -662,6 +671,21 @@ final class TrackingService {
         guard run.start != announcedRun else { return }
         announcedRun = run.start
         announce(run.text)
+    }
+
+    /// Alle 20 s nachsehen, bis die Abfahrt fest zu Ende ist, höchstens 4 Minuten je Halt.
+    private static let finishDelay: TimeInterval = 20, finishTries = 12
+
+    private func checkFinishedRun(at time: Date) {
+        guard let onRunFinished, let pending = pendingFinish, time >= pending.at else { return }
+        pendingFinish = nil
+        let segments = detectSegments()
+        guard let index = RatingPrompt.finishedRun(in: segments), segments[index].start != finishedRun else {
+            if pending.tries > 1 { pendingFinish = (time + Self.finishDelay, pending.tries - 1) }
+            return
+        }
+        finishedRun = segments[index].start
+        onRunFinished(Array(segments[index...]), dayPoints)
     }
 
     private var isOnMountain: Bool {

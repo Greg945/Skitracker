@@ -32,6 +32,7 @@ final class CrewLiveUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["crewLive.friend.Lena"].firstMatch.waitForExistence(timeout: 5))
 
         // Unsichtbar
+        openSharing(app)
         app.switches["crewLive.share"].firstMatch.switches.firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Du bist unsichtbar"].waitForExistence(timeout: 5))
         attach(app, "L3-Unsichtbar")
@@ -71,7 +72,16 @@ final class CrewLiveUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["friend.noStats"].firstMatch.waitForExistence(timeout: 5))
         attach(app, "F4-Jonas-ohne-Werte")
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        openSharing(app)
         XCTAssertTrue(app.switches["crewLive.shareStats"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// Klappt „Was die Crew sieht“ auf.
+    @MainActor
+    private func openSharing(_ app: XCUIApplication) {
+        let sharing = app.buttons["crewLive.sharing"].firstMatch
+        for _ in 0..<4 where !(sharing.exists && sharing.isHittable) { app.swipeUp() }
+        sharing.tap()
     }
 
     /// Bestenliste, Bewertungen der Freunde im Pistenblatt, selbst bewerten.
@@ -92,6 +102,7 @@ final class CrewLiveUITests: XCTestCase {
         row.tap()
         let star = app.buttons["rating.star.4"].firstMatch
         XCTAssertTrue(app.descendants(matching: .any)["map.detail"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Bewertungen"].firstMatch.tap()
         for _ in 0..<5 where !(star.exists && star.isHittable) { app.swipeUp() }
         XCTAssertTrue(app.descendants(matching: .any)["rating.friend.Mia"].firstMatch.waitForExistence(timeout: 5))
         star.tap()

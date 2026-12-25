@@ -36,6 +36,8 @@ final class AppEnvironment {
     let crewLive: CrewLiveService
     /// Deine Pisten-Bewertungen.
     let ratings: RatingStore
+    /// Fragt nach jeder Abfahrt nach Sternen.
+    let ratingPrompt: RatingPromptService
     @ObservationIgnored private var crewUsesCompass = false
     /// Navigation auf der Piste.
     let navigation: NavigationService
@@ -124,6 +126,7 @@ final class AppEnvironment {
             : CrewLiveService(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
         ratings = RatingStore(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
         backup.ratings = ratings
+        ratingPrompt = RatingPromptService(defaults: settingsStore)
         navigation = NavigationService(defaults: inMemory ? Self.testDefaults() : defaults)
         mapSettings = MapSettings(defaults: inMemory ? Self.testDefaults() : defaults)
         power = PowerSettingsStore(defaults: inMemory ? Self.testDefaults() : defaults)
@@ -200,7 +203,9 @@ final class AppEnvironment {
         }
         tracking.log = { [recordingLog] in recordingLog.add($0, $1) }
         if !inMemory { systemReports = SystemReports(log: recordingLog) }
+        connectRatings(notifies: !inMemory)
         tracking.onBegan = { [weak self] in
+            self?.ratingPrompt.reset()
             guard !inMemory, modeSettings.replayFileName == nil else { return }
             Task {
                 await RecordingGuard.requestNotifications()
@@ -209,6 +214,7 @@ final class AppEnvironment {
         }
         tracking.onDayFinished = { [weak self, power] _ in
             self?.recordingGuard.end()
+            self?.ratingPrompt.reset()
             if power.power.maximumForDay != nil { power.power.maximumForDay = nil }
             self?.liveActivity.end()
             Task {
@@ -234,8 +240,47 @@ final class AppEnvironment {
         }
         autoStart = AutoStartService(tracking: tracking, settings: power, zones: loaded.first.map(AutoStartRule.zones(for:)) ?? [])
         autoStart.lastDayStart = { [repository] in ((try? repository.allDays()) ?? []).first { $0.mode == .ski }?.startDate }
+        autoStart.onRate = { [weak self] key, stars in
+            if let stars { self?.ratings.rate(key, stars: stars) } else { self?.router.tab = .today }
+        }
         autoStart.log = { [recordingLog] in recordingLog.add(.day, $0) }
         connectCrew()
+    }
+
+    // MARK: Bewerten nach der Abfahrt
+
+    private func connectRatings(notifies: Bool) {
+        let prompt = ratingPrompt, tracking = tracking!
+        prompt.rated = { [ratings] in Set(ratings.book.ratings.keys) }
+        if notifies {
+            // Bei offener App stehen die Sterne schon auf der Tafel.
+            prompt.notify = { [settings] piste in
+                if !tracking.isUIVisible, settings.replayFileName == nil { RatingPromptService.send(piste) }
+            }
+            prompt.withdraw = { RatingPromptService.remove() }
+        }
+        tracking.onRunFinished = { [weak self] segments, points in
+            guard let self, let resort = self.defaultResort else { return }
+            let descent = tracking.liveMetrics.descent
+            Task {
+                await prompt.runFinished(segments, points: points, descent: descent, resort: resort)
+                self.updateLockScreen()
+            }
+        }
+        RatePisteIntent.onRate = { [ratings] key, stars in ratings.rate(key, stars: stars) }
+    }
+
+    /// Für die Anzeige am Sperrbildschirm: welche Piste gerade gefragt ist, mit deinen Sternen.
+    private var lockScreenRating: SkiDayActivity.Rating? {
+        guard let key = ratingPrompt.lockScreenKey, let piste = defaultResort?.piste(forGroup: key) else { return nil }
+        let color: SkiDayActivity.PisteColor = switch piste.difficulty.mapColor {
+        case Theme.pisteBlue: .blue
+        case Theme.pisteRed: .red
+        case Theme.pisteBlack: .black
+        case Theme.pisteOrange: .orange
+        default: .grey
+        }
+        return .init(piste: key, number: piste.ref ?? "–", color: color, stars: ratings.book.ratings[key]?.stars)
     }
 
     // MARK: Live-Crew
@@ -250,7 +295,11 @@ final class AppEnvironment {
         live.onStateChanged = { [weak self] in self?.updateCrewWatching() }
         live.onFriendFall = { friend, time in FallNotifier.notify(friend: friend.name, time: time) }
         live.ownRatings = { [ratings] in ratings.shared }
-        ratings.onChanged = { live.ratingsChanged() }
+        ratings.onChanged = { [weak self] in
+            live.ratingsChanged()
+            self?.ratingPrompt.ratingsChanged()
+            self?.updateLockScreen()
+        }
         crew.hasLiveCrew = { live.isMember }
         tracking.onHeartbeat = { [weak self] in
             live.tick()
@@ -264,18 +313,25 @@ final class AppEnvironment {
     /// Alle paar Sekunden während der Aufzeichnung, auch in der Tasche: Sperrbildschirm, Navigation, Heimweg.
     private func heartbeat() {
         guard tracking.isRecording else { return }
+        ratingPrompt.update(descent: tracking.liveMetrics.descent)
+        updateLockScreen()
+        guard let point = tracking.latestLocation?.coordinate else { return }
+        // Bei sichtbarer Karte führt „Heute“ die Navigation mit jedem Punkt selbst.
+        if !tracking.isUIVisible { navigation.update(location: point) }
+        Task { await updateWayHome(location: point) }
+    }
+
+    private func updateLockScreen() {
+        guard tracking.isRecording else { return }
         let activity: SkiDayActivity.Activity = switch tracking.powerState {
         case .moving: .run
         case .lift: .lift
         case .stationary: .pause
         }
         let speed = activity == .pause ? 0 : tracking.liveSpeed
-        liveActivity.update(.init(speed: Int((speed * 3.6).rounded()), maxSpeed: Int((tracking.liveMaxSpeed * 3.6).rounded()), activity: activity),
+        liveActivity.update(.init(speed: Int((speed * 3.6).rounded()), maxSpeed: Int((tracking.liveMaxSpeed * 3.6).rounded()), activity: activity,
+                                  rating: activity == .run ? nil : lockScreenRating),
                             start: tracking.activeDay?.startDate ?? .now, canStart: tracking.isUIVisible)
-        guard let point = tracking.latestLocation?.coordinate else { return }
-        // Bei sichtbarer Karte führt „Heute“ die Navigation mit jedem Punkt selbst.
-        if !tracking.isUIVisible { navigation.update(location: point) }
-        Task { await updateWayHome(location: point) }
     }
 
     /// Heimweg neu rechnen (der Dienst drosselt selbst). Auf der Liftfahrt gilt der Stand von der Talstation weiter:
@@ -361,6 +417,7 @@ final class AppEnvironment {
             let refreshed = await repository.refreshOutdatedDays()
             if refreshed > 0 { recordingLog.add(.app, "\(refreshed) gespeicherte Tage mit der neuen Erkennung ausgewertet") }
         }
+        await repository.prepareSegments(of: (try? repository.allDays()) ?? [])
         if crewLive.isMember { await refreshCrewStats() }
         // Navigationsnetz und Beispielfreund im Hintergrund vorbereiten (offline, ein paar ms).
         if let resort = defaultResort {

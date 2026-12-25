@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// Wählt die Kartenansicht: MapLibre mit Offline-Basiskarte, wenn Metal verfügbar ist (jedes
@@ -37,6 +38,9 @@ struct ResortMap: View {
 
 /// Quellenangabe (Pflicht laut ODbL), klein über der Karte.
 struct MapAttribution: View {
+    /// Ausführlich stehen die Quellen in den Einstellungen.
+    static let short = "© OpenStreetMap · OpenSkiMap"
+    static let online = short + " · OpenFreeMap © OpenMapTiles"
     let text: String
     var body: some View {
         Text(text)
@@ -78,7 +82,7 @@ struct DayMapView: View {
                     }
                     VStack(spacing: Spacing.s) {
                         if highlight?.kind == .run { SpeedLegend().padding(.horizontal) }
-                        MapAttribution(text: resort.manifest.attribution)
+                        MapAttribution(text: MapAttribution.short)
                     }
                 }
             } else {
@@ -88,8 +92,14 @@ struct DayMapView: View {
         .navigationTitle(highlight == nil ? "Karte" : "Abfahrt auf der Karte")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            let points = data?.points ?? environment.repository.points(of: day)
-            let segments = data?.segments ?? environment.repository.segments(of: day)
+            let points: [TrackPoint], segments: [Segment]
+            if let data {
+                (points, segments) = (data.points, data.segments)
+            } else {
+                let stored = await environment.repository.track(of: day)
+                guard !Task.isCancelled, day.modelContext != nil else { return }
+                (points, segments) = (stored.points, stored.segments)
+            }
             track = MapTrack(points: points, segments: segments, revision: points.count,
                              highlight: highlight.map { $0.startIndex...$0.endIndex }, heatmap: highlight?.kind == .run,
                              topSpeed: highlight == nil ? (data == nil ? day.maxSpeed : segments.map(\.maxSpeed).max()) : nil)
@@ -124,7 +134,6 @@ struct LocateButton: View {
             Image(systemName: icon)
                 .foregroundStyle(mode == .off ? Theme.textPrimary : Theme.accent)
         }
-        .buttonStyle(RoundIconButtonStyle())
         .accessibilityLabel(label)
         .accessibilityIdentifier("map.locate")
     }

@@ -43,75 +43,83 @@ struct SettingsView: View {
                 guard !environment.tracking.isRecording else { return }
                 await environment.updates.checkIfDue(after: UpdateService.settingsInterval)
             }
-            .fileExporter(isPresented: $showExporter, document: exportDocument,
-                          contentType: .json, defaultFilename: BackupService.suggestedFileName()) { result in
-                if case .failure(let error) = result { backupMessage = error.localizedDescription }
-                else { backupMessage = "Backup gespeichert."; environment.autoBackup.noteExport() }
-            }
-            .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { result in
-                importBackup(result)
-            }
     }
 
+    private var backupPage: some View {
+        SettingsPage(title: "Skitage sichern") {
+            BackupSection(message: $backupMessage, isImporting: isImporting, onExport: exportBackup) { showImporter = true }
+        }
+        .fileExporter(isPresented: $showExporter, document: exportDocument,
+                      contentType: .json, defaultFilename: BackupService.suggestedFileName()) { result in
+            if case .failure(let error) = result { backupMessage = error.localizedDescription }
+            else { backupMessage = "Backup gespeichert."; environment.autoBackup.noteExport() }
+        }
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { importBackup($0) }
+    }
+
+    /// Fünf Gruppen nach Frage: Was misst sie? Was meldet sie? Wo ist Zuhause? Meine Daten. Die App selbst.
     @ViewBuilder
     private var allSections: some View {
-        row(.update)
+        // Oben nur, wenn es wirklich etwas Neues gibt
+        if environment.updates.available != nil { UpdateSection() }
 
-        Section {
+        Section("Skitag") {
             row(.readiness)
             row(.power)
             row(.automation)
+        }
+
+        Section("Nach der Abfahrt") {
+            row(.ratingReminder)
+            row(.runVoice)
             row(.lockScreen)
-            row(.barometer)
-        } header: {
-            Text("Aufzeichnung")
-        } footer: {
-            Text(environment.settings.usesBarometer
-                 ? "Misst das Barometer falsch, schalte es aus. Dann kommt die Höhe nur aus dem GPS, wie bei Android-Handys ohne Barometer."
-                 : "Die Höhe kommt nur aus dem GPS. Höhenmeter sind etwas ungenauer, Lifte werden ein paar Sekunden später erkannt.")
         }
 
         Section {
             row(.homeBase)
             row(.homeReminder)
             row(.navigationVoice)
-            row(.runVoice)
         } header: {
-            Text("Am Berg")
+            Text("Unterwegs")
         } footer: {
-            Text("Während der Aufzeichnung kommt eine halbe Stunde, bevor der letzte Weg nach Hause schließt, eine Mitteilung. Die Ansage im Lift nennt Länge, Höhenmeter und Spitze der letzten Abfahrt, auch wenn das iPhone in der Tasche steckt.")
+            Text("Die Erinnerung kommt eine halbe Stunde, bevor der letzte Weg nach Hause schließt.")
         }
 
-        row(.backup)
-
-        Section {
+        Section("Daten und Karte") {
+            row(.backup)
             row(.mapOnline)
-        } header: {
-            Text("Karte")
-        } footer: {
-            Text("Ischgl ist ganz an Bord und braucht nie Netz. Eingeschaltet lädt die Karte außerhalb davon Straßen und Orte nach.")
         }
 
-        Section {
-            row(.sensorLab)
-            row(.sensorsLive)
-            row(.recordingLog)
-            row(.replayCheck)
-            row(.detectionLab)
-            row(.replayDiagnostics)
-            row(.fusionCompare)
-            row(.testMode)
-        } header: {
-            Text("Entwickler")
-        } footer: {
-            Text("Sensor-Labor: jeder Sensor einzeln mit Live-Kurven und CSV-Export (wie phyphox). Sensoren live: was die Aufzeichnung bekommt. Protokoll: was sie wann entschieden hat und warum sie abriss. Fusion A/B: echte Abfahrten mit Apple-Lage und mit Gyroskop rechnen und vergleichen. Dazu Replays und Testdaten.")
-        }
-
-        Section("Info") {
-            row(.signature)
-            row(.version)
+        Section("App") {
+            if environment.updates.available == nil { UpdateRow() }
             row(.whatsNew)
+            row(.signature)
             row(.sources)
+            NavigationLink { developerPage } label: {
+                SettingsRow(title: "Entwickler", systemImage: "hammer.fill", tint: Theme.lift,
+                            value: environment.settings.replayFileName != nil || environment.settings.walkingTest ? String(localized: "Testmodus an") : nil)
+            }
+            .accessibilityIdentifier("settings.developer")
+        }
+    }
+
+    private var developerPage: some View {
+        SettingsPage(title: "Entwickler") {
+            Section("Sensoren") {
+                row(.sensorLab)
+                row(.sensorsLive)
+                row(.barometer)
+            }
+            Section("Erkennung") {
+                row(.replayCheck)
+                row(.detectionLab)
+                row(.fusionCompare)
+            }
+            Section("Testen und Fehler suchen") {
+                row(.testMode)
+                row(.replayDiagnostics)
+                row(.recordingLog)
+            }
         }
     }
 
@@ -119,9 +127,7 @@ struct SettingsView: View {
     @ViewBuilder
     private var searchResults: some View {
         let hits = SettingsItem.matching(query)
-        // Diese beiden bringen ihren eigenen Abschnitt mit
-        let own: [SettingsItem] = [.update, .backup]
-        let rows = hits.filter { !own.contains($0) }
+        let rows = hits.filter { $0 != .update }   // bringt seinen eigenen Abschnitt mit
         if hits.isEmpty {
             ContentUnavailableView.search(text: query)
                 .accessibilityIdentifier("settings.search.empty")
@@ -129,15 +135,18 @@ struct SettingsView: View {
         if !rows.isEmpty {
             Section { ForEach(rows) { row($0) } }
         }
-        ForEach(hits.filter(own.contains)) { row($0) }
+        if hits.contains(.update) { UpdateSection() }
     }
 
+    /// `AnyView`, weil der Typ aller Zeilen zusammen so groß würde, dass die App beim Öffnen abstürzt (Stapelüberlauf beim
+    /// Auflösen, am iPhone gemessen).
+    private func row(_ item: SettingsItem) -> AnyView { AnyView(content(of: item)) }
+
     @ViewBuilder
-    private func row(_ item: SettingsItem) -> some View {
+    private func content(of item: SettingsItem) -> some View {
         @Bindable var settings = environment.settings
         switch item {
-        case .update:
-            UpdateSection()
+        case .update: EmptyView()   // `UpdateSection`
         case .readiness:
             NavigationLink { ReadinessView() } label: {
                 SettingsRow(title: "Startklar?", systemImage: "checklist", tint: Theme.success)
@@ -187,8 +196,16 @@ struct SettingsView: View {
                 SettingsToggleLabel(title: "Abfahrt im Lift ansagen", systemImage: "headphones", tint: Theme.accent)
             }
             .accessibilityIdentifier("settings.runVoice")
+        case .ratingReminder:
+            Toggle(isOn: Bindable(environment.ratingPrompt).reminds) {
+                SettingsToggleLabel(title: "Nach Sternen fragen", systemImage: "star.fill", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.ratingReminder")
         case .backup:
-            BackupSection(message: $backupMessage, isImporting: isImporting, onExport: exportBackup) { showImporter = true }
+            NavigationLink { backupPage } label: {
+                SettingsRow(title: "Skitage sichern", systemImage: "externaldrive.fill.badge.checkmark", tint: Theme.success)
+            }
+            .accessibilityIdentifier("settings.backup")
         case .mapOnline:
             Toggle(isOn: Bindable(environment.mapSettings).onlineDetail) {
                 SettingsToggleLabel(title: "Weltkarte online", systemImage: "globe.europe.africa", tint: Theme.accent)
@@ -236,23 +253,27 @@ struct SettingsView: View {
             }
             .accessibilityIdentifier("settings.testMode")
         case .signature:
-            LabeledContent("Signatur gültig bis",
-                           value: environment.signature.profile?.expirationDate
-                               .formatted(date: .abbreviated, time: .shortened) ?? "unbekannt")
+            SettingsRow(title: "Signatur gültig bis", systemImage: "signature", tint: Theme.accent,
+                        value: environment.signature.profile?.expirationDate.formatted(date: .abbreviated, time: .omitted) ?? "unbekannt")
                 .accessibilityIdentifier("settings.signature")
         case .version:
-            LabeledContent("Version", value: AppVersion.display)
+            SettingsRow(title: "Version", systemImage: "info.circle", tint: Theme.accent, value: AppVersion.display)
                 .accessibilityIdentifier("settings.version")
         case .whatsNew:
-            NavigationLink("Was ist neu") {
+            NavigationLink {
                 SettingsPage(title: "Was ist neu") {
                     Section("Version \(AppVersion.display), \(AppVersion.date)") {
                         ForEach(AppVersion.changes, id: \.self) { Text($0).font(.subheadline) }
                     }
                 }
+            } label: {
+                SettingsRow(title: "Was ist neu", systemImage: "sparkles", tint: Theme.accent, value: AppVersion.display)
             }
+            .accessibilityIdentifier("settings.whatsNew")
         case .sources:
-            NavigationLink("Quellen und Lizenzen") { SourcesView() }
+            NavigationLink { SourcesView() } label: {
+                SettingsRow(title: "Quellen und Lizenzen", systemImage: "doc.text", tint: Theme.accent)
+            }
         default:
             if let target = item.page {
                 NavigationLink { page(target) } label: {
@@ -499,7 +520,7 @@ private struct BackupSection: View {
         let auto = environment.autoBackup
         Section {
             Toggle(isOn: Bindable(auto).isEnabled) {
-                SettingsToggleLabel(title: "Nach jedem Skitag sichern", systemImage: "externaldrive.fill.badge.checkmark", tint: Theme.success)
+                SettingsToggleLabel(title: "Nach jedem Skitag", systemImage: "externaldrive.fill.badge.checkmark", tint: Theme.success)
             }
             .accessibilityIdentifier("settings.autoBackup")
             if let date = auto.lastBackup {
@@ -529,7 +550,7 @@ private struct BackupSection: View {
                 Text(gpxMessage).font(.footnote).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("settings.gpxResult")
             }
         } header: {
-            Text("Deine Skitage sichern")
+            Text("Automatisch und von Hand")
         } footer: {
             Text("Automatische Backups liegen in „Dateien → Auf meinem iPhone → Skitracker → Backups“ (die letzten \(AutoBackupService.keep)). Sie verschwinden, wenn du die App löschst.")
         }
@@ -583,13 +604,7 @@ struct UpdateSection: View {
                     }
                 }
                 .padding(.vertical, Spacing.xs)
-            case .checking:
-                HStack(spacing: Spacing.m) { ProgressView(); Text("Suche nach einer neuen Version …") }
-            default:
-                Button { Task { await service.check() } } label: {
-                    SettingsRow(title: "Nach Update suchen", systemImage: "arrow.triangle.2.circlepath", tint: Theme.accent, value: result(service.state))
-                }
-                .accessibilityIdentifier("update.check")
+            default: UpdateRow()
             }
         } header: {
             Text("Update")
@@ -602,6 +617,24 @@ struct UpdateSection: View {
 
     private var canUseSideStore: Bool {
         URL(string: "sidestore://").map { UIApplication.shared.canOpenURL($0) } ?? false
+    }
+}
+
+/// Eine Zeile zum Nachsehen, solange es nichts Neues gibt.
+private struct UpdateRow: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        let service = environment.updates
+        if case .checking = service.state {
+            HStack(spacing: Spacing.m) { ProgressView().frame(width: 28); Text("Suche nach einer neuen Version …") }
+        } else {
+            Button { Task { await service.check() } } label: {
+                SettingsRow(title: "Nach Update suchen", systemImage: "arrow.triangle.2.circlepath", tint: Theme.accent, value: result(service.state))
+            }
+            .foregroundStyle(Theme.textPrimary)
+            .accessibilityIdentifier("update.check")
+        }
     }
 
     private func result(_ state: UpdateService.State) -> String? {

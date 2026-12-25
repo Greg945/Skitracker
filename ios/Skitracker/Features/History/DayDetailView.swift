@@ -100,7 +100,7 @@ struct DayDetailView: View {
             Text("Alle Fahrten und Trackpunkte dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).")
         }
         .sheet(isPresented: $sharing) { ShareDayView(day: day) }
-        .sheet(isPresented: $editing, onDismiss: load) { DayEditView(day: day) }
+        .sheet(isPresented: $editing, onDismiss: { Task { await load() } }) { DayEditView(day: day) }
         .elementSheet($mapSelection, resort: mapResort, marker: $pisteMarker)
         .onChange(of: mapSelection) { _, new in showHighlight(new) }
         .onChange(of: environment.router.tab) { mapSelection = nil }
@@ -113,7 +113,7 @@ struct DayDetailView: View {
         }
         .sensoryFeedback(.selection, trigger: selectedRun)
         .sensoryFeedback(.impact(weight: .light), trigger: detent)
-        .task(id: day.id) { load() }
+        .task(id: day.id) { await load() }
     }
 
     private var mapResort: Resort? { environment.resort(id: day.resortID) ?? environment.defaultResort }
@@ -142,15 +142,16 @@ struct DayDetailView: View {
         }
     }
 
-    private func load() {
+    private func load() async {
         selectedRun = nil
         profileSelection = nil
-        let segments = environment.repository.segments(of: day)
+        let track = await environment.repository.track(of: day)
+        guard !Task.isCancelled, day.modelContext != nil else { return }
+        let segments = track.segments
         self.segments = segments
         toRate = day.mode == .ski ? RatePistesCard.unrated(segments, environment: environment) : []
-        let vertical = environment.repository.vertical(of: day)
-        points = vertical.points
-        altitudeSpans = vertical.spans
+        points = track.points
+        altitudeSpans = track.spans
         let season = SkiSeason(containing: day.startDate)
         let others = ((try? environment.repository.allDays()) ?? []).filter {
             $0.id != day.id && !$0.isActive && $0.mode == .ski && SkiSeason(containing: $0.startDate) == season
@@ -206,7 +207,7 @@ struct DayDetailView: View {
                     if let segments {
                         content(segments, DaySummary(segments: segments))
                     } else {
-                        ProgressView("Abschnitte werden berechnet …").frame(maxWidth: .infinity, minHeight: 160)
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 160)
                     }
                 }
                 .padding(.horizontal, Spacing.l)
@@ -302,7 +303,7 @@ struct DayDetailView: View {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 0) {
                     BigNumber(formatted: Format.altitude(day.descent), style: .hero)
-                    Text(resort.map { String(localized: "bergab in \($0.manifest.name)") } ?? String(localized: "bergab"))
+                    Text("bergab")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.textSecondary)
                 }
@@ -347,7 +348,8 @@ struct DayDetailView: View {
                 VStack(alignment: .leading, spacing: Spacing.s) {
                     Text("Höhenverlauf").appText(.eyebrow).foregroundStyle(Theme.textPrimary)
                     DayProfileChart(points: points, segments: segments, selection: $profileSelection)
-                        .padding(.top, Spacing.xxl + Spacing.l)   // Platz für die Werte über dem Diagramm
+                        .padding(.top, Spacing.s)   // die Werte der gewählten Stelle legen sich über die Überschrift
+                        .zIndex(1)
                     if let note = AltitudeSourceNote.text(altitudeSpans) {
                         Banner(text: note, systemImage: "barometer")
                             .accessibilityIdentifier("detail.altitudeSource")
@@ -647,21 +649,24 @@ struct SegmentDetailView: View {
         .accessibilityIdentifier("segment.detail")
         .task(id: segment.start) {
             comparison = compare()
+            let points = if let data { data.points } else { await environment.repository.track(of: day).points }
+            guard !Task.isCancelled else { return }
             if let terrain = environment.terrain(resortID: data?.resortID ?? day.resortID ?? "") {
-                slope = TopSpeedSlope(segment, points: data?.points ?? environment.repository.points(of: day), terrain: terrain)
+                slope = TopSpeedSlope(segment, points: points, terrain: terrain)
             }
-            duel = await loadDuel()
+            duel = await loadDuel(points)
         }
     }
 
-    private func loadDuel() async -> RunDuel? {
+    private func loadDuel(_ points: [TrackPoint]) async -> RunDuel? {
         guard let c = comparison else { return nil }
         let repository = environment.repository, segment = segment
-        let points = data?.points ?? repository.points(of: day)
         // Kein gespeicherter Tag = die andere Fahrt gehört zur laufenden Aufnahme.
-        let others = c.bestOtherDay == day.id ? points : (try? repository.day(id: c.bestOtherDay)).flatMap { $0 }.map(repository.points(of:)) ?? points
+        var others = points
+        if c.bestOtherDay != day.id, let other = (try? repository.day(id: c.bestOtherDay)) ?? nil { others = await repository.track(of: other).points }
+        let otherPoints = others
         return await Task.detached(priority: .userInitiated) {
-            guard let a = segment.points(on: c.key, of: points), let b = c.bestOtherSegment.points(on: c.key, of: others) else { return nil }
+            guard let a = segment.points(on: c.key, of: points), let b = c.bestOtherSegment.points(on: c.key, of: otherPoints) else { return nil }
             return RunDuel(a, against: b)
         }.value
     }

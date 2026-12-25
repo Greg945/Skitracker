@@ -97,8 +97,11 @@ struct HistoryView: View {
                 path = NavigationPath([id])
             }
             .task(id: days.map(\.id)) {
-                totals = SeasonTotals.compute(days: days, environment: environment)
-                overall = days.count == allDays.count ? totals : SeasonTotals.compute(days: allDays, environment: environment)
+                let shown = await SeasonTotals.compute(days: days, environment: environment)
+                let all = days.count == allDays.count ? shown : await SeasonTotals.compute(days: allDays, environment: environment)
+                guard !Task.isCancelled else { return }
+                totals = shown
+                overall = all
                 technique = await TechniqueTotals.compute(days: days, environment: environment)
             }
         }
@@ -159,14 +162,11 @@ struct HistoryView: View {
         PageScroll {
             if let totals, !totals.records.orderedEntries.isEmpty {
                 SectionTitle(title: "Rekorde", systemImage: "trophy.fill")
-                VStack(spacing: Spacing.m) {
-                    ForEach(totals.records.orderedEntries) { entry in
-                        NavigationLink(value: entry.dayID) { RecordTicket(entry: entry) }
-                            .buttonStyle(.pressable)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityIdentifier("stats.record.\(entry.kind.rawValue)")
-                    }
+                // Der erste Rekord groß, die anderen zu zweit nebeneinander
+                let entries = totals.records.orderedEntries
+                if let first = entries.first { record(first) { RecordTicket(entry: first) } }
+                TileLayout(columns: 2, spacing: Spacing.m) {
+                    ForEach(entries.dropFirst()) { entry in record(entry) { RecordTile(entry: entry) } }
                 }
             } else if totals != nil {
                 Text("Rekorde gibt es nach dem ersten Skitag. Testtage beim Gehen zählen nicht.")
@@ -225,6 +225,14 @@ struct HistoryView: View {
             }
             BadgesSection(collection: overall?.collection, technique: technique, totals: overall)
         }
+    }
+
+    private func record(_ entry: RecordBook.Entry, @ViewBuilder label: () -> some View) -> some View {
+        NavigationLink(value: entry.dayID, label: label)
+            .buttonStyle(.pressable)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("stats.record.\(entry.kind.rawValue)")
     }
 }
 
@@ -557,12 +565,12 @@ private struct DayRow: View {
 extension RecordBook.Entry.Kind {
     var title: String {
         switch self {
-        case .topSpeed: "Höchstgeschwindigkeit"
+        case .topSpeed: "Höchsttempo"
         case .fastestRun: "Schnellste Abfahrt (Ø)"
         case .longestRun: "Längste Abfahrt"
-        case .biggestRunDescent: "Meiste Höhenmeter in einer Abfahrt"
-        case .mostDescentDay: "Meiste Höhenmeter an einem Tag"
-        case .mostRunsDay: "Meiste Abfahrten an einem Tag"
+        case .biggestRunDescent: "Höhenmeter in einer Abfahrt"
+        case .mostDescentDay: "Höhenmeter an einem Tag"
+        case .mostRunsDay: "Abfahrten an einem Tag"
         case .highestPoint: "Höchster Punkt"
         }
     }
@@ -579,15 +587,9 @@ extension RecordBook.Entry {
     }
 }
 
-/// Ein Rekord als Liftticket: Abriss links mit Symbol, rechts Titel, Wert und Datum.
-struct RecordTicket: View {
-    let entry: RecordBook.Entry
-
-    private var title: String { entry.kind.title }
-    private var value: String { entry.formattedValue }
-
-    private var icon: String {
-        switch entry.kind {
+extension RecordBook.Entry.Kind {
+    var systemImage: String {
+        switch self {
         case .topSpeed: "gauge.with.dots.needle.67percent"
         case .fastestRun: "hare.fill"
         case .longestRun: "ruler.fill"
@@ -596,6 +598,37 @@ struct RecordTicket: View {
         case .highestPoint: "mountain.2.fill"
         }
     }
+}
+
+/// Ein Rekord als halbe Kachel.
+private struct RecordTile: View {
+    let entry: RecordBook.Entry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            HStack {
+                IconBadge(systemImage: entry.kind.systemImage, tint: Theme.accent, size: 28)
+                Spacer()
+                Text(entry.date.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "de_AT"))))
+                    .font(.caption.weight(.bold)).monospacedDigit().foregroundStyle(Theme.textTertiary)
+            }
+            BigNumber(formatted: entry.formattedValue, style: .metricSmall)
+            Text(entry.kind.title).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                .lineLimit(2).multilineTextAlignment(.leading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .card(padding: Spacing.m)
+    }
+}
+
+/// Ein Rekord als Liftticket: Abriss links mit Symbol, rechts Titel, Wert und Datum.
+struct RecordTicket: View {
+    let entry: RecordBook.Entry
+
+    private var title: String { entry.kind.title }
+    private var value: String { entry.formattedValue }
+
+    private var icon: String { entry.kind.systemImage }
 
     var body: some View {
         HStack(spacing: 0) {

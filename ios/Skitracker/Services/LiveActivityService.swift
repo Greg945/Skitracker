@@ -53,7 +53,8 @@ final class LiveActivityService {
     }
 
     private static func value(_ s: SkiDayActivity.ContentState) -> LockScreenPace.Value {
-        .init(speed: s.speed, maxSpeed: s.maxSpeed, isRun: s.activity == .run, activity: s.activity.rawValue)
+        .init(speed: s.speed, maxSpeed: s.maxSpeed, isRun: s.activity == .run, activity: s.activity.rawValue,
+              rating: s.rating.map { "\($0.piste) \($0.stars ?? 0)" } ?? "")
     }
 
     /// Alte Anzeige weg, die nächste Meldung beginnt eine neue.

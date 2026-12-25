@@ -23,7 +23,7 @@ struct CollectionMapView: View {
                     Text(showsMissing ? "Du bist alle Pisten mit Nummer gefahren!" : "Hier leuchten deine Pisten nach der ersten Abfahrt.")
                         .font(.footnote.weight(.semibold)).foregroundStyle(Theme.textPrimary)
                 }
-                MapAttribution(text: resort.manifest.attribution)
+                MapAttribution(text: MapAttribution.short)
             }
             .card(padding: Spacing.m, raised: true)
             .padding(.horizontal, Spacing.m)

@@ -58,15 +58,17 @@ struct FinishedDayView: View {
         .background { AppBackground() }
         .presentationDragIndicator(.visible)
         .sheet(isPresented: $sharing) { ShareDayView(day: day) }
-        .task(id: day.id) { load() }
+        .task(id: day.id) { await load() }
     }
 
-    private func load() {
+    private func load() async {
         let repository = environment.repository
         let segments = repository.segments(of: day)
         relief = DayRelief.samples(segments: segments)
         if toRate.isEmpty, day.mode == .ski { toRate = RatePistesCard.unrated(segments, environment: environment) }
         let before = ((try? repository.allDays()) ?? []).filter { $0.id != day.id && !$0.isActive && $0.mode == .ski && $0.startDate < day.startDate }
+        await repository.prepareSegments(of: before)
+        guard !Task.isCancelled else { return }
         func input(_ d: SkiDayRecord, _ s: [Segment]) -> RecordBook.DayInput {
             .init(id: d.id, date: d.startDate, segments: s, maxAltitude: d.maxAltitude, descent: d.descent)
         }
@@ -74,7 +76,9 @@ struct FinishedDayView: View {
         highlights = DayHighlights.compute(day: input(day, segments), before: before.map { input($0, repository.segments(of: $0)) },
                                            countedPistes: counted)
         if let resort = environment.resort(id: day.resortID), day.edits.isEmpty {
-            suggestedEnd = DayEdits.suggestedEnd(points: repository.points(of: day), segments: segments) { resort.manifest.contains($0) }
+            let points = await repository.track(of: day).points
+            guard !Task.isCancelled else { return }
+            suggestedEnd = DayEdits.suggestedEnd(points: points, segments: segments) { resort.manifest.contains($0) }
         }
     }
 
@@ -126,7 +130,8 @@ struct FinishedDayView: View {
                 do {
                     try environment.repository.setEdits(edits, for: day)
                     message = String(localized: "Abgeschnitten. Im Tag unter „Korrigieren“ lässt es sich zurücknehmen.")
-                    withAnimation(Motion.enter) { load(); suggestedEnd = nil }
+                    withAnimation(Motion.enter) { suggestedEnd = nil }
+                    Task { await load() }
                 } catch { message = error.localizedDescription }
             } label: { Label("Heimfahrt abschneiden", systemImage: "scissors") }
                 .buttonStyle(SecondaryButtonStyle())

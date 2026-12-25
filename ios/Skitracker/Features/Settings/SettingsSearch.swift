@@ -4,7 +4,7 @@ import Foundation
 /// (Schalter direkt bedienbar), Einträge von Unterseiten als Link dorthin.
 nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
     // Hauptseite
-    case update, readiness, power, automation, lockScreen, barometer, homeBase, homeReminder, navigationVoice, runVoice, backup, mapOnline
+    case update, readiness, power, automation, ratingReminder, lockScreen, barometer, homeBase, homeReminder, navigationVoice, runVoice, backup, mapOnline
     case sensorLab, sensorsLive, recordingLog, replayCheck, detectionLab, replayDiagnostics, fusionCompare, testMode, signature, version, whatsNew, sources
     // Unterseiten
     case maximumToday, profiles, powerAdvanced, customPlan, motionAnalysis, throttleInLift, autoPause, autoSave, rawStorage
@@ -31,13 +31,14 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .readiness: "Startklar?"
         case .power: "Genauigkeit & Akku"
         case .automation: "Automatik & Sicherheit"
+        case .ratingReminder: "Nach Sternen fragen"
         case .lockScreen: "Tempo am Sperrbildschirm"
         case .barometer: "Barometer benutzen"
         case .homeBase: "Zuhause ist"
         case .homeReminder: "An den Heimweg erinnern"
         case .navigationVoice: "Navi spricht"
         case .runVoice: "Abfahrt im Lift ansagen"
-        case .backup: "Deine Skitage sichern"
+        case .backup: "Skitage sichern"
         case .mapOnline: "Weltkarte online"
         case .sensorLab: "Sensor-Labor"
         case .sensorsLive: "Sensoren live"
@@ -77,6 +78,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .readiness: "prüfen vorbereitung berechtigung standort erlaubnis check bereit"
         case .power: "batterie strom verbrauch gps profil"
         case .automation: "automatisch start stopp sturz"
+        case .ratingReminder: "bewerten bewertung piste mitteilung sperrbildschirm rating erinnerung"
         case .lockScreen: "live aktivität geschwindigkeit dynamic island"
         case .barometer: "höhe höhenmeter luftdruck gps sensor"
         case .homeBase: "ischgl samnaun hotel unterkunft heimweg"

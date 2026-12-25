@@ -568,6 +568,12 @@ Harte Regeln:
   `RatingStore` (eigene), `CrewLiveService.syncRatings` (die der Crew, eigene Server-Route und eigene Datei `crew-ratings.json`), `Features/Ratings`. Alle Bewertungen
   zusammen immer über `AppEnvironment.crewRatings` holen (mit Alex, solange er mitfährt). 452 Unit-Tests am iPhone grün, neue Bildschirme dort gezeichnet; der UI-Test
   `testRatings` ist nur kompiliert (kein Platz für den Runner). DEVICE-VERIFY: Austausch zwischen zwei echten Handys.
+- 25.12.2026: **Version 4.83 (Build 123): aufgeräumt, Sterne gleich nach der Abfahrt, schneller.** Alle Seiten am iPhone gezeichnet und verglichen.
+  Skitage in Ansichten **immer** mit `await repository.track(of:)` laden (Punkte, Abschnitte, neben dem Hauptthread, letzter Tag bleibt im Speicher), viele Tage
+  vorher mit `prepareSegments(of:)`; `points(of:)` und `vertical(of:)` blockieren und sind für Dienste und Tests. `Resort` schlägt Pisten und Lifte nach Gruppe nach.
+  Gemessen mit 24 Tagen zu je rund 14 000 Punkten (optimiert gebaut): Skitag öffnen hängt 100 statt 390 ms, Tabs rund 50 statt 110 bis 190 ms.
+  `SettingsView.row(_:)` gibt absichtlich `AnyView` zurück: Der verschachtelte Typ aller Zeilen ließ die App beim Öffnen abstürzen (Stapelüberlauf).
+  457 Unit-Tests am iPhone grün, UI-Tests nur kompiliert. DEVICE-VERIFY: Zahl der Sterne-Knöpfe in der Mitteilung, Sterne am gesperrten Bildschirm.
 
 ## Offene Fragen
 

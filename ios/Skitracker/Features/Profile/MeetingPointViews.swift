@@ -31,7 +31,7 @@ struct MeetingPointCard: View {
                     .card(fill: Theme.markerSoft)
                     .accessibilityIdentifier("crew.meet")
                 } else {
-                    Button { choosing = true } label: { Label("Treffpunkt ausmachen", systemImage: "flag.fill") }
+                    Button { choosing = true } label: { Label("Treffpunkt", systemImage: "flag.fill") }
                         .buttonStyle(SecondaryButtonStyle())
                         .accessibilityIdentifier("crew.meet.set")
                 }

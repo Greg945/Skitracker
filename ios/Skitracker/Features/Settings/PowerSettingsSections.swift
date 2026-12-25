@@ -291,7 +291,7 @@ struct AutomationSettingsSection: View {
         } header: {
             Text("Automatik")
         } footer: {
-            Text("Standard ist der Start von Hand. Auto-Start löst einmal am Tag zwischen 7 und 15 Uhr aus: an den Talstationen in Ischgl und Samnaun oder spätestens auf Idalp und Alp Trida. Auto-Stopp beendet den Tag, wenn du das Skigebiet 20 Minuten verlassen hast oder ab 15 Uhr im Tal 45 Minuten keine Bewegung war (am Berg erst ab 19 Uhr). Der Sturz-Hinweis fragt nach einem abrupten Halt aus schneller Fahrt, ob alles in Ordnung ist; er ruft nie selbst Hilfe. Beendet iOS die App während des Skitags, kann sie nur mit dem Standort „Immer“ von selbst weitermachen. Sonst kommt nach 20 Minuten eine Mitteilung.")
+            Text("Auto-Start: einmal am Tag zwischen 7 und 15 Uhr an der Talstation.\nAuto-Stopp: 20 Minuten nach dem Skigebiet oder abends nach langer Ruhe.\nSturz-Hinweis: fragt nach einem abrupten Halt nach und ruft nie selbst Hilfe.\nNach Abbruch: braucht den Standort „Immer“.")
         }
         .onChange(of: store.automation.autoStart) { _, on in
             Task {

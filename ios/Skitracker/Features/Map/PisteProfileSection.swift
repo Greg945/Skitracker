@@ -17,7 +17,7 @@ struct PisteProfileSection: View {
                 VStack(alignment: .leading, spacing: Spacing.m) {
                     if profiles.count > 1 {
                         GroupPicker(selection: $part, options: profiles.indices.map {
-                            ($0, $0 == 0 ? String(localized: "Längste") : String(localized: "Teil \($0 + 1)"))
+                            ($0, $0 == 0 ? String(localized: "Längste") : String(localized: "Variante \($0)"))
                         })
                         .accessibilityIdentifier("piste.profile.part")
                     }
@@ -41,10 +41,6 @@ struct PisteProfileSection: View {
             }
         } header: {
             Text("Höhenprofil")
-        } footer: {
-            if profiles.count > 1 {
-                Text("Diese Piste hat mehrere Stränge. „Längste“ ist die längste durchgehende Abfahrt, die anderen sind Varianten oder getrennte Stücke.")
-            }
         }
         .onChange(of: part) { selection = nil }
         .onChange(of: selection) { _, new in marker = new?.coordinate }

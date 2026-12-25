@@ -13,6 +13,9 @@ struct ElementDetailSheet: View {
     var marker: Binding<GeoPoint?> = .constant(nil)
     /// Liegt schon über der Karte, auf der die Piste markiert ist.
     var isOverMap = false
+    /// Unter dem Kopf steht immer nur eine Gruppe, sonst wird das Blatt endlos.
+    enum Page: Hashable { case info, ratings, rides }
+    @State var page = Page.info
     @State private var stats: ElementStats?
     @State private var video: PisteVideo?
     /// Sonnenzeiten der Piste heute (nur Pisten).
@@ -32,29 +35,41 @@ struct ElementDetailSheet: View {
                     VStack(spacing: Spacing.l) {
                         ElementHeroCard(selection: selection, stats: stats, facts: facts, sunDay: sunDay, rating: environment.crewRatings.summary(for: key))
                         actions
-                        if let video { PisteVideoCard(video: video).id(video) }
+                        if pages.count > 1 {
+                            GroupPicker(selection: $page, options: pages.map { ($0, title(of: $0)) })
+                                .accessibilityIdentifier("map.detail.page")
+                        }
                     }
                     .heroHeader()
                 }
                 Group {
-                    todayStatus
-                    if case .piste(let p) = selection { PisteRatingSection(piste: p) }
-                    connections
-                    if let profiles, !profiles.isEmpty { PisteProfileSection(profiles: profiles, marker: marker) }
-                    if let sunDay { SunSection(day: sunDay) }
-                    switch selection {
-                    case .piste(let p): piste(p, facts)
-                    case .lift(let l): lift(l, facts)
-                    }
-                    if let stats, !stats.rides.isEmpty {
-                        if stats.isLift { yourLiftStats(stats) } else { yourPisteStats(stats) }
-                        rides(stats)
+                    switch shownPage {
+                    case .info:
+                        todayStatus
+                        if let profiles, !profiles.isEmpty { PisteProfileSection(profiles: profiles, marker: marker) }
+                        switch selection {
+                        // Noch nie gefahren: Dann stehen Länge, Höhenmeter und Fahrzeit schon im Kopf.
+                        case .piste: if stats?.rides.isEmpty == false { piste(facts) }
+                        case .lift(let l): lift(l, facts)
+                        }
+                        connections
+                        if let sunDay { SunSection(day: sunDay) }
+                    case .ratings:
+                        if case .piste(let p) = selection { PisteRatingSection(piste: p) }
+                    case .rides:
+                        if let stats {
+                            if stats.isLift { yourLiftStats(stats) } else { yourPisteStats(stats) }
+                            rides(stats)
+                        }
                     }
                 }
                 .themedRow()
+                if shownPage == .info, let video {
+                    Section { PisteVideoCard(video: video).id(video).bareRow() }
+                }
             }
             .appScreen()
-            .navigationTitle(title)
+            .navigationTitle(shortTitle)
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: UUID.self) { id in
                 if let day = days.first(where: { $0.id == id }) { DayDetailView(day: day) }
@@ -107,6 +122,32 @@ struct ElementDetailSheet: View {
                 }
                 Spacer(minLength: 0)
             }
+        }
+    }
+
+    private var pages: [Page] {
+        var pages = [Page.info]
+        if case .piste = selection { pages.append(.ratings) }
+        if stats?.rides.isEmpty == false { pages.append(.rides) }
+        return pages
+    }
+
+    /// Wer beim Antippen einer anderen Piste auf „Fahrten“ stand, sieht dort nichts: dann die Infos.
+    private var shownPage: Page { pages.contains(page) ? page : .info }
+
+    private func title(of page: Page) -> String {
+        switch page {
+        case .info: if case .lift = selection { String(localized: "Der Lift") } else { String(localized: "Die Piste") }
+        case .ratings: String(localized: "Bewertungen")
+        case .rides: String(localized: "Deine Fahrten")
+        }
+    }
+
+    /// Der ganze Name steht groß im Kopf darunter.
+    private var shortTitle: String {
+        switch selection {
+        case .piste(let p): p.ref.map { String(localized: "Piste \($0)") } ?? p.title
+        case .lift(let l): l.ref.map { String(localized: "Lift \($0)") } ?? l.title
         }
     }
 
@@ -196,18 +237,9 @@ struct ElementDetailSheet: View {
     // MARK: Daten der Piste bzw. des Lifts
 
     @ViewBuilder
-    private func piste(_ p: Piste, _ f: ElementFacts) -> some View {
-        Section("Die Piste") {
-            LabeledContent {
-                HStack(spacing: Spacing.s) {
-                    PisteDot(color: p.difficulty.mapColor)
-                    Text(p.difficulty.title)
-                }
-            } label: {
-                Text([p.ref.map { "Nr. \($0)" }, p.name.flatMap { $0 == p.ref ? nil : $0 },
-                      p.isConnection ? "Skiweg / Verbindung" : nil].compactMap { $0 }.joined(separator: " · "))
-            }
-            StatGroup(title: "Strecke", systemImage: "ruler") {
+    private func piste(_ f: ElementFacts) -> some View {
+        Section("Zahlen") {
+            StatGrid {
                 if f.length > 0 {
                     StatCell(title: "Länge", value: Format.distance(f.length))
                         .accessibilityIdentifier("map.detail.length")
@@ -216,38 +248,30 @@ struct ElementDetailSheet: View {
                     StatCell(title: "Fahrzeit", value: "ca. \(Format.duration(t))",
                              detail: "bei Ø \(Int((ElementFacts.typicalRunSpeed * 3.6).rounded())) km/h")
                 }
-                if f.sections > 1 { StatCell(title: "Abschnitte", value: "\(f.sections)") }
-            }
-            StatGroup(title: "Gelände", systemImage: "mountain.2.fill") {
-                if let top = f.top { StatCell(title: "Start", value: Format.altitude(top)) }
-                if let bottom = f.bottom { StatCell(title: "Ziel", value: Format.altitude(bottom)) }
                 if let drop = f.drop { StatCell(title: "Höhenunterschied", value: Format.altitude(drop)) }
                 if let g = f.gradient { StatCell(title: "Ø Gefälle", value: Self.percent(g)) }
             }
+            .padding(.vertical, Spacing.xs)
         }
     }
 
     @ViewBuilder
     private func lift(_ l: Lift, _ f: ElementFacts) -> some View {
-        Section("Der Lift") {
-            LabeledContent(l.ref.map { "Nr. \($0)" } ?? "Typ", value: l.kind.title)
-            StatGroup(title: "Strecke", systemImage: "ruler") {
-                StatCell(title: "Länge", value: Format.distance(f.length))
-                    .accessibilityIdentifier("map.detail.length")
-                if let bottom = f.bottom { StatCell(title: "Tal", value: Format.altitude(bottom)) }
-                if let top = f.top { StatCell(title: "Berg", value: Format.altitude(top)) }
-                if let drop = f.drop { StatCell(title: "Höhenunterschied", value: Format.altitude(drop)) }
-                if let g = f.gradient { StatCell(title: "Ø Steigung", value: Self.percent(g)) }
-                if f.sections > 1 { StatCell(title: "Sektionen", value: "\(f.sections)") }
-            }
-            StatGroup(title: "Fahrt", systemImage: "cablecar.fill") {
+        Section("Zahlen") {
+            StatGrid {
                 if let d = f.duration { StatCell(title: "Fahrzeit", value: Format.duration(d), detail: "laut Plan") }
                 if let v = f.speed {
                     StatCell(title: "Tempo", value: Format.speed(v),
                              detail: "\(v.formatted(.number.precision(.fractionLength(1)))) m/s")
                 }
+                StatCell(title: "Länge", value: Format.distance(f.length))
+                    .accessibilityIdentifier("map.detail.length")
+                if let bottom = f.bottom { StatCell(title: "Talstation", value: Format.altitude(bottom)) }
+                if let top = f.top { StatCell(title: "Bergstation", value: Format.altitude(top)) }
+                if let drop = f.drop { StatCell(title: "Höhenunterschied", value: Format.altitude(drop)) }
                 if let c = f.capacity { StatCell(title: "Kapazität", value: "\(Int(c))", detail: "Pers./h") }
             }
+            .padding(.vertical, Spacing.xs)
             if l.heated == true || l.bubble == true {
                 LabeledContent("Ausstattung", value: [l.heated == true ? "Sitzheizung" : nil,
                                                        l.bubble == true ? "Wetterschutzhaube" : nil]
@@ -260,7 +284,7 @@ struct ElementDetailSheet: View {
 
     @ViewBuilder
     private func yourPisteStats(_ s: ElementStats) -> some View {
-        Section("Deine Werte") {
+        Section {
             StatGroup(title: "Bestwerte", systemImage: "trophy.fill") {
                 if let best = s.fastestTime { record("Schnellste Zeit", Format.duration(best.duration), best.start) }
                 if let top = s.topSpeed { record("Höchsttempo", Format.speed(top.maxSpeed), top.start) }
@@ -276,7 +300,7 @@ struct ElementDetailSheet: View {
 
     @ViewBuilder
     private func yourLiftStats(_ s: ElementStats) -> some View {
-        Section("Deine Werte") {
+        Section {
             StatGroup(title: "Warten & Fahren", systemImage: "hourglass") {
                 if let w = s.averageWait { StatCell(title: "Ø Wartezeit", value: Format.duration(w)) }
                 if let w = s.longestWait, w > 0 { StatCell(title: "Längste Wartezeit", value: Format.duration(w)) }
@@ -313,7 +337,7 @@ struct ElementDetailSheet: View {
                 }
             }
         } header: {
-            Text("Deine Fahrten")
+            Text("Alle Fahrten")
         } footer: {
             if stats.count > Self.rideLimit {
                 Text("Die letzten \(Self.rideLimit) von \(stats.count) Fahrten.")

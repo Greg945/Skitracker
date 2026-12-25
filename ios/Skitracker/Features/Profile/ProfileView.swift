@@ -41,7 +41,8 @@ struct ProfileView: View {
             .background { AppBackground() }
             .toolbar(.hidden, for: .navigationBar)
             .task(id: days.map(\.id)) {
-                totals = SeasonTotals.compute(days: days, environment: environment)
+                let new = await SeasonTotals.compute(days: days, environment: environment)
+                if !Task.isCancelled { totals = new }
             }
             .task(id: allDays.map(\.id)) { await environment.refreshCrewStats() }
         }
@@ -77,7 +78,7 @@ private struct MePage: View {
     @Environment(AppEnvironment.self) private var environment
     let totals: SeasonTotals
     let season: SkiSeason?
-    @State private var editingName = false
+    @State private var editing = false
 
     var body: some View {
         @Bindable var crew = environment.crew
@@ -86,29 +87,28 @@ private struct MePage: View {
                 HStack(spacing: Spacing.m) {
                     AvatarSticker(initial: environment.crewMe.initial, color: crew.myColor, size: 72)
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
-                        if editingName {
+                        if editing {
                             TextField("Dein Name", text: $crew.myName)
                                 .font(.system(.title2, weight: .heavy).width(.expanded))
                                 .textFieldStyle(.plain)
                                 .submitLabel(.done)
-                                .onSubmit { editingName = false }
+                                .onSubmit { withAnimation(Motion.enter) { editing = false } }
                                 .accessibilityIdentifier("profile.name")
                         } else {
-                            Button { editingName = true } label: {
-                                HStack(spacing: Spacing.xs) {
-                                    Text(crew.myName).appText(.title).foregroundStyle(Theme.textPrimary)
-                                    Image(systemName: "pencil").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
-                                }
-                            }
-                            .buttonStyle(.pressable)
-                            .accessibilityIdentifier("profile.editName")
+                            Text(crew.myName).appText(.title).foregroundStyle(Theme.textPrimary)
                         }
                         Text(totals.days == 1 ? "1 Skitag" : "\(totals.days) Skitage")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Theme.textSecondary)
                     }
+                    Spacer(minLength: 0)
+                    Button { withAnimation(Motion.enter) { editing.toggle() } } label: { Image(systemName: editing ? "checkmark" : "pencil") }
+                        .buttonStyle(RoundIconButtonStyle())
+                        .accessibilityLabel(editing ? "Fertig" : "Name und Farbe ändern")
+                        .accessibilityIdentifier("profile.editName")
                 }
-                HStack(spacing: Spacing.s) {
+                // Farbe und Name ändert man selten: erst nach dem Stift
+                if editing { HStack(spacing: Spacing.s) {
                     ForEach(CrewStore.palette, id: \.self) { hex in
                         Button { withAnimation(Motion.bouncy) { crew.myColor = hex } } label: {
                             Circle().fill(Color(hexString: hex))
@@ -122,6 +122,7 @@ private struct MePage: View {
                         .accessibilityAddTraits(hex == crew.myColor ? .isSelected : [])
                     }
                 }
+                .transition(.opacity) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .card()
@@ -187,13 +188,7 @@ private struct CrewPage: View {
                 LeaderboardCard(riders: ranked, metric: metric)
             }
 
-            Toggle(isOn: Bindable(environment.crew).showDemoFriend) {
-                Label("Beispielfreund Alex fährt mit", systemImage: "figure.skiing.downhill")
-                    .font(.subheadline.weight(.semibold))
-            }
-            .tint(Theme.cobalt)
-            .card(padding: Spacing.m)
-            .accessibilityIdentifier("crew.demoToggle")
+            CrewSharingCard()
         }
         .onAppear { environment.crew.startLive() }
         .onDisappear { environment.crew.stopLive() }

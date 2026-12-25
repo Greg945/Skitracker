@@ -19,7 +19,6 @@ nonisolated enum MapStyle {
     /// Schema), frei und ohne Schlüssel. Nur wenn in den Einstellungen erlaubt; MapLibre speichert
     /// angesehene Kacheln zwischen, dann gehen sie auch offline.
     static let onlineTileJSON = "https://tiles.openfreemap.org/planet"
-    static let onlineAttribution = "Online-Karte: OpenFreeMap © OpenMapTiles, Daten © OpenStreetMap-Mitwirkende"
 
     /// Eine Offline-Basiskarte (Protomaps-Schema) mit Zoombereich.
     struct Basemap {

@@ -14,12 +14,20 @@ struct CrewLiveSection: View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             FriendFallBanner()
             if live.isMember { memberList(live) } else { intro }
-            MeetingPointCard()
-            Button { inviting = true } label: {
-                Label(live.isMember ? "Freund einladen" : "Freunde einladen", systemImage: "qrcode")
+            // Mit Freunden sind Treffpunkt und Einladen gleich wichtig, ohne zählt nur das Einladen.
+            if live.isMember, !live.friends.isEmpty, live.meetingPoint == nil {
+                HStack(spacing: Spacing.m) {
+                    MeetingPointCard()
+                    invite("Einladen").buttonStyle(SecondaryButtonStyle())
+                }
+            } else {
+                MeetingPointCard()
+                if live.friends.isEmpty {
+                    invite(live.isMember ? "Freund einladen" : "Freunde einladen").buttonStyle(PrimaryButtonStyle())
+                } else {
+                    invite("Freund einladen").buttonStyle(SecondaryButtonStyle())
+                }
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .accessibilityIdentifier("crewLive.invite")
             if !live.isMember {
                 Button(action: paste) { Label("Einladung einfügen", systemImage: "doc.on.clipboard") }
                     .buttonStyle(SecondaryButtonStyle())
@@ -41,6 +49,11 @@ struct CrewLiveSection: View {
                             titleVisibility: .visible, presenting: removing) { member in
             Button("Entfernen", role: .destructive) { run { try await live.remove(member) } }
         }
+    }
+
+    private func invite(_ title: LocalizedStringKey) -> some View {
+        Button { inviting = true } label: { Label(title, systemImage: "qrcode") }
+            .accessibilityIdentifier("crewLive.invite")
     }
 
     private var intro: some View {
@@ -76,39 +89,9 @@ struct CrewLiveSection: View {
                     .padding(.vertical, Spacing.s)
             }
             ForEach(live.friends) { friend in
+                if friend.id != live.friends.first?.id { Divider().overlay(Theme.stroke) }
                 row(friend, live)
-                Divider().overlay(Theme.stroke)
             }
-            Toggle(isOn: .init(get: { !live.isHidden }, set: { live.setHidden(!$0) })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Meine Position teilen").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                    Text(live.isHidden ? "Du bist unsichtbar" : "Bei laufendem Skitag oder offener Karte")
-                        .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
-                }
-            }
-            .tint(Theme.cobalt)
-            .padding(.top, Spacing.m)
-            .accessibilityIdentifier("crewLive.share")
-            Toggle(isOn: Bindable(environment.crew).sharesStats) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Meine Werte zeigen").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                    Text("Skitage, Abfahrten, Tempo und Pisten in deinem Profil")
-                        .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
-                }
-            }
-            .tint(Theme.cobalt)
-            .padding(.top, Spacing.m)
-            .accessibilityIdentifier("crewLive.shareStats")
-            Toggle(isOn: Bindable(environment.ratings).isShared) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Meine Bewertungen zeigen").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                    Text("Sterne, Kommentare und gemeldeter Zustand der Pisten")
-                        .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
-                }
-            }
-            .tint(Theme.cobalt)
-            .padding(.top, Spacing.m)
-            .accessibilityIdentifier("crewLive.shareRatings")
         }
         .card(padding: Spacing.m)
     }
@@ -154,6 +137,50 @@ struct CrewLiveSection: View {
         Task {
             do { try await action() } catch { message = error.localizedDescription }
         }
+    }
+}
+
+/// Was die Crew von dir sieht, zugeklappt, weil man es selten ändert. Ist etwas aus, steht es schon in der Zeile.
+struct CrewSharingCard: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        let live = environment.crewLive
+        if live.isMember {
+            FoldCard("Was die Crew sieht", summary: summary, identifier: "crewLive.sharing") {
+                toggle("Meine Position", live.isHidden ? "Du bist unsichtbar" : "Bei laufendem Skitag oder offener Karte",
+                       isOn: .init(get: { !live.isHidden }, set: { live.setHidden(!$0) }))
+                    .accessibilityIdentifier("crewLive.share")
+                toggle("Meine Werte", "Skitage, Abfahrten, Tempo und Pisten", isOn: Bindable(environment.crew).sharesStats)
+                    .accessibilityIdentifier("crewLive.shareStats")
+                toggle("Meine Bewertungen", "Sterne, Kommentare und Zustand der Pisten", isOn: Bindable(environment.ratings).isShared)
+                    .accessibilityIdentifier("crewLive.shareRatings")
+                Divider().overlay(Theme.stroke)
+                demo
+            }
+        } else {
+            demo.card(padding: Spacing.m)
+        }
+    }
+
+    private var demo: some View {
+        toggle("Beispielfreund Alex", "Fährt zum Ausprobieren mit", isOn: Bindable(environment.crew).showDemoFriend)
+            .accessibilityIdentifier("crew.demoToggle")
+    }
+
+    private var summary: String {
+        if environment.crewLive.isHidden { return String(localized: "Unsichtbar") }
+        return environment.crew.sharesStats && environment.ratings.isShared ? String(localized: "Alles") : String(localized: "Teilweise")
+    }
+
+    private func toggle(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                Text(detail).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .tint(Theme.cobalt)
     }
 }
 

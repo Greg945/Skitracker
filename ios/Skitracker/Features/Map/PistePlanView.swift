@@ -35,6 +35,8 @@ struct PistePlanView: View {
     var centerRequest = 0
     /// Gruppe der angetippten Piste; ihre Nummern bekommen einen Ring.
     var selected: String?
+    /// Ob der eigene Standort auf dem Plan liegt. Nur dann gibt es dort den Standort-Knopf, sonst keinen Hinweis.
+    var isLocated: Binding<Bool> = .constant(false)
     var onSelect: (MapSelection) -> Void = { _ in }
     @State private var projection: PlanProjection?
     @State private var image: UIImage?
@@ -45,20 +47,13 @@ struct PistePlanView: View {
                 ZoomableImage(image: image, marker: marker, friends: friendMarkers, sunny: sunMarkers, closed: closedMarkers,
                               selected: selectedMarkers, centerRequest: centerRequest, onTap: select)
                     .accessibilityIdentifier("map.plan")
-                    .overlay {
-                        if let hint {
-                            Banner(text: hint, systemImage: "location.slash")
-                                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
-                                .padding(.horizontal, Spacing.xl)
-                                .allowsHitTesting(false)
-                        }
-                    }
             } else {
                 PlaceholderView(title: "Kein Pistenplan", systemImage: "photo",
                                 message: "Für dieses Skigebiet ist kein Pistenplan hinterlegt.")
             }
         }
         .task(id: resortID) { load() }
+        .onChange(of: marker != nil, initial: true) { _, located in isLocated.wrappedValue = located }
         .sunUpdates()
         .onAppear { environment.compass.start(); environment.crew.startLive() }
         .onDisappear { environment.compass.stop(); environment.crew.stopLive() }
@@ -142,15 +137,6 @@ struct PistePlanView: View {
         let scale = Double(image.size.width) / projection.georeference.width
         return PlanMarker(x: p.x * scale, y: p.y * scale,
                           angle: heading.map { projection.imageAngle(heading: $0, at: location) })
-    }
-
-    private var hint: String? {
-        if environment.compass.isDenied { return "Standort nicht erlaubt (Einstellungen → Datenschutz)." }
-        if projection != nil, testLocation == nil, let l = environment.compass.location,
-           projection?.covers(l) == false {
-            return "Du bist außerhalb des Pistenplans."
-        }
-        return nil
     }
 }
 

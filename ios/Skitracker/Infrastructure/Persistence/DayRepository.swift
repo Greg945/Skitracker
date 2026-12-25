@@ -1,6 +1,13 @@
 import Foundation
 import SwiftData
 
+/// Ein geladener Skitag: Punkte mit geprüfter Höhe, Zeiträume mit Höhe aus dem GPS und die Abschnitte dazu.
+nonisolated struct DayTrack: Sendable {
+    var points: [TrackPoint]
+    var spans: [VerticalReanalysis.Span]
+    var segments: [Segment]
+}
+
 /// Einziger Zugang zu gespeicherten Skitagen. Views schreiben nie direkt in SwiftData.
 final class DayRepository {
     /// Der Container muss stark gehalten werden: Ein Kontext hält ihn nicht am Leben, und ohne
@@ -8,7 +15,14 @@ final class DayRepository {
     let container: ModelContainer
     let context: ModelContext
     /// Auswertung (Abschnitte + Pisten/Lifte). Die App setzt sie mit Skigebietsdaten.
-    var analyzer = DayAnalyzer()
+    var analyzer = DayAnalyzer() { didSet { lastTrack = nil } }
+    /// Schon gelesene Abschnitte. Sie liegen als JSON im Speicher, und viele Ansichten brauchen sie von allen Tagen.
+    private var segmentCache: [UUID: (version: Int, segments: [Segment])] = [:]
+    /// Der zuletzt geladene Tag: Vom Skitag in eine Abfahrt und zurück geht es ohne neues Laden.
+    private var lastTrack: (id: UUID, track: DayTrack)?
+    private var loading: [UUID: Task<DayTrack, Never>] = [:]
+    /// Zählt bei jedem Speichern von Abschnitten hoch, damit nichts Veraltetes in den Zwischenspeicher kommt.
+    private var revision = 0
 
     /// Nutzt den Haupt-Kontext, damit `@Query` in den Ansichten Änderungen sofort sieht.
     init(container: ModelContainer) {
@@ -48,13 +62,67 @@ final class DayRepository {
 
     /// Punkte so, wie sie gespeichert sind (Backup).
     func storedPoints(of day: SkiDayRecord) -> [TrackPoint] {
-        day.chunks.sorted { $0.index < $1.index }.flatMap { TrackPointCodec.decode($0.payload) }
+        payloads(of: day).flatMap { TrackPointCodec.decode($0) }
     }
+
+    /// Die gespeicherten Blöcke in zeitlicher Reihenfolge, noch nicht gelesen.
+    func payloads(of day: SkiDayRecord) -> [Data] { day.chunks.sorted { $0.index < $1.index }.map(\.payload) }
 
     /// Gespeicherte Abschnitte, falls sie zur aktuellen Erkennung passen.
     func storedSegments(of day: SkiDayRecord) -> [Segment]? {
-        guard day.segmentsVersion == DayAnalyzer.version, let data = day.segmentsData else { return nil }
-        return try? JSONDecoder().decode([Segment].self, from: data)
+        guard day.segmentsVersion == DayAnalyzer.version else { return nil }
+        if let known = segmentCache[day.id], known.version == day.segmentsVersion { return known.segments }
+        guard let data = day.segmentsData, let segments = try? JSONDecoder().decode([Segment].self, from: data) else { return nil }
+        segmentCache[day.id] = (day.segmentsVersion, segments)
+        return segments
+    }
+
+    /// Liest die Abschnitte vieler Tage neben dem Hauptthread ein. Danach antwortet `segments(of:)` für sie sofort.
+    func prepareSegments(of days: [SkiDayRecord]) async {
+        let version = DayAnalyzer.version, start = revision
+        let open = days.compactMap { day -> (UUID, Data)? in
+            guard day.segmentsVersion == version, segmentCache[day.id] == nil, let data = day.segmentsData else { return nil }
+            return (day.id, data)
+        }
+        guard !open.isEmpty else { return }
+        let read = await Task.detached(priority: .userInitiated) {
+            open.compactMap { id, data in (try? JSONDecoder().decode([Segment].self, from: data)).map { (id, $0) } }
+        }.value
+        guard revision == start else { return }
+        for (id, segments) in read { segmentCache[id] = (version, segments) }
+    }
+
+    /// Punkte und Abschnitte eines Tages, neben dem Hauptthread gelesen und geprüft: Ein voller Skitag hat über 20 000 Punkte.
+    /// Ansichten nehmen immer diesen Weg.
+    func track(of day: SkiDayRecord) async -> DayTrack {
+        let id = day.id
+        if let lastTrack, lastTrack.id == id, !day.isActive { return lastTrack.track }
+        if let running = loading[id] { return await running.value }
+        let task = Task { await loadTrack(of: day) }
+        loading[id] = task
+        let track = await task.value
+        loading[id] = nil
+        return track
+    }
+
+    private func loadTrack(of day: SkiDayRecord) async -> DayTrack {
+        let id = day.id, start = revision, isActive = day.isActive
+        let stored = storedSegments(of: day), blocks = payloads(of: day), edits = day.edits, analyzer = analyzer(for: day)
+        let (vertical, result) = await Task.detached(priority: .userInitiated) {
+            let points = edits.adjust(blocks.flatMap { TrackPointCodec.decode($0) })
+            return (analyzer.vertical(points), stored == nil ? analyzer.analyze(points) : nil)
+        }.value
+        var segments = stored ?? []
+        if let result {
+            segments = edits.apply(to: result.segments)
+            if revision == start, day.modelContext != nil {
+                try? store(result, in: day)
+                segments = storedSegments(of: day) ?? segments
+            }
+        }
+        let track = DayTrack(points: vertical.points, spans: vertical.spans, segments: segments)
+        if !isActive, revision == start || result != nil { lastTrack = (id, track) }
+        return track
     }
 
     /// Abschnitte eines Tages; berechnet und speichert sie neu, wenn sie fehlen oder veraltet sind.
@@ -177,6 +245,10 @@ final class DayRepository {
 
     /// Speichert Abschnitte und die Zähler für die Liste.
     func store(_ result: DayAnalyzer.Result, in day: SkiDayRecord) throws {
+        revision += 1
+        segmentCache[day.id] = nil
+        loading[day.id] = nil
+        if lastTrack?.id == day.id { lastTrack = nil }
         var segments = day.edits.apply(to: result.segments)
         if segments != result.segments, let resort = result.resortID.flatMap({ _ in analyzer.resortFor(points(of: day)) }) {
             segments = DayAnalyzer.rematch(segments, original: result.segments, points: points(of: day), resort: resort)
@@ -260,6 +332,8 @@ final class DayRepository {
     }
 
     func delete(_ day: SkiDayRecord) throws {
+        segmentCache[day.id] = nil
+        if lastTrack?.id == day.id { lastTrack = nil }
         context.delete(day)
         try context.save()
     }

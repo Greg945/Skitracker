@@ -26,6 +26,9 @@ struct SkiDayLiveActivity: Widget {
                     }
                     .monospacedDigit()
                 }
+                DynamicIslandExpandedRegion(.bottom) {
+                    if let rating = context.state.rating { RatingStars(rating: rating, outline: .white) }
+                }
             } compactLeading: {
                 Image(systemName: context.state.activity.systemImage).foregroundStyle(Ink.mint)
             } compactTrailing: {
@@ -42,4 +45,5 @@ struct SkiDayLiveActivity: Widget {
 } contentStates: {
     SkiDayActivity.ContentState(speed: 47, maxSpeed: 83, activity: .run)
     SkiDayActivity.ContentState(speed: 0, maxSpeed: 83, activity: .pause)
+    SkiDayActivity.ContentState(speed: 18, maxSpeed: 83, activity: .lift, rating: .init(piste: "piste:13", number: "13", color: .red))
 }

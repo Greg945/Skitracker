@@ -153,7 +153,8 @@ private struct HourStrip: View {
                         Text(h.time.formatted(hourFormat)).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                         WeatherIcon(code: h.code).frame(height: 20)
                         Text("\(Int(h.temperature.rounded()))°").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                        Text("\(Int(h.gusts.rounded()))")
+                        Label("\(Int(h.gusts.rounded()))", systemImage: "wind")
+                            .labelStyle(CompactLabelStyle())
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(h.gusts >= MountainOutlook.strongGusts ? Theme.danger : Theme.textTertiary)
                     }
@@ -163,7 +164,6 @@ private struct HourStrip: View {
                 }
             }
         }
-        Text("Unten: Böen in km/h").font(.caption2).foregroundStyle(Theme.textTertiary).accessibilityHidden(true)
     }
 
     private var hourFormat: Date.FormatStyle {

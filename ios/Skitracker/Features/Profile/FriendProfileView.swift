@@ -219,10 +219,10 @@ extension AppEnvironment {
     /// Eigene Werte neu zusammenzählen: neuester Winter und heute. Nach dem Start, nach jedem Skitag und nach Korrekturen.
     func refreshCrewStats() async {
         let all = ((try? repository.allDays()) ?? []).filter { !$0.isActive && $0.mode == .ski }
-        let overall = SeasonTotals.compute(days: all, environment: self)
+        let overall = await SeasonTotals.compute(days: all, environment: self)
         let winter = SkiSeason.all(in: all.map(\.startDate)).max() ?? SkiSeason(containing: .now)
         let days = all.filter { SkiSeason(containing: $0.startDate) == winter }
-        let totals = days.count == all.count ? overall : SeasonTotals.compute(days: days, environment: self)
+        let totals = days.count == all.count ? overall : await SeasonTotals.compute(days: days, environment: self)
         let technique = await TechniqueTotals.compute(days: days, environment: self)
         var s = CrewStats(winter: winter.startYear)
         s.days = Set(days.map { CrewStats.Day.key($0.startDate) }).count

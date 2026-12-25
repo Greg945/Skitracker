@@ -106,6 +106,35 @@ struct PersistenceTests {
         #expect(await repo.refreshOutdatedDays() == 0)
     }
 
+    /// Im Hintergrund geladen kommt dasselbe heraus wie direkt gelesen, auch nach einer Korrektur und nach einem Update.
+    @Test func loadedTrackMatchesTheStoredDay() async throws {
+        let repo = try makeRepository()
+        let day = try repo.startDay(at: .now)
+        var engine = engineWithPoints(300)
+        try repo.finish(day, engine: engine, remaining: engine.drainPoints())
+        await repo.prepareSegments(of: [day])
+        let whole = await repo.track(of: day)
+        #expect(whole.points == repo.points(of: day))
+        #expect(whole.segments == repo.segments(of: day))
+        #expect(whole.points.count == 300)
+
+        var edits = DayEdits()
+        edits.trimEnd = whole.points[200].timestamp
+        try repo.setEdits(edits, for: day)
+        async let first = repo.track(of: day)
+        async let second = repo.track(of: day)
+        let (a, b) = await (first, second)
+        #expect(a.points.count < 300)
+        #expect(a.points == b.points)
+        #expect(a.points == repo.points(of: day))
+        #expect(a.segments == repo.segments(of: day))
+
+        try repo.setEdits(DayEdits(), for: day)
+        #expect(await repo.track(of: day).points.count == 300)
+        day.segmentsVersion = DayAnalyzer.version - 1
+        #expect(repo.storedSegments(of: day) == nil)
+    }
+
     @Test func automaticBackupsKeepTheMostCompleteOne() {
         func name(_ day: Int) -> String { "Skitracker-Auto-2027-01-0\(day)-1700.json" }
         // Tag 4 bis 6 nach einem Datenverlust: viel kleiner

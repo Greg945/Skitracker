@@ -65,11 +65,13 @@ struct TripView: View {
                 }
             }
         }
-        .task(id: trip) { load() }
+        .task(id: trip) { await load() }
         .accessibilityIdentifier("trip.screen")
     }
 
-    private func load() {
+    private func load() async {
+        await environment.repository.prepareSegments(of: allDays)
+        guard !Task.isCancelled else { return }
         let ids = Set(trip.dayIDs)
         let days = allDays.filter { ids.contains($0.id) }
         let known = Set(allDays.filter { $0.mode == .ski && $0.startDate < trip.start }

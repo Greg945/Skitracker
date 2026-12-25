@@ -162,7 +162,7 @@ struct AvalancheRow: View {
                             .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.outline, lineWidth: Sticker.border)))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Lawinen: \(b.text)").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                        Text("Wichtig für Skirouten und abseits der Pisten. \(b.region), \(AvalancheBulletin.attribution)")
+                        Text("Wichtig für Skirouten und abseits der Pisten")
                             .font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                     .multilineTextAlignment(.leading)
@@ -222,7 +222,7 @@ struct WayHomeRow: View {
     }
 
     private func title(_ info: WayHomeService.Info, _ left: TimeInterval) -> String {
-        guard info.lift != nil else { return String(localized: "Heimweg nach \(info.base.title) ohne Lift möglich") }
+        guard info.lift != nil else { return String(localized: "Heimweg ohne Lift möglich") }
         return left < 0 ? String(localized: "Sofort los nach \(info.base.title)")
                         : String(localized: "Spätestens \(SunText.time(info.latest)) los nach \(info.base.title)")
     }

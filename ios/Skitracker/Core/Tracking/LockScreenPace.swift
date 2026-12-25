@@ -10,6 +10,8 @@ nonisolated struct LockScreenPace: Sendable {
         var isRun: Bool
         /// Piste, Lift oder Pause.
         var activity: String
+        /// Piste und Sterne der Frage nach der Abfahrt.
+        var rating = ""
     }
 
     /// Etwas kürzer als der Herzschlag der Aufzeichnung (3 s), sonst fiele durch kleine Schwankungen jeder zweite Wert aus, s.
@@ -26,8 +28,8 @@ nonisolated struct LockScreenPace: Sendable {
         guard let old else { return true }
         guard elapsed >= runInterval else { return false }
         if elapsed >= refreshInterval { return true }
-        // Wechsel, neuer Bestwert und Anhalten sofort.
-        if new.activity != old.activity || new.maxSpeed != old.maxSpeed { return true }
+        // Wechsel, Bewertung, neuer Bestwert und Anhalten sofort.
+        if new.activity != old.activity || new.rating != old.rating || new.maxSpeed != old.maxSpeed { return true }
         if new.speed == 0, old.speed != 0 { return new.isRun || elapsed >= restInterval }
         guard new.isRun else { return new.speed != old.speed && elapsed >= restInterval }
         return abs(new.speed - old.speed) >= minSpeedChange

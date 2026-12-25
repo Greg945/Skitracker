@@ -71,7 +71,10 @@ struct MountainView: View {
             .background { AppBackground() }
             .toolbar(.hidden, for: .navigationBar)
             .task { await environment.status.refresh() }
-            .task(id: days.map(\.id)) { totals = SeasonTotals.compute(days: days, environment: environment) }
+            .task(id: days.map(\.id)) {
+                let new = await SeasonTotals.compute(days: days, environment: environment)
+                if !Task.isCancelled { totals = new }
+            }
             .task(id: environment.tracking.segments.dropLast().last { $0.kind == .run }?.end) { await updateToday() }
         }
         .accessibilityIdentifier("mountain.screen")
@@ -102,18 +105,10 @@ struct MountainView: View {
             } label: { Label("Pistenplan öffnen", systemImage: "map") }
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityIdentifier("mountain.plan")
-            Text(subtitle(resort)).font(.caption).foregroundStyle(Theme.textTertiary)
         }
         .onAppear { environment.crew.startLive(); environment.compass.start() }
         .onDisappear { environment.crew.stopLive(); environment.compass.stop() }
         .task(id: environment.compass.location) { await environment.updateWayHome(location: environment.ownLocation) }
-    }
-
-    /// Dieselbe Zählung wie im Fortschritt: Pisten mit Nummer.
-    private func subtitle(_ resort: Resort) -> String {
-        let pistes = PisteCollection.numberedPistes(of: resort).count
-        let lifts = Set(resort.lifts.map(\.groupKey)).count
-        return String(localized: "Karte offline an Bord: \(pistes) Pisten mit Nummer, \(lifts) Lifte")
     }
 }
 
@@ -140,21 +135,26 @@ private struct PistesPage: View {
                 progressCard(collection)
                     .task(id: nextKey(collection)) { await findNext(collection) }
                 nextPiste(collection)
-                NavigationLink { CollectionMapView(resort: resort, collection: collection) } label: {
-                    LinkCard(title: "Fortschritt auf der Karte", detail: "Was du gefahren bist und was noch fehlt", systemImage: "map.fill")
+                VStack(spacing: 0) {
+                    NavigationLink { CollectionMapView(resort: resort, collection: collection) } label: {
+                        LinkRow(title: "Fortschritt auf der Karte", systemImage: "map.fill")
+                    }
+                    .accessibilityIdentifier("pistes.map")
+                    Divider().overlay(Theme.stroke)
+                    NavigationLink { PisteCompareView(resort: resort) } label: {
+                        LinkRow(title: "Pisten vergleichen", systemImage: "chart.bar.xaxis")
+                    }
+                    .accessibilityIdentifier("pistes.compare")
+                    Divider().overlay(Theme.stroke)
+                    NavigationLink { CrewRatingsView(resort: resort, undriven: Set(collection.items.filter { !$0.driven }.map(\.key))) } label: {
+                        LinkRow(title: "Bewertungen und Tipps", systemImage: "star.fill")
+                    }
+                    .accessibilityIdentifier("pistes.ratings")
                 }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier("pistes.map")
-                NavigationLink { PisteCompareView(resort: resort) } label: {
-                    LinkCard(title: "Pisten vergleichen", detail: "Die steilsten, die längsten und die ohne Flachstück", systemImage: "chart.bar.xaxis")
-                }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier("pistes.compare")
-                NavigationLink { CrewRatingsView(resort: resort, undriven: Set(collection.items.filter { !$0.driven }.map(\.key))) } label: {
-                    LinkCard(title: "Bewertungen", detail: "Die besten Pisten und Tipps deiner Crew", systemImage: "star.fill")
-                }
-                .buttonStyle(.pressable)
-                .accessibilityIdentifier("pistes.ratings")
+                .buttonStyle(.plain)
+                .padding(.horizontal, Spacing.m)
+                .background { StickerShape(raised: false) }
+                SectionTitle(title: "Alle Pisten")
                 let levels = collection.levels.map(\.level)
                 GroupPicker(selection: $level, options: levels.map { ($0, $0.title) })
                 checklist(collection.items(levels.contains(level) ? level : levels.first ?? .blue), totals: totals)
@@ -350,23 +350,20 @@ private struct PistesPage: View {
     }
 }
 
-/// Zeile, die zu einer eigenen Seite führt.
-private struct LinkCard: View {
+/// Zeile einer Gruppe, die zu einer eigenen Seite führt.
+private struct LinkRow: View {
     let title: LocalizedStringKey
-    let detail: LocalizedStringKey
     let systemImage: String
 
     var body: some View {
         HStack(spacing: Spacing.m) {
-            IconBadge(systemImage: systemImage, tint: Theme.accent, size: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                Text(detail).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
-            }
+            IconBadge(systemImage: systemImage, tint: Theme.accent, size: 32)
+            Text(title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.textTertiary)
         }
-        .card(padding: Spacing.m)
+        .frame(minHeight: 56)
+        .contentShape(Rectangle())
     }
 }
 
@@ -453,42 +450,44 @@ struct NavigatePage: View {
                 Banner(text: String(localized: "Navigation läuft: \(environment.navigation.route?.goalTitle ?? "")"),
                        systemImage: "location.north.line.fill", tint: Theme.accentText)
             }
-            GroupPicker(selection: $nav.ability, options: [(.easy, String(localized: "Nur blau")), (.intermediate, String(localized: "Bis rot")),
-                                                           (.expert, String(localized: "Alle"))])
-                .accessibilityIdentifier("navigate.ability")
-            HStack {
-                Button { choosingStart = true } label: {
-                    HStack(spacing: Spacing.m) {
-                        Image(systemName: start.isHere ? "location.fill" : "mappin").foregroundStyle(Theme.accentText)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(environment.navigation.origin == nil && !start.isHere ? "Start (du bist nicht im Skigebiet)" : "Start")
-                                .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary).lineLimit(1)
-                            Text(startTitle).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+            // Woher und wie schwer: gilt für alles darunter
+            VStack(spacing: Spacing.s) {
+                HStack(spacing: 0) {
+                    Button { choosingStart = true } label: {
+                        HStack(spacing: Spacing.m) {
+                            Image(systemName: start.isHere ? "location.fill" : "mappin").foregroundStyle(Theme.accentText).frame(width: 20)
+                            Text("Start").foregroundStyle(Theme.textSecondary)
+                            Text(startTitle).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                            Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                            Spacer(minLength: 0)
                         }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
-                    }
-                    .padding(.horizontal, Spacing.m)
-                    .frame(minHeight: 52)
-                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5))
-                }
-                .buttonStyle(.pressable)
-                .accessibilityElement(children: .combine)
-                .accessibilityHint("Startort ändern")
-                .accessibilityIdentifier("navigate.origin")
-                Button { nav.speaks.toggle() } label: {
-                    Image(systemName: nav.speaks ? "speaker.wave.2.fill" : "speaker.slash.fill")
                         .font(.subheadline.weight(.bold))
-                        .foregroundStyle(nav.speaks ? Theme.accentText : Theme.textTertiary)
-                        .frame(width: 52, height: 44)
+                        .frame(minHeight: 52)
                         .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint("Startort ändern")
+                    .accessibilityIdentifier("navigate.origin")
+                    Button { nav.speaks.toggle() } label: {
+                        Image(systemName: nav.speaks ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(nav.speaks ? Theme.accentText : Theme.textTertiary)
+                            .frame(width: 52, height: 52)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Ansagen sprechen")
+                    .accessibilityValue(nav.speaks ? "an" : "aus")
+                    .accessibilityIdentifier("navigate.voice")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Ansagen sprechen")
-                .accessibilityValue(nav.speaks ? "an" : "aus")
-                .accessibilityIdentifier("navigate.voice")
+                GroupPicker(selection: $nav.ability, options: [(.easy, String(localized: "Nur blau")), (.intermediate, String(localized: "Bis rot")),
+                                                               (.expert, String(localized: "Alle"))])
+                    .accessibilityIdentifier("navigate.ability")
             }
+            .padding(.horizontal, Spacing.m)
+            .padding(.bottom, Spacing.m)
+            .background { StickerShape(raised: false) }
             // Unterwegs zählt, wo man wirklich ist: Sonst schickte die Führung einen von einem fremden Ort los.
             if environment.navigation.origin != nil, here != nil {
                 Text("Nach „Los geht's“ führt die Navi ab deinem Standort.")
@@ -589,7 +588,7 @@ struct NavigatePage: View {
                 }
             }
             .disabled(planning)
-            Text("Reine Fahrzeit, ohne Anstehen. Nur offene Pisten, passend zum Können oben, und so, dass du danach noch heimkommst.")
+            Text("Reine Fahrzeit, ohne Anstehen.")
                 .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
         }
         .card(padding: Spacing.m)

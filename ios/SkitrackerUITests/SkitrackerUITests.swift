@@ -15,6 +15,7 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Heute"].waitForExistence(timeout: 5))
 
         openSettings(app)
+        openDeveloper(app)
         let diagnostics = app.buttons["settings.diagnostics"]
         for _ in 0..<4 where !diagnostics.isHittable { app.swipeUp() }
         diagnostics.tap()
@@ -196,6 +197,7 @@ final class SkitrackerUITests: XCTestCase {
 
         // Entwickler → Fusion A/B: dieselbe Abfahrt mit Apple-Lage und Gyroskop rechnen
         openSettings(app)
+        openDeveloper(app)
         let compare = app.buttons["settings.fusionCompare"].firstMatch
         for _ in 0..<8 where !compare.isHittable { app.swipeUp() }
         compare.tap()
@@ -228,10 +230,8 @@ final class SkitrackerUITests: XCTestCase {
             start.tap()
 
             // Das Blatt öffnet sich auf „Heute“, sobald der Tag gespeichert ist.
-            let status = app.descendants(matching: .any)["map.detail.status"].firstMatch
-            XCTAssertTrue(status.waitForExistence(timeout: 30), "\(key), \(heat)")
-            XCTAssertTrue(status.label.contains("Schon gefahren"), "\(key): \(status.label)")
             let count = app.descendants(matching: .any)["map.detail.count"].firstMatch
+            XCTAssertTrue(count.waitForExistence(timeout: 30), "\(key), \(heat)")
             XCTAssertTrue(count.label.contains("2"), "\(key): \(count.label)")
             app.swipeUp()   // Blatt auf volle Höhe
             sleep(1)
@@ -240,7 +240,9 @@ final class SkitrackerUITests: XCTestCase {
             let length = app.descendants(matching: .any)["map.detail.length"].firstMatch
             for _ in 0..<3 where !length.waitForExistence(timeout: 2) { app.swipeUp() }
             XCTAssertTrue(length.exists, key)
-            app.swipeUp()
+            let rides = app.buttons["Deine Fahrten"].firstMatch
+            for _ in 0..<4 where !rides.isHittable { app.swipeDown() }
+            rides.tap()
             sleep(1)
             attachScreenshot(app, name: name + "-Fahrten")
             XCTAssertTrue(app.descendants(matching: .any)["map.detail.rides"].firstMatch.exists
@@ -375,6 +377,7 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "W4-Pistenplan-gezoomt")
 
         openSettings(app)
+        openDeveloper(app)
         let testMode = app.buttons["settings.testMode"]
         for _ in 0..<5 where !testMode.isHittable { app.swipeUp() }
         testMode.tap()
@@ -584,6 +587,7 @@ final class SkitrackerUITests: XCTestCase {
         app.launchArguments = ["-uiTesting", "YES"]
         app.launch()
         openSettings(app)
+        openDeveloper(app)
         let lab = app.buttons["settings.lab"]
         for _ in 0..<4 where !lab.isHittable { app.swipeUp() }
         lab.tap()
@@ -658,6 +662,7 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(autoStop.waitForExistence(timeout: 5))
         attachScreenshot(app, name: "18-Automatik")
         app.navigationBars.buttons.firstMatch.tap()
+        openDeveloper(app)
         let sensors = app.buttons["settings.sensors"]
         for _ in 0..<5 where !sensors.isHittable { app.swipeUp() }
         sensors.tap()
@@ -998,6 +1003,13 @@ final class SkitrackerUITests: XCTestCase {
     }
 
     /// Einstellungen über das Zahnrad öffnen (kein eigener Tab mehr).
+    /// Sensoren, Testmodus und Diagnose liegen hinter „Entwickler“ ganz unten.
+    private func openDeveloper(_ app: XCUIApplication) {
+        let developer = app.buttons["settings.developer"]
+        for _ in 0..<5 where !developer.isHittable { app.swipeUp() }
+        developer.tap()
+    }
+
     private func openSettings(_ app: XCUIApplication) {
         let gear = app.buttons["open.settings"].firstMatch
         // Aus Unterseiten (Tag, Pistenplan …) erst zurück, dort gibt es kein Zahnrad.

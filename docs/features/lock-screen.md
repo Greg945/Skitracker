@@ -12,6 +12,7 @@ Zeigt während eines Skitags auf dem Sperrbildschirm nur das Wichtigste: aktuell
   alle 20 s. Wechsel und neues Höchsttempo sofort. So bleibt die App unter der Grenze, ab der iOS drosselt (seit Build 32).
 - iOS beendet solche Anzeigen nach etwa 8 Stunden. Öffnet man die App nach mehr als 4 Stunden, beginnt sie von selbst neu.
 - Kommt 90 s lang keiner, wird das Tempo grau und es steht „Kein neuer Wert“.
+- Nach einer Abfahrt stehen darunter Sterne für die eben gefahrene Piste, ein Tipp bewertet sie (seit iOS 4.83, `piste-ratings.md`).
 - Weggewischt heißt weg: Sie kommt an diesem Skitag nicht wieder.
 - Schalter „Tempo am Sperrbildschirm“ in den Einstellungen (Standard an).
 - Braucht kein Netz und keine zusätzlichen Sensoren.

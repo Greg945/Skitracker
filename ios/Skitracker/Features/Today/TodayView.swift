@@ -16,6 +16,8 @@ struct TodayView: View {
     // Karte
     @State private var follow: UserFollowMode = .off
     @State private var planCenter = 0
+    /// Der eigene Standort liegt auf dem Pistenplan.
+    @State private var isOnPlan = false
     @State private var selection: MapSelection?
     /// Angetippte Piste auf der Karte; einmal je Auswahl gebaut, nicht bei jedem Messwert.
     @State private var highlight: MapHighlight?
@@ -118,13 +120,13 @@ struct TodayView: View {
         if let resort = environment.defaultResort {
             Group {
                 if environment.router.mapMode == .plan {
-                    PistePlanView(resortID: resort.id, centerRequest: planCenter, selected: highlight?.id) { selection = $0 }
+                    PistePlanView(resortID: resort.id, centerRequest: planCenter, selected: highlight?.id, isLocated: $isOnPlan) { selection = $0 }
                 } else {
                     ResortMap(resort: resort, track: currentTrack, coveredBottom: 0.42, marker: profileMarker, follow: $follow, overlays: overlays(resort)) { selection = $0 }
                         .sunUpdates()
                 }
             }
-            .task(id: selectedDay?.id) { loadDayTrack() }
+            .task(id: selectedDay?.id) { await loadDayTrack() }
             .onAppear { environment.crew.startLive() }
             .onDisappear { environment.crew.stopLive() }
             .onChange(of: tracking.trackRevision) { feedNavigation() }
@@ -161,42 +163,33 @@ struct TodayView: View {
         tracking.fallAlert != nil || finishedDay != nil || environment.router.showsEmergency || environment.router.tab != .today
     }
 
+    /// Oben Karte oder Pistenplan und das Zahnrad, darunter links der Notfall, rechts alle Kartenknöpfe als eine Leiste.
     private func topBar(mode: Binding<AppRouter.MapMode>) -> some View {
-        HStack(alignment: .top, spacing: Spacing.m) {
-            VStack(alignment: .leading, spacing: Spacing.s) {
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            HStack(spacing: Spacing.s) {
                 if environment.defaultResort != nil {
-                    HStack(spacing: Spacing.s) {
-                        GroupPicker(selection: mode, options: [(.map, String(localized: "Karte")), (.plan, String(localized: "Pistenplan"))])
-                            .frame(maxWidth: 230)
-                            .background(Theme.surface, in: Capsule())
-                            .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: Sticker.border))
-                            .accessibilityIdentifier("today.mapMode")
-                        fullScreenButton
-                    }
-                    HStack(spacing: Spacing.s) {
-                        EmergencyButton()
-                        SunButton()
-                        SunChip()
-                    }
+                    GroupPicker(selection: mode, options: [(.map, String(localized: "Karte")), (.plan, String(localized: "Pistenplan"))])
+                        .frame(maxWidth: 250)
+                        .background(Theme.surface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: Sticker.border))
+                        .accessibilityIdentifier("today.mapMode")
                 }
-                // Nur wenn es ein Problem gibt: gutes GPS ist keine Meldung wert.
-                if tracking.isRecording, let acc = tracking.poorReception {
-                    FrostChip(text: "GPS ungenau (±\(Format.distance(acc)))", systemImage: "location.slash")
-                }
-            }
-            Spacer(minLength: 0)
-            VStack(spacing: Spacing.m) {
+                Spacer(minLength: 0)
                 if !fullScreen, selection == nil { SettingsButton(floating: true) }
-                if environment.defaultResort != nil {
-                    if environment.router.mapMode == .map {
-                        LocateButton(mode: $follow)
-                    } else {
-                        Button { planCenter += 1 } label: { Image(systemName: "location") }
-                            .buttonStyle(RoundIconButtonStyle())
-                            .accessibilityLabel("Zu meinem Standort")
-                            .accessibilityIdentifier("plan.locate")
+            }
+            if environment.defaultResort != nil {
+                HStack(alignment: .top, spacing: Spacing.s) {
+                    EmergencyButton()
+                    VStack(alignment: .leading, spacing: Spacing.s) {
+                        SunChip()
+                        // Nur wenn es ein Problem gibt: gutes GPS ist keine Meldung wert.
+                        if tracking.isRecording, let acc = tracking.poorReception {
+                            FrostChip(text: "GPS ungenau (±\(Format.distance(acc)))", systemImage: "location.slash")
+                        }
                     }
-                    if environment.router.mapMode == .map, tracking.isRecording || !days.isEmpty { trackMenu }
+                    .padding(.top, 6)   // Mitte des Knopfs daneben
+                    Spacer(minLength: 0)
+                    mapControls
                 }
             }
         }
@@ -204,11 +197,25 @@ struct TodayView: View {
         .padding(.top, Spacing.s)
     }
 
+    private var mapControls: some View {
+        MapControls {
+            if environment.router.mapMode == .map {
+                LocateButton(mode: $follow)
+            } else if isOnPlan {
+                Button { planCenter += 1 } label: { Image(systemName: "location") }
+                    .accessibilityLabel("Zu meinem Standort")
+                    .accessibilityIdentifier("plan.locate")
+            }
+            SunButton()
+            if environment.router.mapMode == .map, tracking.isRecording || !days.isEmpty { trackMenu }
+            fullScreenButton
+        }
+    }
+
     private var fullScreenButton: some View {
         Button { withAnimation(Motion.enter) { fullScreen.toggle() } } label: {
             Image(systemName: fullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
         }
-        .buttonStyle(RoundIconButtonStyle())
         .accessibilityLabel(fullScreen ? "Vollbild beenden" : "Vollbild")
         .accessibilityIdentifier("map.fullScreen")
     }
@@ -226,7 +233,6 @@ struct TodayView: View {
         } label: {
             Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
         }
-        .buttonStyle(RoundIconButtonStyle())
         .accessibilityLabel("Skitag auf der Karte")
         .accessibilityIdentifier("map.track")
     }
@@ -286,19 +292,18 @@ struct TodayView: View {
         return dayTrack
     }
 
-    private func loadDayTrack() {
+    private func loadDayTrack() async {
         guard let day = selectedDay else { dayTrack = nil; return }
-        dayTrack = MapTrack(points: environment.repository.points(of: day),
-                            segments: environment.repository.segments(of: day),
+        let track = await environment.repository.track(of: day)
+        guard !Task.isCancelled, day.modelContext != nil else { return }
+        dayTrack = MapTrack(points: track.points, segments: track.segments,
                             revision: day.pointCount, topSpeed: day.maxSpeed)
     }
 
     private var attribution: String? {
-        guard let resort = environment.defaultResort else { return nil }
+        guard environment.defaultResort != nil else { return nil }
         if environment.router.mapMode == .plan { return PistePlanView.attribution() }
-        return environment.mapSettings.onlineDetail
-            ? resort.manifest.attribution + " · " + MapStyle.onlineAttribution
-            : resort.manifest.attribution
+        return environment.mapSettings.onlineDetail ? MapAttribution.online : MapAttribution.short
     }
 }
 

@@ -10,7 +10,7 @@ Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lif
   als einem gibt es eine Auswahl (dazu „Alle Winter“). Pisten-Fortschritt und Abzeichen zählen immer über alle Winter.
 - Tab **Verlauf** mit zwei Unter-Tabs:
   - **Tage**: Saison-Gebirge, Höhenmeter groß, Kacheln, Liste mit Datum-Sticker und Relief.
-  - **Bestwerte**: Rekorde als Lifttickets, Trend (Höhenmeter, Tempo, Technik), Sprünge, Abzeichen. Was leer wäre,
+  - **Bestwerte**: der wichtigste Rekord als Liftticket, die anderen als Kacheln zu zweit (seit iOS 4.83, vorher alle als Lifttickets), Trend (Höhenmeter, Tempo, Technik), Sprünge, Abzeichen. Was leer wäre,
     fehlt ganz.
 - **Urlaube** (seit iOS 4.10): Skitage mit höchstens zwei Ruhetagen dazwischen stehen über der Tagesliste als ein Urlaub (ab zwei
   Kalendertagen, `SkiTrip.maxDayDistance` = 3; Testtage beim Gehen zählen nicht, nichts wird gespeichert). Antippen zeigt Summen, die
@@ -22,6 +22,8 @@ Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lif
   - Balken antippen hebt die Abfahrt auf der Karte hervor. Die Höhenmeter des Tages sind die Summe seiner Abfahrten,
     überall gleich gerechnet (live, im Verlauf, nach Korrekturen; auf iOS lückenlos seit 4.75, davor zählte an normalen Tagen auch das
     Schieben zum Lift mit, rund 2 %).
+- **Laden im Hintergrund** (seit iOS 4.83): Skitage, Abfahrten, Bestwerte und Summen werden neben der Oberfläche gelesen; die Seite öffnet sofort und
+  füllt sich gleich danach. Der zuletzt geöffnete Tag bleibt im Speicher.
 - **Abfahrt/Liftfahrt**: Karte, vier Werte, Höhenprofil. Technik, Schwünge, Sprünge, Bahn und alle Zahlen sind
   zugeklappte Tafeln mit dem Ergebnis im Titel.
 - **Rückblick** nach „Skitag beenden“: Höhenmeter, Relief, drei Werte, neue Bestwerte und neue Pisten, Teilen. Gibt es

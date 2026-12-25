@@ -145,7 +145,7 @@ extension AppEnvironment {
 
 // MARK: - Im Pistenblatt
 
-/// Bewertungen einer Piste: Schnitt, deine Sterne, was die Crew sagt, und wie sie heute ist.
+/// Bewertungen einer Piste (der Schnitt steht im Kopf des Blatts): deine Sterne, was die Crew sagt, und wie sie heute ist.
 struct PisteRatingSection: View {
     @Environment(AppEnvironment.self) private var environment
     let piste: Piste
@@ -157,11 +157,8 @@ struct PisteRatingSection: View {
         let all = environment.crewRatings
         let friends = all.entries(for: key).filter { !$0.rater.isMe }
         Section {
-            if !friends.isEmpty, let summary = all.summary(for: key) { average(summary) }
             mine
             ForEach(friends) { FriendRatingRow(entry: $0) }
-        } header: {
-            Text("Bewertungen")
         } footer: {
             if !environment.crewLive.isMember {
                 Text(friends.isEmpty ? "In einer Crew siehst du hier auch, was deine Freunde sagen."
@@ -173,20 +170,6 @@ struct PisteRatingSection: View {
         .sheet(isPresented: $editing) { RatingEditor(key: key, title: piste.title) }
         .task { await environment.crewLive.refreshRatings() }
         Section("Zustand heute") { condition(all.reports(for: key, at: .now)) }
-    }
-
-    private func average(_ s: CrewRatings.Summary) -> some View {
-        HStack(alignment: .center, spacing: Spacing.m) {
-            Text(RatingText.average(s.average)).appText(.metric).monospacedDigit().foregroundStyle(Theme.textPrimary)
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                StarsView(value: s.average)
-                Text(s.tags.isEmpty ? RatingText.count(s.count) : "\(RatingText.count(s.count)) · \(RatingText.tags(s.tags))")
-                    .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
-            }
-            Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("map.detail.rating")
     }
 
     private var mine: some View {
@@ -353,7 +336,32 @@ struct RatingEditor: View {
     }
 }
 
-// MARK: - Nach dem Skitag
+// MARK: - Nach der Abfahrt und nach dem Skitag
+
+/// Auf der Tafel gleich nach der Abfahrt: je Piste eine Zeile mit Sternen.
+struct RateRunRow: View {
+    @Environment(AppEnvironment.self) private var environment
+    let keys: [String]
+
+    var body: some View {
+        ForEach(keys, id: \.self) { key in
+            if let piste = environment.defaultResort?.piste(forGroup: key) {
+                HStack(spacing: Spacing.s) {
+                    PisteNumber(ref: piste.ref ?? "?", difficulty: piste.difficulty)
+                    Text(environment.ratings.book.ratings[key] == nil ? "Wie war sie?" : "Danke!")
+                        .font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                    StarPicker(stars: environment.ratings.book.ratings[key]?.stars, size: 24, identifier: "today.rate") {
+                        environment.ratings.rate(key, stars: $0)
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(piste.title)
+                .accessibilityIdentifier("today.ratePiste")
+            }
+        }
+    }
+}
 
 /// Die gefahrenen Pisten eines Tages, die noch keine Bewertung haben, zum schnellen Durchtippen.
 struct RatePistesCard: View {

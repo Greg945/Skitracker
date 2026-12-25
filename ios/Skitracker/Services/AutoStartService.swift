@@ -27,6 +27,9 @@ final class AutoStartService: NSObject {
     @ObservationIgnored private var monitor: CLMonitor?
     @ObservationIgnored private var task: Task<Void, Never>?
 
+    /// Antwort auf „Wie war die Piste?“: Sterne, oder nil, wenn die Mitteilung nur angetippt wurde.
+    @ObservationIgnored var onRate: ((String, Int?) -> Void)?
+
     static let monitorName = "SkitrackerResorts"
     static let categoryID = "skiday.start"
     static let startActionID = "skiday.start.now"
@@ -39,8 +42,8 @@ final class AutoStartService: NSObject {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         let start = UNNotificationAction(identifier: Self.startActionID, title: "Skitag starten", options: [.foreground])
-        center.setNotificationCategories([UNNotificationCategory(identifier: Self.categoryID, actions: [start],
-                                                                 intentIdentifiers: [])])
+        center.setNotificationCategories([UNNotificationCategory(identifier: Self.categoryID, actions: [start], intentIdentifiers: []),
+                                          RatingPromptService.category])
     }
 
     /// Beim App-Start und bei Änderungen der Einstellung aufrufen.
@@ -132,11 +135,18 @@ final class AutoStartService: NSObject {
 extension AutoStartService: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             didReceive response: UNNotificationResponse) async {
-        let category = response.notification.request.content.categoryIdentifier
+        let content = response.notification.request.content, category = content.categoryIdentifier
+        if category == RatingPromptService.categoryID, let piste = content.userInfo[RatingPromptService.pisteKey] as? String {
+            let action = response.actionIdentifier
+            guard action != UNNotificationDismissActionIdentifier else { return }
+            let stars = RatingPromptService.stars(from: action)
+            await MainActor.run { _ = self.onRate?(piste, stars) }
+            return
+        }
         guard category == Self.categoryID else { return }
         // Tipp auf die Mitteilung oder auf „Skitag starten“: App ist im Vordergrund, Start ist erlaubt.
         await MainActor.run {
-            Task { if self.tracking.state == .idle { await self.tracking.start() } }
+            _ = Task { if self.tracking.state == .idle { await self.tracking.start() } }
         }
     }
 

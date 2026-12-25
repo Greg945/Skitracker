@@ -7,7 +7,10 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
 
 ## Verhalten
 - Öffnet sich beim Antippen auf der Karte oder aus Listen („deine Pisten/Lifte“).
-- Kopf mit „Schon gefahren“ / „Noch nicht gefahren“.
+- **Kopf:** Nummer, Name, Sterne, Sonnenzeit und „5× gefahren an 5 Tagen“ bzw. „Noch nicht gefahren“.
+- **Drei Seiten** (seit iOS 4.83, vorher eine lange Liste): „Die Piste“ / „Der Lift“ (Fakten, Höhenprofil, Lifte, Sonne, Video ganz unten), „Bewertungen“
+  (nur Pisten) und „Deine Fahrten“ (nur wenn gefahren). Gibt es nur eine Seite, fehlt die Auswahl. Noch nie gefahrene Pisten zeigen keine eigene
+  Tafel „Zahlen“, weil Länge, Höhenmeter und Fahrzeit schon im Kopf stehen.
 - Knöpfe unter dem Kopf (seit 4.59): **Hinführen** startet die Navi zum Start der Piste bzw. zur Talstation (nur mit Standort im
   Skigebiet; gemieden wird, was zu ist oder nicht zum Können passt), **Auf der Karte** wechselt zu Heute und hebt die Piste dort hervor (nicht, wenn das Blatt schon
   über der Karte liegt).

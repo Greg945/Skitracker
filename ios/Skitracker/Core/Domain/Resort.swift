@@ -100,9 +100,32 @@ nonisolated struct Lift: Hashable, Sendable, Identifiable {
 
 /// Ein Skigebiet mit allen Pisten und Liften.
 nonisolated struct Resort: Sendable {
-    var manifest: ResortManifest
-    var pistes: [Piste]
-    var lifts: [Lift]
+    let manifest: ResortManifest
+    let pistes: [Piste]
+    let lifts: [Lift]
+    /// Nachschlagen statt Suchen: Listen und Tafel fragen das bei jedem Zeichnen, oft hundertfach.
+    private let pisteByGroup: [String: Piste]
+    private let liftByGroup: [String: Lift]
+    private let titles: [String: String]
+
+    init(manifest: ResortManifest, pistes: [Piste], lifts: [Lift]) {
+        self.manifest = manifest
+        self.pistes = pistes
+        self.lifts = lifts
+        var pisteByGroup: [String: Piste] = [:], titles: [String: String] = [:]
+        for p in pistes where !p.isArea {
+            let key = p.groupKey
+            if titles[key] == nil { titles[key] = p.title }
+            if (pisteByGroup[key]?.length ?? -1) < p.length { pisteByGroup[key] = p }
+        }
+        let sections = Dictionary(grouping: lifts, by: \.groupKey)
+        for (key, group) in sections where titles[key] == nil {
+            titles[key] = Self.title(of: group)
+        }
+        self.pisteByGroup = pisteByGroup
+        liftByGroup = sections.compactMapValues(\.first)
+        self.titles = titles
+    }
 
     var id: String { manifest.id }
 
@@ -111,24 +134,20 @@ nonisolated struct Resort: Sendable {
 
     /// Ein Weg der Piste mit dieser Gruppe (für Farbe/Schwierigkeit).
     func piste(forGroup key: String) -> Piste? {
-        pistes.filter { $0.groupKey == key && !$0.isArea }.max { $0.length < $1.length }
+        pisteByGroup[key]
     }
 
-    func lift(forGroup key: String) -> Lift? { lifts.first { $0.groupKey == key } }
+    func lift(forGroup key: String) -> Lift? { liftByGroup[key] }
 
     /// Titel einer Gruppe (Piste oder Lift) für Statistiken.
-    func title(forGroup key: String) -> String {
-        if let p = pistes.first(where: { $0.groupKey == key && !$0.isArea }) { return p.title }
-        if let l = lifts.first(where: { $0.groupKey == key }) {
-            // Bei mehreren Sektionen den gemeinsamen Namen ohne „I/II“ zeigen.
-            let sections = lifts.filter { $0.groupKey == key }
-            if sections.count > 1, let name = l.name {
-                let base = name.replacingOccurrences(of: #"\s+(I{1,3}|IV|\d)$"#, with: "", options: .regularExpression)
-                return [l.ref, base].compactMap { $0 }.joined(separator: " ")
-            }
-            return l.title
-        }
-        return "Unbekannt"
+    func title(forGroup key: String) -> String { titles[key] ?? "Unbekannt" }
+
+    /// Bei mehreren Sektionen der gemeinsame Name ohne „I/II“.
+    private static func title(of sections: [Lift]) -> String? {
+        guard let l = sections.first else { return nil }
+        guard sections.count > 1, let name = l.name else { return l.title }
+        let base = name.replacingOccurrences(of: #"\s+(I{1,3}|IV|\d)$"#, with: "", options: .regularExpression)
+        return [l.ref, base].compactMap { $0 }.joined(separator: " ")
     }
 }
 
