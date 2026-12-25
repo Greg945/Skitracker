@@ -348,7 +348,7 @@ private fun PlanCard(resortID: String, onClick: () -> Unit) {
 
 // MARK: Pisten
 
-private val PisteCollection.Level.title: String
+internal val PisteCollection.Level.title: String
     get() = when (this) {
         PisteCollection.Level.BLUE -> "Blau"
         PisteCollection.Level.RED -> "Rot"
@@ -446,6 +446,18 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
                 Box(Modifier.align(Alignment.TopEnd).offset(x = -Spacing.l, y = -Spacing.l)) {
                     Doodle(DoodleKind.PEAK_FLAG, 56.dp, ink = AppColors.ink, blob = AppColors.marker, tilt = 10f)
                 }
+            }
+        }
+        AppCard(padding = Spacing.m, onClick = { nav.push(Screen.PisteCompare) }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                Box(Modifier.size(36.dp).background(AppColors.cobaltSoft, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Straighten, null, tint = AppColors.accentText, modifier = Modifier.size(20.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Pisten vergleichen", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                    Text("Die steilsten, die längsten und die ohne Flachstück", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                }
+                Icon(Icons.Filled.ChevronRight, null, tint = AppColors.textTertiary)
             }
         }
         SecondaryButton("Sammlung und Abzeichen", Modifier.fillMaxWidth(), Icons.Filled.Hexagon) { nav.push(Screen.PisteCollection) }

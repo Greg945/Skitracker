@@ -20,7 +20,7 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
   Kein Profil haben nur Verbindungsstummel unter 80 m; dort fehlt der Abschnitt.
 - **Lifte und Pisten verbunden** (seit iOS 4.60, `LiftExits`, Android ⏳): Beim Lift stehen die „Pisten ab der Bergstation“ (geschlossene durchgestrichen),
   bei der Piste höchstens vier „Lifte zu dieser Piste“ (ohne Förderbänder). Regeln in [Abfahrten und Lifte](segments.md). Führt kein Lift direkt hin, fehlt der Abschnitt.
-- **Pisten vergleichen** (seit iOS 4.56, `PisteRanking`, Android ⏳; Berg → Pisten & Lifte): alle Pisten mit Nummer nach steilstem Stück, Länge,
+- **Pisten vergleichen** (seit 4.56, `PisteRanking`; Berg → Pisten & Lifte): alle Pisten mit Nummer nach steilstem Stück, Länge,
   Höhenunterschied oder nur die ohne Flachstück, dazu nach Farbe gefiltert. Jede Zeile mit kleinem Profil, geschlossene mit „zu“; Antippen
   öffnet das Pistenblatt.
 - Pisten: Sonnenzeiten von heute im Kopf und Abschnitt „Sonne heute“ (`sun.md`).

@@ -19,6 +19,7 @@ sealed interface Screen {
     data object PisteCollection : Screen
     data object WaitTimes : Screen
     data object PistePlan : Screen
+    data object PisteCompare : Screen
     data object SensorDebug : Screen
     data object Emergency : Screen
     data object RecordingLogs : Screen

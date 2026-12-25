@@ -67,4 +67,15 @@ class PisteProfileTest {
             for (p in all) assertTrue(p.top <= (facts.top ?: 0.0) + 5 && p.bottom >= (facts.bottom ?: 0.0) - 5, key)
         }
     }
+
+    @Test
+    fun rankingSortsAndFilters() {
+        val ranking = PisteRanking(Fixtures.ischgl, null)
+        assertTrue(ranking.entries.size > 60)
+        assertTrue(ranking.sorted(PisteRanking.Order.STEEPEST).zipWithNext().all { (a, b) -> a.steepest >= b.steepest })
+        val blue = ranking.sorted(PisteRanking.Order.LONGEST, PisteCollection.Level.BLUE)
+        assertTrue(blue.isNotEmpty() && blue.size < ranking.entries.size)
+        assertTrue(blue.all { PisteCollection.Level.of(it.difficulty) == PisteCollection.Level.BLUE })
+        assertTrue(ranking.sorted(PisteRanking.Order.NO_FLAT).all { it.profile.flat == null })
+    }
 }
