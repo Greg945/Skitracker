@@ -59,6 +59,14 @@ class AppRouter {
     /** Runde über neue Pisten, die ein anderer Bildschirm vorgibt (Stunden). */
     var pendingTourHours by mutableStateOf<Int?>(null)
 
+    /** Diese Piste oder dieser Lift (`groupKey`) soll auf der Karte aufgehen (danach wieder null). */
+    var mapTarget by mutableStateOf<String?>(null)
+
+    /** Aus einer Liste zur Karte auf „Heute“. */
+    fun showOnMap(groupKey: String) {
+        mapMode = MapMode.MAP; tab = AppTab.Today; mapTarget = groupKey
+    }
+
     /** Öffnet „Navi“ mit diesem Ziel. */
     fun guide(goal: com.greg.skitracker.core.routing.NavigationService.Goal) {
         pendingGoal = goal; mountainPage = MountainPage.NAVIGATE; tab = AppTab.Mountain

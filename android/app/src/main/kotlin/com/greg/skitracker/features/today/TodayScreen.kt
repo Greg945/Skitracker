@@ -149,6 +149,7 @@ fun TodayScreen() {
     var element by rememberSaveable { mutableStateOf<String?>(null) }
     var profileMarker by remember { mutableStateOf<com.greg.skitracker.core.domain.GeoPoint?>(null) }
     val highlight = remember(element, c.defaultResort) { element?.let { key -> c.defaultResort?.let { com.greg.skitracker.core.map.MapHighlight.of(key, it) } } }
+    LaunchedEffect(c.router.mapTarget) { c.router.mapTarget?.let { element = it; c.router.mapTarget = null } }
     // Wichtigeres schließt das Blatt sofort; ein anderer Bildschirm oder Tab verlässt „Heute“ ohnehin.
     LaunchedEffect(live.fallAlert != null) { if (live.fallAlert != null) element = null }
     val navState by c.navigation.state.collectAsState()

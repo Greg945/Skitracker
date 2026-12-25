@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import com.greg.skitracker.core.sun.SunDay
 import com.greg.skitracker.features.map.SunSection
 import com.greg.skitracker.features.map.SunWindowsLabel
@@ -33,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.greg.skitracker.app.AppTab
 import com.greg.skitracker.app.Screen
 import com.greg.skitracker.app.container
 import com.greg.skitracker.app.navigator
@@ -40,6 +45,7 @@ import com.greg.skitracker.core.analysis.ElementStats
 import com.greg.skitracker.core.analysis.PisteProfile
 import com.greg.skitracker.core.domain.GeoPoint
 import com.greg.skitracker.core.map.MapHighlight
+import com.greg.skitracker.core.routing.NavigationService
 import com.greg.skitracker.core.map.MapTrack
 import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
@@ -47,14 +53,17 @@ import com.greg.skitracker.designsystem.Dot
 import com.greg.skitracker.designsystem.Format
 import com.greg.skitracker.designsystem.Radius
 import com.greg.skitracker.designsystem.ScreenHeader
+import com.greg.skitracker.designsystem.SecondaryButton
 import com.greg.skitracker.designsystem.SectionTitle
 import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.StatGrid
 import com.greg.skitracker.designsystem.color
 import com.greg.skitracker.features.map.ResortMap
+import com.greg.skitracker.features.map.rememberMyLocation
 import com.greg.skitracker.features.history.rememberSeasonTotals
 import com.greg.skitracker.features.today.selectionKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -88,7 +97,16 @@ fun ElementDetailScreen(groupKey: String) {
  * im Blatt über der Karte bleibt er leer. [onMarker] meldet die im Höhenprofil gewählte Stelle.
  */
 @Composable
-fun ElementDetailContent(groupKey: String, modifier: Modifier = Modifier, onMarker: (GeoPoint?) -> Unit = {}, map: @Composable () -> Unit = {}) {
+fun ElementDetailContent(
+    groupKey: String,
+    modifier: Modifier = Modifier,
+    /** Liegt schon über der Karte, auf der die Piste markiert ist. */
+    isOverMap: Boolean = false,
+    /** Läuft, bevor es zur Karte geht (z. B. das Blatt schließen). */
+    onLeave: () -> Unit = {},
+    onMarker: (GeoPoint?) -> Unit = {},
+    map: @Composable () -> Unit = {},
+) {
     val c = LocalContext.current.container
     val nav = navigator
     val resort = c.defaultResort ?: return
@@ -117,6 +135,7 @@ fun ElementDetailContent(groupKey: String, modifier: Modifier = Modifier, onMark
             Dot(piste?.difficulty?.color ?: AppColors.lift)
             Text(piste?.difficulty?.title ?: lift?.kind?.title ?: "", color = AppColors.textSecondary)
         }
+        Actions(groupKey, isOverMap, onLeave)
         if (piste != null) {
             sunDay?.let { SunWindowsLabel(it) }
             val video = remember(groupKey) { c.assets.videos(resort.id)?.video(piste.groupKey) }
@@ -196,6 +215,37 @@ fun ElementDetailContent(groupKey: String, modifier: Modifier = Modifier, onMark
 }
 
 private const val RIDE_LIMIT = 20
+
+/** Zur Karte und zur Navi. Hinführen nur, wo es geht: im Skigebiet. */
+@Composable
+private fun Actions(groupKey: String, isOverMap: Boolean, onLeave: () -> Unit) {
+    val context = LocalContext.current
+    val c = context.container
+    val nav = navigator
+    val resort = c.defaultResort ?: return
+    val me = rememberMyLocation(context)?.takeIf { resort.manifest.contains(it) }
+    val scope = rememberCoroutineScope()
+    var planning by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    if (me == null && isOverMap) return
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        if (me != null) SecondaryButton(if (planning) "Plane …" else "Hinführen", Modifier.weight(1f), Icons.Filled.Navigation) {
+            if (planning) return@SecondaryButton
+            planning = true; problem = null
+            scope.launch {
+                val ok = c.navigation.navigate(NavigationService.Goal.Group(groupKey), me, resort)
+                planning = false
+                if (ok) {
+                    onLeave(); nav.popTo { false }; c.router.tab = AppTab.Today
+                } else problem = "Kein Weg gefunden, der offen ist und zu deinem Können passt."
+            }
+        }
+        if (!isOverMap) SecondaryButton("Auf der Karte", Modifier.weight(1f), Icons.Filled.Map) {
+            onLeave(); nav.popTo { false }; c.router.showOnMap(groupKey)
+        }
+    }
+    problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary) }
+}
 
 /** „Heute offen“ bzw. „Heute geschlossen“ mit Betriebszeit, nur mit frischem Stand. */
 @Composable

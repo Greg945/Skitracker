@@ -99,7 +99,7 @@ fun ElementSheet(groupKey: String?, onClose: () -> Unit, onMarker: (GeoPoint?) -
                     RoundIconButton(Icons.Filled.Close, "Schließen", onClose, size = 40.dp)
                 }
             }
-            key(groupKey) { ElementDetailContent(groupKey, Modifier.fillMaxWidth().weight(1f), onMarker = onMarker) }
+            key(groupKey) { ElementDetailContent(groupKey, Modifier.fillMaxWidth().weight(1f), isOverMap = true, onLeave = onClose, onMarker = onMarker) }
         }
     }
 }

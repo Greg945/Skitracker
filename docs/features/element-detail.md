@@ -8,7 +8,7 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
 ## Verhalten
 - Öffnet sich beim Antippen auf der Karte oder aus Listen („deine Pisten/Lifte“).
 - Kopf mit „Schon gefahren“ / „Noch nicht gefahren“.
-- Knöpfe unter dem Kopf (seit iOS 4.59, Android ⏳): **Hinführen** startet die Navi zum Start der Piste bzw. zur Talstation (nur mit Standort im
+- Knöpfe unter dem Kopf (seit 4.59): **Hinführen** startet die Navi zum Start der Piste bzw. zur Talstation (nur mit Standort im
   Skigebiet; gemieden wird, was zu ist oder nicht zum Können passt), **Auf der Karte** wechselt zu Heute und hebt die Piste dort hervor (nicht, wenn das Blatt schon
   über der Karte liegt).
 - Pisten mit hinterlegtem Video: Karte „Video der Piste“ ([Pisten-Videos](piste-videos.md)).
