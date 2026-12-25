@@ -30,7 +30,7 @@ Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
   zuerst (seit iOS 4.19, Android 4.19; vorher erst beim Öffnen, dann alle auf einmal).
 - Deterministisch, versioniert (`SegmentDetector.version`); bei neuer Version wird aus den Punkten neu berechnet.
 - Ergebnis wird am Tag zwischengespeichert, nicht im Backup.
-- **Letzte Abfahrt** (seit iOS 4.34, Android ⏳): Im Lift, beim Anstehen und in der Pause zeigt die Tafel auf Heute die Abfahrt davor mit Nummer,
+- **Letzte Abfahrt** (seit iOS 4.34 und Android 4.34): Im Lift, beim Anstehen und in der Pause zeigt die Tafel auf Heute die Abfahrt davor mit Nummer,
   längster Piste, Spitze, Höhenmetern, Strecke und Dauer, dazu „Schnellste“ nach derselben Regel wie die Ansage (`run-voice.md`). Antippen
   öffnet die heutigen Fahrten. Auf der Piste verschwindet sie. Solange sie da ist, steht das Tempo klein in einer Zeile (seit 4.46), damit die
   Tafel nicht mehr von der Karte verdeckt.

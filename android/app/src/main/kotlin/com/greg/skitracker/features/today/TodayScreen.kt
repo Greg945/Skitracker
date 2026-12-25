@@ -289,7 +289,7 @@ fun TodayScreen() {
                                     )
                                     when (boardPage) {
                                         BoardPage.LIVE -> {
-                                            LiveContent(live)
+                                            LiveContent(live, c.defaultResort) { boardPage = BoardPage.RUNS }
                                             if (expanded) ExpandedContent(live)
                                         }
                                         BoardPage.RUNS -> RunsContent(live, c.defaultResort, selectedRun, { selectedRun = it })
@@ -439,16 +439,7 @@ private fun ActivityRow(live: TrackingSession.Live) {
 /** Fahrten-Seite der Tafel: Balken je Abfahrt (Farbe der Piste) und die Liste. */
 @Composable
 private fun RunsContent(live: TrackingSession.Live, resort: com.greg.skitracker.core.domain.Resort?, selected: Int?, onSelect: (Int?) -> Unit) {
-    val tracking = LocalContext.current.container.tracking
-    // Pisten der fertigen Abfahrten, je Startzeit (die laufende bleibt offen)
-    var runMatches by remember { mutableStateOf<Map<Double, com.greg.skitracker.core.tracking.DayAnalyzer.FinishedRun>>(emptyMap()) }
-    val finished = live.segments.dropLast(1).count { it.kind == com.greg.skitracker.core.domain.SegmentKind.RUN }
-    LaunchedEffect(finished, resort) {
-        if (resort != null) runMatches = tracking.matchFinishedRuns(runMatches, resort)
-    }
-    val runs = live.summary.runs.map { run ->
-        runMatches[run.start]?.takeIf { it.end == run.end }?.let { run.copy(matches = it.matches) } ?: run
-    }
+    val runs = matchedRuns(live, resort)
     if (runs.isEmpty()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
             Doodle(DoodleKind.SKIS, 48.dp, blob = AppColors.cobaltSoft)
@@ -463,6 +454,41 @@ private fun RunsContent(live: TrackingSession.Live, resort: com.greg.skitracker.
             Spacer(Modifier.height(Spacing.s))
             SegmentRows(live.segments, resort, null, limit = 30)
         }
+    }
+}
+
+/** Abfahrten des Tages mit den Pisten der fertigen, je Startzeit (die laufende bleibt offen). */
+@Composable
+private fun matchedRuns(live: TrackingSession.Live, resort: com.greg.skitracker.core.domain.Resort?): List<com.greg.skitracker.core.tracking.Segment> {
+    val tracking = LocalContext.current.container.tracking
+    var runMatches by remember { mutableStateOf<Map<Double, com.greg.skitracker.core.tracking.DayAnalyzer.FinishedRun>>(emptyMap()) }
+    // Auch wenn sich das Ende der letzten fertigen Abfahrt noch verschiebt (wie iOS 4.34)
+    val finishedEnd = live.segments.dropLast(1).lastOrNull { it.kind == com.greg.skitracker.core.domain.SegmentKind.RUN }?.end
+    LaunchedEffect(finishedEnd, resort) {
+        if (resort != null) runMatches = tracking.matchFinishedRuns(runMatches, resort)
+    }
+    return live.summary.runs.map { run ->
+        runMatches[run.start]?.takeIf { it.end == run.end }?.let { run.copy(matches = it.matches) } ?: run
+    }
+}
+
+/** Die eben gefahrene Abfahrt: Piste und die Werte, die man im Lift wissen will. Antippen zeigt alle Fahrten (wie iOS 4.34). */
+@Composable
+private fun LastRunRow(runs: List<com.greg.skitracker.core.tracking.Segment>, resort: com.greg.skitracker.core.domain.Resort?, onOpen: () -> Unit) {
+    val run = runs.lastOrNull() ?: return
+    val piste = run.primaryKey?.let { resort?.titleForGroup(it) }
+    Column(Modifier.fillMaxWidth().heightIn(min = 44.dp).pressable(onOpen), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            Text("Abfahrt ${runs.size}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+            if (piste != null) Text(piste, Modifier.weight(1f, fill = false), fontSize = 14.sp, color = AppColors.textSecondary, maxLines = 1)
+            Spacer(Modifier.weight(1f))
+            if (com.greg.skitracker.core.analysis.RunAnnouncement.isFastest(runs))
+                Text("🏆 Schnellste", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.ink,
+                    modifier = Modifier.background(AppColors.marker, RoundedCornerShape(50)).padding(horizontal = Spacing.s, vertical = 2.dp))
+            Text("›", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AppColors.textTertiary)
+        }
+        Text("${Format.speed(run.maxSpeed)} Spitze · ${Format.altitude(run.descent)} · ${Format.distance(run.distance)} · ${Format.duration(run.duration)}",
+            fontSize = 14.sp, color = AppColors.textPrimary, maxLines = 1)
     }
 }
 
@@ -496,12 +522,16 @@ private fun LiftProgressRow(status: com.greg.skitracker.core.tracking.LiftProgre
 }
 
 @Composable
-private fun LiveContent(live: TrackingSession.Live) {
+private fun LiveContent(live: TrackingSession.Live, resort: com.greg.skitracker.core.domain.Resort?, onOpenRuns: () -> Unit) {
     val m = live.metrics
     val summary = live.summary
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         SpeedReadout(m.currentSpeed, m.maxSpeed)
         live.liftStatus?.let { LiftProgressRow(it) }
+        // Im Lift, beim Anstehen und in der Pause ist Zeit zum Schauen
+        val showsLastRun = live.currentActivity in listOf(com.greg.skitracker.core.domain.SegmentKind.LIFT,
+            com.greg.skitracker.core.domain.SegmentKind.QUEUE, com.greg.skitracker.core.domain.SegmentKind.PAUSE) && summary.runs.isNotEmpty()
+        if (showsLastRun) LastRunRow(matchedRuns(live, resort), resort, onOpenRuns)
         InsetPanel {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 Row {

@@ -33,12 +33,18 @@ data class RunAnnouncement(
             val before = segments.dropLast(1).lastOrNull { it.kind == SegmentKind.LIFT }?.end ?: Double.NEGATIVE_INFINITY
             val run = runs.lastOrNull() ?: return null
             if (run.end <= before || run.descent < tuning.minDescent) return null
-            val fastestBefore = runs.dropLast(1).maxOfOrNull { it.maxSpeed }
-            val isFastest = fastestBefore?.let { run.maxSpeed > it + tuning.fasterBy } ?: false
+            val isFastest = isFastest(runs, tuning)
             var text = "Abfahrt ${runs.size}: ${distance(run.distance)}, ${(run.descent / 10).roundToInt() * 10} Höhenmeter, " +
                 "Spitze ${(run.maxSpeed * 3.6).roundToInt()} Kilometer pro Stunde."
             if (isFastest) text += " Deine schnellste heute."
             return RunAnnouncement(run.start, text)
+        }
+
+        /** Ob die letzte dieser Abfahrten schneller war als alle davor (bei der ersten nie). */
+        fun isFastest(runs: List<Segment>, tuning: Tuning = Tuning()): Boolean {
+            val last = runs.lastOrNull() ?: return false
+            val before = runs.dropLast(1).maxOfOrNull { it.maxSpeed } ?: return false
+            return last.maxSpeed > before + tuning.fasterBy
         }
 
         private fun distance(meters: Double): String {
