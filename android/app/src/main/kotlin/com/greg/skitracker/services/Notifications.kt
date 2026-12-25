@@ -134,14 +134,19 @@ object Notifications {
 }
 
 /**
- * Optionaler Auto-Start (Standard aus): Annäherungs-Alarm des Systems um das Skigebiet (ohne Play-Dienste).
- * Beim Betreten kommt die Mitteilung „Skitag starten?“. Anders als auf iOS startet Android die Aufzeichnung
- * nie selbst aus dem Hintergrund (ein Standort-Vordergrunddienst darf nicht aus dem Hintergrund starten),
- * deshalb fragt die App auch im Modus „automatisch“ per Mitteilung.
+ * Optionaler Auto-Start (Standard aus): Annäherungs-Alarme des Systems an den Talstationen und Drehkreuzen am Berg
+ * (`AutoStartRule`, wie iOS 4.15, ohne Play-Dienste). Höchstens einmal am Tag zwischen 7 und 15 Uhr und nicht, wenn es heute
+ * schon einen Skitag gibt. Anders als auf iOS startet Android die Aufzeichnung nie selbst aus dem Hintergrund (ein
+ * Standort-Vordergrunddienst darf nicht aus dem Hintergrund starten), deshalb fragt die App auch im Modus „automatisch“ per Mitteilung.
  */
 object AutoStart {
-    private fun pending(context: Context): PendingIntent = PendingIntent.getBroadcast(
-        context, 0, Intent(context, AutoStartReceiver::class.java),
+    private const val MAX_ZONES = 20
+    private const val PREFS = "autoStart"
+    private const val LAST_TRIGGER = "lastTrigger"
+    const val EXTRA_ZONE = "zone"
+
+    private fun pending(context: Context, i: Int, id: String?): PendingIntent = PendingIntent.getBroadcast(
+        context, 100 + i, Intent(context, AutoStartReceiver::class.java).apply { if (id != null) putExtra(EXTRA_ZONE, id) },
         PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -154,13 +159,23 @@ object AutoStart {
     fun refresh(context: Context): Boolean {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val c = context.container
-        val region = c.region
-        runCatching { lm.removeProximityAlert(pending(context)) }
-        if (!c.settings.automation.value.autoStart || region == null || !hasPermission(context)) return false
-        return runCatching {
-            lm.addProximityAlert(region.center.latitude, region.center.longitude, region.radius.toFloat(), -1, pending(context))
-        }.isSuccess
+        val zones = c.autoStartZones.take(MAX_ZONES)
+        // Bis 4.14 ein Kreis um das ganze Gebiet (Anfragenummer 0): wegräumen.
+        runCatching {
+            lm.removeProximityAlert(PendingIntent.getBroadcast(context, 0, Intent(context, AutoStartReceiver::class.java), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        }
+        for (i in 0 until MAX_ZONES) runCatching { lm.removeProximityAlert(pending(context, i, null)) }
+        if (!c.settings.automation.value.autoStart || zones.isEmpty() || !hasPermission(context)) return false
+        return zones.mapIndexed { i, z ->
+            runCatching { lm.addProximityAlert(z.center.latitude, z.center.longitude, z.radius.toFloat(), -1, pending(context, i, z.id)) }.isSuccess
+        }.any { it }
     }
+
+    fun lastTrigger(context: Context): Double? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(LAST_TRIGGER, 0L).takeIf { it > 0 }?.let { it / 1000.0 }
+
+    fun markTriggered(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(LAST_TRIGGER, System.currentTimeMillis()).apply()
 }
 
 class AutoStartReceiver : BroadcastReceiver() {
@@ -168,6 +183,12 @@ class AutoStartReceiver : BroadcastReceiver() {
         if (!intent.getBooleanExtra(LocationManager.KEY_PROXIMITY_ENTERING, false)) return
         val c = context.container
         if (!c.settings.automation.value.autoStart || c.tracking.isRecording) return
+        val lastDay = c.store.allDays().filter { it.mode == com.greg.skitracker.core.tracking.TrackingMode.SKI }.maxOfOrNull { it.startDate }
+        val now = System.currentTimeMillis() / 1000.0
+        val triggers = com.greg.skitracker.core.power.AutoStartRule().shouldTrigger(now, AutoStart.lastTrigger(context), lastDay)
+        c.recordingLog.add("TAG", "Auto-Start: Zone ${intent.getStringExtra(AutoStart.EXTRA_ZONE)}, ${if (triggers) "löst aus" else "heute schon erledigt oder außerhalb der Zeit"}")
+        if (!triggers) return
+        AutoStart.markTriggered(context)
         Notifications.askToStart(context)
     }
 }

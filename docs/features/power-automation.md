@@ -38,7 +38,7 @@ Spart Akku durch angepasste GPS-Raten und startet/stoppt optional automatisch.
 - Auto-Start (Standard aus): beim Betreten einer Zone Mitteilung oder direkter Start. Seit iOS 4.15 (`AutoStartRule`) sind das die fünf
   Talstationen in Ischgl und Samnaun (200 m) und die Drehkreuze am Berg (700 m; mindestens 5 Liftstationen in 500 m und 800 m über der
   tiefsten Talstation: Idalp und Alp Trida). Höchstens einmal am Tag, nur von 7 bis 15 Uhr und nicht, wenn es heute schon
-  einen Skitag gibt. Geht der direkte Start nicht, fragt die App per Mitteilung. Vorher (Android noch) ein Kreis von bis zu 10 km um das
+  einen Skitag gibt. Geht der direkte Start nicht, fragt die App per Mitteilung. Android seit 4.15 ebenso, fragt dort aber immer per Mitteilung. Vorher ein Kreis von bis zu 10 km um das
   Gebiet: Wer dort übernachtet, verlässt ihn nie, dann kam nur bei der Anreise etwas.
 - Auto-Stopp: 20 min außerhalb des Gebiets oder ab 15 Uhr 45 min Ruhe. Seit iOS 4.27 (`ValleyLevel`, Android ⏳) gilt die
   Ruhe am Berg (mehr als 200 m über der nächsten Talstation im Ort) erst ab 19 Uhr: Vorher endete der Tag auf der Hütte, und die

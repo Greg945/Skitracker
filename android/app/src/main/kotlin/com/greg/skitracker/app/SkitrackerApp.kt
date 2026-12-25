@@ -104,6 +104,8 @@ class AppContainer(val context: Context) {
     val emergencyLocator: com.greg.skitracker.core.safety.EmergencyLocator? by lazy { defaultResort?.let { com.greg.skitracker.core.safety.EmergencyLocator(it) } }
     fun resort(id: String?): Resort? = id?.let { i -> resorts.firstOrNull { it.id == i } }
     val region: ResortRegion? = defaultResort?.let { ResortRegion.around(it.manifest) }
+    /** Auto-Start-Zonen: Talstationen und Drehkreuze am Berg (iOS 4.15). */
+    val autoStartZones: List<ResortRegion> by lazy { defaultResort?.let { com.greg.skitracker.core.power.AutoStartRule.zones(it) }.orEmpty() }
 
     val store = DayStore(
         File(context.filesDir, "store"),

@@ -480,8 +480,8 @@ private fun AutomationPage() {
 
     Group(
         "Automatik",
-        footer = "Standard ist der Start von Hand. Beim Betreten des Skigebiets fragt Skitracker per Mitteilung, ob der Tag starten soll " +
-            "(direkt starten erlaubt Android aus dem Hintergrund nicht). Auto-Stopp beendet den Tag, wenn du das Skigebiet 20 Minuten verlassen hast " +
+        footer = "Standard ist der Start von Hand. Auto-Start fragt einmal am Tag zwischen 7 und 15 Uhr per Mitteilung, ob der Tag starten soll: " +
+            "an den Talstationen in Ischgl und Samnaun oder spätestens auf Idalp und Alp Trida (direkt starten erlaubt Android aus dem Hintergrund nicht). Auto-Stopp beendet den Tag, wenn du das Skigebiet 20 Minuten verlassen hast " +
             "oder ab 15 Uhr 45 Minuten keine Bewegung war. Der Sturz-Hinweis fragt nach einem abrupten Halt aus schneller Fahrt, ob alles in Ordnung ist; " +
             "er ruft nie selbst Hilfe.",
     ) {
