@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +38,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -271,6 +274,25 @@ fun ColorBars(items: List<ColorBarItem>) {
 @Composable
 fun PisteDot(color: Color, size: Dp = 10.dp) {
     Box(Modifier.size(size).background(color, CircleShape).border(1.5.dp, Color.White, CircleShape))
+}
+
+/** Pistennummer auf ihrer Farbe, klein für Zeilen und Listen. [isClosed]: heute zu, durchgestrichen und blass. */
+@Composable
+fun PisteNumber(ref: String, difficulty: com.greg.skitracker.core.domain.PisteDifficulty, isClosed: Boolean = false) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier.defaultMinSize(minWidth = 34.dp, minHeight = 26.dp)
+            .background(if (isClosed) AppColors.field else difficulty.color, shape)
+            .border(1.5.dp, if (isClosed) AppColors.stroke else AppColors.outline, shape).padding(horizontal = Spacing.s)
+            .semantics { if (isClosed) contentDescription = "$ref, heute geschlossen" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            ref, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+            color = if (isClosed) AppColors.textSecondary else AppColors.onFill(difficulty.color),
+            textDecoration = if (isClosed) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
+        )
+    }
 }
 
 /** Sticker-Chip in Mint, Kobalt oder Violett („+16 %“, „neu“, „Bestwert“). */

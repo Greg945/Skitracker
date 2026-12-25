@@ -37,7 +37,7 @@ Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
 - **Piste gerade jetzt** (seit iOS 4.62, `MapMatcher.currentPiste`, Android ⏳): Neben „Auf der Piste“ steht die Pistennummer, auch bei einem Halt. Gleiches Verfahren wie
   die spätere Zuordnung, aus den letzten 60 Punkten, alle 3 s und nur bei offener App. Im Lift, beim Anstehen, abseits und auf Wegen ohne Nummer steht nichts.
   Nach einer Abzweigung dauert es etwa 30 m, bis sie wechselt.
-- **Pisten oben** (seit iOS 4.60, `LiftExits`, Android ⏳): Unter der Restzeit stehen höchstens sechs Pistennummern, die an der Bergstation losgehen,
+- **Pisten oben** (seit 4.60, `LiftExits`): Unter der Restzeit stehen höchstens sechs Pistennummern, die an der Bergstation losgehen,
   die nächsten zuerst, ohne die heute geschlossenen. Gezählt werden Pisten mit Nummer im Umkreis von 120 m oder nach höchstens 350 m Fahrt
   (Skiweg oder anderes Pistenstück), wenn davon noch mindestens 250 m vor einem liegen. Nicht auf dem Weg zur Mittelstation.
 - **Restzeit im Lift** (seit iOS 4.20, Android 4.20): Auf Heute stehen Name des Lifts, Balken und „noch 3 min“ (unter 45 s „gleich da“). Gerechnet aus

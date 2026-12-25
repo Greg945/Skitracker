@@ -607,7 +607,11 @@ private fun LiveContent(live: TrackingSession.Live, resort: com.greg.skitracker.
         val showsLastRun = live.currentActivity in listOf(com.greg.skitracker.core.domain.SegmentKind.LIFT,
             com.greg.skitracker.core.domain.SegmentKind.QUEUE, com.greg.skitracker.core.domain.SegmentKind.PAUSE) && summary.runs.isNotEmpty()
         SpeedReadout(m.currentSpeed, m.maxSpeed, compact = showsLastRun)
-        live.liftStatus?.let { LiftProgressRow(it) }
+        live.liftStatus?.let {
+            LiftProgressRow(it)
+            // An der Mittelstation steigt kaum jemand aus.
+            if (!it.endsAtMiddleStation) LiftExitsRow(it.key)
+        }
         if (showsLastRun) LastRunRow(matchedRuns(live, resort), resort, onOpenRuns)
         InsetPanel {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
@@ -678,6 +682,21 @@ private fun powerTitle(live: TrackingSession.Live): String = when (live.powerSta
     com.greg.skitracker.core.power.PowerPolicy.State.MOVING -> "In Bewegung: GPS genau"
     com.greg.skitracker.core.power.PowerPolicy.State.LIFT -> "Im Lift: GPS gedrosselt"
     com.greg.skitracker.core.power.PowerPolicy.State.STATIONARY -> "Pause: GPS minimal"
+}
+
+/** Welche Pisten oben losgehen, ohne die heute geschlossenen; mehr als sechs passen nicht in eine Zeile. */
+@Composable
+private fun LiftExitsRow(liftKey: String) {
+    val c = LocalContext.current.container
+    val all by c.navigation.exits.collectAsState()
+    LaunchedEffect(Unit) { c.defaultResort?.let { c.navigation.prepare(it) } }
+    val closed = c.navigation.closedGroups()
+    val exits = all?.ofLift(liftKey).orEmpty().filter { it.key !in closed }.take(6)
+    if (exits.isEmpty()) return
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text("Oben", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+        for (e in exits) com.greg.skitracker.designsystem.PisteNumber(e.ref, e.difficulty)
+    }
 }
 
 @Composable

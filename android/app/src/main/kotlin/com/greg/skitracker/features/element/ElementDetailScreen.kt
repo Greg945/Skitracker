@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +46,7 @@ import com.greg.skitracker.app.navigator
 import com.greg.skitracker.core.analysis.ElementStats
 import com.greg.skitracker.core.analysis.PisteProfile
 import com.greg.skitracker.core.domain.GeoPoint
+import com.greg.skitracker.core.domain.LiftKind
 import com.greg.skitracker.core.map.MapHighlight
 import com.greg.skitracker.core.routing.NavigationService
 import com.greg.skitracker.core.map.MapTrack
@@ -51,6 +54,7 @@ import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.Dot
 import com.greg.skitracker.designsystem.Format
+import com.greg.skitracker.designsystem.PisteNumber
 import com.greg.skitracker.designsystem.Radius
 import com.greg.skitracker.designsystem.ScreenHeader
 import com.greg.skitracker.designsystem.SecondaryButton
@@ -170,6 +174,7 @@ fun ElementDetailContent(
             )
         }
         if (profiles.isNotEmpty()) PisteProfileSection(profiles, onMarker)
+        Connections(groupKey)
         val s = stats
         if (s != null && s.count > 0) {
             AppCard {
@@ -215,6 +220,35 @@ fun ElementDetailContent(
 }
 
 private const val RIDE_LIMIT = 20
+
+/** Wie es weitergeht: beim Lift die Pisten ab der Bergstation, bei der Piste die Lifte, die zu ihr führen. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Connections(groupKey: String) {
+    val c = LocalContext.current.container
+    val resort = c.defaultResort ?: return
+    val all by c.navigation.exits.collectAsState()
+    LaunchedEffect(Unit) { c.navigation.prepare(resort) }
+    val closed = c.navigation.closedGroups()
+    if (groupKey.startsWith("lift:")) {
+        val exits = all?.ofLift(groupKey).orEmpty()
+        if (exits.isNotEmpty()) AppCard {
+            SectionTitle("Pisten ab der Bergstation")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                for (e in exits) PisteNumber(e.ref, e.difficulty, isClosed = e.key in closed)
+            }
+        }
+    } else {
+        val lifts = all?.liftsTo(groupKey).orEmpty().filter { resort.liftForGroup(it)?.kind != LiftKind.MAGIC_CARPET }
+        if (lifts.isNotEmpty()) AppCard {
+            SectionTitle("Lifte zu dieser Piste")
+            for (key in lifts.take(4)) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                Text(resort.titleForGroup(key), Modifier.weight(1f), color = AppColors.textPrimary)
+                if (key in closed) Text("heute zu", fontWeight = FontWeight.SemiBold, color = AppColors.danger)
+            }
+        }
+    }
+}
 
 /** Zur Karte und zur Navi. Hinführen nur, wo es geht: im Skigebiet. */
 @Composable

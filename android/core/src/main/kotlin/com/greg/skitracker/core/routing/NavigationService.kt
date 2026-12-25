@@ -76,8 +76,11 @@ class NavigationService(
 
     @Volatile var network: SkiNetwork? = null
         private set
+    private val _exits = MutableStateFlow<LiftExits?>(null)
+    /** Pisten ab jeder Bergstation; da, sobald [prepare] fertig ist. */
+    val exits: StateFlow<LiftExits?> = _exits.asStateFlow()
     private var resort: Resort? = null
-    private var building: Deferred<SkiNetwork>? = null
+    private var building: Deferred<Pair<SkiNetwork, LiftExits>>? = null
     private var lastCueStep = -1
     private var cuedAhead = false
     private var saidArrived = false
@@ -103,9 +106,10 @@ class NavigationService(
     suspend fun prepare(resort: Resort): SkiNetwork {
         network?.let { if (this.resort?.id == resort.id) return it }
         this.resort = resort
-        val task = synchronized(this) { building ?: scope.async(Dispatchers.Default) { SkiNetwork(resort) }.also { building = it } }
-        val net = task.await()
+        val task = synchronized(this) { building ?: scope.async(Dispatchers.Default) { SkiNetwork(resort).let { it to LiftExits(resort, it) } }.also { building = it } }
+        val (net, exits) = task.await()
         network = net
+        _exits.value = exits
         building = null
         return net
     }
