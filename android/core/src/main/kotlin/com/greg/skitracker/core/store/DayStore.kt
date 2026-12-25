@@ -391,12 +391,19 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
         },
     )
 
+    /** Tage aus der zuletzt eingespielten Datei, deren Punkte nicht lesbar waren (beschädigt oder aus einer neueren App). */
+    @Volatile var unreadableDays: List<Time> = emptyList()
+        private set
+
     /** Liest ein Backup ein. Vorhandene Tage (gleiche ID) werden übersprungen. Gibt die Zahl neuer Tage zurück. */
     @Synchronized
     fun importBackup(file: BackupFile): Int {
         var imported = 0
+        unreadableDays = emptyList()
         for (d in file.days) {
             if (day(d.id) != null) continue
+            // Nicht als leeren Tag anlegen: Er würde später den guten Stand mit derselben ID aussperren (iOS 4.40).
+            if (d.points.isEmpty() && d.pointCount > 0) { unreadableDays = unreadableDays + d.startDate; continue }
             var day = DayRecord(
                 id = d.id.uppercase(), startDate = d.startDate, endDate = d.endDate, isActive = false,
                 resortID = d.resortID, note = d.note, distance = d.distance, movingTime = d.movingTime,

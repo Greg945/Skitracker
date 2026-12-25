@@ -8,7 +8,7 @@ Sichert alle Skitage in eine Datei und liest sie wieder ein (Pflicht, weil Daten
 ## Verhalten
 - Einstellungen → Export: JSON-Datei über das Teilen-Menü / Dateien.
 - Import: Datei wählen, vorhandene Tage (gleiche ID) werden nicht doppelt angelegt. Tage, deren Punkte sich nicht lesen lassen (beschädigt
-  oder aus einer neueren App), werden mit Datum gemeldet und ausgelassen (seit iOS 4.40, Android prüfen); vorher entstand ein leerer Tag, der
+  oder aus einer neueren App), werden mit Datum gemeldet und ausgelassen (seit iOS 4.40 und Android 4.40); vorher entstand ein leerer Tag, der
   den guten Stand später aussperrte.
 - Format in `docs/formats.md`; Abschnitte werden nach dem Import neu berechnet. Seit iOS 4.47 neben dem Hauptthread: Die App bleibt bedienbar,
   in den Einstellungen steht so lange „Backup wird eingespielt …“ (Android prüfen).

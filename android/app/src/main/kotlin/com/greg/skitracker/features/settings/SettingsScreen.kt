@@ -162,7 +162,12 @@ private fun MainPage(open: (Page) -> Unit) {
                 runCatching {
                     val text = context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
                     val count = c.store.importBackup(BackupFile.decode(text))
-                    "$count Skitag(e) importiert."
+                    val unreadable = c.store.unreadableDays
+                    val done = if (count == 0 && unreadable.isEmpty()) "Alle Skitage aus dieser Datei sind schon da."
+                        else if (count == 1) "1 Skitag eingespielt." else "$count Skitage eingespielt."
+                    if (unreadable.isEmpty()) done else done + " Nicht lesbar: " + unreadable.joinToString(", ") {
+                        java.time.Instant.ofEpochSecond(it.toLong()).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy"))
+                    } + ". Aktualisiere die App oder nimm ein älteres Backup."
                 }.getOrElse { "Import fehlgeschlagen: ${it.message}" }
             }
         }

@@ -78,6 +78,23 @@ class DayStoreTest {
         assertEquals(a.points(day), b.points(imported))
     }
 
+    /** Unlesbare Punkte: Der Tag wird gemeldet statt leer angelegt, ein guter Stand lässt sich danach noch einspielen (iOS 4.40). */
+    @Test
+    fun unreadableBackupDayDoesNotBlockAGoodOne() {
+        val a = DayStore(tempDir(), analyzer())
+        val (engine, points) = Fixtures.track("ischgl_real_day.skireplay")
+        a.finish(a.startDay(points.first().timestamp), engine, points, points.last().timestamp)
+        val good = a.exportBackup("test", now = 1_766_000_000.0)
+        val broken = good.copy(days = good.days.map { it.copy(points = emptyList()) })   // so liefert der Leser unbekannte Formate
+
+        val b = DayStore(tempDir(), analyzer())
+        assertEquals(0, b.importBackup(broken))
+        assertEquals(1, b.unreadableDays.size)
+        assertTrue(b.allDays().isEmpty())
+        assertEquals(1, b.importBackup(good))
+        assertTrue(b.unreadableDays.isEmpty())
+    }
+
     @Test
     fun sessionRecordsReplayLikeTheEngine() = runBlocking {
         val store = DayStore(tempDir())

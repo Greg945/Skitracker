@@ -600,10 +600,7 @@ class TrackingSession(
         return if (savingReason != null) s.saving() else s
     }
 
-    /**
-     * Höchstens einmal pro Minute Akku und Stromsparmodus prüfen. Wegen wenig Akku bleibt es bis zum Ende des Tages
-     * beim Sparen; der Stromsparmodus gilt, solange er an ist.
-     */
+    /** Einmal pro Minute vorhersagen, wie lange der Akku reicht. */
     private fun sampleBattery() {
         val t = now()
         val meter = battery ?: return
@@ -612,6 +609,10 @@ class TrackingSession(
         batteryOutlook = meter.sample(policy.settings.batteryKey(), t)
     }
 
+    /**
+     * Höchstens einmal pro Minute Akku und Stromsparmodus prüfen. Wegen wenig Akku bleibt es bis zum Ende des Tages
+     * beim Sparen; der Stromsparmodus gilt, solange er an ist.
+     */
     private fun checkAutoSave(force: Boolean = false) {
         sampleBattery()
         val settings = powerSettings()
