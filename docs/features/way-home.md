@@ -1,6 +1,6 @@
 # Letzter Heimweg
 
-**Stand:** iOS ✅ seit 4.0 · Android ✅ seit 0.8 (Build 27), Anzeige auf Heute ⏳
+**Stand:** iOS ✅ seit 4.0 · Android ✅ seit 0.8 (Build 27), Anzeige auf Heute ✅
 
 ## Was es tut
 Sagt am Berg, bis wann man spätestens losfahren muss, um mit den letzten Liften noch nach Hause zu kommen.

@@ -1,6 +1,6 @@
 # Skigebiets-Daten (Ischgl)
 
-**Stand:** iOS ✅ seit 1.0 · Android ⏳
+**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 0.2
 
 ## Was es tut
 Liefert Pisten, Lifte, Basiskarte, Gelände und Pistenplan der Silvretta Arena offline mit der App.

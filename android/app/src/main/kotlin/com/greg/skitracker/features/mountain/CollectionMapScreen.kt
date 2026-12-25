@@ -53,7 +53,7 @@ fun CollectionMapScreen() {
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(if (showsMissing) "Fehlende Pisten" else "Gefahrene Pisten", onBack = { nav.pop() })
         Box(Modifier.fillMaxSize()) {
-            ResortMap(resort, Modifier.fillMaxSize(), marker = marker, overlays = MapOverlays(faded = faded, highlight = highlight), onSelect = { element = selectionKey(it) })
+            ResortMap(resort, Modifier.fillMaxSize(), coveredBottom = 0.2f, marker = marker, overlays = MapOverlays(faded = faded, highlight = highlight), onSelect = { element = selectionKey(it) })
             // Darunter liegt sonst das Pistenblatt.
             if (element == null && collection != null) Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(Spacing.m)) {
                 AppCard(Modifier.fillMaxWidth(), padding = Spacing.m) {

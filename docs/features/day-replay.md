@@ -1,6 +1,6 @@
 # Tag abspielen
 
-**Stand:** iOS ✅ seit 1.0 · Android ⏳
+**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 0.2
 
 ## Was es tut
 Spielt einen gespeicherten Skitag im Zeitraffer auf der Karte ab.

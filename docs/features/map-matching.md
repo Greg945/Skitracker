@@ -1,6 +1,6 @@
 # Pisten und Lifte zuordnen (Map-Matching)
 
-**Stand:** iOS ✅ seit 1.0 · Android ⏳
+**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 0.2
 
 ## Was es tut
 Ordnet jede Abfahrt den gefahrenen Pisten und jede Liftfahrt dem Lift zu.

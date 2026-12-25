@@ -1,6 +1,6 @@
 # Sprachbefehle und Kurzbefehle
 
-**Stand:** iOS ✅ seit 1.0 · Android ⏳
+**Stand:** iOS ✅ seit 1.0 · Android ✅ (Shortcuts) seit 0.2
 
 ## Was es tut
 Skitag starten, beenden und Stand abfragen ohne die App zu öffnen.

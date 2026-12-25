@@ -61,6 +61,8 @@ fun ResortMap(
     modifier: Modifier = Modifier,
     track: MapTrack? = null,
     fitToTrack: Boolean = false,
+    /** Anteil der Höhe, den eine Tafel unten verdeckt. Der erste Ausschnitt liegt darüber. */
+    coveredBottom: Float = 0f,
     marker: GeoPoint? = null,
     /** Text an der Markierung, z. B. das Tempo an dieser Stelle. */
     markerLabel: String? = null,
@@ -133,6 +135,8 @@ fun ResortMap(
             update = {
                 holder.track = track
                 holder.fitToTrack = fitToTrack
+                holder.coveredBottom = coveredBottom
+                holder.showsMe = follow != null
                 holder.marker = marker
                 holder.markerLabel = markerLabel
                 holder.overlays = overlays
@@ -151,6 +155,9 @@ private class MapHolder(val resort: Resort) {
     private var appliedStyle: String? = null
     var track: MapTrack? = null
     var fitToTrack = false
+    var coveredBottom = 0f
+    /** Hauptkarte auf „Heute“: oben liegen Knöpfe und Navigation. */
+    var showsMe = false
     var marker: GeoPoint? = null
     var markerLabel: String? = null
     private var shownMarkerLabel: String? = null
@@ -234,14 +241,8 @@ private class MapHolder(val resort: Resort) {
             s.getSourceAs<GeoJsonSource>(MapStyle.TRACK_SOURCE)?.setGeoJson(
                 if (t != null && parts != null) t.lineGeoJson(parts) else EMPTY,
             )
-            if (t != null && fitToTrack && !didFit && t.points.size >= 2) {
-                didFit = true
-                val range = t.highlight ?: (0 until t.points.size)
-                val b = LatLngBounds.Builder()
-                for (i in range) if (i in t.points.indices) t.points[i].coordinate.let { b.include(LatLng(it.latitude, it.longitude)) }
-                runCatching { m.moveCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 80)) }
-            }
         }
+        if (!didFit) fitOnce()
         if (trackChanged || shownMarker != marker || shownMarkerLabel != markerLabel) {
             shownMarker = marker
             shownMarkerLabel = markerLabel
@@ -272,6 +273,27 @@ private class MapHolder(val resort: Resort) {
                 m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.latitude, p.longitude), zoom))
             }
         }
+    }
+
+    /** Erster Ausschnitt: die Spur, sonst das ganze Skigebiet, jeweils im freien Teil der Karte. */
+    private fun fitOnce() {
+        val v = view ?: return
+        if (v.height == 0) { v.post { if (!didFit && v.height > 0 && view != null) fitOnce() }; return }
+        val t = track
+        val points = when {
+            fitToTrack -> if (t != null && t.points.size >= 2) (t.highlight ?: t.points.indices).mapNotNull { t.points.getOrNull(it)?.coordinate } else return
+            overlays.highlight != null || follow != FollowMode.OFF -> return
+            else -> resort.pistes.flatMap { it.line } + resort.lifts.flatMap { it.line }
+        }
+        didFit = true
+        if (points.size < 2) return
+        val density = v.resources.displayMetrics.density
+        val isCovered = coveredBottom > 0
+        val side = (if (isCovered) 24 else 40) * density
+        val top = (if (showsMe) 170 else if (isCovered) 110 else 40) * density
+        val bottom = if (isCovered) v.height * coveredBottom + 24 * density else 40 * density
+        val bounds = LatLngBounds.Builder().apply { points.forEach { include(LatLng(it.latitude, it.longitude)) } }.build()
+        runCatching { map?.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, side.toInt(), top.toInt(), side.toInt(), bottom.toInt())) }
     }
 
     /** Rückt die Piste über das Blatt, falls sie nicht schon ganz im freien Teil der Karte liegt. */

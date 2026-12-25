@@ -1,6 +1,6 @@
 # Sturz-Hinweis
 
-**Stand:** iOS ✅ seit 1.0, Crew-Hinweis seit 4.0 · Android: siehe `README.md`, Zurückziehen beim Weiterfahren ✅ seit 0.7, Crew-Hinweis ⏳
+**Stand:** iOS ✅ seit 1.0, Crew-Hinweis seit 4.0 · Android: siehe `README.md`, Zurückziehen beim Weiterfahren ✅ seit 0.7, Crew-Hinweis ✅
 
 ## Was es tut
 Fragt nach einem möglichen Sturz „Alles in Ordnung?“ und bietet Notrufnummern und Standort-Teilen an.

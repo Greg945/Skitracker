@@ -10,7 +10,7 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
   Grobe Weltkarte (`world` z0–5, `alps` z6–7); optional Online-Details außerhalb (OpenFreeMap, Einstellungen → Karte).
 - Pisten in ihrer Farbe (schwarze Pisten mit hellem Rand), Lifte rosa.
 - Standort mit Blickrichtung; Knopf schaltet aus / folgen / mitdrehen.
-- **Erster Ausschnitt** (seit iOS 4.81, **Android prüfen**): das ganze Skigebiet, bei einem Skitag die ganze Spur, jeweils im Teil der Karte, den die
+- **Erster Ausschnitt** (seit 4.81): das ganze Skigebiet, bei einem Skitag die ganze Spur, jeweils im Teil der Karte, den die
   Tafel nicht verdeckt. Vorher lag die Mitte 2 km neben den Pisten, und die halbe Tagesspur war unter dem Blatt.
 - Alle Karten verschieb- und zoombar, auch in Listen (Liste scrollt außerhalb der Karte).
 - Antippen einer Piste/eines Lifts öffnet das Detailblatt (`element-detail.md`); Treffer per Abstand zur Linie

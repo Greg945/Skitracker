@@ -205,7 +205,7 @@ fun TodayScreen() {
             com.greg.skitracker.features.mountain.PistePlanScreen(embedded = true, bare = true, selected = element) { element = it }
         } else if (resort != null) {
             ResortMap(
-                resort, Modifier.fillMaxSize(), track = track, follow = follow,
+                resort, Modifier.fillMaxSize(), track = track, coveredBottom = 0.42f, follow = follow,
                 onFollowChange = { follow = it },
                 marker = profileMarker,
                 overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins, sun = sunOverlay, faded = faded, highlight = highlight),

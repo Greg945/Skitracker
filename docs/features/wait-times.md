@@ -1,6 +1,6 @@
 # Wartezeiten
 
-**Stand:** iOS ✅ seit 1.0 · Android ⏳
+**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 0.2
 
 ## Was es tut
 Zeigt eigene Wartezeiten je Lift und Uhrzeit.

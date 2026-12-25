@@ -202,6 +202,7 @@ fun DayDetailScreen(dayID: String) {
                 track = MapTrack(data.points, data.segments, data.points.size + (highlight?.first ?: -1) * 31, highlight = highlight, heatmap = highlight != null,
                     topSpeed = if (highlight == null) data.day.maxSpeed else null),
                 fitToTrack = true,
+                coveredBottom = DETENTS[detent],
                 marker = elementMarker ?: profileIndex?.let { data.points.getOrNull(it)?.coordinate },
                 markerLabel = if (elementMarker != null) null else profileIndex?.let { data.points.getOrNull(it) }?.let { Format.speed(it.speed) },
                 overlays = com.greg.skitracker.core.map.MapOverlays(

@@ -1,6 +1,6 @@
 # Pisten- und Lift-Detail
 
-**Stand:** iOS ✅ seit 1.0 · Android ⏳
+**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 0.2
 
 ## Was es tut
 Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
