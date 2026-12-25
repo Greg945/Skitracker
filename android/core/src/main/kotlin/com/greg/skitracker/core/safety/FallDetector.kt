@@ -4,8 +4,11 @@ import com.greg.skitracker.core.domain.GeoPoint
 import com.greg.skitracker.core.domain.Resort
 import com.greg.skitracker.core.domain.Time
 import com.greg.skitracker.core.geo.GeoMath
+import com.greg.skitracker.core.sensors.AltitudeReading
 import com.greg.skitracker.core.sensors.LocationReading
 import com.greg.skitracker.core.sensors.MotionReading
+import kotlin.math.abs
+import kotlin.math.max
 
 /**
  * Sturz-Hinweis: abruptes Anhalten aus schneller Fahrt, danach Liegenbleiben, nicht an einer Talstation.
@@ -31,6 +34,14 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
         val recoveredFor: Double = 5.0,
         /** Erst so viele Messungen in Folge mit Bewegung gelten als Weiterfahren. Im Liegen schirmt der Körper das GPS ab (iOS 4.21). */
         val movingFixes: Int = 3,
+        /** Orte bis zu dieser Genauigkeit (m) gelten als genau. Gröbere zählen bis zum zweiten Wert, wenn ihr Tempo verlässlich ist (m/s): Wer
+         *  auf dem Handy liegt, schirmt das GPS ab. */
+        val fineAccuracy: Double = 30.0,
+        val coarseAccuracy: Double = 60.0,
+        val maxSpeedAccuracy: Double = 2.0,
+        /** Kommt so lange (s) gar kein Ort, läuft die Zeit mit dem Barometer weiter. Ändert sich die Höhe um mehr (m), wird gefahren. */
+        val fixTimeout: Double = 10.0,
+        val maxAltitudeChange: Double = 8.0,
     )
 
     @kotlinx.serialization.Serializable
@@ -55,6 +66,9 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
     private var candidate: Candidate? = null
     /** Messungen mit Bewegung in Folge seit dem Halt. */
     private var moved = 0
+    private var lastFix: Time? = null
+    /** Barometer-Höhe beim ersten Wert nach dem Halt. */
+    private var altitudeAtStop: Double? = null
     private var lastAlert: Time? = null
     private val impacts = mutableListOf<Pair<Time, Double>>()
     /** Seit wann nach einem Hinweis wieder gefahren wird. */
@@ -63,8 +77,8 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
     /** Fährt nach dem Hinweis [alert] wieder jemand weiter? Dann war es kein Sturz, oder er ist glimpflich ausgegangen. */
     fun hasRecovered(alert: Alert, r: LocationReading): Boolean {
         val v = r.speed
-        if (r.horizontalAccuracy > 30 || v == null || v < tuning.recoveredSpeed ||
-            GeoMath.distance(alert.coordinate, r.coordinate) < tuning.recoveredDistance
+        if (!isUsable(r) || v == null || v < tuning.recoveredSpeed ||
+            GeoMath.distance(alert.coordinate, r.coordinate) - max(0.0, r.horizontalAccuracy - tuning.fineAccuracy) < tuning.recoveredDistance
         ) {
             ridingSince = null
             return false
@@ -75,6 +89,10 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
         ridingSince = null
         return true
     }
+
+    /** Genau genug für Tempo und Ort, auch bei schlechtem Empfang. */
+    fun isUsable(r: LocationReading): Boolean = r.horizontalAccuracy >= 0 && (r.horizontalAccuracy <= tuning.fineAccuracy ||
+        r.horizontalAccuracy <= tuning.coarseAccuracy && (r.speedAccuracy ?: Double.POSITIVE_INFINITY) <= tuning.maxSpeedAccuracy)
 
     /** Merkt sich die Stöße der Bewegungssensoren. */
     fun noteMotion(m: MotionReading) {
@@ -92,36 +110,59 @@ class FallDetector(val tuning: Tuning = Tuning(), val liftBases: List<GeoPoint> 
 
     /** Verarbeitet eine GPS-Messung; gibt einen Hinweis zurück, wenn ein Sturz wahrscheinlich ist. */
     fun process(r: LocationReading): Alert? {
-        val v = r.speed
-        if (r.horizontalAccuracy > 30 || v == null || v < 0) return null
         val t = r.timestamp
-        recent.add(t to v)
-        recent.removeAll { t - it.first > tuning.stopWithin + 1 }
-
         candidate?.let { c ->
-            if (GeoMath.distance(c.at, r.coordinate) > tuning.stillRadius || v > tuning.stillSpeed * 2) {
+            // Unbrauchbare Orte sagen nichts, auch nicht, dass sich jemand bewegt
+            if (r.horizontalAccuracy < 0 || r.horizontalAccuracy > tuning.coarseAccuracy) return null
+            lastFix = t
+            val isFine = r.horizontalAccuracy <= tuning.fineAccuracy
+            val radius = tuning.stillRadius + if (isFine) 0.0 else r.horizontalAccuracy
+            if (GeoMath.distance(c.at, r.coordinate) > radius || (isFine && (r.speed ?: 0.0) > tuning.stillSpeed * 2)) {
                 moved += 1
-                if (moved >= tuning.movingFixes) candidate = null   // wieder unterwegs: kein Sturz
+                if (moved >= tuning.movingFixes) drop()   // wieder unterwegs: kein Sturz
                 return null
             }
             moved = 0
-            if (t - c.time >= tuning.stillFor) {
-                candidate = null
-                if (!impactConfirms(c.time)) return null
-                lastAlert = t
-                return Alert(c.time, c.at, c.speed)
-            }
-            return null
+            return finish(c, t)
         }
+        val v = r.speed
+        if (!isUsable(r) || v == null || v < 0) return null
+        recent.add(t to v)
+        recent.removeAll { t - it.first > tuning.stopWithin + 1 }
         lastAlert?.let { if (t - it < tuning.cooldown) return null }
         if (v > tuning.stillSpeed) return null
         val fast = recent.filter { t - it.first <= tuning.stopWithin }.maxOfOrNull { it.second } ?: return null
-        if (fast < tuning.fastSpeed) return null
-        if (liftBases.any { GeoMath.distance(it, r.coordinate) < tuning.liftBaseRadius }) return null
+        if (fast < tuning.fastSpeed + if (r.horizontalAccuracy <= tuning.fineAccuracy) 0.0 else 2 * (r.speedAccuracy ?: 0.0)) return null
+        val nearLift = tuning.liftBaseRadius + max(0.0, r.horizontalAccuracy - tuning.fineAccuracy)
+        if (liftBases.any { GeoMath.distance(it, r.coordinate) < nearLift }) return null
+        drop()
         candidate = Candidate(t, r.coordinate, fast)
-        moved = 0
+        lastFix = t
         return null
     }
+
+    /** Das Barometer läuft auch ohne GPS weiter: Liegt jemand auf dem Handy, kommt oft gar kein Ort mehr. */
+    fun process(r: AltitudeReading): Alert? {
+        val c = candidate ?: return null
+        val start = altitudeAtStop ?: r.relativeAltitude
+        altitudeAtStop = start
+        if (abs(r.relativeAltitude - start) > tuning.maxAltitudeChange) { drop(); return null }
+        // Kommen Orte, entscheiden sie. War der letzte schon in Bewegung, eher nicht liegen geblieben.
+        if (moved != 0 || r.timestamp - (lastFix ?: c.time) < tuning.fixTimeout) return null
+        return finish(c, r.timestamp)
+    }
+
+    private fun finish(c: Candidate, t: Time): Alert? {
+        if (t - c.time < tuning.stillFor) return null
+        drop()
+        if (!impactConfirms(c.time)) return null
+        lastAlert = t
+        return Alert(c.time, c.at, c.speed)
+    }
+
+    private fun drop() {
+        candidate = null
+        altitudeAtStop = null
+        moved = 0
+    }
 }
-
-

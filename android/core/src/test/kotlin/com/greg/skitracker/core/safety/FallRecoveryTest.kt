@@ -36,6 +36,26 @@ class FallRecoveryTest {
         kotlin.test.assertEquals(0, alerts(setOf(25, 26, 27)))
     }
 
+    /** Wer auf dem Handy liegt, schirmt das GPS ab: grobe Orte oder gar keine mehr (iOS 4.79). */
+    @Test fun alertsWithPoorOrLostGPSAfterTheFall() {
+        val t0 = 1_800_000_000.0
+        fun reading(s: Int, speed: Double, where: GeoPoint = at, accuracy: Double = 5.0) =
+            LocationReading(t0 + s, where, 2000.0, accuracy, speed = speed, speedAccuracy = 0.5)
+        fun fall() = FallDetector().apply {
+            for (s in 0 until 10) process(reading(s, 14.0))
+            process(reading(10, 0.2))
+        }
+        fun height(s: Int, h: Double) = com.greg.skitracker.core.sensors.AltitudeReading(t0 + s, h)
+        val coarse = fall(); val lost = fall(); val riding = fall()
+        val seconds = 11 until 80
+        kotlin.test.assertEquals(1, seconds.count { s ->
+            coarse.process(reading(s, 1.5, com.greg.skitracker.core.geo.GeoMath.destination(at, s * 50.0, 30.0), 45.0)) != null
+        })
+        kotlin.test.assertEquals(1, seconds.count { lost.process(height(it, 0.0)) != null })
+        // Im Funkloch weitergefahren
+        kotlin.test.assertEquals(0, seconds.count { riding.process(height(it, if (it < 25) 0.0 else (25 - it) * 3.0)) != null })
+    }
+
     /** Wer nach einem Sturz nicht antwortet, soll für die Crew sichtbar bleiben (iOS 4.41). */
     @Test fun openFallAlertKeepsTheDayRunning() {
         val now = 1_800_000_000.0

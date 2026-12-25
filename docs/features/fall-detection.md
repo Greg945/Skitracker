@@ -9,11 +9,11 @@ Fragt nach einem möglichen Sturz „Alles in Ordnung?“ und bietet Notrufnumme
 - Auslöser: ≥ 30 km/h → < 1 m/s innerhalb 3 s, danach 45 s innerhalb 15 m, nicht an einer Talstation (120 m).
   Seit iOS 4.21 (Android 4.21) brechen erst 3 Messungen in Folge mit Bewegung (> 2 m/s oder > 15 m) ab, denn im Liegen springen einzelne GPS-Werte.
   Mit Bewegungssensoren zusätzlich Stoß ≥ 1,5 g nötig.
-- **Schlechtes oder ausgefallenes GPS** (seit iOS 4.79, **Android prüfen**): Wer auf dem iPhone oder im Tiefschnee liegt, schirmt das GPS ab. Bis iOS 4.78
+- **Schlechtes oder ausgefallenes GPS** (seit 4.79): Wer auf dem Handy oder im Tiefschnee liegt, schirmt das GPS ab. Bis 4.78
   zählten nur Orte bis 30 m Genauigkeit, dann blieb der Hinweis aus. Jetzt zählen im Liegen auch Orte bis 60 m, mit um ihre Genauigkeit größerem
   Umkreis. Kommt 10 s gar kein Ort, läuft die Zeit mit dem Barometer weiter; ändert sich die Höhe um mehr als 8 m, wird gefahren und es gibt
   keinen Hinweis. Der Halt selbst zählt bis 60 m, wenn das Tempo auf 2 m/s genau ist, dann braucht es 30 km/h plus das Doppelte dieses Fehlers.
-  Ohne Barometer und ohne GPS gibt es weiter keinen Hinweis. Geprüft mit nachgestellten Stürzen und 183 gestörten Replays ohne Fehlalarm.
+  Ohne Barometer (z. B. Redmi Note 10 Pro) und ohne GPS gibt es weiter keinen Hinweis. Geprüft mit nachgestellten Stürzen und 183 gestörten Replays ohne Fehlalarm (iOS).
 - Braucht GPS-Punkte im Stand. Bis iOS 4.6 kamen in „Ausgewogen“ und „Akku-Sparer“ keine (Mindestabstand 5 bzw. 12 m), der Hinweis
   löste dort am echten Gerät praktisch nicht aus. Seit iOS 4.7 meldet das GPS in Fahrt in allen Vorlagen jede Messung.
 - Blatt mit Ort in Worten, Pistenrettung, 112 / 140 / 1414 und Standort teilen (seit iOS 4.9 wie [Notfall](emergency.md)); im Hintergrund als Mitteilung.

@@ -98,7 +98,13 @@ class AnalysisTest {
     fun replaysRaiseNoFalseAlarms() {
         for (file in Fixtures.replays) {
             val d = FallDetector(Fixtures.ischgl)
-            val alerts = Fixtures.replay(file).entries.count { val e = it.event; e is SensorEvent.Location && d.process(e.reading) != null }
+            val alerts = Fixtures.replay(file).entries.count {
+                when (val e = it.event) {
+                    is SensorEvent.Location -> d.process(e.reading) != null
+                    is SensorEvent.Altitude -> d.process(e.reading) != null
+                    else -> false
+                }
+            }
             assertEquals(0, alerts, file)
         }
     }

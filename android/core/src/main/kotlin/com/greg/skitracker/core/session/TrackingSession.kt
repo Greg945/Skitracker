@@ -255,7 +255,7 @@ class TrackingSession(
         if (now() - raised < FALL_ANSWER_TIME) return null
         // Gerade wieder in Fahrt: noch nichts melden, der Hinweis verschwindet gleich von selbst.
         latestLocation?.let { r ->
-            if (r.horizontalAccuracy <= 30 && (r.speed ?: 0.0) >= fallDetector.tuning.recoveredSpeed && now() - r.timestamp < 15) return null
+            if (fallDetector.isUsable(r) && (r.speed ?: 0.0) >= fallDetector.tuning.recoveredSpeed && now() - r.timestamp < 15) return null
         }
         alert.time
     }
@@ -628,13 +628,11 @@ class TrackingSession(
                     onFallCleared?.invoke()
                 }
             }
-            if (mode.usesSkiSafetyRules && automationSettings().fallHint) {
-                fallDetector.process(event.reading)?.let { alert ->
-                    log("STURZ", "Hinweis: aus ${(alert.speedBefore * 3.6).toInt()} km/h abrupt angehalten")
-                    fallAlert = alert
-                    onFall?.invoke(alert)
-                }
-            }
+        }
+        if (mode.usesSkiSafetyRules && automationSettings().fallHint) checkFall(event)?.let { alert ->
+            log("STURZ", "Hinweis: aus ${(alert.speedBefore * 3.6).toInt()} km/h abrupt angehalten")
+            fallAlert = alert
+            onFall?.invoke(alert)
         }
         if (checkAutoStop(event.timestamp)) return
         checkAutoSave()
@@ -733,6 +731,12 @@ class TrackingSession(
         if (mode != TrackingMode.SKI) return false
         val p = dayPoints.lastOrNull() ?: return false
         return level.isOnMountain(p.coordinate, engine.metrics.currentAltitude ?: p.altitude)
+    }
+
+    private fun checkFall(event: SensorEvent): FallDetector.Alert? = when (event) {
+        is SensorEvent.Location -> fallDetector.process(event.reading)
+        is SensorEvent.Altitude -> fallDetector.process(event.reading)
+        else -> null
     }
 
     private fun noteReception(r: LocationReading) {
