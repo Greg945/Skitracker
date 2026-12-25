@@ -64,6 +64,8 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
     private var vertical: VerticalEstimator? = null
     /** Stand von `vertical.modeChanges`, für den der Höhenmeter-Zähler gilt. */
     private var elevationModeChanges: Int? = null
+    /** Gemeldete Genauigkeit der letzten GPS-Höhe, m. */
+    private var lastVerticalAccuracy: Double? = null
     private val elevation = ElevationCounter()
     private val speed = SpeedEstimator()
     private var lastPoint: TrackPoint? = null
@@ -156,6 +158,7 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
             metrics.rejectedCount = filter.rejectedCount
             return null
         }
+        if (r.altitude != null) lastVerticalAccuracy = r.verticalAccuracy
         updateVertical { it.addGPS(r.altitude, r.verticalAccuracy, r.speed?.takeIf { v -> v >= 0 }, r.timestamp, tuning.vertical) }
         val estimator = vertical ?: VerticalEstimator()
 
@@ -313,7 +316,7 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
         // Im GPS-Modus im Stand nicht zählen: Die GPS-Höhe wandert, in langen Pausen kämen Hunderte Meter zusammen.
         // Echte Änderungen gehen nicht verloren, sie zählen beim nächsten Fix in Bewegung.
         if (v.mode != AltitudeSource.GPS || v.isMoving) v.trendHeight(v.lastTime ?: 0.0)?.let { trend ->
-            val hysteresis = if (v.mode == AltitudeSource.GPS) max(tuning.vertical.gpsHysteresis, tuning.altitudeHysteresis) else tuning.altitudeHysteresis
+            val hysteresis = if (v.mode == AltitudeSource.GPS) max(tuning.vertical.gpsHysteresis(lastVerticalAccuracy), tuning.altitudeHysteresis) else tuning.altitudeHysteresis
             elevation.add(trend, hysteresis)
         }
         metrics.ascent = elevation.ascent

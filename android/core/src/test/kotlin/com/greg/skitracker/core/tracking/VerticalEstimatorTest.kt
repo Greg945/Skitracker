@@ -391,6 +391,20 @@ class VerticalEstimatorTest {
         assertTrue(mean < 8, "$mean")
     }
 
+    /** Eine Stunde Hütte mit wandernder GPS-Höhe bringt keine Höhenmeter, und je ungenauer das GPS, desto höher die Schwelle (iOS 4.72). */
+    @Test fun wanderingAltitudeInTheHutDoesNotCount() {
+        fun point(t: Double, h: Double, speed: Double) = TrackPoint(t0 + t, GeoPoint(47.0, 10.3), h, speed, 20.0,
+            altitudeSource = AltitudeSource.GPS, gpsAltitude = h, gpsVerticalAccuracy = 20.0)
+        val down = (0..100).map { point(it.toDouble(), 2700.0 - 3 * it, 12.0) }
+        val hut = (1..720).map { point(100 + 5.0 * it, 2400 + 15 * sin(it / 20.0), 0.2) }
+        val again = (1..100).map { point(3700.0 + it, 2400.0 - 3 * it, 12.0) }
+        val descent = DayAnalyzer.elevation(down + hut + again, SegmentTuning.standard).second
+        assertTrue(abs(descent - 600) < 15, "$descent")
+        assertEquals(4.0, VerticalTuning.standard.gpsHysteresis(5.0))
+        assertEquals(4.0, VerticalTuning.standard.gpsHysteresis(null))
+        assertEquals(18.0, VerticalTuning.standard.gpsHysteresis(30.0), 1e-9)
+    }
+
     /** Die Höhenmeter eines Tages mit GPS-Höhe kommen aus der geglätteten Höhe, nicht aus dem Zählwerk der Aufnahme. */
     @Test fun finishedGPSDayUsesTheSmoothedClimb() {
         val store = com.greg.skitracker.core.store.DayStore(java.nio.file.Files.createTempDirectory("gpsday").toFile())

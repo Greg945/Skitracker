@@ -396,13 +396,17 @@ class DayAnalyzer(
          *  7: Bleibt ein Lift unterwegs stehen, ist es eine Liftfahrt ([LiftStops]).
          *  8: Höhe aus dem GPS vom Geländemodell gestützt, Höhenmeter des Tages aus der geprüften Höhe.
          *  9: Strecke in GPS-Löchern durch die Luftlinie begrenzt ([GapDistance]). */
-        const val VERSION = 12
+        const val VERSION = 13
 
         /** Höhenmeter (bergauf, bergab) aus den Punkten, mit der Hysterese der jeweiligen Höhenquelle. */
         fun elevation(points: List<TrackPoint>, tuning: SegmentTuning, vertical: VerticalTuning = VerticalTuning.standard): Pair<Double, Double> {
             val counter = ElevationCounter()
+            var accuracy: Double? = null   // Stand-Punkte haben keine eigene
             for (p in points) {
-                val h = if (p.altitudeSource == AltitudeSource.GPS) max(vertical.gpsHysteresis, tuning.altitudeHysteresis) else tuning.altitudeHysteresis
+                accuracy = p.gpsVerticalAccuracy ?: accuracy
+                // Wie live: Im Stand wandert die GPS-Höhe nur, eine Stunde Hütte brächte bis zu 300 m. Echte Änderungen zählen beim nächsten Punkt in Bewegung.
+                if (p.altitudeSource == AltitudeSource.GPS && !vertical.isMoving(p.speed)) continue
+                val h = if (p.altitudeSource == AltitudeSource.GPS) max(vertical.gpsHysteresis(accuracy), tuning.altitudeHysteresis) else tuning.altitudeHysteresis
                 counter.add(p.altitude, h)
             }
             return counter.ascent to counter.descent

@@ -19,7 +19,7 @@ class ReplayCheck(private val analyzer: DayAnalyzer, private val tuning: Tuning 
         /** Abfahrten mit erkannter Piste. */
         val matchedRuns: Int = 0,
         val distance: Double = 0.0,
-        /** Höhenmeter der Abfahrten. */
+        /** Alle Höhenmeter bergab, wie in den Sollwerten. Der Verlauf zeigt nur die der Abfahrten, ohne das Schieben zum Lift (rund 2 % weniger). */
         val descent: Double = 0.0,
         val maxSpeed: Double = 0.0,
         val points: Int = 0,
@@ -33,7 +33,7 @@ class ReplayCheck(private val analyzer: DayAnalyzer, private val tuning: Tuning 
         /** Erlaubte Abweichung der Tagesstrecke. */
         val distance: Double = 0.03,
         /** Erlaubte Abweichung der Höhenmeter bergab. */
-        val descent: Double = 0.04,
+        val descent: Double = 0.02,
         /** Erlaubte Abweichung des Höchsttempos, m/s. Etwas zu niedrig ist normal: Es zählen drei Messungen in Folge. */
         val maxSpeed: Double = 1.5,
     )
@@ -44,10 +44,11 @@ class ReplayCheck(private val analyzer: DayAnalyzer, private val tuning: Tuning 
         val engine = TrackingEngine(settings)
         for (entry in log.entries) engine.process(entry.event)
         val points = engine.drainPoints()
-        val summary = DaySummary(analyzer.analyze(points).segments)
+        val result = analyzer.analyze(points)
+        val summary = DaySummary(result.segments)
         return Outcome(
             runs = summary.runs.size, lifts = summary.lifts.size, matchedRuns = summary.runs.count { it.primaryKey != null },
-            distance = engine.metrics.distance, descent = summary.runs.sumOf { it.descent }, maxSpeed = engine.metrics.maxSpeed,
+            distance = engine.metrics.distance, descent = result.correctedElevation?.second ?: engine.metrics.descent, maxSpeed = engine.metrics.maxSpeed,
             points = points.size, rejected = engine.metrics.rejectedCount, seconds = (System.nanoTime() - start) / 1e9,
         )
     }

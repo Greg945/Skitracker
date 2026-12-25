@@ -8,14 +8,15 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `date` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "4.71"
-    const val BUILD = 111
+    const val NUMBER = "4.72"
+    const val BUILD = 112
     /** Reine Android-Änderungen seit dem letzten Sync. */
     const val PATCH = 0
     const val DATE = "25.12.2026"
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Wie iOS 4.72: Stehen und schlechtes GPS erzeugen keine falschen Höhenmeter mehr",
         "Wie iOS 4.71: Tippt man im Skitag auf eine Piste, macht das Tagesblatt der Karte Platz",
         "Wie iOS 4.70: Hinweis, wenn der GPS-Empfang beim Fahren länger schlecht ist",
         "Wie iOS 4.69: Härtetest mit schlechtem Empfang, bessere Höhe bei schlechtem GPS",

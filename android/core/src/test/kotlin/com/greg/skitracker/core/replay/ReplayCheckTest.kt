@@ -36,7 +36,7 @@ class ReplayCheckTest {
             assertNotEquals(level.apply(log, 1).entries, level.apply(log, 2).entries)
             val result = check.hardness(log, normal, level)
             assertEquals(result.outcomes.size, result.exact, level.title)
-            assertTrue(result.distance < 0.03 && result.descent < 0.08, "${level.title}: ${result.distance} ${result.descent}")
+            assertTrue(result.distance < 0.03 && result.descent < 0.06, "${level.title}: ${result.distance} ${result.descent}")
         }
     }
 }

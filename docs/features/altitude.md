@@ -53,7 +53,7 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
 - **Höhenmeter**: Hysterese 2 m im Barometer-Modus und 4 m im GPS-Modus. Beim Moduswechsel wird der Zähler neu
   angesetzt, damit der Wechsel selbst keine Höhenmeter zählt. Im GPS-Modus zählt im Stand (< 1 m/s) nichts, weil die
   GPS-Höhe dort wandert; echte Änderungen zählen beim nächsten Fix in Bewegung (seit iOS 3.1 Build 22, Android 0.4 Build 18).
-  Seit iOS 4.72 (Android ⏳) wächst die GPS-Schwelle mit der gemeldeten Genauigkeit (0,6 × Genauigkeit, mindestens 4 m), und auch die Auswertung am
+  Seit 4.72 wächst die GPS-Schwelle mit der gemeldeten Genauigkeit (0,6 × Genauigkeit, mindestens 4 m), und auch die Auswertung am
   Tagesende zählt GPS-Höhe nur in Bewegung (ab 1 m/s), wie schon die Live-Anzeige. Vorher machte eine Stunde Hütte ohne Barometer bis zu 300 m.
 - **Stand-Punkte im GPS-Modus** (seit iOS 4.4): Schweigt das GPS, steht auch die GPS-Höhe still. Stand-Punkte (`tracking.md`)
   entstehen deshalb nur, wenn der letzte GPS-Fix schon stand (< 1 m/s). Vorher teilte ein Funkloch im Lift ihn in zwei.

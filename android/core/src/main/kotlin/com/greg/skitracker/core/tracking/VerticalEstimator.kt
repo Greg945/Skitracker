@@ -59,6 +59,8 @@ data class VerticalTuning(
     val startFixes: Int = 10,
     val transitionTime: Double = 60.0,
     val gpsHysteresis: Double = 4.0,
+    /** Bei ungenauer GPS-Höhe wächst sie mit (m je m gemeldeter Genauigkeit), sonst zählt das Wandern der Höhe im Stehen. */
+    val gpsHysteresisPerAccuracy: Double = 0.6,
     /**
      * Das Barometer hat in der letzten Aufnahme nicht reagiert: gleich mit der GPS-Höhe beginnen, statt den Ausfall
      * jedes Mal neu zu suchen. Misst es wieder richtig, wechselt die laufende Prüfung zurück.
@@ -67,6 +69,9 @@ data class VerticalTuning(
     /** Schalter „Barometer benutzen“: aus = Höhe nur aus dem GPS, wie auf einem Handy ohne Barometer. */
     val usesBarometer: Boolean = true,
 ) {
+    /** Schwelle für Höhenmeter aus dem GPS bei dieser gemeldeten Genauigkeit, m. */
+    fun gpsHysteresis(accuracy: Double?): Double = max(gpsHysteresis, gpsHysteresisPerAccuracy * max(0.0, accuracy ?: 0.0))
+
     fun gpsVariance(verticalAccuracy: Double): Double {
         val s = max(verticalAccuracy, minGPSSigma) * gpsSigmaFactor
         return s * s
