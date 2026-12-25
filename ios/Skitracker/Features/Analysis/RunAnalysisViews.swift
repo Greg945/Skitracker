@@ -414,7 +414,7 @@ struct TechniqueSection: View {
     let analysis: TurnAnalysis
 
     var body: some View {
-        FoldCard("Technik (GPS-Schätzung)", summary: "\(analysis.turns) Schwünge", identifier: "technique.fold") {
+        FoldCard("Technik", summary: "\(analysis.turns) Schwünge, geschätzt", identifier: "technique.fold") {
             LabeledContent {
                 Text(analysis.style.title).appText(.headline).foregroundStyle(Theme.textPrimary)
             } label: {

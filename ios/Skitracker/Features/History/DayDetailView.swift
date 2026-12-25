@@ -667,7 +667,8 @@ struct SegmentDetailView: View {
         let otherPoints = others
         return await Task.detached(priority: .userInitiated) {
             guard let a = segment.points(on: c.key, of: points), let b = c.bestOtherSegment.points(on: c.key, of: otherPoints) else { return nil }
-            return RunDuel(a, against: b)
+            // Unter 1 s Unterschied sagt der Vergleich nichts, so genau ist das GPS nicht.
+            return RunDuel(a, against: b).flatMap { duel in duel.samples.contains { abs($0.gap) >= 1 } ? duel : nil }
         }.value
     }
 

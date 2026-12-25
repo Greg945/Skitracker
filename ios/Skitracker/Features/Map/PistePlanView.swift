@@ -140,6 +140,20 @@ struct PistePlanView: View {
     }
 }
 
+/// Meldet, wenn sich die Fläche ändert. SwiftUI ruft `updateUIView` dafür nicht verlässlich auf: Dann blieb der Plan in voller Größe
+/// stehen, und man sah nur den Himmel am oberen Rand.
+private final class PlanScrollView: UIScrollView {
+    var onResize: (UIScrollView) -> Void = { _ in }
+    private var size = CGSize.zero
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.size != size else { return }
+        size = bounds.size
+        onResize(self)
+    }
+}
+
 /// UIScrollView mit Zoom, weil SwiftUI dafür nichts Gutes hat. Mit Standort-Markierung, die beim
 /// Zoomen gleich groß bleibt.
 struct ZoomableImage: UIViewRepresentable {
@@ -155,7 +169,8 @@ struct ZoomableImage: UIViewRepresentable {
     var onTap: (CGPoint, CGFloat) -> Void = { _, _ in }
 
     func makeUIView(context: Context) -> UIScrollView {
-        let scroll = UIScrollView()
+        let scroll = PlanScrollView()
+        scroll.onResize = { [weak coordinator = context.coordinator] in coordinator?.layout($0) }
         scroll.delegate = context.coordinator
         scroll.backgroundColor = .systemBackground
         scroll.showsHorizontalScrollIndicator = false
@@ -199,7 +214,6 @@ struct ZoomableImage: UIViewRepresentable {
             c.drawSun(zoom: scroll.zoomScale)
             c.revealSelected(in: scroll)
         }
-        c.layout(scroll)
         c.placeMarker(in: scroll)
         c.placeFriends(in: scroll)
         if centerRequest != c.handledCenterRequest {
@@ -249,21 +263,31 @@ struct ZoomableImage: UIViewRepresentable {
 
         func layout(_ scroll: UIScrollView) {
             guard let imageView, let image = imageView.image else { return }
-            DispatchQueue.main.async {
-                let bounds = scroll.bounds.size
-                guard bounds.width > 0, bounds != self.laidOutSize else { return }
-                self.laidOutSize = bounds
+            let bounds = scroll.bounds.size
+            guard bounds.width > 0, bounds != laidOutSize else { return }
+            let old = laidOutSize, isFirst = old == .zero
+            laidOutSize = bounds
+            // Anfangs ganze Höhe zeigen (der Plan ist breiter als hoch)
+            let fit = bounds.height / image.size.height
+            scroll.minimumZoomScale = min(bounds.width / image.size.width, fit)
+            scroll.maximumZoomScale = 1.5
+            if isFirst {
                 imageView.frame = CGRect(origin: .zero, size: image.size)
                 scroll.contentSize = image.size
-                // Anfangs ganze Höhe zeigen (der Plan ist breiter als hoch)
-                let fit = bounds.height / image.size.height
-                scroll.minimumZoomScale = min(bounds.width / image.size.width, fit)
-                scroll.maximumZoomScale = 1.5
                 scroll.zoomScale = fit
                 scroll.contentOffset = CGPoint(x: (image.size.width * fit - bounds.width) / 2, y: 0)
-                self.placeMarker(in: scroll)
-                self.drawSun(zoom: scroll.zoomScale)
+            } else {
+                // Fläche hat sich geändert: Ausschnitt behalten. Den Rahmen des Bilds nie neu setzen, solange es gezoomt ist,
+                // sonst erscheint es in voller Größe und man sieht nur Himmel.
+                let zoom = scroll.zoomScale, showedAll = abs(zoom - old.height / image.size.height) < 0.001
+                let center = CGPoint(x: (scroll.contentOffset.x + old.width / 2) / zoom, y: (scroll.contentOffset.y + old.height / 2) / zoom)
+                scroll.zoomScale = showedAll ? fit : max(zoom, scroll.minimumZoomScale)
+                let new = scroll.zoomScale
+                scroll.contentOffset = CGPoint(x: min(max(0, center.x * new - bounds.width / 2), max(0, image.size.width * new - bounds.width)),
+                                               y: min(max(0, center.y * new - bounds.height / 2), max(0, image.size.height * new - bounds.height)))
             }
+            placeMarker(in: scroll)
+            drawSun(zoom: scroll.zoomScale)
         }
 
         /// Ring um jede sonnige Nummer: innen frei, damit sie lesbar bleibt; herausgezoomt mindestens 7 pt groß.

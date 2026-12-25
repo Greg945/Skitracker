@@ -15,7 +15,7 @@ Bestenliste, Tipps für neue Pisten und der Zustand von heute.
 - **Gleich nach jeder Abfahrt** (seit 4.83, Gregs Wunsch vom 25.12.2026): Gefragt wird, sobald die Abfahrt sicher zu Ende ist: beim Anstehen, im Lift oder
   nach 3 min Pause; kürzere Halte auf der Piste zählen nicht. Nur Abfahrten ab 30 Höhenmetern und nur Pisten mit Nummer ohne eigene Sterne, auf denen man
   mindestens 300 m oder 30 % der Abfahrt gefahren ist, höchstens zwei (die längste zuerst). Jede Abfahrt fragt nur einmal. Drei Orte, überall reicht ein Tipp:
-  - *Heute:* Sterne unter der letzten Abfahrt auf der Tafel. Immer an.
+  - *Heute:* eine Zeile Sterne unter der letzten Abfahrt auf der Tafel; bei zwei Pisten kommt die zweite, sobald die erste bewertet ist. Immer an.
   - *Sperrbildschirm und Dynamic Island:* Sterne unter dem Tempo (`lock-screen.md`).
   - *Mitteilung* „Wie war Piste 11?“, nur wenn die App nicht sichtbar ist. Gedrückt halten zeigt die Sterne, Antippen öffnet die App.
   Die Frage verschwindet nach 30 min, nach weiteren 30 Höhenmetern bergab oder mit dem Ende des Skitags. Sperrbildschirm und Mitteilung schaltet

@@ -25,7 +25,8 @@ Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lif
 - **Laden im Hintergrund** (seit iOS 4.83): Skitage, Abfahrten, Bestwerte und Summen werden neben der Oberfläche gelesen; die Seite öffnet sofort und
   füllt sich gleich danach. Der zuletzt geöffnete Tag bleibt im Speicher.
 - **Abfahrt/Liftfahrt**: Karte, vier Werte, Höhenprofil. Technik, Schwünge, Sprünge, Bahn und alle Zahlen sind
-  zugeklappte Tafeln mit dem Ergebnis im Titel.
+  zugeklappte Tafeln mit dem Ergebnis im Titel. „Wo die Zeit blieb“ erscheint nur, wenn sich die beiden Fahrten irgendwo um mindestens 1 s
+  unterscheiden (seit iOS 4.83).
 - **Rückblick** nach „Skitag beenden“: Höhenmeter, Relief, drei Werte, neue Bestwerte und neue Pisten, Teilen. Gibt es
   einen Vorschlag zum Abschneiden der Heimfahrt, steht er hier (`day-edit.md`).
 - **Einordnung** im Tagesdetail (seit iOS 4.36 und Android 4.36, `DayStanding`): Rang nach Höhenmetern unter den Skitagen desselben Winters und

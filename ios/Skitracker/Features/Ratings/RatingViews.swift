@@ -338,27 +338,24 @@ struct RatingEditor: View {
 
 // MARK: - Nach der Abfahrt und nach dem Skitag
 
-/// Auf der Tafel gleich nach der Abfahrt: je Piste eine Zeile mit Sternen.
+/// Auf der Tafel gleich nach der Abfahrt: eine Zeile mit Sternen. Bei zwei Pisten kommt die zweite, sobald die erste bewertet ist.
 struct RateRunRow: View {
     @Environment(AppEnvironment.self) private var environment
     let keys: [String]
 
     var body: some View {
-        ForEach(keys, id: \.self) { key in
-            if let piste = environment.defaultResort?.piste(forGroup: key) {
-                HStack(spacing: Spacing.s) {
-                    PisteNumber(ref: piste.ref ?? "?", difficulty: piste.difficulty)
-                    Text(environment.ratings.book.ratings[key] == nil ? "Wie war sie?" : "Danke!")
-                        .font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
-                    Spacer(minLength: 0)
-                    StarPicker(stars: environment.ratings.book.ratings[key]?.stars, size: 24, identifier: "today.rate") {
-                        environment.ratings.rate(key, stars: $0)
-                    }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(piste.title)
-                .accessibilityIdentifier("today.ratePiste")
+        let ratings = environment.ratings.book.ratings
+        if let key = keys.first(where: { ratings[$0] == nil }) ?? keys.last, let piste = environment.defaultResort?.piste(forGroup: key) {
+            HStack(spacing: Spacing.s) {
+                PisteNumber(ref: piste.ref ?? "?", difficulty: piste.difficulty).fixedSize()
+                Spacer(minLength: 0)
+                StarPicker(stars: ratings[key]?.stars, size: 26, identifier: "today.rate") { environment.ratings.rate(key, stars: $0) }
             }
+            .id(key)
+            .transition(.opacity)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Wie war \(piste.title)?")
+            .accessibilityIdentifier("today.ratePiste")
         }
     }
 }

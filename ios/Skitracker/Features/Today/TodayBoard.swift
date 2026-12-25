@@ -264,7 +264,7 @@ struct TodayBoard: View {
                 }
             }
         }
-        .insetPanel(padding: Spacing.m)
+        .padding(.horizontal, Spacing.xs)   // auf einer Linie mit den drei Werten darüber
         if !summary.runs.isEmpty {
             RunsBarChart(runs: summary.runs.map(matched), resort: environment.defaultResort, selected: $selectedRun) { _ in onOpenRuns() }
                 .insetPanel(padding: Spacing.m)

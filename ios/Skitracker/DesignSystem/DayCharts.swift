@@ -63,6 +63,7 @@ struct RunsBarChart: View {
                             .scaleEffect(y: isSelected ? 1.06 : 1, anchor: .bottom)
                     }
                     .buttonStyle(.plain)
+                    .frame(maxWidth: 72)   // am Morgen füllte eine einzige Abfahrt sonst die ganze Breite
                     .accessibilityLabel("Abfahrt \(i + 1), \(Format.altitude(run.descent))")
                     .accessibilityIdentifier("runsChart.bar.\(i + 1)")
                 }
