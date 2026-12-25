@@ -456,12 +456,30 @@ private fun TechniqueContent(live: TrackingSession.Live, motion: Boolean) {
     }
 }
 
+/** Im Lift: welcher es ist und wie lange es noch dauert (wie iOS 4.20). */
+@Composable
+private fun LiftProgressRow(status: com.greg.skitracker.core.tracking.LiftProgress.Status) {
+    val resort = LocalContext.current.container.defaultResort
+    val minutes = kotlin.math.ceil(status.remaining / 60).toInt()
+    val time = if (status.remaining < 45) "gleich da" else "noch $minutes min"
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(resort?.titleForGroup(status.key) ?: "Lift", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1)
+            Text(if (status.endsAtMiddleStation) "$time bis zur Mittelstation" else time, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AppColors.accentText, maxLines = 1)
+        }
+        Box(Modifier.fillMaxWidth().height(8.dp).background(AppColors.field, RoundedCornerShape(4.dp))) {
+            Box(Modifier.fillMaxWidth(status.fraction.toFloat().coerceIn(0.03f, 1f)).height(8.dp).background(AppColors.cobalt, RoundedCornerShape(4.dp)))
+        }
+    }
+}
+
 @Composable
 private fun LiveContent(live: TrackingSession.Live) {
     val m = live.metrics
     val summary = live.summary
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         SpeedReadout(m.currentSpeed, m.maxSpeed)
+        live.liftStatus?.let { LiftProgressRow(it) }
         InsetPanel {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 Row {

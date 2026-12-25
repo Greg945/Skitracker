@@ -89,6 +89,27 @@ class DownhillRidesTest {
         assertEquals(listOf(SegmentKind.LIFT, SegmentKind.QUEUE, SegmentKind.LIFT), kinds)
     }
 
+    /** Restzeit im Lift aus dem eigenen Fortschritt: halbe Strecke, 5 m/s (wie iOS 4.20). */
+    @Test fun liftProgressTellsTheTimeToTheTop() {
+        val lift = resort.lifts.first { it.name == "Velillbahn" }
+        val line = LiftLine.of(lift)!!
+        val up = ride(lift.line, 2318.0, 2598.0, 5.0, t0) { 6 * sin(it / 40) }
+        val progress = LiftProgress(resort.lifts)
+        val half = up.take(up.size / 2)
+        val status = progress.status(half)!!
+        assertEquals(lift.groupKey, status.key)
+        assertTrue(abs(status.fraction - 0.5) < 0.03, "${status.fraction}")
+        assertTrue(abs(status.remaining - line.length / 2 / 5) < 15, "${status.remaining}")
+        assertFalse(status.endsAtMiddleStation)
+        assertEquals(null, progress.status(up.take(10)))   // gerade erst eingestiegen
+        // Anstehen vorher macht die Fahrt nicht langsamer
+        val queue = (0 until 60).map { TrackPoint(t0 - (60 - it), up[0].coordinate, 2318.0, 0.1, 8.0) }
+        val early = progress.status(queue + up.take(40))!!
+        assertTrue(abs(early.remaining - (line.length - 195) / 5) < 25, "${early.remaining}")
+        assertEquals(null, progress.status(half + stand(half.last(), 120)))   // Lift steht
+        assertEquals(null, progress.status(ride(lift.line.reversed(), 2598.0, 2318.0, 5.0, t0)))
+    }
+
     @Test fun gondolaDownIsALiftRideWithTheRightLift() {
         val lift = pardatsch
         val points = ride(lift.line.reversed(), 2613.0, 1352.0, 6.0, t0) { 10 * sin(it / 40) }

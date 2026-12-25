@@ -92,6 +92,8 @@ class TrackingSession(
         val liveBodyTurnRatio: Double = 1.0,
         /** Warum gerade gespart wird (null = gar nicht). */
         val savingReason: PowerSettings.AutoSave.Reason? = null,
+        /** Im Lift: wie weit es noch bis zur Station ist, sonst null (iOS 4.20). */
+        val liftStatus: com.greg.skitracker.core.tracking.LiftProgress.Status? = null,
     ) {
         val isRecording: Boolean get() = state == State.RECORDING
         val summary: DaySummary get() = DaySummary(segments)
@@ -128,6 +130,8 @@ class TrackingSession(
     @Volatile var downhillRides: DownhillRides? = null
     /** Lift bleibt unterwegs stehen: bleibt eine Fahrt (iOS 4.12). */
     @Volatile var liftStops: com.greg.skitracker.core.tracking.LiftStops? = null
+    @Volatile var liftProgress: com.greg.skitracker.core.tracking.LiftProgress? = null
+    private var liftStatus: com.greg.skitracker.core.tracking.LiftProgress.Status? = null
     var fallDetector = FallDetector()
     var onFall: ((FallDetector.Alert) -> Unit)? = null
     /** Weitergefahren, ohne zu antworten: Der Hinweis ist hinfällig. */
@@ -617,6 +621,8 @@ class TrackingSession(
             lastDetection = t
             trackRevision++
         }
+        liftStatus = if (state == State.RECORDING && mode == TrackingMode.SKI && segments.lastOrNull()?.kind == SegmentKind.LIFT)
+            liftProgress?.status(dayPoints.takeLast(200)) else null
         _live.value = Live(
             state = state, metrics = engine.metrics.copy(), lastAccuracy = latestAccuracy,
             activeDayID = if (state == State.RECORDING) day?.id else null, sourceName = sourceName,
@@ -624,7 +630,7 @@ class TrackingSession(
             trackRevision = trackRevision, powerState = policy.state,
             locationConfiguration = policy.configuration, autoStopReason = autoStopReason,
             sensors = sensors.snapshot(), mode = mode, technique = technique, fallAlert = fallAlert,
-            liveBodyTurnRatio = engine.bodyTurnRatio, savingReason = savingReason,
+            liveBodyTurnRatio = engine.bodyTurnRatio, savingReason = savingReason, liftStatus = liftStatus,
         )
     }
 
