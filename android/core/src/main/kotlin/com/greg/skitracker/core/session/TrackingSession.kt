@@ -687,11 +687,15 @@ class TrackingSession(
         lastAutoStopCheck = time
         // Ohne Bewegung seit dem (Neu-)Start zählt die Ruhe ab jetzt, nicht ab Tagesbeginn: Sonst endet der Tag nach einem Neustart sofort (iOS 4.30).
         if (lastMovement == null) lastMovement = time
-        val reason = autoStop.shouldStop(time, lastMovement, leftResortAt, isOnMountain()) ?: return false
-        if (!automationSettings().autoStop) {
-            // Nicht eingeschaltet: nur einmal erinnern
-            if (!remindedToStop) { remindedToStop = true; onForgottenStop?.invoke() }
-            return false
+        val moved = lastMovement
+        val reason = if (moved != null && autoStop.isForgotten(time, moved)) AutoStopRule.Reason.FORGOTTEN else {
+            val r = autoStop.shouldStop(time, lastMovement, leftResortAt, isOnMountain()) ?: return false
+            if (!automationSettings().autoStop) {
+                // Nicht eingeschaltet: nur einmal erinnern
+                if (!remindedToStop) { remindedToStop = true; onForgottenStop?.invoke() }
+                return false
+            }
+            r
         }
         log("TAG", "Auto-Stopp: ${reason.name}")
         onAutoStop?.invoke(reason)

@@ -119,9 +119,11 @@ object Notifications {
 
     /** Der Auto-Stopp hat den Tag beendet. Ohne Mitteilung merkt es niemand, der noch weiterfährt (iOS 4.27). */
     fun autoStop(context: Context, reason: com.greg.skitracker.core.power.AutoStopRule.Reason) = simple(context, AUTOSTOP_ID, "Skitag beendet",
-        if (reason == com.greg.skitracker.core.power.AutoStopRule.Reason.LEFT_RESORT)
-            "Du bist nicht mehr im Skigebiet, der Tag ist gespeichert. Fährst du noch weiter? Dann starte ihn neu."
-        else "Seit 45 Minuten keine Bewegung, der Tag ist gespeichert. Fährst du noch weiter? Dann starte ihn neu.", high = false)
+        when (reason) {
+            com.greg.skitracker.core.power.AutoStopRule.Reason.LEFT_RESORT -> "Du bist nicht mehr im Skigebiet, der Tag ist gespeichert. Fährst du noch weiter? Dann starte ihn neu."
+            com.greg.skitracker.core.power.AutoStopRule.Reason.IDLE_IN_AFTERNOON -> "Seit 45 Minuten keine Bewegung, der Tag ist gespeichert. Fährst du noch weiter? Dann starte ihn neu."
+            com.greg.skitracker.core.power.AutoStopRule.Reason.FORGOTTEN -> "Seit 4 Stunden keine Bewegung. Der Tag ist gespeichert, die Aufzeichnung ist aus."
+        }, high = false)
 
     /** Der Skitag ist wohl vorbei, aber niemand hat ihn beendet. */
     fun stillRunning(context: Context) = simple(context, STILL_RUNNING_ID, "Dein Skitag läuft noch",

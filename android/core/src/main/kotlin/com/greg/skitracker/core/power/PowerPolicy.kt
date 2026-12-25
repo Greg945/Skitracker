@@ -354,9 +354,19 @@ data class AutoStopRule(
     val outsideDuration: Double = 20 * 60.0,
     /** Am Berg beendet Ruhe den Tag erst ab dieser Stunde: Nach der Hütte kommt noch die Talabfahrt (iOS 4.27). */
     val earliestHourOnMountain: Int = 19,
+    /** So lange Stillstand (s) am Abend oder in der Nacht heißt: Der Tag wurde vergessen. Gilt auch bei ausgeschaltetem Auto-Stopp (iOS 4.37). */
+    val forgottenDuration: Double = 4 * 3600.0,
+    val eveningHour: Int = 18,
+    val morningHour: Int = 6,
     val zone: ZoneId = ZoneId.systemDefault(),
 ) {
-    enum class Reason { LEFT_RESORT, IDLE_IN_AFTERNOON }
+    enum class Reason { LEFT_RESORT, IDLE_IN_AFTERNOON, FORGOTTEN }
+
+    /** Der Tag läuft noch, obwohl längst niemand mehr fährt. */
+    fun isForgotten(now: Time, lastMovement: Time): Boolean {
+        val hour = Instant.ofEpochSecond(now.toLong()).atZone(zone).hour
+        return now - lastMovement >= forgottenDuration && (hour >= eveningHour || hour < morningHour)
+    }
 
     /** [onMountain]: noch oben, also nicht im Ort ([ValleyLevel]). */
     fun shouldStop(now: Time, lastMovement: Time?, leftResortAt: Time?, onMountain: Boolean = false): Reason? {

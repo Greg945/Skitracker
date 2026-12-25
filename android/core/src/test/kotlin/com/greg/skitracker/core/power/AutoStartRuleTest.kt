@@ -49,4 +49,16 @@ class AutoStartRuleTest {
         kotlin.test.assertFalse(level.isOnMountain(com.greg.skitracker.core.domain.GeoPoint(47.012, 10.293), 1380.0))
         kotlin.test.assertFalse(level.isOnMountain(com.greg.skitracker.core.domain.GeoPoint(46.944, 10.358), 1845.0))
     }
+
+    /** Vergessener Tag: endet am Abend auch ohne Auto-Stopp, eine lange Mittagspause nie (iOS 4.37). */
+    @Test
+    fun forgottenDayEndsInTheEvening() {
+        val zone = java.time.ZoneId.of("Europe/Vienna")
+        val rule = AutoStopRule(zone = zone)
+        fun at(d: Int, h: Int) = java.time.ZonedDateTime.of(2026, 1, d, h, 0, 0, 0, zone).toEpochSecond().toDouble()
+        kotlin.test.assertFalse(rule.isForgotten(at(17, 15), at(17, 10)))
+        kotlin.test.assertFalse(rule.isForgotten(at(17, 19), at(17, 16)))
+        kotlin.test.assertTrue(rule.isForgotten(at(17, 21), at(17, 17)))
+        kotlin.test.assertTrue(rule.isForgotten(at(18, 1), at(17, 20)))
+    }
 }
