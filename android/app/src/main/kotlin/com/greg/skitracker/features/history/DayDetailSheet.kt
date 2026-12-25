@@ -345,6 +345,18 @@ private fun Overview(
             Text("Abfahrten", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
         }
     }
+    // Einordnung im Winter (wie iOS 4.36)
+    val store = LocalContext.current.container.store
+    val standing = remember(day) {
+        if (day.mode != com.greg.skitracker.core.tracking.TrackingMode.SKI) null else {
+            val season = com.greg.skitracker.core.analysis.SkiSeason.containing(day.startDate)
+            val others = store.allDays().filter { it.id != day.id && !it.isActive && it.mode == com.greg.skitracker.core.tracking.TrackingMode.SKI &&
+                com.greg.skitracker.core.analysis.SkiSeason.containing(it.startDate) == season }
+            com.greg.skitracker.core.analysis.DayStanding.of(day.descent, others.map { it.descent })
+        }
+    }
+    standing?.let { Text((if (it.rank == 1) "🏆 " else "") + it.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+        color = if (it.rank == 1) AppColors.markerInk else AppColors.textSecondary) }
     val relief = remember(data) { if (data.points.size > 2) DayRelief.samples(data.points, data.segments) else DayRelief.samples(data.segments) }
     if (relief.size > 1) DayReliefView(relief, Modifier.fillMaxWidth().height(90.dp), lineWidth = 2.5.dp)
     DayTiles(data.segments, day.distance, day.descent, day.maxSpeed, onOpenRuns = onOpenRuns)

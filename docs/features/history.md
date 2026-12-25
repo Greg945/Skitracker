@@ -26,7 +26,7 @@ Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lif
   zugeklappte Tafeln mit dem Ergebnis im Titel.
 - **Rückblick** nach „Skitag beenden“: Höhenmeter, Relief, drei Werte, neue Bestwerte und neue Pisten, Teilen. Gibt es
   einen Vorschlag zum Abschneiden der Heimfahrt, steht er hier (`day-edit.md`).
-- **Einordnung** im Tagesdetail (seit iOS 4.36, `DayStanding`, Android ⏳): Rang nach Höhenmetern unter den Skitagen desselben Winters und
+- **Einordnung** im Tagesdetail (seit iOS 4.36 und Android 4.36, `DayStanding`): Rang nach Höhenmetern unter den Skitagen desselben Winters und
   Abweichung vom Schnitt der anderen Tage, unter 5 % „wie dein Schnitt“. Ab drei Tagen; Tage ohne Abfahrt und Testtage zählen nicht.
 - Während der Aufnahme auf Heute: „Bisherige Fahrten“ (Auswertung auf Abruf, nichts gespeichert), seit iOS 4.14 mit denselben Karten wie das Tagesdetail.
 - Tage löschen: Wischen, Kontextmenü, Bearbeiten; immer mit Rückfrage.

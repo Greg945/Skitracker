@@ -41,4 +41,16 @@ class SeasonTest {
         val old = RecordBook(listOf(DayInput("a", 0.0, listOf(run), null)))
         assertEquals(2835.0, old.entry(RecordBook.Entry.Kind.MOST_DESCENT_DAY)?.value)
     }
+
+    /** Wie iOS 4.36. */
+    @kotlin.test.Test
+    fun dayStandingRanksWithinTheWinter() {
+        kotlin.test.assertNull(DayStanding.of(5000.0, listOf(4000.0)))
+        kotlin.test.assertNull(DayStanding.of(5000.0, listOf(4000.0, 0.0)))   // Tag ohne Abfahrt zählt nicht
+        val best = kotlin.test.assertNotNull(DayStanding.of(6000.0, listOf(4000.0, 5999.0, 5001.0)))
+        kotlin.test.assertTrue(best.rank == 1 && best.count == 4)
+        kotlin.test.assertEquals("Meiste Höhenmeter von 4 Tagen · 20 % über deinem Schnitt", best.text)
+        kotlin.test.assertEquals("Rang 3 von 3 Tagen · 40 % unter deinem Schnitt", DayStanding.of(3000.0, listOf(4000.0, 6000.0))!!.text)
+        kotlin.test.assertEquals("Rang 2 von 3 Tagen · wie dein Schnitt", DayStanding.of(5100.0, listOf(4000.0, 6000.0))!!.text)
+    }
 }

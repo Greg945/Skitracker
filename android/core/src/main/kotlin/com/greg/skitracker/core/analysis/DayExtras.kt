@@ -131,3 +131,33 @@ sealed interface SeasonFilter {
         return SkiSeason.containing(date, zone) == season
     }
 }
+
+/** Wie ein Skitag zu den anderen Tagen desselben Winters steht, nach Höhenmetern bergab (wie iOS 4.36). */
+data class DayStanding(
+    /** 1 = der Tag mit den meisten Höhenmetern. */
+    val rank: Int,
+    val count: Int,
+    /** Abweichung vom Schnitt der anderen Tage, 0,2 = 20 % mehr. */
+    val change: Double,
+) {
+    val text: String get() {
+        val place = if (rank == 1) "Meiste Höhenmeter von $count Tagen" else "Rang $rank von $count Tagen"
+        val percent = kotlin.math.round(kotlin.math.abs(change) * 100).toInt()
+        if (kotlin.math.abs(change) < SIMILAR) return "$place · wie dein Schnitt"
+        return "$place · " + if (change > 0) "$percent % über deinem Schnitt" else "$percent % unter deinem Schnitt"
+    }
+
+    companion object {
+        /** So viele andere Tage braucht es, vorher sagt ein Rang nichts. */
+        const val MIN_OTHERS = 2
+        /** Kleinere Unterschiede zum Schnitt heißen „wie dein Schnitt“. */
+        const val SIMILAR = 0.05
+
+        /** [others]: Höhenmeter der anderen Tage. Tage ohne Abfahrt zählen nicht. */
+        fun of(descent: Double, others: List<Double>): DayStanding? {
+            val o = others.filter { it > 0 }
+            if (descent <= 0 || o.size < MIN_OTHERS) return null
+            return DayStanding(o.count { it > descent } + 1, o.size + 1, descent / (o.sum() / o.size) - 1)
+        }
+    }
+}
