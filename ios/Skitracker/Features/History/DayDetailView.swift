@@ -725,7 +725,7 @@ struct SegmentDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("segment.detail")
         .task(id: segment.start) {
-            comparison = compare()
+            comparison = await compare()
             let points = if let data { data.points } else { await environment.repository.track(of: day).points }
             guard !Task.isCancelled else { return }
             if let terrain = environment.terrain(resortID: data?.resortID ?? day.resortID ?? "") {
@@ -749,11 +749,13 @@ struct SegmentDetailView: View {
         }.value
     }
 
-    private func compare() -> PisteComparison? {
+    private func compare() async -> PisteComparison? {
         guard segment.kind == .run else { return nil }
         let repository = environment.repository
         let days = ((try? repository.allDays()) ?? []).filter { !$0.isActive && $0.mode == .ski }
-        var inputs = days.map { RecordBook.DayInput(id: $0.id, date: $0.startDate, segments: repository.segments(of: $0)) }
+        await repository.prepareSegments(of: days)
+        guard !Task.isCancelled else { return nil }
+        var inputs = days.filter { $0.modelContext != nil }.map { RecordBook.DayInput(id: $0.id, date: $0.startDate, segments: repository.segments(of: $0)) }
         if let data { inputs.append(.init(id: UUID(), date: segment.start, segments: data.segments)) }   // läuft gerade
         return PisteComparison(run: segment, days: inputs)
     }

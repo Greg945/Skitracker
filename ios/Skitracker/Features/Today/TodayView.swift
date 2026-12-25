@@ -294,7 +294,7 @@ struct TodayView: View {
     private var currentTrack: MapTrack? {
         if hideTrack { return nil }
         if tracking.isRecording && selectedDayID == nil {
-            return MapTrack(points: tracking.livePoints, segments: tracking.segments, revision: tracking.trackRevision)
+            return MapTrack(points: tracking.livePoints, segments: tracking.segments, revision: tracking.trackRevision, isLive: true)
         }
         return dayTrack
     }

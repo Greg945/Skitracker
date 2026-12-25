@@ -209,7 +209,7 @@ final class TrackingService {
     @ObservationIgnored private var lastAutoStopCheck = Date.distantPast
 
     /// Live-Erkennung höchstens so oft, s.
-    static let detectionInterval: TimeInterval = 3
+    @ObservationIgnored var detectionInterval: TimeInterval = 3
 
     /// Speichern spätestens nach so vielen Sekunden bzw. Punkten.
     static let flushInterval: TimeInterval = 30
@@ -745,16 +745,39 @@ final class TrackingService {
         sensors = workingSensors
         if technique != workingTechnique { technique = workingTechnique }
         lastPublish = .now
-        if state == .recording, lastPublish.timeIntervalSince(lastDetection) >= Self.detectionInterval {
-            segments = detectSegments()
-            liveRuns = segments.count { $0.kind == .run }
-            let lift = mode == .ski ? liftProgress?.status(dayPoints, segments: segments) : nil
-            if lift != liftStatus { liftStatus = lift }
-            let piste = mode == .ski && lift == nil ? pisteMatcher?.currentPiste(dayPoints, segments: segments) : nil
-            if piste != currentPiste { currentPiste = piste }
+        if state == .recording, !isEvaluating, lastPublish.timeIntervalSince(lastDetection) >= detectionInterval {
             lastDetection = lastPublish
-            trackRevision += 1
+            evaluate()
         }
+    }
+
+    /// Ab so vielen Punkten rechnet die Live-Auswertung neben dem Hauptthread: Am Ende eines langen Tages dauert sie so lange wie ein
+    /// gezeichnetes Bild, und Karte und Tafel würden alle 3 s kurz haken.
+    @ObservationIgnored var backgroundEvaluationPoints = 4_000
+    @ObservationIgnored private var isEvaluating = false
+
+    private func evaluate() {
+        let isSki = mode == .ski
+        let live = LiveEvaluation(tuning: mode.segmentTuning, downhill: downhillRides, stops: isSki ? liftStops : nil,
+                                  progress: isSki ? liftProgress : nil, matcher: isSki ? pisteMatcher : nil)
+        guard dayPoints.count >= backgroundEvaluationPoints else { return show(live.run(dayPoints)) }
+        isEvaluating = true
+        let points = dayPoints, id = day?.id
+        Task {
+            let result = await Task.detached(priority: .userInitiated) { live.run(points) }.value
+            isEvaluating = false
+            // Inzwischen beendet oder ein neuer Tag: Das Ergebnis gehört nicht mehr hierher.
+            guard state == .recording, day?.id == id else { return }
+            show(result)
+        }
+    }
+
+    private func show(_ result: LiveEvaluation.Result) {
+        segments = result.segments
+        liveRuns = result.segments.count { $0.kind == .run }
+        if result.lift != liftStatus { liftStatus = result.lift }
+        if result.piste != currentPiste { currentPiste = result.piste }
+        trackRevision += 1
     }
 
     private func fail(_ error: any Error) {

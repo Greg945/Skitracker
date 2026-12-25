@@ -81,6 +81,9 @@ struct ElementDetailSheet: View {
                 }
             }
             .task(id: selection.id) {
+                // Schon gelesene Tage: sofort da. Sonst neben dem Hauptthread, damit das Blatt ruckelfrei aufgeht.
+                await environment.repository.prepareSegments(of: days)
+                guard !Task.isCancelled else { return }
                 stats = compute()
                 if case .piste(let p) = selection {
                     video = ResortLoader().videos(resort.id)?.video(forPisteGroup: p.groupKey)

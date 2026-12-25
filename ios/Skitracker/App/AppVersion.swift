@@ -5,10 +5,11 @@ import Foundation
 /// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
     static let number = "4.85"
-    static let build = 129
+    static let build = 130
     static let date = "25.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.85: Karte und Tafel bleiben auch am Ende eines langen Skitags flüssig, Abfahrts- und Pistenblatt gehen ruckelfrei auf",
         "4.85: Sprünge werden jetzt erkannt, auch wenn das iPhone in der Tasche nie ganz schwerelos ist",
         "4.85: Der Skitag zeigt deine längsten Sprünge, und ohne Sensordaten sagt die Abfahrt, warum keine da sind",
         "4.84: Navi: Die Suche zeigt die genaue Nummer zuerst, und deine letzten Ziele stehen oben",

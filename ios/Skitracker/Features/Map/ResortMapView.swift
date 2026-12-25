@@ -21,6 +21,8 @@ struct MapTrack: Equatable {
     var topSpeed: Double?
     /// Sprünge, wenn sie nicht in den Punkten stehen (die fusionierte Bahn hat keine Bewegungsdaten); nil = aus den Punkten.
     var jumps: [JumpMark]?
+    /// Laufende Aufnahme: Es kommen nur Punkte dazu, die alten bleiben, wie sie sind.
+    var isLive = false
 
     /// Ein Sprung auf der Karte: Ort der Landung und Flugzeit.
     struct JumpMark: Equatable {
@@ -85,12 +87,22 @@ struct MapTrack: Equatable {
 
     /// Stücke, die als Abschnitt (Abfahrt/Lift/Rest) gezeichnet werden, und die Heatmap-Stücke.
     struct Parts {
-        struct Part { var range: ClosedRange<Int>; var kind: SegmentKind; var dim: Bool }
+        struct Part: Equatable { var range: ClosedRange<Int>; var kind: SegmentKind; var dim: Bool }
         var segments: [Part] = []
         var heat: [SpeedHeatmap.Piece] = []
         var fastest: Int?
         /// Sprünge (Flugzeit aus den Bewegungssensoren) der gezeigten Abfahrt; auf der Karte des ganzen Tages keine (Gregs Wunsch).
         var jumps: [JumpMark] = []
+    }
+
+    /// So viele Abschnitte am Ende können sich während der Aufnahme noch ändern.
+    static let openParts = 2
+
+    /// Während der Aufnahme: fertige Stücke, die auf der Karte stehen bleiben, und das Ende, das alle paar Sekunden neu kommt.
+    /// Sonst müsste die Karte am Nachmittag jedes Mal den ganzen Tag neu aufbauen.
+    func split(_ parts: Parts) -> (done: [Parts.Part], open: [Parts.Part]) {
+        guard isLive, highlight == nil else { return (parts.segments, []) }
+        return (Array(parts.segments.dropLast(Self.openParts)), Array(parts.segments.suffix(Self.openParts)))
     }
 
     /// Gemeinsame Zerlegung für MapLibre und die vereinfachte Karte.
@@ -201,6 +213,10 @@ struct ResortMapView: UIViewRepresentable {
     final class Coordinator: NSObject, MLNMapViewDelegate, UIGestureRecognizerDelegate {
         var parent: ResortMapView
         private var trackSource: MLNShapeSource?
+        /// Das Ende der laufenden Aufnahme, siehe `MapTrack.split`.
+        private var openTrackSource: MLNShapeSource?
+        /// Fertige Stücke, die gerade auf der Karte liegen, und der Beginn ihres Tages; nil = neu aufbauen.
+        private var shownDone: (start: Date?, parts: [MapTrack.Parts.Part])?
         private var pointSource: MLNShapeSource?
         /// Schnellster Punkt und Sprünge des Tracks.
         private var trackPointFeatures: [MLNPointFeature] = []
@@ -231,6 +247,7 @@ struct ResortMapView: UIViewRepresentable {
             MainActor.assumeIsolated {
                 // Neuer Stil (auch nach dem Umschalten): Track und Markierung neu setzen.
                 shownTrack = nil
+                shownDone = nil
                 shownMarker = nil
                 addSunLayer(to: style)   // zuerst, damit sie unter den Pisten liegt
                 addResortLayers(to: style)
@@ -440,12 +457,18 @@ struct ResortMapView: UIViewRepresentable {
             let source = MLNShapeSource(identifier: "track", shape: nil, options: [.simplificationTolerance: 0])
             style.addSource(source)
             trackSource = source
-            let casing = MLNLineStyleLayer(identifier: "track-casing", source: source)
-            casing.predicate = NSPredicate(format: "kind == 'run' OR kind == 'heat'")
-            casing.lineColor = NSExpression(forConstantValue: UIColor.white)
-            casing.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 3.5, 16, 8])
-            casing.lineOpacity = NSExpression(mglJSONObject: ["case", ["get", "dim"], 0.3, 1])
-            style.addLayer(casing)
+            let open = MLNShapeSource(identifier: "track-open", shape: nil, options: [.simplificationTolerance: 0])
+            style.addSource(open)
+            openTrackSource = open
+            let sources = [(source, ""), (open, "-open")]
+            for (source, suffix) in sources {
+                let casing = MLNLineStyleLayer(identifier: "track-casing" + suffix, source: source)
+                casing.predicate = NSPredicate(format: "kind == 'run' OR kind == 'heat'")
+                casing.lineColor = NSExpression(forConstantValue: UIColor.white)
+                casing.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 3.5, 16, 8])
+                casing.lineOpacity = NSExpression(mglJSONObject: ["case", ["get", "dim"], 0.3, 1])
+                style.addLayer(casing)
+            }
             let heat: [Any] = ["interpolate", ["linear"], ["get", "kmh"]] + SpeedScale.stops.flatMap { [$0.kmh as Any, $0.hex as Any] }
             let trackColor = NSExpression(mglJSONObject: ["match", ["get", "kind"], "heat", heat,
                                                           "run", "#7B4DFF", "lift", "#14182E", "#2E8A57"])
@@ -453,15 +476,17 @@ struct ResortMapView: UIViewRepresentable {
             let trackOpacity = NSExpression(mglJSONObject: ["case", ["get", "dim"], 0.3, 1])
             // Liftfahrten gestrichelt: eigene Ebene, da line-dasharray nicht datengetrieben sein darf.
             for (id, isLift) in [("track-line", false), ("track-line-lift", true)] {
-                let line = MLNLineStyleLayer(identifier: id, source: source)
-                line.predicate = NSPredicate(format: isLift ? "kind == 'lift'" : "kind != 'lift'")
-                line.lineColor = trackColor
-                line.lineWidth = trackWidth
-                line.lineOpacity = trackOpacity
-                if isLift { line.lineDashPattern = NSExpression(forConstantValue: [1, 1.5]) }
-                line.lineCap = NSExpression(forConstantValue: isLift ? "butt" : "round")
-                line.lineJoin = NSExpression(forConstantValue: "round")
-                style.addLayer(line)
+                for (source, suffix) in sources {
+                    let line = MLNLineStyleLayer(identifier: id + suffix, source: source)
+                    line.predicate = NSPredicate(format: isLift ? "kind == 'lift'" : "kind != 'lift'")
+                    line.lineColor = trackColor
+                    line.lineWidth = trackWidth
+                    line.lineOpacity = trackOpacity
+                    if isLift { line.lineDashPattern = NSExpression(forConstantValue: [1, 1.5]) }
+                    line.lineCap = NSExpression(forConstantValue: isLift ? "butt" : "round")
+                    line.lineJoin = NSExpression(forConstantValue: "round")
+                    style.addLayer(line)
+                }
             }
 
             // Schnellster Punkt und Markierung aus dem Höhenprofil
@@ -509,11 +534,17 @@ struct ResortMapView: UIViewRepresentable {
             shownTrack = parent.track
             guard let track = parent.track, track.points.count >= 2 else {
                 source.shape = nil
+                openTrackSource?.shape = nil
+                shownDone = nil
                 trackPointFeatures = []
                 return
             }
-            let parts = track.parts()
-            source.shape = MLNShapeCollectionFeature(shapes: Self.features(for: track, parts: parts))
+            let parts = track.parts(), (done, open) = track.split(parts), start = track.points.first?.timestamp
+            if !track.isLive || shownDone?.start != start || shownDone?.parts != done {
+                source.shape = MLNShapeCollectionFeature(shapes: Self.features(for: track, segments: done, heat: parts.heat))
+                shownDone = track.isLive ? (start, done) : nil
+            }
+            openTrackSource?.shape = open.isEmpty ? nil : MLNShapeCollectionFeature(shapes: Self.features(for: track, segments: open))
             trackPointFeatures = parts.fastest.map { i in
                 let f = MLNPointFeature()
                 f.coordinate = track.points[i].coordinate.clLocation
@@ -538,17 +569,17 @@ struct ResortMapView: UIViewRepresentable {
 
         /// Ein Linienstück je Abschnitt (Abfahrt, Lift, Rest), damit die Farbe passt, plus die
         /// Heatmap-Stücke mit ihrer Geschwindigkeit.
-        static func features(for track: MapTrack, parts: MapTrack.Parts) -> [MLNPolylineFeature] {
+        static func features(for track: MapTrack, segments: [MapTrack.Parts.Part], heat: [SpeedHeatmap.Piece] = []) -> [MLNPolylineFeature] {
             func line(_ r: ClosedRange<Int>) -> MLNPolylineFeature {
                 var coords = track.points[r].map(\.coordinate.clLocation)
                 return MLNPolylineFeature(coordinates: &coords, count: UInt(coords.count))
             }
-            let segments = parts.segments.map { p in
+            let segments = segments.map { p in
                 let f = line(p.range)
                 f.attributes = ["kind": p.kind == .run || p.kind == .lift ? p.kind.rawValue : "other", "dim": p.dim]
                 return f
             }
-            let heat = parts.heat.map { p in
+            let heat = heat.map { p in
                 let f = line(p.range)
                 f.attributes = ["kind": "heat", "kmh": p.speed * 3.6, "dim": false]
                 return f

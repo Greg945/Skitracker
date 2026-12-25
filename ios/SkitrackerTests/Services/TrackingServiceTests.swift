@@ -38,6 +38,47 @@ struct TrackingServiceTests {
         #expect(repo.storedSegments(of: day)?.isEmpty == false)
     }
 
+    /// Eine Aufnahme mit allen Messungen des Replays, die noch läuft; die Auswertung beginnt erst mit `isUIVisible = true`.
+    private func runningService(backgroundFrom points: Int) async throws -> TrackingService {
+        let repo = DayRepository(container: try PersistenceController.makeContainer(inMemory: true))
+        let item = try #require(ReplayCatalog().items().first { $0.url.lastPathComponent == "ischgl_synthetic_day.skireplay" })
+        let source = OpenEndedSource(events: try await ReplayParser.load(contentsOf: item.url).entries.map(\.event))
+        let service = TrackingService(repository: repo) { [source] }
+        service.isUIVisible = false
+        service.backgroundEvaluationPoints = points
+        service.detectionInterval = 0
+        await service.start()
+        for _ in 0..<400 where service.livePoints.count < 4_000 { try await Task.sleep(for: .milliseconds(20)) }
+        try await Task.sleep(for: .milliseconds(200))
+        return service
+    }
+
+    /// Lange Tage werden neben dem Hauptthread ausgewertet, mit demselben Ergebnis.
+    @Test func backgroundEvaluationGivesTheSameSegments() async throws {
+        let direct = try await runningService(backgroundFrom: .max), background = try await runningService(backgroundFrom: 1)
+        direct.isUIVisible = true
+        #expect(!direct.segments.isEmpty)
+        let before = background.trackRevision
+        background.isUIVisible = true
+        #expect(background.segments.isEmpty)   // blockiert nicht
+        for _ in 0..<200 where background.trackRevision == before { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(background.segments.map(\.startIndex) == direct.segments.map(\.startIndex))
+        #expect(background.segments.map(\.kind) == direct.segments.map(\.kind))
+        #expect(background.liveRuns == direct.liveRuns)
+        #expect(background.summary.runs.count == background.liveRuns)
+        direct.stop(); background.stop()
+    }
+
+    /// Endet der Tag mitten in der Auswertung, darf ihr Ergebnis nicht mehr auf „Heute“ auftauchen.
+    @Test func resultAfterTheEndIsDropped() async throws {
+        let service = try await runningService(backgroundFrom: 1)
+        let before = service.trackRevision
+        service.isUIVisible = true
+        service.stop()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(service.state == .idle && service.segments.isEmpty && service.trackRevision == before)
+    }
+
     /// Barometer blockiert: Der Dienst meldet es am Ende, die nächste Aufnahme beginnt dann mit GPS-Höhe.
     @Test func aFailedStartLeavesNoEmptyDay() async throws {
         let repo = DayRepository(container: try PersistenceController.makeContainer(inMemory: true))
@@ -256,4 +297,23 @@ struct TrackingServiceTests {
         #expect(other.fallAlert == nil)
         other.stop()
     }
+}
+
+/// Liefert alle Messungen sofort und bleibt dann offen, wie ein iPhone, das weiter aufzeichnet.
+private final class OpenEndedSource: SensorSource {
+    let name = "Test"
+    let isAvailable = true
+    private let all: [SensorEvent]
+    private var continuation: AsyncStream<SensorEvent>.Continuation?
+
+    init(events: [SensorEvent]) { all = events }
+
+    func events() -> AsyncStream<SensorEvent> {
+        let (stream, continuation) = AsyncStream<SensorEvent>.makeStream()
+        self.continuation = continuation
+        for e in all { continuation.yield(e) }
+        return stream
+    }
+
+    func stop() { continuation?.finish() }
 }

@@ -42,7 +42,9 @@ struct ShareDayView: View {
 
     private func render() async -> UIImage? {
         let track = await environment.repository.track(of: day)
-        guard day.modelContext != nil else { return nil }
+        // Zeichnen hält kurz alles an: erst, wenn das Blatt fertig hochgeglitten ist.
+        try? await Task.sleep(for: .milliseconds(400))
+        guard !Task.isCancelled, day.modelContext != nil else { return nil }
         let points = track.points, segments = track.segments
         let card = ShareCard(day: ShareCard.Info(day: day, segments: segments,
                                                  resortName: environment.resort(id: day.resortID)?.manifest.name),

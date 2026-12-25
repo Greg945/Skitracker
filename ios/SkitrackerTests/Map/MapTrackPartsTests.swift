@@ -29,6 +29,30 @@ struct MapTrackPartsTests {
         #expect(t.parts().fastest == nil)   // Spitze nur, wenn die Karte sie kennt (nicht z. B. bei der Navi-Vorschau)
     }
 
+    /// Laufende Aufnahme: Nur das Ende kommt neu auf die Karte, der Rest bleibt gleich, und zusammen fehlt nichts.
+    @Test func liveTrackKeepsFinishedParts() {
+        func live(_ count: Int) -> MapTrack {
+            var t = track(jumpsAt: [], highlight: 0...19)
+            t.heatmap = false; t.highlight = nil; t.isLive = true
+            t.points = Array(t.points.prefix(count))
+            let kinds: [SegmentKind] = [.lift, .run, .lift, .run]
+            t.segments = kinds.enumerated().compactMap { i, kind in
+                let lo = i * 5, hi = min(lo + 4, count - 1)
+                return lo < count ? Segment(kind: kind, start: t.points[lo].timestamp, end: t.points[hi].timestamp, startIndex: lo, endIndex: hi) : nil
+            }
+            return t
+        }
+        let earlier = live(18), later = live(20)
+        let a = earlier.split(earlier.parts()), b = later.split(later.parts())
+        #expect(a.done == b.done && a.done.count == 2)
+        #expect(a.open != b.open)
+        #expect(b.done + b.open == later.parts().segments)
+        #expect(b.open.first?.range.lowerBound == b.done.last?.range.upperBound)   // schließt lückenlos an
+        var saved = later
+        saved.isLive = false
+        #expect(saved.split(saved.parts()).open.isEmpty)
+    }
+
     /// Karte des ganzen Tages: genau eine Marke, die Spitze. Ein verworfener Ausreißer darüber wird nicht markiert.
     @Test func wholeDayMarksTopSpeed() {
         var t = track(jumpsAt: [3], highlight: 0...19)

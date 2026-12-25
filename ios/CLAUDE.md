@@ -581,6 +581,9 @@ Harte Regeln:
 - 25.12.2026: **Version 4.85 (Build 128 und 129): Sprünge werden erkannt** (Gregs Meldung: „es werden keine Sprünge erkannt“). Ursache: Jeder Messwert musste 0,25 s lang
   unter 0,35 g liegen, ein Ausreißer brach den Flug ab. Neu `JumpDetector` (Median, Mittelwert, Landung). Geprüft an den Rohaufnahmen auf dem Mac (nicht im Repo).
   Dazu `DayJumps` (Karte im Skitag). Auf Ski und am iPhone noch nicht geprüft. Android hat dieselbe alte Regel (`MotionFeatures.kt`), beim nächsten Sync übernehmen.
+- 25.12.2026: **4.85 (Build 130): flüssiger** (Gregs Schwerpunkt: UI und Reaktion, keine neuen Funktionen). `LiveEvaluation` rechnet ab 4000 Punkten neben dem Hauptthread
+  (am Mac gemessen: 1,5 ms je 4000 Punkte, 10 ms bei 25 000, alle 3 s). Die Karte bekommt während der Aufnahme nur die letzten zwei Abschnitte neu (`MapTrack.split`, Quelle
+  `track-open`). Bilder zum Teilen entstehen erst nach der Öffnen-Animation. Am iPhone noch nicht angesehen: Spur während der Aufnahme (Farben, Übergang, Lift gestrichelt).
 
 ## Offene Fragen
 

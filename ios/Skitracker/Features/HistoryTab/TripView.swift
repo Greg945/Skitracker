@@ -83,6 +83,9 @@ struct TripView: View {
         let result = TripSummary(inputs: inputs, distances: Dictionary(uniqueKeysWithValues: days.map { ($0.id, $0.distance) }),
                                  topSpeeds: Dictionary(uniqueKeysWithValues: days.map { ($0.id, $0.maxSpeed) }), known: known)
         summary = result
+        // Das Bild zum Teilen braucht einen Moment: erst, wenn die Seite fertig hereingeglitten ist.
+        try? await Task.sleep(for: .milliseconds(500))
+        guard !Task.isCancelled else { return }
         let renderer = ImageRenderer(content: TripCard(trip: trip, summary: result, resortName: environment.defaultResort?.manifest.name))
         renderer.scale = 3
         image = renderer.uiImage
