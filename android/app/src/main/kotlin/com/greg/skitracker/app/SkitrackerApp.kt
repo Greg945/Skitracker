@@ -251,7 +251,13 @@ class AppContainer(val context: Context) {
         navigation.closedGroups = { resortStatus.closedGroups }
         crewLive.onFriendFall = { friend, time -> Notifications.friendFall(context, friend.name, time) }
         navigation.speak = { text -> voice.say(text) }
+        navigation.speakAfter = { text -> voice.say(text, interrupts = false) }
         navigation.stopSpeaking = { voice.stop() }
+        navigation.closingRisk = { route, along, goalKey ->
+            com.greg.skitracker.core.routing.RouteTimetable.today(
+                route, along, goalKey, System.currentTimeMillis() / 1000.0, resortStatus.hours, resortStatus.status.value,
+            )?.risk
+        }
         tracking.announceRun = { if (announcesRuns) navigation::announce else null }
         tracking.battery = AndroidBatteryMeter(context, settings)
         tracking.makeRecorder = {

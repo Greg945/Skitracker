@@ -74,7 +74,13 @@ class NavigationService(
     var closedGroups: () -> Set<String> = { emptySet() }
     /** Spricht einen Satz (Text-to-Speech der App); stop = verstummen. */
     var speak: (String) -> Unit = {}
+    /** Wie [speak], aber erst nach der laufenden Ansage. */
+    var speakAfter: (String) -> Unit = {}
     var stopSpeaking: () -> Unit = {}
+    /** Lift, der auf dem Rest der Route zu früh schließt (Route, gefahrene Strecke, Ziel). */
+    var closingRisk: (SkiRoute, Double, String?) -> RouteTimetable.Risk? = { _, _, _ -> null }
+    /** Für diese Lifte wurde der Betriebsschluss schon angesagt. */
+    private val warnedClosings = mutableSetOf<String>()
 
     @Volatile var network: SkiNetwork? = null
         private set
@@ -176,6 +182,7 @@ class NavigationService(
     fun start(route: SkiRoute, goal: Goal, location: GeoPoint?) {
         startCount++
         handledClosures = emptySet()
+        warnedClosings.clear()
         set(route, goal, location)
         say(NavigationVoice.Moment.Start, route.steps.firstOrNull())
     }
@@ -220,6 +227,12 @@ class NavigationService(
         } else if (next != null && next < SkiRoute.CUE_DISTANCE && !cuedAhead) {
             cuedAhead = true; cue++
             say(NavigationVoice.Moment.Ahead(next), route.steps.getOrNull(p.stepIndex + 1))
+        }
+        if (s.speaks) closingRisk(route, p.along, s.goalKey)?.let { risk ->
+            if (warnedClosings.add(risk.key)) {
+                cue++
+                speakAfter(NavigationVoice.text(NavigationVoice.Moment.Closing(risk), null, route.goalTitle))
+            }
         }
         _state.value = s.copy(progress = p, cue = cue)
         // Im Lift kann man nicht abbiegen, und unter ihm liegen fremde Pisten (iOS 4.23)
@@ -300,6 +313,8 @@ object NavigationVoice {
         data class Detour(val titles: List<String>) : Moment
         /** Auf der Route hat etwas zugemacht, und es gibt keinen anderen Weg. */
         data class Blocked(val titles: List<String>) : Moment
+        /** Ein Lift der Route schließt, bevor oder kurz nachdem man dort ist. */
+        data class Closing(val risk: RouteTimetable.Risk) : Moment
     }
 
     fun text(moment: Moment, step: SkiRoute.Step?, goal: String): String = when (moment) {
@@ -307,6 +322,8 @@ object NavigationVoice {
         Moment.Reroute -> "Neue Route."
         is Moment.Detour -> "${closed(moment.titles)}. Neue Route."
         is Moment.Blocked -> "Achtung, ${closed(moment.titles)}. Ich finde keinen anderen Weg."
+        is Moment.Closing -> "Achtung, ${spoken(moment.risk.title)} schließt um ${RouteTimetable.clock(moment.risk.closes, exact = true)} Uhr. " +
+            if (moment.risk.isTooLate) "Das geht sich nicht aus." else "Das wird knapp."
         Moment.Start -> if (step == null) "Los geht's nach ${spoken(goal)}." else "Los geht's nach ${spoken(goal)}. ${action(step)}."
         is Moment.Ahead -> if (step == null) "" else "In ${maxOf(10, (Math.round(moment.meters / 10) * 10).toInt())} Metern: ${action(step)}."
         Moment.Now -> if (step == null) "" else action(step) + "."

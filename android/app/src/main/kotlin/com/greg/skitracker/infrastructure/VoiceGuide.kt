@@ -14,7 +14,8 @@ class VoiceGuide(private val context: Context) {
     private var ready = false
     private var pending: String? = null
 
-    fun say(text: String) {
+    /** [interrupts] false: erst nach der laufenden Ansage sprechen. */
+    fun say(text: String, interrupts: Boolean = true) {
         val t = tts
         if (t == null) {
             pending = text
@@ -32,11 +33,11 @@ class VoiceGuide(private val context: Context) {
             }
             return
         }
-        if (ready) speakNow(text) else pending = text
+        if (ready) speakNow(text, interrupts) else pending = if (interrupts) text else listOfNotNull(pending, text).joinToString(" ")
     }
 
-    private fun speakNow(text: String) {
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav")
+    private fun speakNow(text: String, interrupts: Boolean = true) {
+        tts?.speak(text, if (interrupts) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "nav")
     }
 
     fun stop() {

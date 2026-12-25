@@ -48,6 +48,23 @@ class NavigationServiceTest {
         Unit
     }
 
+    /** Der Betriebsschluss wird je Lift einmal angesagt, nach der laufenden Ansage (iOS 4.74). */
+    @Test
+    fun closingLiftIsSpokenOnce() = runBlocking {
+        val nav = NavigationService(this)
+        val said = mutableListOf<String>()
+        nav.speakAfter = { said += it }
+        nav.closingRisk = { _, _, _ -> RouteTimetable.Risk("lift:B3", "B3 Idjochbahn", 16 * 3600.0, 16 * 3600.0 + 300) }
+        val start = resort.lifts.first { it.groupKey == "lift:A2" }.line.first()
+        val route = assertNotNull(nav.preview("lift:B4", start, resort))
+        nav.start(route, "lift:B4", start)
+        nav.update(start); nav.update(start)
+        assertEquals(listOf("Achtung, Idjochbahn schließt um 16:00 Uhr. Das geht sich nicht aus."), said)
+        assertEquals("Achtung, Idjochbahn schließt um 16:00 Uhr. Das wird knapp.",
+            NavigationVoice.text(NavigationVoice.Moment.Closing(RouteTimetable.Risk("lift:B3", "B3 Idjochbahn", 16 * 3600.0, 16 * 3600.0 - 60)), null, ""))
+        nav.stop()
+    }
+
     /** Schließt unterwegs ein Lift auf der Route, geht es anders weiter oder man erfährt es. */
     @Test
     fun closureOnTheRouteLeadsAroundIt() = runBlocking {
