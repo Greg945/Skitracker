@@ -257,6 +257,10 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
                     }
                 }
             }
+            if (isRun && motion == null && analysis.samples.size > 2) Text(
+                "Ohne Sprünge und Kurvenlage: Bei dieser Abfahrt waren die Bewegungssensoren aus (Akku-Sparer oder „Technik-Analyse“ aus).",
+                style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary,
+            )
             // Gefälle an der schnellsten Stelle (nur Abfahrten)
             val slope by produceState<TopSpeedSlope?>(null, segment, data.points.size) {
                 value = withContext(Dispatchers.Default) { c.terrain(data.day.resortID)?.let { TopSpeedSlope.of(segment, data.points, it) } }

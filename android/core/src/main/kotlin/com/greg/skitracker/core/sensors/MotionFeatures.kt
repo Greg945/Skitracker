@@ -45,7 +45,18 @@ data class MotionTuning(
     val yawSmoothing: Double = 0.3,
     val turnYawRate: Double = 0.35,
     val gSmoothing: Double = 0.15,
-    val freefallG: Double = 0.35,
+    /** Sprünge ([JumpDetector]): Der Median der Gesamtbeschleunigung (g) über [jumpMedianWindow] (s) liegt in der Luft unter [lightG],
+     *  im Mittel unter [flightMeanG] und mindestens einmal unter [flightLowestG]. */
+    val lightG: Double = 0.6,
+    val flightMeanG: Double = 0.45,
+    val flightLowestG: Double = 0.35,
+    val jumpMedianWindow: Double = 0.105,
+    /** Die Landung bestätigt den Sprung: so viel g innerhalb von [landingWindow] (s). */
+    val landingG: Double = 1.4,
+    val landingWindow: Double = 0.4,
+    /** Längere Lücken zwischen zwei Messungen (s) brechen einen Flug ab. */
+    val jumpMaxSampleGap: Double = 0.2,
+    /** Ein Sprung braucht so viel Flugzeit (s); kürzer = Bodenwelle oder Laufschritt (gemessen bis 0,24 s). */
     val minAirtime: Double = 0.25,
     val maxAirtime: Double = 4.0,
     /** Aufkantwinkel nur ab diesem Tempo schätzen, m/s. */
@@ -92,9 +103,12 @@ data class MotionFeatures(
  * Gegenstück zu `MotionFeatureExtractor` in `Core/Sensors/MotionFeatures.swift`.
  */
 class MotionFeatureExtractor(
-    var tuning: MotionTuning = MotionTuning.standard,
+    tuning: MotionTuning = MotionTuning.standard,
     var window: Double = 1.0,
 ) {
+    var tuning: MotionTuning = tuning
+        set(value) { if (value != field) { field = value; jumps = JumpDetector(value) } }
+    private var jumps = JumpDetector(tuning)
     private var start: Double? = null
     private var lastTime: Double? = null
     private var peak = 0.0
@@ -110,7 +124,6 @@ class MotionFeatureExtractor(
     private var g: Double? = null
     private var maxG = 0.0
     private var minG = Double.POSITIVE_INFINITY
-    private var freefallStart: Double? = null
     private var airtime = 0.0
 
     /** Nimmt eine Messung auf; gibt nach Ablauf eines Zeitraums dessen Zusammenfassung zurück. */
@@ -144,15 +157,7 @@ class MotionFeatureExtractor(
         g = smoothG
         maxG = max(maxG, smoothG)
         minG = min(minG, total)
-        if (total < tuning.freefallG) {
-            if (freefallStart == null) freefallStart = s.time
-        } else {
-            freefallStart?.let { begin ->
-                val duration = s.time - begin
-                if (duration >= tuning.minAirtime && duration <= tuning.maxAirtime) airtime = max(airtime, duration)
-                freefallStart = null
-            }
-        }
+        jumps.add(s.time, total)?.let { airtime = max(airtime, it) }
 
         val st = start ?: return null
         if (s.time - st < window) return null

@@ -1,5 +1,7 @@
 package com.greg.skitracker.features.history
 
+import androidx.compose.foundation.layout.heightIn
+import com.greg.skitracker.core.analysis.DayJumps
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -407,6 +409,10 @@ private fun Overview(
             TileGrid(3, kinds.map { k -> { m: Modifier -> StatTile(k.title, Format.hoursMinutes(summary.time(k)), m, icon = k.icon, tint = k.color) } })
         }
     }
+    val dayJumps by produceState(DayJumps(), data) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { DayJumps.of(summary.runs, data.points, day.mode.trackingTuning.motion) }
+    }
+    if (!dayJumps.isEmpty) DayJumpsCard(dayJumps, onOpen)
     val c = LocalContext.current.container
     val toRate = remember(day.id, data.segments) {
         if (day.mode == TrackingMode.SKI) com.greg.skitracker.features.ratings.unratedPistes(data.segments, c) else emptyList()
@@ -712,6 +718,28 @@ private fun TurnsPage(points: List<TrackPoint>, runs: List<Segment>, onSelect: (
 }
 
 // MARK: Sprünge
+
+/** Die längsten Sprünge des Tages. Antippen öffnet die Abfahrt, dort stehen alle. */
+@Composable
+private fun DayJumpsCard(jumps: DayJumps, onOpen: (Int) -> Unit) = AppCard {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Sprünge", Modifier.weight(1f), style = AppText.headline, color = AppColors.textPrimary)
+        Text("${jumps.entries.size} · ${Format.decimal(jumps.totalAirtime, 1)} s in der Luft", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
+    }
+    for (entry in jumps.longest(3)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).pressable { onOpen(entry.run) },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        ) {
+            Box(Modifier.size(12.dp).background(AppColors.marker, CircleShape).border(1.5.dp, AppColors.outline, CircleShape))
+            Column(Modifier.weight(1f)) {
+                Text("${Format.decimal(entry.jump.airtime, 1)} s in der Luft", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                Text("Abfahrt ${entry.run + 1} · ${Format.distance(entry.jump.distance)} weit", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+            }
+            Icon(Icons.Filled.ChevronRight, null, tint = AppColors.textTertiary)
+        }
+    }
+}
 
 @Composable
 private fun JumpsPage(points: List<TrackPoint>, runs: List<Segment>, onSelect: (Int) -> Unit) {
