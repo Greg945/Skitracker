@@ -35,7 +35,7 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
   Warnung mit beiden Uhrzeiten; „Knapp“ ab weniger als 5 min, wobei Pisten und Gehen dafür × 1,3 zählen. Wer schon im Lift sitzt, bekommt für ihn
   keine. Die Stimme sagt es einmal je Lift und Route, nach der laufenden Ansage (seit 4.74). Zeiten vom heutigen Stand, sonst aus dem Paket. Vor 7 und ab 17 Uhr nichts davon, da plant man für einen anderen Tag.
 - In der Vorschau steht bei jeder Piste der Route ihr steilstes Stück (Prozent auf 100 m, nur der gefahrene Teil; seit iOS 4.57, Android ⏳).
-- „Noch nicht gefahren“ (Fortschritt, schnellste neue Piste, Runde) zählt seit iOS 4.39 auch die Abfahrten des laufenden Skitags (Android ⏳).
+- „Noch nicht gefahren“ (Fortschritt, schnellste neue Piste, Runde) zählt seit iOS 4.39 und Android 4.39 auch die Abfahrten des laufenden Skitags.
   Vorher galt eine neue Piste vom Vormittag bis zum Beenden als offen. Abzeichen zählen weiter nur fertige Tage.
 - **Runde über neue Pisten** (seit iOS 4.24, `PisteTour`): „1 h“, „2 h“, „3 h“ in der Navi plant so viele noch nie gefahrene Pisten mit Nummer
   wie möglich in dieser reinen Fahrzeit (höchstens 12), nur offene und passend zum Können. Als Nächstes kommt immer die Piste, die mit

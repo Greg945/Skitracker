@@ -24,6 +24,10 @@ class SeasonTotals(
     /** Eingaben je Skitag (für Pisten- und Liftstatistik). */
     val inputs: List<DayInput>,
 ) {
+    /** Mit den Pisten des laufenden Skitags (Abfahrten je Piste), siehe [PisteCollection.adding]. */
+    fun addingToday(counts: Map<String, Int>): SeasonTotals =
+        if (counts.isEmpty()) this else SeasonTotals(days, runs, lifts, distance, descent, records, collection?.adding(counts), waits, inputs)
+
     companion object {
         /**
          * [include]: welche Tage Summen, Rekorde und Wartezeiten zählen (z. B. ein Winter). Der Pisten-Fortschritt

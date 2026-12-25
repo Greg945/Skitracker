@@ -187,13 +187,31 @@ import kotlinx.coroutines.withContext
  * (Landschaft mit Wetter, Fortschritt, Pistenplan), Pisten (Fortschritt, nächste offene Piste), Navi (Route zu
  * Lift oder Piste), Lifte (Wartezeiten, deine Lifte) und Plan (Pistenplan mit Standort).
  */
+/** Mit den Pisten des laufenden Skitags, sonst gälten sie bis zum Beenden als „noch nicht gefahren“ (wie iOS 4.39). */
+@Composable
+private fun withToday(totals: SeasonTotals?): SeasonTotals? {
+    val c = LocalContext.current.container
+    val live by c.tracking.live.collectAsState()
+    var today by remember { mutableStateOf<Map<Double, com.greg.skitracker.core.tracking.DayAnalyzer.FinishedRun>>(emptyMap()) }
+    val finishedEnd = live.segments.dropLast(1).lastOrNull { it.kind == com.greg.skitracker.core.domain.SegmentKind.RUN }?.end
+    val skiing = live.isRecording && live.mode == com.greg.skitracker.core.tracking.TrackingMode.SKI
+    LaunchedEffect(finishedEnd, skiing) {
+        val resort = c.defaultResort
+        today = if (skiing && resort != null) c.tracking.matchFinishedRuns(today, resort) else emptyMap()
+    }
+    if (totals == null || today.isEmpty()) return totals
+    val counts = mutableMapOf<String, Int>()
+    for (run in today.values) for (key in run.matches.mapNotNull { it.key }.toSet()) counts[key] = (counts[key] ?: 0) + 1
+    return totals.addingToday(counts)
+}
+
 @Composable
 fun MountainScreen() {
     val c = LocalContext.current.container
     val nav = navigator
     val router = c.router
     val resort = c.defaultResort
-    val totals = rememberSeasonTotals()
+    val totals = withToday(rememberSeasonTotals())
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         if (resort == null) {
             PageScroll { DoodleEmptyState(DoodleKind.PEAK_FLAG, "Keine Kartendaten", "Das Skigebiets-Paket fehlt.") }

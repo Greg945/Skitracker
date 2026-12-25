@@ -89,7 +89,7 @@ class RecordBook(days: List<DayInput>) {
 }
 
 /** „Ischgl komplett“: welche nummerierten Pisten schon gefahren wurden, plus Abzeichen. */
-class PisteCollection(resort: Resort, records: RecordBook) {
+class PisteCollection(private val resort: Resort, private val records: RecordBook) {
     enum class Level {
         BLUE, RED, BLACK, ROUTE;
 
@@ -125,8 +125,17 @@ class PisteCollection(resort: Resort, records: RecordBook) {
         val progress: Double? = null,
     )
 
-    val items: List<Item>
+    var items: List<Item>
+        private set
     val badges: List<Badge>
+
+    /**
+     * Dieselbe Sammlung mit den Pisten des laufenden Skitags dazu, sonst gälten sie bis zum Beenden als „noch nicht gefahren“
+     * (wie iOS 4.39). Die Abzeichen bleiben, sie zählen fertige Tage.
+     */
+    fun adding(today: Map<String, Int>): PisteCollection = PisteCollection(resort, records).also { c ->
+        c.items = items.map { it.copy(count = it.count + (today[it.key] ?: 0)) }
+    }
 
     val drivenCount: Int get() = items.count { it.driven }
     val progress: Double get() = if (items.isEmpty()) 0.0 else drivenCount.toDouble() / items.size

@@ -144,6 +144,11 @@ class AnalysisTest {
         assertTrue(collection.items.isNotEmpty())
         assertTrue(collection.drivenCount > 0)
         assertTrue(collection.badges.first { it.id == "first" }.achieved)
+        // Laufender Skitag: Neues von heute gilt sofort als gefahren, schon Gefahrenes zählt weiter (iOS 4.39)
+        val fresh = collection.items.first { !it.driven }; val known = collection.items.first { it.driven }
+        val now = collection.adding(mapOf(fresh.key to 1, known.key to 2, "piste:gibt es nicht" to 1))
+        assertEquals(collection.drivenCount + 1, now.drivenCount)
+        assertEquals(known.count + 2, now.items.first { it.key == known.key }.count)
         // natürliche Sortierung: 2 vor 10
         assertTrue(PisteCollection.naturalCompare("2", "10") < 0)
         val stats = ElementStats("piste:11", listOf(day))
