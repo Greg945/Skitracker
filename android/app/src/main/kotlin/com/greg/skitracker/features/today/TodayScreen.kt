@@ -279,6 +279,7 @@ fun TodayScreen() {
                     Box(Modifier.size(width = 36.dp, height = 5.dp).clip(RoundedCornerShape(50)).background(AppColors.quiet.copy(alpha = 0.5f)))
                 }
                 if (minimized) {
+                    MostUrgentNote(live, c.resortError)
                     if (live.isRecording) CompactLive(live) { minimized = false } else Controls(live, expanded, { expanded = !expanded }, { confirmStop = true })
                 } else {
                     val content: @Composable () -> Unit = {
@@ -365,7 +366,7 @@ private const val SHOWN_NOTES = 2
 /** Die wichtigsten Hinweise, der Rest auf Antippen (hochgezogen immer alle). */
 @Composable
 private fun Notes(live: TrackingSession.Live, walkingSetting: Boolean, resortError: String?, showsAll: Boolean) {
-    val all = allNotes(live, walkingSetting, resortError, showsAll)
+    val all = urgentNotes(live, resortError, if (showsAll) null else 3600.0) + information(live, walkingSetting)
     var open by remember(showsAll) { mutableStateOf(false) }
     val shown = if (showsAll || open || all.size <= SHOWN_NOTES) all.size else SHOWN_NOTES
     for (note in all.take(shown)) note()
@@ -377,18 +378,24 @@ private fun Notes(live: TrackingSession.Live, walkingSetting: Boolean, resortErr
     }
 }
 
-/** Nur was jetzt zählt. Die Reihenfolge ist die Wichtigkeit: Menschen, Datenverlust, Heimweg, Akku, dann Auskünfte. */
+/** Auf der kleinen Tafel höchstens einer: Wer sie klein lässt, darf trotzdem nichts Dringendes verpassen. */
 @Composable
-private fun allNotes(live: TrackingSession.Live, walkingSetting: Boolean, resortError: String?, isLarge: Boolean): List<@Composable () -> Unit> {
+private fun MostUrgentNote(live: TrackingSession.Live, resortError: String?) {
+    urgentNotes(live, resortError, 1800.0).firstOrNull()?.invoke()
+}
+
+/**
+ * Hier muss man etwas tun, das Wichtigste zuerst: Menschen, Datenverlust, Heimweg, Akku.
+ * [wayHomeWithin]: Heimweg zeigen, wenn der letzte Lift in höchstens so vielen Sekunden geht; null = gar nicht.
+ */
+@Composable
+private fun urgentNotes(live: TrackingSession.Live, resortError: String?, wayHomeWithin: Double?): List<@Composable () -> Unit> {
     val context = LocalContext.current
     val c = context.container
-    val storage by c.storageWarning.collectAsState()
     val wayHome by c.wayHome.state.collectAsState()
     val crewFalls = com.greg.skitracker.features.crew.crewFallNotes()
-    val meetingPoint = com.greg.skitracker.features.crew.meetingPointNote()
     val source by c.settings.source.collectAsState()
-    val replays = source.replayFileName != null
-    val problem = if (replays) null else locationProblem(context, live.isRecording)
+    val problem = if (source.replayFileName != null) null else locationProblem(context, live.isRecording)
     val notes = mutableListOf<@Composable () -> Unit>()
 
     notes += crewFalls
@@ -401,12 +408,10 @@ private fun allNotes(live: TrackingSession.Live, walkingSetting: Boolean, resort
     }
     resortError?.let { notes += { Banner("Skigebiet konnte nicht geladen werden: $it", AppColors.danger, Icons.Filled.Warning) } }
     live.errorMessage?.let { notes += { Banner(it, AppColors.danger, Icons.Filled.Warning) } }
-    storage?.let { notes += { Banner(it, AppColors.warning, Icons.Filled.Warning) } }
-    if (live.isRecording && !isLarge) {
+    if (live.isRecording && wayHomeWithin != null) {
         val left = wayHome.info?.takeIf { it.lift != null }?.remaining(System.currentTimeMillis() / 1000.0)
-        if (wayHome.isStranded || (left != null && left <= 3600)) notes += { com.greg.skitracker.features.mountain.WayHomeRow() }
+        if (wayHome.isStranded || (left != null && left <= wayHomeWithin)) notes += { com.greg.skitracker.features.mountain.WayHomeRow() }
     }
-    meetingPoint?.let { notes += it }
     live.batteryOutlook?.takeIf { live.isRecording && it.isTooShort }?.let { b ->
         val saving = c.settings.power.value.activeProfile() == com.greg.skitracker.core.power.PowerProfile.BATTERY_SAVER || live.savingReason != null
         notes += {
@@ -414,7 +419,20 @@ private fun allNotes(live: TrackingSession.Live, walkingSetting: Boolean, resort
                 AppColors.warning, Icons.Filled.BatteryAlert)
         }
     }
-    if (!replays && problem == null && live.isRecording && live.lastAccuracy == null) {
+    return notes
+}
+
+/** Auskünfte, bei denen gerade niemand etwas tun muss. */
+@Composable
+private fun information(live: TrackingSession.Live, walkingSetting: Boolean): List<@Composable () -> Unit> {
+    val context = LocalContext.current
+    val c = context.container
+    val storage by c.storageWarning.collectAsState()
+    val source by c.settings.source.collectAsState()
+    val notes = mutableListOf<@Composable () -> Unit>()
+    com.greg.skitracker.features.crew.meetingPointNote()?.let { notes += it }
+    storage?.let { notes += { Banner(it, AppColors.warning, Icons.Filled.Warning) } }
+    if (source.replayFileName == null && locationProblem(context, live.isRecording) == null && live.isRecording && live.lastAccuracy == null) {
         notes += { Banner("Suche GPS … Am besten kurz unter freiem Himmel warten.", AppColors.accentText, Icons.Filled.Info) }
     }
     if (if (live.isRecording) live.mode == TrackingMode.WALKING_TEST else walkingSetting) {
