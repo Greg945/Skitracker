@@ -102,6 +102,8 @@ data class WeatherPoints(
 
 /** Abfrage und Antwort von Open-Meteo (zwei Orte in einer Abfrage → JSON-Array). */
 object OpenMeteo {
+    /** Ausführlich in den Einstellungen unter „Quellen und Lizenzen“, an der Karte nur der Name. */
+    const val SHORT_ATTRIBUTION = "Open-Meteo.com"
     const val ATTRIBUTION = "Wetterdaten: Open-Meteo.com (CC BY 4.0)"
 
     fun url(p: WeatherPoints, timeZone: String = "Europe/Vienna"): String {

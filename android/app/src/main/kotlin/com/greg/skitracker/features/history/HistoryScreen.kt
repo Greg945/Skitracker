@@ -278,7 +278,7 @@ private fun SeasonHeader(totals: SeasonTotals?, days: List<DayRecord>, reliefs: 
     AppCard {
         Box(Modifier.fillMaxWidth()) {
             val recent = days.take(6).mapNotNull { reliefs[it.id] }.filter { it.size > 1 }
-            Box(Modifier.fillMaxWidth().height(70.dp + Spacing.l).padding(top = Spacing.l)) {
+            Box(Modifier.fillMaxWidth().height(70.dp)) {
                 recent.withIndex().reversed().forEach { (i, samples) ->
                     DayReliefView(
                         samples, Modifier.fillMaxSize().padding(top = (i * 4).dp),
@@ -286,13 +286,13 @@ private fun SeasonHeader(totals: SeasonTotals?, days: List<DayRecord>, reliefs: 
                     )
                 }
             }
-            Box(Modifier.align(Alignment.TopEnd)) {
-                StickerChip(totals?.let { if (it.days == 1) "1 Skitag" else "${it.days} Skitage" } ?: "–", Icons.Filled.AcUnit)
-            }
         }
         Column {
             BigNumber(formatted = Format.altitude(totals?.descent ?: 0.0), style = AppText.hero)
-            Text("bergab diese Saison", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("bergab diese Saison", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                StickerChip(totals?.let { if (it.days == 1) "1 Skitag" else "${it.days} Skitage" } ?: "–", Icons.Filled.AcUnit)
+            }
         }
         TileGrid(
             3,

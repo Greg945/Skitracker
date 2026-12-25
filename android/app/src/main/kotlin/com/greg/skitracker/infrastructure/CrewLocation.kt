@@ -74,7 +74,7 @@ class CrewLocation(
         val m = l.metrics
         val now = System.currentTimeMillis() / 1000.0
         return (stored ?: CrewStats(SkiSeason.containing(now).startYear))
-            .addingLive(m.startDate ?: now, l.summary.runs.size, m.descent, m.distance, m.maxSpeed)
+            .addingLive(m.startDate ?: now, l.summary.runs.size, m.descent, m.distance, l.topSpeed)
     }
 
     /** Letzter bekannter eigener Ort (für „Treffpunkt bei mir“). */

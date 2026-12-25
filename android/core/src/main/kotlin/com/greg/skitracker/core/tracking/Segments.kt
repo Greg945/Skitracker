@@ -435,8 +435,9 @@ class DayAnalyzer(
          *  6: Talfahrten mit einer Kabinenbahn sind Liftfahrten ([DownhillRides]), Autofahrten weder Lift noch Abfahrt.
          *  7: Bleibt ein Lift unterwegs stehen, ist es eine Liftfahrt ([LiftStops]).
          *  8: Höhe aus dem GPS vom Geländemodell gestützt, Höhenmeter des Tages aus der geprüften Höhe.
-         *  9: Strecke in GPS-Löchern durch die Luftlinie begrenzt ([GapDistance]). */
-        const val VERSION = 15
+         *  9: Strecke in GPS-Löchern durch die Luftlinie begrenzt ([GapDistance]).
+         *  16: Höchsttempo des Tages ist das der schnellsten Abfahrt. */
+        const val VERSION = 16
 
         /** Höhenmeter (bergauf, bergab) aus den Punkten, mit der Hysterese der jeweiligen Höhenquelle. */
         fun elevation(points: List<TrackPoint>, tuning: SegmentTuning, vertical: VerticalTuning = VerticalTuning.standard): Pair<Double, Double> {

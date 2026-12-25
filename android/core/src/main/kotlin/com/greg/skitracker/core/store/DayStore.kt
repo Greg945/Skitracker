@@ -298,11 +298,10 @@ class DayStore(val root: File, var analyzer: DayAnalyzer = DayAnalyzer()) {
             json.encodeToString(ListSerializer(VerticalReanalysis.Span.serializer()), result.altitudeSpans).toByteArray(),
         )
         val e = result.correctedElevation
-        // Das Höchsttempo gehört zu einer Abfahrt, nicht zum Auto oder Skibus davor und danach (wie iOS 4.7).
+        // Das Höchsttempo gehört zur schnellsten Abfahrt, nicht zum Auto oder Skibus davor und danach. Derselbe Wert wie bei der Abfahrt
+        // und in den Rekorden: Der Tacho der Aufnahme misst ungeglättet und liegt um Zehntel daneben (iOS 4.85).
         val fastestRun = segments.filter { it.kind == SegmentKind.RUN }.maxOfOrNull { it.maxSpeed }
-        val fastestOther = segments.filter { it.kind != SegmentKind.RUN }.maxOfOrNull { it.maxSpeed }
-        val maxSpeed = if (!current.isActive && current.mode == TrackingMode.SKI && fastestRun != null && fastestOther != null &&
-            fastestOther > fastestRun * 1.05) minOf(current.maxSpeed, fastestRun) else current.maxSpeed
+        val maxSpeed = fastestRun?.takeIf { !current.isActive && current.mode == TrackingMode.SKI } ?: current.maxSpeed
         var updated = current.copy(
             maxSpeed = maxSpeed,
             resortID = result.resortID ?: current.resortID,

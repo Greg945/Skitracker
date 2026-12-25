@@ -1,5 +1,6 @@
 package com.greg.skitracker.features.weather
 
+import androidx.compose.material.icons.filled.Air
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -133,7 +134,7 @@ fun WeatherCard() {
         val hours = w.summit.nextHours(System.currentTimeMillis() / 1000.0)
         val outlook = MountainOutlook.hint(hours) { t -> Format.time(t) }
         if (outlook != null) Banner(outlook, icon = Icons.Filled.Warning)
-        if (hours.isNotEmpty()) {
+        if (hours.size > 2) {   // am Abend bliebe eine einzelne Stunde übrig
             val first = hours.first()
             val today = Instant.ofEpochSecond(first.time.toLong()).atZone(ZoneId.systemDefault()).toLocalDate() == java.time.LocalDate.now()
             Text(if (today) "Stunden am Berg" else "Morgen am Berg", style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary)
@@ -151,7 +152,7 @@ fun WeatherCard() {
             for (d in w.summit.days) DayTile(d, Modifier.weight(1f))
         }
         if (outlook == null) w.summit.days.firstOrNull()?.let { WeatherCode.hint(it) }?.let { Banner(it, icon = Icons.Filled.Warning) }
-        Text("Stand ${Format.time(w.fetched)} · ${OpenMeteo.ATTRIBUTION}", style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary)
+        Text("Stand ${Format.time(w.fetched)} · ${OpenMeteo.SHORT_ATTRIBUTION}", style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary)
     }
 }
 
@@ -200,8 +201,11 @@ private fun HourStrip(hours: List<ResortWeather.Hour>) {
                 Text(Format.time(h.time).substringBefore(':'), style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary)
                 Icon(symbol.icon(), null, Modifier.size(20.dp), tint = symbol.tint())
                 Text("${h.temperature.roundToInt()}°", style = MaterialTheme.typography.bodySmall, color = AppColors.textPrimary)
-                Text("${h.gusts.roundToInt()}", style = MaterialTheme.typography.labelSmall,
-                    color = if (h.gusts >= MountainOutlook.STRONG_GUSTS) AppColors.danger else AppColors.textTertiary)
+                val gustColor = if (h.gusts >= MountainOutlook.STRONG_GUSTS) AppColors.danger else AppColors.textTertiary
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Air, "Böen", Modifier.size(12.dp), tint = gustColor)
+                    Text("${h.gusts.roundToInt()}", style = MaterialTheme.typography.labelSmall, color = gustColor)
+                }
             }
         }
     }

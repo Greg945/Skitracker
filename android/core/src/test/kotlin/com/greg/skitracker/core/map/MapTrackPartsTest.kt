@@ -52,4 +52,23 @@ class MapTrackPartsTest {
         assertTrue(m != null && m.jumps.map { it.index } == listOf(16))
         assertNull(MotionTechnique.analyze(Segment(SegmentKind.RUN, start, start + 15, 0, 20), t.points))
     }
+
+    /** Laufende Aufnahme: Fertige Stücke bleiben gleich, wenn nur hinten Punkte dazukommen. */
+    @Test fun liveTrackKeepsFinishedParts() {
+        fun live(count: Int): MapTrack {
+            val kinds = listOf(SegmentKind.LIFT, SegmentKind.RUN, SegmentKind.QUEUE, SegmentKind.LIFT, SegmentKind.RUN)
+            val segments = kinds.mapIndexed { i, k -> Segment(k, start + i * 10, start + i * 10 + 9, i * 10, minOf(i * 10 + 9, count - 1)) }
+            return track(emptyList(), null, count).copy(segments = segments, isLive = true)
+        }
+        val earlier = live(43)
+        val later = live(48)
+        val a = earlier.split(earlier.parts())
+        val b = later.split(later.parts())
+        assertEquals(a.first, b.first)
+        assertTrue(a.second != b.second)
+        assertEquals(later.parts().segments, b.first + b.second)
+        assertEquals(b.first.last().range.last, b.second.first().range.first)   // schließt lückenlos an
+        val saved = later.copy(isLive = false)
+        assertTrue(saved.split(saved.parts()).second.isEmpty())
+    }
 }

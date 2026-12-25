@@ -193,7 +193,7 @@ fun TodayScreen() {
     }
     val track = when {
         hideTrack -> null
-        showLive -> MapTrack(c.tracking.livePoints(), live.segments, live.trackRevision)
+        showLive -> remember(live.trackRevision, live.activeDayID) { MapTrack(c.tracking.livePoints(), live.segments, live.trackRevision, isLive = true) }
         else -> dayTrack
     }
 
@@ -547,7 +547,7 @@ private fun ActivityRow(live: TrackingSession.Live) {
         val piste = live.currentPiste?.let { LocalContext.current.container.defaultResort?.pisteForGroup(it) }
         piste?.ref?.takeIf { it.isNotEmpty() }?.let { com.greg.skitracker.designsystem.PisteNumber(it, piste.difficulty) }
         Spacer(Modifier.weight(1f))
-        Text(Format.duration(live.metrics.elapsed), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
+        Text(Format.timer(live.metrics.elapsed), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
     }
 }
 
@@ -561,7 +561,8 @@ private fun RunsContent(live: TrackingSession.Live, resort: com.greg.skitracker.
             Text("Noch keine Abfahrt erkannt. Die erste erscheint hier als Balken.", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
         }
     } else {
-        InsetPanel { RunsBarChart(runs, resort, selected, onSelect) }
+        // Ein Balken allein vergleicht nichts.
+        if (runs.size > 1) InsetPanel { RunsBarChart(runs, resort, selected, onSelect) }
     }
     if (live.segments.isNotEmpty()) {
         InsetPanel {
@@ -656,13 +657,13 @@ private fun LiveContent(live: TrackingSession.Live, resort: com.greg.skitracker.
                 LastRunRow(matchedRuns(live, resort), resort, onOpenRuns)
                 prompt?.let { com.greg.skitracker.features.ratings.RateRunRow(it.keys) }
             }
-        } else SpeedReadout(m.currentSpeed, m.maxSpeed, compact = false)
+        } else SpeedReadout(m.currentSpeed, live.topSpeed, compact = false)
         InsetPanel {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 Row {
                     Stat("Abfahrten", "${summary.runs.size}", Modifier.weight(1f))
                     Stat("Bergab", Format.altitude(live.skiDescent), Modifier.weight(1f))
-                    if (showsLastRun) Stat("Höchsttempo", Format.speed(m.maxSpeed), Modifier.weight(1f))
+                    if (showsLastRun) Stat("Höchsttempo", Format.speed(live.topSpeed), Modifier.weight(1f))
                     else Stat("Strecke", Format.distance(m.distance), Modifier.weight(1f))
                 }
                 Row {
@@ -681,7 +682,7 @@ private fun ExpandedContent(live: TrackingSession.Live) {
     InsetPanel {
         Row {
             Stat("Ø in Bewegung", Format.speed(m.averageMovingSpeed), Modifier.weight(1f))
-            Stat("In Bewegung", Format.duration(m.movingTime), Modifier.weight(1f))
+            Stat("In Bewegung", Format.hoursMinutes(m.movingTime), Modifier.weight(1f))
             live.batteryOutlook?.let { Stat("Akku reicht bis", "≈ ${Format.time(it.lastsUntil)}", Modifier.weight(1f)) }
         }
     }

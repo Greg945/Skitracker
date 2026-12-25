@@ -45,8 +45,11 @@ object Format {
     /** Flugzeit → „Sprung 0,6 s“ */
     fun jump(airtime: Double): String = "Sprung " + number(airtime, 1) + " s"
 
-    /** Sekunden → „1:05:09“ bzw. „5:09“ */
-    fun duration(seconds: Double): String {
+    /** Dauer mit Einheit → „5:09 min“ bzw. „1:05:09 h“. Ohne sie läse sich „9:57“ neben einer Uhrzeit wie eine zweite Uhrzeit. */
+    fun duration(seconds: Double): String = timer(seconds) + if (seconds.roundToInt() >= 3600) " h" else " min"
+
+    /** Laufende Uhr ohne Einheit → „1:05:09“ bzw. „5:09“ */
+    fun timer(seconds: Double): String {
         val s = seconds.roundToInt()
         val h = s / 3600
         val m = (s % 3600) / 60

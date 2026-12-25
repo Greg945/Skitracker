@@ -109,6 +109,9 @@ class TrackingSession(
         /** Höhenmeter bergab auf Ski: die Summe der Abfahrten bis jetzt, wie später im Verlauf (iOS 4.75). Ohne Gondel ins Tal, Auto und Skibus. */
         val skiDescent: Double get() = if (mode == TrackingMode.SKI && segments.isNotEmpty())
             summary.runs.sumOf { it.descent } else metrics.descent
+        /** Höchsttempo für die Anzeige: das der schnellsten Abfahrt, damit neben der Abfahrt nicht ein Zehntel weniger für den Tag steht
+         *  (der Tacho misst ungeglättet). Vor der ersten Abfahrt der Tacho. */
+        val topSpeed: Double get() = summary.runs.maxOfOrNull { it.maxSpeed } ?: metrics.maxSpeed
         /** Was man gerade macht (letzter Abschnitt). Kurz nach dem Einsteigen gilt die Fahrt in der Erkennung noch als Gehen; folgt man einer
          *  Trasse bergauf, ist es der Lift (iOS 4.76). */
         val currentActivity: SegmentKind? get() = if (!isRecording) null else if (liftStatus != null) SegmentKind.LIFT else segments.lastOrNull()?.kind

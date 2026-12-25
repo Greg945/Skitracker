@@ -45,4 +45,5 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
 
 ## Plattform-Unterschiede
 Android nutzt MapLibre Native Android mit demselben Stil und denselben PMTiles (`pmtiles://file://…`, beim ersten
-Start aus den App-Daten kopiert). Der Pistenplan ist ein zoombares Bild mit Standort-Punkt.
+Start aus den App-Daten kopiert). Der Pistenplan ist ein zoombares Bild mit Standort-Punkt,
+aber ohne eigenen Standort-Knopf. Während der Aufnahme bleiben fertige Stücke der Spur auf der Karte liegen, nur die letzten zwei Abschnitte kommen neu (auf beiden gleich).

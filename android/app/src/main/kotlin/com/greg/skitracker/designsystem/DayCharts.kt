@@ -138,7 +138,7 @@ fun DayTiles(segments: List<Segment>, distance: Double, descent: Double, maxSpee
             { m -> StatTile("Abfahrten", "${runs.size}", m, icon = Icons.Filled.DownhillSkiing, chart = MiniChart.Dots(runs.size, maxOf(runs.size, 10)), onClick = onOpenRuns) },
             { m ->
                 StatTile(
-                    "Zeit", Format.duration(time), m, icon = Icons.Filled.Schedule,
+                    "Zeit", Format.hoursMinutes(time), m, icon = Icons.Filled.Schedule,
                     chart = MiniChart.Split(
                         listOf(summary.time(SegmentKind.RUN), summary.time(SegmentKind.LIFT), summary.time(SegmentKind.QUEUE) + summary.time(SegmentKind.PAUSE)),
                         listOf(AppColors.run, AppColors.lift, AppColors.pause),

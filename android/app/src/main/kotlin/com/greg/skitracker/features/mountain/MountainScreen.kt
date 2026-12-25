@@ -319,7 +319,7 @@ private fun ProgressTiles(t: SeasonTotals) {
         }
         if (t.waits.liftRides > 0) {
             AppCard(Modifier.weight(1f).fillMaxHeight(), fill = AppColors.markerSoft, onClick = { nav.push(Screen.WaitTimes) }) {
-                Box(Modifier.height(64.dp), contentAlignment = Alignment.BottomStart) { BigNumber(formatted = Format.duration(t.waits.total), style = AppText.metric) }
+                Box(Modifier.height(64.dp), contentAlignment = Alignment.BottomStart) { BigNumber(formatted = Format.hoursMinutes(t.waits.total), style = AppText.metric) }
                 Text("Wartezeit", style = AppText.eyebrow, color = AppColors.textSecondary)
                 Text("an ${t.waits.liftRides} Liftfahrten", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
             }
@@ -893,7 +893,7 @@ private fun LiftsPage(resort: Resort, totals: SeasonTotals?) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text("Wartezeiten", style = AppText.eyebrow, color = AppColors.ink.copy(alpha = 0.7f))
-                        BigNumber(formatted = Format.duration(t.waits.total), style = AppText.metric, color = AppColors.ink)
+                        BigNumber(formatted = Format.hoursMinutes(t.waits.total), style = AppText.metric, color = AppColors.ink)
                         Text("an ${t.waits.liftRides} Liftfahrten angestanden", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.ink)
                     }
                     Icon(Icons.Filled.HourglassBottom, null, tint = AppColors.ink, modifier = Modifier.size(34.dp))
@@ -991,7 +991,7 @@ fun WaitTimesScreen() {
         val resort = c.defaultResort
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
             AppCard {
-                ValueRow("Angestanden insgesamt", Format.duration(w.total))
+                ValueRow("Angestanden insgesamt", Format.hoursMinutes(w.total))
                 ValueRow("Liftfahrten", "${w.liftRides}")
                 val quiet = w.quietestHours()
                 if (quiet.isNotEmpty()) ValueRow("Ruhigste Zeit", quiet.joinToString(", ") { "$it–${it + 1} Uhr" })
@@ -1006,7 +1006,7 @@ fun WaitTimesScreen() {
                 SectionTitle("Nach Lift")
                 for (l in w.lifts) {
                     Row(Modifier.fillMaxWidth().clickable { nav.push(Screen.Element(l.key)) }) {
-                        ValueRow(resort?.titleForGroup(l.key) ?: l.key, "Ø ${Format.duration(l.average)} · ${l.count}×")
+                        ValueRow(resort?.titleForGroup(l.key) ?: l.key, "Ø ${Format.duration(l.average)} · " + if (l.count == 1) "1 Fahrt" else "${l.count} Fahrten")
                     }
                 }
             }

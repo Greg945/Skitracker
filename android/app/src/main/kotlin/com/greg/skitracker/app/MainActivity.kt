@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
                 val live = container.tracking.live.value
                 val text = if (live.isRecording) {
                     "${Format.runs(live.summary.runs.size)}, ${Format.altitude(live.skiDescent)} Tiefenmeter, " +
-                        "schnellste ${Format.speed(live.metrics.maxSpeed)}"
+                        "schnellste ${Format.speed(live.topSpeed)}"
                 } else "Gerade läuft kein Skitag."
                 Toast.makeText(this, text, Toast.LENGTH_LONG).show()
             }

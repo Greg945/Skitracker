@@ -44,6 +44,8 @@ object MapStyle {
 
     /** Quellen, die zur Laufzeit befüllt werden. */
     const val TRACK_SOURCE = "track"
+    /** Das Ende der laufenden Aufnahme, siehe [MapTrack.split]. */
+    const val TRACK_OPEN_SOURCE = "track-open"
     const val TRACK_POINTS_SOURCE = "track-points"
     const val ME_SOURCE = "me"
     const val ROUTE_SOURCE = "route"
@@ -404,11 +406,13 @@ object MapStyle {
 
     private fun addTrack(sources: MutableMap<String, Any?>, layers: MutableList<Any?>) {
         sources[TRACK_SOURCE] = mapOf("type" to "geojson", "data" to emptyCollection)
+        sources[TRACK_OPEN_SOURCE] = mapOf("type" to "geojson", "data" to emptyCollection)
         sources[TRACK_POINTS_SOURCE] = mapOf("type" to "geojson", "data" to emptyCollection)
         sources[ME_SOURCE] = mapOf("type" to "geojson", "data" to emptyCollection)
         val dimOpacity = listOf("case", listOf("get", "dim"), 0.3, 1)
-        layers += mapOf(
-            "id" to "track-casing", "type" to "line", "source" to TRACK_SOURCE,
+        val trackSources = listOf(TRACK_SOURCE to "", TRACK_OPEN_SOURCE to "-open")
+        for ((source, suffix) in trackSources) layers += mapOf(
+            "id" to "track-casing$suffix", "type" to "line", "source" to source,
             "filter" to listOf("in", listOf("get", "kind"), listOf("literal", listOf("run", "heat"))),
             "paint" to mapOf(
                 "line-color" to "#ffffff", "line-opacity" to dimOpacity,
@@ -419,11 +423,11 @@ object MapStyle {
         for (s in SpeedScale.stops) { heat += s.kmh; heat += s.hex }
         val color = listOf("match", listOf("get", "kind"), "heat", heat, "run", "#7B4DFF", "lift", "#14182E", "#2E8A57")
         val width = listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 2, 16, 5)
-        for ((id, isLift) in listOf("track-line" to false, "track-line-lift" to true)) {
+        for ((source, suffix) in trackSources) for ((id, isLift) in listOf("track-line" to false, "track-line-lift" to true)) {
             val paint = mutableMapOf<String, Any?>("line-color" to color, "line-width" to width, "line-opacity" to dimOpacity)
             if (isLift) paint["line-dasharray"] = listOf(1, 1.5)
             layers += mapOf(
-                "id" to id, "type" to "line", "source" to TRACK_SOURCE,
+                "id" to id + suffix, "type" to "line", "source" to source,
                 "filter" to if (isLift) listOf("==", listOf("get", "kind"), "lift") else listOf("!=", listOf("get", "kind"), "lift"),
                 "paint" to paint,
                 "layout" to mapOf("line-cap" to if (isLift) "butt" else "round", "line-join" to "round"),
@@ -511,6 +515,8 @@ data class MapTrack(
     val topSpeed: Double? = null,
     /** Sprünge, wenn sie nicht in den Punkten stehen (die fusionierte Bahn hat keine Bewegungsdaten); null = aus den Punkten. */
     val jumps: List<JumpMark>? = null,
+    /** Laufende Aufnahme: Es kommen nur Punkte dazu, die alten bleiben, wie sie sind. */
+    val isLive: Boolean = false,
 ) {
     enum class Coloring { SPEED, LEAN }
 
@@ -561,7 +567,15 @@ data class MapTrack(
         )
     }
 
-    /** GeoJSON für die Quelle [MapStyle.TRACK_SOURCE]. */
+    /**
+     * Während der Aufnahme: fertige Stücke, die auf der Karte stehen bleiben, und das Ende, das alle paar Sekunden neu kommt.
+     * Sonst müsste die Karte am Nachmittag jedes Mal den ganzen Tag neu aufbauen.
+     */
+    fun split(parts: Parts): Pair<List<Part>, List<Part>> =
+        if (!isLive || highlight != null) parts.segments to emptyList()
+        else parts.segments.dropLast(OPEN_PARTS) to parts.segments.takeLast(OPEN_PARTS)
+
+    /** GeoJSON für die Quelle [MapStyle.TRACK_SOURCE] (bzw. [MapStyle.TRACK_OPEN_SOURCE]). */
     fun lineGeoJson(parts: Parts = parts()): String {
         fun line(r: IntRange) = mapOf(
             "type" to "LineString",
@@ -595,6 +609,9 @@ data class MapTrack(
     }
 
     companion object {
+        /** So viele Abschnitte am Ende können sich während der Aufnahme noch ändern. */
+        const val OPEN_PARTS = 2
+
         /** Kurvenlage in Grad, die auf den Höchstwert der Tempo-Skala fällt. */
         const val LEAN_SCALE_MAX = 60.0
 

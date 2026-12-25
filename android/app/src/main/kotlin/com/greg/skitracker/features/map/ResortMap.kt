@@ -215,6 +215,7 @@ private class MapHolder(val resort: Resort) {
             style = s
             shownTrack = null
             shownKey = null
+            shownDone = null
             shownMarker = null
             shownMe = null
             shownOverlays = null
@@ -226,6 +227,8 @@ private class MapHolder(val resort: Resort) {
     /** Wie auf iOS: Ein Track gilt als gleich, wenn Revision, Länge, Hervorhebung und Start gleich sind. */
     private fun key(t: MapTrack?) = t?.let { listOf(it.revision, it.points.size, it.highlight, it.heatmap, it.points.firstOrNull()?.timestamp) }
     private var shownKey: Any? = null
+    /** Beginn des Tages und die fertigen Stücke, die gerade auf der Karte liegen. */
+    private var shownDone: Pair<Double?, List<MapTrack.Part>?>? = null
 
     fun refresh() {
         val s = style ?: return
@@ -238,8 +241,17 @@ private class MapHolder(val resort: Resort) {
             shownKey = k
             shownTrack = t
             parts = t?.parts()
-            s.getSourceAs<GeoJsonSource>(MapStyle.TRACK_SOURCE)?.setGeoJson(
-                if (t != null && parts != null) t.lineGeoJson(parts) else EMPTY,
+            val (done, open) = if (t != null && parts != null) t.split(parts) else null to emptyList()
+            val finished = t?.points?.firstOrNull()?.timestamp to done
+            // Laufende Aufnahme: Fertige Stücke bleiben liegen, nur das Ende kommt neu.
+            if (t?.isLive != true || finished != shownDone) {
+                shownDone = finished
+                s.getSourceAs<GeoJsonSource>(MapStyle.TRACK_SOURCE)?.setGeoJson(
+                    if (t != null && parts != null && done != null) t.lineGeoJson(parts.copy(segments = done)) else EMPTY,
+                )
+            }
+            s.getSourceAs<GeoJsonSource>(MapStyle.TRACK_OPEN_SOURCE)?.setGeoJson(
+                if (t != null && open.isNotEmpty()) t.lineGeoJson(MapTrack.Parts(open)) else EMPTY,
             )
         }
         if (!didFit) fitOnce()

@@ -9,7 +9,7 @@ package com.greg.skitracker.app
  */
 object AppVersion {
     const val NUMBER = "4.85"
-    const val BUILD = 129
+    const val BUILD = 133
     /** Reine Android-Änderungen seit dem letzten Sync. */
     const val PATCH = 0
     const val DATE = "25.12.2026"
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Wie iOS 4.85: Zeiten stehen mit „min“ da statt wie eine Uhrzeit, das Höchsttempo ist überall dieselbe Zahl, die Karte bleibt an langen Tagen flüssig",
         "Wie iOS 4.85: Sprünge werden auch in der Tasche erkannt, und der Skitag zeigt die drei längsten",
         "Wie iOS 4.84: Zielsuche findet die genaue Nummer zuerst und merkt sich die letzten Ziele, Skitage nach Monaten, eigene Sterne in der Pistenliste",
         "Wie iOS 4.83: Sterne gleich nach der Abfahrt vergeben, Einstellungen in klaren Gruppen, Pistenblatt auf drei Seiten, aufgeräumte Karte und Crew-Seite",

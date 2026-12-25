@@ -398,8 +398,8 @@ private fun Overview(
     val relief = remember(data) { if (data.points.size > 2) DayRelief.samples(data.points, data.segments) else DayRelief.samples(data.segments) }
     if (relief.size > 1) DayReliefView(relief, Modifier.fillMaxWidth().height(90.dp), lineWidth = 2.5.dp)
     DayTiles(data.segments, day.distance, day.descent, day.maxSpeed, onOpenRuns = onOpenRuns)
-    if (summary.runs.isNotEmpty()) {
-        AppCard { RunsBarChart(summary.runs, resort, selected, onSelect, title = "Abfahrten des Tages", onOpen = onOpen) }
+    if (summary.runs.size > 1) {
+        AppCard { RunsBarChart(summary.runs, resort, selected, onSelect, title = "Höhenmeter", onOpen = onOpen) }
     }
     if (data.segments.isNotEmpty()) {
         val kinds = SegmentKind.entries.filter { summary.time(it) > 0 }

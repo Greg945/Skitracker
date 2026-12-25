@@ -40,4 +40,4 @@ die iOS-Konvention (g, Vorzeichen), damit Schwellwerte und Replays gleich bleibe
 ## Tests
 Replay `ischgl_technique_demo` (mit Bewegungsdaten); iOS `ios/SkitrackerTests/Analysis/LiveLeanTests.swift`
 (Kreis mit 35 % Rumpfdrehung: nach Angleichung ± 5°), `FusionTests.liveLeanMatchesTruthAfterCorrection`
-(Fusions-Demo: je Schwung im Mittel ≤ 4° statt 26° daneben), `JumpDetectorTests` (unruhiger Flug, Ausreißer, Laufen, Rütteln, bei 25/50/100 Hz).
+(Fusions-Demo: je Schwung im Mittel ≤ 4° statt 26° daneben), `JumpDetectorTests` und Android `JumpDetectorTest` (unruhiger Flug, Ausreißer, Laufen, Rütteln, bei 25/50/100 Hz), `DayJumpsTest`.

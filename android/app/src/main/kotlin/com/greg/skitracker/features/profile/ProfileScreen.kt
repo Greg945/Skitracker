@@ -306,10 +306,13 @@ private fun CrewPage() {
             SectionTitle("Rangliste")
             GroupPicker(
                 metric,
-                listOf(HeadToHead.Metric.COMPLETION to "Pisten", HeadToHead.Metric.DESCENT to "Höhenmeter", HeadToHead.Metric.TOP_SPEED to "Tempo", HeadToHead.Metric.RUNS to "Fahrten"),
+                listOf(HeadToHead.Metric.COMPLETION to "Pisten", HeadToHead.Metric.DESCENT to "Bergab", HeadToHead.Metric.TOP_SPEED to "Tempo", HeadToHead.Metric.RUNS to "Fahrten"),
                 { metric = it },
             )
             LeaderboardCard(ranked, CrewRider.ME, metric) { id -> if (id != CrewRider.ME) nav.push(Screen.FriendProfile(id)) }
+            if (ranked.none { it.id == CrewRider.ME }) Text(
+                "Nur dieser Winter zählt. Nach deinem ersten Skitag stehst du auch hier.", fontSize = 13.sp, color = AppColors.textSecondary,
+            )
         }
         riders.firstOrNull { it.isDemo }?.let { demo ->
             AppCard(padding = Spacing.m, onClick = { nav.push(Screen.FriendProfile(demo.id)) }) {
