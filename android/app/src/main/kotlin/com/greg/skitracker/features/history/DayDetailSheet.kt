@@ -65,6 +65,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -167,6 +168,7 @@ fun DayDetailScreen(dayID: String) {
     var page by remember { mutableStateOf(DayPage.DAY) }
     var part by remember { mutableStateOf(RidesPart.RUNS) }
     var detent by remember { mutableStateOf(1) }
+    var detentBefore by remember { mutableStateOf<Int?>(null) }
     var drag by remember { mutableFloatStateOf(0f) }
     var selectedRun by remember { mutableStateOf<Int?>(null) }
     /** Im Höhenverlauf gewählter Punkt, auf der Karte markiert */
@@ -289,6 +291,11 @@ fun DayDetailScreen(dayID: String) {
                     DayPage.DATA -> DayDataPage(data.day.startDate, data.points, data.segments)
                 }
             }
+        }
+        // Solange das Pistenblatt offen ist, macht das Tagesblatt der Karte Platz; danach ist es wieder so groß wie vorher.
+        LaunchedEffect(element != null) {
+            if (element != null && detentBefore == null) { detentBefore = detent; detent = 0 }
+            else if (element == null) detentBefore?.let { detent = it; detentBefore = null }
         }
         com.greg.skitracker.features.map.ElementSheet(element, { element = null; elementMarker = null }) { elementMarker = it }
     }
