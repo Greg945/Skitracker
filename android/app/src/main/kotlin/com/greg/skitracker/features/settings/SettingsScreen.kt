@@ -268,6 +268,7 @@ private fun MainPage(open: (Page) -> Unit) {
         NavRow("Sensoren live", Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.SensorDebug) }
         NavRow("Fusion A/B", Icons.Filled.CompareArrows, AppColors.accent) { nav.push(Screen.FusionCompare) }
         NavRow("Auswertung prüfen", Icons.Filled.Science, AppColors.accent) { nav.push(Screen.ReplayCheck) }
+        NavRow("Erkennung ausprobieren", Icons.Filled.Tune, AppColors.accent) { nav.push(Screen.DetectionLab) }
         NavRow("Protokolle", Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.RecordingLogs) }
         NavRow(
             "Testmodus", Icons.Filled.Science, AppColors.warning,
@@ -626,6 +627,7 @@ private fun SearchResults(query: String, open: (Page) -> Unit, clear: () -> Unit
             SettingsItem.FUSION_COMPARE -> NavRow(item.title, Icons.Filled.CompareArrows, AppColors.accent) { nav.push(Screen.FusionCompare) }
             SettingsItem.TEST_MODE -> NavRow(item.title, Icons.Filled.Science, AppColors.warning) { open(Page.TEST) }
             SettingsItem.REPLAY_CHECK -> NavRow(item.title, Icons.Filled.Science, AppColors.accent) { nav.push(Screen.ReplayCheck) }
+            SettingsItem.DETECTION_LAB -> NavRow(item.title, Icons.Filled.Tune, AppColors.accent) { nav.push(Screen.DetectionLab) }
             SettingsItem.LOGS -> NavRow(item.title, Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.RecordingLogs) }
             else -> {
                 val where = item.page

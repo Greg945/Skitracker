@@ -18,7 +18,7 @@ Hilft beim Prüfen ohne echten Skitag.
   - **Härtetest** (seit iOS 4.69, `PoorReception`, Schalter, Android ⏳): stört das GPS in vier Stufen (gemeldet 20, 28, 15–45 und 40 m; der Fehler wandert mit
     20 s Zeitkonstante, Höhe 1,5-mal so ungenau, Tempo ± 0,6 bis 1,5 m/s), je dreimal mit anderem, aber wiederholbarem Zufall und ohne Barometer. Zeigt,
     wie oft Abfahrten und Lifte genau stimmten und wie weit Strecke und Höhenmeter im Mittel abwichen. Nur für Tage mit erkannten Pisten.
-- **Erkennung ausprobieren** (seit iOS 4.61, Android ⏳): Zwölf Schwellwerte der Erkennung per Regler an einem gespeicherten Tag oder Replay verändern.
+- **Erkennung ausprobieren** (seit 4.61): Zwölf Schwellwerte der Erkennung per Regler an einem gespeicherten Tag oder Replay verändern.
   Sofort zu sehen: Anzahl, Höhenmeter und Anstehen gegen die eingebauten Werte, beide Tagesbänder und jede Fahrt, die dazukommt oder wegfällt
   (dieselbe Fahrt = gleiche Art, Deckung über die Hälfte der längeren). Speichert nichts und ändert nichts an der App; Bericht mit den
   geänderten Werten als Text teilbar.

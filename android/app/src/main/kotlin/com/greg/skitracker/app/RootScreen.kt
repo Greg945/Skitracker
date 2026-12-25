@@ -68,6 +68,7 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     is Screen.Trip -> com.greg.skitracker.features.history.TripScreen(top.tripID)
                     Screen.Emergency -> com.greg.skitracker.features.safety.EmergencyScreen()
                     Screen.ReplayCheck -> com.greg.skitracker.features.debug.ReplayCheckScreen()
+                    Screen.DetectionLab -> com.greg.skitracker.features.debug.DetectionLabScreen()
                     Screen.RecordingLogs -> com.greg.skitracker.features.debug.RecordingLogsScreen()
                     is Screen.RecordingLog -> com.greg.skitracker.features.debug.RecordingLogScreen(top.name)
                     Screen.FusionCompare -> FusionCompareScreen()
