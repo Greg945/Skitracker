@@ -175,22 +175,39 @@ object SegmentDetector {
     }
 
     private fun absorbTiny(input: List<Segment>, p: List<TrackPoint>, tuning: SegmentTuning): MutableList<Segment> {
-        var segs = input.toMutableList()
-        fun span(i: Int): Double =
-            if (i + 1 < segs.size) segs[i + 1].start - segs[i].start else segs[i].duration
-        while (segs.size > 1) {
-            val i = segs.indices.filter { span(it) < tuning.minSegmentDuration }.minByOrNull { span(it) } ?: break
-            val prev = if (i > 0) segs[i - 1] else null
-            val next = if (i + 1 < segs.size) segs[i + 1] else null
+        // Bis zum Schluss nur mit Art und Grenzen (wie iOS 4.25): An einem langen Tag gibt es Hunderte davon, und die Statistik
+        // nach jedem neu zu rechnen, dauerte mit jeder Stunde länger. Die kürzesten zuerst.
+        class Part(val kind: SegmentKind, var first: Int, var last: Int, val original: Int?)
+        val parts = input.indices.mapTo(ArrayList()) { Part(input[it].kind, input[it].startIndex, input[it].endIndex, it) }
+        fun duration(s: Part) = p[s.last].timestamp - p[s.first].timestamp
+        fun shortest(): Int? {
+            var best: Int? = null
+            var length = tuning.minSegmentDuration
+            for (i in parts.indices) {
+                val span = if (i + 1 < parts.size) p[parts[i + 1].first].timestamp - p[parts[i].first].timestamp else duration(parts[i])
+                if (span < length) { best = i; length = span }
+            }
+            return best
+        }
+        while (parts.size > 1) {
+            val i = shortest() ?: break
+            val prev = if (i > 0) parts[i - 1] else null
+            val next = if (i + 1 < parts.size) parts[i + 1] else null
             val kind = if (prev != null && next != null) {
-                if (prev.kind == next.kind || prev.duration >= next.duration) prev.kind else next.kind
+                if (prev.kind == next.kind || duration(prev) >= duration(next)) prev.kind else next.kind
             } else {
                 (prev ?: next)!!.kind
             }
-            segs[i] = segs[i].copy(kind = kind)
-            segs = merge(segs, p, tuning)
+            // Mit jedem Nachbarn gleicher Art verschmelzen
+            val joined = Part(kind, parts[i].first, parts[i].last, null)
+            var lo = i
+            var hi = i
+            if (next != null && next.kind == kind) { joined.last = next.last; hi = i + 1 }
+            if (prev != null && prev.kind == kind) { joined.first = prev.first; lo = i - 1 }
+            for (k in hi downTo lo) parts.removeAt(k)
+            parts.add(lo, joined)
         }
-        return segs
+        return parts.mapTo(ArrayList()) { part -> part.original?.let { input[it] } ?: makeSegment(part.kind, p, part.first, part.last, tuning) }
     }
 
     private fun bridgeRunInterruptions(
