@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import com.greg.skitracker.app.container
 import com.greg.skitracker.app.navigator
 import com.greg.skitracker.core.analysis.DayTimeline
+import androidx.compose.material.icons.filled.DownhillSkiing
+import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.map.MapTrack
 import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.Format
@@ -87,7 +89,10 @@ fun DayReplayScreen(dayID: String) {
     LaunchedEffect(playing, factor) {
         while (playing) {
             delay(50)
-            time = min(time + 0.05 * factor, duration)
+            // Pausen laufen zehnmal so schnell: Beim Mittagessen gibt es nichts zu sehen.
+            val segs = data?.segments.orEmpty()
+            val resting = points.isNotEmpty() && DayTimeline.segment(DayTimeline.index(points.first().timestamp + time, points), segs)?.kind == SegmentKind.PAUSE
+            time = min(time + 0.05 * factor * (if (resting) 10 else 1), duration)
             if (time >= duration) playing = false
         }
     }
@@ -135,7 +140,10 @@ fun DayReplayScreen(dayID: String) {
                         Label(Icons.Filled.Speed, Format.speed(p.speed))
                         Spacer(Modifier.weight(1f))
                         Label(Icons.Filled.Landscape, Format.altitude(p.altitude))
+                        Spacer(Modifier.weight(1f))
+                        Label(Icons.Filled.DownhillSkiing, Format.runs(data.segments.count { it.kind == SegmentKind.RUN && it.start <= p.timestamp }) + " bis hier")
                     }
+                    com.greg.skitracker.designsystem.SegmentTimeline(data.segments)
                     Slider(
                         value = time.toFloat(), onValueChange = { time = it.toDouble() },
                         valueRange = 0f..max(duration, 1.0).toFloat(),

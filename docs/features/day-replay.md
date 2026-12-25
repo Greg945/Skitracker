@@ -7,7 +7,7 @@ Spielt einen gespeicherten Skitag im Zeitraffer auf der Karte ab.
 
 ## Verhalten
 - Marker auf der Karte, Uhrzeit, Tempo, Höhe, aktuelle Piste/Lift, Schieberegler, Tempo 60–900×.
-- Seit iOS 4.14: Pausen laufen zehnmal so schnell, dazu Tagesablauf-Band und Zahl der Abfahrten bis zur gezeigten Uhrzeit.
+- Seit iOS 4.14 (Android 4.14): Pausen laufen zehnmal so schnell, dazu Tagesablauf-Band und Zahl der Abfahrten bis zur gezeigten Uhrzeit.
 
 ## Referenz-Code
 - iOS: `Features/Replay/DayReplayView.swift`, `Core/Analysis/DayTimeline.swift`

@@ -38,30 +38,41 @@ object ShareCard {
         val bitmap = Bitmap.createBitmap((W * SCALE).toInt(), (H * SCALE).toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(bitmap)
         c.scale(SCALE, SCALE)
-        c.drawColor(AppColors.page.toArgb())
+        // Seit iOS 4.14 auf Kobalt: Datum und Skigebiet oben, Track auf weißer Tafel, Zahlen in Weiß.
+        c.drawColor(AppColors.cobalt.toArgb())
         val summary = DaySummary(segments)
+        val pad = 24f
+        val white = Color.White
+        val soft = Color.White.copy(alpha = 0.85f)
+        val weekday = java.time.format.DateTimeFormatter.ofPattern("EEEE, d. MMMM", java.util.Locale.forLanguageTag("de-AT"))
+            .format(java.time.Instant.ofEpochMilli((day.startDate * 1000).toLong()).atZone(java.time.ZoneId.systemDefault()))
+        text(c, fit(weekday, 24f, W - 2 * pad), pad, 46f, 24f, white, Typeface.BOLD)
+        text(c, fit(resortName ?: "Skitag", 14f, W - 2 * pad), pad, 66f, 14f, soft, Typeface.NORMAL)
 
-        scene(c)
-        text(c, Format.day(day.startDate), PAD, 34f, 13f, AppColors.textSecondary, Typeface.NORMAL)
-        text(c, fit(resortName ?: "Skitag", 24f, W - 2 * PAD), PAD, 62f, 24f, AppColors.textPrimary, Typeface.BOLD)
-
-        // Track auf heller Fläche.
-        val box = RectF(PAD, 144f, W - PAD, 280f)
-        c.drawRoundRect(box, 14f, 14f, fill(AppColors.surfaceRaised))
+        val box = RectF(pad, 82f, W - pad, 300f)
+        c.drawRoundRect(box, 14f, 14f, fill(Color.White))
+        c.drawRoundRect(box, 14f, 14f, stroke(AppColors.outline, 2f))
         sketch(c, box, points, segments)
 
-        var y = 322f
-        big(c, Format.altitude(day.descent), "bergab", PAD, y)
-        big(c, Format.speed(day.maxSpeed), "Höchsttempo", W / 2 + 6f, y)
-        y += 46f
-        val third = (W - 2 * PAD) / 3
-        small(c, "${summary.runs.size}", "Abfahrten", PAD, y)
-        small(c, "${summary.lifts.size}", "Lifte", PAD + third, y)
-        small(c, Format.distance(day.distance), "Strecke", PAD + 2 * third, y)
-        y += 40f
-        summary.longestRun?.let { text(c, "Längste Abfahrt ${Format.distance(it.distance)}", PAD, y, 11f, AppColors.textTertiary, Typeface.NORMAL) }
-        val brand = paint(11f, AppColors.textTertiary, Typeface.BOLD)
-        c.drawText("Skitracker", W - PAD - brand.measureText("Skitracker"), y, brand)
+        text(c, fit(Format.altitude(day.descent), 42f, W / 2 + 40f), pad, 350f, 42f, white, Typeface.BOLD)
+        text(c, "bergab", pad, 366f, 13f, soft, Typeface.NORMAL)
+        // Höchsttempo als Marker-Kapsel rechts.
+        val speed = Format.speed(day.maxSpeed)
+        val sp = paint(17f, AppColors.ink, Typeface.BOLD)
+        val sw = sp.measureText(speed) + 24f
+        val cap = RectF(W - pad - sw, 324f, W - pad, 354f)
+        c.drawRoundRect(cap, 15f, 15f, fill(AppColors.marker))
+        c.drawRoundRect(cap, 15f, 15f, stroke(AppColors.outline, 2f))
+        c.drawText(speed, cap.left + 12f, cap.bottom - 9f, sp)
+
+        val values = listOfNotNull("${summary.runs.size}" to "Abfahrten", "${summary.lifts.size}" to "Lifte", Format.distance(day.distance) to "Strecke",
+            summary.longestRun?.let { Format.distance(it.distance) to "längste" })
+        val col = (W - 2 * pad) / values.size
+        values.forEachIndexed { i, (v, l) ->
+            text(c, fit(v, 17f, col - 4f), pad + i * col, 400f, 17f, white, Typeface.BOLD)
+            text(c, l, pad + i * col, 414f, 11f, soft, Typeface.NORMAL)
+        }
+        text(c, "Skitracker", pad, 436f, 11f, Color.White.copy(alpha = 0.7f), Typeface.BOLD)
         return bitmap
     }
 
