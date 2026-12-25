@@ -1,6 +1,6 @@
 # Karte und Pistenplan
 
-**Stand:** iOS ✅ seit 1.0 · Android ⏳
+**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 2.0
 
 ## Was es tut
 Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Standort; zusätzlich der offizielle Pistenplan.
@@ -15,7 +15,7 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
 - Alle Karten verschieb- und zoombar, auch in Listen (Liste scrollt außerhalb der Karte).
 - Antippen einer Piste/eines Lifts öffnet das Detailblatt (`element-detail.md`); Treffer per Abstand zur Linie
   (Radius 22 pt, Lift gewinnt bei ähnlichem Abstand).
-- **Karte bleibt bedienbar** (seit iOS 4.54, Android ⏳): Das Detailblatt öffnet sich halb (42 % der Höhe), dahinter lässt sich die Karte weiter
+- **Karte bleibt bedienbar** (seit 4.54): Das Detailblatt öffnet sich halb (42 % der Höhe), dahinter lässt sich die Karte weiter
   verschieben und zoomen. Eine andere Piste antippen tauscht den Inhalt. Die Piste ist mit allen ihren Strängen hervorgehoben: dick in ihrer
   Farbe, weißer Saum, Tinte-Rand; auf dem Pistenplan ein Kobalt-Ring um die Nummer. Liegt sie unter dem Blatt oder außerhalb, rückt die
   Karte sie in den freien Teil. Im Höhenprofil gewählte Stellen erscheinen als Punkt auf der Karte. Tafel und Zahnrad sind so lange

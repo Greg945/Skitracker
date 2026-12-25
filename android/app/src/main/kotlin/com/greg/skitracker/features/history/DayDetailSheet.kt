@@ -171,6 +171,9 @@ fun DayDetailScreen(dayID: String) {
     var selectedRun by remember { mutableStateOf<Int?>(null) }
     /** Im Höhenverlauf gewählter Punkt, auf der Karte markiert */
     var profileIndex by remember { mutableStateOf<Int?>(null) }
+    /** Auf der Karte angetippte Piste; ihr Blatt liegt über dem Tagesblatt. */
+    var element by remember { mutableStateOf<String?>(null) }
+    var elementMarker by remember { mutableStateOf<com.greg.skitracker.core.domain.GeoPoint?>(null) }
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var editNote by remember { mutableStateOf(false) }
@@ -197,9 +200,12 @@ fun DayDetailScreen(dayID: String) {
                 track = MapTrack(data.points, data.segments, data.points.size + (highlight?.first ?: -1) * 31, highlight = highlight, heatmap = highlight != null,
                     topSpeed = if (highlight == null) data.day.maxSpeed else null),
                 fitToTrack = true,
-                marker = profileIndex?.let { data.points.getOrNull(it)?.coordinate },
-                markerLabel = profileIndex?.let { data.points.getOrNull(it) }?.let { Format.speed(it.speed) },
-                onSelect = { nav.push(Screen.Element(selectionKey(it))) },
+                marker = elementMarker ?: profileIndex?.let { data.points.getOrNull(it)?.coordinate },
+                markerLabel = if (elementMarker != null) null else profileIndex?.let { data.points.getOrNull(it) }?.let { Format.speed(it.speed) },
+                overlays = com.greg.skitracker.core.map.MapOverlays(
+                    highlight = remember(element, resort) { element?.let { com.greg.skitracker.core.map.MapHighlight.of(it, resort) } },
+                ),
+                onSelect = { element = selectionKey(it) },
             )
         } else {
             AlpineScene(Modifier.fillMaxSize(), showRun = true, fadeToPage = false)
@@ -284,6 +290,7 @@ fun DayDetailScreen(dayID: String) {
                 }
             }
         }
+        com.greg.skitracker.features.map.ElementSheet(element, { element = null; elementMarker = null }) { elementMarker = it }
     }
 
     if (confirmDelete && data != null) {

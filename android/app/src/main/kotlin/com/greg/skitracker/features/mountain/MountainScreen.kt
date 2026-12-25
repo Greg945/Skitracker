@@ -938,7 +938,14 @@ private fun HourBars(byHour: Map<Int, Double>) {
 
 /** Pistenplan als zoombares Bild, mit deinem Standort (Passpunkte aus `<id>.pistenplan.json`). */
 @Composable
-fun PistePlanScreen(embedded: Boolean = false, bare: Boolean = false) {
+fun PistePlanScreen(
+    embedded: Boolean = false,
+    bare: Boolean = false,
+    /** Gruppe der angetippten Piste; ihre Nummern bekommen einen Ring. */
+    selected: String? = null,
+    /** null: das Blatt erscheint über dem Plan selbst. */
+    onSelect: ((String) -> Unit)? = null,
+) {
     val context = LocalContext.current
     val c = context.container
     val nav = navigator
@@ -958,6 +965,24 @@ fun PistePlanScreen(embedded: Boolean = false, bare: Boolean = false) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var boxSize by remember { mutableStateOf(IntSize.Zero) }
+    var own by remember { mutableStateOf<String?>(null) }
+    val ringed = selected ?: own
+    val currentSelect by androidx.compose.runtime.rememberUpdatedState(onSelect ?: { own = it })
+    // Die Nummer rückt über das Blatt.
+    LaunchedEffect(ringed, boxSize) {
+        val g = image?.second?.georeference ?: return@LaunchedEffect
+        if (ringed == null || boxSize.height == 0) return@LaunchedEffect
+        val w = boxSize.width.toFloat()
+        val h = boxSize.height.toFloat()
+        val s = minOf(w / g.width.toFloat(), h / g.height.toFloat())
+        val spots = g.labels.orEmpty().filter { it.groupKey == ringed }.map { l ->
+            val content = Offset((w - g.width.toFloat() * s) / 2 + l.x.toFloat() * s, (h - g.height.toFloat() * s) / 2 + l.y.toFloat() * s)
+            (content - Offset(w / 2, h / 2)) * scale + Offset(w / 2, h / 2) + offset
+        }
+        val nearest = spots.minByOrNull { (it - Offset(w / 2, h / 3)).getDistance() } ?: return@LaunchedEffect
+        val lowest = h * (1 - com.greg.skitracker.core.map.MapHighlight.SHEET_FRACTION) - 40 * context.resources.displayMetrics.density
+        if (nearest.y > lowest) offset = offset.copy(y = offset.y + h * 0.35f - nearest.y)
+    }
     Column(Modifier.fillMaxSize()) {
         if (!embedded) ScreenHeader("Pistenplan", onBack = { nav.pop() })
         val (bmp, projection) = image ?: run {
@@ -986,7 +1011,7 @@ fun PistePlanScreen(embedded: Boolean = false, bare: Boolean = false) {
                         val radius = 30.dp.toPx() / scale / s
                         val label = g.label(((content.x - dx) / s).toDouble(), ((content.y - dy) / s).toDouble(), radius.toDouble())
                             ?: return@detectTapGestures
-                        if (resort?.pisteForGroup(label.groupKey) != null) nav.push(Screen.Element(label.groupKey))
+                        if (resort?.pisteForGroup(label.groupKey) != null) currentSelect(label.groupKey)
                     }
                 },
         ) {
@@ -1013,6 +1038,18 @@ fun PistePlanScreen(embedded: Boolean = false, bare: Boolean = false) {
                         }
                     }
                 }
+                val rings = g0?.labels.orEmpty().filter { it.groupKey == ringed }
+                if (g0 != null && rings.isNotEmpty()) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val s = minOf(size.width / g0.width.toFloat(), size.height / g0.height.toFloat())
+                        val dx = (size.width - g0.width.toFloat() * s) / 2
+                        val dy = (size.height - g0.height.toFloat() * s) / 2
+                        for (l in rings) {
+                            drawCircle(AppColors.cobalt, maxOf(36f * s, 14.dp.toPx() / scale), Offset(dx + l.x.toFloat() * s, dy + l.y.toFloat() * s),
+                                style = Stroke(maxOf(12f * s, 5.dp.toPx() / scale)))
+                        }
+                    }
+                }
                 val p = me
                 if (p != null && projection != null && projection.covers(p) && boxSize.width > 0) {
                     val ip = projection.imagePoint(p)
@@ -1034,6 +1071,7 @@ fun PistePlanScreen(embedded: Boolean = false, bare: Boolean = false) {
                 Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) { SunButton(dark = true) }
                 SunTimePanel(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(Spacing.m))
             }
+            if (onSelect == null) com.greg.skitracker.features.map.ElementSheet(own, { own = null }, {})
         }
     }
 }

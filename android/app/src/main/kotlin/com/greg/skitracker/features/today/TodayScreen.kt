@@ -145,6 +145,12 @@ fun TodayScreen() {
     var boardPage by rememberSaveable { mutableStateOf(BoardPage.LIVE) }
     var selectedRun by remember { mutableStateOf<Int?>(null) }
     if (!live.isRecording && expanded) expanded = false
+    // Angetippte Piste oder Lift: das Blatt liegt über der Karte, sie bleibt bedienbar.
+    var element by rememberSaveable { mutableStateOf<String?>(null) }
+    var profileMarker by remember { mutableStateOf<com.greg.skitracker.core.domain.GeoPoint?>(null) }
+    val highlight = remember(element, c.defaultResort) { element?.let { key -> c.defaultResort?.let { com.greg.skitracker.core.map.MapHighlight.of(key, it) } } }
+    // Wichtigeres schließt das Blatt sofort; ein anderer Bildschirm oder Tab verlässt „Heute“ ohnehin.
+    LaunchedEffect(live.fallAlert != null) { if (live.fallAlert != null) element = null }
     val navState by c.navigation.state.collectAsState()
     val friendPins = rememberFriendPins()
     DisposableEffect(Unit) {
@@ -186,13 +192,14 @@ fun TodayScreen() {
         val resort = c.defaultResort
         val plan = c.router.mapMode == com.greg.skitracker.app.AppRouter.MapMode.PLAN
         if (resort != null && plan) {
-            com.greg.skitracker.features.mountain.PistePlanScreen(embedded = true, bare = true)
+            com.greg.skitracker.features.mountain.PistePlanScreen(embedded = true, bare = true, selected = element) { element = it }
         } else if (resort != null) {
             ResortMap(
                 resort, Modifier.fillMaxSize(), track = track, follow = follow,
                 onFollowChange = { follow = it },
-                overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins, sun = sunOverlay),
-                onSelect = { sel -> nav.push(Screen.Element(selectionKey(sel))) },
+                marker = profileMarker,
+                overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins, sun = sunOverlay, highlight = highlight),
+                onSelect = { sel -> element = selectionKey(sel) },
             )
         } else {
             Box(Modifier.fillMaxSize().background(AppColors.skyLow))
@@ -209,7 +216,7 @@ fun TodayScreen() {
             Spacer(Modifier.weight(1f))
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), horizontalAlignment = Alignment.End) {
                 val full = c.router.fullscreen
-                if (!full) RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) })
+                if (!full && element == null) RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) })
                 RoundIconButton(Icons.Filled.LocalHospital, "Notfall", { nav.push(Screen.Emergency) }, tint = AppColors.danger)
                 if (resort != null) {
                     RoundIconButton(
@@ -248,7 +255,7 @@ fun TodayScreen() {
         // Start und Ende eines Skitags beenden das Vollbild.
         LaunchedEffect(live.isRecording) { c.router.fullscreen = false }
         // Zeitregler der Sonne und Tafel
-        if (!c.router.fullscreen) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        if (!c.router.fullscreen && element == null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
         SunTimePanel(Modifier.fillMaxWidth().padding(horizontal = Spacing.m))
         Surface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s)
@@ -314,6 +321,9 @@ fun TodayScreen() {
         }
         }
     }
+
+    // Der Punkt aus dem Höhenprofil gehört zur Karte, nicht zum Pistenplan.
+    com.greg.skitracker.features.map.ElementSheet(element, { element = null; profileMarker = null }) { profileMarker = it }
 
     if (confirmStop) {
         AlertDialog(

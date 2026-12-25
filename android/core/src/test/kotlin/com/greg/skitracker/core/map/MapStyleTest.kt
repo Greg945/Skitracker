@@ -47,4 +47,16 @@ class MapStyleTest {
         val pts = Json.parseToJsonElement(track.pointsGeoJson(parts)).jsonObject["features"]!!.jsonArray
         assertEquals(1 + parts.jumps.size, pts.size)
     }
+
+    /** Antippen eines Teilstücks hebt die ganze Piste hervor, nicht nur dieses Stück. */
+    @Test
+    fun highlightsEveryStrandOfThePiste() {
+        val resort = Fixtures.ischgl
+        val ways = resort.pistes.filter { it.groupKey == "piste:13" && !it.isArea }
+        assertTrue(ways.size > 1)
+        assertEquals(ways.size, MapHighlight.of("piste:13", resort)?.lines?.size)
+        val lift = MapHighlight.of("lift:A1", resort)!!
+        assertEquals(null, lift.difficulty)
+        assertTrue(lift.lines.isNotEmpty())
+    }
 }

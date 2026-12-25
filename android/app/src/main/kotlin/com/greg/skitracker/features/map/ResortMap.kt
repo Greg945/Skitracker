@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.greg.skitracker.app.container
 import com.greg.skitracker.core.domain.GeoPoint
 import com.greg.skitracker.core.domain.Resort
+import com.greg.skitracker.core.map.MapHighlight
 import com.greg.skitracker.core.map.MapStyle
 import com.greg.skitracker.core.map.MapTrack
 import com.greg.skitracker.core.map.MapOverlays
@@ -162,6 +163,7 @@ private class MapHolder(val resort: Resort) {
     private var shownTrack: MapTrack? = null
     private var shownMarker: GeoPoint? = null
     private var shownMe: GeoPoint? = null
+    private var shownHighlight: MapHighlight? = null
     private var didFit = false
     private val picker by lazy { ElementPicker(resort) }
 
@@ -209,6 +211,7 @@ private class MapHolder(val resort: Resort) {
             shownMarker = null
             shownMe = null
             shownOverlays = null
+            shownHighlight = null
             refresh()
         }
     }
@@ -252,6 +255,13 @@ private class MapHolder(val resort: Resort) {
             s.getSourceAs<GeoJsonSource>(MapStyle.FRIENDS_SOURCE)?.setGeoJson(MapTrack.friendsGeoJson(overlays.friends))
             s.getSourceAs<GeoJsonSource>(MapStyle.SUN_SOURCE)?.setGeoJson(MapTrack.sunGeoJson(overlays.sun?.lit ?: emptyList()))
         }
+        val highlight = overlays.highlight
+        if (highlight != shownHighlight) {
+            val isNew = highlight?.id != shownHighlight?.id
+            shownHighlight = highlight
+            s.getSourceAs<GeoJsonSource>(MapStyle.HIGHLIGHT_SOURCE)?.setGeoJson(MapTrack.highlightGeoJson(highlight))
+            if (isNew && highlight != null) view?.post { reveal(highlight) }
+        }
         val p = me
         if (p != shownMe) {
             shownMe = p
@@ -261,6 +271,26 @@ private class MapHolder(val resort: Resort) {
                 m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.latitude, p.longitude), zoom))
             }
         }
+    }
+
+    /** Rückt die Piste über das Blatt, falls sie nicht schon ganz im freien Teil der Karte liegt. */
+    private fun reveal(highlight: MapHighlight) {
+        val v = view ?: return
+        val m = map ?: return
+        val points = highlight.lines.flatten()
+        if (shownHighlight?.id != highlight.id || v.height == 0 || points.size < 2) return
+        val density = v.resources.displayMetrics.density
+        val side = 32 * density
+        val top = 120 * density
+        val bottom = v.height * MapHighlight.SHEET_FRACTION + 24 * density
+        val shown = points.map { m.projection.toScreenLocation(LatLng(it.latitude, it.longitude)) }
+        val xs = shown.map { it.x }
+        val ys = shown.map { it.y }
+        val isFree = xs.min() >= side && xs.max() <= v.width - side && ys.min() >= top && ys.max() <= v.height - bottom
+        if (isFree && maxOf(xs.max() - xs.min(), ys.max() - ys.min()) >= 60 * density) return
+        if (follow != FollowMode.OFF) onFollowChange(FollowMode.OFF)
+        val bounds = LatLngBounds.Builder().apply { points.forEach { include(LatLng(it.latitude, it.longitude)) } }.build()
+        runCatching { m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, side.toInt(), top.toInt(), side.toInt(), bottom.toInt())) }
     }
 
     companion object {
