@@ -34,6 +34,8 @@ enum class SettingsItem(val title: String, private val keywords: String, val pag
     AUTO_START("Auto-Start im Skigebiet", "automatisch starten standort", Page.AUTOMATION),
     AUTO_STOP("Auto-Stopp", "automatisch beenden", Page.AUTOMATION),
     FALL_HINT("Sturz-Hinweis", "unfall hilfe notfall crew", Page.AUTOMATION),
+    RESUME_AFTER_CRASH("Nach Abbruch weiter aufzeichnen", "absturz neustart standort immer beendet", Page.AUTOMATION),
+    RUN_VOICE("Abfahrt im Lift ansagen", "sprache stimme kopfhörer vorlesen spitze", Page.AUTOMATION),
     HOME_REMINDER("Heimweg-Erinnerung", "mitteilung letzter lift nach hause", Page.AUTOMATION),
     WALKING_TEST("Test beim Gehen", "testmodus spaziergang zu fuß", Page.TEST, developer = true),
     REPLAY_SOURCE("Datenquelle", "replay testmodus sensoren abspielen", Page.TEST, developer = true),

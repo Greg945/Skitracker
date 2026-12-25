@@ -13,7 +13,7 @@ Sagt am Berg, bis wann man spätestens losfahren muss, um mit den letzten Liften
   Einsteigen geht nur bis Betriebsschluss; Gondeln und Pendelbahnen zählen auch bergab.
 - Reserve (`WayHome.Tuning`): 10 min je Lift, Fahrzeiten × 1,3, Pisten nur bis 17:00. Das Können aus der Navi gilt auch hier.
 - Betriebszeiten vom heutigen Stand (`resort-status.md`), sonst die üblichen aus dem Paket. Welche es sind, steht dabei.
-- Mitteilung „Zeit für den Heimweg“ 30 min vorher, nur während einer Aufzeichnung, einmal am Tag, abschaltbar. Seit iOS 4.45 (Android ⏳) auch
+- Mitteilung „Zeit für den Heimweg“ 30 min vorher, nur während einer Aufzeichnung, einmal am Tag, abschaltbar. Seit iOS 4.45 und Android 4.45 auch
   noch bis 20 min nach der spätesten Zeit („Fahr jetzt gleich los“): Wer kurz vor Schluss auf die andere Bergseite fährt, bekam sonst nichts.
 - Nur im Skigebiet und höchstens 300 m vom Pistennetz; sonst steht nichts da. Auch nichts, wenn man schon im Ort ist
   (500 m um eine Talstation).

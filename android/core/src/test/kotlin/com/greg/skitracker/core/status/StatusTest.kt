@@ -174,4 +174,15 @@ class StatusTest {
         assertEquals(mapOf("lift:A1" to 0, "lift:B1" to 900), hours.updated(status))
         assertEquals(mapOf("lift:A1" to 960, "lift:B1" to 960), hours.updated(null))
     }
+
+    /** Auch kurz nach der spätesten Zeit kommt noch eine Erinnerung (iOS 4.45). */
+    @kotlin.test.Test fun reminderAlsoComesWhenItIsAlreadyTight() {
+        val latest = 1_800_000_000.0
+        val info = WayHomeService.Info(latest, com.greg.skitracker.core.routing.WayHome.Base.ISCHGL, "Höllbodenbahn", true)
+        kotlin.test.assertNull(WayHomeService.reminder(info, latest - 45 * 60))
+        kotlin.test.assertTrue(WayHomeService.reminder(info, latest - 20 * 60)!!.startsWith("Fahr spätestens um"))
+        kotlin.test.assertEquals("Fahr jetzt gleich los: Höllbodenbahn ist für den Weg nach Ischgl schon knapp.", WayHomeService.reminder(info, latest + 5 * 60))
+        kotlin.test.assertNull(WayHomeService.reminder(info, latest + 25 * 60))
+        kotlin.test.assertNull(WayHomeService.reminder(info.copy(lift = null), latest))
+    }
 }

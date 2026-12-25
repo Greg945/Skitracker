@@ -233,20 +233,28 @@ class WayHomeService(
     }
 
     private fun remindIfNeeded(info: Info, now: Time) {
-        val lift = info.lift ?: return
         if (!remind) return
-        val left = info.remaining(now)
-        if (left <= 0 || left > REMINDER_LEAD) return
+        val text = reminder(info, now) ?: return
         if (remindedOn == day(now)) return
         remindedOn = day(now)
-        val time = Instant.ofEpochSecond(info.latest.toLong()).atZone(SunService.ZONE)
-        notify(
-            "Zeit für den Heimweg",
-            "Fahr spätestens um %02d:%02d Uhr los, sonst wird %s knapp für den Weg nach %s.".format(time.hour, time.minute, lift, info.base.title),
-        )
+        notify("Zeit für den Heimweg", text)
     }
 
     companion object {
+        /** So lange nach der spätesten Zeit lohnt es sich noch, sofort loszufahren (Reserve von zwei Liften), s. */
+        const val LATE_LIMIT = 20 * 60.0
+
+        /** Text der Mitteilung, null = (noch) keine. Auch kurz nach der spätesten Zeit (iOS 4.45): Sie enthält eine Reserve, und wer
+         *  eben erst auf die andere Bergseite gefahren ist, hatte noch keine Warnung. */
+        fun reminder(info: Info, now: Time): String? {
+            val lift = info.lift ?: return null
+            val left = info.remaining(now)
+            if (left > REMINDER_LEAD || left <= -LATE_LIMIT) return null
+            if (left <= 0) return "Fahr jetzt gleich los: $lift ist für den Weg nach ${info.base.title} schon knapp."
+            val time = Instant.ofEpochSecond(info.latest.toLong()).atZone(SunService.ZONE)
+            return "Fahr spätestens um %02d:%02d Uhr los, sonst wird %s knapp für den Weg nach %s.".format(time.hour, time.minute, lift, info.base.title)
+        }
+
         /** So nah an einer Talstation ist man schon zu Hause, m. */
         const val HOME_RADIUS = 500.0
         /** So viel vorher kommt die Mitteilung, s. */
