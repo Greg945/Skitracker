@@ -92,6 +92,11 @@ data class PisteProfile(
             return result
         }
 
+        /** Länge der längsten durchgehenden Abfahrt einer Piste, m. Ohne Höhen der längste einzelne Weg; null ohne Linie. */
+        fun fullLength(pistes: List<Piste>): Double? =
+            all(pistes, terrain = null, Tuning(maxProfiles = 1)).firstOrNull()?.length
+                ?: pistes.filter { !it.isArea && it.length > 0 }.maxOfOrNull { it.length }
+
         /** Profil entlang einer fertigen Linie, z. B. eines Schritts der Navigation. null ohne Gelände oder unter 60 m. */
         fun along(line: List<GeoPoint>, terrain: ElevationModel, tuning: Tuning = Tuning()): PisteProfile? {
             val nodes = line.map { p -> Node(p, terrain.elevation(p.latitude, p.longitude) ?: return null, way = 0, order = 0.0) }

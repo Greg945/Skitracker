@@ -240,8 +240,11 @@ class PisteCollection(private val resort: Resort, private val records: RecordBoo
     }
 }
 
-/** Deine Statistik zu einer Piste oder einem Lift über alle Skitage. */
-class ElementStats(val key: String, days: List<DayInput>) {
+/**
+ * Deine Statistik zu einer Piste oder einem Lift über alle Skitage. [fullLength]: Länge der längsten durchgehenden Abfahrt der
+ * Piste ([PisteProfile.fullLength]), m; nur Fahrten über fast diese Strecke bekommen eine Bestzeit.
+ */
+class ElementStats(val key: String, days: List<DayInput>, private val fullLength: Double? = null) {
     data class Ride(
         val dayID: String,
         val start: Double,
@@ -293,9 +296,13 @@ class ElementStats(val key: String, days: List<DayInput>) {
     val averageTime: Double?
         get() = comparableRides.takeIf { it.isNotEmpty() }?.let { r -> r.sumOf { it.duration } / r.size }
 
-    /** Fahrten, die mindestens die Hälfte der üblichen Strecke (Median) abdecken. */
+    /**
+     * Fahrten, die sich vergleichen lassen: über mindestens [FULL_SHARE] der ganzen Piste, sonst hätte ein gestreiftes Stück die
+     * Bestzeit. Ohne bekannte Länge über mindestens die Hälfte der üblichen Strecke (Median).
+     */
     private val comparableRides: List<Ride>
         get() {
+            if (fullLength != null) return rides.filter { it.distance >= fullLength * FULL_SHARE && it.duration > 0 }
             val typical = rides.map { it.distance }.sorted().drop(rides.size / 2).firstOrNull() ?: 0.0
             return rides.filter { it.distance >= typical * 0.5 && it.duration > 0 }
         }
@@ -305,4 +312,9 @@ class ElementStats(val key: String, days: List<DayInput>) {
     val longestWait: Double? get() = waits.maxOrNull()
     val averageRideTime: Double? get() = if (rides.isEmpty()) null else totalTime / rides.size
     val totalAscent: Double get() = rides.sumOf { it.segment.ascent }
+
+    companion object {
+        /** So viel der ganzen Piste muss eine Fahrt für Bestzeit und Durchschnitte abdecken. */
+        const val FULL_SHARE = 0.8
+    }
 }

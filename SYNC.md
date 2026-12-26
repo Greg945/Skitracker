@@ -22,11 +22,11 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 
 | Richtung | Sync-Punkt | Stand Quelle | Stand Ziel | Bemerkung |
 |---|---|---|---|---|
-| iOS → Android | `fc9ef60` | iOS 4.90 (Build 139) | Android 4.90 (Build 139) | Alles bis iOS 4.90, gleiche Nummern auf beiden. Offen: Sensor-Labor, Replay-Diagnose, Navi-Start per Tipp auf die Karte (siehe unten). |
+| iOS → Android | `47f86d3` | iOS 4.91 (Build 140) | Android 4.91 (Build 140) | Alles bis iOS 4.91, gleiche Nummern auf beiden. Offen: Sensor-Labor, Replay-Diagnose, Navi-Start per Tipp auf die Karte (siehe unten). |
 | Android → iOS | `e883904` | Android 4.90 (Build 139) | iOS 4.90 (Build 139) | Alles außer dem Snowboard-Kurs. iOS ist nur zum Teil in der Cloud gebaut, die ganze App muss noch am Mac laufen. |
 
 <!-- Maschinenlesbar für scripts/sync-status.sh. Beim Sync hier den vollen Commit eintragen. -->
-<!-- sync-point ios->android: fc9ef60ec63d63bb2658771e52aeb84e2ddb98bc -->
+<!-- sync-point ios->android: 47f86d32dd133ce16b3488c52503b79c9677efe0 -->
 <!-- sync-point android->ios: e8839049e3082c683e4d7fdab2eaeedb7d35a006 -->
 
 ## Offen (bei einem Teil-Sync bekannt, aber noch nicht übernommen)
@@ -39,6 +39,7 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 | Tafel klein, solange das Kartenmenü offen ist (Android 4.90, Build 139.1) | Android → iOS | Auf iOS liegt das Menü noch über der Tafel (`TodayView.swift`, `MapMenu.swift`). |
 | Heller Verlauf unter der Statusleiste auf „Heute“ (Android 4.90, Build 139.2) | Android → iOS | Auch auf iOS reicht die Karte bis ganz oben (`TodayView.swift`), Ortsnamen können dort hinter Uhrzeit und Empfang stehen. |
 | „Kein Weg zu … gefunden“ nennt das Ziel (Android 4.90, Build 139.1) | Android → iOS | `MountainView.swift`, bisher nur „Kein Weg gefunden“. |
+| Restaurantliste mit Speisekarten (Android 4.90, `81044b3`) | Android → iOS | Nur auf Android gebaut, Greg hat über iOS noch nicht entschieden. |
 | Snowboard lernen (`docs/features/learn-snowboard.md`, `95e6321` bis `e4b5a58`) | Android → iOS | Bleibt vorerst nur auf Android (Gregs Entscheidung vom 26.12.2026). Kommt auf iOS, wenn er es sagt. |
 
 ## Bewusst nicht übernommen
@@ -90,3 +91,4 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 | 25.12.2026 | iOS → Android | `ed644ae` | iOS 4.81 (121), Android 4.81 (121) | Neunter Sync (iOS 4.5 bis 4.81), je Funktion ein Commit. Zuletzt: „Startklar?“, GPX-Import, Aufzeichnung bei schlechtem GPS, Ankunftszeit und Betriebsschluss in der Navi, Piste und Lift gerade jetzt, Schlange in Schritten, Sturz-Hinweis ohne GPS. `:core`-Tests (296, 1 übersprungen) und Build in der Cloud; bis 4.23 am Redmi installiert, alles danach noch nicht am Gerät. |
 | 25.12.2026 | iOS → Android | `b2bcd79` | iOS 4.85 (133), Android 4.85 (133) | Zehnter Sync (iOS 4.82 bis 4.85): Pisten bewerten mit Crew-Abgleich, Sterne gleich nach der Abfahrt, aufgeräumte Seiten und Einstellungen, Zielsuche mit letzten Zielen, Skitage nach Monaten, neue Sprung-Erkennung mit den längsten Sprüngen des Tages, Zeiten mit Einheit, ein Höchsttempo überall. `:core`-Tests (331, 1 übersprungen) und Build in der Cloud, noch nicht am Gerät. |
 | 26.12.2026 | beide | `fc9ef60` / `e883904` | iOS 4.90 (139), Android 4.90 (139) | Elfter Sync, zum ersten Mal in beide Richtungen. Android: Farben „Plakat 1936“ mit Verläufen, App-Symbol, Restaurants und WCs auf der Karte, Kartenmenü, „Hierhin navigieren“, Beenden im Hintergrund. iOS: Strecke gegen die Luftlinie, Gehmodus ohne GPS-Drosselung, Warnung bei altem Notfall-Standort, Navi ignoriert Orte außerhalb des Skigebiets. Android: `:core`-Tests (350, 1 übersprungen) und Build in der Cloud, noch nicht am Gerät. iOS: Rechenkern in der Cloud getestet (87 Tests), App noch nicht gebaut. |
+| 26.12.2026 | iOS → Android | `47f86d3` | iOS 4.91 (140), Android 4.91 (140) | Auf beiden gleichzeitig gebaut: Bestzeit und Durchschnitte einer Piste nur aus Fahrten über mindestens 80 % ihrer längsten durchgehenden Abfahrt. |

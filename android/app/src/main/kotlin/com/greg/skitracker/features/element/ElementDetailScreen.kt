@@ -139,7 +139,10 @@ fun ElementDetailContent(
     val facts = if (isLift) resort.factsForLiftGroup(groupKey) else resort.factsForPisteGroup(groupKey)
     val totals = rememberSeasonTotals()
     val stats by produceState<ElementStats?>(null, totals) {
-        value = totals?.let { t -> withContext(Dispatchers.Default) { ElementStats(groupKey, t.inputs) } }
+        value = totals?.let { t -> withContext(Dispatchers.Default) {
+            val fullLength = if (isLift) null else PisteProfile.fullLength(resort.pistes.filter { it.groupKey == groupKey })
+            ElementStats(groupKey, t.inputs, fullLength)
+        } }
     }
     // Sonnenzeiten der Piste heute (nur Pisten)
     val sunDay by produceState<SunDay?>(null, groupKey) { value = piste?.let { c.sun.today(it.groupKey) } }
@@ -305,6 +308,9 @@ private fun YourRides(s: ElementStats) {
             ),
             columns = 2,
         )
+        if (!s.isLift && s.fastestTime == null) {
+            Text("Bestzeit und Ø Zeit gibt es, sobald du die Piste fast ganz gefahren bist.", style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
+        }
     }
     AppCard {
         SectionTitle("Alle Fahrten")
