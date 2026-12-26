@@ -95,8 +95,6 @@ fun ResortMap(
     holder.onFollowChange = onFollowChange
 
     val me = if (follow != null) rememberMyLocation(context) else null
-    holder.me = me
-    holder.follow = follow ?: FollowMode.OFF
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, holder) {
@@ -146,6 +144,9 @@ fun ResortMap(
                 holder.fitToTrack = fitToTrack
                 holder.coveredBottom = coveredBottom
                 holder.showsMe = follow != null
+                // Hier und nicht außerhalb: Sonst zeichnet ein neuer Standort allein die Karte nicht neu.
+                holder.me = me
+                holder.follow = follow ?: FollowMode.OFF
                 holder.marker = marker
                 holder.markerLabel = markerLabel
                 holder.overlays = overlays
@@ -182,6 +183,7 @@ private class MapHolder(val resort: Resort) {
     private var shownTrack: MapTrack? = null
     private var shownMarker: GeoPoint? = null
     private var shownMe: GeoPoint? = null
+    private var shownFollow = FollowMode.OFF
     private var shownHighlight: MapHighlight? = null
     private var didFit = false
     private val picker by lazy { ElementPicker(resort) }
@@ -300,14 +302,17 @@ private class MapHolder(val resort: Resort) {
             if (isNew && highlight != null) view?.post { reveal(highlight) }
         }
         val p = me
-        if (p != shownMe) {
+        val moved = p != shownMe
+        if (moved) {
             shownMe = p
             s.getSourceAs<GeoJsonSource>(MapStyle.ME_SOURCE)?.setGeoJson(MapTrack.meGeoJson(p))
-            if (p != null && follow == FollowMode.FOLLOW) {
-                val zoom = maxOf(m.cameraPosition.zoom, 14.0)
-                m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.latitude, p.longitude), zoom))
-            }
         }
+        // Auch beim Einschalten: Liegt das Handy still, kommt danach kein neuer Standort mehr.
+        if (p != null && follow == FollowMode.FOLLOW && (moved || shownFollow != follow)) {
+            val zoom = maxOf(m.cameraPosition.zoom, 14.0)
+            m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.latitude, p.longitude), zoom))
+        }
+        shownFollow = follow
     }
 
     /** Hütte oder WC unter dem Finger; geht vor Piste und Lift. */
@@ -390,7 +395,11 @@ fun rememberMyLocation(context: Context): GeoPoint? {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val listener = LocationListener { loc -> point = GeoPoint(loc.latitude, loc.longitude) }
         runCatching {
-            lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { point = GeoPoint(it.latitude, it.longitude) }
+            // Drinnen kommt oft kein GPS: Ist dessen letzter Ort alt, zählt ein neuerer aus dem Netz.
+            val gps = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+            val recent = gps != null && SystemClock.elapsedRealtimeNanos() - gps.elapsedRealtimeNanos < 600e9
+            val network = if (recent) null else runCatching { lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }.getOrNull()
+            listOfNotNull(gps, network).maxByOrNull { it.elapsedRealtimeNanos }?.let { point = GeoPoint(it.latitude, it.longitude) }
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2_000L, 2f, listener, Looper.getMainLooper())
         }
         onDispose { lm.removeUpdates(listener) }

@@ -87,6 +87,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
@@ -245,6 +246,11 @@ fun TodayScreen() {
             )
         } else {
             Box(Modifier.fillMaxSize().background(AppColors.skyLow))
+        }
+
+        // Heller Verlauf unter der Statusleiste, sonst stehen Ortsnamen der Karte hinter Uhrzeit und Empfang.
+        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to AppColors.page.copy(alpha = 0.95f), 0.7f to AppColors.page.copy(alpha = 0.8f), 1f to AppColors.page.copy(alpha = 0f)))) {
+            Spacer(Modifier.statusBarsPadding().height(Spacing.m))
         }
 
         // Obere Leiste, darunter die Führung der Navigation. Das ausgefahrene Kartenmenü liegt darüber.
