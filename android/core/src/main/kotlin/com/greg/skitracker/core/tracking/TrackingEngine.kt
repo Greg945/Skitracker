@@ -70,6 +70,7 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
     private val speed = SpeedEstimator()
     private var lastPoint: TrackPoint? = null
     private var lastDopplerSpeed: Double? = null
+    private val distanceCheck = DistanceCheck()
     /** Positionen der letzten `positionSpeedWindow` Sekunden, für das Tempo ohne Doppler. */
     private val recentPositions = mutableListOf<TimedPosition>()
     /** Ob höchster und tiefster Punkt schon aus einer eingeschwungenen Höhe stammen. */
@@ -189,8 +190,10 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
         lastRawSpeed = current
 
         // Strecke und Bewegungszeit nur in Bewegung. Mit Doppler an beiden Enden wird das Tempo integriert.
+        val before = metrics.distance
         if (last != null) {
             val dt = r.timestamp - last.timestamp
+            if (jumped || dt > GapDistance.SHORT_STEP) distanceCheck.reset()
             val moving = (raw ?: 0.0) >= tuning.stationarySpeed
             val straight = GeoMath.distance(last.coordinate, r.coordinate)
             if (moving && dt > 0 && dt <= tuning.maxGapForDistance) {
@@ -212,6 +215,7 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
                 metrics.distance += way
             }
         }
+        metrics.distance += distanceCheck.add(r.timestamp, r.coordinate, r.horizontalAccuracy, metrics.distance - before)
         lastDopplerSpeed = doppler
         lastPoint = point
         pending.add(point)

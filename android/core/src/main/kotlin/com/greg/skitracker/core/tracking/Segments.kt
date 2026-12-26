@@ -301,20 +301,25 @@ object SegmentDetector {
         var maxSpeed = 0.0
         val elevation = ElevationCounter()
         val window = ArrayList<Double>(4)
+        val check = DistanceCheck()
         for (i in a..b) {
             elevation.add(p[i].altitude, tuning.altitudeHysteresis)
             window.add(p[i].speed)
             if (window.size > 3) window.removeAt(0)
             if (window.size == 3) maxSpeed = max(maxSpeed, window.min())
-            if (i == a) continue
+            if (i == a) {
+                check.add(p[i].timestamp, p[i].coordinate, p[i].horizontalAccuracy, 0.0)
+                continue
+            }
             val dt = p[i].timestamp - p[i - 1].timestamp
             val v0 = p[i - 1].speed
             val v1 = p[i].speed
-            if (dt <= 0 || (v1 < tuning.stationarySpeed && v0 < tuning.stationarySpeed)) continue
-            distance += if (dt <= GapDistance.SHORT_STEP) (v0 + v1) / 2 * dt else {
+            if (dt > GapDistance.SHORT_STEP) check.reset()
+            val step = if (dt <= 0 || (v1 < tuning.stationarySpeed && v0 < tuning.stationarySpeed)) 0.0 else if (dt <= GapDistance.SHORT_STEP) (v0 + v1) / 2 * dt else {
                 val straight = GeoMath.distance(p[i - 1].coordinate, p[i].coordinate)
                 if (dt <= tuning.maxGapForDistance) GapDistance.limited((v0 + v1) / 2 * dt, straight, dt) else GapDistance.afterLongGap(straight, dt)
             }
+            distance += step + check.add(p[i].timestamp, p[i].coordinate, p[i].horizontalAccuracy, step)
         }
         if (b - a + 1 < 3) maxSpeed = (a..b).minOfOrNull { p[it].speed } ?: 0.0
         return Segment(

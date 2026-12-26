@@ -38,6 +38,7 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 | Navi-Start per Tipp auf die Karte (iOS 4.2, `559df90`) | iOS → Android | Android wählt den Start aus einer Liste (Stationen, Piste oben, Hütte). Der Tipp auf die Karte öffnet dort das Pisten-Blatt. |
 | Alter des Standorts im Notfall (Android 4.28, `eedce0b`) | Android → iOS | iOS zeigt das Alter noch als Dauer („vor 14:13:35“) und warnt nicht vor einem alten Ort (`EmergencyView.swift`). |
 | Testmodus Gehen ohne GPS-Drosselung im „Lift“ (Android 4.85, Build 133.1) | Android → iOS | `PowerPolicy.Tuning.allowsLiftThrottle`, im Gehmodus false. iOS drosselt dort noch. |
+| Strecke gegen die Luftlinie geprüft (Android 4.85, Build 133.2) | Android → iOS | `DistanceCheck.kt`, benutzt in `TrackingEngine` und `SegmentDetector.makeSegment`. Verhalten in `docs/features/tracking.md`. |
 
 ## Bewusst nicht übernommen
 
