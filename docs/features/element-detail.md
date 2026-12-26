@@ -30,6 +30,10 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
   öffnet das Pistenblatt.
 - Pisten: Bewertungen von dir und der Crew und „Zustand heute“ (seit iOS 4.82, `piste-ratings.md`).
 - Pisten: Sonnenzeiten von heute im Kopf und Abschnitt „Sonne heute“ (`sun.md`).
+- **Länge einer Piste** (seit 4.92) = längste durchgehende Abfahrt, dieselbe wie im Höhenprofil. Höhenunterschied, Gefälle und geschätzte Fahrzeit
+  gehören zur selben Abfahrt. Vorher zählten alle Varianten und Abzweige zusammen: Piste 13 zeigte 2,9 statt 1,2 km. Ohne Profil zählt der längste
+  einzelne Weg. Lifte: weiter alle Sektionen zusammen.
+- **Zurück zur Liste** „Pisten & Lifte“: Stelle und gewählte Farbe bleiben (Android seit 4.92; iOS schon immer, dort liegt das Blatt über der Liste).
 - „Die Piste“ / „Der Lift“: Länge, Start/Ziel-Höhe, Gefälle, geschätzte Fahrzeit (25 km/h); Lifte: Fahrzeit laut
   Plan, Tempo, Kapazität.
 - „Deine Fahrten“, oben (seit 4.84 nur, was nicht schon im Kopf oder in der Liste steht): Ø-Zeit, bestes Ø-Tempo, Strecke insgesamt, erste Fahrt; Lifte:

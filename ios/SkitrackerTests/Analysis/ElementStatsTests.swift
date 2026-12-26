@@ -122,7 +122,7 @@ struct ElementStatsTests {
         #expect(stats.averageWait == nil)
     }
 
-    @Test func factsCoverTheWholeGroup() {
+    @Test func factsDescribeTheLongestDescent() {
         func way(_ id: String, ref: String, length: Double, top: Double, bottom: Double, area: Bool = false) -> Piste {
             Piste(id: id, ref: ref, name: nil, difficulty: .intermediate, isArea: area, isConnection: false,
                   line: [], length: length, minElevation: bottom, maxElevation: top)
@@ -141,10 +141,11 @@ struct ElementStatsTests {
 
         let piste = resort.facts(forPisteGroup: "piste:12")
         #expect(piste.sections == 2)
-        #expect(piste.length == 2000)                            // Fläche zählt nicht zur Länge
-        #expect(piste.top == 2450 && piste.bottom == 1900)
-        #expect(abs((piste.gradient ?? 0) - 27.5) < 0.001)
-        #expect(piste.estimatedRunTime == 2000 / ElementFacts.typicalRunSpeed)
+        // Ohne Linien kein Profil: Dann zählt der längste einzelne Weg, nicht die Summe und nicht die Fläche.
+        #expect(piste.length == 1200)
+        #expect(piste.top == 2400 && piste.bottom == 2100)
+        #expect(abs((piste.gradient ?? 0) - 25) < 0.001)
+        #expect(piste.estimatedRunTime == 1200 / ElementFacts.typicalRunSpeed)
 
         let lift = resort.facts(forLiftGroup: "lift:A1")
         #expect(lift.sections == 2)

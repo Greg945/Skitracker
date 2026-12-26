@@ -66,17 +66,30 @@ struct PisteProfileTests {
         #expect(ranking.sorted(by: .noFlat).allSatisfy { $0.profile.flat == nil })
     }
 
+    /// Länge, Höhen und Gefälle im Kopf kommen von derselben Abfahrt wie das Höhenprofil, nicht aus der Summe aller Varianten.
+    @Test func factsMatchTheProfile() throws {
+        let resort = try ResortLoader().load("ischgl")
+        for (ref, length) in [("13", 1200.0), ("11", 1800), ("12", 2400)] {
+            let ways = resort.pistes.filter { $0.groupKey == "piste:\(ref)" }
+            let profile = try #require(PisteProfile.all(for: ways, terrain: nil).first)
+            let facts = resort.facts(forPisteGroup: "piste:\(ref)", profile: profile)
+            #expect(abs(facts.length - length) < 100, "\(ref): \(facts.length)")
+            #expect(facts.length == profile.length && facts.drop == profile.top - profile.bottom)
+            #expect(abs((facts.gradient ?? 0) - profile.gradient) < 0.001)
+        }
+    }
+
     /// Jede Piste im Paket, die nicht nur ein Stummel ist, hat ein Profil mit passenden Höhen.
     @Test func everyPisteOfIschglHasAProfile() throws {
         let resort = try ResortLoader().load("ischgl")
         for (key, ways) in Dictionary(grouping: resort.pistes, by: \.groupKey) {
-            let facts = resort.facts(forPisteGroup: key)
             // Verbindungen aus einzelnen Stummeln haben keins.
             guard ways.contains(where: { !$0.isArea && $0.length >= 80 }) else { continue }
             let all = PisteProfile.all(for: ways, terrain: nil)
             #expect(!all.isEmpty, "\(key)")
+            let top = ways.compactMap(\.maxElevation).max() ?? 0, bottom = ways.compactMap(\.minElevation).min() ?? 0
             for p in all {
-                #expect(p.top <= (facts.top ?? 0) + 5 && p.bottom >= (facts.bottom ?? 0) - 5, "\(key)")
+                #expect(p.top <= top + 5 && p.bottom >= bottom - 5, "\(key)")
             }
         }
     }

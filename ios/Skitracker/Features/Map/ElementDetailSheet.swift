@@ -174,7 +174,7 @@ struct ElementDetailSheet: View {
 
     private var facts: ElementFacts {
         switch selection {
-        case .piste(let p): resort.facts(forPisteGroup: p.groupKey)
+        case .piste(let p): resort.facts(forPisteGroup: p.groupKey, profile: profiles?.first)
         case .lift(let l): resort.facts(forLiftGroup: l.groupKey)
         }
     }

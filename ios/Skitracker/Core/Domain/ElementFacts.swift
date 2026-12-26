@@ -5,7 +5,7 @@ import Foundation
 nonisolated struct ElementFacts: Hashable, Sendable {
     /// Anzahl der Teilstücke bzw. Sektionen.
     var sections: Int
-    /// Gesamtlänge, m (Pistenflächen zählen nicht mit).
+    /// Lifte: alle Sektionen zusammen. Pisten: längste durchgehende Abfahrt (Pistenflächen zählen nicht mit), m.
     var length: Double
     var top: Double?
     var bottom: Double?
@@ -41,13 +41,17 @@ nonisolated struct ElementFacts: Hashable, Sendable {
 }
 
 nonisolated extension Resort {
-    func facts(forPisteGroup key: String) -> ElementFacts {
+    /// Eckdaten der längsten durchgehenden Abfahrt, nicht die Summe aller Varianten. `profile`: das längste aus `PisteProfile.all`;
+    /// ohne Profil (oder solange es noch rechnet) zählt der längste einzelne Weg.
+    func facts(forPisteGroup key: String, profile: PisteProfile? = nil) -> ElementFacts {
         let ways = pistes.filter { $0.groupKey == key }
         let lines = ways.filter { !$0.isArea }
+        let longest = lines.max { $0.length < $1.length }
+        let heights = longest.map { [$0] } ?? ways   // nur Flächen: deren Höhen, ohne Länge
         return ElementFacts(sections: max(lines.count, ways.isEmpty ? 0 : 1),
-                            length: lines.map(\.length).reduce(0, +),
-                            top: ways.compactMap(\.maxElevation).max(),
-                            bottom: ways.compactMap(\.minElevation).min())
+                            length: profile?.length ?? longest?.length ?? 0,
+                            top: profile?.top ?? heights.compactMap(\.maxElevation).max(),
+                            bottom: profile?.bottom ?? heights.compactMap(\.minElevation).min())
     }
 
     func facts(forLiftGroup key: String) -> ElementFacts {
