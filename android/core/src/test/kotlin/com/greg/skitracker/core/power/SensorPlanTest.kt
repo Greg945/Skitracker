@@ -145,4 +145,25 @@ class SensorPlanTest {
         policy.process(fix(900.0, 120.0, 65.0, null))
         kotlin.test.assertEquals(PowerPolicy.State.MOVING, policy.state)
     }
+
+    /** Gehtest vom 26.12.2026: Leichtes Bergauf galt als „Lift“, das gedrosselte GPS ließ je ~35 s Weg aus. Am Skitag spart es weiter. */
+    @Test
+    fun walkingTestNeverThrottlesTheGPSInALift() {
+        fun climb(mode: com.greg.skitracker.core.tracking.TrackingMode, rate: Double): PowerPolicy {
+            val tuning = mode.powerTuning.copy(vertical = com.greg.skitracker.core.tracking.VerticalTuning(usesBarometer = false))
+            val policy = PowerPolicy(PowerSettings(profile = PowerProfile.TECHNIQUE), tuning)
+            val base = com.greg.skitracker.core.domain.GeoPoint(46.98, 10.32)
+            for (s in 0..150) policy.process(com.greg.skitracker.core.sensors.SensorEvent.Location(
+                com.greg.skitracker.core.sensors.LocationReading(1_800_000_000.0 + s,
+                    com.greg.skitracker.core.geo.GeoMath.destination(base, 90.0, 1.4 * s), altitude = 2000.0 + rate * s,
+                    horizontalAccuracy = 4.0, verticalAccuracy = 3.0, speed = 1.4)))
+            return policy
+        }
+        val walking = climb(com.greg.skitracker.core.tracking.TrackingMode.WALKING_TEST, 0.2)
+        assertEquals(PowerPolicy.State.LIFT, walking.state)
+        assertEquals(walking.plan.runGPS, walking.configuration)
+        val skiing = climb(com.greg.skitracker.core.tracking.TrackingMode.SKI, 1.5)
+        assertEquals(PowerPolicy.State.LIFT, skiing.state)
+        assertEquals(skiing.plan.liftGPS, skiing.configuration)
+    }
 }

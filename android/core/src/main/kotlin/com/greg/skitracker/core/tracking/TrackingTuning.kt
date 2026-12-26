@@ -122,6 +122,8 @@ enum class TrackingMode(val raw: String) {
                 wakeAltitudeChange = 2.0,
                 liftClimbRate = 0.1,
                 liftExitClimbRate = 0.03,
+                // Zu Fuß reicht schon leichtes Bergauf (oder GPS-Rauschen) für „Lift“; gedrosselt fehlten dann ~35 s Weg
+                allowsLiftThrottle = false,
             )
         }
 

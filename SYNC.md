@@ -37,6 +37,7 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 | Replay-Diagnose (`ios/Skitracker/Features/Debug/SensorDebugView.swift`) | iOS → Android | Replays lassen sich über den Testmodus abspielen; die eigene Diagnose-Ansicht fehlt. |
 | Navi-Start per Tipp auf die Karte (iOS 4.2, `559df90`) | iOS → Android | Android wählt den Start aus einer Liste (Stationen, Piste oben, Hütte). Der Tipp auf die Karte öffnet dort das Pisten-Blatt. |
 | Alter des Standorts im Notfall (Android 4.28, `eedce0b`) | Android → iOS | iOS zeigt das Alter noch als Dauer („vor 14:13:35“) und warnt nicht vor einem alten Ort (`EmergencyView.swift`). |
+| Testmodus Gehen ohne GPS-Drosselung im „Lift“ (Android 4.85, Build 133.1) | Android → iOS | `PowerPolicy.Tuning.allowsLiftThrottle`, im Gehmodus false. iOS drosselt dort noch. |
 
 ## Bewusst nicht übernommen
 

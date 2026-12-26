@@ -155,6 +155,8 @@ class PowerPolicy(settings: PowerSettings = PowerSettings.standard, var tuning: 
         val gpsWakeAltitudeChange: Double = 10.0,
         val vertical: VerticalTuning = VerticalTuning(),
         val maxAbsoluteAltitudeAccuracy: Double = 20.0,
+        /** false: GPS läuft im Lift wie auf der Fahrt, egal was der Plan sagt (Testmodus Gehen). */
+        val allowsLiftThrottle: Boolean = true,
     ) {
         val keepAltitudes: Double get() = max(liftWindow, gpsLiftWindow)
     }
@@ -182,7 +184,8 @@ class PowerPolicy(settings: PowerSettings = PowerSettings.standard, var tuning: 
     private var lastSpeed: Double? = null
 
     /** GPS-Einstellung für den aktuellen Zustand. */
-    val configuration: LocationConfiguration get() = plan.configuration(state)
+    val configuration: LocationConfiguration
+        get() = plan.configuration(if (state == State.LIFT && !tuning.allowsLiftThrottle) State.MOVING else state)
 
     /** Im Lift, aber das Steigen hat aufgehört (Bergstation): gleich beginnt vermutlich die Abfahrt. */
     val liftEnding: Boolean
