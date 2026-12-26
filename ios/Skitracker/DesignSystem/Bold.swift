@@ -301,23 +301,29 @@ struct TileLayout: Layout {
         max(0, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
     }
 
-    private func rowHeights(_ subviews: Subviews, width: CGFloat) -> [CGFloat] {
-        stride(from: 0, to: subviews.count, by: columns).map { first in
+    /// Zeilenhöhen je Spaltenbreite: SwiftUI fragt beim Aufbau einer Seite mehrmals nach. Ändert sich eine Kachel, legt es den Speicher neu an.
+    func makeCache(subviews: Subviews) -> [CGFloat: [CGFloat]] { [:] }
+
+    private func rowHeights(_ subviews: Subviews, width: CGFloat, cache: inout [CGFloat: [CGFloat]]) -> [CGFloat] {
+        if let known = cache[width] { return known }
+        let rows = stride(from: 0, to: subviews.count, by: columns).map { first in
             subviews[first..<min(first + columns, subviews.count)]
                 .map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }.max() ?? 0
         }
+        cache[width] = rows
+        return rows
     }
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout [CGFloat: [CGFloat]]) -> CGSize {
         let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 0)).width
-        let rows = rowHeights(subviews, width: columnWidth(width))
+        let rows = rowHeights(subviews, width: columnWidth(width), cache: &cache)
         return CGSize(width: width, height: rows.reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0)))
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout [CGFloat: [CGFloat]]) {
         let width = columnWidth(bounds.width)
         var y = bounds.minY
-        for (row, height) in rowHeights(subviews, width: width).enumerated() {
+        for (row, height) in rowHeights(subviews, width: width, cache: &cache).enumerated() {
             for column in 0..<columns where row * columns + column < subviews.count {
                 subviews[row * columns + column].place(at: CGPoint(x: bounds.minX + CGFloat(column) * (width + spacing), y: y),
                                                        proposal: ProposedViewSize(width: width, height: height))

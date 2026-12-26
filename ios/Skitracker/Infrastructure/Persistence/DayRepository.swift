@@ -186,12 +186,22 @@ final class DayRepository {
         try context.save()
     }
 
-    func finish(_ day: SkiDayRecord, engine: TrackingEngine, remaining: [TrackPoint]) throws {
+    /// Die Auswertung für `finish`, neben dem Hauptthread. Vorher muss alles gesichert sein.
+    func prepareFinish(_ day: SkiDayRecord) async -> DayAnalyzer.Result {
+        let blocks = payloads(of: day), edits = day.edits, analyzer = analyzer(for: day)
+        return await Task.detached(priority: .userInitiated) {
+            analyzer.analyze(edits.adjust(blocks.flatMap { TrackPointCodec.decode($0) }))
+        }.value
+    }
+
+    /// `prepared`: von `prepareFinish`; gilt nur, wenn seither keine Punkte dazukamen.
+    func finish(_ day: SkiDayRecord, engine: TrackingEngine, remaining: [TrackPoint], prepared: DayAnalyzer.Result? = nil) throws {
         try append(remaining, engine: engine, to: day)
         day.isActive = false
         day.endDate = engine.metrics.lastDate ?? .now
         day.engineState = nil   // nicht mehr nötig, spart Platz
-        try store(analyzer(for: day).analyze(adjustedPoints(of: day)), in: day)
+        let result = if remaining.isEmpty, let prepared { prepared } else { analyzer(for: day).analyze(adjustedPoints(of: day)) }
+        try store(result, in: day)
     }
 
     /// Schließt einen liegen gebliebenen Tag ab. Seine Werte stehen seit dem letzten Speichern fest und bleiben, auch wenn der

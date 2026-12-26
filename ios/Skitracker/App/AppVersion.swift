@@ -18,10 +18,11 @@ enum AppVersion {
     }
 
     static let number = "4.89"
-    static let build = 137
+    static let build = 138
     static let date = "26.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.89: Nach „Skitag beenden“ läuft die Auswertung im Hintergrund, und der Verlauf rechnet weniger",
         "4.89: Restaurants und WCs sind auf der Karte eingezeichnet und lassen sich einzeln ein- und ausblenden",
         "4.89: Piste, Lift, Restaurant oder WC antippen und mit „Hierhin navigieren“ gleich hinführen lassen",
         "4.89: Alle Kartenknöpfe stecken in einem einzigen Knopf, der beim Antippen ausfährt",

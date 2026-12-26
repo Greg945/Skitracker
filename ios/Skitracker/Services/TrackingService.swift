@@ -8,6 +8,8 @@ final class TrackingService {
     enum State: Equatable { case idle, starting, recording }
 
     private(set) var state: State = .idle
+    /// Der Tag wird gerade ausgewertet (`finish`), es kommt nichts mehr dazu.
+    private(set) var isFinishing = false
     /// Gedrosselte Kopie der Kennzahlen für die Anzeige.
     private(set) var metrics = TrackingMetrics()
     private(set) var lastAccuracy: Double?
@@ -342,7 +344,25 @@ final class TrackingService {
         }
     }
 
-    func stop() {
+    /// Beenden von Hand: Die Sensoren sind sofort aus und alles ist gesichert, die Auswertung des ganzen Tages läuft daneben. Sonst stünde die
+    /// Oberfläche nach einem vollen Skitag still. Endet die App dabei, ist der Tag noch offen und wird wie nach jedem Abbruch fortgesetzt.
+    func finish() async {
+        guard state == .recording, !isFinishing, let day else { return }
+        isFinishing = true
+        defer { isFinishing = false }
+        consumer?.cancel()
+        consumer = nil
+        hub?.stop()
+        flush()
+        let id = activeDayID, result = await repository.prepareFinish(day)
+        guard state == .recording, activeDayID == id else { return }   // inzwischen anders beendet, z. B. über Siri
+        stop(prepared: result)
+    }
+
+    /// Beendet sofort (Siri, Auto-Stopp, Ende eines Replays).
+    func stop() { stop(prepared: nil) }
+
+    private func stop(prepared: DayAnalyzer.Result?) {
         guard state != .idle else { return }
         logSummary()
         log(.day, "beendet (\(mode.rawValue))")
@@ -357,7 +377,7 @@ final class TrackingService {
         if let works = engine.verticalEstimator.barometerWorks(tuning: .standard) { onBarometerVerdict?(works) }
         if let day {
             do {
-                try repository.finish(day, engine: engine, remaining: engine.drainPoints())
+                try repository.finish(day, engine: engine, remaining: engine.drainPoints(), prepared: prepared)
             } catch {
                 errorMessage = error.localizedDescription
             }

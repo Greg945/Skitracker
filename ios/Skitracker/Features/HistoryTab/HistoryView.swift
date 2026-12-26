@@ -28,12 +28,11 @@ struct HistoryView: View {
         return allDays.filter { filter.includes($0.startDate, seasons: seasons) }
     }
 
-    /// Urlaube des gewählten Winters; Tage im Testmodus zählen nicht.
-    private var trips: [SkiTrip] { SkiTrip.all(in: days.filter { $0.mode == .ski }.map { ($0.id, $0.startDate) }) }
-
     var body: some View {
         @Bindable var router = environment.router
-        NavigationStack(path: $path) {
+        // Einmal je Zeichnen: Beides geht über alle Skitage.
+        let seasons = seasons, days = days
+        return NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 TabHeader(title: String(localized: "Verlauf"),
                           doodle: router.historyPage.doodle, page: $router.historyPage,
@@ -65,7 +64,7 @@ struct HistoryView: View {
                                         message: "Starte unter „Heute“ deinen ersten Skitag. Danach siehst du hier jeden Tag, deine Summen, Rekorde und Trends.")
                     } else {
                         switch page {
-                        case .days: daysPage
+                        case .days: daysPage(days, season: router.season.resolve(in: seasons))
                         case .best: bestPage
                         }
                     }
@@ -109,13 +108,15 @@ struct HistoryView: View {
 
     // MARK: Tage
 
-    private var daysPage: some View {
-        List {
+    private func daysPage(_ days: [SkiDayRecord], season: SkiSeason?) -> some View {
+        // Urlaube des gewählten Winters; Tage im Testmodus zählen nicht.
+        let trips = SkiTrip.all(in: days.filter { $0.mode == .ski }.map { ($0.id, $0.startDate) })
+        let months = MonthGroup.groups(days) { $0.startDate }
+        return List {
             Section {
             } header: {
-                SeasonHeader(totals: totals, days: days, season: environment.router.season.resolve(in: seasons)).heroHeader()
+                SeasonHeader(totals: totals, days: days, season: season).heroHeader()
             }
-            let trips = trips
             if !trips.isEmpty {
                 Section {
                     ForEach(trips) { trip in
@@ -127,7 +128,6 @@ struct HistoryView: View {
                 }
                 .themedRow()
             }
-            let months = MonthGroup.groups(days) { $0.startDate }
             ForEach(months) { month in
                 Section {
                     ForEach(month.items) { day in

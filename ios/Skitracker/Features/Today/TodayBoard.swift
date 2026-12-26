@@ -301,8 +301,13 @@ struct TodayBoard: View {
 
     private var stopButton: some View {
         Button(role: .destructive, action: onStop) {
-            Label("Skitag beenden", systemImage: "stop.fill")
+            if tracking.isFinishing {
+                HStack(spacing: Spacing.s) { ProgressView(); Text("Wird ausgewertet …") }
+            } else {
+                Label("Skitag beenden", systemImage: "stop.fill")
+            }
         }
+        .disabled(tracking.isFinishing)
         .buttonStyle(SecondaryButtonStyle(tint: Theme.danger))
         .accessibilityIdentifier("today.stop")
     }

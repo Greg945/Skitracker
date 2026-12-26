@@ -609,6 +609,10 @@ Harte Regeln:
   entfallen. Eigener Standort auf Abruf: `AppEnvironment.currentLocation()`, `ownLocation` ist auf „Heute“ ohne Aufnahme leer. Ziel an die Navi: `AppRouter.plan(to:)`.
   Startargument `-mapMenuOpen YES`. Antippen und Lage auf der echten Karte am iPhone geprüft (`build/lookmap.sh`, nicht im Repo), UI-Tests nur kompiliert.
   Lehre: Beim Zeichnen am iPhone `window.isUserInteractionEnabled = false` setzen, sonst verschieben Finger am Gerät die Karte.
+- 26.12.2026: **4.89 (Build 138): Auswertung beim Beenden im Hintergrund.** Knöpfe in der App beenden mit `await tracking.finish()` (Auswertung neben dem Hauptthread, `isFinishing`),
+  `stop()` wertet sofort aus und bleibt für Siri, Auto-Stopp und das Ende eines Replays. Am Mac
+  gemessen (optimiert, 14 160 Punkte): Der Hauptthread steht 16 statt 53 ms. `TileLayout` merkt sich die Zeilenhöhen, `HistoryView` rechnet Tage, Urlaube und
+  Monate einmal je Zeichnen.
 
 ## Offene Fragen
 

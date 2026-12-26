@@ -39,8 +39,10 @@ struct TrackingServiceTests {
     }
 
     /// Eine Aufnahme mit allen Messungen des Replays, die noch läuft; die Auswertung beginnt erst mit `isUIVisible = true`.
-    private func runningService(backgroundFrom points: Int) async throws -> TrackingService {
-        let repo = DayRepository(container: try PersistenceController.makeContainer(inMemory: true))
+    private func makeRepository() throws -> DayRepository { DayRepository(container: try PersistenceController.makeContainer(inMemory: true)) }
+
+    private func runningService(backgroundFrom points: Int, in repository: DayRepository? = nil) async throws -> TrackingService {
+        let repo = try repository ?? makeRepository()
         let item = try #require(ReplayCatalog().items().first { $0.url.lastPathComponent == "ischgl_synthetic_day.skireplay" })
         let source = OpenEndedSource(events: try await ReplayParser.load(contentsOf: item.url).entries.map(\.event))
         let service = TrackingService(repository: repo) { [source] }
@@ -81,6 +83,45 @@ struct TrackingServiceTests {
         #expect(background.liveRuns == direct.liveRuns)
         #expect(background.summary.runs.count == background.liveRuns)
         direct.stop(); background.stop()
+    }
+
+    /// Von Hand beendet wird neben dem Hauptthread ausgewertet: Es muss derselbe Tag herauskommen.
+    @Test func finishingInTheBackgroundGivesTheSameDay() async throws {
+        let slowRepo = try makeRepository(), quickRepo = try makeRepository()
+        let slow = try await runningService(backgroundFrom: .max, in: slowRepo)
+        let quick = try await runningService(backgroundFrom: .max, in: quickRepo)
+        slow.stop()
+        let finishing = Task { await quick.finish() }
+        await Task.yield()
+        #expect(quick.isFinishing && quick.isRecording)   // blockiert nicht
+        await quick.finish()                              // zweites Tippen ändert nichts
+        await finishing.value
+        #expect(quick.state == .idle && !quick.isFinishing)
+        let old = try #require(try slowRepo.allDays().first), new = try #require(try quickRepo.allDays().first)
+        #expect(!new.isActive)
+        #expect(new.endDate == old.endDate)
+        #expect(new.pointCount == old.pointCount)
+        #expect(new.runCount == old.runCount)
+        #expect(new.runCount > 0)
+        #expect(new.descent == old.descent)
+        #expect(new.maxSpeed == old.maxSpeed)
+        #expect(new.distance == old.distance)
+        let expected = slowRepo.segments(of: old).map(\.startIndex)
+        #expect(quickRepo.storedSegments(of: new)?.map(\.startIndex) == expected)
+    }
+
+    /// Beendet Siri den Tag, während die Auswertung läuft, bleibt es bei einem fertigen Tag.
+    @Test func stoppingWhileFinishingIsSafe() async throws {
+        let repo = try makeRepository()
+        let service = try await runningService(backgroundFrom: .max, in: repo)
+        let finishing = Task { await service.finish() }
+        await Task.yield()
+        service.stop()
+        let finished = service.finishedDayID
+        await finishing.value
+        #expect(service.state == .idle && !service.isFinishing && service.finishedDayID == finished)
+        let days = try repo.allDays()
+        #expect(days.map(\.isActive) == [false])
     }
 
     /// Endet der Tag mitten in der Auswertung, darf ihr Ergebnis nicht mehr auf „Heute“ auftauchen.

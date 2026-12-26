@@ -112,7 +112,7 @@ struct TodayView: View {
             }
             .sheet(isPresented: $router.showsEmergency) { EmergencyView() }
             .confirmationDialog("Skitag beenden?", isPresented: $confirmStop, titleVisibility: .visible) {
-                Button("Beenden und speichern", role: .destructive) { tracking.stop() }
+                Button("Beenden und speichern", role: .destructive) { Task { await tracking.finish() } }
                     .accessibilityIdentifier("today.confirmStop")
             } message: {
                 Text("Die Aufzeichnung wird gestoppt und unter „Verlauf“ gespeichert.")
