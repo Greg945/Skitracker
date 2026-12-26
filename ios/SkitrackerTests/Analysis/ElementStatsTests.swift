@@ -64,6 +64,36 @@ struct ElementStatsTests {
         #expect(stats.averageTime == 175)                        // Mittel aus 150 s und 200 s
     }
 
+    /// Piste 63 zeigte „Bestzeit 0:11 min“, gefahren waren davon nur 122 m. Zählen dürfen nur Fahrten über fast die ganze Piste.
+    @Test func onlyNearlyCompleteRidesGetABestTime() throws {
+        let ways = try ResortLoader().load("ischgl").pistes.filter { $0.groupKey == "piste:63" }
+        let full = try #require(PisteProfile.fullLength(of: ways))
+        #expect(abs(full - 2700) < 100)
+        func ride(at minute: Double, _ distance: Double, _ duration: Double) -> Segment {
+            run(at: minute, parts: [ElementMatch(key: "piste:63", startIndex: 0, endIndex: 1, distance: distance, duration: duration, maxSpeed: 15)])
+        }
+        func stats(_ rides: [Segment]) -> ElementStats {
+            ElementStats(key: "piste:63", days: [.init(id: UUID(), date: t0, segments: rides, maxAltitude: nil)], fullLength: full)
+        }
+        let touch = stats([ride(at: 0, 122, 11)])
+        #expect(touch.count == 1 && touch.totalDistance == 122)
+        #expect(touch.fastestTime == nil && touch.averageTime == nil && touch.fastestAverage == nil)
+        #expect(touch.topSpeed != nil)
+
+        let all = stats([ride(at: 0, 122, 11), ride(at: 20, 300, 30), ride(at: 40, 2650, 300), ride(at: 60, 2300, 280), ride(at: 80, 1900, 100)])
+        #expect(all.fastestTime?.duration == 280)
+        #expect(all.averageTime == 290)
+    }
+
+    /// Verbundene Wege zählen zusammen, Varianten nebeneinander nicht.
+    @Test func fullLengthFollowsConnectedWays() throws {
+        let pistes = try ResortLoader().load("ischgl").pistes
+        func full(_ ref: String) -> Double { PisteProfile.fullLength(of: pistes.filter { $0.groupKey == "piste:" + ref }) ?? 0 }
+        #expect(full("22") > 2300)
+        #expect(full("1") < 6000)
+        #expect(PisteProfile.fullLength(of: []) == nil)
+    }
+
     @Test func liftRidesCountWaitsAndAscent() {
         let day1 = RecordBook.DayInput(id: UUID(), date: t0, segments: [
             queue(at: 0, duration: 240), lift(at: 4, key: "lift:A1"),

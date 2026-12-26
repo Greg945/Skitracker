@@ -17,11 +17,12 @@ enum AppVersion {
         return out
     }
 
-    static let number = "4.90"
-    static let build = 139
+    static let number = "4.91"
+    static let build = 140
     static let date = "26.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.91: Bestzeit, Krone und Durchschnitte einer Piste zählen nur noch, wenn du sie fast ganz gefahren bist (mindestens 80 %)",
         "4.90: Strecke: Meldet das GPS langsames Tempo zu niedrig, gleicht die Luftlinie das aus",
         "4.90: Notfall: Ist dein Standort älter als 10 Minuten, steht das groß oben und auch in der verschickten Nachricht",
         "4.90: Navi: Außerhalb des Skigebiets bleibt die Anzeige stehen, statt aufs Ziel zu springen und dauernd neu zu planen",

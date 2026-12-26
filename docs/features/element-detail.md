@@ -33,8 +33,11 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
 - „Die Piste“ / „Der Lift“: Länge, Start/Ziel-Höhe, Gefälle, geschätzte Fahrzeit (25 km/h); Lifte: Fahrzeit laut
   Plan, Tempo, Kapazität.
 - „Deine Fahrten“, oben (seit 4.84 nur, was nicht schon im Kopf oder in der Liste steht): Ø-Zeit, bestes Ø-Tempo, Strecke insgesamt, erste Fahrt; Lifte:
-  längste Wartezeit, erste Fahrt. Im Kopf: Bestzeit, Höchsttempo, Länge bzw. Ø-Wartezeit, Ø-Fahrzeit, Höhenmeter. Bestzeit/Ø nur aus Fahrten ab
-  der halben üblichen Strecke.
+  längste Wartezeit, erste Fahrt. Im Kopf: Bestzeit, Höchsttempo, Länge bzw. Ø-Wartezeit, Ø-Fahrzeit, Höhenmeter.
+  Bestzeit (samt Krone), Ø-Zeit und bestes Ø-Tempo einer Piste nur aus Fahrten, die mindestens 80 % ihrer längsten durchgehenden Abfahrt abdecken
+  (seit 4.91, Gregs Entscheidung vom 26.12.2026). Verbundene Wege zählen dabei zusammen, Varianten nicht (`PisteProfile.fullLength`, wie beim Höhenprofil).
+  Gibt es keine solche Fahrt, steht „–“ und unter „Deine Fahrten“ der Grund. Gerechnet wird bei jeder Anzeige, gespeichert ist davon nichts. Vorher
+  reichte die halbe übliche Strecke: Piste 63 (2,7 km) zeigte 0:11 min aus 122 m. Fahrten, Strecke und Höchsttempo zählen weiter alle.
 - Pisten ohne eigenen Namen heißen im Kopf nach ihrer Schwierigkeit („Mittel (rot)“), die Nummer steht im Kreis daneben (seit 4.84).
 - „Deine Fahrten“: Liste, führt zum Tag.
 

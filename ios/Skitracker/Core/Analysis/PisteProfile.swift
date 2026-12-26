@@ -82,6 +82,14 @@ nonisolated struct PisteProfile: Hashable, Sendable {
         return result
     }
 
+    /// Länge der längsten durchgehenden Abfahrt einer Piste, m. Ohne Höhen der längste einzelne Weg; nil ohne Linie.
+    static func fullLength(of pistes: [Piste]) -> Double? {
+        var tuning = Tuning()
+        tuning.maxProfiles = 1
+        return all(for: pistes, terrain: nil, tuning: tuning).first?.length
+            ?? pistes.filter { !$0.isArea && $0.length > 0 }.map(\.length).max()
+    }
+
     /// Profil entlang einer fertigen Linie, z. B. eines Schritts der Navigation. nil ohne Gelände oder unter 60 m.
     static func along(_ line: [GeoPoint], terrain: any ElevationModel, tuning: Tuning = Tuning()) -> PisteProfile? {
         let nodes = line.compactMap { p in

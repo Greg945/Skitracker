@@ -618,6 +618,9 @@ Harte Regeln:
   `PowerPolicy.Tuning.allowsLiftThrottle` ist im Testmodus Gehen aus. `EmergencyPanel` warnt ab 10 min (`EmergencyLocator.staleAfter`).
   **In der Cloud geschrieben:** `Core/` ist dort mit Swift 6.2 unter Linux gebaut (Fusion, Navi und Crew ausgenommen), 87 Tests grün, dabei die Ischgl-Replays.
   `NavigationService.update` ignoriert Orte außerhalb des Skigebiets. `EmergencyView`, `NavigationService` und die ganze App sind noch nicht gebaut. Am Mac nachholen: bauen, alle Tests, IPA und Release.
+- 26.12.2026: **4.91 (Build 140): Bestzeit nur aus fast ganzen Fahrten.** `ElementStats` vergleicht mit `PisteProfile.fullLength` (längste durchgehende Abfahrt,
+  mindestens 80 %), vorher reichte die halbe übliche Strecke. In der Cloud geschrieben, `ElementStatsTests` dort grün (Swift 6.2, Linux);
+  `ElementDetailSheet` und die App noch nicht gebaut, zusammen mit 4.90 am Mac nachholen.
 
 ## Offene Fragen
 

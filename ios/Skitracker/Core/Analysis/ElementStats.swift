@@ -25,11 +25,17 @@ nonisolated struct ElementStats: Sendable {
 
     let key: String
     let isLift: Bool
+    /// Länge der längsten durchgehenden Abfahrt der Piste (`PisteProfile.fullLength`), m. nil bei Liften und ohne Pistendaten.
+    let fullLength: Double?
     /// Neueste zuerst.
     let rides: [Ride]
 
-    init(key: String, days: [RecordBook.DayInput]) {
+    /// So viel der ganzen Piste muss eine Fahrt für Bestzeit und Durchschnitte abdecken.
+    static let fullShare = 0.8
+
+    init(key: String, days: [RecordBook.DayInput], fullLength: Double? = nil) {
         self.key = key
+        self.fullLength = fullLength
         isLift = key.hasPrefix("lift:")
         var rides: [Ride] = []
         for day in days {
@@ -71,8 +77,8 @@ nonisolated struct ElementStats: Sendable {
     var totalDistance: Double { rides.map(\.distance).reduce(0, +) }
     var totalTime: TimeInterval { rides.map(\.duration).reduce(0, +) }
 
-    /// Schnellste Fahrt nach Durchschnitt. Nur Fahrten über mindestens die halbe übliche
-    /// Strecke zählen, damit ein kurzes gestreiftes Stück keinen Fantasie-Bestwert liefert.
+    /// Schnellste Fahrt nach Durchschnitt, nur aus `comparableRides`, damit ein kurzes gestreiftes Stück keinen
+    /// Fantasie-Bestwert liefert.
     var fastestAverage: Ride? {
         comparableRides.max { $0.averageSpeed < $1.averageSpeed }
     }
@@ -88,8 +94,10 @@ nonisolated struct ElementStats: Sendable {
         return r.isEmpty ? nil : r.map(\.duration).reduce(0, +) / Double(r.count)
     }
 
-    /// Fahrten, die ungefähr die übliche Strecke abdecken (mindestens die Hälfte des Medians).
+    /// Fahrten, die sich vergleichen lassen: über mindestens `fullShare` der ganzen Piste. Ohne bekannte Länge über mindestens
+    /// die Hälfte der üblichen Strecke (Median).
     private var comparableRides: [Ride] {
+        if let fullLength { return rides.filter { $0.distance >= fullLength * Self.fullShare && $0.duration > 0 } }
         let typical = rides.map(\.distance).sorted().dropFirst(rides.count / 2).first ?? 0
         return rides.filter { $0.distance >= typical * 0.5 && $0.duration > 0 }
     }

@@ -84,7 +84,14 @@ struct ElementDetailSheet: View {
                 // Schon gelesene Tage: sofort da. Sonst neben dem Hauptthread, damit das Blatt ruckelfrei aufgeht.
                 await environment.repository.prepareSegments(of: days)
                 guard !Task.isCancelled else { return }
-                stats = compute()
+                // Die Länge entscheidet, welche Fahrten für die Bestzeit zählen; auch das neben dem Hauptthread.
+                var fullLength: Double?
+                if case .piste(let p) = selection {
+                    let ways = resort.pistes.filter { $0.groupKey == p.groupKey }
+                    fullLength = await Task.detached(priority: .userInitiated) { PisteProfile.fullLength(of: ways) }.value
+                    guard !Task.isCancelled else { return }
+                }
+                stats = compute(fullLength: fullLength)
                 if case .piste(let p) = selection {
                     video = ResortLoader().videos(resort.id)?.video(forPisteGroup: p.groupKey)
                 } else {
@@ -292,6 +299,8 @@ struct ElementDetailSheet: View {
                 firstRide(s)
             }
             .padding(.vertical, Spacing.xs)
+        } footer: {
+            if s.fastestTime == nil { Text("Bestzeit und Ø Zeit gibt es, sobald du die Piste fast ganz gefahren bist.") }
         }
     }
 
@@ -336,11 +345,11 @@ struct ElementDetailSheet: View {
         "\(Int(value.rounded())) %"
     }
 
-    private func compute() -> ElementStats {
+    private func compute(fullLength: Double?) -> ElementStats {
         let inputs = days.map { day in
             RecordBook.DayInput(id: day.id, date: day.startDate,
                                 segments: environment.repository.segments(of: day), maxAltitude: day.maxAltitude)
         }
-        return ElementStats(key: key, days: inputs)
+        return ElementStats(key: key, days: inputs, fullLength: fullLength)
     }
 }
