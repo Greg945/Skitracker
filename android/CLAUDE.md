@@ -40,6 +40,8 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   auf einem Handy: Link öffnen, Senden bei gesperrtem Bildschirm, MIUI-Akkusparmodus.
 - 25.12.2026: **Zehnter Sync iOS → Android** (Version 4.85, Build 133), Stand iOS 4.85. Bis 4.81 am Redmi installiert, alles danach
   nur mit `:core`-Tests und Build in der Cloud geprüft.
+- 26.12.2026: **Elfter Sync, in beide Richtungen** (Version 4.90, Build 139): Farben „Plakat 1936“, App-Symbol, Restaurants und WCs auf der Karte, Kartenmenü,
+  „Hierhin navigieren“, Beenden im Hintergrund. `:core`-Tests und Build in der Cloud, noch nicht am Gerät angesehen. Der Snowboard-Kurs bleibt vorerst nur hier.
 - Fehlt noch: Sensor-Labor, eigene Replay-Diagnose (siehe `../SYNC.md` → „Offen“).
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).

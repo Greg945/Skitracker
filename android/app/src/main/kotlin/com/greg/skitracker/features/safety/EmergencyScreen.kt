@@ -126,7 +126,7 @@ fun rememberEmergencyFix(): EmergencyFix? {
 
 /** Ort in Worten, Koordinaten, Nummern und Verschicken. Auch im Sturz-Hinweis. */
 @Composable
-fun EmergencyPanel(fix: EmergencyFix) {
+fun EmergencyPanel(fix: EmergencyFix, warnsWhenStale: Boolean = true) {
     val context = LocalContext.current
     val locator = context.container.emergencyLocator
     val place = remember(fix.point) { locator?.place(fix.point) }
@@ -138,7 +138,7 @@ fun EmergencyPanel(fix: EmergencyFix) {
     val message = EmergencyLocator.message(fix.point, place, fix.altitude, fix.accuracy,
         Format.time(fix.time) + if (stale) " (vor ${fixAge(now - fix.time)})" else "")
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.l)) {
-        if (stale) Banner("Dieser Standort ist ${fixAge(now - fix.time)} alt und zeigt nicht, wo du jetzt bist. Geh wenn möglich ins Freie, dann kommt ein neuer.",
+        if (stale && warnsWhenStale) Banner("Dieser Standort ist ${fixAge(now - fix.time)} alt und zeigt nicht, wo du jetzt bist. Geh wenn möglich ins Freie, dann kommt ein neuer.",
             AppColors.danger, Icons.Filled.Warning)
         AppCard {
             Text(place?.piste ?: "Keine Piste in der Nähe", style = AppText.title, color = AppColors.textPrimary)

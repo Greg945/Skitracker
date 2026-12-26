@@ -37,7 +37,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Messqualität, Protokoll und Export](recording-log.md) | ✅ | ✅ |
 | [Entwickler-Werkzeuge](developer-tools.md) | ✅ | 🟡 |
 | [Einstellungen durchsuchen](settings-search.md) | ✅ | ✅ |
-| [Design „Kobalt & Violett“](design-kobalt-violett.md), iOS seit 4.86 in den Farben „Plakat 1936“ (kräftiger seit 4.87, leichte Verläufe seit 4.88) | ✅ | ⏳ neue Farben |
+| [Design „Kobalt & Violett“](design-kobalt-violett.md), iOS seit 4.86 in den Farben „Plakat 1936“ (kräftiger seit 4.87, leichte Verläufe seit 4.88) | ✅ | ✅ |
 | [Navigation auf der Piste](navigation.md) | ✅ | ✅ |
 | [Freunde-Profile, Rangliste und Beispielfreund](crew.md) | ✅ | ✅ |
 | [Live-Crew: Freunde live auf der Karte](live-crew.md) | ✅ | ✅ |
@@ -48,9 +48,9 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Letzter Heimweg](way-home.md) | ✅ | ✅ |
 | [Skitag korrigieren](day-edit.md) | ✅ | ✅ |
 | [App aktualisieren](app-update.md) | ✅ | ✅ |
-| [App-Symbol](app-icon.md) | ✅ | ⏳ neues Bild |
+| [App-Symbol](app-icon.md) | ✅ | ✅ |
 
-Android-Stand 4.85 (Build 133, 25.12.2026): auf iOS-Stand 4.85 gebracht, mit denselben Versionsnummern wie iOS
+Android-Stand 4.90 (Build 139, 26.12.2026): auf iOS-Stand 4.90 gebracht, mit denselben Versionsnummern wie iOS
 (`../../SYNC.md` → „Versionsnummern“). Offen: Sensor-Labor, Replay-Diagnose, ein echter Tag am Berg.
 Was fehlt oder anders ist, steht in der jeweiligen Datei unter „Plattform-Unterschiede“ und in [`../../SYNC.md`](../../SYNC.md).
 

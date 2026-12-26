@@ -61,7 +61,7 @@ fun FallAlertHost() {
                     textAlign = TextAlign.Center, color = AppColors.textSecondary,
                 )
                 PrimaryButton("Mir geht's gut", icon = Icons.Filled.Check) { dismiss() }
-                EmergencyPanel(EmergencyFix(alert.coordinate, null, null, alert.time))
+                EmergencyPanel(EmergencyFix(alert.coordinate, null, null, alert.time), warnsWhenStale = false)
             }
         }
     }

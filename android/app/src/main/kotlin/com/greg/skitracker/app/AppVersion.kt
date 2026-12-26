@@ -8,8 +8,8 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `date` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "4.89"
-    const val BUILD = 138
+    const val NUMBER = "4.90"
+    const val BUILD = 139
     /** Reine Android-Änderungen seit dem letzten Sync. */
     const val PATCH = 0
     const val DATE = "26.12.2026"
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.90: Gleicher Stand wie iOS 4.90. Beim Sturz-Hinweis steht keine Warnung mehr, dass der Standort alt ist",
         "Wie iOS 4.89: Nach „Skitag beenden“ läuft die Auswertung im Hintergrund, die App bleibt dabei bedienbar",
         "Wie iOS 4.89: Restaurants und WCs sind auf der Karte eingezeichnet und lassen sich einzeln ein- und ausblenden",
         "Wie iOS 4.89: Piste, Lift, Restaurant oder WC antippen und mit „Hierhin navigieren“ gleich hinführen lassen",
