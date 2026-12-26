@@ -29,7 +29,7 @@ struct DayEditView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            List {
                 Group {
                     if points.count >= 2 {
                         Section {
@@ -89,7 +89,7 @@ struct DayEditView: View {
                 .themedRow()
             }
             .appScreen()
-            .navigationTitle("Tag korrigieren")
+            .navigationTitle("Korrigieren")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }

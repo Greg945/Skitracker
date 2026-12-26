@@ -124,9 +124,9 @@ struct TripView: View {
                 ForEach(s.days) { d in
                     Button { withAnimation(Motion.bouncy) { selected = d.id } } label: {
                         VStack(spacing: Spacing.xs) {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            Rectangle()
                                 .fill(d.id == day?.id ? Theme.cobalt : Theme.cobaltSoft)
-                                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5))
+                                .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 1.5))
                                 .frame(height: max(8, 120 * metric.value(d) / top))
                             Text(d.date.formatted(.dateTime.weekday(.abbreviated).locale(TripFormat.locale)))
                                 .font(.caption2.weight(.bold)).foregroundStyle(Theme.textSecondary).lineLimit(1).minimumScaleFactor(0.6)
@@ -175,7 +175,7 @@ struct TripView: View {
                 }
                 ForEach(Array(favourites), id: \.key) { key, count in
                     HStack(spacing: Spacing.s) {
-                        PisteDot(color: resort.piste(forGroup: key)?.difficulty.mapColor ?? Theme.cobalt, size: 14)
+                        PisteDot(color: resort.piste(forGroup: key)?.difficulty.mapColor ?? Theme.glacierDeep, size: 14)
                         Text(resort.title(forGroup: key)).lineLimit(1)
                         Spacer()
                         Text("\(count)×").fontWeight(.bold).monospacedDigit()
@@ -193,7 +193,7 @@ struct TripView: View {
             Text("Wie die Zeit verging").font(.headline.weight(.bold)).foregroundStyle(Theme.textPrimary)
             ForEach(SegmentKind.allCases.filter { (s.time[$0] ?? 0) >= 60 }, id: \.self) { kind in
                 HStack(spacing: Spacing.s) {
-                    Circle().fill(kind.color).frame(width: 10, height: 10)
+                    Rectangle().fill(kind.color).frame(width: 10, height: 10)
                     Text(kind.title)
                     Spacer()
                     Text(s.share(kind).formatted(.percent.precision(.fractionLength(0)))).foregroundStyle(Theme.textSecondary)
@@ -236,8 +236,8 @@ struct TripRow: View {
             Image(systemName: "suitcase.fill")
                 .font(.title3.weight(.bold)).foregroundStyle(Theme.ink)
                 .frame(width: 52, height: 52)
-                .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).fill(Theme.marker)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5)))
+                .background(Rectangle().fill(Theme.marker)
+                    .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 1.5)))
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text(trip.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                 Text("\(days.count) Skitage · \(Format.runs(days.map(\.runCount).reduce(0, +))) · \(Format.altitude(days.map(\.descent).reduce(0, +)))")
@@ -267,7 +267,7 @@ struct TripCard: View {
             HStack(alignment: .bottom, spacing: 6) {
                 ForEach(summary.days) { d in
                     VStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous).fill(d.id == summary.best?.id ? Theme.marker : .white)
+                        Rectangle().fill(d.id == summary.best?.id ? Theme.marker : .white)
                             .frame(height: max(6, 130 * d.descent / top))
                         Text(d.date.formatted(.dateTime.weekday(.abbreviated).locale(TripFormat.locale)))
                             .font(.system(size: 11, weight: .bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5)

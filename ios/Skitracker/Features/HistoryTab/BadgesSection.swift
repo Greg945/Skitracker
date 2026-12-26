@@ -114,8 +114,8 @@ private struct MedalTile: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(Spacing.m)
-            .background(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).fill(.white.opacity(0.06))
-                .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(.white.opacity(0.15), lineWidth: 1)))
+            .background(Rectangle().fill(.white.opacity(0.06))
+                .overlay(Rectangle().strokeBorder(.white.opacity(0.15), lineWidth: 1)))
         }
         .buttonStyle(.pressable)
         .sensoryFeedback(.impact(weight: .medium), trigger: flipped)

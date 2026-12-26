@@ -23,7 +23,7 @@ struct SpeedLegend: View {
                 .init(color: Color(hex: $0.hex), location: $0.kmh / SpeedScale.maxKmh)
             }, startPoint: .leading, endPoint: .trailing)
             .frame(height: 8)
-            .clipShape(Capsule())
+            .clipShape(Rectangle())
             HStack {
                 ForEach(Array(SpeedScale.stops.enumerated()), id: \.offset) { i, stop in
                     if i > 0 { Spacer(minLength: 0) }
@@ -35,8 +35,8 @@ struct SpeedLegend: View {
             Text("km/h").font(.system(size: 9)).foregroundStyle(.secondary)
         }
         .padding(8)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5))
+        .background(Theme.surface, in: Rectangle())
+        .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 1.5))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Farbskala Geschwindigkeit von 0 bis 80 Kilometer pro Stunde")
         .accessibilityIdentifier("speed.legend")
@@ -58,7 +58,7 @@ private struct ProfileBubble: View {
         .monospacedDigit()
         .foregroundStyle(Theme.onAccent)
         .padding(.horizontal, Spacing.s).padding(.vertical, Spacing.xs)
-        .background(Theme.ink, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+        .background(Theme.ink, in: Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("profile.selection")
     }
@@ -298,8 +298,8 @@ struct RunAnalysisSection<Figures: View>: View {
                           markerLabel: selection.map { Format.speed($0.speed) },
                           embedded: true)
                     .frame(height: 280)
-                    .clipShape(RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: Radius.l, style: .continuous).strokeBorder(Theme.outline, lineWidth: Sticker.border))
+                    .clipShape(Rectangle())
+                    .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: Sticker.border))
                     .overlay(alignment: .topTrailing) {
                         NavigationLink { DayMapView(day: day, highlight: segment, data: data) } label: {
                             Image(systemName: "arrow.up.left.and.arrow.down.right")

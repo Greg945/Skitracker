@@ -9,14 +9,8 @@ struct PlaceholderView: View {
 
     var body: some View {
         VStack(spacing: Spacing.xl) {
-            AlpineScene(showRun: false)
-                .frame(height: 220)
-                .clipShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
-                .padding(.horizontal, Spacing.xl)
-                .overlay(alignment: .bottomTrailing) {
-                    Doodle(kind: .snowman, size: 76, blob: Theme.marker, tilt: 6)
-                        .offset(x: -Spacing.xl, y: Spacing.xl)
-                }
+            PosterScene(motif: .gondola(0.2), clear: 20)
+                .frame(maxWidth: .infinity).frame(height: 300)
             VStack(spacing: Spacing.s) {
                 Text(title)
                     .appText(.title)

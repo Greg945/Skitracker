@@ -47,6 +47,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Letzter Heimweg](way-home.md) | ✅ | ✅ |
 | [Skitag korrigieren](day-edit.md) | ✅ | ✅ |
 | [App aktualisieren](app-update.md) | ✅ | ✅ |
+| [Design „Plakat 1936“](design-plakat-1936.md), nur im Branch `design/plakat-1936` | ✅ | – |
 | [App-Symbol](app-icon.md) | ✅ | ⏳ neues Bild |
 
 Android-Stand 4.85 (Build 133, 25.12.2026): auf iOS-Stand 4.85 gebracht, mit denselben Versionsnummern wie iOS

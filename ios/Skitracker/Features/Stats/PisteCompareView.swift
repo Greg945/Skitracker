@@ -64,8 +64,8 @@ struct PisteCompareView: View {
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .foregroundStyle(Theme.onFill(e.difficulty.mapColor))
                 .frame(width: 48, height: 40)
-                .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).fill(e.difficulty.mapColor)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5)))
+                .background(Rectangle().fill(e.difficulty.mapColor)
+                    .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 1.5)))
             VStack(alignment: .leading, spacing: 2) {
                 Text(value(e)).font(.headline.weight(.heavy)).foregroundStyle(Theme.textPrimary)
                 Text(detail(e)).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary).lineLimit(1).minimumScaleFactor(0.8)

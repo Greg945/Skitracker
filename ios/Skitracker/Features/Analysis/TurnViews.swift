@@ -9,7 +9,7 @@ struct LeanLegend: View {
                 .init(color: Color(hex: $0.hex), location: $0.kmh / SpeedScale.maxKmh)
             }, startPoint: .leading, endPoint: .trailing)
             .frame(height: 8)
-            .clipShape(Capsule())
+            .clipShape(Rectangle())
             HStack {
                 ForEach([0, 15, 30, 45, 60], id: \.self) { deg in
                     Text("\(deg)°")
@@ -144,7 +144,7 @@ private struct TurnRow: View {
             Text("\(turn.index)")
                 .font(.caption.weight(.semibold))
                 .frame(width: 28, height: 28)
-                .background((selected ? Theme.accent : Theme.field), in: Circle())
+                .background((selected ? Theme.accent : Theme.field), in: Rectangle())
                 .foregroundStyle(selected ? Theme.onInk : Theme.textSecondary)
             Image(systemName: turn.direction == .left ? "arrow.turn.up.left" : "arrow.turn.up.right")
                 .foregroundStyle(Theme.textSecondary)

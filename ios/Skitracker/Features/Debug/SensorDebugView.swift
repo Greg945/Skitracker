@@ -18,7 +18,7 @@ struct SensorDebugView: View {
     ]
 
     var body: some View {
-        Form {
+        List {
             Group {
                 sourceSection
                 if let replay = model.replay { replaySection(replay) }

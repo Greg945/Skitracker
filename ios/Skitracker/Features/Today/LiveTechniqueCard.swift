@@ -22,8 +22,8 @@ struct LiveTechniqueCard: View {
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, Spacing.s)
                         .padding(.vertical, Spacing.xs)
-                        .background(Theme.marker, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1.5))
+                        .background(Theme.marker, in: Rectangle())
+                        .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 1.5))
                         .transition(.scale.combined(with: .opacity))
                         .accessibilityIdentifier("today.technique.jumpFlash")
                 }

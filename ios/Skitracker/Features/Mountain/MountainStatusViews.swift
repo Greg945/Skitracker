@@ -169,8 +169,8 @@ struct AvalancheRow: View {
                         .font(.system(.title3, weight: .heavy).width(.expanded))
                         .foregroundStyle(level >= .considerable ? .white : Theme.ink)
                         .frame(width: 44, height: 44)
-                        .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).fill(level >= .considerable ? Theme.danger : Theme.field)
-                            .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.outline, lineWidth: Sticker.border)))
+                        .background(Rectangle().fill(level >= .considerable ? Theme.danger : Theme.field)
+                            .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: Sticker.border)))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Lawinen: \(b.text)").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                         Text("Wichtig für Skirouten und abseits der Pisten")
@@ -219,7 +219,7 @@ struct WayHomeRow: View {
                     }
                 }
                 .padding(Spacing.m)
-                .background(urgent ? Theme.danger.opacity(0.1) : Theme.field, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                .background(urgent ? Theme.danger.opacity(0.1) : Theme.field, in: Rectangle())
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("wayHome")

@@ -34,8 +34,8 @@ struct NavigationBanner: View {
                             .font(.system(size: 28, weight: .heavy))
                             .foregroundStyle(Theme.ink)
                             .frame(width: 56, height: 56)
-                            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.marker)
-                                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.outline, lineWidth: 2)))
+                            .background(Rectangle().fill(Theme.marker)
+                                .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 2)))
                         VStack(alignment: .leading, spacing: 2) {
                             if progress == nil {
                                 Text("Los geht's").font(.caption.weight(.bold)).foregroundStyle(Theme.marker)
@@ -105,10 +105,10 @@ struct NavigationBanner: View {
                     }
                 }
             }
-            .background(RoundedRectangle(cornerRadius: Radius.l, style: .continuous).fill(Theme.ink))
-            .clipShape(RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Radius.l, style: .continuous).strokeBorder(Theme.outline, lineWidth: Sticker.border))
-            .background(RoundedRectangle(cornerRadius: Radius.l, style: .continuous).fill(Theme.hardShadow).offset(x: 4, y: 4))
+            .background(Rectangle().fill(Theme.ink))
+            .clipShape(Rectangle())
+            .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: Sticker.border))
+            .background(Rectangle().fill(Theme.hardShadow).offset(x: 4, y: 4))
             .sensoryFeedback(.impact(weight: .heavy), trigger: nav.cue)
             .sensoryFeedback(.warning, trigger: nav.reroutes)
         }

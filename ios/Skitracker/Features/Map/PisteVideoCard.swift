@@ -19,8 +19,8 @@ struct PisteVideoCard: View {
             screen
                 .aspectRatio(16 / 9, contentMode: .fit)
                 .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
+                .clipShape(Rectangle())
+                .overlay(Rectangle()
                     .strokeBorder(Theme.outline, lineWidth: Sticker.border))
             Text("\(video.channel) · YouTube")
                 .font(.footnote)
@@ -70,9 +70,9 @@ struct PisteVideoCard: View {
                             .frame(width: 68, height: 68)
                             .background {
                                 ZStack {
-                                    Circle().fill(Theme.hardShadow).offset(x: Sticker.offset, y: Sticker.offset)
-                                    Circle().fill(Theme.marker)
-                                        .overlay(Circle().strokeBorder(Theme.outline, lineWidth: Sticker.border))
+                                    Rectangle().fill(Theme.hardShadow).offset(x: Sticker.offset, y: Sticker.offset)
+                                    Rectangle().fill(Theme.marker)
+                                        .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: Sticker.border))
                                 }
                             }
                         Text(["Piste \(video.ref)", video.duration.map(Format.duration)].compactMap { $0 }.joined(separator: " · "))
@@ -120,8 +120,8 @@ private struct StickerLabel: View {
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, Spacing.s)
             .padding(.vertical, Spacing.xs)
-            .background(Theme.marker, in: Capsule())
-            .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: Sticker.border))
+            .background(Theme.marker, in: Rectangle())
+            .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: Sticker.border))
             .fixedSize()
     }
 }

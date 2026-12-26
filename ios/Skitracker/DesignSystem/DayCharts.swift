@@ -12,7 +12,7 @@ struct RunsBarChart: View {
     var onOpen: ((Int) -> Void)?
 
     private func color(_ run: Segment) -> Color {
-        guard let key = run.primaryKey, let piste = resort?.piste(forGroup: key) else { return Theme.queue }
+        guard let key = run.primaryKey, let piste = resort?.piste(forGroup: key) else { return Theme.glacier }
         return piste.difficulty.mapColor
     }
 
@@ -31,7 +31,7 @@ struct RunsBarChart: View {
         }
         // Ohne Auswertung (`matches == nil`, z. B. die laufende Abfahrt) ist die Piste offen, nicht „abseits“.
         let other = runs.count { $0.matches != nil } - out.map(\.2).reduce(0, +)
-        if other > 0 { out.append((Theme.queue, String(localized: "Abseits"), other)) }
+        if other > 0 { out.append((Theme.glacier, String(localized: "Abseits"), other)) }
         return out
     }
 
@@ -52,11 +52,11 @@ struct RunsBarChart: View {
                         withAnimation(Motion.bouncy) { selected = isSelected ? nil : i }
                         if isSelected { onOpen?(i) }
                     } label: {
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        Rectangle()
                             .fill(color(run))
-                            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .overlay(Rectangle()
                                 .strokeBorder(isSelected ? Theme.marker : .clear, lineWidth: 3))
-                            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .overlay(Rectangle()
                                 .strokeBorder(isSelected ? Theme.ink : .clear, lineWidth: 1.5))
                             .frame(height: max(10, 96 * run.descent / maxDescent))
                             .opacity(selected == nil || isSelected ? 1 : 0.45)
@@ -99,7 +99,7 @@ struct RunsBarChart: View {
                     .font(.system(.headline, weight: .heavy).width(.expanded))
                     .foregroundStyle(Theme.ink)
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Theme.marker).overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1.5)))
+                    .background(Theme.marker)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(run.primaryKey.flatMap { resort?.title(forGroup: $0) } ?? String(localized: "Abfahrt \(i + 1)"))
                         .font(.subheadline.weight(.bold))
@@ -116,7 +116,7 @@ struct RunsBarChart: View {
                 }
             }
             .padding(Spacing.s)
-            .background(Theme.field, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+            .background(Theme.field, in: Rectangle())
         }
         .buttonStyle(.pressable)
         .accessibilityIdentifier("runsChart.selected")
@@ -240,7 +240,7 @@ struct SketchNote: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 2) {
             Text(text)
-                .font(.system(.callout, design: .serif).italic().weight(.bold))
+                .font(.callout.weight(.bold))
                 .foregroundStyle(Theme.ink)
             if arrow {
                 SketchArrow()

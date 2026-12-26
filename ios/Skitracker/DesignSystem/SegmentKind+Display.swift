@@ -64,7 +64,7 @@ struct SegmentTimeline: View {
             }
         }
         .frame(height: 12)
-        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .clipShape(Rectangle())
         .accessibilityLabel("Tagesablauf mit \(segments.count) Abschnitten")
     }
 }
@@ -77,7 +77,7 @@ struct SegmentLegend: View {
         HStack(spacing: 12) {
             ForEach(kinds, id: \.self) { kind in
                 HStack(spacing: 4) {
-                    Circle().fill(kind.color).frame(width: 8, height: 8)
+                    Rectangle().fill(kind.color).frame(width: 8, height: 8)
                     Text(kind.title)
                 }
             }

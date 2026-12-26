@@ -28,12 +28,11 @@ struct HistoryView: View {
         return allDays.filter { filter.includes($0.startDate, seasons: seasons) }
     }
 
-    /// Urlaube des gewählten Winters; Tage im Testmodus zählen nicht.
-    private var trips: [SkiTrip] { SkiTrip.all(in: days.filter { $0.mode == .ski }.map { ($0.id, $0.startDate) }) }
-
     var body: some View {
         @Bindable var router = environment.router
-        NavigationStack(path: $path) {
+        // Einmal je Zeichnen: Beides geht über alle Skitage.
+        let seasons = seasons, days = days
+        return NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 TabHeader(title: String(localized: "Verlauf"),
                           doodle: router.historyPage.doodle, page: $router.historyPage,
@@ -54,7 +53,7 @@ struct HistoryView: View {
                         SettingsButton(floating: true)
                     }
                 }
-                if !allDays.isEmpty {
+                if !allDays.isEmpty, page == .best {   // auf „Tage“ steht er im Kopf der Plakatwand
                     SeasonPicker(seasons: seasons, selection: $router.season)
                         .padding(.horizontal, Spacing.l)
                         .padding(.vertical, Spacing.xs)
@@ -65,7 +64,7 @@ struct HistoryView: View {
                                         message: "Starte unter „Heute“ deinen ersten Skitag. Danach siehst du hier jeden Tag, deine Summen, Rekorde und Trends.")
                     } else {
                         switch page {
-                        case .days: daysPage
+                        case .days: daysPage(days, seasons: seasons)
                         case .best: bestPage
                         }
                     }
@@ -109,63 +108,69 @@ struct HistoryView: View {
 
     // MARK: Tage
 
-    private var daysPage: some View {
-        List {
-            Section {
-            } header: {
-                SeasonHeader(totals: totals, days: days, season: environment.router.season.resolve(in: seasons)).heroHeader()
-            }
-            let trips = trips
-            if !trips.isEmpty {
-                Section {
-                    ForEach(trips) { trip in
-                        NavigationLink(value: trip) { TripRow(trip: trip, days: days.filter { trip.dayIDs.contains($0.id) }) }
-                            .accessibilityIdentifier("history.trip")
-                    }
-                } header: {
-                    Text("Urlaube").appText(.eyebrow).foregroundStyle(Theme.textPrimary)
-                }
-                .themedRow()
-            }
-            let months = MonthGroup.groups(days) { $0.startDate }
-            ForEach(months) { month in
-                Section {
-                    ForEach(month.items) { day in
-                        NavigationLink(value: day.id) {
-                            DayRow(day: day, relief: totals?.reliefs[day.id] ?? [])
-                        }
-                        .accessibilityIdentifier("history.day")
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button(role: .destructive) { pendingDelete = [day] } label: {
-                                Label("Löschen", systemImage: "trash")
-                            }
-                            .accessibilityIdentifier("history.delete")
-                        }
-                        .contextMenu {
-                            Button("Skitag löschen", systemImage: "trash", role: .destructive) { pendingDelete = [day] }
-                        }
-                    }
-                    .onDelete { offsets in pendingDelete = offsets.map { month.items[$0] } }
-                } header: {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(months.count == 1 ? String(localized: "Alle Skitage") : Self.monthTitle(month.id)).appText(.eyebrow).foregroundStyle(Theme.textPrimary)
-                        Spacer()
-                        // Bei nur einem Monat steht die Summe schon ganz oben
+    private func daysPage(_ days: [SkiDayRecord], seasons: [SkiSeason]) -> some View {
+        // Urlaube des gewählten Winters; Tage im Testmodus zählen nicht.
+        let trips = SkiTrip.all(in: days.filter { $0.mode == .ski }.map { ($0.id, $0.startDate) })
+        let months = MonthGroup.groups(days) { $0.startDate }
+        let looks = PosterLooks.all(days)
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: Spacing.xl) {
+                SeasonHeader(totals: totals, days: days, seasons: seasons, selection: Bindable(environment.router).season)
+                ForEach(months) { month in
+                    VStack(alignment: .leading, spacing: Spacing.m) {
+                        // Bei nur einem Monat steht alles schon ganz oben
                         if months.count > 1 {
-                            Text("\(month.items.count == 1 ? String(localized: "1 Skitag") : String(localized: "\(month.items.count) Skitage")) · \(Format.altitude(month.items.reduce(0) { $0 + ($1.mode == .ski ? $1.descent : 0) }))")
-                                .font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.textSecondary)
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(Self.monthTitle(month.id)).font(.title3.weight(.heavy))
+                                Spacer()
+                                Text(Format.altitude(month.items.reduce(0) { $0 + ($1.mode == .ski ? $1.descent : 0) }))
+                                    .font(.body.weight(.semibold)).monospacedDigit()
+                            }
+                            .foregroundStyle(Theme.textPrimary)
+                            .accessibilityElement(children: .combine)
+                        }
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9, alignment: .top), count: 3), spacing: Spacing.l) {
+                            ForEach(month.items) { day in posterCell(day, look: looks[day.id]) }
                         }
                     }
-                    .accessibilityElement(children: .combine)
                 }
-                .themedRow()
+                if !trips.isEmpty {
+                    VStack(alignment: .leading, spacing: Spacing.s) {
+                        Text("Urlaube").font(.title3.weight(.heavy)).foregroundStyle(Theme.textPrimary)
+                        ForEach(trips) { trip in
+                            NavigationLink(value: trip) {
+                                TripRow(trip: trip, days: days.filter { trip.dayIDs.contains($0.id) })
+                                    .card(padding: Spacing.m, raised: true)
+                            }
+                            .buttonStyle(.pressable)
+                            .accessibilityIdentifier("history.trip")
+                        }
+                    }
+                }
             }
+            .padding(Spacing.l)
         }
-        // Ohne eigenen Hintergrund: Sein Verlauf begänne unter dem Kopf neu, das gäbe eine Kante.
-        .scrollContentBackground(.hidden)
-        .tint(Theme.cobalt)
+        .scrollIndicators(.hidden)
         .accessibilityIdentifier("history.list")
-        .environment(\.editMode, $editMode)
+    }
+
+    /// Im Bearbeiten-Modus löscht ein Tipp (nach Rückfrage), sonst öffnet er den Tag. Gedrückt halten geht immer.
+    @ViewBuilder
+    private func posterCell(_ day: SkiDayRecord, look: DayPoster.Look?) -> some View {
+        let cell = PosterCell(day: day, look: look ?? .init(motif: .firs, height: 0.5, index: 0), isEditing: editMode.isEditing)
+        if editMode.isEditing {
+            Button { pendingDelete = [day] } label: { cell }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("\(PosterText.date(day.startDate)) löschen")
+                .accessibilityIdentifier("history.delete")
+        } else {
+            NavigationLink(value: day.id) { cell }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("history.day")
+                .contextMenu {
+                    Button("Skitag löschen", systemImage: "trash", role: .destructive) { pendingDelete = [day] }
+                }
+        }
     }
 
     private static func monthTitle(_ date: Date) -> String {
@@ -377,13 +382,13 @@ private struct ForceScale: View {
             GeometryReader { geo in
                 let w = geo.size.width
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.field).frame(height: 10)
-                    Capsule().fill(Theme.cobaltSoft).frame(width: w * 0.3 / maxG, height: 10).offset(x: w * 0.3 / maxG)
-                    Capsule().fill(Theme.marker.opacity(0.6)).frame(width: w * 0.4 / maxG, height: 10).offset(x: w * 1.2 / maxG)
+                    Rectangle().fill(Theme.field).frame(height: 10)
+                    Rectangle().fill(Theme.cobaltSoft).frame(width: w * 0.3 / maxG, height: 10).offset(x: w * 0.3 / maxG)
+                    Rectangle().fill(Theme.marker.opacity(0.6)).frame(width: w * 0.4 / maxG, height: 10).offset(x: w * 1.2 / maxG)
                     VStack(spacing: 2) {
                         Text("Du").font(.caption.weight(.heavy)).foregroundStyle(Theme.ink)
-                        Circle().fill(Theme.cobalt).frame(width: 16, height: 16)
-                            .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 2))
+                        Rectangle().fill(Theme.cobalt).frame(width: 16, height: 16)
+                            .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 2))
                     }
                     .offset(x: min(w - 16, w * min(value, maxG) / maxG - 8), y: -10)
                 }
@@ -419,13 +424,13 @@ private struct RecordSticker: View {
                         .font(.footnote.weight(.heavy))
                         .foregroundStyle(Theme.ink)
                         .frame(width: 30, height: 30)
-                        .background(Circle().fill(.white).overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1.5)))
+                        .background(Rectangle().fill(.white).overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 1.5)))
                     Spacer()
                     Image(systemName: "arrow.up.right").font(.caption.weight(.bold)).foregroundStyle(Theme.ink)
                 }
                 Text(title).appText(.eyebrow).foregroundStyle(Theme.ink.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.7)
                 BigNumber(value: value, unit: unit, style: .metric)
-                Text(note).font(.system(.footnote, design: .serif).italic().weight(.semibold)).foregroundStyle(Theme.ink)
+                Text(note).font(.footnote.weight(.semibold)).foregroundStyle(Theme.ink)
                 Text("Abfahrt \(best.run) · \(best.date.formatted(.dateTime.day().month(.abbreviated)))")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(Theme.ink.opacity(0.75))
@@ -467,14 +472,14 @@ struct SeasonPicker: View {
                         Text(title)
                         Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold))
                     }
-                    .font(.subheadline.weight(.bold))
+                    .font(.title3.weight(.semibold))
                     .foregroundStyle(Theme.accentText)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Winter wählen, \(title)")
             } else {
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                Text(title).font(.title3.weight(.semibold)).foregroundStyle(Theme.textPrimary)
             }
             Spacer(minLength: 0)
         }
@@ -482,101 +487,94 @@ struct SeasonPicker: View {
     }
 }
 
-/// Der Winter als Gebirge: die Reliefs der letzten Tage hintereinander, davor die Summen.
+/// „Neun Plakate“: wie viele Skitage der Winter hat, darunter die Summen in einer Zeile und drei Werte.
 private struct SeasonHeader: View {
     let totals: SeasonTotals?
     let days: [SkiDayRecord]
-    /// nil = alle Winter zusammen
-    let season: SkiSeason?
+    let seasons: [SkiSeason]
+    @Binding var selection: SeasonFilter
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
-            range
-                .frame(height: 70)
-                .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 0) {
-                BigNumber(formatted: Format.altitude(totals?.descent ?? 0), style: .hero)
-                HStack(spacing: Spacing.s) {
-                    Text(season.map { "bergab im Winter \($0.name)" } ?? "bergab in allen Wintern")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.textSecondary)
-                    Spacer(minLength: 0)
-                    StickerChip(text: totals.map { $0.days == 1 ? "1 Skitag" : "\($0.days) Skitage" } ?? "–", systemImage: "snowflake")
+                Text(PosterText.count(days.count)).appText(.display)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                HStack(alignment: .firstTextBaseline) {
+                    SeasonPicker(seasons: seasons, selection: $selection).padding(.trailing, Spacing.m)
+                    Text("\(Format.altitude(totals?.descent ?? 0)) bergab").monospacedDigit().foregroundStyle(Theme.redDeep)
                 }
+                .font(.title3.weight(.semibold))
+                .lineLimit(1).minimumScaleFactor(0.7)
             }
-            TileGrid(columns: 3) {
-                StatTile(title: "Abfahrten", value: "\(totals?.runs ?? 0)", systemImage: "figure.skiing.downhill")
-                    .accessibilityIdentifier("stats.runs")
-                StatTile(title: "Lifte", value: "\(totals?.lifts ?? 0)", systemImage: "cablecar")
-                StatTile(title: "Strecke", value: Format.distance(totals?.distance ?? 0), systemImage: "ruler")
-            }
-        }
-        .card()
-        .textCase(nil)
-    }
-
-    /// Bis zu sechs Tage als Kette hintereinander, der jüngste vorne und kräftig.
-    private var range: some View {
-        let recent = days.prefix(6).compactMap { totals?.reliefs[$0.id] }.filter { $0.count > 1 }
-        return ZStack(alignment: .bottom) {
-            ForEach(Array(recent.enumerated().reversed()), id: \.offset) { i, samples in
-                DayRelief(samples: samples, lineWidth: i == 0 ? 2.5 : 1.2, filled: i == 0)
-                    .opacity(i == 0 ? 1 : 0.4 - Double(i) * 0.05)
-                    .padding(.top, CGFloat(i) * 4)
+            HStack(alignment: .top, spacing: Spacing.m) {
+                FigureLabel(value: "\(totals?.runs ?? 0)", title: "Abfahrten").accessibilityIdentifier("stats.runs")
+                FigureLabel(value: "\(totals?.lifts ?? 0)", title: "Lifte")
+                FigureLabel(value: Format.distance(totals?.distance ?? 0), title: "Strecke")
             }
         }
     }
 }
 
-// MARK: - Zeilen
+// MARK: - Plakat je Skitag
 
-private struct DayRow: View {
+/// Welches Motiv ein Tag bekommt: der höchste Tag die Sonne, der schnellste die Skier, der mit den meisten Abfahrten die Gondel,
+/// der erste des Winters den roten Hang. Die übrigen wechseln sich ab.
+enum PosterLooks {
+    static func all(_ days: [SkiDayRecord]) -> [UUID: DayPoster.Look] {
+        let sorted = days.sorted { $0.startDate < $1.startDate }, skiing = sorted.filter { $0.mode == .ski }
+        let best = max(skiing.map(\.descent).max() ?? 1, 1)
+        var special: [UUID: DayPoster.Motif] = [:]
+        if skiing.count > 1 {
+            if let d = skiing.max(by: { $0.descent < $1.descent }) { special[d.id] = .sun }
+            if let d = skiing.filter({ special[$0.id] == nil }).max(by: { $0.maxSpeed < $1.maxSpeed }) { special[d.id] = .skis }
+            if let d = skiing.filter({ special[$0.id] == nil }).max(by: { $0.runCount < $1.runCount }) { special[d.id] = .gondola }
+        }
+        if let d = skiing.first(where: { special[$0.id] == nil }) { special[d.id] = .hill }
+        let rest: [DayPoster.Motif] = [.firs, .hut, .moon, .gondola, .firs]
+        return Dictionary(uniqueKeysWithValues: sorted.enumerated().map { i, d in
+            (d.id, .init(motif: special[d.id] ?? rest[i % rest.count], height: min(max(d.descent / best, 0), 1), index: i))
+        })
+    }
+}
+
+private struct PosterCell: View {
     let day: SkiDayRecord
-    let relief: [DayRelief.Sample]
-
-    private var locale: Locale { Locale(identifier: "de_AT") }
+    let look: DayPoster.Look
+    let isEditing: Bool
 
     var body: some View {
-        HStack(spacing: Spacing.m) {
-            VStack(spacing: -2) {
-                Text(day.startDate.formatted(.dateTime.day()))
-                    .font(.system(.title2, weight: .heavy).width(.expanded))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.onAccent)
-                Text(day.startDate.formatted(.dateTime.month(.abbreviated).locale(locale)))
-                    .font(.caption2.weight(.bold))
-                    .textCase(.uppercase)
-                    .foregroundStyle(Theme.onAccent)
-            }
-            .frame(width: 52, height: 52)
-            .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).fill(Theme.cobalt)
-                .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5)))
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(day.startDate.formatted(.dateTime.weekday(.wide).locale(locale)))
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(Theme.textPrimary)
-                    if day.mode == .walkingTest {
-                        Text("Test beim Gehen").font(.caption.weight(.bold)).foregroundStyle(Theme.accentText)
+        VStack(alignment: .leading, spacing: 3) {
+            DayPoster(look: look)
+                .aspectRatio(120 / 150, contentMode: .fit)
+                .overlay(alignment: .topTrailing) {
+                    if isEditing {
+                        Image(systemName: "trash.fill").font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                            .frame(width: 34, height: 34).background(Theme.night)
                     }
                 }
-                Text("\(Format.runs(day.runCount)) · \(Format.altitude(day.descent))")
-                    .font(.caption.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Text(Format.speed(day.maxSpeed))
-                    .font(.caption.weight(.bold))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.accentText)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 2) { date; Spacer(minLength: 2); height }
+                VStack(alignment: .leading, spacing: 0) { date; height }
             }
-            Spacer(minLength: Spacing.s)
-            DayRelief(samples: relief, lineWidth: 1.8)
-                .frame(width: 84, height: 40)
+            .foregroundStyle(Theme.textPrimary)
+            .lineLimit(1)
         }
-        .padding(.vertical, Spacing.xs)
-        .accessibilityElement(children: .combine)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(day.startDate.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_AT"))))
+        .accessibilityValue("\(Format.runs(day.runCount)), \(Format.altitude(day.descent)) bergab, \(Format.speed(day.maxSpeed))")
+    }
+
+    private var date: some View {
+        Text(day.startDate.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "de_AT")))).font(.subheadline.weight(.medium))
+    }
+
+    /// Ohne Einheit, sonst passt es nicht neben das Datum; Höhenmeter stehen oben im Kopf erklärt.
+    private var height: some View {
+        Text(day.mode == .walkingTest ? String(localized: "Test") : Int(day.descent.rounded()).formatted(.number.locale(Locale(identifier: "de_DE"))))
+            .font(.subheadline.weight(.heavy)).monospacedDigit()
     }
 }
 
@@ -639,7 +637,7 @@ struct RecordTile: View {
     }
 }
 
-/// Ein Rekord als Liftticket: Abriss links mit Symbol, rechts Titel, Wert und Datum.
+/// Der wichtigste Rekord: links rot das Symbol, rechts Titel, Wert und Datum.
 struct RecordTicket: View {
     let entry: RecordBook.Entry
 
@@ -652,14 +650,10 @@ struct RecordTicket: View {
         HStack(spacing: 0) {
             Image(systemName: icon)
                 .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(Theme.cobalt)
+                .foregroundStyle(.white)
                 .frame(width: 64)
                 .frame(maxHeight: .infinity)
-                .background(Theme.cobaltSoft)
-            Rectangle()
-                .fill(.clear)
-                .frame(width: 1)
-                .overlay(Rectangle().stroke(Theme.ink.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+                .background(Theme.red)
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text(title)
                     .font(.footnote.weight(.semibold))
@@ -679,22 +673,7 @@ struct RecordTicket: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .background(Theme.surfaceRaised)
-        .clipShape(TicketShape(notchX: 64, radius: Radius.m), style: FillStyle(eoFill: true))
-        .overlay(TicketShape(notchX: 64, radius: Radius.m).stroke(Theme.outline, lineWidth: 1.5))
-    }
-}
-
-/// Rechteck mit abgerundeten Ecken und zwei halbrunden Kerben an der Abrisslinie.
-private struct TicketShape: Shape {
-    let notchX: CGFloat
-    let radius: CGFloat
-    var notch: CGFloat = 6
-
-    func path(in rect: CGRect) -> Path {
-        var p = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
-        p.addEllipse(in: CGRect(x: rect.minX + notchX - notch, y: rect.minY - notch, width: notch * 2, height: notch * 2))
-        p.addEllipse(in: CGRect(x: rect.minX + notchX - notch, y: rect.maxY - notch, width: notch * 2, height: notch * 2))
-        return p
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.night).frame(height: Sticker.bar) }   // antippbar
     }
 }
 

@@ -17,6 +17,8 @@ struct DayDetailView: View {
     @State private var standing: DayStanding?
     @State private var jumps = DayJumps()
     /// Pisten des Tages ohne Bewertung.
+    /// Dasselbe Plakat wie im Verlauf
+    @State private var look: DayPoster.Look?
     @State private var toRate: [String] = []
     @State private var sharing = false
     @State private var editing = false
@@ -82,6 +84,11 @@ struct DayDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
+            // Die Leiste ist durchsichtig: Auf der Karte braucht das Datum eine eigene Fläche.
+            ToolbarItem(placement: .principal) {
+                Text(PosterText.date(day.startDate)).font(.body.weight(.semibold)).foregroundStyle(Theme.night)
+                    .padding(.horizontal, Spacing.s).padding(.vertical, 5).background(Theme.paper)
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button { closePiste { sharing = true } } label: { Label("Teilen", systemImage: "square.and.arrow.up") }
                     .accessibilityIdentifier("detail.share")
@@ -156,6 +163,7 @@ struct DayDetailView: View {
         points = track.points
         altitudeSpans = track.spans
         let season = SkiSeason(containing: day.startDate)
+        look = PosterLooks.all(((try? environment.repository.allDays()) ?? []).filter { !$0.isActive && SkiSeason(containing: $0.startDate) == season })[day.id]
         let others = ((try? environment.repository.allDays()) ?? []).filter {
             $0.id != day.id && !$0.isActive && $0.mode == .ski && SkiSeason(containing: $0.startDate) == season
         }
@@ -282,9 +290,10 @@ struct DayDetailView: View {
     @ViewBuilder
     private func overview(_ segments: [Segment], _ summary: DaySummary, _ resort: Resort?) -> some View {
         VStack(alignment: .leading, spacing: Spacing.l) {
-            HStack(alignment: .bottom) {
+            HStack(alignment: .bottom, spacing: Spacing.m) {
+                if let look { DayPoster(look: look).frame(width: 76, height: 95) }
                 VStack(alignment: .leading, spacing: 0) {
-                    BigNumber(formatted: Format.altitude(day.descent), style: .hero)
+                    BigNumber(formatted: Format.altitude(day.descent), style: .display)
                     Text("bergab")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.textSecondary)
@@ -316,7 +325,7 @@ struct DayDetailView: View {
                     SegmentTimeline(segments: segments)
                     ForEach(SegmentKind.allCases.filter { summary.time($0) >= 60 }, id: \.self) { kind in
                         HStack(spacing: Spacing.s) {
-                            Circle().fill(kind.color).frame(width: 10, height: 10)
+                            Rectangle().fill(kind.color).frame(width: 10, height: 10)
                             Text(kind.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textPrimary)
                             Spacer()
                             Text(Format.hoursMinutes(summary.time(kind))).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(Theme.textPrimary)
@@ -414,7 +423,7 @@ private struct DayPanel<Header: View, Content: View>: View {
         let h = min(max(base - drag, height * 0.18), height * 0.95)
         VStack(spacing: 0) {
             VStack(spacing: Spacing.s) {
-                Capsule().fill(Theme.ink).frame(width: 44, height: 5).padding(.top, Spacing.s)
+                Rectangle().fill(Theme.ink).frame(width: 44, height: 5).padding(.top, Spacing.s)
                 header
             }
             .contentShape(Rectangle())
@@ -468,7 +477,7 @@ private struct RunFloatCard: View {
                         Text(piste.title).font(.caption.weight(.bold)).lineLimit(1)
                     }
                     .padding(.horizontal, Spacing.s).frame(height: 26)
-                    .background(Capsule().fill(Theme.field))
+                    .background(Rectangle().fill(Theme.field))
                 }
                 Button(action: onClose) { Image(systemName: "xmark") }
                     .buttonStyle(RoundIconButtonStyle(size: 40))
@@ -607,7 +616,7 @@ struct DayRunsCards: View {
                 if let resort {
                     let pistes = summary.pisteCounts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }
                     FlowChips(items: pistes.map { (key: $0.key, title: resort.piste(forGroup: $0.key)?.ref ?? resort.title(forGroup: $0.key),
-                                                   color: resort.piste(forGroup: $0.key)?.difficulty.mapColor ?? Theme.cobalt, count: $0.value) }) { key in
+                                                   color: resort.piste(forGroup: $0.key)?.difficulty.mapColor ?? Theme.glacierDeep, count: $0.value) }) { key in
                         if let p = resort.piste(forGroup: key) { onSelect(.piste(p)) }
                     }
                     .accessibilityElement(children: .contain)
@@ -632,9 +641,9 @@ private struct SegmentCard: View {
                 .font(.system(.headline, weight: .heavy).width(.expanded))
                 .foregroundStyle(segment.kind == .run ? Theme.onFill(piste?.difficulty.mapColor ?? Theme.cobalt) : Theme.marker)
                 .frame(width: 40, height: 40)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .background(Rectangle()
                     .fill(segment.kind == .run ? (piste?.difficulty.mapColor ?? Theme.cobalt) : Theme.ink)
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5)))
+                    .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 1.5)))
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
@@ -683,8 +692,8 @@ private struct FlowChips: View {
                     .foregroundStyle(Theme.onFill(item.color))
                     .frame(maxWidth: .infinity)
                     .frame(height: 52)
-                    .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).fill(item.color)
-                        .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5)))
+                    .background(Rectangle().fill(item.color)
+                        .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 1.5)))
                 }
                 .buttonStyle(.pressable)
             }
@@ -834,7 +843,7 @@ struct PisteComparisonRow: View {
             Spacer(minLength: 0)
         }
         .padding(Spacing.m)
-        .background(c.isBest ? Theme.markerSoft : Theme.cobaltSoft, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+        .background(c.isBest ? Theme.markerSoft : Theme.cobaltSoft, in: Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("run.comparison")
     }

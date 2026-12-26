@@ -49,7 +49,7 @@ struct MapAttribution: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, Spacing.s).padding(.vertical, Spacing.xs)
-            .background(Theme.surface, in: Capsule())
+            .background(Theme.surface, in: Rectangle())
             .padding(.bottom, Spacing.s)
             .accessibilityIdentifier("map.attribution")
     }

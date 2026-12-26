@@ -37,10 +37,10 @@ struct StatCell: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.m)
         .padding(.vertical, Spacing.s + 2)
-        .background(highlight == nil ? Theme.field : Theme.markerSoft, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+        .background(highlight == nil ? Theme.field : Theme.markerSoft, in: Rectangle())
         .overlay {
             if highlight != nil {
-                RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5)
+                Rectangle().strokeBorder(Theme.outline, lineWidth: 1.5)
             }
         }
         .accessibilityElement(children: .combine)
@@ -85,34 +85,32 @@ struct GroupPicker<Value: Hashable>: View {
     @Namespace private var ns
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             ForEach(options, id: \.value) { option in
                 let selected = option.value == selection
                 Button {
                     withAnimation(Motion.bouncy) { selection = option.value }
                 } label: {
                     Text(option.title)
-                        .font(.system(.footnote, weight: .bold))
+                        .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                        .foregroundStyle(selected ? Theme.onAccent : Theme.textSecondary)
+                        .foregroundStyle(selected ? Theme.onAccent : Theme.textPrimary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 40)
+                        .frame(height: 44)
                         .background {
                             if selected {
-                                Capsule().fill(Theme.cobalt)
-                                    .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1.5))
+                                Rectangle().fill(Theme.cobalt)
                                     .matchedGeometryEffect(id: "sel", in: ns)
                             }
                         }
-                        .contentShape(Capsule())
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(4)
-        .background(Theme.field, in: Capsule())
+        .background(Theme.surface)
         .sensoryFeedback(.selection, trigger: selection)
     }
 }

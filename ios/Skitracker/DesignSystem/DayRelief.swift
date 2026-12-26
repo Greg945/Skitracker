@@ -31,8 +31,7 @@ struct DayRelief: View {
                 for s in samples { area.addLine(to: pt(s)) }
                 area.addLine(to: CGPoint(x: pt(samples[samples.count - 1]).x, y: size.height))
                 area.closeSubpath()
-                ctx.fill(area, with: .linearGradient(Gradient(colors: [Theme.cobaltSoft, Theme.cobaltSoft.opacity(0.2)]),
-                                                     startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+                ctx.fill(area, with: .color(Theme.ice))
             }
             // Linie stückweise nach Abschnitt gefärbt
             var i = 0
@@ -47,7 +46,7 @@ struct DayRelief: View {
                     j += 1
                 }
                 ctx.stroke(line, with: .color(Self.color(kind)),
-                           style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
+                           style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt, lineJoin: .miter))
                 i = min(j, samples.count - 1)
                 if j >= samples.count { break }
             }

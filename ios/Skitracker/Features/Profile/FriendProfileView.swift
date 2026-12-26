@@ -149,7 +149,7 @@ struct HeadToHeadCard: View {
                         ZStack {
                             Rectangle().fill(Theme.stroke).frame(width: 2).position(x: half, y: 6)
                             if let ahead = row.mineAhead {
-                                Capsule()
+                                Rectangle()
                                     .fill(ahead ? Theme.cobalt : Color(hexString: friend.color))
                                     .frame(width: max(8, half * rel), height: 10)
                                     .position(x: ahead ? half - max(8, half * rel) / 2 : half + max(8, half * rel) / 2, y: 6)

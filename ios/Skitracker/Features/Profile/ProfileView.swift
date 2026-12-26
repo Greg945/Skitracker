@@ -51,7 +51,7 @@ struct ProfileView: View {
 
 // MARK: - Avatar
 
-/// Runder Sticker mit Anfangsbuchstabe in der Farbe des Fahrers.
+/// Farbquadrat mit Anfangsbuchstabe in der Farbe des Fahrers.
 struct AvatarSticker: View {
     let initial: String
     let color: String
@@ -63,10 +63,7 @@ struct AvatarSticker: View {
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background {
-                ZStack {
-                    Circle().fill(Theme.hardShadow).offset(x: 2.5, y: 2.5)
-                    Circle().fill(Color(hexString: color)).overlay(Circle().strokeBorder(Theme.outline, lineWidth: Sticker.border))
-                }
+                Rectangle().fill(Color(hexString: color))
             }
             .accessibilityHidden(true)
     }
@@ -111,9 +108,9 @@ private struct MePage: View {
                 if editing { HStack(spacing: Spacing.s) {
                     ForEach(CrewStore.palette, id: \.self) { hex in
                         Button { withAnimation(Motion.bouncy) { crew.myColor = hex } } label: {
-                            Circle().fill(Color(hexString: hex))
+                            Rectangle().fill(Color(hexString: hex))
                                 .frame(width: 32, height: 32)
-                                .overlay(Circle().strokeBorder(Theme.outline, lineWidth: hex == crew.myColor ? 3 : 1))
+                                .overlay(Rectangle().strokeBorder(hex == crew.myColor ? Theme.ice : .clear, lineWidth: 5))
                                 .scaleEffect(hex == crew.myColor ? 1.15 : 1)
                         }
                         .frame(minWidth: 44, minHeight: 44)
@@ -232,8 +229,8 @@ private struct LeaderboardCard: View {
                 .font(.system(.headline, weight: .heavy).width(.expanded))
                 .foregroundStyle(i == 1 ? Theme.onAccent : Theme.ink)
                 .frame(width: 32, height: 32)
-                .background(Circle().fill(i == 0 ? Theme.marker : i == 1 ? Theme.cobalt : Theme.field)
-                    .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1.5)))
+                .background(Rectangle().fill(i == 0 ? Theme.marker : i == 1 ? Theme.cobalt : Theme.field)
+                    .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 1.5)))
             AvatarSticker(initial: rider.initial, color: rider.color, size: 30)
             Text(isMe ? String(localized: "Du") : rider.name)
                 .font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
@@ -245,7 +242,7 @@ private struct LeaderboardCard: View {
         }
         .padding(.horizontal, Spacing.s)
         .frame(minHeight: 48)
-        .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).fill(isMe ? Theme.cobaltSoft : .clear))
+        .background(Rectangle().fill(isMe ? Theme.cobaltSoft : .clear))
         .contentShape(Rectangle())
     }
 }

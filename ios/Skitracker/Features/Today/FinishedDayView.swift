@@ -15,21 +15,13 @@ struct FinishedDayView: View {
 
     var body: some View {
         ScrollView {
+            DayPosterHeader(day: day, resort: environment.resort(id: day.resortID)?.manifest.name,
+                            title: highlights?.isFirstDay == true ? String(localized: "Dein erster Skitag") : nil)
             VStack(alignment: .leading, spacing: Spacing.l) {
-                Text(highlights?.isFirstDay == true ? "Dein erster Skitag!" : "Das war dein Tag")
-                    .appText(.display).foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1).minimumScaleFactor(0.6)   // zweizeilig wäre der Strich breiter als das letzte Wort
-                    .markerMark()
-                    .accessibilityIdentifier("finished.title")
-                VStack(alignment: .leading, spacing: 0) {
-                    BigNumber(formatted: Format.altitude(day.descent), style: .hero)
-                    Text("bergab").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
-                }
                 if relief.count > 1 { DayRelief(samples: relief, lineWidth: 2.5).frame(height: 90).accessibilityHidden(true) }
-                TileGrid(columns: 3) {
-                    StatTile(title: "Abfahrten", value: "\(day.runCount)")
-                    StatTile(title: "Spitze", value: Format.speed(day.maxSpeed))
+                TileGrid(columns: 2) {
                     StatTile(title: "Strecke", value: Format.distance(day.distance))
+                    StatTile(title: "Dauer", value: Format.hoursMinutes((day.endDate ?? day.startDate).timeIntervalSince(day.startDate)))
                 }
                 if let h = highlights {
                     if !h.records.isEmpty { records(h.records) }
@@ -57,6 +49,7 @@ struct FinishedDayView: View {
             }
             .padding(Spacing.l)
         }
+        .ignoresSafeArea(edges: .top)
         .background { AppBackground() }
         .presentationDragIndicator(.visible)
         .sheet(isPresented: $sharing) { ShareDayView(day: day) }
@@ -111,9 +104,9 @@ struct FinishedDayView: View {
                     let piste = environment.defaultResort?.piste(forGroup: key)
                     Text(piste?.ref ?? "?")
                         .font(.system(.subheadline, weight: .heavy).width(.expanded))
-                        .foregroundStyle(Theme.onFill(piste?.difficulty.mapColor ?? Theme.cobalt))
+                        .foregroundStyle(Theme.onFill(piste?.difficulty.mapColor ?? Theme.glacierDeep))
                         .frame(maxWidth: .infinity, minHeight: 40)
-                        .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).fill(piste?.difficulty.mapColor ?? Theme.cobalt))
+                        .background(Rectangle().fill(piste?.difficulty.mapColor ?? Theme.glacierDeep))
                         .accessibilityLabel(piste?.title ?? "Piste")
                 }
             }
@@ -140,6 +133,52 @@ struct FinishedDayView: View {
                 .accessibilityIdentifier("finished.trim")
         }
         .card()
+    }
+}
+
+/// Der Tag als großes Plakat: Ort und Datum am Himmel, darunter auf Papier die Höhenmeter.
+struct DayPosterHeader: View {
+    let day: SkiDayRecord
+    let resort: String?
+    var title: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .topLeading) {
+                PosterScene(motif: .gondola(0.18), clear: 150)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(PosterText.place(resort))
+                        .font(.custom(PosterFont.family, size: 84, relativeTo: .largeTitle).weight(.heavy)).tracking(-2.5)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("finished.title")
+                    Text(title.map { "\($0), \(PosterText.date(day.startDate))" } ?? PosterText.date(day.startDate))
+                        .font(.title2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                        .padding(.top, -10)
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, Spacing.l)
+                .padding(.top, Spacing.xl)
+            }
+            .frame(height: 470)
+            HStack(alignment: .center) {
+                Text(Int(day.descent.rounded()).formatted(.number.locale(Locale(identifier: "de_DE"))))
+                    .font(.custom(PosterFont.family, size: 80, relativeTo: .largeTitle).weight(.heavy)).tracking(-3)
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                    .padding(.vertical, -14)
+                Spacer(minLength: Spacing.s)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text("Höhenmeter")
+                    Text(Format.runs(day.runCount))
+                    Text(Format.speed(day.maxSpeed))
+                }
+                .font(.body.weight(.semibold)).monospacedDigit().fixedSize()
+            }
+            .foregroundStyle(Theme.night)
+            .padding(.horizontal, Spacing.l).padding(.vertical, Spacing.m)
+            .background(Theme.paper)
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 

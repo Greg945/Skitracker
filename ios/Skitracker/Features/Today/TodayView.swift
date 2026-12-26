@@ -43,8 +43,12 @@ struct TodayView: View {
         NavigationStack {
             GeometryReader { geo in
                 ZStack(alignment: .bottom) {
-                    mapLayer
-                        .ignoresSafeArea()
+                    if isPoster {
+                        TodayPoster(top: Self.topBarHeight, safeTop: geo.safeAreaInsets.top, bottom: geo.size.height - boardTop).ignoresSafeArea(edges: .bottom)
+                    } else {
+                        mapLayer
+                            .ignoresSafeArea()
+                    }
                     // Oben und unten getrennt: Eine hohe Tafel (große Schrift, kleines iPhone) legt sich über die Kartenknöpfe,
                     // statt mit „Skitag starten“ unter die Tab-Leiste zu rutschen.
                     VStack(spacing: 0) {
@@ -66,14 +70,12 @@ struct TodayView: View {
                         if fullScreen {
                             if let attribution { MapAttribution(text: attribution).padding(.horizontal, Spacing.m) }
                         } else {
-                            TodayBoard(size: $boardSize, maxHeight: min(geo.size.height * 0.62, geo.size.height - Self.topBarHeight - TodayBoard.fixedHeight), attribution: attribution) {
+                            TodayBoard(size: $boardSize, maxHeight: min(geo.size.height * 0.62, geo.size.height - Self.topBarHeight - TodayBoard.fixedHeight), attribution: attribution, poster: isPoster) {
                                 confirmStop = true
                             } onOpenRuns: {
                                 openRuns = true
                             }
                             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("today")).minY.rounded() } action: { boardTop = $0 }
-                            .padding(.horizontal, Spacing.m)
-                            .padding(.bottom, Spacing.s)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                             .hidden(behindSheet: selection != nil)
                         }
@@ -82,7 +84,7 @@ struct TodayView: View {
             }
             .coordinateSpace(.named("today"))
             .toolbar(.hidden, for: .navigationBar)
-            .toolbar(fullScreen ? .hidden : .automatic, for: .tabBar)
+            .onChange(of: fullScreen) { _, full in withAnimation(Motion.enter) { environment.router.hidesTabBar = full } }
             .sensoryFeedback(.selection, trigger: fullScreen)
             .navigationDestination(isPresented: $openRuns) { LiveDayView() }
             .animation(Motion.enter, value: environment.navigation.isActive)
@@ -117,6 +119,16 @@ struct TodayView: View {
             }
             // Start und Ende eines Skitags gehören zur Tafel (auch wenn Siri oder die Automatik sie auslöst).
             .onChange(of: tracking.state) { boardSize = .normal; fullScreen = false }
+            .onChange(of: environment.router.mapMode) { _, mode in if mode == .poster { fullScreen = false; selection = nil } }
+            .onAppear { if UserDefaults.standard.string(forKey: "mapSelect") != nil { environment.router.mapMode = .map } }
+            .onAppear { environment.crew.startLive() }
+            .onDisappear { environment.crew.stopLive() }
+            .onChange(of: tracking.trackRevision) { feedNavigation() }
+            .onChange(of: environment.compass.location) { feedNavigation() }
+            .onChange(of: environment.navigation.isActive) { _, active in
+                // Ohne Aufnahme liefert der Kompass den Standort für die Führung.
+                if active { environment.compass.start() } else { environment.compass.stop() }
+            }
             .task { await environment.status.refresh() }
         }
     }
@@ -124,6 +136,8 @@ struct TodayView: View {
     private var finishedDay: SkiDayRecord? {
         tracking.finishedDayID.flatMap { id in days.first { $0.id == id } }
     }
+
+    private var isPoster: Bool { environment.router.mapMode == .poster || environment.defaultResort == nil }
 
     // MARK: Karte
 
@@ -139,14 +153,6 @@ struct TodayView: View {
                 }
             }
             .task(id: selectedDay?.id) { await loadDayTrack() }
-            .onAppear { environment.crew.startLive() }
-            .onDisappear { environment.crew.stopLive() }
-            .onChange(of: tracking.trackRevision) { feedNavigation() }
-            .onChange(of: environment.compass.location) { feedNavigation() }
-            .onChange(of: environment.navigation.isActive) { _, active in
-                // Ohne Aufnahme liefert der Kompass den Standort für die Führung.
-                if active { environment.compass.start() } else { environment.compass.stop() }
-            }
             .onChange(of: finishedDay?.id) { applyTestSelection(resort) }
             .elementSheet($selection, resort: resort, marker: $profileMarker)
             .onChange(of: selection) { _, new in highlight = new.map { MapHighlight($0, resort: resort) } }
@@ -180,16 +186,13 @@ struct TodayView: View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             HStack(spacing: Spacing.s) {
                 if environment.defaultResort != nil {
-                    GroupPicker(selection: mode, options: [(.map, String(localized: "Karte")), (.plan, String(localized: "Pistenplan"))])
-                        .frame(maxWidth: 250)
-                        .background(Theme.surface, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: Sticker.border))
+                    GroupPicker(selection: mode, options: [(.poster, String(localized: "Plakat")), (.map, String(localized: "Karte")), (.plan, String(localized: "Pistenplan"))])
                         .accessibilityIdentifier("today.mapMode")
                 }
-                Spacer(minLength: 0)
+                if isPoster { EmergencyButton() }
                 if !fullScreen, selection == nil { SettingsButton(floating: true) }
             }
-            if environment.defaultResort != nil {
+            if !isPoster {
                 HStack(alignment: .top, spacing: Spacing.s) {
                     EmergencyButton()
                     VStack(alignment: .leading, spacing: Spacing.s) {
@@ -322,7 +325,7 @@ struct TodayView: View {
     }
 
     private var attribution: String? {
-        guard environment.defaultResort != nil else { return nil }
+        guard !isPoster else { return nil }
         if environment.router.mapMode == .plan { return PistePlanView.attribution() }
         return environment.mapSettings.onlineDetail ? MapAttribution.online : MapAttribution.short
     }

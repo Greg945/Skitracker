@@ -44,7 +44,7 @@ struct ElementHeroCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Spacing.m)
                     .padding(.vertical, Spacing.s)
-                    .background(sunDay.windows.isEmpty ? Theme.field : Theme.marker, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+                    .background(sunDay.windows.isEmpty ? Theme.field : Theme.marker, in: Rectangle())
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("map.detail.sun")
             }
@@ -140,13 +140,13 @@ struct ElementHeroCard: View {
                     .minimumScaleFactor(0.5)
                     .padding(Spacing.xs)
                     .frame(width: 52, height: 52)
-                    .background(Circle().fill(p.difficulty.mapColor).overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1.5)))
+                    .background(Rectangle().fill(p.difficulty.mapColor).overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 1.5)))
             case .lift:
                 Image(systemName: "cablecar")
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(Theme.marker)
                     .frame(width: 52, height: 52)
-                    .background(Circle().fill(Theme.ink))
+                    .background(Rectangle().fill(Theme.ink))
             }
         }
     }

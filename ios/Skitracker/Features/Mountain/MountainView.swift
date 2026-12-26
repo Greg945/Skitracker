@@ -42,7 +42,7 @@ struct MountainView: View {
             Group {
                 if let resort = environment.defaultResort {
                     VStack(spacing: 0) {
-                        TabHeader(title: String(localized: "Berg"), subtitle: resort.manifest.name,
+                        TabHeader(title: String(localized: "Berg"), subtitle: PosterText.place(resort.manifest.name),
                                   doodle: router.mountainPage.doodle, doodleBlob: Theme.violetSoft, page: $router.mountainPage,
                                   pages: [(.overview, String(localized: "Übersicht"), "mountain.2.fill"),
                                           (.pistes, String(localized: "Pisten & Lifte"), "flag.checkered"),
@@ -200,7 +200,7 @@ private struct PistesPage: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(resort.title(forGroup: key)).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                                 GeometryReader { geo in
-                                    Capsule().fill(Theme.cobalt)
+                                    Rectangle().fill(Theme.cobalt)
                                         .frame(width: max(6, geo.size.width * Double(count) / Double(maxCount)), height: 6)
                                 }
                                 .frame(height: 6)
@@ -233,7 +233,7 @@ private struct PistesPage: View {
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, Spacing.s).padding(.vertical, 4)
-                        .background(Capsule().fill(Theme.marker))
+                        .background(Rectangle().fill(Theme.marker))
                         .accessibilityIdentifier("pistes.milestone")
                 }
             }
@@ -348,9 +348,9 @@ private struct PistesPage: View {
                     .foregroundStyle(item.driven ? Theme.onFill(item.difficulty.mapColor) : Theme.textSecondary)
                     .frame(maxWidth: .infinity)
                     .frame(height: 60)
-                    .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous)
+                    .background(Rectangle()
                         .fill(item.driven ? item.difficulty.mapColor : Theme.surface)
-                        .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous)
+                        .overlay(Rectangle()
                             .strokeBorder(item.driven ? Theme.outline : Theme.stroke, lineWidth: 1.5)))
                 }
                 .buttonStyle(.pressable)
@@ -541,8 +541,8 @@ struct NavigatePage: View {
                     }
                 }
                 .padding(Spacing.m)
-                .background(Theme.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1.5))
+                .background(Theme.surface, in: Rectangle())
+                .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 1.5))
                 if failed {
                     Banner(text: failedTour ? String(localized: "In dieser Zeit geht sich keine neue Piste aus. Probier mehr Zeit oder ein anderes Können.")
                            : String(localized: "Kein Weg gefunden. Probier ein anderes Können."), systemImage: "exclamationmark.triangle", tint: Theme.danger)
@@ -599,7 +599,7 @@ struct NavigatePage: View {
                             PisteDot(color: color, size: 16).frame(width: 30)
                         } else {
                             Image(systemName: d.systemImage).font(.footnote.weight(.bold)).foregroundStyle(Theme.accentText)
-                                .frame(width: 30, height: 30).background(Circle().fill(Theme.cobaltSoft))
+                                .frame(width: 30, height: 30).background(Rectangle().fill(Theme.cobaltSoft))
                         }
                         Text(d.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                         Spacer(minLength: 0)
@@ -743,8 +743,8 @@ private struct RoutePreview: View {
             ResortMap(resort: resort, track: previewTrack, fitToTrack: true, embedded: true,
                       overlays: MapOverlays(route: route.line))
                 .frame(height: 220)
-                .clipShape(RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5))
+                .clipShape(Rectangle())
+                .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 1.5))
             TileGrid(columns: 3) {
                 StatTile(title: "Zeit", value: "\(Int((route.time / 60).rounded())) min", systemImage: "clock")
                 StatTile(title: "Strecke", value: Format.distance(route.distance), systemImage: "ruler")
@@ -812,7 +812,7 @@ struct RouteStepRow: View {
                 .font(.headline.weight(.heavy))
                 .foregroundStyle(Theme.ink)
                 .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(step.kind == .lift ? Theme.marker : Theme.field))
+                .background(Rectangle().fill(step.kind == .lift ? Theme.marker : Theme.field))
             VStack(alignment: .leading, spacing: 2) {
                 Text(step.instruction).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                 HStack(spacing: Spacing.xs) {

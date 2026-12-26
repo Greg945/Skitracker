@@ -138,7 +138,7 @@ private struct ChannelCard: View {
         let stats = frame.stats[safe: index] ?? ChannelStats()
         VStack(alignment: .leading, spacing: Spacing.s) {
             HStack(alignment: .firstTextBaseline) {
-                Circle().fill(color).frame(width: 8, height: 8)
+                Rectangle().fill(color).frame(width: 8, height: 8)
                 Text(channel.name).appText(.eyebrow).foregroundStyle(Theme.textSecondary)
                 Spacer()
                 Text(LabFormat.value(frame.latest[safe: index], channel))

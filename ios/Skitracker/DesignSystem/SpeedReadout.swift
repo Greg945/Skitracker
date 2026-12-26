@@ -13,7 +13,7 @@ struct SpeedReadout: View {
         HStack(alignment: .lastTextBaseline, spacing: Spacing.s) {
             Text("\(kmh)")
                 .appText(.speed)
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.red)
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(kmh)))
                 .animation(Motion.quick, value: kmh)
@@ -34,7 +34,7 @@ struct SpeedReadout: View {
                     .fixedSize()
                     .padding(.horizontal, Spacing.s)
                     .padding(.vertical, 2)
-                    .background(Capsule().fill(Theme.marker))
+                    .background(Rectangle().fill(Theme.marker))
             }
         }
         .accessibilityElement(children: .ignore)

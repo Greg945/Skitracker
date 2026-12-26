@@ -89,7 +89,7 @@ struct SegmentTabs<Value: Hashable>: View {
     }
 
     private func row(icons: Bool, fill: Bool) -> some View {
-        HStack(spacing: Spacing.s) {
+        HStack(spacing: 0) {
             ForEach(Array(options.enumerated()), id: \.offset) { index, option in
                 let selected = option.value == selection
                 Button {
@@ -100,24 +100,18 @@ struct SegmentTabs<Value: Hashable>: View {
                             Image(systemName: image).font(.caption.weight(.bold))
                         }
                         Text(option.title)
-                            .font(.system(.subheadline, weight: .bold))
+                            .font(.body.weight(.semibold))
                             .lineLimit(1)
                             .fixedSize()
                     }
-                    .foregroundStyle(selected ? Theme.onAccent : Theme.textSecondary)
+                    .foregroundStyle(selected ? Theme.onAccent : Theme.textPrimary)
                     .padding(.horizontal, Spacing.m)
                     .frame(maxWidth: fill ? .infinity : nil)
                     .frame(height: 44)
                     .background {
-                        if selected {
-                            CapsuleSticker(fill: Theme.cobalt, offset: 2.5)
-                                .matchedGeometryEffect(id: "pill", in: ns)
-                        } else {
-                            Capsule().fill(Theme.surface)
-                                .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1.5))
-                        }
+                        if selected { Rectangle().fill(Theme.night).matchedGeometryEffect(id: "pill", in: ns) }
                     }
-                    .contentShape(Capsule())
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel(option.title)
@@ -154,7 +148,7 @@ struct MiniChartView: View {
             let maxV = max(values.max() ?? 1, 0.0001)
             HStack(alignment: .bottom, spacing: 2) {
                 ForEach(Array(values.enumerated()), id: \.offset) { i, v in
-                    RoundedRectangle(cornerRadius: 1.5)
+                    Rectangle()
                         .fill(i == highlight ? Theme.ink : tint.opacity(highlight == nil ? 0.85 : 0.45))
                         .frame(height: max(3, 22 * v / maxV))
                 }
@@ -195,7 +189,7 @@ struct MiniChartView: View {
             GeometryReader { geo in
                 HStack(spacing: 3) {
                     ForEach(Array(values.enumerated()), id: \.offset) { i, v in
-                        Capsule()
+                        Rectangle()
                             .fill(colors[i % colors.count])
                             .frame(width: max(4, (geo.size.width - 3 * Double(values.count - 1)) * v / total))
                     }
@@ -265,7 +259,7 @@ struct StatTile: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(Spacing.m)
         .background { StickerShape(radius: Radius.m, raised: action != nil) }
-        .contentShape(RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }
@@ -329,7 +323,7 @@ struct PercentRing: View {
         ZStack {
             Circle().stroke(Theme.cobaltSoft, lineWidth: lineWidth)
             Circle().trim(from: 0, to: max(0.001, min(shown, 1)))
-                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
                 .rotationEffect(.degrees(-90))
             Circle().strokeBorder(Theme.outline, lineWidth: 1.5)
                 .padding(-lineWidth / 2)
@@ -370,8 +364,8 @@ struct ColorBars: View {
                     ForEach(items) { item in
                         let w = max(18, (geo.size.width - Spacing.xs * Double(items.count - 1)) * Double(item.total) / Double(total))
                         ZStack(alignment: .leading) {
-                            Capsule().fill(item.color.opacity(0.18))
-                            Capsule().fill(item.color)
+                            Rectangle().fill(item.color.opacity(0.18))
+                            Rectangle().fill(item.color)
                                 .frame(width: w * Double(item.done) / Double(max(item.total, 1)))
                         }
                         .frame(width: w, height: 10)
@@ -416,16 +410,8 @@ struct StickerChip: View {
 }
 
 extension View {
-    /// Handgezogener Marker-Strich hinter einem Text (Überschriften, Bestwerte).
-    func markerMark() -> some View {
-        background(alignment: .bottom) {
-            MarkerStroke().fill(Theme.marker)
-                .frame(height: 13)
-                .offset(y: -3)
-                .padding(.horizontal, -6)
-                .rotationEffect(.degrees(-1.5))
-        }
-    }
+    /// In der Vorlage ein Marker-Strich; Plakate kommen ohne aus.
+    func markerMark() -> some View { self }
 
     /// Kopfzeile eines Bereichs: große, breite Überschrift.
     func screenTitleStyle() -> some View {
@@ -440,30 +426,24 @@ struct ScreenTitle: View {
     var doodle: DoodleKind?
     var doodleBlob: Color = Theme.marker
 
+    var color: Color = Theme.textPrimary
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xxs) {
-            HStack(alignment: .center, spacing: Spacing.s) {
-                Text(title)
-                    .appText(.display)
-                    .foregroundStyle(Theme.textPrimary)
-                    .markerMark()
-                    .accessibilityAddTraits(.isHeader)
-                if let doodle {
-                    Doodle(kind: doodle, size: 40, blob: doodleBlob, tilt: 8)
-                        .offset(y: -6)
-                }
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .appText(.display)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .accessibilityAddTraits(.isHeader)
             if let subtitle {
-                Text(subtitle)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.textSecondary)
+                Text(subtitle).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
+        .foregroundStyle(color)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// Kopf eines Haupt-Tabs: große Überschrift mit Marker-Strich und eigenem Doodle, rechts Knöpfe, darunter die Unter-Tabs.
+/// Kopf eines Haupt-Tabs: ein Plakatstreifen mit eigenem Himmel und Motiv je Unterseite, darunter die Unter-Tabs.
 struct TabHeader<Page: Hashable, Trailing: View>: View {
     let title: String
     var subtitle: String?
@@ -475,16 +455,20 @@ struct TabHeader<Page: Hashable, Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s) {
+        let kind = doodle ?? .sun
+        VStack(spacing: 0) {
             HStack(alignment: .top) {
-                ScreenTitle(title: title, subtitle: subtitle, doodle: doodle, doodleBlob: doodleBlob)
+                ScreenTitle(title: title, subtitle: subtitle, color: kind.headerSky == Theme.ice ? Theme.night : .white)
                 trailing
             }
             .padding(.horizontal, Spacing.l)
+            .padding(.top, Spacing.s)
+            .frame(minHeight: 116, alignment: .top)
+            .background { HeaderArt(kind: kind).ignoresSafeArea(edges: .top) }
+            .animation(Motion.quick, value: kind)
             SegmentTabs(selection: $page, options: pages, identifier: identifier)
+                .background(Theme.surface)
         }
-        .padding(.top, Spacing.s)
-        .padding(.bottom, Spacing.xs)
     }
 }
 

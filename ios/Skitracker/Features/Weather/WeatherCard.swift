@@ -11,8 +11,8 @@ struct WeatherIcon: View {
             .accessibilityLabel(WeatherCode.title(code))
     }
 
-    private var primary: Color { code <= 1 ? Theme.sun : Theme.queue }
-    private var secondary: Color { code <= 3 ? Theme.sun : Theme.cobalt }
+    private var primary: Color { code <= 1 ? Theme.red : Theme.glacier }
+    private var secondary: Color { code <= 3 ? Theme.red : Theme.cobalt }
 }
 
 /// Wetter kurz auf „Heute“: nur der Berg, und was sich in den nächsten Stunden ändert.

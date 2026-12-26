@@ -142,7 +142,7 @@ struct SchematicMapView: View {
             .overlay(alignment: .top) {
                 Label("Vereinfachte Karte (ohne Grafikbeschleunigung)", systemImage: "info.circle")
                     .font(.caption2).padding(6)
-                    .background(.regularMaterial, in: Capsule()).padding(.top, 8)
+                    .background(.regularMaterial, in: Rectangle()).padding(.top, 8)
             }
         }
         .accessibilityIdentifier("map.view")

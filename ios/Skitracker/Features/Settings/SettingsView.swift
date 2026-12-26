@@ -29,7 +29,7 @@ struct SettingsView: View {
     }
 
     private var form: some View {
-        Form {
+        List {
                 Group {
                     if query.trimmingCharacters(in: .whitespaces).isEmpty { allSections } else { searchResults }
                 }
@@ -389,6 +389,7 @@ struct SourcesView: View {
     var body: some View {
         SettingsPage(title: "Quellen und Lizenzen") {
             Section("Karte") {
+                Text("Schrift: Jost von indestructible type*, SIL Open Font License 1.1.")
                 Text("Kartendaten © OpenStreetMap-Mitwirkende, aufbereitet von OpenSkiMap (ODbL).")
                 Text(PistePlanView.attribution())
             }
@@ -475,7 +476,7 @@ struct SettingsPage<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        Form {
+        List {
             Group { content }.themedRow()
         }
         .appScreen()

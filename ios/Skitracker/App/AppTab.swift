@@ -48,8 +48,10 @@ final class AppRouter {
 
     /// Welcher Winter unter „Verlauf“ und „Profil“ zählt.
     var season: SeasonFilter = .latest
-    /// „Heute“ zeigt die Karte oder den offiziellen Pistenplan.
-    var mapMode: MapMode = .map
+    /// „Heute“ zeigt das Plakat, die Karte oder den offiziellen Pistenplan.
+    var mapMode: MapMode = .poster
+    /// Vollbild auf „Heute“
+    var hidesTabBar = false
     /// Dieser Skitag soll im Verlauf aufgehen (danach wieder nil).
     var openDay: UUID?
     /// Diese Piste oder dieser Lift soll auf der Karte aufgehen (danach wieder nil).
@@ -67,7 +69,7 @@ final class AppRouter {
     enum MountainPage: Hashable { case overview, pistes, navigate }
     enum HistoryPage: Hashable { case days, best }
     enum ProfilePage: Hashable { case me, crew }
-    enum MapMode: Hashable { case map, plan }
+    enum MapMode: Hashable { case poster, map, plan }
 }
 
 // MARK: - Doodle je Unterseite (der Kopf wechselt beim Blättern sein Bild)

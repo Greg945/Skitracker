@@ -15,7 +15,7 @@ struct ShareDayView: View {
                     Image(uiImage: image)
                         .resizable()
                         .scaledToFit()
-                        .clipShape(RoundedRectangle(cornerRadius: Radius.l, style: .continuous))
+                        .clipShape(Rectangle())
                         .shadow(color: Theme.shadow, radius: 16, y: 8)
                         .accessibilityIdentifier("share.preview")
                     ShareLink(item: Image(uiImage: image),
@@ -88,52 +88,35 @@ struct ShareCard: View {
     let segments: [Segment]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.l) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(day.date.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "de_AT"))))
-                    .font(.system(size: 24, weight: .heavy).width(.expanded)).foregroundStyle(.white)
-                Text(day.resortName ?? "Skitag").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-            }
-            .lineLimit(1).minimumScaleFactor(0.6)
-            TrackSketch(points: points, segments: segments)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.white, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous).strokeBorder(Theme.outline, lineWidth: 2))
-            HStack(alignment: .bottom) {
+        VStack(spacing: 0) {
+            ZStack(alignment: .topLeading) {
+                PosterScene(motif: .gondola(0.16), clear: 120)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(Format.altitude(day.descent)).font(.system(size: 42, weight: .black).width(.expanded)).foregroundStyle(.white)
-                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                    Text("bergab").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                    Text(PosterText.place(day.resortName)).font(.system(size: 72, weight: .heavy)).tracking(-2)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                    Text(PosterText.date(day.date)).font(.system(size: 20, weight: .semibold)).padding(.top, -10)
                 }
-                Spacer(minLength: Spacing.m)
-                Text(Format.speed(day.maxSpeed))
-                    .font(.system(size: 17, weight: .heavy)).monospacedDigit().foregroundStyle(Theme.ink)
-                    .padding(.horizontal, Spacing.m).padding(.vertical, 6)
-                    .background(Theme.marker, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 2))
-                    .fixedSize()
+                .foregroundStyle(.white)
+                .padding(.horizontal, 20).padding(.top, 8)
             }
-            HStack {
-                value("\(day.runs)", "Abfahrten")
-                value("\(day.lifts)", "Lifte")
-                value(Format.distance(day.distance), "Strecke")
-                if let longest = day.longestRun { value(Format.distance(longest), "längste") }
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(Int(day.descent.rounded()).formatted(.number.locale(Locale(identifier: "de_DE"))))
+                        .font(.system(size: 62, weight: .heavy)).tracking(-2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                        .padding(.vertical, -10)
+                    Text("Höhenmeter").font(.system(size: 15, weight: .semibold))
+                    Text("\(Format.runs(day.runs)), \(Format.speed(day.maxSpeed)), \(Format.distance(day.distance))")
+                        .font(.system(size: 13, weight: .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                }
+                Spacer(minLength: 0)
+                TrackSketch(points: points, segments: segments).frame(width: 104, height: 104).background(Theme.iceSoft)
             }
-            Text("Skitracker").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+            .foregroundStyle(Theme.night)
+            .padding(.horizontal, 20).padding(.vertical, 12)
+            .background(Theme.paper)
         }
-        .padding(24)
         .frame(width: 360, height: 450)
-        .background(Theme.cobalt)
         .environment(\.colorScheme, .light)
-    }
-
-    private func value(_ v: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(v).font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
-            Text(label).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
-        }
-        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -149,7 +132,7 @@ struct TrackSketch: View {
             let xy = points.map { proj.project($0.coordinate) }
             let minE = xy.map(\.east).min()!, maxE = xy.map(\.east).max()!
             let minN = xy.map(\.north).min()!, maxN = xy.map(\.north).max()!
-            let pad = 16.0
+            let pad = 10.0
             let scale = min((size.width - 2 * pad) / max(maxE - minE, 50), (size.height - 2 * pad) / max(maxN - minN, 50))
             let ox = (size.width - (maxE - minE) * scale) / 2, oy = (size.height - (maxN - minN) * scale) / 2
             func pt(_ i: Int) -> CGPoint {

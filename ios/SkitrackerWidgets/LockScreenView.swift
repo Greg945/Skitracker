@@ -78,7 +78,7 @@ struct LockScreenRatingView: View {
                     .font(.subheadline.weight(.heavy).width(.expanded))
                     .foregroundStyle(rating.color.text)
                     .padding(.horizontal, 8).frame(minWidth: 34, minHeight: 28)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(rating.color.fill))
+                    .background(rating.color.fill)
                 Text(rating.stars == nil ? "Wie war die Piste?" : "Gespeichert")
                     .font(.headline.weight(.bold)).foregroundStyle(Ink.navy)
                 Spacer(minLength: 0)
@@ -118,7 +118,7 @@ struct LockScreenView: View {
                     .monospacedDigit()
                     .foregroundStyle(Ink.navy)
                     .padding(.horizontal, 12).padding(.vertical, 4)
-                    .background(Capsule().fill(Ink.mint).overlay(Capsule().strokeBorder(Ink.navy, lineWidth: 1.5)))
+                    .background(Ink.mint)
             }
             .fixedSize()
         }

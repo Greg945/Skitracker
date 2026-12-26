@@ -59,7 +59,7 @@ struct DayHeroCard: View {
 
     private func legend(_ color: Color, _ title: LocalizedStringKey) -> some View {
         HStack(spacing: Spacing.xs) {
-            Capsule().fill(color).frame(width: 12, height: 3)
+            Rectangle().fill(color).frame(width: 12, height: 3)
             Text(title)
         }
     }

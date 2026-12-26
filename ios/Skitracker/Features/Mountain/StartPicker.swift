@@ -118,7 +118,7 @@ struct StartPicker: View {
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(Theme.accentText)
                 .frame(minWidth: 52, minHeight: 44)
-                .background(Theme.cobaltSoft, in: Capsule())
+                .background(Theme.cobaltSoft, in: Rectangle())
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(title)

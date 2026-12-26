@@ -13,6 +13,8 @@ struct TodayBoard: View {
     @Binding var size: Size
     let maxHeight: CGFloat
     let attribution: String?
+    /// Unter dem Plakat steht nur, was das Plakat nicht schon sagt.
+    var poster = false
     let onStop: () -> Void
     let onOpenRuns: () -> Void
     @State private var selectedRun: Int?
@@ -24,6 +26,74 @@ struct TodayBoard: View {
     private var isRecording: Bool { tracking.state == .recording }
 
     var body: some View {
+        Group {
+            if poster, isRecording, size != .large { posterBoard } else { fullBoard }
+        }
+        .gesture(DragGesture(minimumDistance: 12).onEnded { v in
+            if v.translation.height > 40 { step(-1) } else if v.translation.height < -40 { step(1) }
+        })
+        .animation(Motion.enter, value: size)
+        .task(id: tracking.segments.dropLast().last { $0.kind == .run }?.end) {   // auch wenn sich ihr Ende noch verschiebt
+            guard isRecording, let resort = environment.defaultResort else { return }
+            let matches = await tracking.matchFinishedRuns(known: runMatches, resort: resort)
+            if !Task.isCancelled { runMatches = matches }
+        }
+        .sensoryFeedback(.selection, trigger: size)
+        .onChange(of: size) { showsAllNotes = false }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today.board")
+    }
+
+    /// Schriftzeile des Plakats: Hinweise und letzte Abfahrt auf Papier, darunter nachtblau der Knopf zum Beenden.
+    private var posterBoard: some View {
+        VStack(spacing: 0) {
+            Group(subviews: urgentNotes) { ForEach($0.prefix(1)) { $0 } }
+            if showsLastRun {
+                VStack(alignment: .leading, spacing: 0) {
+                    LastRunRow(runs: tracking.summary.runs.map(matched), onOpen: onOpenRuns)
+                    if let prompt = environment.ratingPrompt.current { RateRunRow(keys: prompt.keys) }
+                    if let lift = tracking.liftStatus, !lift.endsAtMiddleStation { LiftExitsRow(key: lift.key).padding(.bottom, Spacing.xs) }
+                }
+                .padding(.horizontal, Spacing.l).padding(.vertical, Spacing.s)
+                .frame(maxWidth: .infinity)
+                .background(Theme.paper)
+                .transition(.swap)
+            }
+            VStack(spacing: 0) {
+                Button { withAnimation(Motion.enter) { size = .large } } label: {
+                    HStack {
+                        Text(Format.runs(tracking.summary.runs.count)).accessibilityIdentifier("today.runs")
+                        Spacer()
+                        Label("Mehr", systemImage: "chevron.up")
+                    }
+                    .font(.body.weight(.semibold)).monospacedDigit()
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("today.expand")
+                Button(action: onStop) {
+                    HStack {
+                        Text("Skitag beenden").font(.title2.weight(.bold))
+                        Spacer()
+                        Text("\(Int(tracking.skiDescent.rounded()).formatted(.number.locale(Locale(identifier: "de_DE")))) Hm").font(.title3.weight(.medium)).monospacedDigit()
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(minHeight: 56)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("today.stop")
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.white)
+            .padding(.horizontal, Spacing.l)
+            .padding(.bottom, Spacing.xs)
+            .background(Theme.night)
+        }
+        .animation(Motion.enter, value: showsLastRun)
+        .animation(Motion.enter, value: environment.ratingPrompt.current)
+    }
+
+    private var fullBoard: some View {
         VStack(spacing: Spacing.m) {
             grabber
             if isRecording {
@@ -64,20 +134,7 @@ struct TodayBoard: View {
             }
         }
         .padding(.top, -Spacing.s)
-        .card(padding: Spacing.m, radius: Radius.xl, raised: true)
-        .gesture(DragGesture(minimumDistance: 12).onEnded { v in
-            if v.translation.height > 40 { step(-1) } else if v.translation.height < -40 { step(1) }
-        })
-        .animation(Motion.enter, value: size)
-        .task(id: tracking.segments.dropLast().last { $0.kind == .run }?.end) {   // auch wenn sich ihr Ende noch verschiebt
-            guard isRecording, let resort = environment.defaultResort else { return }
-            let matches = await tracking.matchFinishedRuns(known: runMatches, resort: resort)
-            if !Task.isCancelled { runMatches = matches }
-        }
-        .sensoryFeedback(.selection, trigger: size)
-        .onChange(of: size) { showsAllNotes = false }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("today.board")
+        .card(padding: Spacing.l)
     }
 
     /// Griff, Knopf, Quellenangabe und Ränder: So viel braucht die Tafel außer ihrem Inhalt.
@@ -112,7 +169,7 @@ struct TodayBoard: View {
                     Text(size == .large ? "Weniger" : "Mehr")
                     Image(systemName: size == .large ? "chevron.down" : "chevron.up")
                 } else {
-                    Capsule().fill(Theme.ink).frame(width: 40, height: 5)
+                    Rectangle().fill(Theme.ink).frame(width: 40, height: 5)
                 }
             }
             .font(.footnote.weight(.bold))
@@ -185,9 +242,9 @@ struct TodayBoard: View {
     }
 
     private var activityDot: some View {
-        Circle().fill(tracking.currentActivity?.color ?? Theme.danger)
+        Rectangle().fill(tracking.currentActivity?.color ?? Theme.danger)
             .frame(width: 10, height: 10)
-            .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1.5))
+            .overlay(Rectangle().strokeBorder(Theme.outline, lineWidth: 1.5))
     }
 
     /// Das Wichtigste auf einen Blick: was gerade passiert, Tempo, drei Tageswerte.
@@ -223,7 +280,7 @@ struct TodayBoard: View {
                     if let prompt = environment.ratingPrompt.current { RateRunRow(keys: prompt.keys) }
                 }
                 .padding(.horizontal, Spacing.m).padding(.vertical, Spacing.xs)
-                .background(Theme.field, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                .background(Theme.field, in: Rectangle())
                 .transition(.swap)
             } else {
                 SpeedReadout(speed: m.currentSpeed, maxSpeed: tracking.topSpeed).transition(.swap)
@@ -442,8 +499,8 @@ struct LiftProgressRow: View {
             .font(.subheadline.weight(.bold))
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.field)
-                    Capsule().fill(Theme.cobalt).frame(width: max(8, geo.size.width * status.fraction))
+                    Rectangle().fill(Theme.field)
+                    Rectangle().fill(Theme.cobalt).frame(width: max(8, geo.size.width * status.fraction))
                 }
             }
             .frame(height: 8)
@@ -510,7 +567,7 @@ struct LastRunRow: View {
                             Label("Schnellste", systemImage: "trophy.fill")
                                 .font(.caption.weight(.bold)).foregroundStyle(Theme.ink)
                                 .padding(.horizontal, Spacing.s).padding(.vertical, 2)
-                                .background(Theme.marker, in: Capsule())
+                                .background(Theme.marker, in: Rectangle())
                                 .layoutPriority(1)
                         }
                         Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)

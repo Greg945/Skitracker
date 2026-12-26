@@ -62,7 +62,7 @@ struct DayDataPage: View {
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(rating == .good ? Theme.ink : .white)
                         .padding(.horizontal, Spacing.m).padding(.vertical, Spacing.xs)
-                        .background(rating.color, in: Capsule())
+                        .background(rating.color, in: Rectangle())
                 }
             }
             StatGrid {
