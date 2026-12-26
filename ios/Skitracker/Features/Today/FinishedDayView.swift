@@ -111,9 +111,9 @@ struct FinishedDayView: View {
                     let piste = environment.defaultResort?.piste(forGroup: key)
                     Text(piste?.ref ?? "?")
                         .font(.system(.subheadline, weight: .heavy).width(.expanded))
-                        .foregroundStyle(Theme.onFill(piste?.difficulty.mapColor ?? Theme.run))
+                        .foregroundStyle(Theme.onFill(piste?.difficulty.mapColor ?? Theme.cobalt))
                         .frame(maxWidth: .infinity, minHeight: 40)
-                        .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).fill(piste?.difficulty.mapColor ?? Theme.run))
+                        .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).fill(piste?.difficulty.mapColor ?? Theme.cobalt))
                         .accessibilityLabel(piste?.title ?? "Piste")
                 }
             }

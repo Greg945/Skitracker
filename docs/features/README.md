@@ -36,7 +36,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Messqualität, Protokoll und Export](recording-log.md) | ✅ | ✅ |
 | [Entwickler-Werkzeuge](developer-tools.md) | ✅ | 🟡 |
 | [Einstellungen durchsuchen](settings-search.md) | ✅ | ✅ |
-| [Design „Kobalt & Violett“](design-kobalt-violett.md) | ✅ | ✅ |
+| [Design „Kobalt & Violett“](design-kobalt-violett.md), iOS seit 4.86 in den Farben „Plakat 1936“ | ✅ | ⏳ neue Farben |
 | [Navigation auf der Piste](navigation.md) | ✅ | ✅ |
 | [Freunde-Profile, Rangliste und Beispielfreund](crew.md) | ✅ | ✅ |
 | [Live-Crew: Freunde live auf der Karte](live-crew.md) | ✅ | ✅ |
@@ -47,7 +47,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Letzter Heimweg](way-home.md) | ✅ | ✅ |
 | [Skitag korrigieren](day-edit.md) | ✅ | ✅ |
 | [App aktualisieren](app-update.md) | ✅ | ✅ |
-| [App-Symbol](app-icon.md) | ✅ | ✅ |
+| [App-Symbol](app-icon.md) | ✅ | ⏳ neues Bild |
 
 Android-Stand 4.85 (Build 133, 25.12.2026): auf iOS-Stand 4.85 gebracht, mit denselben Versionsnummern wie iOS
 (`../../SYNC.md` → „Versionsnummern“). Offen: Sensor-Labor, Replay-Diagnose, ein echter Tag am Berg.

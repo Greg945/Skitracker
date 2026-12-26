@@ -35,7 +35,7 @@ struct SchematicMapView: View {
             Canvas { ctx, size in
                 let toScreen = screenTransform(size: size, scale: s, offset: o)
                 for line in overlays.sun?.lit ?? [] {
-                    ctx.stroke(polyline(line, toScreen), with: .color(Theme.sun),
+                    ctx.stroke(polyline(line, toScreen), with: .color(Theme.sunMark),
                                style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
                 }
                 for p in resort.pistes {
@@ -176,7 +176,7 @@ struct SchematicMapView: View {
         return path
     }
 
-    private static func color(_ kind: SegmentKind) -> Color { kind == .run ? .purple : kind == .lift ? .gray : .green }
+    private static func color(_ kind: SegmentKind) -> Color { kind == .run ? Theme.run : kind == .lift ? Theme.lift : Theme.walk }
 
     private func dot(_ ctx: GraphicsContext, _ c: CGPoint, _ color: Color) {
         let r = CGRect(x: c.x - 7, y: c.y - 7, width: 14, height: 14)

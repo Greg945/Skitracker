@@ -3,9 +3,9 @@ import SwiftUI
 
 /// Farben wie in der App (`Theme`), hier eigenständig, weil die Erweiterung klein bleiben soll.
 enum Ink {
-    static let navy = Color(red: 0x14 / 255, green: 0x18 / 255, blue: 0x2E / 255)
-    static let mint = Color(red: 0x3E / 255, green: 0xE0 / 255, blue: 0xA8 / 255)
-    static let grey = Color(red: 0x55 / 255, green: 0x5A / 255, blue: 0x72 / 255)
+    static let navy = Color(red: 0x14 / 255, green: 0x28 / 255, blue: 0x4F / 255)
+    static let mint = Color(red: 0xA9 / 255, green: 0xCB / 255, blue: 0xE0 / 255)
+    static let grey = Color(red: 0x45 / 255, green: 0x56 / 255, blue: 0x7A / 255)
 }
 
 struct Speed: View {

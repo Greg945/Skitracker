@@ -200,7 +200,7 @@ struct SunDayBar: View {
                 let h = plot.height * share
                 area.addRect(CGRect(x: CGFloat(i) * w, y: plot.maxY - h, width: w + 0.5, height: h))
             }
-            clipped.fill(area, with: .color(Theme.sun))
+            clipped.fill(area, with: .color(Theme.sunMark))
             ctx.stroke(frame, with: .color(Theme.outline), lineWidth: Sticker.border)
             if now >= day.start, now < day.end {
                 ctx.fill(Path(roundedRect: CGRect(x: x(now) - 1.5, y: 0, width: 3, height: plot.height), cornerRadius: 1.5),

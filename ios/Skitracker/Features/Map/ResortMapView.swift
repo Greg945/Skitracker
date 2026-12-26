@@ -464,14 +464,15 @@ struct ResortMapView: UIViewRepresentable {
             for (source, suffix) in sources {
                 let casing = MLNLineStyleLayer(identifier: "track-casing" + suffix, source: source)
                 casing.predicate = NSPredicate(format: "kind == 'run' OR kind == 'heat'")
-                casing.lineColor = NSExpression(forConstantValue: UIColor.white)
-                casing.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 3.5, 16, 8])
+                // Die eigene Spur ist rot wie eine rote Piste, ihr nachtblauer Rand unterscheidet sie
+                casing.lineColor = NSExpression(mglJSONObject: ["match", ["get", "kind"], "run", "#14284F", "#FFFFFF"])
+                casing.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 4.5, 16, 10])
                 casing.lineOpacity = NSExpression(mglJSONObject: ["case", ["get", "dim"], 0.3, 1])
                 style.addLayer(casing)
             }
             let heat: [Any] = ["interpolate", ["linear"], ["get", "kmh"]] + SpeedScale.stops.flatMap { [$0.kmh as Any, $0.hex as Any] }
             let trackColor = NSExpression(mglJSONObject: ["match", ["get", "kind"], "heat", heat,
-                                                          "run", "#7B4DFF", "lift", "#14182E", "#2E8A57"])
+                                                          "run", "#D42A34", "lift", "#14284F", "#1C5247"])
             let trackWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 2, 16, 5])
             let trackOpacity = NSExpression(mglJSONObject: ["case", ["get", "dim"], 0.3, 1])
             // Liftfahrten gestrichelt: eigene Ebene, da line-dasharray nicht datengetrieben sein darf.
@@ -495,8 +496,8 @@ struct ResortMapView: UIViewRepresentable {
             pointSource = points
             let dots = MLNCircleStyleLayer(identifier: "track-points-circle", source: points)
             dots.circleRadius = NSExpression(mglJSONObject: ["match", ["get", "role"], "cursor", 7, "jump", 8, 6])
-            dots.circleColor = NSExpression(mglJSONObject: ["match", ["get", "role"], "cursor", "#7B4DFF", "jump", "#3EE0A8", "#14182E"])
-            dots.circleStrokeColor = NSExpression(mglJSONObject: ["match", ["get", "role"], "jump", "#14182E", "#FFFFFF"])
+            dots.circleColor = NSExpression(mglJSONObject: ["match", ["get", "role"], "cursor", "#D42A34", "jump", "#A9CBE0", "#14284F"])
+            dots.circleStrokeColor = NSExpression(mglJSONObject: ["match", ["get", "role"], "jump", "#14284F", "#FFFFFF"])
             dots.circleStrokeWidth = NSExpression(forConstantValue: 2.5)
             style.addLayer(dots)
             // Sprünge: eigene Ebene ohne Überlappung, sonst sind viele Sprünge an einer Stelle unlesbar (der Punkt bleibt).
@@ -599,7 +600,7 @@ struct ResortMapView: UIViewRepresentable {
             sunSource = source
             shownSun = nil
             let line = MLNLineStyleLayer(identifier: "sun-line", source: source)
-            line.lineColor = NSExpression(forConstantValue: UIColor(Theme.sun))
+            line.lineColor = NSExpression(forConstantValue: UIColor(Theme.sunMark))
             line.lineWidth = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], 11, 5, 15, 14, 17, 22])
             line.lineCap = NSExpression(forConstantValue: "round")
             line.lineJoin = NSExpression(forConstantValue: "round")

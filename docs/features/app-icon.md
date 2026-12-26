@@ -1,14 +1,15 @@
 # App-Symbol
 
-**Stand:** iOS ✅ seit 4.2 (Build 38) · Android ✅ seit 4.3 (Build 38)
+**Stand:** iOS ✅ seit 4.2 (Build 38), neues Bild „Plakat 1936“ seit 4.86 (Android ⏳) · Android ✅ seit 4.3 (Build 38)
 
 ## Was es tut
-Macht die App auf dem Home-Bildschirm erkennbar: weißer Berg auf Kobaltblau, violetter Gipfel dahinter, mintgrüne Skispur.
+Macht die App auf dem Home-Bildschirm erkennbar: weißer Gipfel mit eisblauer Schattenseite vor roter Sonne am nachtblauen Himmel.
+Android zeigt noch das alte Bild: weißer Berg auf Kobaltblau, violetter Gipfel dahinter, mintgrüne Skispur.
 
 ## Verhalten
-- Sticker-Stil wie die App: flache Farben aus dem Theme, dicker Rand in Tinte, kein Text.
+- Flache Farben aus dem Theme, keine Ränder, kein Text.
 - Dunkel und einfarbig macht iOS selbst aus dem hellen Bild.
-- Gregs Wahl vom 23.12.2026 aus drei Entwürfen (Berg mit Spur, gekreuzte Ski, Skibrille).
+- Gregs Wahl vom 26.12.2026 (Logo des Entwurfs „Plakat 1936“). Davor Gregs Wahl vom 23.12.2026 aus drei Entwürfen (Berg mit Spur, gekreuzte Ski, Skibrille).
 
 ## Referenz-Code
 - iOS: `ios/Tools/make_app_icon.swift` zeichnet die Bilder in `Resources/AppIcon/`, eingetragen als `CFBundleIcons` in `Config/Info.plist`.

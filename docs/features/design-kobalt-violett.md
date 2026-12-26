@@ -1,6 +1,6 @@
 # Design „Kobalt & Violett“ (ersetzt „Pulverschnee“)
 
-**Stand:** iOS ✅ seit 3.0 · Android ✅ seit 0.4 (Build 14): Farben, Sticker, Doodles, Landschaft, vier Tabs mit Unter-Tabs, Heute-Tafel und Tagesdetail
+**Stand:** iOS ✅ seit 3.0, Farben „Plakat 1936“ ✅ seit 4.86 (Android ⏳) · Android ✅ seit 0.4 (Build 14): Farben, Sticker, Doodles, Landschaft, vier Tabs mit Unter-Tabs, Heute-Tafel und Tagesdetail
 
 ## Was es tut
 Mutiges, verspieltes Erscheinungsbild im Stil eines Skizzenbuchs am Berg: zwei Hauptfarben, eine Kontrastfarbe,
@@ -13,21 +13,29 @@ Gregs Vorgaben:
 Verworfen wurden ein dunkelblaues Glas-Design und die Farben Tangerine/Orange mit Gelb.
 
 ## Farben
-- **Kobalt** `#3A5BF0`: Hauptknopf, Auswahl, gewählter Unter-Tab, Fortschritt. Weiße Schrift darauf.
-- **Violett** `#7B4DFF`:
-  - Abfahrten (auch der Track auf der Karte, hebt sich von blauen, roten und schwarzen Pisten ab).
-  - Zweite Tafelfarbe, Himmel der Landschaft.
-  - Helle Stufe: `#EAE1FF`.
-- **Marker** `#3EE0A8` (Gletscher-Mint):
-  - Kontrast für Markierungen, Bestwerte, Sticker und den Marker-Strich unter Titeln.
-  - Nur als Füllung mit Tinte darauf; als Schrift die dunkle Stufe `#0E7A57`.
-- Neutrale Farben:
-  - Kühles, leicht lila getöntes Papier `#F7F6FF` für die Seite, Weiß für Tafeln.
-  - Tinte in dunklem Navy `#14182E` für Text, Ränder, Lifte und dunkle Flächen.
+Seit iOS 4.86 (Gregs Wunsch vom 26.12.2026) gelten die Farben des Entwurfs „Plakat 1936“, eines Skiplakats der 1930er. Formen, Schrift und
+Aufbau bleiben. Das ganze Plakat-Design liegt im Branch `design/plakat-1936`. Android hat noch die alten Werte (letzte Spalte).
+
+| Rolle (Name im Code) | iOS seit 4.86 | Wofür | davor / Android |
+|---|---|---|---|
+| Auswahl (`cobalt`) | Gletscherblau `#3F6F9E` | Auswahl, gewählter Unter-Tab, Fortschritt, weiße Schrift darauf | Kobalt `#3A5BF0` |
+| Kräftig (`violet`) | Plakatrot `#D42A34` | Hauptknopf, Start-Schieber, Abfahrten, kräftige Tafeln, weiße Schrift darauf | Violett `#7B4DFF` (Hauptknopf Kobalt) |
+| Marker (`marker`) | Eisblau `#A9CBE0` | Markierungen, Bestwerte, Sticker; nur als Füllung mit Tinte darauf | Mint `#3EE0A8` |
+| Marker als Schrift | Tannengrün `#1C5247` | | `#0E7A57` |
+| Tinte (`ink`) | Nachtblau `#14284F` | Text, Ränder, Lifte, dunkle Flächen | `#14182E` |
+| Seite | `#F3F8FB`, Tafeln weiß | | `#F7F6FF` |
+| Anstehen | Gletscherblau hell `#5F8FB8` | | Beere `#B8408F` |
+| Warnung | Dunkelrot `#A51A28` | | dunkle Beere `#9A2F7A` |
+
+- Die eigene Spur auf der Karte ist rot mit nachtblauem Rand, damit sie sich von roten Pisten abhebt (davor violett mit weißem Rand).
+- Fahrten ohne erkannte Piste sind in Diagrammen gletscherblau, nicht rot.
+- Besonnte Pisten sind auf Karte und Plan eisblau (`sunMark` `#7FB8DE`), die Sonne in Wetter und Landschaft ist rot.
+- Wählbare Farben des eigenen Avatars passen dazu; eine früher gewählte Farbe bleibt.
+- Weiter unten genannte Farbnamen (Kobalt, Violett, Mint) meinen die Rollen aus dieser Tabelle.
 - Aufteilung nach der 60-30-10-Regel:
   - Papier und Weiß tragen die Fläche.
-  - Kobalt und Violett tragen die Farbe.
-  - Mint nur für kleine Akzente.
+  - Gletscherblau und Rot tragen die Farbe.
+  - Eisblau nur für kleine Akzente.
 - Kein Orange und kein Gelb im App-Design (Gregs Wunsch). Pistenfarben bleiben trotzdem echt: blau, rot, schwarz
   (mit hellem Rand), Skiroute orange.
 
@@ -37,8 +45,8 @@ Verworfen wurden ein dunkelblaues Glas-Design und die Farben Tangerine/Orange mi
   - Zahl groß, Einheit klein daneben (`BigNumber`).
   - Kleine Etiketten in normaler Schreibung, halbfett, ohne Versalien und Sperrung.
 - Sticker-Stil:
-  - Schrift hat mindestens 4,5 : 1 Kontrast auf Weiß, Papier und Feldern (seit 4.52): Nebensächliches `#666B83`, Grün als Schrift
-    `#267A4B`. Das frühere helle Grau `#9398AD` (`Theme.quiet`, 2,9 : 1) ist nur noch für Hilfslinien und ruhige Flächen da.
+  - Schrift hat mindestens 4,5 : 1 Kontrast auf Weiß, Papier und Feldern (seit 4.52): Nebensächliches `#52627F` (Android `#666B83`), Grün als Schrift
+    `#1F6B4B` (Android `#267A4B`). Das frühere helle Grau `#9398AD` (`Theme.quiet`, 2,9 : 1) ist nur noch für Hilfslinien und ruhige Flächen da.
   - Schrift auf einer Farbe kommt aus `Theme.onFill`: Weiß auf Kobalt, Violett, Tinte und den Pisten, Tinte auf Mint und auf dem Orange der
     Skirouten; auf Violett und Kobalt nie durchscheinend (seit 4.55).
   - Auf der kleinen Heute-Tafel steht nur der dringendste Hinweis: Sturz eines Freundes, Standort fehlt, Sichern geht nicht, letzter Lift in
@@ -71,7 +79,7 @@ Verworfen wurden ein dunkelblaues Glas-Design und die Farben Tangerine/Orange mi
   - Nur was man antippen kann, hat einen Schatten.
   - Kacheln einer Reihe sind gleich groß. Leere Bereiche fehlen ganz.
   - Knöpfe mindestens 52 pt hoch (Handschuhe).
-  - Anstehen ist Beere `#B8408F`, Warnungen dunkle Beere `#9A2F7A`; Rot nur für rote Pisten und Notfälle.
+  - Android: Anstehen ist Beere `#B8408F`, Warnungen dunkle Beere `#9A2F7A`, Rot nur für rote Pisten und Notfälle. iOS seit 4.86 siehe Tabelle.
   - „Bewegung reduzieren“ schaltet Federn und Schieben ab.
 - Gliederung iOS ab 4.0 (Android noch wie 3.5, siehe `history.md`):
   - **Heute**: Karte oder Pistenplan. Vor dem Start nur Wetter, Crew und Start; bei der Aufnahme Tempo groß und drei

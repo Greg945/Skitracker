@@ -175,7 +175,7 @@ struct TripView: View {
                 }
                 ForEach(Array(favourites), id: \.key) { key, count in
                     HStack(spacing: Spacing.s) {
-                        PisteDot(color: resort.piste(forGroup: key)?.difficulty.mapColor ?? Theme.run, size: 14)
+                        PisteDot(color: resort.piste(forGroup: key)?.difficulty.mapColor ?? Theme.cobalt, size: 14)
                         Text(resort.title(forGroup: key)).lineLimit(1)
                         Spacer()
                         Text("\(count)×").fontWeight(.bold).monospacedDigit()

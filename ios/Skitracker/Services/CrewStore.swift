@@ -37,7 +37,7 @@ final class CrewStore {
     /// Name oder Farbe geändert.
     @ObservationIgnored var onProfileChanged: (() -> Void)?
 
-    static let palette = ["#3A5BF0", "#0E9F73", "#D9363E", "#14182E", "#E0459B", "#7A5CFF"]
+    static let palette = ["#3F6F9E", "#1C5247", "#D42A34", "#14284F", "#A51A28", "#4B3A6B"]
 
     private struct Stored: Codable {
         var myName: String

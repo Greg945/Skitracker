@@ -1,89 +1,90 @@
 import SwiftUI
 
-// MARK: - Design-Tokens „Kobalt & Violett“
+// MARK: - Design-Tokens, Farben „Plakat 1936“
 //
-// Skizzenbuch am Berg: zwei Hauptfarben, eine Kontrastfarbe, Papier und Tinte.
-// - Kobalt (Blau): Hauptknopf, Auswahl, gewählter Unter-Tab, Fortschritt.
-// - Violett: Abfahrten, zweite Tafelfarbe, Abwechslung.
-// - Marker (Gletscher-Mint): Kontrast für Markierungen, Bestwerte, Sticker. Nur als Füllung mit Tinte darauf,
-//   nie als Schrift auf Papier; als Schrift `markerInk`.
-// - Regel: Gewählt ist immer Kobalt. Mint heißt „besonders gut“ (Bestwert, neu), nie „gewählt“.
+// Die Farben eines Skiplakats der 1930er im Sticker-Stil der App. Die Namen stammen aus „Kobalt & Violett“ und bezeichnen Rollen.
+// - `cobalt` = Gletscherblau: Auswahl, gewählter Unter-Tab, Fortschritt.
+// - `violet` = Plakatrot: Hauptknopf, Abfahrten, kräftige Tafeln.
+// - `marker` = Eisblau: Markierungen, Bestwerte, Sticker. Nur als Füllung mit Tinte darauf, als Schrift `markerInk` (Tannengrün).
+// - Regel: Gewählt ist immer Gletscherblau. Eis heißt „besonders gut“ (Bestwert, neu), nie „gewählt“.
 //   Den harten Schatten hat nur, was man antippen kann.
-// Tinte ist ein dunkles Navy für Text, Ränder, Lifte und dunkle Flächen. Auf Kobalt und Violett steht Weiß.
+// Tinte ist Nachtblau für Text, Ränder, Lifte und dunkle Flächen. Auf Gletscherblau und Rot steht Weiß.
 // Pistenfarben bleiben echt (blau, rot, schwarz). Alle Farben, Abstände, Radien, Textstile kommen von hier.
 
 enum Theme {
     // Hauptfarben
-    static let cobalt = Color(hex: 0x3A5BF0)
-    static let cobaltDeep = Color(hex: 0x2540C8)
-    static let cobaltSoft = Color(hex: 0xDDE3FF)
-    static let violet = Color(hex: 0x7B4DFF)
-    static let violetDeep = Color(hex: 0x5A2FD6)
-    static let violetSoft = Color(hex: 0xEAE1FF)
+    static let cobalt = Color(hex: 0x3F6F9E)
+    static let cobaltDeep = Color(hex: 0x2B5C8E)
+    static let cobaltSoft = Color(hex: 0xDCEBF4)
+    static let violet = Color(hex: 0xD42A34)
+    static let violetDeep = Color(hex: 0xA51A28)
+    static let violetSoft = Color(hex: 0xF8DCDC)
     // Kontrast
-    static let marker = Color(hex: 0x3EE0A8)
-    static let markerSoft = Color(hex: 0xC9F7E6)
+    static let marker = Color(hex: 0xA9CBE0)
+    static let markerSoft = Color(hex: 0xCFE2EE)
     /// Marker dunkel genug für Linien und Text auf Papier.
-    static let markerInk = Color(hex: 0x0E7A57)
+    static let markerInk = Color(hex: 0x1C5247)
 
-    // Landschaft (nur `AlpineScene`, `DayRelief`, Skizzen und Köpfe): violetter Himmel, Kobalt-Berge, Mint-Sonne.
-    static let skyHigh = Color(hex: 0x8A6BFF)
-    static let skyLow = Color(hex: 0xC8B9FF)
-    static let haze = Color(hex: 0xEFEAFF)
+    // Landschaft (nur `AlpineScene`, `DayRelief`, Skizzen und Köpfe): Eishimmel, Gletscherberge, rote Sonne.
+    static let skyHigh = Color(hex: 0x5F8FB8)
+    static let skyLow = Color(hex: 0xA9CBE0)
+    static let haze = Color(hex: 0xE6EFF5)
     static let snow = Color.white
-    static let snowShade = Color(hex: 0xD6DDFF)
-    static let rockLight = Color(hex: 0x5F7BFF)
-    static let rock = Color(hex: 0x3A5BF0)
-    static let rockDark = Color(hex: 0x2238B0)
-    static let farRange = Color(hex: 0xA996FF)
-    static let pine = Color(hex: 0x14182E)
-    static let pineLight = Color(hex: 0x323A5E)
-    static let sun = marker
+    static let snowShade = Color(hex: 0xC5DCEA)
+    static let rockLight = Color(hex: 0x5F8FB8)
+    static let rock = Color(hex: 0x3F6F9E)
+    static let rockDark = Color(hex: 0x14284F)
+    static let farRange = Color(hex: 0x8FB3CF)
+    static let pine = Color(hex: 0x1C5247)
+    static let pineLight = Color(hex: 0x3B7466)
+    static let sun = violet
+    /// Besonnte Pistenstücke auf Karte und Pistenplan: nicht rot, sonst sähen sie aus wie rote Pisten.
+    static let sunMark = Color(hex: 0x7FB8DE)
 
     // Flächen
-    static let page = Color(hex: 0xF7F6FF)
+    static let page = Color(hex: 0xF3F8FB)
     /// Tafel (Sticker): weiß mit Tinte-Rand.
     static let surface = Color.white
     /// Weiße Innenfläche einer Tafel.
     static let surfaceRaised = Color.white
     /// Feld innerhalb einer weißen Fläche (Zellen, Eingaben).
-    static let field = Color(hex: 0xEFEDFF)
+    static let field = Color(hex: 0xE6EFF5)
     static let row = Color.white
-    static let stroke = Color(hex: 0x14182E, opacity: 0.10)
+    static let stroke = Color(hex: 0x14284F, opacity: 0.10)
     /// Kräftiger Sticker-Rand.
-    static let outline = Color(hex: 0x14182E)
-    static let frostStroke = Color(hex: 0x14182E, opacity: 0.85)
-    static let shadow = Color(hex: 0x14182E, opacity: 0.12)
+    static let outline = Color(hex: 0x14284F)
+    static let frostStroke = Color(hex: 0x14284F, opacity: 0.85)
+    static let shadow = Color(hex: 0x14284F, opacity: 0.12)
     /// Harter Versatz-Schatten der Sticker.
-    static let hardShadow = Color(hex: 0x14182E)
+    static let hardShadow = Color(hex: 0x14284F)
 
     // Text
-    static let textPrimary = Color(hex: 0x14182E)
-    static let textSecondary = Color(hex: 0x555A72)
+    static let textPrimary = Color(hex: 0x14284F)
+    static let textSecondary = Color(hex: 0x45567A)
     /// Nebensächliches, aber lesbar: mindestens 4,5 : 1 auf Weiß, Papier und `field`.
-    static let textTertiary = Color(hex: 0x666B83)
+    static let textTertiary = Color(hex: 0x52627F)
     /// Hilfslinien und ruhige Flächen, nie Schrift (nur 2,9 : 1).
-    static let quiet = Color(hex: 0x9398AD)
+    static let quiet = Color(hex: 0x8FA3B8)
     static let onInk = Color.white
     static let onAccent = Color.white
 
     // Rollen
     /// Dunkle Knöpfe und Flächen.
-    static let ink = Color(hex: 0x14182E)
+    static let ink = Color(hex: 0x14284F)
     /// Auswahl, Fortschritt, Hauptfarbe (Füllungen und große Schrift).
     static let accent = cobalt
     /// Akzent als kleine Schrift auf Weiß (Links, Werte).
-    static let accentText = Color(hex: 0x2B45D6)
+    static let accentText = Color(hex: 0x2B5C8E)
     static let run = violet
-    static let lift = Color(hex: 0x14182E)
-    static let pause = Color(hex: 0xB3B7C7)
-    /// Anstehen: Beere, damit es nicht wie eine rote Piste oder eine Warnung aussieht.
-    static let queue = Color(hex: 0xB8408F)
-    static let walk = Color(hex: 0x2E8A57)
-    static let success = Color(hex: 0x267A4B)
-    /// Achtung, aber kein Notfall: dunkle Beere (kein Orange, das gehört den Skirouten).
-    static let warning = Color(hex: 0x9A2F7A)
-    static let danger = Color(hex: 0xD9363E)
+    static let lift = Color(hex: 0x14284F)
+    static let pause = Color(hex: 0xA9CBE0)
+    /// Anstehen: Gletscherblau.
+    static let queue = Color(hex: 0x5F8FB8)
+    static let walk = Color(hex: 0x1C5247)
+    static let success = Color(hex: 0x1F6B4B)
+    /// Achtung, aber kein Notfall: dunkles Rot (kein Orange, das gehört den Skirouten).
+    static let warning = Color(hex: 0xA51A28)
+    static let danger = Color(hex: 0xD42A34)
     /// Bestwerte als Schrift (dunkler Marker); als Fläche `marker`.
     static let record = markerInk
 
@@ -94,19 +95,19 @@ enum Theme {
     static let pisteOrange = Color(hex: 0xE8890C)
     static let pisteGrey = Color(hex: 0x7D7D7D)
 
-    /// Hauptknopf: Kobalt, leicht nach Tief verlaufend.
-    static let cta = LinearGradient(colors: [cobalt, cobaltDeep], startPoint: .leading, endPoint: .trailing)
+    /// Hauptknopf: Rot, leicht nach Tief verlaufend.
+    static let cta = LinearGradient(colors: [violet, violetDeep], startPoint: .leading, endPoint: .trailing)
 
     /// Messkanäle im Sensor-Labor (x, y, z, Betrag, …), gut unterscheidbar auf Hell.
     static let channelColors: [Color] = [Color(hex: 0xD9363E), Color(hex: 0x3F8A00), Color(hex: 0x2A6FDB),
                                          Color(hex: 0xE35D00), Color(hex: 0x8A55D9), Color(hex: 0x1C93A0)]
     static func channel(_ index: Int) -> Color { channelColors[index % channelColors.count] }
 
-    /// Tafelfarben im Wechsel, damit Listen aus Karten abwechslungsreich wirken (Papier, Kobalt, Violett, Mint).
+    /// Tafelfarben im Wechsel, damit Listen aus Karten abwechslungsreich wirken (Papier, Gletscherblau, Rot, Eis).
     /// Schrift darauf: `onFill(_:)`.
     static let fills: [Color] = [surface, cobaltSoft, violetSoft, markerSoft]
     static func fill(_ index: Int) -> Color { fills[index % fills.count] }
-    /// Lesbare Schrift auf einer Füllung: weiß auf Kobalt, Violett, Tinte und den dunklen Pistenfarben, sonst Tinte (auch auf Orange).
+    /// Lesbare Schrift auf einer Füllung: weiß auf Gletscherblau, Rot, Tinte und den dunklen Pistenfarben, sonst Tinte (auch auf Orange).
     static func onFill(_ fill: Color) -> Color {
         [cobalt, cobaltDeep, violet, violetDeep, ink, pisteBlue, pisteRed, pisteBlack].contains(fill) ? .white : textPrimary
     }

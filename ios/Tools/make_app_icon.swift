@@ -1,5 +1,5 @@
 #!/usr/bin/env swift
-// Draws the app icon (white mountain, mint ski track, violet peak on cobalt) in all iPhone sizes. Flat and square:
+// Draws the app icon (ski poster: white and ice blue peak, red sun, night sky) in all iPhone sizes. Flat and square:
 // iOS adds the rounded shape and the dark and tinted look.
 //
 // Plain files next to CFBundleIcons in Config/Info.plist, not the asset catalog: compiling an icon there starts a
@@ -14,11 +14,10 @@ func hex(_ h: Int) -> CGColor {
 }
 
 /// Colors as in DesignSystem/Theme.swift.
-let sky = hex(0x3A5BF0), peak = hex(0x7B4DFF), snow = hex(0xFFFFFF), shade = hex(0xC9D3FF), mint = hex(0x3EE0A8), ink = hex(0x14182E)
+let night = hex(0x14284F), red = hex(0xD42A34), snow = hex(0xFBFDFF), ice = hex(0xA9CBE0), glacier = hex(0x5F8FB8)
 /// Points: notification, settings, search, home screen.
 let sizes = [20, 29, 40, 60]
 let canvas = 1024
-let outline: CGFloat = 30
 
 func polygon(_ points: [P]) -> CGPath {
     let path = CGMutablePath()
@@ -27,44 +26,19 @@ func polygon(_ points: [P]) -> CGPath {
     return path
 }
 
-/// Ski track: starts as a point below the summit and widens towards the viewer.
-let track: CGPath = {
-    let p = CGMutablePath()
-    p.move(to: P(x: 585, y: 300))
-    p.addCurve(to: P(x: 676, y: 560), control1: P(x: 612, y: 375), control2: P(x: 680, y: 450))
-    p.addCurve(to: P(x: 548, y: 850), control1: P(x: 671, y: 690), control2: P(x: 523, y: 740))
-    p.addCurve(to: P(x: 790, y: 1130), control1: P(x: 573, y: 960), control2: P(x: 700, y: 1040))
-    p.addLine(to: P(x: 390, y: 1130))
-    p.addCurve(to: P(x: 366, y: 850), control1: P(x: 335, y: 1040), control2: P(x: 326, y: 940))
-    p.addCurve(to: P(x: 604, y: 560), control1: P(x: 419, y: 730), control2: P(x: 598, y: 690))
-    p.addCurve(to: P(x: 585, y: 300), control1: P(x: 609, y: 460), control2: P(x: 588, y: 380))
-    p.closeSubpath()
-    return p
-}()
-
 func draw(pixels size: Int) -> CGImage {
     let g = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
                       space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
     g.translateBy(x: 0, y: CGFloat(size))
     g.scaleBy(x: CGFloat(size) / CGFloat(canvas), y: -CGFloat(size) / CGFloat(canvas))
-    g.setLineWidth(outline)
-    g.setLineJoin(.round)
-    g.setStrokeColor(ink)
-    func shape(_ path: CGPath, _ color: CGColor, outlined: Bool = true) {
-        g.addPath(path); g.setFillColor(color); g.fillPath()
-        if outlined { g.addPath(path); g.strokePath() }
-    }
-    g.setFillColor(sky)
+    func shape(_ points: [P], _ color: CGColor) { g.addPath(polygon(points)); g.setFillColor(color); g.fillPath() }
+    g.setFillColor(night)
     g.fill(CGRect(x: 0, y: 0, width: canvas, height: canvas))
-    shape(polygon([P(x: -200, y: 1100), P(x: 235, y: 430), P(x: 700, y: 1100)]), peak)
-    let mountain = polygon([P(x: 30, y: 1120), P(x: 585, y: 190), P(x: 1180, y: 1120)])
-    shape(mountain, snow)
-    g.saveGState()
-    g.addPath(mountain); g.clip()
-    shape(polygon([P(x: 585, y: 190), P(x: 1180, y: 1120), P(x: 830, y: 1120), P(x: 745, y: 760), P(x: 670, y: 560), P(x: 640, y: 380)]), shade, outlined: false)
-    shape(track, mint)
-    g.restoreGState()
-    g.addPath(mountain); g.strokePath()
+    g.setFillColor(red)
+    g.fillEllipse(in: CGRect(x: 560, y: 130, width: 380, height: 380))
+    shape([P(x: -20, y: 1040), P(x: -20, y: 860), P(x: 150, y: 610), P(x: 250, y: 690), P(x: 480, y: 200), P(x: 640, y: 480), P(x: 710, y: 430), P(x: 1044, y: 960), P(x: 1044, y: 1040)], snow)
+    shape([P(x: 480, y: 200), P(x: 640, y: 480), P(x: 710, y: 430), P(x: 1044, y: 960), P(x: 1044, y: 1040), P(x: 500, y: 1040), P(x: 570, y: 780), P(x: 450, y: 640), P(x: 525, y: 450)], ice)
+    shape([P(x: 640, y: 480), P(x: 710, y: 430), P(x: 1044, y: 960), P(x: 1044, y: 1040), P(x: 830, y: 800)], glacier)
     return g.makeImage()!
 }
 

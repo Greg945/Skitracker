@@ -39,7 +39,7 @@ extension AppEnvironment {
 
     private var meetingPins: [FriendPin] {
         guard let m = crewLive.meetingPoint, let p = m.point else { return [] }
-        return [FriendPin(id: "meet", initial: "T", name: String(localized: "Treffpunkt"), point: p, color: "#14182E",
+        return [FriendPin(id: "meet", initial: "T", name: String(localized: "Treffpunkt"), point: p, color: "#14284F",
                           detail: m.time.map { String(localized: "\(SunText.time($0)) Uhr · \(m.title)") } ?? m.title)]
     }
 

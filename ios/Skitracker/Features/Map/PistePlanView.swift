@@ -237,7 +237,7 @@ struct ZoomableImage: UIViewRepresentable {
         let sunLayer: CAShapeLayer = {
             let layer = CAShapeLayer()
             // durchscheinend, weil Buchstaben („14a“) neben der Nummer unter dem Ring liegen
-            layer.fillColor = UIColor(Theme.sun).withAlphaComponent(0.72).cgColor
+            layer.fillColor = UIColor(Theme.sunMark).withAlphaComponent(0.72).cgColor
             layer.strokeColor = UIColor(Theme.ink).cgColor
             layer.fillRule = .evenOdd
             return layer

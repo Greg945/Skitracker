@@ -268,9 +268,9 @@ private struct MapControlStyle: ButtonStyle {
     }
 }
 
-/// Hauptaktion eines Bildschirms: Kobalt-Sticker, drückt sich beim Antippen in den Schatten.
+/// Hauptaktion eines Bildschirms: roter Sticker, drückt sich beim Antippen in den Schatten.
 struct PrimaryButtonStyle: ButtonStyle {
-    var fill: Color = Theme.cobalt
+    var fill: Color = Theme.violet
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -357,7 +357,7 @@ struct SwipeStartButton: View {
                 fire()
             } label: {
                 ZStack(alignment: .leading) {
-                    CapsuleSticker(fill: Theme.cobalt)
+                    CapsuleSticker(fill: Theme.violet)
                     HStack(spacing: Spacing.s) {
                         Spacer()
                         Text(title).font(.system(.headline, weight: .bold).width(.expanded))

@@ -607,7 +607,7 @@ struct DayRunsCards: View {
                 if let resort {
                     let pistes = summary.pisteCounts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }
                     FlowChips(items: pistes.map { (key: $0.key, title: resort.piste(forGroup: $0.key)?.ref ?? resort.title(forGroup: $0.key),
-                                                   color: resort.piste(forGroup: $0.key)?.difficulty.mapColor ?? Theme.run, count: $0.value) }) { key in
+                                                   color: resort.piste(forGroup: $0.key)?.difficulty.mapColor ?? Theme.cobalt, count: $0.value) }) { key in
                         if let p = resort.piste(forGroup: key) { onSelect(.piste(p)) }
                     }
                     .accessibilityElement(children: .contain)

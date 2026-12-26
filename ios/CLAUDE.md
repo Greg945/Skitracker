@@ -593,6 +593,10 @@ Harte Regeln:
 - 25.12.2026: **4.85 (Build 133): Uhrzeiten einheitlich.** Uhrzeit immer über `Date.clockTime` („09:57“, nie `.shortened`, das schreibt „9:57“), am Skigebiet weiter
   `SunText.time` (Zeitzone des Gebiets). Wetterquelle an der Karte kurz, die Lizenz steht unter „Quellen und Lizenzen“.
 
+- 26.12.2026: **Version 4.86 (Build 134): Farben und App-Symbol „Plakat 1936“** (Gregs Wunsch: auf `main` nur Farben und Logo, das ganze Design im Branch
+  `design/plakat-1936`). Die Namen in `Theme` bezeichnen Rollen: `cobalt` ist Gletscherblau, `violet` Rot, `marker` Eisblau. Rot heißt jetzt auch „Abfahrt“ und
+  „rote Piste“: Unbekannte Pisten nie mit `Theme.run` füllen, Sonne auf der Karte immer `Theme.sunMark`. Alle 481 Unit-Tests am iPhone grün, Seiten dort gezeichnet.
+
 ## Offene Fragen
 
 Derzeit keine. Gregs Antworten vom 5.12.2026 stehen in `Docs/PLAN.md` Abschnitt 11.

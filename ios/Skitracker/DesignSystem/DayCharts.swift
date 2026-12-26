@@ -12,7 +12,7 @@ struct RunsBarChart: View {
     var onOpen: ((Int) -> Void)?
 
     private func color(_ run: Segment) -> Color {
-        guard let key = run.primaryKey, let piste = resort?.piste(forGroup: key) else { return Theme.run }
+        guard let key = run.primaryKey, let piste = resort?.piste(forGroup: key) else { return Theme.queue }
         return piste.difficulty.mapColor
     }
 
@@ -31,7 +31,7 @@ struct RunsBarChart: View {
         }
         // Ohne Auswertung (`matches == nil`, z. B. die laufende Abfahrt) ist die Piste offen, nicht „abseits“.
         let other = runs.count { $0.matches != nil } - out.map(\.2).reduce(0, +)
-        if other > 0 { out.append((Theme.run, String(localized: "Abseits"), other)) }
+        if other > 0 { out.append((Theme.queue, String(localized: "Abseits"), other)) }
         return out
     }
 
