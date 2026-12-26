@@ -17,7 +17,7 @@ Zeigt sofort, was man am Telefon durchgeben muss: wo man ist, in Worten und Koor
 - Position aus der Aufnahme oder vom Kompass, die frischere zählt. Nie aus einem Replay.
 - **Alter** als Dauer („vor 40 s“, „vor 5 min“, „vor 14 h 14 min“), nie wie eine Uhrzeit. Ist der Standort älter als 10 min, steht oben
   eine rote Warnung, dass er nicht zeigt, wo man jetzt ist, und der verschickte Text trägt das Alter hinter der Uhrzeit
-  (seit Android 4.28, Gregs Test am Redmi; iOS ⏳, zeigt das Alter noch als „vor 14:13:35“).
+  (seit Android 4.28, Gregs Test am Redmi; iOS seit 4.90). Im Sturz-Hinweis fehlt die Warnung, dort ist der Ort des Sturzes gemeint.
 - Ohne Standort: Hinweis, die Pistennummer vom Schild durchzugeben, Nummern bleiben. Die App ruft nie selbst an.
 
 ## Referenz-Code

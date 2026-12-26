@@ -239,23 +239,29 @@ nonisolated enum SegmentDetector {
                         startAltitude: p[a].altitude, endAltitude: p[b].altitude)
         var elevation = ElevationCounter()
         var window: [Double] = []
+        var check = DistanceCheck()
         for i in a...b {
             elevation.add(p[i].altitude, hysteresis: tuning.altitudeHysteresis)
             window.append(p[i].speed)
             if window.count > 3 { window.removeFirst() }
             if window.count == 3 { s.maxSpeed = max(s.maxSpeed, window.min()!) }
-            guard i > a else { continue }
-            let dt = p[i].timestamp.timeIntervalSince(p[i - 1].timestamp)
-            let v0 = p[i - 1].speed, v1 = p[i].speed
-            guard dt > 0, v1 >= tuning.stationarySpeed || v0 >= tuning.stationarySpeed else { continue }
-            if dt <= GapDistance.shortStep {
-                s.distance += (v0 + v1) / 2 * dt
-            } else {
-                let straight = GeoMath.distance(p[i - 1].coordinate, p[i].coordinate)
-                s.distance += dt <= tuning.maxGapForDistance
-                    ? GapDistance.limited(driven: (v0 + v1) / 2 * dt, straight: straight, duration: dt)
-                    : GapDistance.afterLongGap(straight: straight, duration: dt)
+            var step = 0.0
+            if i > a {
+                let dt = p[i].timestamp.timeIntervalSince(p[i - 1].timestamp)
+                let v0 = p[i - 1].speed, v1 = p[i].speed
+                if dt > GapDistance.shortStep { check.reset() }
+                if dt > 0, v1 >= tuning.stationarySpeed || v0 >= tuning.stationarySpeed {
+                    if dt <= GapDistance.shortStep {
+                        step = (v0 + v1) / 2 * dt
+                    } else {
+                        let straight = GeoMath.distance(p[i - 1].coordinate, p[i].coordinate)
+                        step = dt <= tuning.maxGapForDistance
+                            ? GapDistance.limited(driven: (v0 + v1) / 2 * dt, straight: straight, duration: dt)
+                            : GapDistance.afterLongGap(straight: straight, duration: dt)
+                    }
+                }
             }
+            s.distance += step + check.add(time: p[i].timestamp, coordinate: p[i].coordinate, accuracy: p[i].horizontalAccuracy, step: step)
         }
         if b - a + 1 < 3 { s.maxSpeed = p[a...b].map(\.speed).min() ?? 0 }
         s.ascent = elevation.ascent

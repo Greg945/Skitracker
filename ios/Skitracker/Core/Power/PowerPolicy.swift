@@ -189,6 +189,9 @@ nonisolated struct PowerPolicy: Sendable {
         var vertical = VerticalTuning()
         var maxAbsoluteAltitudeAccuracy = 20.0
 
+        /// false: GPS läuft im Lift wie auf der Fahrt, egal was der Plan sagt (Testmodus Gehen).
+        var allowsLiftThrottle = true
+
         var keepAltitudes: TimeInterval { max(liftWindow, gpsLiftWindow) }
     }
 
@@ -218,7 +221,9 @@ nonisolated struct PowerPolicy: Sendable {
     }
 
     /// GPS-Einstellung für den aktuellen Zustand.
-    var configuration: LocationConfiguration { plan.configuration(for: state) }
+    var configuration: LocationConfiguration {
+        plan.configuration(for: state == .lift && !tuning.allowsLiftThrottle ? .moving : state)
+    }
 
     /// Im Lift, aber das Steigen hat aufgehört (Bergstation): gleich beginnt vermutlich die Abfahrt.
     var liftEnding: Bool {

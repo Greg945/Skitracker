@@ -613,6 +613,11 @@ Harte Regeln:
   `stop()` wertet sofort aus und bleibt für Siri, Auto-Stopp und das Ende eines Replays. Am Mac
   gemessen (optimiert, 14 160 Punkte): Der Hauptthread steht 16 statt 53 ms. `TileLayout` merkt sich die Zeilenhöhen, `HistoryView` rechnet Tage, Urlaube und
   Monate einmal je Zeichnen.
+- 26.12.2026: **4.90 (Build 139): vier Verbesserungen von Android übernommen** (`1fc76c4`, `eedce0b`, `f782a90`, `f8cd594`). `DistanceCheck` vergleicht die Strecke
+  alle 30 s mit der Luftlinie (Tag in `TrackingEngine`, Abschnitte in `SegmentDetector.makeSegment`), gespeicherte Tage werden dafür nicht neu ausgewertet.
+  `PowerPolicy.Tuning.allowsLiftThrottle` ist im Testmodus Gehen aus. `EmergencyPanel` warnt ab 10 min (`EmergencyLocator.staleAfter`).
+  **In der Cloud geschrieben:** `Core/` ist dort mit Swift 6.2 unter Linux gebaut (Fusion, Navi und Crew ausgenommen), 87 Tests grün, dabei die Ischgl-Replays.
+  `NavigationService.update` ignoriert Orte außerhalb des Skigebiets. `EmergencyView`, `NavigationService` und die ganze App sind noch nicht gebaut. Am Mac nachholen: bauen, alle Tests, IPA und Release.
 
 ## Offene Fragen
 

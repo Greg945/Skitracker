@@ -11,7 +11,8 @@ struct EmergencyView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.l) {
                     if let fix = environment.emergencyFix {
-                        EmergencyPanel(point: fix.point, altitude: fix.altitude, accuracy: fix.accuracy, time: fix.time)
+                        EmergencyPanel(point: fix.point, altitude: fix.altitude, accuracy: fix.accuracy, time: fix.time,
+                                       warnsWhenStale: true)
                     } else {
                         Banner(text: environment.compass.isDenied
                                ? String(localized: "Kein Zugriff auf den Standort. Gib die Pistennummer vom nächsten Schild durch.")
@@ -47,12 +48,27 @@ struct EmergencyPanel: View {
     var altitude: Double?
     var accuracy: Double?
     let time: Date
+    /// Warnt oben, wenn der Standort veraltet ist. Beim Sturz-Hinweis nicht: Dort ist der Ort des Sturzes gemeint.
+    var warnsWhenStale = false
     @State private var copied = false
 
     var body: some View {
         let place = environment.emergencyLocator?.place(at: point)
-        let message = EmergencyLocator.message(at: point, place: place, altitude: altitude, accuracy: accuracy, time: time)
-        VStack(alignment: .leading, spacing: Spacing.l) {
+        TimelineView(.periodic(from: .now, by: 5)) { context in panel(place: place, now: context.date) }
+            .sensoryFeedback(.success, trigger: copied) { _, new in new }
+    }
+
+    private func panel(place: EmergencyLocator.Place?, now: Date) -> some View {
+        let seconds = now.timeIntervalSince(time)
+        let isStale = seconds > EmergencyLocator.staleAfter
+        let message = EmergencyLocator.message(at: point, place: place, altitude: altitude, accuracy: accuracy, time: time,
+                                               age: isStale ? age(seconds) : nil)
+        return VStack(alignment: .leading, spacing: Spacing.l) {
+            if isStale, warnsWhenStale {
+                Banner(text: String(localized: "Dieser Standort ist \(age(seconds)) alt und zeigt nicht, wo du jetzt bist. Geh wenn möglich ins Freie, dann kommt ein neuer."),
+                       systemImage: "exclamationmark.triangle.fill", tint: Theme.danger)
+                    .accessibilityIdentifier("emergency.stale")
+            }
             VStack(alignment: .leading, spacing: Spacing.s) {
                 Text(place?.piste ?? String(localized: "Keine Piste in der Nähe")).appText(.title).foregroundStyle(Theme.textPrimary)
                     .accessibilityIdentifier("emergency.place")
@@ -60,7 +76,7 @@ struct EmergencyPanel: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(EmergencyLocator.decimal(point)).font(.body.weight(.semibold))
                     Text(EmergencyLocator.degrees(point))
-                    TimelineView(.periodic(from: .now, by: 5)) { context in Text(quality(now: context.date)) }
+                    Text(quality(now: now))
                 }
                 .font(.subheadline).monospacedDigit().foregroundStyle(Theme.textSecondary)
                 .textSelection(.enabled)
@@ -78,16 +94,20 @@ struct EmergencyPanel: View {
             .card()
             EmergencyCalls(place: place)
         }
-        .sensoryFeedback(.success, trigger: copied) { _, new in new }
     }
 
     private func quality(now: Date) -> String {
         var parts: [String] = []
         if let altitude { parts.append(Format.altitude(altitude)) }
         if let accuracy { parts.append("± \(Int(accuracy.rounded())) m") }
-        let age = now.timeIntervalSince(time)
-        parts.append(age < 10 ? String(localized: "gerade eben") : String(localized: "vor \(age < 60 ? "\(Int(age)) s" : Format.hoursMinutes(age))"))
+        let seconds = now.timeIntervalSince(time)
+        parts.append(seconds < 10 ? String(localized: "gerade eben") : String(localized: "vor \(age(seconds))"))
         return parts.joined(separator: " · ")
+    }
+
+    /// Alter des Standorts: „40 s“, „5 min“, „14 h 14 min“, nie wie eine Uhrzeit.
+    private func age(_ seconds: TimeInterval) -> String {
+        seconds < 60 ? "\(Int(seconds)) s" : Format.hoursMinutes(seconds)
     }
 }
 

@@ -62,6 +62,8 @@ nonisolated enum TrackingMode: String, Codable, Sendable, CaseIterable, Identifi
             t.wakeAltitudeChange = 2
             t.liftClimbRate = 0.1
             t.liftExitClimbRate = 0.03
+            // Zu Fuß reicht schon leichtes Bergauf (oder GPS-Rauschen) für „Lift“; gedrosselt fehlten dann ~35 s Weg.
+            t.allowsLiftThrottle = false
         }
         return t
     }

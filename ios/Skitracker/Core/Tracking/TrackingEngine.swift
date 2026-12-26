@@ -53,6 +53,8 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     private var speed = SpeedEstimator()
     private var lastPoint: TrackPoint?
     private var lastDopplerSpeed: Double?
+    /// Strecke gegen die Luftlinie. Optional, damit ältere gespeicherte Zustände lesbar bleiben.
+    private var distanceCheck: DistanceCheck?
     /// Verwirft unmögliche Tempo-Sprünge. Optional, damit ältere gespeicherte Zustände lesbar bleiben.
     private var speedGate: SpeedGate?
     /// Positionen der letzten `positionSpeedWindow` Sekunden, für das Tempo ohne Doppler. Optional wie die folgenden
@@ -201,8 +203,11 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
         // Strecke und Bewegungszeit nur, wenn man sich wirklich bewegt (kein GPS-Zittern im Stand).
         // Mit verlässlicher Doppler-Geschwindigkeit an beiden Enden wird die Geschwindigkeit
         // integriert: Positionsrauschen macht die Strecke sonst ~10 % zu lang (Zickzack).
+        let before = metrics.distance
+        var check = distanceCheck ?? DistanceCheck()
         if let last = lastPoint {
             let dt = r.timestamp.timeIntervalSince(last.timestamp)
+            if jumped || dt > GapDistance.shortStep { check.reset() }
             let moving = (raw ?? 0) >= tuning.stationarySpeed
             let straight = GeoMath.distance(last.coordinate, r.coordinate)
             if moving, dt > 0, dt <= tuning.maxGapForDistance {
@@ -220,6 +225,9 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
                 metrics.distance += way
             }
         }
+        metrics.distance += check.add(time: r.timestamp, coordinate: r.coordinate, accuracy: r.horizontalAccuracy,
+                                      step: metrics.distance - before)
+        distanceCheck = check
         lastDopplerSpeed = doppler
         lastPoint = point
         pending.append(point)

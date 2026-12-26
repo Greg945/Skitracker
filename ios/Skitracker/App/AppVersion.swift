@@ -17,11 +17,15 @@ enum AppVersion {
         return out
     }
 
-    static let number = "4.89"
-    static let build = 138
+    static let number = "4.90"
+    static let build = 139
     static let date = "26.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.90: Strecke: Meldet das GPS langsames Tempo zu niedrig, gleicht die Luftlinie das aus",
+        "4.90: Notfall: Ist dein Standort älter als 10 Minuten, steht das groß oben und auch in der verschickten Nachricht",
+        "4.90: Navi: Außerhalb des Skigebiets bleibt die Anzeige stehen, statt aufs Ziel zu springen und dauernd neu zu planen",
+        "4.90: Test beim Gehen: Das GPS läuft auch bergauf voll weiter, vorher fehlten dort Stücke des Weges",
         "4.89: Nach „Skitag beenden“ läuft die Auswertung im Hintergrund, und der Verlauf rechnet weniger",
         "4.89: Restaurants und WCs sind auf der Karte eingezeichnet und lassen sich einzeln ein- und ausblenden",
         "4.89: Piste, Lift, Restaurant oder WC antippen und mit „Hierhin navigieren“ gleich hinführen lassen",

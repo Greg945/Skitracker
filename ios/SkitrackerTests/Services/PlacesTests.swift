@@ -54,6 +54,10 @@ struct PlacesTests {
         let lift = try #require(first.steps.dropFirst().first { $0.kind == .lift && $0.key != "lift:D1" }?.key)
         navigation.start(first, goalKey: "lift:D1", at: idalp)
         navigation.update(location: idalp)
+        // Daheim (außerhalb des Skigebiets): Der Fortschritt bleibt, und es wird nicht neu geplant.
+        let along = navigation.progress?.along
+        navigation.update(location: GeoPoint(latitude: 48.14, longitude: 11.58))
+        #expect(along != nil && navigation.progress?.along == along)
         try await Task.sleep(for: .milliseconds(300))
         #expect(navigation.reroutes == 0)
 

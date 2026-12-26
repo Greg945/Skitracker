@@ -51,6 +51,30 @@ struct WalkingTestModeTests {
         #expect(ski.metrics.distance == 0)
     }
 
+    /// Gehtest vom 26.12.2026: Leichtes Bergauf galt als „Lift“, das gedrosselte GPS ließ je ~35 s Weg aus. Am Skitag spart es weiter.
+    @Test func neverThrottlesTheGPSInALift() {
+        func climb(_ mode: TrackingMode, rate: Double) -> PowerPolicy {
+            var tuning = mode.powerTuning
+            tuning.vertical.usesBarometer = false
+            var settings = PowerSettings()
+            settings.profile = .technique
+            var policy = PowerPolicy(settings: settings, tuning: tuning)
+            let base = GeoPoint(latitude: 46.98, longitude: 10.32), t0 = Date(timeIntervalSinceReferenceDate: 800_000_000)
+            for s in 0...150 {
+                _ = policy.process(.location(LocationReading(
+                    timestamp: t0 + Double(s), coordinate: GeoMath.destination(from: base, bearing: 90, distance: 1.4 * Double(s)),
+                    altitude: 2000 + rate * Double(s), horizontalAccuracy: 4, verticalAccuracy: 3, speed: 1.4, speedAccuracy: 0.5, course: 90)))
+            }
+            return policy
+        }
+        let walking = climb(.walkingTest, rate: 0.2)
+        #expect(walking.state == .lift)
+        #expect(walking.configuration == walking.plan.runGPS)
+        let skiing = climb(.ski, rate: 1.5)
+        #expect(skiing.state == .lift)
+        #expect(skiing.configuration == skiing.plan.liftGPS)
+    }
+
     @MainActor @Test func modeIsStoredWithTheDay() throws {
         let repo = DayRepository(container: try PersistenceController.makeContainer(inMemory: true))
         let day = try repo.startDay(at: .now, mode: .walkingTest)

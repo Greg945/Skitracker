@@ -220,7 +220,9 @@ final class NavigationService {
 
     /// Neuer Standort: Fortschritt, Hinweise, bei Bedarf neu planen.
     func update(location: GeoPoint) {
-        guard let route, let resort else { return }
+        // Außerhalb des Skigebiets (z. B. daheim) kein Fortschritt und kein Neuplanen: Sonst springt die Anzeige auf den nächsten
+        // Routenpunkt (oft das Ziel), und jede Messung plant neu.
+        guard let route, let resort, resort.manifest.contains(location) else { return }
         let p = route.progress(at: location, hint: progress?.along ?? 0)
         progress = p
         if p.arrived {

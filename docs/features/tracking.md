@@ -33,7 +33,7 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - **Höchsttempo des Tages** gehört zu einer Abfahrt: War man außerhalb der Abfahrten schneller (Auto, Skibus), gilt das der
   schnellsten Abfahrt (seit iOS 4.7). Seit iOS 4.85 ist es immer genau das der schnellsten Abfahrt, auch auf der Tafel während der Aufnahme: Der Tacho misst
   ungeglättet, und Tag, Abfahrt und Rekord zeigten bis zu 0,2 km/h Unterschied. Gespeicherte Tage werden einmal neu ausgewertet.
-- **Strecke gegen die Luftlinie geprüft** (Android seit 4.85 Build 133.2, iOS ⏳; `DistanceCheck`): Manche GPS-Chips melden
+- **Strecke gegen die Luftlinie geprüft** (Android seit 4.85 Build 133.2, iOS seit 4.90; `DistanceCheck`): Manche GPS-Chips melden
   langsames Tempo zu niedrig. Alle 30 s wird die Strecke aus dem Tempo mit der Luftlinie verglichen. Was über die Ungenauigkeit
   der beiden Orte hinaus fehlt (0,75 × beide Genauigkeiten zusammen), kommt dazu, höchstens 50 % der gefahrenen Strecke, im Stand also
   nichts. Nach Funkloch oder Ortssprung beginnt der Vergleich neu. Gilt für Tag, Abfahrten und Lifte; das Höchsttempo ändert sich nicht.
@@ -62,7 +62,7 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - Steht das GPS 20 s still und das Barometer ist ruhig, werden Stand-Punkte gesetzt (für gedrosseltes GPS).
 - Modus **Skifahren** oder **Testmodus Gehen** (eigene Schwellwerte, Gehen-Tage zählen nicht in die Statistik).
   Beim Gehen wird das GPS im „Lift“ nie gedrosselt, weil dort schon leichtes Bergaufgehen als Lift gilt (Android seit 4.85
-  Build 133.1, iOS ⏳). Skitage bleiben wie eingestellt.
+  Build 133.1, iOS seit 4.90). Skitage bleiben wie eingestellt.
 - **Speicher voll** (seit iOS 4.48 und Android 4.48, `StorageSpace`): Unter 300 MB frei warnt „Heute“ (geprüft beim Öffnen der App), unter 100 MB
   werden keine Rohdaten mehr mitgeschrieben. Klappt das Sichern nicht, steht das auf „Heute“, die Punkte bleiben vorgemerkt und der nächste
   Versuch folgt im normalen Takt; danach verschwindet die Meldung.

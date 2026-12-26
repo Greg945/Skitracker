@@ -24,6 +24,15 @@ struct EmergencyLocatorTests {
         for c in locator.contacts(for: nil) { #expect(c.url != nil) }
     }
 
+    @Test func oldPositionCarriesItsAge() {
+        let p = GeoPoint(latitude: 46.98065, longitude: 10.31652), time = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        func firstLine(_ age: String?) -> String? {
+            EmergencyLocator.message(at: p, place: nil, altitude: nil, accuracy: nil, time: time, age: age).components(separatedBy: "\n").first
+        }
+        #expect(firstLine(nil) == "Mein Standort um \(time.clockTime):")
+        #expect(firstLine("14 h 14 min") == "Mein Standort um \(time.clockTime) (vor 14 h 14 min):")
+    }
+
     @Test func formatsCoordinates() {
         let p = GeoPoint(latitude: 46.98065, longitude: 10.31652)
         #expect(EmergencyLocator.decimal(p) == "46.98065, 10.31652")

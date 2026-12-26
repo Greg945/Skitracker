@@ -104,10 +104,14 @@ nonisolated struct EmergencyLocator: Sendable {
         return text(p.latitude, "N", "S") + ", " + text(p.longitude, "O", "W")
     }
 
-    /// Fertige Nachricht zum Verschicken.
-    static func message(at p: GeoPoint, place: Place?, altitude: Double?, accuracy: Double?, time: Date) -> String {
+    /// Ab diesem Alter (s) gilt der Standort als veraltet.
+    static let staleAfter: TimeInterval = 10 * 60
+
+    /// Fertige Nachricht zum Verschicken. `age`: Alter eines veralteten Standorts, damit ihn niemand für den jetzigen hält.
+    static func message(at p: GeoPoint, place: Place?, altitude: Double?, accuracy: Double?, time: Date,
+                        age: String? = nil) -> String {
         let link = String(format: "https://maps.apple.com/?ll=%.5f,%.5f", locale: Locale(identifier: "en_US_POSIX"), p.latitude, p.longitude)
-        var lines = ["Mein Standort um \(time.clockTime):"]
+        var lines = ["Mein Standort um \(time.clockTime)\(age.map { " (vor \($0))" } ?? ""):"]
         lines += [place?.piste, place?.station].compactMap { $0 }
         if let altitude { lines.append("Höhe etwa \(Int(altitude.rounded())) m") }
         lines.append(decimal(p) + (accuracy.map { " (± \(Int($0.rounded())) m)" } ?? ""))
