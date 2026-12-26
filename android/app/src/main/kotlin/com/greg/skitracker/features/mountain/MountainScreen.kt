@@ -285,6 +285,9 @@ private fun OverviewPage(resort: Resort, totals: SeasonTotals?) {
             ResortStatusCard(resort)
             WayHomeRow()
             AvalancheRow()
+            if (c.restaurants.isNotEmpty()) AppCard(padding = Spacing.m) {
+                LinkRow("Restaurants", "Speisekarten, Zeiten und wo Après-Ski ist", Icons.Filled.Restaurant) { nav.push(Screen.Restaurants) }
+            }
             AppCard(padding = Spacing.m) {
                 LinkRow("Snowboard lernen", "Für den ersten Tag: Übungen mit Animation", Icons.Filled.School) { nav.push(Screen.LearnSnowboard) }
             }

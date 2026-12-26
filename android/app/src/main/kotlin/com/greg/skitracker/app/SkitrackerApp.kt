@@ -182,6 +182,9 @@ class AppContainer(val context: Context) {
     /** Hütten, WCs und Pistenrettung des Skigebiets. */
     val places: List<ResortPlace> by lazy { defaultResort?.let { assets.places(it.id) } ?: emptyList() }
 
+    /** Stimmung, Zeiten und Speisekarten zu den Hütten in [places], nach deren ID. */
+    val restaurants: Map<String, com.greg.skitracker.core.domain.ResortRestaurant> by lazy { defaultResort?.let { r -> assets.restaurants(r.id).associateBy { it.id } } ?: emptyMap() }
+
     private val homePrefs = context.getSharedPreferences("wayhome", Context.MODE_PRIVATE)
 
     /** „Spätestens 15:20 los“. */

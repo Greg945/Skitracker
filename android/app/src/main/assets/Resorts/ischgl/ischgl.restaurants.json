@@ -1,0 +1,925 @@
+{
+ "asOf": "2026-12-26",
+ "restaurants": [
+  {
+   "id": "way/51031836",
+   "summary": "Gehobenes Restaurant an der Idalp mit offenem Kamin, Weinkarte und Sonnenterrasse. Im Erdgeschoss gibt es zusätzlich Selbstbedienung.",
+   "service": ["table", "self"],
+   "source": "https://www.ischgl.com/en/plan-your-trip/ischgl-a-z/alpenhaus-mountain-restaurant_infra_100006380",
+   "mood": "calm",
+   "moodNote": "Edel und gemütlich, so beschreibt es die Ischgl-Seite.",
+   "phone": "+43 5444 606844",
+   "season": "26.11.2026 bis 02.05.2027",
+   "hours": "08:30–16:00",
+   "specialties": ["Carpaccio", "Holzkohlegrill", "Kaiserschmarren und Jägertee (Selbstbedienung)"],
+   "menu": {
+    "url": "https://cloud.silvretta.at/share/speisekarten/alpenhaus.pdf",
+    "currency": "EUR",
+    "note": "Karte vom Restaurant mit Bedienung, dazu 9 € Gedeck pro Person. Die Karte trägt kein Datum. Die Preise können sich geändert haben, es gilt das Original.",
+    "sections": [
+     {
+      "title": "Vorspeisen",
+      "items": [
+       {"name": "Carpaccio „Cipriani“ vom Tiroler Weiderind", "price": 27},
+       {"name": "Burrata", "price": 25},
+       {"name": "Variation von der Gänseleber", "price": 51},
+       {"name": "Beef Tatar", "price": 45},
+       {"name": "Ceviche vom Thunfisch", "price": 65},
+       {"name": "Caesar Salat", "price": 28}
+      ]
+     },
+     {
+      "title": "Suppen",
+      "items": [
+       {"name": "Ochsenschwanzsud mit Frittaten", "price": 11.5},
+       {"name": "Ochsenschwanzsud mit Fleischstrudel", "price": 12},
+       {"name": "Französische Zwiebelsuppe", "price": 12},
+       {"name": "Paznauner Almkäsesuppe", "price": 12},
+       {"name": "Kürbiscremesuppe", "price": 12}
+      ]
+     },
+     {
+      "title": "Vegetarisch und vegan",
+      "items": [
+       {"name": "Gebackener Paznauner Almkäse", "price": 25},
+       {"name": "Risotto Milanese", "price": 25},
+       {"name": "Veganes Gemüsegröstl", "price": 25},
+       {"name": "Tagliatelle Burrata mit Pesto", "price": 38}
+      ]
+     },
+     {
+      "title": "Pasta",
+      "items": [
+       {"name": "Linguine mit Garnelen", "price": 45},
+       {"name": "Tagliatelle „Mafiosi“", "price": 28},
+       {"name": "Linguine „Vongole“", "price": 32},
+       {"name": "Pappardelle all’aragosta", "price": 75}
+      ]
+     },
+     {
+      "title": "Fleisch",
+      "items": [
+       {"name": "Kalbsleber „Tiroler Art“", "price": 42},
+       {"name": "Rindsfilet in Pfefferrahmsauce", "price": 58, "note": "200 g"},
+       {"name": "Lammkronen", "price": 45},
+       {"name": "Wiener Schnitzel vom Kalb", "price": 37},
+       {"name": "Kalbs-Cordon-bleu", "price": 40},
+       {"name": "Hirschmedaillons", "price": 58},
+       {"name": "Wiener Tafelspitz", "price": 45},
+       {"name": "Filetspitzen „Stroganoff“", "price": 41},
+       {"name": "Dry Aged Rib Eye", "price": 65, "note": "300 g"},
+       {"name": "Chateaubriand", "price": 100, "note": "pro Person, ab 2"},
+       {"name": "Porterhouse Steak", "price": 220, "note": "für 2 Personen"}
+      ]
+     },
+     {
+      "title": "Fisch",
+      "items": [
+       {"name": "Branzino gegrillt", "price": 85, "note": "für 2 Personen"},
+       {"name": "Saiblingsfilet gegrillt", "price": 38},
+       {"name": "Dorade", "price": 38}
+      ]
+     },
+     {
+      "title": "Beilagen",
+      "items": [
+       {"name": "Pommes frites", "price": 8},
+       {"name": "Grüner oder gemischter Salat", "price": 9.5},
+       {"name": "Steirischer Beilagensalat", "price": 12},
+       {"name": "Brotkörbl", "price": 10}
+      ]
+     },
+     {
+      "title": "Kinder",
+      "items": [
+       {"name": "Micky Maus", "price": 19.5},
+       {"name": "Biene Maja", "price": 17},
+       {"name": "Bob der Baumeister", "price": 17}
+      ]
+     },
+     {
+      "title": "Nachspeisen",
+      "items": [
+       {"name": "Kaiserschmarren", "price": 26},
+       {"name": "Gebackene Apfelringe", "price": 22},
+       {"name": "Apfel- oder Topfenstrudel", "price": 15},
+       {"name": "Schokoladensymphonie", "price": 15},
+       {"name": "Bananensplit", "price": 18},
+       {"name": "Heiße Liebe", "price": 18},
+       {"name": "Eiskaffee", "price": 12},
+       {"name": "Käsebrett", "price": 26}
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "way/51031829",
+   "summary": "Großes Haus mitten auf der Idalp: unten Selbstbedienung mit Bar und Sonnendeck, dazu das Restaurant Panorama mit Bedienung.",
+   "service": ["table", "self"],
+   "source": "https://www.ischgl.com/en/plan-your-trip/ischgl-a-z/mountain-restaurant-idalp-panorama-restaurant_infra_100003756",
+   "mood": "lively",
+   "moodNote": "An den Bars auf der Idalp ist laut Reiseberichten schon am späten Vormittag viel los, mit lauter Musik.",
+   "phone": "+43 5444 606813",
+   "season": "26.11.2026 bis 02.05.2027",
+   "hours": "08:30–16:00",
+   "specialties": ["Käsknödelsuppe", "Käsespätzle", "Rindercarpaccio"],
+   "menu": {
+    "url": "https://cloud.silvretta.at/share/speisekarten/idalp.pdf",
+    "currency": "EUR",
+    "note": "Frühstück von 09:00 bis 10:30, danach die ganze Karte. Die Karte trägt kein Datum. Die Preise können sich geändert haben, es gilt das Original.",
+    "sections": [
+     {
+      "title": "Suppen",
+      "items": [
+       {"name": "Klare Rindsuppe mit Kräuterfrittaten", "price": 7.5},
+       {"name": "Klare Rindsuppe mit Grießnockerl", "price": 8.5},
+       {"name": "Klare Rindsuppe mit Fleischstrudel", "price": 8.5},
+       {"name": "Französische Zwiebelsuppe", "price": 10},
+       {"name": "Erdäpfelrahmsuppe", "price": 10}
+      ]
+     },
+     {
+      "title": "Kleine Gerichte",
+      "items": [
+       {"name": "Burrata mit Tomaten", "price": 21},
+       {"name": "Escargots de Bourgogne", "price": 26},
+       {"name": "Räucher- und Gravlachs", "price": 19},
+       {"name": "Beef Tatar", "price": 38},
+       {"name": "Vitello Tonnato", "price": 29},
+       {"name": "Steirischer Backhendlsalat", "price": 26},
+       {"name": "Toast „Idalp“", "price": 28},
+       {"name": "Putensalat „Romana“", "price": 26},
+       {"name": "Caesar Salat", "price": 25},
+       {"name": "Burger „Italio“", "price": 36},
+       {"name": "Grüner oder gemischter Salat", "price": 9.5}
+      ]
+     },
+     {
+      "title": "Vegetarisch und vegan",
+      "items": [
+       {"name": "Risotto Milanese", "price": 22},
+       {"name": "Linseneintopf", "price": 17},
+       {"name": "Käsespätzle", "price": 21},
+       {"name": "Veganes Gemüsegröstl", "price": 21},
+       {"name": "Tagliatelle Burrata", "price": 31},
+       {"name": "Gebackene Champignons", "price": 22}
+      ]
+     },
+     {
+      "title": "Pasta und Gröstl",
+      "items": [
+       {"name": "Penne „La Pastore“", "price": 20},
+       {"name": "Spaghetti Bolognese", "price": 18},
+       {"name": "Gröstl „Tiroler Art“ mit Krautsalat", "price": 25}
+      ]
+     },
+     {
+      "title": "Fleisch",
+      "items": [
+       {"name": "Fiakergulasch", "price": 26},
+       {"name": "Zwiebelrostbraten", "price": 37},
+       {"name": "Almochsen-Steak", "price": 55, "note": "200 g"},
+       {"name": "Filetspitzen „Stroganoff“", "price": 37},
+       {"name": "Lammkronen", "price": 43},
+       {"name": "Wiener Schnitzel vom Kalb", "price": 32},
+       {"name": "Kalbs-Cordon-bleu", "price": 36},
+       {"name": "Kalbsrückensteak", "price": 59},
+       {"name": "Ossobuco vom Kalb", "price": 40},
+       {"name": "Grillkotelette", "price": 28},
+       {"name": "Hirschrückensteak", "price": 51},
+       {"name": "Nasi Goreng", "price": 30},
+       {"name": "Curryputengeschnetzeltes", "price": 27},
+       {"name": "Dry Aged Rib Eye", "price": 55, "note": "300 g"},
+       {"name": "Porterhouse Steak", "price": 210, "note": "für 2 Personen"},
+       {"name": "Spare Ribs", "price": 42, "note": "pro Person, ab 2, vorbestellen"}
+      ]
+     },
+     {
+      "title": "Fisch",
+      "items": [
+       {"name": "Kabeljaufilet vom Grill", "price": 32},
+       {"name": "Thunfischsteak vom Grill", "price": 39},
+       {"name": "Garnelenpfandl", "price": 35}
+      ]
+     },
+     {
+      "title": "Kinder",
+      "items": [
+       {"name": "Micky Maus", "price": 15},
+       {"name": "Biene Maja", "price": 12.5},
+       {"name": "Bob der Baumeister", "price": 12.5}
+      ]
+     },
+     {
+      "title": "Nachspeisen",
+      "items": [
+       {"name": "Apfel- oder Topfenstrudel", "price": 8.5},
+       {"name": "Kastanienreis", "price": 14},
+       {"name": "Kaiserschmarren", "price": 21},
+       {"name": "Haselnusskaiserschmarren", "price": 26},
+       {"name": "Riesengermknödel", "price": 18},
+       {"name": "Stück Torte", "price": 6},
+       {"name": "Bananensplit", "price": 15},
+       {"name": "Heiße Liebe", "price": 15},
+       {"name": "Salzburger Nockerl", "price": 60, "note": "auf Anfrage"}
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "node/247908421",
+   "summary": "Restaurant am Höllboden mit österreichischer und italienischer Küche, Lounge und einem Turm für Getränke an der Piste.",
+   "service": ["self"],
+   "source": "https://www.ischgl.com/en/plan-your-trip/ischgl-a-z/mountain-restaurant-hoellboden_infra_100002612",
+   "mood": "calm",
+   "moodNote": "Die Ischgl-Seite beschreibt es als gemütlich und entspannt, Helm und Schuhe darf man ausziehen.",
+   "phone": "+43 5444 606806",
+   "season": "26.11.2026 bis 02.05.2027",
+   "hours": "08:30–16:00",
+   "specialties": ["Pizza", "Lounge-Platte", "Speckplatte"],
+   "menu": {
+    "url": "https://cloud.silvretta.at/share/speisekarten/hoellboden.pdf",
+    "currency": "EUR",
+    "note": "Die Karte trägt kein Datum. Die Preise können sich geändert haben, es gilt das Original.",
+    "sections": [
+     {
+      "title": "Suppen",
+      "items": [
+       {"name": "Klare Rindssuppe", "price": 7.5},
+       {"name": "Minestrone", "price": 8},
+       {"name": "Tomatensuppe", "price": 13.5},
+       {"name": "Französische Zwiebelsuppe", "price": 10},
+       {"name": "Brotsuppe", "price": 15}
+      ]
+     },
+     {
+      "title": "Pizza",
+      "items": [
+       {"name": "Pizza Margherita", "price": 14},
+       {"name": "Pizza Prosciutto", "price": 19},
+       {"name": "Pizza Salami", "price": 18},
+       {"name": "Pizza Calzone", "price": 19},
+       {"name": "Pizza Tonno", "price": 18},
+       {"name": "Pizza Quattro Stagioni", "price": 20},
+       {"name": "Pizza Diavolo", "price": 18},
+       {"name": "Pizza Quattro Formaggi", "price": 21},
+       {"name": "Hirtenpizza", "price": 19},
+       {"name": "Pizza Frutti di Mare", "price": 23},
+       {"name": "Pizza Parma", "price": 22},
+       {"name": "Pizza Ramazzotti", "price": 24},
+       {"name": "Chef Pizza", "price": 28},
+       {"name": "Pizza Prosciutto Funghi", "price": 19},
+       {"name": "Pizza Prosciutto Gorgonzola", "price": 20},
+       {"name": "Pizza Höllboden", "price": 21},
+       {"name": "Pizza Provenciale", "price": 20}
+      ]
+     },
+     {
+      "title": "Hauptspeisen",
+      "items": [
+       {"name": "Dry Aged Rib Eye", "price": 55},
+       {"name": "Almochsen-Steak", "price": 55},
+       {"name": "Wiener Schnitzel vom Kalb", "price": 32},
+       {"name": "Lounge Grillteller", "price": 34},
+       {"name": "Toast „Höllboden“", "price": 28},
+       {"name": "Spare Ribs", "price": 42},
+       {"name": "Spaghetti Bolognese", "price": 18},
+       {"name": "Blattsalat mit Zanderfilet", "price": 26},
+       {"name": "Steirischer Backhendlsalat", "price": 26}
+      ]
+     },
+     {
+      "title": "Vegetarisch und vegan",
+      "items": [
+       {"name": "Tagliatelle Burrata", "price": 31},
+       {"name": "Burrata mit Tomaten", "price": 21},
+       {"name": "Linseneintopf", "price": 17},
+       {"name": "Veganes Gemüsegröstl", "price": 21}
+      ]
+     },
+     {
+      "title": "Zum Teilen",
+      "items": [
+       {"name": "Gemischte Tiroler Platte", "price": 30, "note": "pro Person, ab 2"},
+       {"name": "Käsefondue", "price": 35, "note": "pro Person, ab 2, vorbestellen"},
+       {"name": "Knoblauchbrot", "price": 9},
+       {"name": "Pizzabrot", "price": 9},
+       {"name": "Salat", "price": 9.5}
+      ]
+     },
+     {
+      "title": "Kinder",
+      "items": [
+       {"name": "Micky Maus", "price": 15},
+       {"name": "Biene Maja", "price": 12.5},
+       {"name": "Bob der Baumeister", "price": 12.5}
+      ]
+     },
+     {
+      "title": "Nachspeisen",
+      "items": [
+       {"name": "Apfel- oder Topfenstrudel", "price": 8.5},
+       {"name": "Kaiserschmarren", "price": 21},
+       {"name": "Gebackene Apfelringe", "price": 19},
+       {"name": "Bananensplit", "price": 15},
+       {"name": "Heiße Liebe", "price": 15}
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "node/249309600",
+   "summary": "Glasbau am Pardatschgrat auf rund 2.620 m mit Rundblick und Liegestühlen. Unten Selbstbedienung, im ersten Stock mit Bedienung.",
+   "service": ["table", "self"],
+   "source": "https://www.ischgl.com/en/plan-your-trip/ischgl-a-z/pardorama-mountain-restaurant_infra_100005249",
+   "phone": "+43 5444 606831",
+   "season": "26.11.2026 bis 02.05.2027",
+   "hours": "08:30–16:00",
+   "specialties": ["Garnelenpfandl", "Zwiebelrostbraten", "Hirschragout"],
+   "menu": {
+    "url": "https://cloud.silvretta.at/share/speisekarten/pardorama.pdf",
+    "currency": "EUR",
+    "note": "Bergfrühstück von 09:00 bis 10:30. Die Karte trägt kein Datum. Die Preise können sich geändert haben, es gilt das Original.",
+    "sections": [
+     {
+      "title": "Frühstück",
+      "items": [
+       {"name": "Schinken-Käse-Toast", "price": 12},
+       {"name": "Joghurt mit Früchten", "price": 7.5},
+       {"name": "Ham & Eggs oder Bacon & Eggs", "price": 15},
+       {"name": "Strammer Max", "price": 15},
+       {"name": "Omelett oder Rührei", "price": 12},
+       {"name": "Power-Frühstück", "price": 30}
+      ]
+     },
+     {
+      "title": "Kleine Gerichte",
+      "items": [
+       {"name": "Garnelenpfandl", "price": 35},
+       {"name": "Putensalat „Romana“", "price": 26},
+       {"name": "Carpaccio vom Ochsenfilet", "price": 21},
+       {"name": "Beef Tatar", "price": 38},
+       {"name": "Vitello Tonnato", "price": 29},
+       {"name": "Burrata mit Tomaten", "price": 21},
+       {"name": "Grüner oder gemischter Salat", "price": 9.5},
+       {"name": "Knoblauchbrot", "price": 9}
+      ]
+     },
+     {
+      "title": "Suppen",
+      "items": [
+       {"name": "Bouillabaisse", "price": 19.5},
+       {"name": "Paznauner Käsecremesuppe", "price": 9.5},
+       {"name": "Tomatensuppe mit Ciabatta", "price": 13.5},
+       {"name": "Zuppa Pavese", "price": 9},
+       {"name": "Klare Rindsuppe", "price": 7.5}
+      ]
+     },
+     {
+      "title": "Pasta",
+      "items": [
+       {"name": "Linguine „Vongole“", "price": 25},
+       {"name": "Spaghetti Bolognese", "price": 18},
+       {"name": "Linguine alla Carbonara", "price": 20},
+       {"name": "Penne „Arrabbiata“", "price": 18}
+      ]
+     },
+     {
+      "title": "Vegetarisch und vegan",
+      "items": [
+       {"name": "Linguine Burrata", "price": 31},
+       {"name": "Linseneintopf", "price": 17},
+       {"name": "Gebackene Champignons", "price": 22},
+       {"name": "Veganes Gemüsegröstl", "price": 21}
+      ]
+     },
+     {
+      "title": "Fleisch und Fisch",
+      "items": [
+       {"name": "Piccata Milanese", "price": 35},
+       {"name": "Zwiebelrostbraten", "price": 37},
+       {"name": "Ochsenfiletsteak", "price": 55, "note": "200 g"},
+       {"name": "Wiener Schnitzel vom Kalb", "price": 32},
+       {"name": "Kalbs-Cordon-bleu", "price": 36},
+       {"name": "Schweinefilet in Gorgonzolarahmsauce", "price": 31},
+       {"name": "Toast „Pardorama“", "price": 28},
+       {"name": "Filetspitzen „Stroganoff“", "price": 37},
+       {"name": "Wiener Tafelspitz", "price": 36},
+       {"name": "Wolfsbarsch", "price": 30},
+       {"name": "Zanderfilet auf Couscous", "price": 31}
+      ]
+     },
+     {
+      "title": "Pizza",
+      "items": [
+       {"name": "Pizza Margherita", "price": 14},
+       {"name": "Pizza Prosciutto", "price": 19},
+       {"name": "Pizza Salami", "price": 18},
+       {"name": "Pizza Calzone", "price": 19},
+       {"name": "Pizza Tonno", "price": 18},
+       {"name": "Pizza Quattro Stagioni", "price": 20},
+       {"name": "Pizza Diavolo", "price": 18},
+       {"name": "Pizza Quattro Formaggi", "price": 21},
+       {"name": "Hirtenpizza", "price": 19},
+       {"name": "Pizza Frutti di Mare", "price": 23},
+       {"name": "Pizza Parma", "price": 22},
+       {"name": "Pizza Ramazzotti", "price": 24},
+       {"name": "Chef Pizza", "price": 28},
+       {"name": "Pizza Capricciosa", "price": 19},
+       {"name": "Hauspizza", "price": 21}
+      ]
+     },
+     {
+      "title": "Kinder",
+      "items": [
+       {"name": "Micky Maus", "price": 15},
+       {"name": "Biene Maja", "price": 12.5},
+       {"name": "Bob der Baumeister", "price": 12.5}
+      ]
+     },
+     {
+      "title": "Nachspeisen",
+      "items": [
+       {"name": "Apfel- oder Topfenstrudel", "price": 8.5},
+       {"name": "Tiramisu", "price": 7.5},
+       {"name": "Kaiserschmarren", "price": 21},
+       {"name": "Bananensplit", "price": 15},
+       {"name": "Heiße Liebe", "price": 15}
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "way/246634811",
+   "summary": "Urige Skihütte seit 2018 direkt an Piste 40, etwa 400 m von der Talstation der Gampenbahn. Mit Bedienung und großem Sonnendeck.",
+   "service": ["table"],
+   "source": "https://www.ischgl.com/en/plan-your-trip/ischgl-a-z/mountain-restaurant-gampenalpe_infra_100003505",
+   "mood": "calm",
+   "moodNote": "Die Ischgl-Seite beschreibt sie als urig mit Hüttencharme.",
+   "phone": "+43 5444 606871",
+   "season": "Je nach Schneelage",
+   "hours": "09:30–15:30",
+   "specialties": ["Tiroler Küche", "Kiachl", "Käsespätzle"],
+   "menu": {
+    "url": "https://cloud.silvretta.at/share/speisekarten/gampenalpe.pdf",
+    "currency": "EUR",
+    "note": "Die Karte trägt kein Datum. Die Preise können sich geändert haben, es gilt das Original.",
+    "sections": [
+     {
+      "title": "Suppen",
+      "items": [
+       {"name": "Tiroler Gerstlsuppe", "price": 10},
+       {"name": "Paznauner Almkäsesuppe", "price": 9.5},
+       {"name": "Speckknödelsuppe", "price": 8.5},
+       {"name": "Kräuterfrittatensuppe", "price": 7.5},
+       {"name": "Tomatencremesuppe", "price": 13.5}
+      ]
+     },
+     {
+      "title": "Jause und Snacks",
+      "items": [
+       {"name": "Bauernsalat", "price": 21},
+       {"name": "Gröstl „Tiroler Art“", "price": 25},
+       {"name": "Blutwurstgröstl", "price": 25},
+       {"name": "Tiroler Kalbsrahmleber", "price": 35},
+       {"name": "Kiachl mit Sauerkraut", "price": 18},
+       {"name": "Steirischer Backhendlsalat", "price": 26}
+      ]
+     },
+     {
+      "title": "Mittag",
+      "items": [
+       {"name": "Zanderfilet „Müllerin“", "price": 30},
+       {"name": "Grillteller Gampen", "price": 34},
+       {"name": "Schweinsbraten mit Knödel", "price": 32},
+       {"name": "Wiener Schnitzel vom Kalb", "price": 32},
+       {"name": "Wiener Tafelspitz", "price": 36},
+       {"name": "Gebackener Kalbskopf", "price": 34}
+      ]
+     },
+     {
+      "title": "Vegetarisch und vegan",
+      "items": [
+       {"name": "Gerstlrisotto", "price": 19},
+       {"name": "Nudeln mit Gemüse", "price": 18},
+       {"name": "Gebackene Champignons", "price": 22},
+       {"name": "Paznauner Käsespätzle", "price": 21},
+       {"name": "Veganes Gemüsegröstl", "price": 21}
+      ]
+     },
+     {
+      "title": "Beilagen",
+      "items": [
+       {"name": "Pommes frites", "price": 8},
+       {"name": "Kartoffelsalat", "price": 8},
+       {"name": "Grüner oder gemischter Salat", "price": 9.5},
+       {"name": "Laugenbreze", "price": 5.5}
+      ]
+     },
+     {
+      "title": "Kinder",
+      "items": [
+       {"name": "Micky Maus", "price": 15},
+       {"name": "Biene Maja", "price": 12.5}
+      ]
+     },
+     {
+      "title": "Nachspeisen",
+      "items": [
+       {"name": "Kiachl mit Preiselbeeren", "price": 14},
+       {"name": "Gebackene Apfelscheiben", "price": 19},
+       {"name": "Kaiserschmarren", "price": 21},
+       {"name": "Knödelsymphonie", "price": 21},
+       {"name": "Apfel- oder Topfenstrudel", "price": 8.5},
+       {"name": "Bananensplit", "price": 15},
+       {"name": "Heiße Liebe", "price": 15}
+      ]
+     },
+     {
+      "title": "Getränke",
+      "items": [
+       {"name": "Cola, Fanta, Sprite, Almdudler", "price": 3.5, "note": "0,25 l"},
+       {"name": "Cola, Fanta, Sprite, Almdudler", "price": 5.5, "note": "0,5 l"},
+       {"name": "Ischgler Schiwasser", "price": 5.5, "note": "0,5 l"},
+       {"name": "Mineralwasser", "price": 3.7, "note": "0,33 l"},
+       {"name": "Bier vom Fass", "price": 6, "note": "0,5 l"},
+       {"name": "Hefeweizen vom Fass", "price": 6.5, "note": "0,5 l"},
+       {"name": "Cappuccino", "price": 4.9},
+       {"name": "Heiße Schokolade mit Sahne", "price": 6.5},
+       {"name": "Glühwein", "price": 7, "note": "0,25 l"},
+       {"name": "Jägertee", "price": 8, "note": "0,25 l"}
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "node/323992146",
+   "summary": "Etwa 200 m unterhalb der Bergstation der Höllkarbahn (C2). Im Erdgeschoss österreichische Klassiker, im ersten Stock italienische Küche.",
+   "service": ["self"],
+   "source": "https://www.ischgl.com/en/plan-your-trip/ischgl-a-z/mountain-restaurant-schwarzwand_infra_100003275",
+   "mood": "calm",
+   "moodNote": "Die Ischgl-Seite beschreibt es als gemütlich, mit Holzdecke und Sonnendeck.",
+   "phone": "+43 5444 606808",
+   "season": "26.11.2026 bis 02.05.2027",
+   "hours": "09:00–16:00",
+   "kitchen": "10:00–15:30",
+   "specialties": ["Riesengermknödel", "Pizza", "Minestrone", "Caprese"]
+  },
+  {
+   "id": "node/363928790",
+   "summary": "Streetfood an der Talstation der Gampenbahn (E4). Das Essen kommt durch die Luke einer Seilbahnkabine.",
+   "service": ["self"],
+   "source": "https://www.ischgl.com/en/plan-your-trip/ischgl-a-z/ischgl-slope-food_infra_100003089",
+   "phone": "+43 5444 606818",
+   "season": "26.11.2026 bis 02.05.2027",
+   "hours": "09:00–16:00",
+   "kitchen": "ab 10:00",
+   "specialties": ["Gampen-Schnitzel-Burger"]
+  },
+  {
+   "id": "way/51030778",
+   "summary": "Der bekannteste Hüttentreff im Skigebiet, auf rund 2.000 m. Restaurant mit Bedienung, Selbstbedienung mit Pizza und Sonnenterrasse.",
+   "service": ["table", "self"],
+   "source": "https://www.ischgl.com/en/plan-your-trip/ischgl-a-z/paznauner-taja-lodge_infra_100001615",
+   "mood": "party",
+   "moodNote": "Party auf der Piste: Ab etwa 13:30 legt ein DJ laut auf, bis zum letzten Lift. Drinnen ist es dann sehr voll.",
+   "phone": "+43 5444 5559",
+   "web": "https://paznauner-taja.at/",
+   "season": "26.11.2026 bis 01.05.2027",
+   "hours": "09:00–16:00",
+   "kitchen": "09:00–15:30",
+   "specialties": ["Pizza", "Hendl vom Grill", "Wiener Schnitzel", "Tiroler Küche"]
+  },
+  {
+   "id": "way/246649713",
+   "summary": "Hütte vom Hotel Post auf 2.250 m an Piste 2 mit Panoramaterrasse. Tische reservieren können nur Hotelgäste.",
+   "source": "https://www.ischgl.com/en/plan-your-trip/ischgl-a-z/vider-alp-lodge_infra_100002075",
+   "mood": "calm",
+   "moodNote": "Gemütlich und familiär, aber oft voll. Vom 01. bis 04.04.2027 ist hier ein Blasmusik-Festival.",
+   "phone": "+43 5444 5232704",
+   "web": "https://www.post-ischgl.com/kulinarik-tirol/vider_alp/",
+   "season": "29.11.2026 bis 30.04.2027",
+   "hours": "10:00–16:00",
+   "kitchen": "11:00–15:30",
+   "specialties": ["Spinatknödel", "Kaiserschmarren", "Nougatknödel"]
+  },
+  {
+   "id": "node/428167851",
+   "summary": "Berghotel und Restaurant auf 1.848 m im Fimbatal, direkt neben dem Skigebiet. Produkte vom eigenen Hof.",
+   "source": "https://www.ischgl.com/en/plan-your-trip/ischgl-a-z/mountain-restaurant-bodenalpe_infra_100004505",
+   "mood": "calm",
+   "moodNote": "Die Ischgl-Seite wirbt mit der Lage mitten in der Natur.",
+   "phone": "+43 5444 5285",
+   "web": "https://bodenalpe.at/restaurant/",
+   "season": "03.12.2026 bis 17.04.2027",
+   "hours": "11:00–15:00",
+   "specialties": ["Tiroler Küche", "Kaffee und Kuchen", "Jause"]
+  },
+  {
+   "id": "node/1647173135",
+   "summary": "Kiosk bei der Bodenalpe. Eigene Angaben dazu haben wir nicht gefunden, das Berghotel nebenan weiß mehr.",
+   "source": "https://www.openstreetmap.org/node/1647173135"
+  },
+  {
+   "id": "way/138957789",
+   "summary": "Großes Haus auf der Alp Trida: Selbstbedienung „Dreiländereck“ und im ersten Stock das Restaurant „La Marmotte“ mit Bedienung.",
+   "service": ["table", "self"],
+   "source": "https://www.ischgl.com/en/plan-your-trip/ischgl-a-z/alp-trida-mountain-restaurant_infra_100003389",
+   "mood": "lively",
+   "moodNote": "Mit der Après-Ski-Bar „Heavens Door“ und großer Sonnenterrasse.",
+   "phone": "+41 81 861 86 71",
+   "web": "https://bergbahnen-samnaun.ch/restaurant-alp-trida/",
+   "season": "26.11.2026 bis 02.05.2027",
+   "hours": "08:30–16:30",
+   "kitchen": "10:00–16:00",
+   "specialties": ["Pizza aus dem Holzofen"]
+  },
+  {
+   "id": "node/324007508",
+   "summary": "Traditionshaus seit 1934 auf 2.262 m mit gemütlichen Stuben und Sonnenterrasse.",
+   "source": "https://bergbahnen-samnaun.ch/restaurant-skihaus/",
+   "mood": "calm",
+   "moodNote": "Der Betreiber beschreibt es als rustikal und gemütlich.",
+   "phone": "+41 81 861 86 81",
+   "web": "https://bergbahnen-samnaun.ch/restaurant-skihaus/",
+   "kitchen": "10:00–16:00",
+   "specialties": ["Fondue", "Raclette", "Schweizer Küche"]
+  },
+  {
+   "id": "node/14076757644",
+   "summary": "Steinhütte aus dem 19. Jahrhundert mit urigen Stuben und windgeschützter Sonnenterrasse.",
+   "source": "https://bergbahnen-samnaun.ch/restaurant-alp-bella/",
+   "mood": "calm",
+   "moodNote": "Der Betreiber beschreibt sie als urig und gemütlich.",
+   "phone": "+41 81 861 86 85",
+   "web": "https://bergbahnen-samnaun.ch/restaurant-alp-bella/",
+   "kitchen": "10:00–16:00",
+   "specialties": ["Grillhendl", "Schweizer und österreichische Klassiker"]
+  },
+  {
+   "id": "way/138957448",
+   "summary": "Moderner Bau von 2007 mit Dachterrasse und Liegestühlen. Unten Selbstbedienung, darüber Wein- und Champagner-Lounge.",
+   "service": ["self"],
+   "source": "https://www.ischgl.com/en/plan-your-trip/ischgl-a-z/salaas-mountain-restaurant_infra_100006488",
+   "mood": "lively",
+   "moodNote": "DJ-Auftritte auf der Terrasse, dazu Skyline-Bar und Sonnenbar.",
+   "phone": "+41 81 861 86 91",
+   "web": "https://bergbahnen-samnaun.ch/restaurant-salaas/",
+   "season": "26.11.2026 bis 02.05.2027",
+   "hours": "08:30–16:30",
+   "kitchen": "10:00–16:00",
+   "specialties": ["Burger vom Grill", "Jause"]
+  },
+  {
+   "id": "way/138957834",
+   "summary": "Neben der Talstation der Doppelstockbahn (L1) mit verglaster Terrasse. Viele Zutaten aus Samnaun, eigene glutenfreie Karte.",
+   "source": "https://www.ischgl.com/en/plan-your-trip/ischgl-a-z/panorama-restaurant-sattel_infra_100003894",
+   "mood": "lively",
+   "moodNote": "Mit Sportsbar: Skirennen laufen auf 4 Bildschirmen, dann ist mehr los.",
+   "phone": "+41 81 861 86 66",
+   "web": "https://bergbahnen-samnaun.ch/restaurant-sattel/",
+   "season": "26.11.2026 bis 02.05.2027",
+   "hours": "08:30–16:30",
+   "kitchen": "10:00–16:00",
+   "specialties": ["Alm-Pfanne", "Spareribs", "Rösti", "Glutenfreie Karte"],
+   "menu": {
+    "url": "https://bergbahnen-samnaun.ch/wp-content/uploads/2024/12/SASpeisekarteWinter2425_FINAL.pdf",
+    "currency": "CHF",
+    "note": "Karte vom Winter 2024/25, eine neuere steht nicht auf der Seite. Heute ist es wahrscheinlich teurer. Euro und Franken haben dieselben Zahlen.",
+    "sections": [
+     {
+      "title": "Jause und Vorspeisen",
+      "items": [
+       {"name": "Jausenbrett", "price": 24},
+       {"name": "Jausenbrett", "price": 46, "note": "für 2 Personen"},
+       {"name": "Samnauner Jausenteller", "price": 22},
+       {"name": "Käseauswahl", "price": 40, "note": "für 2 Personen"},
+       {"name": "Carpaccio", "price": 22}
+      ]
+     },
+     {
+      "title": "Suppen",
+      "items": [
+       {"name": "Klare Rindssuppe", "price": 7.5},
+       {"name": "Wildsuppe mit Wildstrudel", "price": 8.5},
+       {"name": "Bündner Gerstensuppe", "price": 8.5},
+       {"name": "Gulaschsuppe", "price": 8.5}
+      ]
+     },
+     {
+      "title": "Salate",
+      "items": [
+       {"name": "Gemischter Salat", "price": 8.5, "note": "klein"},
+       {"name": "Gemischter Salat", "price": 11.5, "note": "groß"},
+       {"name": "Salat mit Putenstreifen", "price": 21},
+       {"name": "Salat mit Riesengarnelen", "price": 24}
+      ]
+     },
+     {
+      "title": "Klassiker",
+      "items": [
+       {"name": "Spareribs mit Pommes frites", "price": 21},
+       {"name": "Spareribs mit Knoblauchbrot", "price": 19},
+       {"name": "Alm-Cordon-bleu", "price": 30},
+       {"name": "Wiener Schnitzel vom Kalb", "price": 34},
+       {"name": "Berner Würstel mit Pommes frites", "price": 17.5},
+       {"name": "Hirschbratwurst mit Rösti", "price": 22.5}
+      ]
+     },
+     {
+      "title": "Spezialitäten",
+      "items": [
+       {"name": "Alm-Pfanne", "price": 29.5},
+       {"name": "Ribeye Steak", "price": 44, "note": "220 g"},
+       {"name": "Zürcher Geschnetzeltes mit Rösti", "price": 30.5},
+       {"name": "Samnauner Käsespätzle", "price": 21},
+       {"name": "Hirschragout", "price": 30.5},
+       {"name": "Panorama-Rösti", "price": 20.5},
+       {"name": "Schweizer Rösti", "price": 20.5},
+       {"name": "„Sattel“-Rösti", "price": 21}
+      ]
+     },
+     {
+      "title": "Pasta",
+      "items": [
+       {"name": "Spaghetti Napoli", "price": 15.5},
+       {"name": "Spaghetti Bolognese", "price": 16.5},
+       {"name": "Spaghetti alla Casa", "price": 18},
+       {"name": "Tortelli mit Lauch und Käse", "price": 19.5}
+      ]
+     },
+     {
+      "title": "Kinder",
+      "items": [
+       {"name": "Frankfurter mit Pommes frites", "price": 8.5},
+       {"name": "Pumuckel (Berner Würstli)", "price": 9.5},
+       {"name": "Heidi-Teller (Schnitzel)", "price": 12},
+       {"name": "Pinocchio Spaghetti", "price": 10.5},
+       {"name": "Kinderpommes", "price": 4.5}
+      ]
+     },
+     {
+      "title": "Nachspeisen",
+      "items": [
+       {"name": "Apfel- oder Topfenstrudel", "price": 9.5},
+       {"name": "Riesengermknödel", "price": 15.5},
+       {"name": "Kaiserschmarren", "price": 17},
+       {"name": "Torte", "price": 7},
+       {"name": "Kuchen", "price": 6}
+      ]
+     },
+     {
+      "title": "Getränke",
+      "items": [
+       {"name": "Cola, Limo, Spezi, Eistee", "price": 6.5, "note": "0,4 l"},
+       {"name": "Rivella", "price": 5.8, "note": "0,33 l"},
+       {"name": "Bier vom Fass", "price": 5.9, "note": "0,4 l"},
+       {"name": "Weizen vom Fass", "price": 6.9, "note": "0,5 l"},
+       {"name": "Cappuccino", "price": 5},
+       {"name": "Heiße Schokolade", "price": 5},
+       {"name": "Ovomaltine", "price": 5},
+       {"name": "Glühwein", "price": 7.5},
+       {"name": "Jägertee", "price": 7.5}
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "node/14078067783",
+   "summary": "Restaurant und Pizzeria im Hotel Camona in Samnaun Dorf.",
+   "source": "https://www.camona.ch/de/restaurant",
+   "phone": "+41 81 861 83 83",
+   "web": "https://www.camona.ch/de/restaurant",
+   "specialties": ["Pizza aus dem Holzofen", "Hausgemachte Pasta", "Grillgerichte"]
+  },
+  {
+   "id": "node/14078067771",
+   "summary": "Erlebnisrestaurant mit Bar und Pizzeria in Samnaun Dorf, am Ende der Duty-Free-Run. Auch abends offen.",
+   "service": ["table"],
+   "source": "https://www.schmuggleralm.ch/",
+   "mood": "party",
+   "moodNote": "Am Nachmittag Après-Ski mit DJ, abends Tanzfläche. Vorher ruhiger auf der Sonnenterrasse.",
+   "phone": "+41 81 861 82 00",
+   "web": "https://www.schmuggleralm.ch/",
+   "season": "27.11.2026 bis 01.05.2027",
+   "hours": "09:00–24:00",
+   "specialties": ["Käsefondue", "Pizza", "Tiroler Gröstl"],
+   "menu": {
+    "url": "https://www.schmuggleralm.ch/fileadmin/files/PDF/Schmuggler-Alm/Speisekarte_Winter_26-27.pdf",
+    "currency": "CHF",
+    "note": "Karte vom Winter 2026/27. Die Abendkarte mit mehr Fleisch und Fondue steht im Original.",
+    "sections": [
+     {
+      "title": "Suppen",
+      "items": [
+       {"name": "Klare Rinderkraftbrühe", "price": 9.5},
+       {"name": "Tomatensuppe", "price": 11},
+       {"name": "Pikante Gulaschsuppe", "price": 13},
+       {"name": "Schmugglersuppe", "price": 13}
+      ]
+     },
+     {
+      "title": "Salate",
+      "items": [
+       {"name": "Salat vom Buffet", "price": 13},
+       {"name": "Blattsalate mit Pouletbruststreifen", "price": 21},
+       {"name": "Tomaten Caprese", "price": 17},
+       {"name": "Nüsslisalat", "price": 17},
+       {"name": "Fischersalat", "price": 25},
+       {"name": "Jägersalat", "price": 25},
+       {"name": "Knoblauchbaguette", "price": 8, "note": "2 Stück"}
+      ]
+     },
+     {
+      "title": "Tagesgerichte",
+      "items": [
+       {"name": "Schinkenrahmspätzle", "price": 25},
+       {"name": "Käsespätzle", "price": 25},
+       {"name": "Tiroler Gröstl", "price": 27},
+       {"name": "Spaghetti Napoli", "price": 18},
+       {"name": "Spaghetti Bolognese", "price": 22},
+       {"name": "Spaghetti Gamberoni", "price": 29},
+       {"name": "Tagliatelle mit Steinpilzrahmsauce", "price": 26},
+       {"name": "Ofenkartoffel", "price": 18},
+       {"name": "Holzfällerkartoffel", "price": 20},
+       {"name": "Frankfurter", "price": 17},
+       {"name": "Pilzrisotto", "price": 27}
+      ]
+     },
+     {
+      "title": "Fleisch",
+      "items": [
+       {"name": "Gebackenes Schweineschnitzel", "price": 32},
+       {"name": "Alm-Cordon-bleu vom Schwein", "price": 37},
+       {"name": "Rippla vom Holzofa", "price": 33},
+       {"name": "Grillpfandl", "price": 45},
+       {"name": "Entrecôte vom Grill", "price": 47},
+       {"name": "Rinderfiletsteak", "price": 50}
+      ]
+     },
+     {
+      "title": "Käsefondue",
+      "items": [
+       {"name": "Samnauner Käsefondue", "price": 32, "note": "pro Person, ab 2"},
+       {"name": "Bauernfondue", "price": 34, "note": "pro Person, ab 2"}
+      ]
+     },
+     {
+      "title": "Kalte Platten",
+      "items": [
+       {"name": "Almteller", "price": 33},
+       {"name": "Bündner Teller", "price": 28},
+       {"name": "Speckteller", "price": 23},
+       {"name": "Bündner Salsiz", "price": 17},
+       {"name": "Käseteller", "price": 26},
+       {"name": "Belegtes Brot", "price": 17}
+      ]
+     },
+     {
+      "title": "Pizza",
+      "items": [
+       {"name": "Pizza Marinara", "price": 15},
+       {"name": "Pizza Margherita", "price": 18},
+       {"name": "Pizza Cipolla", "price": 19},
+       {"name": "Pizza Siciliana", "price": 20},
+       {"name": "Pizza Funghi", "price": 20},
+       {"name": "Pizza Salami", "price": 21},
+       {"name": "Pizza Prosciutto", "price": 21},
+       {"name": "Pizza Hawaii", "price": 22},
+       {"name": "Pizza Prosciutto Funghi", "price": 23},
+       {"name": "Pizza al Tonno", "price": 23},
+       {"name": "Pizza Formaggi", "price": 24},
+       {"name": "Pizza Capricciosa", "price": 24},
+       {"name": "Pizza Diavolo", "price": 25},
+       {"name": "Pizza Verdure", "price": 25},
+       {"name": "Pizza Quattro Stagioni", "price": 25},
+       {"name": "Pizza Gorgo", "price": 25},
+       {"name": "Pizza Mafioso", "price": 26},
+       {"name": "Pizza Chef", "price": 27},
+       {"name": "Pizza Carpaccio", "price": 28},
+       {"name": "Schmuggler Pizza", "price": 29},
+       {"name": "Pizza Gamberoni", "price": 29},
+       {"name": "Wilderer Pizza", "price": 31},
+       {"name": "Familienpizza", "price": 99}
+      ]
+     },
+     {
+      "title": "Nachspeisen",
+      "items": [
+       {"name": "Kaiserschmarren", "price": 25},
+       {"name": "Kaiserschmarren", "price": 22, "note": "klein"},
+       {"name": "Apfelstrudel mit Sahne", "price": 9.5},
+       {"name": "Schokokuchen", "price": 9.5}
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

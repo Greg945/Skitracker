@@ -16,6 +16,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Pisten- und Lift-Detail](element-detail.md) | ✅ | ✅ |
 | [Pisten-Videos](piste-videos.md) | ✅ | ✅ |
 | [Snowboard lernen](learn-snowboard.md) | ⏳ | ✅ |
+| [Restaurants mit Speisekarten](restaurants.md) | ⏳ | ✅ |
 | [Sonne auf den Pisten](sun.md) | ✅ | ✅ |
 | [Abfahrts-Analyse, Rekorde, Pisten-Fortschritt](run-analysis.md) | ✅ | ✅ |
 | [Technik-Analyse](technique.md) | ✅ | ✅ |

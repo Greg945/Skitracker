@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.greg.skitracker.R
 import com.greg.skitracker.app.AppRouter
 import com.greg.skitracker.app.AppTab
+import com.greg.skitracker.app.Screen
 import com.greg.skitracker.app.container
 import com.greg.skitracker.app.navigator
 import com.greg.skitracker.core.domain.Resort
@@ -55,6 +56,7 @@ import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.AppText
 import com.greg.skitracker.designsystem.PisteNumber
 import com.greg.skitracker.designsystem.PrimaryButton
+import com.greg.skitracker.designsystem.SecondaryButton
 import com.greg.skitracker.designsystem.Spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -95,6 +97,10 @@ fun PlaceDetailContent(place: ResortPlace, resort: Resort, modifier: Modifier = 
             }
         }
         GuideButton("Hierhin navigieren", NavigationService.Goal.Point(place.point, place.title), onStart = onLeave)
+        if (LocalContext.current.container.restaurants.containsKey(place.id)) {
+            val nav = navigator
+            SecondaryButton("Speisekarte und Infos", icon = Icons.Filled.Restaurant) { nav.push(Screen.Restaurant(place.id)) }
+        }
         val piste = around?.piste
         val lift = around?.lift
         if (piste != null || lift != null) AppCard(padding = Spacing.m) {

@@ -44,6 +44,10 @@ class AppAssets(private val context: Context) {
     fun places(id: String): List<com.greg.skitracker.core.domain.ResortPlace> =
         runCatching { com.greg.skitracker.core.domain.ResortPlace.parse(text("Resorts/$id/$id.pois.json")).places }.getOrDefault(emptyList())
 
+    /** Speisekarten und Infos zu den Hütten (`<id>.restaurants.json`). */
+    fun restaurants(id: String): List<com.greg.skitracker.core.domain.ResortRestaurant> =
+        runCatching { com.greg.skitracker.core.domain.ResortRestaurant.parse(text("Resorts/$id/$id.restaurants.json")).restaurants }.getOrDefault(emptyList())
+
     /** Pistenplan-Bild als Datei (wird beim ersten Mal aus den Assets kopiert). */
     fun pistePlanImage(id: String): File? = runCatching { copy("Resorts/$id/$id.pistenplan.jpg") }.getOrNull()
 
