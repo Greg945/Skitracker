@@ -84,6 +84,7 @@ private class Camera(view: Viewpoint, slope: Double, private val mirrored: Boole
 @Composable
 internal fun DrillScene(motion: RiderMotion, time: () -> Float, view: Viewpoint, goofy: Boolean, modifier: Modifier = Modifier) {
     val path = remember { Path() }
+    val trail = remember(motion) { Trail(motion) }
     val measurer = rememberTextMeasurer()
     val valley = remember(measurer) { measurer.measure("Tal", TextStyle(AppColors.textTertiary, 13.sp, FontWeight.Bold)) }
     // „Zehen hoch“, „Fersen tief“ …: Schlüssel ist (Zehen, hoch).
@@ -97,11 +98,13 @@ internal fun DrillScene(motion: RiderMotion, time: () -> Float, view: Viewpoint,
         val state = motion.state(t)
         val pose = RiderPose.of(state)
         val scale = min(size.width / motion.viewWidth.toFloat(), size.height / 2.35f)
-        val focus = state.position + Vec3(0.0, 0.0, if (view == Viewpoint.TOP) 0.3 else 0.72)
+        // Am Boden liegt der Körper neben dem Board: Das Bild rückt mit, damit Kopf und Hände Platz haben.
+        val aside = (pose.hips - state.position).copy(z = 0.0) * maxOf(state.sit, state.kneel)
+        val focus = state.position + aside + Vec3(0.0, 0.0, if (view == Viewpoint.TOP) 0.3 else 0.72)
         val camera = Camera(view, motion.slope, goofy, focus, scale, center)
         clipRect {
             snow(camera, state.position, valley.takeIf { motion.slope >= SLOPE_FROM }, path)
-            track(camera, motion, t, path)
+            track(camera, trail, t, path)
             gaze(camera, pose, state)
             rider(camera, pose, state, scale, path)
             edgeHint(camera, pose, state, motion.edgeChange(t), hints, path)
@@ -180,11 +183,11 @@ private fun DrawScope.edgeHint(
     // Von oben gesehen wäre ein Pfeil nach oben nur ein Punkt: Dort sagt es das Schild allein, neben dem Board.
     val drawn = (high - low).getDistance() >= 14.dp.toPx()
     if (drawn) arrow(from, tip, AppColors.danger, 4.dp.toPx(), path, halo = true)
-    val middle = if (drawn) Offset(low.x, maxOf(low.y, high.y) + 10.dp.toPx() + pill.height / 2) else {
-        val out = low - camera.point(p.center)
-        val unit = out / maxOf(out.getDistance(), 1f)
-        low + unit * (6.dp.toPx() + abs(unit.x) * pill.width / 2 + abs(unit.y) * pill.height / 2)
-    }
+    // Vom Board weg, damit das Schild weder Nose noch Kante verdeckt.
+    val out = low - camera.point(p.center)
+    val unit = out / maxOf(out.getDistance(), 1f)
+    val gap = (if (drawn) 14 else 6).dp.toPx()
+    val middle = low + unit * (gap + abs(unit.x) * pill.width / 2 + abs(unit.y) * pill.height / 2)
     val at = Offset(
         (middle.x - pill.width / 2).coerceIn(pad, maxOf(pad, size.width - pill.width - pad)),
         (middle.y - pill.height / 2).coerceIn(pad, maxOf(pad, size.height - pill.height - pad)),
@@ -193,28 +196,44 @@ private fun DrawScope.edgeHint(
     drawText(label, topLeft = at + Offset(pad, pad / 2))
 }
 
-/** Fläche, die die belastete Kante im Schnee zurücklässt: schmal beim Fahren, breit beim Rutschen. */
-private fun DrawScope.track(camera: Camera, motion: RiderMotion, time: Double, path: Path) {
-    val step = 0.05
-    var t = maxOf(0.0, time - 6.0)
-    fun ends(at: Double): Pair<Offset, Offset> {
+/** Enden der belasteten Kante über die ganze Übung, einmal vorab gerechnet statt in jedem Bild. */
+private class Trail(private val motion: RiderMotion) {
+    private val points = List((motion.duration / STEP).toInt() + 1) { ends(it * STEP) }
+
+    /** Die letzten sechs Sekunden bis [time]. */
+    fun until(time: Double): List<Pair<Vec3, Vec3>> {
+        val last = (time / STEP).toInt().coerceAtMost(points.size - 1)
+        return points.subList(maxOf(0, last - (6 / STEP).toInt()), last + 1) + ends(time)
+    }
+
+    private fun ends(at: Double): Pair<Vec3, Vec3> {
         val s = motion.state(at)
         val p = RiderPose.of(s)
         // Beim Kantenwechsel wandert die Spur stufenlos über die Boardbreite.
         val side = (s.edge / 14).coerceIn(-1.0, 1.0) * RiderPose.BOARD_WIDTH / 2
-        return camera.point(p.onBoard(0.55, side).copy(z = 0.0)) to camera.point(p.onBoard(-0.55, side).copy(z = 0.0))
+        return p.onBoard(0.55, side).copy(z = 0.0) to p.onBoard(-0.55, side).copy(z = 0.0)
     }
-    var last = ends(t)
-    while (t < time) {
-        val next = min(t + step, time)
-        val now = ends(next)
+
+    private companion object { const val STEP = 0.05 }
+}
+
+/** Fläche, die die belastete Kante im Schnee zurücklässt: schmal beim Fahren, breit beim Rutschen. */
+private fun DrawScope.track(camera: Camera, trail: Trail, time: Double, path: Path) {
+    val points = trail.until(time)
+    fun project(ends: Pair<Vec3, Vec3>) = camera.point(ends.first) to camera.point(ends.second)
+    var from = points.first()
+    var last = project(from)
+    for (to in points) {
+        // Wer steht, zeichnet nichts.
+        if ((to.first - from.first).length + (to.second - from.second).length < 0.002) continue
+        val now = project(to)
         path.reset()
         path.moveTo(last.first.x, last.first.y); path.lineTo(now.first.x, now.first.y)
         path.lineTo(now.second.x, now.second.y); path.lineTo(last.second.x, last.second.y); path.close()
         drawPath(path, AppColors.snowShade)
         drawPath(path, AppColors.snowShade, style = Stroke(3.dp.toPx(), join = StrokeJoin.Round))
         last = now
-        t = next
+        from = to
     }
 }
 
@@ -232,22 +251,28 @@ private fun DrawScope.rider(camera: Camera, p: RiderPose, s: RiderState, scale: 
     // Schatten von Board und Körper: Er zeigt, was den Schnee berührt.
     path.reset()
     val aside = Vec3(-p.along.y, p.along.x, 0.0)
-    fun shade(at: Vec3, along: Double, across: Double) {
-        for (i in 0 until 16) {
-            val a = i / 16.0 * 2 * PI
-            val o = camera.point((at + p.along * (cos(a) * along) + aside * (sin(a) * across)).copy(z = 0.0))
+    // Oval um [a], bis [b] in die Länge gezogen: ein einziger Umriss je Körperteil, sonst ruckelt es am Handy.
+    fun shade(a: Vec3, b: Vec3, along: Double, across: Double) {
+        val d = (b - a).copy(z = 0.0)
+        for (i in 0 until 24) {
+            val angle = i / 24.0 * 2 * PI
+            val u = cos(angle)
+            val v = sin(angle)
+            // Welche Punkte zum fernen Ende gehören, entscheidet die Außenrichtung des Ovals.
+            val far = (d dot p.along) * u / along + (d dot aside) * v / across > 0
+            val o = camera.point(((if (far) b else a) + p.along * (u * along) + aside * (v * across)).copy(z = 0.0))
             if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
         }
         path.close()
     }
-    shade(p.center, 0.85, 0.3)
-    for (i in 0..4) shade(p.hips.mix(p.chest, i / 4.0), 0.26, 0.20)
-    shade(p.head, 0.17, 0.17)
+    shade(p.center, p.center, 0.85, 0.3)
+    shade(p.hips, p.chest, 0.26, 0.20)
+    shade(p.head, p.head, 0.17, 0.17)
     for (chain in listOf(
         listOf(p.frontHip, p.frontKnee, p.frontAnkle), listOf(p.backHip, p.backKnee, p.backAnkle),
         listOf(p.frontShoulder, p.frontElbow, p.frontHand), listOf(p.backShoulder, p.backElbow, p.backHand),
-    )) for ((a, b) in chain.zipWithNext()) for (i in 0..5) shade(a.mix(b, i / 5.0), 0.08, 0.08)
-    if (s.freeFoot != null) shade(p.backAnkle, 0.16, 0.09)
+    )) for ((a, b) in chain.zipWithNext()) shade(a, b, 0.08, 0.08)
+    if (s.freeFoot != null) shade(p.backAnkle, p.backAnkle, 0.16, 0.09)
     drawPath(path, AppColors.ink.copy(alpha = 0.12f))
 
     fun board() {

@@ -17,7 +17,7 @@ hat eine eigene Animation. Funktioniert ohne Netz.
     Ansicht, in der man sie am besten versteht.
   - Farbige Kante = hält im Schnee (Violett Ferse, Kobalt Zehen). Grüner Schuh = Gewicht auf diesem Fuß (ab 0,35).
     Rotes Schild mit Pfeil („Zehen hoch“, „Fersen tief“) = heben/senken (ab 14° je Sekunde, nicht beim Sturz). Von
-    oben steht nur das Schild. Gepunktete Linie = Blick. Spur im Schnee, beim
+    oben steht nur das Schild. Es muss zum Satz passen: Die Kante löst sich erst, wenn der Satz es sagt. Gepunktete Linie = Blick. Spur im Schnee, beim
     Kantenwechsel ohne Stufen. Der Schatten liegt unter dem ganzen Körper und zeigt, was den Schnee berührt.
   - Pfeil „Tal“ erst ab 3° Neigung, also nicht beim Rollern im Flachen.
   - Darunter eine Nahaufnahme der Kante (Winkel 1,2-fach) und das Board von oben mit Gewichtspunkt.
