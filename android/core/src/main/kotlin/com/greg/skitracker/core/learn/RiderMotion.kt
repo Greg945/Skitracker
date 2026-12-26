@@ -147,7 +147,10 @@ data class RiderPose(
             // Im Sitzen liegt der Po auf dem Schnee, gebeugt nah am Board. Im Knien stehen die Hüften über den Knien.
             val hips = standing.mix(s.position - t * (0.82 - 0.32 * s.bend) + n * 0.145, s.sit)
                 .mix(s.position + t * (0.48 + 0.10 * s.prop) + n * 0.50, s.kneel)
-            val torsoUp = (body + t * (0.12 + 0.45 * s.bend)).normalized()
+            // Auf den Zehen kommt die Neigung aus Knien und Hüfte, der Oberkörper richtet sich auf. Sonst klappt er nach vorne.
+            val forward = 0.12 + 0.45 * s.bend
+            val upright = (s.edge / 40).coerceIn(0.0, 1.0)
+            val torsoUp = (body + t * (forward * (1 - upright) - 0.35 * upright)).normalized()
                 .mix((n + t * 0.35).normalized(), s.sit).mix((t * -1.0 + n * 0.05).normalized(), s.recline)
                 .mix((n + t * 0.15).normalized(), s.kneel).mix((t - n * 0.37).normalized(), s.prop).normalized()
             val chest = hips + torsoUp * 0.46

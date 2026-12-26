@@ -98,9 +98,12 @@ internal class Sides(motion: RiderMotion, view: Viewpoint, goofy: Boolean) {
 
     init {
         val poses = List((motion.duration / STEP).toInt() + 1) { RiderPose.of(motion.state(it * STEP)) }
-        noses = settle(poses.map { camera.point(it.along).x })
+        // Zeigt etwas die ganze Zeit genau zum oder vom Betrachter weg, gilt die Seite aus der schrägen Ansicht.
+        val angled = Camera(Viewpoint.ANGLED, motion.slope, goofy, Vec3(0.0, 0.0, 0.0), 1f, Offset.Zero)
+        noses = settle(poses.map { camera.point(it.along).x }, angled.point(poses.first().along).x)
         // Nur in der Ebene: Der Kantwinkel soll die Seite nicht ändern.
-        toes = settle(poses.map { camera.point(Vec3(-it.along.y, it.along.x, 0.0)).x })
+        val flat = poses.map { Vec3(-it.along.y, it.along.x, 0.0) }
+        toes = settle(flat.map { camera.point(it).x }, angled.point(flat.first()).x)
     }
 
     fun nose(time: Float) = noses[index(time)]
@@ -108,8 +111,8 @@ internal class Sides(motion: RiderMotion, view: Viewpoint, goofy: Boolean) {
 
     private fun index(time: Float) = (time / STEP).toInt().coerceIn(noses.indices)
 
-    private fun settle(across: List<Float>): List<Float> {
-        var side = across.firstOrNull { abs(it) > CLEAR }?.let(::sign) ?: 1f
+    private fun settle(across: List<Float>, fallback: Float): List<Float> {
+        var side = sign(across.firstOrNull { abs(it) > CLEAR } ?: fallback)
         return across.map { if (abs(it) > CLEAR) side = sign(it); side }
     }
 
@@ -149,8 +152,9 @@ internal fun DrillScene(motion: RiderMotion, time: () -> Float, view: Viewpoint,
         val focus = state.position + aside + Vec3(0.0, 0.0, if (view == Viewpoint.TOP) 0.3 else 0.72)
         val camera = Camera(view, motion.slope, goofy, focus, scale, center)
         clipRect {
-            snow(camera, state.position, valley.takeIf { motion.slope >= SLOPE_FROM }, goofy, path)
+            snow(camera, state.position)
             track(camera, trail, t, path)
+            if (motion.slope >= SLOPE_FROM) downhill(camera, state.position, valley, goofy, path)
             gaze(camera, pose, state)
             rider(camera, pose, state, scale, path)
             edgeHint(camera, pose, state, motion.edgeChange(t), hints, path)
@@ -158,7 +162,7 @@ internal fun DrillScene(motion: RiderMotion, time: () -> Float, view: Viewpoint,
     }
 }
 
-private fun DrawScope.snow(camera: Camera, around: Vec3, valley: TextLayoutResult?, goofy: Boolean, path: Path) {
+private fun DrawScope.snow(camera: Camera, around: Vec3) {
     drawRect(Brush.verticalGradient(listOf(AppColors.haze, AppColors.snow)))
     // Rillen quer zum Hang wie von der Pistenraupe: Sie machen die Bewegung und die Neigung sichtbar.
     val first = floor(around.y - 9).toInt()
@@ -174,8 +178,10 @@ private fun DrawScope.snow(camera: Camera, around: Vec3, valley: TextLayoutResul
             drawCircle(AppColors.snowShade, (1.5f + 3f * r.toFloat()).dp.toPx(), camera.point(Vec3(gx + r * 1.7, y + 0.5 - r, 0.0)))
         }
     }
-    // Pfeil den Hang hinunter, nur wo es einen Hang gibt
-    if (valley == null) return
+}
+
+/** Pfeil den Hang hinunter. Liegt über der Spur, damit sie ihn nicht verdeckt. */
+private fun DrawScope.downhill(camera: Camera, around: Vec3, valley: TextLayoutResult, goofy: Boolean, path: Path) {
     val direction = camera.point(Vec3(around.x, around.y + 1, 0.0)) - camera.point(around)
     val unit = direction / maxOf(direction.getDistance(), 1f)
     val shaft = unit * 34.dp.toPx()

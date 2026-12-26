@@ -22,7 +22,7 @@ hat eine eigene Animation. Funktioniert ohne Netz.
     Rotes Schild mit Pfeil („Zehen hoch“, „Fersen tief“) = heben/senken (ab 14° je Sekunde, nicht beim Sturz). Von
     oben steht nur das Schild. Es muss zum Satz passen: Die Kante löst sich erst, wenn der Satz es sagt. Gepunktete Linie = Blick. Spur im Schnee, beim
     Kantenwechsel ohne Stufen. Der Schatten liegt unter dem ganzen Körper und zeigt, was den Schnee berührt.
-  - Pfeil „Tal“ erst ab 3° Neigung, also nicht beim Rollern im Flachen.
+  - Pfeil „Tal“ erst ab 3° Neigung, also nicht beim Rollern im Flachen. Er liegt über der Spur.
   - Darunter eine Nahaufnahme der Kante (Winkel 1,2-fach) und das Board von oben mit Gewichtspunkt.
     Wer liegt, sitzt oder kniet, hat keinen Punkt; dort steht „Rücken“, „Po“ oder „Knie“, im Sprung „keins“.
     Beide Zeichnungen stehen gleich herum wie die Szene, auch bei Goofy und in jeder Ansicht: Nose und Zehen zeigen zur
