@@ -31,7 +31,7 @@ data class Drill(
     val motions: List<RiderMotion> get() = if (variants.isEmpty()) listOf(motion) else variants.map { it.motion }
 }
 
-data class Stage(val title: String, val place: String, val drills: List<Drill>)
+data class Stage(val title: String, val place: String, val drills: List<Drill>, /** Für wen die Stufe ist. */ val intro: String? = null)
 
 /** Kapitel zum Nachlesen vor der ersten Übung. */
 data class Chapter(val title: String, val points: List<Pair<String, String>>)
@@ -39,6 +39,7 @@ data class Chapter(val title: String, val points: List<Pair<String, String>>)
 /**
  * Snowboard-Kurs für Leute, die noch nie gefahren sind. Reihenfolge nach dem Lehrplan des Deutschen Skilehrerverbands
  * (Lernebenen Grün und Blau): Gewöhnen, Fallen, Gleiten, Rutschen, Schrägfahren, Kurven.
+ * Danach Übungen zum Festigen und für alle, die weiterwollen.
  */
 object SnowboardCourse {
     private fun video(id: String, title: String, channel: String, start: Int = 0, end: Int? = null) =
@@ -123,6 +124,22 @@ object SnowboardCourse {
                     listOf(MotionVariant("Nach hinten", SnowboardMotions.fallingBackward), MotionVariant("Nach vorne", SnowboardMotions.fallingForward)),
                 ),
                 Drill(
+                    "edge-feel", "Kanten fühlen", "Im Stand lernst du, wie das Board auf Zehen und Fersen reagiert.", "Ganz flache Fläche",
+                    listOf(
+                        "Beide Füße einschnallen und aufstehen, Board liegt flach.",
+                        "Fersen heben, bis du auf der Zehenkante stehst. Zwei Sekunden halten.",
+                        "Langsam zurück auf das flache Board.",
+                        "Zehen heben und die Knie beugen wie auf einem Stuhl. Zwei Sekunden halten.",
+                        "Wer sich sicher fühlt: ein paar kleine Hüpfer auf der Stelle.",
+                    ),
+                    listOf(
+                        Mistake("Du kippst sofort um", "Kleiner anfangen: Die Kante muss nur ein paar Zentimeter hoch. Am Anfang hilft eine Hand zum Festhalten."),
+                        Mistake("Du beugst dich nur in der Hüfte", "Die Bewegung kommt aus Füßen und Knien. Der Oberkörper bleibt ruhig."),
+                    ),
+                    "Du stehst auf jeder Kante fünf Sekunden ruhig.",
+                    SnowboardMotions.edgeFeel,
+                ),
+                Drill(
                     "gliding", "Gerade gleiten", "Du lernst die Grundhaltung, die du immer brauchst.", "Sehr flach, mit langem flachen Auslauf",
                     listOf(
                         "Beide Füße einschnallen, Nose gerade nach unten.",
@@ -193,6 +210,7 @@ object SnowboardCourse {
                     ),
                     "Du triffst auf beiden Kanten einen Punkt am Pistenrand.",
                     SnowboardMotions.traverse, beginners(944, 1139), ENGLISH,
+                    variants = listOf(MotionVariant("Auf den Fersen", SnowboardMotions.traverse), MotionVariant("Auf den Zehen", SnowboardMotions.traverseToes)),
                 ),
                 Drill(
                     "falling-leaf", "Fallendes Blatt", "Du pendelst den Hang hinunter und lenkst nur mit den Füßen.", "Breiter, leichter Hang",
@@ -209,6 +227,7 @@ object SnowboardCourse {
                     ),
                     "Du pendelst sechsmal hin und her, ohne zu fallen, auf beiden Kanten.",
                     SnowboardMotions.fallingLeaf, beginners(1139, 1291), ENGLISH,
+                    variants = listOf(MotionVariant("Auf den Fersen", SnowboardMotions.fallingLeaf), MotionVariant("Auf den Zehen", SnowboardMotions.fallingLeafToes)),
                 ),
                 Drill(
                     "garland", "Girlande", "Eine halbe Kurve: Nose ins Tal und wieder zurück. Damit verlierst du die Angst vor der Falllinie.", "Breiter, leichter Hang",
@@ -225,11 +244,28 @@ object SnowboardCourse {
                     ),
                     "Du schaffst drei Girlanden hintereinander auf jeder Kante.",
                     SnowboardMotions.garland,
+                    variants = listOf(MotionVariant("Auf den Fersen", SnowboardMotions.garland), MotionVariant("Auf den Zehen", SnowboardMotions.garlandToes)),
                 ),
             ),
         ),
         Stage(
             "Kurven", "Leichte blaue Piste", listOf(
+                Drill(
+                    "uphill-turn", "Kurve zum Berg", "Die zweite Hälfte jeder Kurve, einzeln geübt. So wirst du immer langsamer statt schneller.", "Leichter Hang mit viel Platz zur Seite",
+                    listOf(
+                        "Gerade hinunter gleiten, Board flach.",
+                        "Zur Seite schauen, Gewicht leicht nach vorne.",
+                        "Zehen hoch: Das Board dreht aus der Falllinie.",
+                        "Nicht bremsen, sondern weiterdrehen, bis du leicht bergauf stehen bleibst.",
+                        "Dasselbe zur anderen Seite: Fersen hoch, auf der Zehenkante.",
+                    ),
+                    listOf(
+                        Mistake("Das Board rutscht nur quer weg", "Weniger Kante auf einmal, mehr Geduld. Das Board soll fahren, nicht kratzen."),
+                        Mistake("Du drehst nicht weit genug", "Schau weiter zur Seite, fast den Berg hinauf. Das Board folgt dem Blick."),
+                    ),
+                    "Du hältst auf beiden Kanten an, ohne hart zu bremsen.",
+                    SnowboardMotions.uphillTurn, variants = listOf(MotionVariant("Auf den Fersen", SnowboardMotions.uphillTurn), MotionVariant("Auf den Zehen", SnowboardMotions.uphillTurnToes)),
+                ),
                 Drill(
                     "first-turn", "Erste Kurve", "Du wechselst zum ersten Mal von einer Kante auf die andere.", "Leichter, breiter Hang mit wenig Leuten",
                     listOf(
@@ -247,6 +283,7 @@ object SnowboardCourse {
                     ),
                     "Du schaffst beide Kurven einzeln und hältst danach an.",
                     SnowboardMotions.firstTurn, video("_qm3c8qNX24", "Snowboard Kurs Teil 6: Vom bremsen zum Kurven fahren", KNOWBOARD),
+                    variants = listOf(MotionVariant("Auf die Zehen", SnowboardMotions.firstTurn), MotionVariant("Auf die Fersen", SnowboardMotions.firstTurnToHeels)),
                 ),
                 Drill(
                     "linked-turns", "Kurven verbinden", "Jetzt fährst du wirklich Snowboard.", "Leichte blaue Piste",
@@ -265,6 +302,175 @@ object SnowboardCourse {
                     SnowboardMotions.linkedTurns, video("WdkXCEX1AQM", "Snowboard Kurs Teil 7: Kurvenfahren verbessern", KNOWBOARD),
                 ),
             ),
+        ),
+        Stage(
+            "Sicher werden", "Blaue Pisten", listOf(
+                Drill(
+                    "flex-turns", "Hoch und tief", "Mit den Knien machst du das Board leicht. Dann dreht es fast von allein.", "Leichte blaue Piste",
+                    listOf(
+                        "Verbundene Kurven fahren wie bisher.",
+                        "Vor jeder neuen Kurve groß werden: Beine fast strecken.",
+                        "In der Kurve langsam tief gehen, bis ganz zum Ende.",
+                        "Laut mitsprechen: hoch, tief, hoch, tief.",
+                    ),
+                    listOf(
+                        Mistake("Du beugst den Rücken statt der Knie", "Brust aufrecht lassen. Der Po geht nach unten, nicht nach hinten hinaus."),
+                        Mistake("Du wirst ruckartig groß", "Langsam strecken, über etwa eine Sekunde."),
+                    ),
+                    "Man sieht von unten deutlich, wie du in jeder Kurve hoch und tief gehst.",
+                    SnowboardMotions.flexTurns, video("6ikOzwE9u_s", "Drift turn with up-unweighting", "bergfex"), ENGLISH,
+                ),
+                Drill(
+                    "turn-sizes", "Große und kleine Kurven", "Du bestimmst, wo du fährst, nicht das Board.", "Breite blaue Piste",
+                    listOf(
+                        "Fünf große Kurven über die halbe Piste fahren.",
+                        "Dann fünf kleine Kurven, als wäre die Piste nur drei Meter breit.",
+                        "Bei kleinen Kurven ruhig bleiben: Nur Beine und Board drehen, die Schultern kaum.",
+                        "Von groß nach klein und zurück wechseln, ohne anzuhalten.",
+                    ),
+                    listOf(
+                        Mistake("In kleinen Kurven wirst du zu schnell", "Das Board nach jeder Kurve weiter quer stellen."),
+                        Mistake("Große Kurven werden wackelig", "Blick weit nach vorne und die Kante ruhig halten, nicht nachkorrigieren."),
+                    ),
+                    "Du fährst fünf große und fünf kleine Kurven direkt hintereinander.",
+                    SnowboardMotions.bigTurns, video("IBconmClJks", "How to make Short Turns on a Snowboard", "Malcolm Moore"), ENGLISH, variants = listOf(MotionVariant("Groß", SnowboardMotions.bigTurns), MotionVariant("Klein", SnowboardMotions.smallTurns)),
+                ),
+                Drill(
+                    "quick-stop", "Schnell anhalten", "Wenn plötzlich jemand vor dir steht, musst du nicht nachdenken.", "Leere blaue Piste, vorher nach oben schauen",
+                    listOf(
+                        "Gerade hinunter fahren, erst langsam.",
+                        "Kurz groß werden und das Board mit den Beinen quer drehen.",
+                        "Kante fest einsetzen und tief in die Knie gehen.",
+                        "Nach dem Anhalten nach oben schauen und zum Rand fahren.",
+                        "Auf beiden Kanten üben, dann mit etwas mehr Tempo.",
+                    ),
+                    listOf(
+                        Mistake("Du kippst beim Bremsen ins Tal", "Das Board war zu flach. Kante sofort einsetzen, sobald es quer steht."),
+                        Mistake("Du rutschst noch weit", "Tiefer in die Knie und mehr Kante. Das Gewicht bleibt über dem Board."),
+                    ),
+                    "Du stehst auf jeder Kante nach drei Boardlängen.",
+                    SnowboardMotions.quickStop, video("c2RN-0BxXsY", "How to Stop / Avoid Collisions on a Snowboard", "Malcolm Moore"), ENGLISH, variants = listOf(MotionVariant("Auf den Fersen", SnowboardMotions.quickStop), MotionVariant("Auf den Zehen", SnowboardMotions.quickStopToes)),
+                ),
+                Drill(
+                    "cat-track", "Ziehwege fahren", "Auf flachen Wegen verkanten viele und bleiben stehen. So kommst du durch.", "Flacher, breiter Weg",
+                    listOf(
+                        "Schon vor dem Weg Tempo mitnehmen.",
+                        "Das Board fast gerade laufen lassen, Nose nur ein wenig nach links und rechts.",
+                        "Immer ganz leicht auf einer Kante bleiben, der Wechsel dazwischen ist kurz.",
+                        "Knie locker, Blick weit voraus.",
+                        "Wirst du zu langsam: hinteren Fuß ausschnallen und rollern.",
+                    ),
+                    listOf(
+                        Mistake("Du verkantest ganz plötzlich", "Das Board lag völlig flach und hat hin und her geschwommen. Ein kleines bisschen Kante hält es ruhig."),
+                        Mistake("Du bleibst stehen", "Weniger bremsen, Board gerader. Gewicht auf beide Füße, nicht nach hinten lehnen."),
+                    ),
+                    "Du kommst über einen Ziehweg, ohne anzuhalten oder zu stürzen.",
+                    SnowboardMotions.catTrack, video("-MHxvejcdwE", "How To Snowboard on Flat", "Hunter Percent Snowboarding"), ENGLISH,
+                ),
+            ),
+            "Zum Üben, sobald du Kurven verbinden kannst. Die Reihenfolge ist egal.",
+        ),
+        Stage(
+            "Für danach", "Wenn alles sitzt", listOf(
+                Drill(
+                    "steep-turns", "Steilere Hänge", "Mit kurzen Kurven und viel Querstellen kommst du auch steil sicher hinunter.", "Steile blaue, dann rote Piste",
+                    listOf(
+                        "Oben anhalten und die ersten drei Kurven planen.",
+                        "Zum Tal hin lehnen: Gewicht auf den vorderen Fuß, auch wenn es sich falsch anfühlt.",
+                        "Zügig durch die Falllinie auf die neue Kante.",
+                        "Board ganz quer stellen, bis du langsam bist. Erst dann die nächste Kurve.",
+                        "Wird es zu viel: auf der Fersenkante hinunterrutschen.",
+                    ),
+                    listOf(
+                        Mistake("Du lehnst dich zum Berg", "Dann greift die Kante schlecht und du rutschst weg. Brust über das Board."),
+                        Mistake("Du traust dich nicht in die Kurve", "Eine einzelne Kurve fahren und anhalten. Danach die nächste."),
+                    ),
+                    "Du fährst eine rote Piste mit gleichmäßigem Tempo.",
+                    SnowboardMotions.steepTurns, video("fnE81kBF7S8", "Snowboard Kurs Teil 10: Fahren im Steilen", KNOWBOARD),
+                ),
+                Drill(
+                    "switch", "Rückwärts fahren (Switch)", "Mit dem anderen Fuß vorne. Macht dich viel sicherer und ist nötig für Tricks.", "Sehr flache, leere Piste",
+                    listOf(
+                        "Mit dem fallenden Blatt anfangen und die Rückwärtsfahrt immer länger machen.",
+                        "Gewicht auf den Fuß, der jetzt vorne ist.",
+                        "Kopf und Schultern in die neue Fahrtrichtung drehen.",
+                        "Einzelne Kurven mit Anhalten, dann verbinden.",
+                        "Es fühlt sich an wie am ersten Tag. Das ist normal.",
+                    ),
+                    listOf(
+                        Mistake("Du schaust noch in die alte Richtung", "Kinn über die andere Schulter. Der Körper folgt dem Kopf."),
+                        Mistake("Das Board dreht von selbst zurück", "Gewicht lag hinten. Mehr auf den Fuß, der ins Tal zeigt."),
+                    ),
+                    "Du verbindest fünf Kurven mit dem Tail voraus.",
+                    SnowboardMotions.switchTurns, video("e7SKudIEvU0", "How To Ride Switch On A Snowboard", "Snowboard Addiction"), ENGLISH,
+                ),
+                Drill(
+                    "carving", "Carven", "Das Board schneidet eine schmale Linie, statt zu rutschen.", "Breite, glatte und leere blaue Piste",
+                    listOf(
+                        "Mit etwas Tempo flach in die Kurve fahren.",
+                        "Das Board weit aufkanten: Knie und Hüfte zur Innenseite.",
+                        "Nicht mit den Füßen drehen, die Form des Boards macht die Kurve.",
+                        "Kante langsam lösen und über das flache Board auf die andere kippen.",
+                        "Anhalten und die Spur ansehen: ein dünner Strich ist gecarvt.",
+                    ),
+                    listOf(
+                        Mistake("Die Spur ist breit und verwischt", "Du hast das Board gedreht. Mehr Geduld und mehr Kante."),
+                        Mistake("Du greifst mit der Hand in den Schnee", "Die Kante kommt aus Knien und Hüfte, der Oberkörper bleibt aufrecht."),
+                        Mistake("Du wirst zu schnell", "Kurven weiter ausfahren, bis es leicht bergauf geht."),
+                    ),
+                    "Du siehst nach vier Kurven eine dünne Linie im Schnee.",
+                    SnowboardMotions.carving, video("IWPVbL9ZyCg", "Snowboarden lernen - Carving Turn", "bergfex"),
+                ),
+                Drill(
+                    "tail-press", "Tail Press", "Dein erster Trick: Die Nose hebt ab, du balancierst auf dem Tail.", "Flache, glatte Piste, langsam",
+                    listOf(
+                        "Erst im Stand üben, dann ganz langsam fahren.",
+                        "Hüfte über den hinteren Fuß schieben, hinteres Knie beugen.",
+                        "Vorderes Bein hochziehen, bis die Nose abhebt.",
+                        "Schultern gerade über dem Board lassen und kurz halten.",
+                        "Sanft zurück auf beide Füße.",
+                    ),
+                    listOf(
+                        Mistake("Du fällst nach hinten", "Hüfte nur bis über den hinteren Fuß, nicht weiter. Oberkörper bleibt aufrecht."),
+                        Mistake("Das Board dreht weg", "Es muss ganz flach liegen, ohne Kante."),
+                    ),
+                    "Du hältst die Nose zwei Sekunden in der Luft.",
+                    SnowboardMotions.tailPress, video("P72Q5XGMyDo", "How To Nose & Tail Press On A Snowboard", "Snowboard Addiction"), ENGLISH,
+                ),
+                Drill(
+                    "ollie", "Ollie", "Der Sprung ohne Schanze, Grundlage für fast alle Tricks.", "Flache, glatte Piste",
+                    listOf(
+                        "Zuerst im Stand üben, bis der Ablauf sitzt.",
+                        "Geradeaus fahren, Board flach, tief in die Knie.",
+                        "Gewicht nach hinten, vorderes Knie hochziehen: Das Tail biegt sich wie eine Feder.",
+                        "Vom Tail abspringen und beide Knie anziehen.",
+                        "Mit beiden Füßen gleichzeitig landen und abfedern.",
+                    ),
+                    listOf(
+                        Mistake("Du kommst kaum hoch", "Erst das Gewicht nach hinten, dann springen. Nicht mit beiden Füßen gleichzeitig abdrücken."),
+                        Mistake("Du landest auf dem Tail", "In der Luft das hintere Knie nachziehen, bis das Board waagrecht ist."),
+                    ),
+                    "Du springst über einen kleinen Schneeball, ohne ihn zu berühren.",
+                    SnowboardMotions.ollie, video("DPGtt5AAUaY", "How To Ollie On A Snowboard", "Snowboard Addiction"), ENGLISH,
+                ),
+                Drill(
+                    "half-spin", "Halbe Drehung (180)", "Springen und mit dem Tail voraus weiterfahren.", "Flache, glatte Piste",
+                    listOf(
+                        "Vorher müssen Ollie und Switch sitzen.",
+                        "Geradeaus fahren, Board flach, tief in die Knie.",
+                        "Abspringen und die Schultern ins Tal öffnen, Brust zeigt nach unten.",
+                        "Die Hüfte dreht hinterher, Knie anziehen.",
+                        "Flach landen, abfedern und switch weiterfahren.",
+                    ),
+                    listOf(
+                        Mistake("Du drehst nur halb und verkantest", "Mit den Schultern früher anfangen und wirklich hochspringen. Zuerst im Stand üben."),
+                        Mistake("Du landest auf einer Kante", "Knie anziehen und das Board flach auf den Schnee stellen."),
+                    ),
+                    "Du landest dreimal hintereinander und fährst switch weiter.",
+                    SnowboardMotions.halfSpin, video("GnYAlEt-s00", "Your First Frontside 180s On A Snowboard", "Snowboard Addiction"), ENGLISH,
+                ),
+            ),
+            "Erst, wenn du blaue Pisten ruhig hinunterkommst. Tricks immer mit Helm und Platz nach unten.",
         ),
     )
 

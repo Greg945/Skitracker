@@ -34,6 +34,8 @@ class Track(private vararg val keys: Pair<Double, Double>) {
         return a + (b - a) * k * k * (3 - 2 * k)
     }
 
+    fun map(change: (Double) -> Double) = Track(*keys.map { it.first to change(it.second) }.toTypedArray())
+
     companion object {
         fun constant(value: Double) = Track(0.0 to value)
     }
@@ -64,15 +66,20 @@ data class RiderState(
     val kneel: Double,
     /** Oberkörper nach vorne auf die Unterarme gestützt. */
     val prop: Double,
+    /** So hoch ist der tiefste Punkt des Boards über dem Schnee, in Metern. */
+    val lift: Double,
+    /** Neigung des Boards der Länge nach in Grad, über 0 zeigt die Nose nach oben. */
+    val pitch: Double,
     /** Freier hinterer Fuß: entlang des Boards, seitlich davon (über 0 Zehenseite) und Höhe; null = in der Bindung. */
     val freeFoot: Vec3?,
 ) {
     enum class Edge { HEEL, FLAT, TOE }
 
     /** Worauf der Körper ruht. */
-    enum class Support { FEET, SEAT, BACK, KNEES }
+    enum class Support { FEET, SEAT, BACK, KNEES, AIR }
 
     val support: Support get() = when {
+        lift > 0.03 -> Support.AIR
         kneel > 0.5 -> Support.KNEES
         sit > 0.5 -> if (recline > 0.5) Support.BACK else Support.SEAT
         else -> Support.FEET
@@ -110,6 +117,8 @@ data class RiderPose(
         const val BOARD_LENGTH = 1.5
         const val BOARD_WIDTH = 0.27
         const val BONE = 0.44
+        /** Bis hier liegt das Board auf, dahinter biegen sich Nose und Tail nach oben. */
+        const val CONTACT = 0.62
         private const val STANCE = 0.25
         private const val ANKLE = 0.10
 
@@ -121,17 +130,20 @@ data class RiderPose(
             // Regular: die Zehen zeigen von der Fahrtrichtung aus nach rechts.
             val t = Vec3(-f.y, f.x, 0.0)
             val e = Math.toRadians(s.edge)
-            val toe = t * cos(e) - n * sin(e)
-            val up = n * cos(e) + t * sin(e)
-            val center = s.position + n * (BOARD_WIDTH / 2 * abs(sin(e)))
-            val frontAnkle = center + f * STANCE + up * ANKLE
-            val backAnkle = s.freeFoot?.let { s.position + f * it.x + t * it.y + n * it.z } ?: (center - f * STANCE + up * ANKLE)
+            val pitch = Math.toRadians(s.pitch)
+            val along = f * cos(pitch) + n * sin(pitch)
+            val flat = n * cos(pitch) - f * sin(pitch)
+            val toe = t * cos(e) - flat * sin(e)
+            val up = flat * cos(e) + t * sin(e)
+            val center = s.position + n * (BOARD_WIDTH / 2 * abs(sin(e)) + CONTACT * abs(sin(pitch)) + s.lift)
+            val frontAnkle = center + along * STANCE + up * ANKLE
+            val backAnkle = s.freeFoot?.let { s.position + f * it.x + t * it.y + n * it.z } ?: (center - along * STANCE + up * ANKLE)
 
             // Der Körper lehnt sich zur belasteten Kante, am Hang ist das bergwärts.
             val lean = Math.toRadians(s.edge.coerceIn(-40.0, 40.0) * 0.7)
             val body = n * cos(lean) + t * sin(lean)
             val overEdge = if (s.edge < 0) -0.14 * s.bend else 0.05 * min(1.0, s.edge / 15)
-            val standing = center + body * (0.90 - 0.34 * s.bend) + f * (0.13 * s.weight) + t * overEdge
+            val standing = center + body * (0.90 - 0.34 * s.bend) + f * (0.13 * s.weight - 0.4 * sin(pitch)) + t * overEdge
             // Im Sitzen liegt der Po auf dem Schnee, gebeugt nah am Board. Im Knien stehen die Hüften über den Knien.
             val hips = standing.mix(s.position - t * (0.82 - 0.32 * s.bend) + n * 0.145, s.sit)
                 .mix(s.position + t * (0.48 + 0.10 * s.prop) + n * 0.50, s.kneel)
@@ -166,7 +178,7 @@ data class RiderPose(
             // Aufgestützt liegt der Unterarm im Schnee: Ellbogen unter der Schulter, Faust davor.
             fun elbow(a: Vec3, b: Vec3) = (a.mix(b, 0.5) - torsoUp * 0.09).mix((a - t * 0.06).copy(z = 0.07), s.prop)
             return RiderPose(
-                center, f, toe, up, frontAnkle, backAnkle, knee(frontAnkle, frontHip, f), knee(backAnkle, backHip, f * -1.0),
+                center, along, toe, up, frontAnkle, backAnkle, knee(frontAnkle, frontHip, f), knee(backAnkle, backHip, f * -1.0),
                 frontHip, backHip, hips, chest, head, look, frontShoulder, backShoulder,
                 elbow(frontShoulder, frontHand), elbow(backShoulder, backHand), frontHand, backHand,
             )
@@ -200,8 +212,24 @@ class RiderMotion(
     private val tuck: Track = Track.constant(0.0),
     private val kneel: Track = Track.constant(0.0),
     private val prop: Track = Track.constant(0.0),
+    private val lift: Track = Track.constant(0.0),
+    private val pitch: Track = Track.constant(0.0),
     private val foot: FootTrack? = null,
+    /** Ab dieser Sekunde fährt man mit dem Tail voraus (Switch): „vorne“ ist dann der andere Fuß. */
+    private val switchFrom: Double? = null,
 ) {
+    /** Dieselbe Übung zur anderen Seite und damit auf der anderen Kante. */
+    fun mirrored(captions: List<Pair<Double, String>>) = changed(captions, yaw.map { -it }, heading.map { -it }, look.map { -it }, weight, switchFrom)
+
+    /** Dieselbe Spur mit dem Tail voraus. */
+    fun switched(captions: List<Pair<Double, String>>) = changed(captions, yaw.map { it + 180 }, heading, look, weight.map { -it }, 0.0)
+
+    /** Beide Umkehrungen vertauschen Zehen und Fersen. */
+    private fun changed(captions: List<Pair<Double, String>>, yaw: Track, heading: Track, look: Track, weight: Track, switchFrom: Double?) = RiderMotion(
+        duration, slope, viewWidth, captions, bestView, yaw, heading, speed, edge.map { -it }, bend, weight, look,
+        sit, recline, tuck, kneel, prop, lift, pitch, foot, switchFrom,
+    )
+
     /** Spur, vorab aufsummiert. */
     private val path: List<Vec3> by lazy {
         var p = Vec3(0.0, 0.0, 0.0)
@@ -216,12 +244,14 @@ class RiderMotion(
         }
     }
 
+    fun isSwitch(time: Double) = switchFrom != null && time >= switchFrom
+
     fun state(time: Double): RiderState {
         val t = time.coerceIn(0.0, duration)
         val i = min((t / STEP).toInt(), path.size - 2)
         return RiderState(
             path[i].mix(path[i + 1], t / STEP - i), yaw.at(t), heading.at(t), speed.at(t), edge.at(t), bend.at(t), weight.at(t), look.at(t),
-            sit.at(t), recline.at(t), tuck.at(t), kneel.at(t), prop.at(t), foot?.let { Vec3(it.along.at(t), it.side.at(t), it.height.at(t)) },
+            sit.at(t), recline.at(t), tuck.at(t), kneel.at(t), prop.at(t), lift.at(t), pitch.at(t), foot?.let { Vec3(it.along.at(t), it.side.at(t), it.height.at(t)) },
         )
     }
 

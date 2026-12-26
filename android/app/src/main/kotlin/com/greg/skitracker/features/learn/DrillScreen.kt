@@ -154,14 +154,20 @@ private fun AnimationCard(drill: Drill, goofy: Boolean) {
     val weight by remember(motion) {
         derivedStateOf {
             val s = motion.state(time.floatValue.toDouble())
+            // Bei Switch ist der Fuß am Tail vorne.
+            val ahead = if (motion.isSwitch(time.floatValue.toDouble())) -s.weight else s.weight
             when (s.support) {
+                RiderState.Support.AIR -> "keins"
                 RiderState.Support.SEAT -> "Po"
                 RiderState.Support.BACK -> "Rücken"
                 RiderState.Support.KNEES -> "Knie"
-                RiderState.Support.FEET -> if (s.weight > LOADED) "vorne" else if (s.weight < -LOADED) "hinten" else "beide Füße"
+                RiderState.Support.FEET -> if (ahead > LOADED) "vorne" else if (ahead < -LOADED) "hinten" else "beide Füße"
             }
         }
     }
+
+    val grounded by remember(motion) { derivedStateOf { motion.state(time.floatValue.toDouble()).support != RiderState.Support.AIR } }
+    val sides = remember(motion, view, goofy) { Sides(motion, view, goofy) }
 
     AppCard(padding = Spacing.s) {
         if (drill.variants.isNotEmpty()) GroupPicker(variant, drill.variants.mapIndexed { i, v -> i to v.title }, { variant = it; time.floatValue = 0f; playing = animate })
@@ -173,11 +179,11 @@ private fun AnimationCard(drill: Drill, goofy: Boolean) {
         Text(caption, Modifier.fillMaxWidth().padding(horizontal = Spacing.s), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, minLines = 2)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             DiagramTile(
-                when (engaged) { RiderState.Edge.HEEL -> "Fersenkante"; RiderState.Edge.TOE -> "Zehenkante"; RiderState.Edge.FLAT -> "Board flach" },
+                when (engaged) { RiderState.Edge.HEEL -> "Fersenkante"; RiderState.Edge.TOE -> "Zehenkante"; RiderState.Edge.FLAT -> if (grounded) "Board flach" else "In der Luft" },
                 when (engaged) { RiderState.Edge.HEEL -> AppColors.violetDeep; RiderState.Edge.TOE -> AppColors.accentText; RiderState.Edge.FLAT -> AppColors.textSecondary },
                 Modifier.weight(1f),
-            ) { EdgeDiagram(motion, { time.floatValue }, it) }
-            DiagramTile("Gewicht: $weight", AppColors.textPrimary, Modifier.weight(1f)) { PressureDiagram({ motion.state(time.floatValue.toDouble()) }, goofy, it) }
+            ) { EdgeDiagram(motion, { time.floatValue }, sides, it) }
+            DiagramTile("Gewicht: $weight", AppColors.textPrimary, Modifier.weight(1f)) { PressureDiagram(motion, { time.floatValue }, sides, goofy, it) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             RoundIconButton(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) "Anhalten" else "Abspielen", { playing = !playing })
@@ -194,7 +200,7 @@ private fun AnimationCard(drill: Drill, goofy: Boolean) {
         GroupPicker(view, Viewpoint.entries.map { it to it.title }, { view = it })
     }
     Text(
-        "Grüne Spitze: vorne am Board. Farbige Kante: hält im Schnee. Grüner Schuh und roter Punkt: hier steht dein Gewicht. Gepunktete Linie: dein Blick.",
+        "Grüne Spitze: Nose, das vordere Ende. Farbige Kante: hält im Schnee. Grüner Schuh und roter Punkt: hier steht dein Gewicht. Gepunktete Linie: dein Blick.",
         fontSize = 13.sp, color = AppColors.textSecondary,
     )
 }

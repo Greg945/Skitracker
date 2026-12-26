@@ -1,5 +1,7 @@
 package com.greg.skitracker.core.learn
 
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,7 +34,9 @@ class SnowboardCourseTest {
     /** Belastet ist die Kante auf der Bergseite: sonst zeigt die Animation einen Sturz als richtige Technik. */
     @Test
     fun loadedEdgeIsNeverOnTheDownhillSide() = eachFrame { drill, t, s ->
-        if (s.engaged != RiderState.Edge.FLAT) {
+        // Beim Carven fährt das Board genau in Richtung der Nose: Es kann nicht verkanten und darf früh auf die neue Kante.
+        val carved = abs(s.yaw - s.heading) < 0.5 && s.speed > 3
+        if (s.engaged != RiderState.Edge.FLAT && !carved) {
             val toe = RiderPose.of(s).let { Vec3(-it.along.y, it.along.x, 0.0) }
             val side = if (s.engaged == RiderState.Edge.TOE) toe else toe * -1.0
             assertTrue(side.y <= 0.05, "${drill.id} at $t: loaded edge points downhill (${side.y})")
@@ -58,7 +62,8 @@ class SnowboardCourseTest {
         val joints = listOf(p.hips, p.chest, p.head, p.frontKnee, p.backKnee, p.frontHand, p.backHand, p.frontAnkle, p.backAnkle)
         assertTrue(joints.all { it.z >= 0.02 }, "${drill.id} at $t: below the snow")
         // Tiefster Punkt des Boards liegt auf dem Schnee.
-        assertEquals(0.0, listOf(1, -1).minOf { p.onBoard(0.0, it * RiderPose.BOARD_WIDTH / 2).z }, 0.001)
+        val lowest = listOf(1, -1).minOf { a -> listOf(1, -1).minOf { side -> p.onBoard(a * RiderPose.CONTACT, side * RiderPose.BOARD_WIDTH / 2).z } }
+        assertEquals(s.lift, lowest, 0.001, "${drill.id} at $t")
     }
 
     /** Beim Sturz berührt der Körper den Schnee: Po beim Sitzen, Rücken beim Abrollen, Knie und Unterarme nach vorne. */
@@ -73,6 +78,30 @@ class SnowboardCourseTest {
         assertEquals(RiderState.Support.KNEES, down.support)
         RiderPose.of(down).let { p -> assertTrue(listOf(p.frontKnee, p.backKnee, p.frontElbow, p.backElbow, p.frontHand, p.backHand).all { it.z < 0.12 }, "knees or arms in the air: $p") }
         for (m in listOf(backward, forward)) assertEquals(RiderState.Support.FEET, m.state(m.duration).support)
+    }
+
+    /** Das rote Schild an der Kante darf dem Satz nicht widersprechen: Gelöst wird nur, wenn der Satz es sagt. */
+    @Test
+    fun edgeIsHeldWhileTheCaptionSaysSo() {
+        for (drill in SnowboardCourse.drills) for (m in drill.motions) {
+            var t = 0.0
+            while (t < m.duration) {
+                val s = m.state(t)
+                val releases = s.edge * m.edgeChange(t) < 0 && abs(m.edgeChange(t)) >= 14 && s.engaged != RiderState.Edge.FLAT
+                if (releases) assertTrue(listOf("zu Ende", "Ganz tief", "quer:", "ausfahren", "halten,").none { it in m.caption(t + 0.06) }, "${drill.id} at $t: ${m.caption(t)}")
+                t += 0.05
+            }
+        }
+    }
+
+    /** Beide Fassungen zeigen verschiedene Kanten, Switch fährt mit dem Tail voraus. */
+    @Test
+    fun variantsShowTheOtherEdge() {
+        val (heels, toes) = SnowboardCourse.drill("traverse")!!.motions
+        assertEquals(RiderState.Edge.HEEL, heels.state(3.0).engaged)
+        assertEquals(RiderState.Edge.TOE, toes.state(3.0).engaged)
+        val s = SnowboardCourse.drill("switch")!!.motion.state(1.9)
+        assertTrue(cos(Math.toRadians(s.yaw - s.heading)) < -0.9)
     }
 
     @Test

@@ -11,7 +11,7 @@ object AppVersion {
     const val NUMBER = "4.85"
     const val BUILD = 133
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 5
+    const val PATCH = 6
     const val DATE = "26.12.2026"
 
     /** Neuerungen einer Version. */
@@ -32,6 +32,8 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.85: Snowboard lernen: zwölf neue Übungen zum Üben und für danach, von Kanten fühlen bis Carven, Ollie und 180",
+        "4.85: Snowboard lernen: Gewicht und Kante stehen gleich herum wie in der Animation, viele Übungen gibt es für beide Kanten",
         "4.85: Snowboard lernen: Die Schilder an den Kanten passen jetzt immer zum Satz darunter, die Animationen laufen flüssiger",
         "4.85: Snowboard lernen: Der Sturz ist deutlicher und zeigt jetzt auch den Sturz nach vorne mit Aufstehen über die Knie, dazu glatte Spuren und Schilder „Zehen hoch“",
         "4.85: Snowboard lernen: zehn Übungen für den ersten Tag mit Animation, unter Berg → Übersicht",

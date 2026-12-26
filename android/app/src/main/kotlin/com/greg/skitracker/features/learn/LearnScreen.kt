@@ -85,7 +85,7 @@ private fun ProgressCard(mastered: Set<String>, open: (Drill) -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(if (next == null) "Geschafft!" else "Dein Fortschritt", style = AppText.title, color = AppColors.textPrimary)
                 Text(
-                    if (next == null) "Alle ${drills.size} Übungen sitzen. Ab auf die blauen Pisten!" else "$done von ${drills.size} Übungen sitzen",
+                    if (next == null) "Alle ${drills.size} Übungen sitzen. Jetzt wird es mit jedem Tag auf dem Board besser." else "$done von ${drills.size} Übungen sitzen",
                     fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary,
                 )
             }
@@ -108,6 +108,7 @@ private fun ChapterCard(chapter: Chapter) {
 @Composable
 private fun StageCard(stage: Stage, firstNumber: Int, mastered: Set<String>, open: (Drill) -> Unit) {
     SectionTitle(stage.title) { Text(stage.place, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary) }
+    stage.intro?.let { Text(it, fontSize = 15.sp, color = AppColors.textSecondary) }
     AppCard(padding = Spacing.m) {
         stage.drills.forEachIndexed { i, drill ->
             if (i > 0) HorizontalDivider(color = AppColors.stroke)
