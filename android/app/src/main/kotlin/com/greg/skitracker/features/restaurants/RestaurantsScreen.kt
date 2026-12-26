@@ -110,7 +110,7 @@ fun RestaurantsScreen() {
         ) {
             OutlinedTextField(
                 query, { router.restaurantQuery = it }, Modifier.fillMaxWidth(),
-                placeholder = { Text("Restaurant oder Gericht, z. B. Pizza") }, singleLine = true,
+                placeholder = { Text("Restaurant oder Gericht") }, singleLine = true,
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = { if (query.isNotEmpty()) IconButton({ router.restaurantQuery = "" }) { Icon(Icons.Filled.Close, "Suche leeren") } },
             )
