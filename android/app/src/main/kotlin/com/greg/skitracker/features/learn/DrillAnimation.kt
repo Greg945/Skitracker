@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -38,6 +39,9 @@ import kotlin.math.sin
 
 /** Ab so vielen Grad je Sekunde erscheint der Pfeil an Zehen oder Fersen. */
 private const val ARROW_FROM = 14
+
+/** Ab dieser Neigung in Grad zeigt ein Pfeil, wo das Tal ist. */
+private const val SLOPE_FROM = 3.0
 
 /** Ab hier steht das Gewicht deutlich auf einem Fuß. */
 internal const val LOADED = 0.35
@@ -82,6 +86,12 @@ internal fun DrillScene(motion: RiderMotion, time: () -> Float, view: Viewpoint,
     val path = remember { Path() }
     val measurer = rememberTextMeasurer()
     val valley = remember(measurer) { measurer.measure("Tal", TextStyle(AppColors.textTertiary, 13.sp, FontWeight.Bold)) }
+    // „Zehen hoch“, „Fersen tief“ …: Schlüssel ist (Zehen, hoch).
+    val hints = remember(measurer) {
+        listOf(true, false).flatMap { toes -> listOf(true, false).map { up -> toes to up } }.associateWith { (toes, up) ->
+            measurer.measure((if (toes) "Zehen" else "Fersen") + if (up) " hoch" else " tief", TextStyle(AppColors.surface, 13.sp, FontWeight.Bold))
+        }
+    }
     Canvas(modifier) {
         val t = time().toDouble()
         val state = motion.state(t)
@@ -90,16 +100,16 @@ internal fun DrillScene(motion: RiderMotion, time: () -> Float, view: Viewpoint,
         val focus = state.position + Vec3(0.0, 0.0, if (view == Viewpoint.TOP) 0.3 else 0.72)
         val camera = Camera(view, motion.slope, goofy, focus, scale, center)
         clipRect {
-            snow(camera, state.position, valley, path)
+            snow(camera, state.position, valley.takeIf { motion.slope >= SLOPE_FROM }, path)
             track(camera, motion, t, path)
             gaze(camera, pose, state)
             rider(camera, pose, state, scale, path)
-            edgeArrow(camera, pose, state, motion.edgeChange(t), path)
+            edgeHint(camera, pose, state, motion.edgeChange(t), hints, path)
         }
     }
 }
 
-private fun DrawScope.snow(camera: Camera, around: Vec3, valley: TextLayoutResult, path: Path) {
+private fun DrawScope.snow(camera: Camera, around: Vec3, valley: TextLayoutResult?, path: Path) {
     drawRect(Brush.verticalGradient(listOf(AppColors.haze, AppColors.snow)))
     // Rillen quer zum Hang wie von der Pistenraupe: Sie machen die Bewegung und die Neigung sichtbar.
     val first = floor(around.y - 9).toInt()
@@ -115,14 +125,15 @@ private fun DrawScope.snow(camera: Camera, around: Vec3, valley: TextLayoutResul
             drawCircle(AppColors.snowShade, (1.5f + 3f * r.toFloat()).dp.toPx(), camera.point(Vec3(gx + r * 1.7, y + 0.5 - r, 0.0)))
         }
     }
-    // Pfeil den Hang hinunter
+    // Pfeil den Hang hinunter, nur wo es einen Hang gibt
+    if (valley == null) return
     val direction = camera.point(Vec3(around.x, around.y + 1, 0.0)) - camera.point(around)
     val unit = direction / maxOf(direction.getDistance(), 1f)
     val shaft = unit * 34.dp.toPx()
     val from = Offset(16.dp.toPx() + maxOf(0f, -shaft.x), size.height - 20.dp.toPx() - shaft.y)
     val tip = from + shaft
     arrow(from, tip, AppColors.quiet, 2.5.dp.toPx(), path)
-    drawText(valley, topLeft = Offset(maxOf(from.x, tip.x) + 8.dp.toPx(), tip.y - valley.size.height * 0.7f))
+    drawText(valley, topLeft = Offset(maxOf(from.x, tip.x) + 14.dp.toPx(), (from.y + tip.y - valley.size.height) / 2))
 }
 
 /** Pfeil mit offener Spitze in Bildschirm-Koordinaten. */
@@ -143,7 +154,7 @@ private fun DrawScope.arrow(from: Offset, tip: Offset, color: Color, width: Floa
 
 /** Gestrichelte Linie von der Brille dorthin, wo der Fahrer hinschaut. */
 private fun DrawScope.gaze(camera: Camera, p: RiderPose, s: RiderState) {
-    if (s.recline > 0.3) return
+    if (s.recline > 0.3 || s.kneel > 0.3) return
     val from = p.head + p.look * 0.25
     drawLine(
         AppColors.accentText, camera.point(from), camera.point(from + p.look * 0.75), 2.dp.toPx(), StrokeCap.Round,
@@ -151,9 +162,11 @@ private fun DrawScope.gaze(camera: Camera, p: RiderPose, s: RiderState) {
     )
 }
 
-/** Pfeil an Zehen oder Fersen, solange sie sich heben oder senken. */
-private fun DrawScope.edgeArrow(camera: Camera, p: RiderPose, s: RiderState, change: Double, path: Path) {
-    if (s.engaged == RiderState.Edge.FLAT || abs(change) < ARROW_FROM) return
+/** Schild und Pfeil an Zehen oder Fersen, solange sie sich heben oder senken. */
+private fun DrawScope.edgeHint(
+    camera: Camera, p: RiderPose, s: RiderState, change: Double, hints: Map<Pair<Boolean, Boolean>, TextLayoutResult>, path: Path,
+) {
+    if (s.engaged == RiderState.Edge.FLAT || s.sit > 0 || s.kneel > 0 || s.tuck > 0 || abs(change) < ARROW_FROM) return
     // Angehoben ist die freie Seite: auf der Fersenkante die Zehen, auf der Zehenkante die Fersen.
     val heel = s.engaged == RiderState.Edge.HEEL
     val free = p.center + p.toe * (if (heel) 0.46 else -0.46)
@@ -161,7 +174,23 @@ private fun DrawScope.edgeArrow(camera: Camera, p: RiderPose, s: RiderState, cha
     val low = camera.point(free.copy(z = 0.02))
     val high = camera.point(free.copy(z = 0.38))
     val (from, tip) = if (lifts) low to high else high to low
-    arrow(from, tip, AppColors.danger, 4.dp.toPx(), path, halo = true)
+    val label = hints.getValue(heel to lifts)
+    val pad = 8.dp.toPx()
+    val pill = Size(label.size.width + 2 * pad, label.size.height + pad)
+    // Von oben gesehen wäre ein Pfeil nach oben nur ein Punkt: Dort sagt es das Schild allein, neben dem Board.
+    val drawn = (high - low).getDistance() >= 14.dp.toPx()
+    if (drawn) arrow(from, tip, AppColors.danger, 4.dp.toPx(), path, halo = true)
+    val middle = if (drawn) Offset(low.x, maxOf(low.y, high.y) + 10.dp.toPx() + pill.height / 2) else {
+        val out = low - camera.point(p.center)
+        val unit = out / maxOf(out.getDistance(), 1f)
+        low + unit * (6.dp.toPx() + abs(unit.x) * pill.width / 2 + abs(unit.y) * pill.height / 2)
+    }
+    val at = Offset(
+        (middle.x - pill.width / 2).coerceIn(pad, maxOf(pad, size.width - pill.width - pad)),
+        (middle.y - pill.height / 2).coerceIn(pad, maxOf(pad, size.height - pill.height - pad)),
+    )
+    drawRoundRect(AppColors.danger, at, pill, CornerRadius(pill.height / 2))
+    drawText(label, topLeft = at + Offset(pad, pad / 2))
 }
 
 /** Fläche, die die belastete Kante im Schnee zurücklässt: schmal beim Fahren, breit beim Rutschen. */
@@ -171,11 +200,8 @@ private fun DrawScope.track(camera: Camera, motion: RiderMotion, time: Double, p
     fun ends(at: Double): Pair<Offset, Offset> {
         val s = motion.state(at)
         val p = RiderPose.of(s)
-        val side = when (s.engaged) {
-            RiderState.Edge.TOE -> RiderPose.BOARD_WIDTH / 2
-            RiderState.Edge.HEEL -> -RiderPose.BOARD_WIDTH / 2
-            RiderState.Edge.FLAT -> 0.0
-        }
+        // Beim Kantenwechsel wandert die Spur stufenlos über die Boardbreite.
+        val side = (s.edge / 14).coerceIn(-1.0, 1.0) * RiderPose.BOARD_WIDTH / 2
         return camera.point(p.onBoard(0.55, side).copy(z = 0.0)) to camera.point(p.onBoard(-0.55, side).copy(z = 0.0))
     }
     var last = ends(t)
@@ -203,14 +229,25 @@ private fun DrawScope.rider(camera: Camera, p: RiderPose, s: RiderState, scale: 
             drawLine(if (k == 0) AppColors.ink else color, a, b, meters(width) + if (k == 0) 2 * outline else 0f, StrokeCap.Round)
     }
 
-    // Schatten
+    // Schatten von Board und Körper: Er zeigt, was den Schnee berührt.
     path.reset()
-    for (i in 0..24) {
-        val a = i / 24.0 * 2 * PI
-        val o = camera.point(p.onBoard(cos(a) * 0.85, sin(a) * 0.3).copy(z = 0.0))
-        if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
+    val aside = Vec3(-p.along.y, p.along.x, 0.0)
+    fun shade(at: Vec3, along: Double, across: Double) {
+        for (i in 0 until 16) {
+            val a = i / 16.0 * 2 * PI
+            val o = camera.point((at + p.along * (cos(a) * along) + aside * (sin(a) * across)).copy(z = 0.0))
+            if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
+        }
+        path.close()
     }
-    path.close()
+    shade(p.center, 0.85, 0.3)
+    for (i in 0..4) shade(p.hips.mix(p.chest, i / 4.0), 0.26, 0.20)
+    shade(p.head, 0.17, 0.17)
+    for (chain in listOf(
+        listOf(p.frontHip, p.frontKnee, p.frontAnkle), listOf(p.backHip, p.backKnee, p.backAnkle),
+        listOf(p.frontShoulder, p.frontElbow, p.frontHand), listOf(p.backShoulder, p.backElbow, p.backHand),
+    )) for ((a, b) in chain.zipWithNext()) for (i in 0..5) shade(a.mix(b, i / 5.0), 0.08, 0.08)
+    if (s.freeFoot != null) shade(p.backAnkle, 0.16, 0.09)
     drawPath(path, AppColors.ink.copy(alpha = 0.12f))
 
     fun board() {
@@ -243,7 +280,7 @@ private fun DrawScope.rider(camera: Camera, p: RiderPose, s: RiderState, scale: 
     fun leg(ankle: Vec3, knee: Vec3, hip: Vec3, color: Color) {
         val front = ankle === p.frontAnkle
         // Der freie Fuß zeigt beim Abstoßen nach vorne und steht auf dem Board quer.
-        val push = if (front) 0.0 else ((s.freeFoot?.y ?: 0.0) / 0.32).coerceIn(0.0, 1.0)
+        val push = if (front) 0.0 else ((s.freeFoot?.y ?: 0.0) / 0.40).coerceIn(0.0, 1.0)
         val foot = p.toe.mix(p.along, push).normalized()
         // Der Schuh, auf dem das Gewicht steht, leuchtet.
         val loaded = if (front) s.weight > LOADED else s.weight < -LOADED
@@ -306,7 +343,7 @@ internal fun EdgeDiagram(motion: RiderMotion, time: () -> Float, modifier: Modif
         val base = Offset(center.x, size.height * 0.72f)
         val slope = (motion.slope * sin(Math.toRadians(s.yaw))).toFloat()
         // Etwas übertrieben, sonst sieht man kleine Winkel nicht.
-        val tilt = (s.edge * 1.2).toFloat()
+        val tilt = (s.edge * 1.2).coerceIn(-60.0, 60.0).toFloat()
         clipRect {
             rotate(slope, base) {
                 drawRect(AppColors.snowShade, Offset(-size.width, base.y), Size(size.width * 3, size.height * 2))
@@ -321,7 +358,7 @@ internal fun EdgeDiagram(motion: RiderMotion, time: () -> Float, modifier: Modif
                     if (s.engaged != RiderState.Edge.FLAT) drawCircle(s.engaged.color, thick * 1.1f, Offset(contact.x, y))
                 }
                 val change = motion.edgeChange(t)
-                if (s.engaged != RiderState.Edge.FLAT && abs(change) >= ARROW_FROM) {
+                if (s.engaged != RiderState.Edge.FLAT && s.support == RiderState.Support.FEET && abs(change) >= ARROW_FROM) {
                     val heel = s.engaged == RiderState.Edge.HEEL
                     val x = base.x + (if (heel) 1 else -1) * board * 0.72f
                     val low = Offset(x, base.y - 8.dp.toPx())
@@ -339,14 +376,19 @@ internal fun EdgeDiagram(motion: RiderMotion, time: () -> Float, modifier: Modif
 /** Board von oben: farbige Kante, wo Druck ist, und ein Punkt für das Gewicht. */
 @Composable
 internal fun PressureDiagram(state: () -> RiderState, goofy: Boolean, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    val (front, back) = remember(measurer) {
+        listOf("vorne", "hinten").map { measurer.measure(it, TextStyle(AppColors.textSecondary, 11.sp, FontWeight.SemiBold)) }
+    }
     Canvas(modifier) {
         val s = state()
         val mirror = if (goofy) -1f else 1f
         val w = size.width * 0.9f
         val h = min(size.height * 0.62f, w * 0.24f)
         val left = center.x - w / 2
-        val top = center.y - h / 2
-        val radius = androidx.compose.ui.geometry.CornerRadius(h / 2)
+        val top = (size.height - front.size.height - h) / 2
+        val middle = top + h / 2
+        val radius = CornerRadius(h / 2)
         val line = 1.5.dp.toPx()
         drawRoundRect(AppColors.surface, Offset(left, top), Size(w, h), radius)
         // Nose links bei Regular (linker Fuß vorne), Zehen oben: so sieht man das Board, wenn man darauf steht.
@@ -364,9 +406,14 @@ internal fun PressureDiagram(state: () -> RiderState, goofy: Boolean, modifier: 
         }
         val stance = w * 0.2f
         for (k in listOf(-1f, 1f)) drawRoundRect(
-            AppColors.pause, Offset(center.x + k * stance - h * 0.15f, top + h * 0.14f), Size(h * 0.3f, h * 0.72f), androidx.compose.ui.geometry.CornerRadius(h * 0.15f),
+            AppColors.pause, Offset(center.x + k * stance - h * 0.15f, top + h * 0.14f), Size(h * 0.3f, h * 0.72f), CornerRadius(h * 0.15f),
         )
-        val y = center.y - (s.edge / 28).coerceIn(-1.0, 1.0).toFloat() * h * 0.36f
+        val (atLeft, atRight) = if (goofy) back to front else front to back
+        drawText(atLeft, topLeft = Offset(left, size.height - atLeft.size.height))
+        drawText(atRight, topLeft = Offset(left + w - atRight.size.width, size.height - atRight.size.height))
+        // Wer sitzt, liegt oder kniet, steht nicht auf dem Board.
+        if (s.support != RiderState.Support.FEET) return@Canvas
+        val y = middle - (s.edge / 28).coerceIn(-1.0, 1.0).toFloat() * h * 0.36f
         val dot = Offset(center.x - mirror * s.weight.toFloat() * stance, y)
         drawCircle(AppColors.ink, h * 0.22f + line, dot)
         drawCircle(AppColors.danger, h * 0.22f, dot)

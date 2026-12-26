@@ -20,28 +20,47 @@ internal object SnowboardMotions {
         weight = Track(0.0 to 0.8, 2.6 to 0.9, 3.2 to 0.2),
         foot = FootTrack(
             along = Track(0.0 to -0.05, 0.6 to 0.05, 1.2 to -0.45, 1.7 to 0.05, 2.2 to -0.45, 2.9 to -0.16),
-            side = Track(0.0 to 0.32, 2.3 to 0.32, 2.9 to 0.0),
+            side = Track(0.0 to 0.40, 2.3 to 0.40, 2.9 to 0.0),
             height = Track(0.0 to 0.09, 0.6 to 0.09, 1.2 to 0.10, 1.45 to 0.24, 1.7 to 0.09, 2.2 to 0.10, 2.55 to 0.28, 2.9 to 0.12),
         ),
     )
 
-    val falling = RiderMotion(
-        duration = 8.4, slope = 9.0, viewWidth = 3.0, bestView = Viewpoint.SIDE,
+    val fallingBackward = RiderMotion(
+        duration = 9.0, slope = 9.0, viewWidth = 3.0, bestView = Viewpoint.SIDE,
         captions = listOf(
             0.0 to "Du verlierst das Gleichgewicht nach hinten",
-            0.9 to "Klein machen: tief in die Knie, Arme vor die Brust",
-            1.8 to "Über den Po abrollen, Kinn zur Brust, nicht mit den Händen abstützen",
+            0.8 to "Klein machen: tief in die Knie, Arme vor die Brust",
+            1.7 to "Über den Po abrollen, Kinn zur Brust, nicht mit den Händen abstützen",
             3.4 to "Aufsetzen, Board quer zum Hang stellen",
-            4.8 to "Po nah ans Board, Fersenkante in den Schnee drücken",
-            6.2 to "Gewicht über das Board bringen und aufstehen",
+            4.8 to "Mit dem Po nah ans Board rutschen",
+            6.0 to "Fersenkante in den Schnee drücken, Gewicht über das Board und aufstehen",
         ),
         yaw = Track.constant(90.0), heading = Track.constant(0.0), speed = Track.constant(0.0),
-        edge = Track(0.0 to -14.0, 1.6 to -14.0, 2.4 to -38.0, 3.2 to -38.0, 4.2 to -20.0, 8.4 to -18.0),
-        bend = Track(0.0 to 0.3, 0.9 to 0.35, 1.7 to 1.0, 5.4 to 1.0, 7.2 to 0.35),
+        edge = Track(0.0 to -14.0, 1.6 to -14.0, 2.4 to -38.0, 3.2 to -38.0, 4.2 to -20.0, 9.0 to -18.0),
+        bend = Track(0.0 to 0.3, 0.8 to 0.35, 1.6 to 1.0, 2.2 to 1.0, 3.0 to 0.55, 4.0 to 0.35, 4.8 to 0.35, 5.8 to 1.0, 6.4 to 1.0, 8.0 to 0.35),
         look = Track.constant(20.0),
-        sit = Track(1.3 to 0.0, 2.1 to 1.0, 4.9 to 1.0, 6.7 to 0.0),
+        sit = Track(1.3 to 0.0, 2.1 to 1.0, 6.0 to 1.0, 7.5 to 0.0),
         recline = Track(0.0 to 0.0, 0.7 to 0.18, 1.6 to 0.0, 2.6 to 1.0, 3.2 to 1.0, 4.2 to 0.0),
         tuck = Track(0.5 to 0.0, 1.3 to 1.0, 3.5 to 1.0, 4.6 to 0.0),
+    )
+
+    val fallingForward = RiderMotion(
+        duration = 9.0, slope = 9.0, viewWidth = 3.0, bestView = Viewpoint.SIDE,
+        captions = listOf(
+            0.0 to "Du verlierst das Gleichgewicht nach vorne",
+            0.8 to "Klein machen: in die Knie, Hände zu Fäusten",
+            1.6 to "Auf Knie und Unterarme fallen, nicht auf die ausgestreckten Hände",
+            3.4 to "Auf die Knie aufrichten, Board liegt quer hinter dir",
+            5.0 to "Mit den Fäusten abstützen, Zehenkante in den Schnee drücken",
+            6.4 to "Gewicht über die Zehen bringen und aufstehen",
+        ),
+        yaw = Track.constant(-90.0), heading = Track.constant(0.0), speed = Track.constant(0.0),
+        edge = Track(0.0 to 12.0, 1.2 to 14.0, 2.1 to 74.0, 5.9 to 74.0, 7.2 to 22.0, 9.0 to 16.0),
+        bend = Track(0.0 to 0.3, 0.8 to 0.4, 1.5 to 0.9, 6.0 to 1.0, 8.2 to 0.35),
+        look = Track.constant(-170.0),
+        tuck = Track(0.5 to 0.0, 1.3 to 1.0, 3.3 to 1.0, 4.3 to 0.0),
+        kneel = Track(1.2 to 0.0, 2.1 to 1.0, 5.9 to 1.0, 7.4 to 0.0),
+        prop = Track(1.5 to 0.0, 2.4 to 1.0, 3.3 to 1.0, 4.4 to 0.0, 4.9 to 0.0, 5.7 to 0.8, 6.0 to 0.8, 6.9 to 0.0),
     )
 
     val gliding = RiderMotion(

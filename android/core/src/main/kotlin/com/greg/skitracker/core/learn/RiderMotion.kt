@@ -60,10 +60,23 @@ data class RiderState(
     val sit: Double,
     val recline: Double,
     val tuck: Double,
+    /** Knie im Schnee: 0 stehend, 1 kniend. */
+    val kneel: Double,
+    /** Oberkörper nach vorne auf die Unterarme gestützt. */
+    val prop: Double,
     /** Freier hinterer Fuß: entlang des Boards, seitlich davon (über 0 Zehenseite) und Höhe; null = in der Bindung. */
     val freeFoot: Vec3?,
 ) {
     enum class Edge { HEEL, FLAT, TOE }
+
+    /** Worauf der Körper ruht. */
+    enum class Support { FEET, SEAT, BACK, KNEES }
+
+    val support: Support get() = when {
+        kneel > 0.5 -> Support.KNEES
+        sit > 0.5 -> if (recline > 0.5) Support.BACK else Support.SEAT
+        else -> Support.FEET
+    }
 
     val engaged: Edge get() = when {
         edge > FLAT_BELOW -> Edge.TOE
@@ -79,7 +92,7 @@ data class RiderState(
 
 /** Von wo aus man zuschaut. Winkel in Grad: [azimuth] 0 = von unten, -90 = von der Seite. */
 enum class Viewpoint(val title: String, val azimuth: Double, val elevation: Double) {
-    ANGLED("Schräg", -28.0, 28.0), SIDE("Seite", -80.0, 14.0), TOP("Oben", 0.0, 72.0)
+    ANGLED("Schräg", -28.0, 28.0), SIDE("Seite", -76.0, 20.0), TOP("Oben", 0.0, 72.0)
 }
 
 /** Körperpunkte eines Augenblicks, bereit zum Zeichnen. „front“ ist der Fuß an der Nose. */
@@ -115,15 +128,18 @@ data class RiderPose(
             val backAnkle = s.freeFoot?.let { s.position + f * it.x + t * it.y + n * it.z } ?: (center - f * STANCE + up * ANKLE)
 
             // Der Körper lehnt sich zur belasteten Kante, am Hang ist das bergwärts.
-            val lean = Math.toRadians(s.edge * 0.7)
+            val lean = Math.toRadians(s.edge.coerceIn(-40.0, 40.0) * 0.7)
             val body = n * cos(lean) + t * sin(lean)
             val overEdge = if (s.edge < 0) -0.14 * s.bend else 0.05 * min(1.0, s.edge / 15)
             val standing = center + body * (0.90 - 0.34 * s.bend) + f * (0.13 * s.weight) + t * overEdge
-            val hips = standing.mix(center - t * 0.52 + n * 0.17, s.sit)
+            // Im Sitzen liegt der Po auf dem Schnee, gebeugt nah am Board. Im Knien stehen die Hüften über den Knien.
+            val hips = standing.mix(s.position - t * (0.82 - 0.32 * s.bend) + n * 0.145, s.sit)
+                .mix(s.position + t * (0.48 + 0.10 * s.prop) + n * 0.50, s.kneel)
             val torsoUp = (body + t * (0.12 + 0.45 * s.bend)).normalized()
-                .mix((n + t * 0.35).normalized(), s.sit).mix((t * -0.96 + n * 0.22).normalized(), s.recline).normalized()
+                .mix((n + t * 0.35).normalized(), s.sit).mix((t * -1.0 + n * 0.05).normalized(), s.recline)
+                .mix((n + t * 0.15).normalized(), s.kneel).mix((t - n * 0.37).normalized(), s.prop).normalized()
             val chest = hips + torsoUp * 0.46
-            val head = chest + torsoUp.mix((n + t * 0.6).normalized(), s.recline * 0.6).normalized() * 0.27
+            val head = chest + torsoUp.mix((n + t * 0.6).normalized(), s.recline * 0.6).mix((t + n * 0.5).normalized(), s.prop * 0.7).normalized() * 0.27
             val look = direction(s.look)
             // Die Schultern bleiben fast über dem Board und drehen nur etwas mit dem Blick mit.
             val shoulders = f.mix(look, 0.18).normalized()
@@ -132,7 +148,8 @@ data class RiderPose(
                 val d = hip - ankle
                 val dist = min(d.length, 2 * BONE - 0.001)
                 val axis = d.normalized()
-                val pole = t + outward * 0.35 + n * 0.2
+                // Beim Knien zeigen die Knie in den Schnee statt nach außen.
+                val pole = (t + outward * 0.35 + n * 0.2).mix(t - n * 0.6, s.kneel)
                 val side = (pole - axis * (pole dot axis)).normalized()
                 return ankle + axis * (dist / 2) + side * sqrt(BONE * BONE - dist * dist / 4)
             }
@@ -143,9 +160,11 @@ data class RiderPose(
             val backShoulder = chest - shoulders * 0.19
             fun hand(shoulder: Vec3, out: Vec3, sign: Double) =
                 (shoulder + out * 0.40 + t * 0.14 - torsoUp * 0.20).mix(chest + t * 0.24 - shoulders * (0.10 * sign) + torsoUp * 0.02, s.tuck)
+                    .mix((shoulder + t * 0.20).copy(z = 0.07), s.prop)
             val frontHand = hand(frontShoulder, shoulders, 1.0)
             val backHand = hand(backShoulder, shoulders * -1.0, -1.0)
-            fun elbow(a: Vec3, b: Vec3) = a.mix(b, 0.5) - torsoUp * 0.09
+            // Aufgestützt liegt der Unterarm im Schnee: Ellbogen unter der Schulter, Faust davor.
+            fun elbow(a: Vec3, b: Vec3) = (a.mix(b, 0.5) - torsoUp * 0.09).mix((a - t * 0.06).copy(z = 0.07), s.prop)
             return RiderPose(
                 center, f, toe, up, frontAnkle, backAnkle, knee(frontAnkle, frontHip, f), knee(backAnkle, backHip, f * -1.0),
                 frontHip, backHip, hips, chest, head, look, frontShoulder, backShoulder,
@@ -179,6 +198,8 @@ class RiderMotion(
     private val sit: Track = Track.constant(0.0),
     private val recline: Track = Track.constant(0.0),
     private val tuck: Track = Track.constant(0.0),
+    private val kneel: Track = Track.constant(0.0),
+    private val prop: Track = Track.constant(0.0),
     private val foot: FootTrack? = null,
 ) {
     /** Spur, vorab aufsummiert. */
@@ -200,7 +221,7 @@ class RiderMotion(
         val i = min((t / STEP).toInt(), path.size - 2)
         return RiderState(
             path[i].mix(path[i + 1], t / STEP - i), yaw.at(t), heading.at(t), speed.at(t), edge.at(t), bend.at(t), weight.at(t), look.at(t),
-            sit.at(t), recline.at(t), tuck.at(t), foot?.let { Vec3(it.along.at(t), it.side.at(t), it.height.at(t)) },
+            sit.at(t), recline.at(t), tuck.at(t), kneel.at(t), prop.at(t), foot?.let { Vec3(it.along.at(t), it.side.at(t), it.height.at(t)) },
         )
     }
 

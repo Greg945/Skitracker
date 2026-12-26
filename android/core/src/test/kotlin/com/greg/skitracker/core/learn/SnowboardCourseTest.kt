@@ -8,9 +8,9 @@ import kotlin.test.assertTrue
 
 class SnowboardCourseTest {
     private fun eachFrame(check: (Drill, Double, RiderState) -> Unit) {
-        for (drill in SnowboardCourse.drills) {
+        for (drill in SnowboardCourse.drills) for (motion in drill.motions) {
             var t = 0.0
-            while (t <= drill.motion.duration) { check(drill, t, drill.motion.state(t)); t += 0.05 }
+            while (t <= motion.duration) { check(drill, t, motion.state(t)); t += 0.05 }
         }
     }
 
@@ -21,8 +21,11 @@ class SnowboardCourseTest {
         for (d in drills) {
             assertTrue(d.steps.size >= 3 && d.mistakes.isNotEmpty(), d.id)
             assertTrue(d.video?.isValid ?: true, d.id)
-            assertEquals(0.0, d.motion.captions.first().first, d.id)
-            assertTrue(d.motion.captions.zipWithNext().all { (a, b) -> a.first < b.first } && d.motion.captions.last().first < d.motion.duration, d.id)
+            assertEquals(d.motion, d.motions.first(), d.id)
+            for (m in d.motions) {
+                assertEquals(0.0, m.captions.first().first, d.id)
+                assertTrue(m.captions.zipWithNext().all { (a, b) -> a.first < b.first } && m.captions.last().first < m.duration, d.id)
+            }
         }
     }
 
@@ -56,6 +59,20 @@ class SnowboardCourseTest {
         assertTrue(joints.all { it.z >= 0.02 }, "${drill.id} at $t: below the snow")
         // Tiefster Punkt des Boards liegt auf dem Schnee.
         assertEquals(0.0, listOf(1, -1).minOf { p.onBoard(0.0, it * RiderPose.BOARD_WIDTH / 2).z }, 0.001)
+    }
+
+    /** Beim Sturz berührt der Körper den Schnee: Po beim Sitzen, Rücken beim Abrollen, Knie und Unterarme nach vorne. */
+    @Test
+    fun fallsReachTheSnow() {
+        val (backward, forward) = SnowboardCourse.drill("falling")!!.motions
+        val lying = backward.state(2.9)
+        assertEquals(RiderState.Support.BACK, lying.support)
+        RiderPose.of(lying).let { assertTrue(it.hips.z < 0.17 && it.chest.z < 0.22, "back is in the air") }
+        assertEquals(RiderState.Support.SEAT, backward.state(5.0).support)
+        val down = forward.state(2.8)
+        assertEquals(RiderState.Support.KNEES, down.support)
+        RiderPose.of(down).let { p -> assertTrue(listOf(p.frontKnee, p.backKnee, p.frontElbow, p.backElbow, p.frontHand, p.backHand).all { it.z < 0.12 }, "knees or arms in the air: $p") }
+        for (m in listOf(backward, forward)) assertEquals(RiderState.Support.FEET, m.state(m.duration).support)
     }
 
     @Test

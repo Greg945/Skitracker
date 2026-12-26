@@ -5,6 +5,9 @@ import com.greg.skitracker.core.domain.PisteVideo
 /** Häufiger Fehler und was dagegen hilft. */
 data class Mistake(val problem: String, val fix: String)
 
+/** Eine Fassung der Animation zum Umschalten, z. B. Sturz nach hinten oder nach vorne. */
+data class MotionVariant(val title: String, val motion: RiderMotion)
+
 /** Eine Übung mit eigener Animation und, wenn es ein passendes gibt, einem echten Video. */
 data class Drill(
     /** Bleibt für immer gleich: Damit wird gespeichert, was der Nutzer schon kann. */
@@ -22,7 +25,11 @@ data class Drill(
     val video: PisteVideo? = null,
     /** Sprache des Videos, falls nicht Deutsch. */
     val videoLanguage: String? = null,
-)
+    /** Nur bei mehreren Fassungen gefüllt; die erste ist [motion]. */
+    val variants: List<MotionVariant> = emptyList(),
+) {
+    val motions: List<RiderMotion> get() = if (variants.isEmpty()) listOf(motion) else variants.map { it.motion }
+}
 
 data class Stage(val title: String, val place: String, val drills: List<Drill>)
 
@@ -42,7 +49,7 @@ object SnowboardCourse {
         video("lpx2kH96L_A", "How to Snowboard with Real Beginners", "Malcolm Moore", start, end)
 
     private const val ENGLISH = "Englisch"
-    private const val KNOWBOARD = "GER Knowboard - Die online Snowboardschule"
+    private const val KNOWBOARD = "GER Knowboard"
 
     val chapters = listOf(
         Chapter(
@@ -112,7 +119,8 @@ object SnowboardCourse {
                         Mistake("Beim Aufstehen rutscht das Board weg", "Es liegt nicht quer. Erst quer drehen, dann die Kante fest eindrücken."),
                     ),
                     "Du kommst auf beiden Seiten ohne Hilfe wieder hoch.",
-                    SnowboardMotions.falling, video("pAuRz-QP5tM", "How to Fall Safely on a Snowboard", "SnowboardProCamp"), ENGLISH,
+                    SnowboardMotions.fallingBackward, video("pAuRz-QP5tM", "How to Fall Safely on a Snowboard", "SnowboardProCamp"), ENGLISH,
+                    listOf(MotionVariant("Nach hinten", SnowboardMotions.fallingBackward), MotionVariant("Nach vorne", SnowboardMotions.fallingForward)),
                 ),
                 Drill(
                     "gliding", "Gerade gleiten", "Du lernst die Grundhaltung, die du immer brauchst.", "Sehr flach, mit langem flachen Auslauf",

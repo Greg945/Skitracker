@@ -100,7 +100,8 @@ fun PisteVideoCard(video: PisteVideo, heading: String = "Video der Piste", label
                             Icon(Icons.Filled.PlayArrow, "$heading abspielen: $label", Modifier.size(36.dp), tint = AppColors.ink)
                         }
                         Text(
-                            listOfNotNull(label, video.duration?.let(Format::duration)).joinToString(" · "),
+                            // Eigene Titel sind oft lang: Dann steht die Dauer in ihrer eigenen Zeile.
+                            listOfNotNull(label, video.duration?.let(Format::duration)).joinToString(if (label.length > 20) "\n" else " · "),
                             Modifier.padding(horizontal = Spacing.m), textAlign = TextAlign.Center,
                             style = AppText.headline, color = androidx.compose.ui.graphics.Color.White,
                         )

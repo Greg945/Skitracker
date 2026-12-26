@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -132,15 +131,16 @@ private fun DrillContent(drill: Drill) {
 
 @Composable
 private fun AnimationCard(drill: Drill, goofy: Boolean) {
-    val motion = drill.motion
+    var variant by remember { mutableStateOf(0) }
+    val motion = drill.motions[variant]
     val context = LocalContext.current
     // Wer Animationen am Handy ausgeschaltet hat, bekommt ein Standbild und startet selbst.
     val animate = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
     var playing by remember { mutableStateOf(animate) }
     var slow by remember { mutableStateOf(false) }
-    var view by remember { mutableStateOf(motion.bestView) }
+    var view by remember { mutableStateOf(drill.motion.bestView) }
     val time = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(playing, slow) {
+    LaunchedEffect(playing, slow, motion) {
         if (!playing) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (true) withFrameNanos { now ->
@@ -149,20 +149,28 @@ private fun AnimationCard(drill: Drill, goofy: Boolean) {
             time.floatValue = if (t >= motion.duration) 0f else t
         }
     }
-    val caption by remember { derivedStateOf { motion.caption(time.floatValue.toDouble()) } }
-    val engaged by remember { derivedStateOf { motion.state(time.floatValue.toDouble()).engaged } }
-    val weight by remember {
-        derivedStateOf { motion.state(time.floatValue.toDouble()).weight.let { if (it > LOADED) "vorne" else if (it < -LOADED) "hinten" else "beide Füße" } }
+    val caption by remember(motion) { derivedStateOf { motion.caption(time.floatValue.toDouble()) } }
+    val engaged by remember(motion) { derivedStateOf { motion.state(time.floatValue.toDouble()).engaged } }
+    val weight by remember(motion) {
+        derivedStateOf {
+            val s = motion.state(time.floatValue.toDouble())
+            when (s.support) {
+                RiderState.Support.SEAT -> "Po"
+                RiderState.Support.BACK -> "Rücken"
+                RiderState.Support.KNEES -> "Knie"
+                RiderState.Support.FEET -> if (s.weight > LOADED) "vorne" else if (s.weight < -LOADED) "hinten" else "beide Füße"
+            }
+        }
     }
 
     AppCard(padding = Spacing.s) {
+        if (drill.variants.isNotEmpty()) GroupPicker(variant, drill.variants.mapIndexed { i, v -> i to v.title }, { variant = it; time.floatValue = 0f; playing = animate })
         DrillScene(
             motion, { time.floatValue }, view, goofy,
             Modifier.fillMaxWidth().height(290.dp).clip(RoundedCornerShape(Radius.m)).semantics { contentDescription = "Animation: ${drill.title}. $caption" },
         )
-        Box(Modifier.fillMaxWidth().heightIn(min = 46.dp).padding(horizontal = Spacing.s), contentAlignment = Alignment.CenterStart) {
-            Text(caption, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-        }
+        // Immer zwei Zeilen hoch, sonst springen die Knöpfe darunter.
+        Text(caption, Modifier.fillMaxWidth().padding(horizontal = Spacing.s), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, minLines = 2)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             DiagramTile(
                 when (engaged) { RiderState.Edge.HEEL -> "Fersenkante"; RiderState.Edge.TOE -> "Zehenkante"; RiderState.Edge.FLAT -> "Board flach" },
