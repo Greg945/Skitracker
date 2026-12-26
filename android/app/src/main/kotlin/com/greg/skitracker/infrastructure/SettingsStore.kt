@@ -32,6 +32,15 @@ data class SourceSettings(
     val mapSun: Boolean = true,
 )
 
+/** Snowboard lernen: welche Übungen sitzen und welcher Fuß vorne ist. */
+@Serializable
+data class LearnSettings(
+    /** `Drill.id` der Übungen, die der Nutzer abgehakt hat. */
+    val mastered: Set<String> = emptySet(),
+    /** Rechter Fuß vorne; die Animationen werden dann gespiegelt. */
+    val goofy: Boolean = false,
+)
+
 /**
  * Alle Einstellungen (SharedPreferences, je Gruppe ein JSON wie die UserDefaults-Schlüssel auf iOS)
  * als StateFlow, damit Compose Änderungen sofort sieht.
@@ -51,11 +60,17 @@ class SettingsStore(context: Context) {
     private val _automation = MutableStateFlow(load(AUTOMATION, AutomationSettings.serializer(), AutomationSettings.standard))
     private val _battery = MutableStateFlow(load(BATTERY, BatteryStats.serializer(), BatteryStats()))
     private val _source = MutableStateFlow(load(SOURCE, SourceSettings.serializer(), SourceSettings()))
+    private val _learn = MutableStateFlow(load(LEARN, LearnSettings.serializer(), LearnSettings()))
 
     val power: StateFlow<PowerSettings> = _power.asStateFlow()
     val automation: StateFlow<AutomationSettings> = _automation.asStateFlow()
     val battery: StateFlow<BatteryStats> = _battery.asStateFlow()
     val source: StateFlow<SourceSettings> = _source.asStateFlow()
+    val learn: StateFlow<LearnSettings> = _learn.asStateFlow()
+
+    fun updateLearn(f: (LearnSettings) -> LearnSettings) {
+        _learn.value = f(_learn.value); save(LEARN, LearnSettings.serializer(), _learn.value)
+    }
 
     fun updatePower(f: (PowerSettings) -> PowerSettings) {
         _power.value = f(_power.value); save(POWER, PowerSettings.serializer(), _power.value)
@@ -77,6 +92,7 @@ class SettingsStore(context: Context) {
         private const val POWER = "powerSettings"
         private const val AUTOMATION = "automationSettings"
         private const val BATTERY = "batteryStats"
+        private const val LEARN = "learnSettings"
         private const val SOURCE = "sourceSettings"
     }
 }

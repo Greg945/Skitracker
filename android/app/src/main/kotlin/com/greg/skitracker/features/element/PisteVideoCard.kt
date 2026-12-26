@@ -72,7 +72,7 @@ private enum class ClipPhase { LOADING, PLAYING, FINISHED, OFFLINE, UNAVAILABLE 
  * und hält am Ende der Piste an. Verlässt die Karte den Bildschirm, wird der Player abgebaut.
  */
 @Composable
-fun PisteVideoCard(video: PisteVideo) {
+fun PisteVideoCard(video: PisteVideo, heading: String = "Video der Piste", label: String = "Piste ${video.ref}", note: String? = null) {
     val context = LocalContext.current
     var isOpen by remember(video) { mutableStateOf(false) }
     var phase by remember(video) { mutableStateOf(ClipPhase.LOADING) }
@@ -82,8 +82,9 @@ fun PisteVideoCard(video: PisteVideo) {
 
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            SectionTitle("Video der Piste", Modifier.weight(1f, fill = false))
+            SectionTitle(heading, Modifier.weight(1f, fill = false))
             if (video.coverage == PisteVideo.Coverage.PARTIAL) StickerChip("Teilstück")
+            note?.let { StickerChip(it, fill = AppColors.cobaltSoft) }
         }
         Box(
             Modifier.fillMaxWidth().padding(top = Spacing.s).aspectRatio(16f / 9f).clip(RoundedCornerShape(Radius.m)),
@@ -96,10 +97,11 @@ fun PisteVideoCard(video: PisteVideo) {
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                         Box(Modifier.size(68.dp).sticker(CircleShape, AppColors.marker), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.PlayArrow, "Video von Piste ${video.ref} abspielen", Modifier.size(36.dp), tint = AppColors.ink)
+                            Icon(Icons.Filled.PlayArrow, "$heading abspielen: $label", Modifier.size(36.dp), tint = AppColors.ink)
                         }
                         Text(
-                            listOfNotNull("Piste ${video.ref}", video.duration?.let(Format::duration)).joinToString(" · "),
+                            listOfNotNull(label, video.duration?.let(Format::duration)).joinToString(" · "),
+                            Modifier.padding(horizontal = Spacing.m), textAlign = TextAlign.Center,
                             style = AppText.headline, color = androidx.compose.ui.graphics.Color.White,
                         )
                     }

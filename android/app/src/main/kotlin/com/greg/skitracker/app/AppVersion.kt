@@ -11,7 +11,7 @@ object AppVersion {
     const val NUMBER = "4.85"
     const val BUILD = 133
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 2
+    const val PATCH = 3
     const val DATE = "26.12.2026"
 
     /** Neuerungen einer Version. */
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.85: Snowboard lernen: zehn Übungen für den ersten Tag mit Animation, unter Berg → Übersicht",
         "4.85: Strecke genauer, wenn das Handy langsames Tempo zu niedrig misst",
         "4.85: Test beim Gehen: Das GPS läuft auch bergauf voll weiter, vorher fehlten dort Stücke des Weges",
         "Wie iOS 4.85: Zeiten stehen mit „min“ da statt wie eine Uhrzeit, das Höchsttempo ist überall dieselbe Zahl, die Karte bleibt an langen Tagen flüssig",

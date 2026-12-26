@@ -15,6 +15,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Karte und Pistenplan](map.md) | ✅ | ✅ |
 | [Pisten- und Lift-Detail](element-detail.md) | ✅ | ✅ |
 | [Pisten-Videos](piste-videos.md) | ✅ | ✅ |
+| [Snowboard lernen](learn-snowboard.md) | ⏳ | ✅ |
 | [Sonne auf den Pisten](sun.md) | ✅ | ✅ |
 | [Abfahrts-Analyse, Rekorde, Pisten-Fortschritt](run-analysis.md) | ✅ | ✅ |
 | [Technik-Analyse](technique.md) | ✅ | ✅ |

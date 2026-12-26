@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsScore
@@ -285,6 +286,9 @@ private fun OverviewPage(resort: Resort, totals: SeasonTotals?) {
             ResortStatusCard(resort)
             WayHomeRow()
             AvalancheRow()
+            AppCard(padding = Spacing.m) {
+                LinkRow("Snowboard lernen", "Für den ersten Tag: Übungen mit Animation", Icons.Filled.School) { nav.push(Screen.LearnSnowboard) }
+            }
             totals?.let { ProgressTiles(it) }
             pins.firstOrNull()?.let { pin ->
                 AppCard(padding = Spacing.m, onClick = { c.router.tab = AppTab.Today }) {

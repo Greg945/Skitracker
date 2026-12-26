@@ -59,6 +59,8 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     Screen.Settings -> SettingsScreen()
                     Screen.PisteCollection -> PisteCollectionScreen()
                     Screen.WaitTimes -> WaitTimesScreen()
+                    Screen.LearnSnowboard -> com.greg.skitracker.features.learn.LearnScreen()
+                    is Screen.SnowboardDrill -> com.greg.skitracker.features.learn.DrillScreen(top.drillID)
                     is Screen.DayEdit -> com.greg.skitracker.features.history.DayEditScreen(top.dayID)
                     is Screen.DayRecap -> com.greg.skitracker.features.history.DayRecapScreen(top.dayID)
                     is Screen.FriendProfile -> com.greg.skitracker.features.profile.FriendProfileScreen(top.friendID)

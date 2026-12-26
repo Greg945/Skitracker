@@ -18,6 +18,8 @@ sealed interface Screen {
     data object Settings : Screen
     data object PisteCollection : Screen
     data object WaitTimes : Screen
+    data object LearnSnowboard : Screen
+    data class SnowboardDrill(val drillID: String) : Screen
     data object PistePlan : Screen
     data object PisteCompare : Screen
     data object CrewRatings : Screen
