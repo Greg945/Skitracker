@@ -11,7 +11,7 @@ object AppVersion {
     const val NUMBER = "4.92"
     const val BUILD = 141
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 0
+    const val PATCH = 1
     const val DATE = "26.12.2026"
 
     /** Neuerungen einer Version. */
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.92: Restaurants: Zehn weitere Speisekarten, abgelesen von Fotos in Google Maps. Das Jahr steht dabei, weil manche Preise schon älter sind",
         "4.92: Länge, Höhe, Gefälle und Fahrzeit einer Piste gelten für die längste durchgehende Abfahrt, nicht mehr für alle Varianten zusammen",
         "4.92: „Pisten & Lifte“ bleibt nach einem Blick auf eine Piste an derselben Stelle stehen",
         "4.91: Restaurants: Der Schnitzelindex zeigt, was das günstigste Schnitzel mit Pommes kostet, und sortiert die Liste danach",

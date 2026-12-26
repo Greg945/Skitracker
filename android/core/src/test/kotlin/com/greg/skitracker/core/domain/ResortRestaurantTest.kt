@@ -25,6 +25,8 @@ class ResortRestaurantTest {
         assertTrue(menus.isNotEmpty())
         for (menu in menus) {
             assertTrue(menu.url.startsWith("https://"))
+            assertEquals(menu.photos != null, menu.url.startsWith("https://www.google.com/maps"))
+            assertTrue(menu.photos == null || "Google Maps" in menu.note)
             assertTrue(menu.currency in setOf("EUR", "CHF"))
             assertTrue(menu.sections.all { s -> s.items.isNotEmpty() && s.items.all { (it.price ?: 1.0) in 1.0..300.0 } })
         }
@@ -64,11 +66,14 @@ class ResortRestaurantTest {
     }
 
     @Test
-    fun everyMenuInIschglHasASchnitzelIndex() {
-        val index = restaurants.filter { it.menu != null }.associate { it.id to it.schnitzelIndexText }
+    fun schnitzelIndexOfIschgl() {
+        val index = restaurants.filter { it.schnitzelIndex != null }.associate { it.id to it.schnitzelIndexText }
         assertEquals(mapOf(
             "way/51031836" to "37 €", "way/51031829" to "32 €", "node/247908421" to "32 €", "node/249309600" to "32 €",
             "way/246634811" to "32 €", "way/138957834" to "34 €", "node/14078067771" to "ca. 35 €",
+            // Von Fotos in Google Maps abgelesen.
+            "way/138957448" to "21,50 €", "node/428167851" to "22,50 €", "way/246649713" to "22,90 €", "way/51030778" to "23 €",
+            "node/324007508" to "26 €", "node/14078067783" to "ca. 33 €",
         ), index)
     }
 

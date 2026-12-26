@@ -126,15 +126,15 @@ fun RestaurantsScreen() {
                 listOf(RestaurantSort.NEAREST to if (me != null) "Nächste zuerst" else "Nach Name", RestaurantSort.SCHNITZEL to "Schnitzelindex"),
                 { router.restaurantSort = it },
             )
-            if (bySchnitzel) Text("Günstigstes Schnitzel mit Pommes auf der Karte, ohne Kinderteller. Franken sind in Euro umgerechnet.", fontSize = 13.sp, color = AppColors.textSecondary)
-            if (shown.isEmpty()) Text("Nichts gefunden. Nicht jedes Restaurant veröffentlicht seine Speisekarte.", color = AppColors.textSecondary)
+            if (bySchnitzel) Text("Günstigstes Schnitzel mit Pommes auf der Karte, ohne Kinderteller. Franken sind in Euro umgerechnet. Eine Jahreszahl heißt: von Fotos abgelesen, der Preis kann inzwischen höher sein.", fontSize = 13.sp, color = AppColors.textSecondary)
+            if (shown.isEmpty()) Text("Nichts gefunden. Nicht von jedem Restaurant kennen wir die ganze Speisekarte.", color = AppColors.textSecondary)
             val firstUnknown = if (bySchnitzel) shown.firstOrNull { it.second.schnitzelIndex == null } else null
             for (entry in shown) {
                 val (place, restaurant, distance) = entry
                 if (entry === firstUnknown) SectionTitle("Schnitzelpreis unbekannt")
                 RestaurantCard(place, restaurant, distance, query) { nav.push(Screen.Restaurant(place.id)) }
             }
-            Text((if (me != null) "Entfernung in Luftlinie. " else "") + "Angaben vor allem von den Seiten der Restaurants und Bergbahnen, Stand 26.12.2026.", fontSize = 11.sp, color = AppColors.textTertiary)
+            Text((if (me != null) "Entfernung in Luftlinie. " else "") + "Angaben vor allem von den Seiten der Restaurants und Bergbahnen, Stand 26.12.2026. Speisekarten mit Jahreszahl sind von Fotos in Google Maps abgelesen.", fontSize = 11.sp, color = AppColors.textTertiary)
         }
     }
 }
@@ -153,7 +153,7 @@ private fun RestaurantCard(place: ResortPlace, r: ResortRestaurant, distance: Do
         }
         if (r.mood != null || r.menu != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             r.mood?.let { StickerChip(it.title, fill = it.fill) }
-            if (r.menu != null) StickerChip("Speisekarte", Icons.AutoMirrored.Filled.MenuBook, Color.White)
+            r.menu?.let { menu -> StickerChip(listOfNotNull("Speisekarte", menu.photos).joinToString(" "), Icons.AutoMirrored.Filled.MenuBook, Color.White) }
             r.schnitzelIndexText?.let { StickerChip("Schnitzel $it") }
         }
         val hits = r.dishes(query)
@@ -207,7 +207,7 @@ fun RestaurantScreen(id: String) {
                     Text("Bekannt für", style = AppText.headline, color = AppColors.textPrimary)
                     for (s in r.specialties) Text("• $s", fontSize = 15.sp, color = AppColors.textPrimary)
                 }
-                Text("Eine Speisekarte mit Preisen haben wir auf den offiziellen Seiten nicht gefunden.", fontSize = 13.sp, color = AppColors.textSecondary)
+                Text("Eine Speisekarte mit Preisen haben wir nicht gefunden, weder auf den offiziellen Seiten noch auf Fotos.", fontSize = 13.sp, color = AppColors.textSecondary)
             } else {
                 SectionTitle("Speisekarte")
                 Text(menu.note, fontSize = 13.sp, color = AppColors.textSecondary)
@@ -218,7 +218,7 @@ fun RestaurantScreen(id: String) {
                         DishRow(dish, menu.currency)
                     }
                 }
-                SecondaryButton("Original öffnen (PDF)", icon = Icons.AutoMirrored.Filled.MenuBook) { openPage(menu.url) }
+                SecondaryButton(if (menu.photos == null) "Original öffnen (PDF)" else "In Google Maps öffnen", icon = Icons.AutoMirrored.Filled.MenuBook) { openPage(menu.url) }
             }
             r.phone?.let { phone -> SecondaryButton(phone, icon = Icons.Filled.Call) { open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.filterNot { it == ' ' }))) } }
             SecondaryButton("Webseite", icon = Icons.AutoMirrored.Filled.OpenInNew) { openPage(r.web ?: r.source) }

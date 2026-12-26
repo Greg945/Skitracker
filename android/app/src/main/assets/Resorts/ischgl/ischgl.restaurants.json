@@ -581,7 +581,88 @@
    "season": "26.11.2026 bis 02.05.2027",
    "hours": "09:00–16:00",
    "kitchen": "10:00–15:30",
-   "specialties": ["Riesengermknödel", "Pizza", "Minestrone", "Caprese"]
+   "specialties": ["Riesengermknödel", "Pizza", "Minestrone", "Caprese"],
+   "menu": {
+    "url": "https://www.google.com/maps?cid=9021920386262142003&hl=de",
+    "currency": "EUR",
+    "photos": 2022,
+    "note": "Abgelesen aus Fotos in Google Maps: Suppen und Speisen vom Dezember 2023, Pizza und Pasta vom Dezember 2022. Heute ist es wahrscheinlich teurer.",
+    "sections": [
+     {
+      "title": "Suppen",
+      "items": [
+       {"name": "Tagessuppe", "price": 6},
+       {"name": "Frittatensuppe", "price": 5},
+       {"name": "Nudelsuppe mit Wurst", "price": 5},
+       {"name": "Rindsuppe mit Knödel", "price": 7},
+       {"name": "Gulaschsuppe", "price": 7.5},
+       {"name": "Gulaschsuppe im Brotteig", "price": 10},
+       {"name": "Almkäsecremesuppe", "price": 8},
+       {"name": "Almkäsecremesuppe im Brotteig", "price": 10.5},
+       {"name": "Tomatensuppe", "price": 6.5},
+       {"name": "Kartoffelcremesuppe", "price": 7.5},
+       {"name": "Minestrone", "price": 7},
+       {"name": "Zwiebelsuppe", "price": 7.5}
+      ]
+     },
+     {
+      "title": "Speisen",
+      "items": [
+       {"name": "Gebackenes Fischfilet", "price": 12, "note": "mit Kartoffelsalat"},
+       {"name": "½ Brathuhn", "price": 10},
+       {"name": "½ Brathuhn", "price": 15, "note": "mit warmer Beilage"},
+       {"name": "Brat- oder Currywurst", "price": 11.5, "note": "mit Pommes"},
+       {"name": "Brat- oder Currywurst", "price": 8.3, "note": "mit Semmel"},
+       {"name": "Frankfurter", "price": 6.8, "note": "mit Semmel"},
+       {"name": "Leberkäse mit Pommes", "price": 10},
+       {"name": "Ofenkartoffel", "price": 5.5},
+       {"name": "Ofenkartoffel mit Lachs", "price": 8.5},
+       {"name": "Portion Pommes", "price": 6.9},
+       {"name": "Warme Beilage", "price": 5}
+      ]
+     },
+     {
+      "title": "Pasta",
+      "items": [
+       {"name": "Bolognese", "price": 13, "note": "Spaghetti oder Penne"},
+       {"name": "Pomodoro", "price": 12, "note": "Spaghetti oder Penne"},
+       {"name": "Hirtensauce", "price": 13, "note": "Spaghetti oder Penne"},
+       {"name": "Gorgonzolasauce", "price": 13, "note": "Spaghetti oder Penne"}
+      ]
+     },
+     {
+      "title": "Pizza",
+      "items": [
+       {"name": "Pizza Margherita", "price": 11},
+       {"name": "Pizza Funghi", "price": 11},
+       {"name": "Pizza Salami", "price": 14},
+       {"name": "Pizza Mozzarella", "price": 15},
+       {"name": "Pizza Schinken", "price": 15},
+       {"name": "Pizza Diavolo", "price": 15},
+       {"name": "Pizza Mafiosi", "price": 15},
+       {"name": "Pizza Schinken Champignons", "price": 16},
+       {"name": "Pizza Hirtenpizza", "price": 17},
+       {"name": "Pizza Schinken Gorgonzola", "price": 17},
+       {"name": "Pizza Salmone", "price": 17},
+       {"name": "Pizza Tonno", "price": 17},
+       {"name": "Pizza Hawaii", "price": 17},
+       {"name": "Pizza Quattro Stagioni", "price": 17},
+       {"name": "Pizza Quattro Formaggi", "price": 18},
+       {"name": "Pizza Parma", "price": 18},
+       {"name": "Pizza Val Gronda", "price": 19},
+       {"name": "Pizza Frutti di Mare", "price": 19},
+       {"name": "Pizza Wildererpizza", "price": 20}
+      ]
+     },
+     {
+      "title": "Süßes",
+      "items": [
+       {"name": "Stück Torte", "price": 6},
+       {"name": "Krapfen", "price": 3.5}
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "node/363928790",
@@ -592,7 +673,60 @@
    "season": "26.11.2026 bis 02.05.2027",
    "hours": "09:00–16:00",
    "kitchen": "ab 10:00",
-   "specialties": ["Gampen-Schnitzel-Burger"]
+   "specialties": ["Gampen-Schnitzel-Burger"],
+   "menu": {
+    "url": "https://www.google.com/maps?cid=10053528616955003224&hl=de",
+    "currency": "EUR",
+    "photos": 2024,
+    "note": "Abgelesen aus Fotos in Google Maps: Burger und Würstel vom Januar 2024, Kleines und Getränke vom März 2025. Heute ist es wahrscheinlich teurer.",
+    "sections": [
+     {
+      "title": "Burger",
+      "items": [
+       {"name": "Cheesy Hamburger", "price": 9.5},
+       {"name": "Double-Burger", "price": 16.5},
+       {"name": "Schnitzel-Burger", "price": 9.5, "note": "Schnitzel vom Schwein im Brötchen"},
+       {"name": "Bacon-Burger", "price": 9.5},
+       {"name": "Gemüseburger", "price": 9.5},
+       {"name": "Burger Surprise", "price": 17, "note": "mit Pommes frites und Zwiebelringen"}
+      ]
+     },
+     {
+      "title": "Würstel",
+      "items": [
+       {"name": "Berner Würstl", "price": 9, "note": "mit Semmel"},
+       {"name": "Bratwurst", "price": 9, "note": "mit Semmel"},
+       {"name": "Currywurst", "price": 9, "note": "mit Semmel"},
+       {"name": "Käsegriller", "price": 9, "note": "scharf, mit Semmel"},
+       {"name": "Würstelteller", "price": 14}
+      ]
+     },
+     {
+      "title": "Kleines",
+      "items": [
+       {"name": "Pommes frites", "price": 5.5},
+       {"name": "Potato Wedges", "price": 5.5},
+       {"name": "Zwiebelringe", "price": 5.5},
+       {"name": "Laugenbreze", "price": 5.5},
+       {"name": "Vinschgerl", "price": 3.5},
+       {"name": "Bauernsemmel", "price": 3.5},
+       {"name": "Semmel", "price": 1.5},
+       {"name": "Schokodonut, Muffin oder Brownie", "price": 5}
+      ]
+     },
+     {
+      "title": "Getränke",
+      "items": [
+       {"name": "Coca-Cola", "price": 3, "note": "0,25 l"},
+       {"name": "Coca-Cola", "price": 5, "note": "0,5 l"},
+       {"name": "Cappuccino", "price": 4},
+       {"name": "Heiße Schokolade", "price": 4.5},
+       {"name": "Glühwein", "price": 5},
+       {"name": "Jägertee", "price": 6.5}
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "way/51030778",
@@ -606,7 +740,142 @@
    "season": "26.11.2026 bis 01.05.2027",
    "hours": "09:00–16:00",
    "kitchen": "09:00–15:30",
-   "specialties": ["Pizza", "Hendl vom Grill", "Wiener Schnitzel", "Tiroler Küche"]
+   "specialties": ["Pizza", "Hendl vom Grill", "Wiener Schnitzel", "Tiroler Küche"],
+   "menu": {
+    "url": "https://www.google.com/maps?cid=2319522708166647624&hl=de",
+    "currency": "EUR",
+    "photos": 2023,
+    "note": "Abgelesen aus Fotos in Google Maps: die Hauptkarte vom Dezember 2023, glutenfrei und vegan vom Dezember 2024, Nachspeisen und Kinderkarte vom Juli 2026. Heute ist es wahrscheinlich teurer.",
+    "sections": [
+     {
+      "title": "Vorspeisen",
+      "items": [
+       {"name": "Knoblauchbrot", "price": 8.5},
+       {"name": "Carpaccio vom Rinderfilet", "price": 19},
+       {"name": "Beef Tartare", "price": 23},
+       {"name": "Garnelenpfanne", "price": 20},
+       {"name": "Tomaten Mozzarella", "price": 21, "note": "mit Burrata"}
+      ]
+     },
+     {
+      "title": "Suppen",
+      "items": [
+       {"name": "Klare Rindssuppe", "price": 5},
+       {"name": "Rindssuppe mit Frittaten", "price": 7},
+       {"name": "Rindssuppe mit Nudeln", "price": 6.5},
+       {"name": "Rindssuppe", "price": 8, "note": "mit Speck-, Leber- oder Kaspressknödel"},
+       {"name": "Rahmsuppe vom Taja Käse", "price": 9},
+       {"name": "Tomatencremesuppe", "price": 9},
+       {"name": "Gulaschsuppe", "price": 11, "note": "mit Semmel"}
+      ]
+     },
+     {
+      "title": "Salate",
+      "items": [
+       {"name": "Gemischter Salat", "price": 9},
+       {"name": "Blattsalate", "price": 8},
+       {"name": "Krautsalat", "price": 8},
+       {"name": "Taja Jause", "price": 19},
+       {"name": "Fitnessteller mit Hühnerstreifen", "price": 24},
+       {"name": "Backhendlsalat", "price": 24},
+       {"name": "Steaktoast", "price": 38, "note": "Filetsteak 300 g"}
+      ]
+     },
+     {
+      "title": "Klassiker",
+      "items": [
+       {"name": "Wiener Schnitzel vom Schwein", "price": 23, "note": "mit Pommes frites oder Petersilienkartoffeln"},
+       {"name": "Cordon bleu vom Schwein", "price": 26},
+       {"name": "Bauernschmaus", "price": 22}
+      ]
+     },
+     {
+      "title": "Tiroler Küche",
+      "items": [
+       {"name": "Tiroler Gröstl", "price": 19},
+       {"name": "Tiroler Herrengröstl", "note": "Preis auf dem Foto verdeckt"},
+       {"name": "Käsespätzle", "price": 19},
+       {"name": "Rindsgulasch mit Spätzle", "price": 21},
+       {"name": "Rehgeschnetzeltes", "price": 30, "note": "mit Spätzle und Rotkraut"},
+       {"name": "Zürcher Kalbsgeschnetzeltes", "price": 29},
+       {"name": "Die 3 Guaten aus Tirol", "price": 20},
+       {"name": "Spinatknödel", "price": 16, "note": "3 Stück"},
+       {"name": "Speckknödel", "price": 16, "note": "3 Stück"}
+      ]
+     },
+     {
+      "title": "Grill und Burger",
+      "items": [
+       {"name": "Spare Ribs", "price": 26, "note": "mit Pommes oder mit Ofenkartoffel und Knoblauchbrot"},
+       {"name": "Alm Burger mit Pommes", "price": 21},
+       {"name": "½ Grillhendl mit Pommes", "price": 19},
+       {"name": "½ Grillhendl mit Semmel", "note": "Preis auf dem Foto abgeschnitten, rund 15 €"},
+       {"name": "Taja Pfandl", "price": 36},
+       {"name": "Alm Toast", "price": 30},
+       {"name": "Pfeffersteak", "price": 39.5, "note": "300 g"}
+      ]
+     },
+     {
+      "title": "Pasta",
+      "items": [
+       {"name": "Spaghetti Pomodoro", "price": 15},
+       {"name": "Spaghetti Bolognese", "price": 16},
+       {"name": "Penne Bolognese", "price": 16},
+       {"name": "Lasagne", "price": 18},
+       {"name": "Hirtennudeln", "price": 23}
+      ]
+     },
+     {
+      "title": "Kartoffel und Gemüse",
+      "items": [
+       {"name": "Rösti mit Ei", "price": 15},
+       {"name": "Rösti mit Käse und Ei", "price": 16.5},
+       {"name": "Rösti mit Speck, Käse und Ei", "price": 19},
+       {"name": "Ofenkartoffel mit Knoblauchrahm", "price": 11},
+       {"name": "Ofenkartoffel mit Speck", "price": 12},
+       {"name": "Gemüseteller", "price": 19.5}
+      ]
+     },
+     {
+      "title": "Fisch",
+      "items": [
+       {"name": "Thai Curry Nudeln mit Garnelen", "price": 29},
+       {"name": "Gebratene Garnelen", "price": 30},
+       {"name": "Lachs Cordon bleu", "price": 29},
+       {"name": "Tagliatelle Salmone", "price": 27.5}
+      ]
+     },
+     {
+      "title": "Glutenfrei und vegan",
+      "items": [
+       {"name": "Putenschnitzel an Salatherzen", "price": 23},
+       {"name": "Schweinsschnitzel mit Salzkartoffeln", "note": "Preis auf dem Foto unscharf"},
+       {"name": "Falafel an Blattsalat", "price": 24.5},
+       {"name": "Falafel mit Currynudeln", "price": 25.5},
+       {"name": "Fried Chicken vegan", "price": 24.5},
+       {"name": "Warmer Schokotraum", "price": 12}
+      ]
+     },
+     {
+      "title": "Kinder bis 1,30 m",
+      "items": [
+       {"name": "Portion Pommes", "price": 6.2},
+       {"name": "Kleines Wiener Schnitzel mit Pommes", "price": 9.7},
+       {"name": "Grillwürstl mit Pommes", "price": 7.7},
+       {"name": "Spätzle mit Champignonrahm", "price": 6.7}
+      ]
+     },
+     {
+      "title": "Nachspeisen",
+      "items": [
+       {"name": "Apfel- oder Topfenstrudel", "price": 6.5},
+       {"name": "Apfel- oder Topfenstrudel", "price": 7.5, "note": "mit Sahne"},
+       {"name": "Apfel- oder Topfenstrudel", "price": 8, "note": "mit Vanillesauce oder Vanilleeis"},
+       {"name": "Kaiserschmarren mit Apfelmus", "price": 11.5}
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "way/246649713",
@@ -619,7 +888,87 @@
    "season": "29.11.2026 bis 30.04.2027",
    "hours": "10:00–16:00",
    "kitchen": "11:00–15:30",
-   "specialties": ["Spinatknödel", "Kaiserschmarren", "Nougatknödel"]
+   "specialties": ["Spinatknödel", "Kaiserschmarren", "Nougatknödel"],
+   "menu": {
+    "url": "https://www.google.com/maps?cid=3434725475295541179&hl=de",
+    "currency": "EUR",
+    "photos": 2026,
+    "note": "Abgelesen aus Fotos in Google Maps vom Dezember 2026, also von diesem Winter.",
+    "sections": [
+     {
+      "title": "Suppen",
+      "items": [
+       {"name": "Gulaschsuppe", "price": 9.5, "note": "mit Brot"},
+       {"name": "Rindsuppe", "price": 8.5, "note": "mit Speck- oder Kaspressknödel"},
+       {"name": "Rindsuppe mit Frittaten", "price": 6.5}
+      ]
+     },
+     {
+      "title": "Salate",
+      "items": [
+       {"name": "Gemischter Salat", "price": 8.2},
+       {"name": "Gemischter Salat", "price": 13, "note": "mit Speck- oder Kaspressknödel"},
+       {"name": "Gemischter Salat", "price": 16.3, "note": "mit gebackenen Hühnerstreifen"}
+      ]
+     },
+     {
+      "title": "Hauptspeisen",
+      "items": [
+       {"name": "Schnitzel „Wiener Art“ vom Schwein", "price": 22.9, "note": "mit Pommes"},
+       {"name": "Cordon bleu vom Schwein", "price": 23.9, "note": "mit Pommes"},
+       {"name": "Speck- oder Kaspressknödel", "price": 15.5, "note": "mit Sauerkraut"},
+       {"name": "Spaghetti Bolognese", "price": 16.9},
+       {"name": "Hauswurst", "price": 17.5, "note": "mit Sauerkraut und Brot"},
+       {"name": "Currywurst", "price": 14.9, "note": "mit Pommes"},
+       {"name": "Tiroler Gröstl", "price": 19, "note": "mit Krautsalat und Spiegelei"},
+       {"name": "Frankfurter", "price": 9.9, "note": "mit Pommes"},
+       {"name": "Spare Ribs", "price": 25.9, "note": "mit Pommes"},
+       {"name": "Spare Ribs", "price": 27.3, "note": "mit Knoblauchbrot"},
+       {"name": "Spare Ribs", "price": 26.9, "note": "mit Ofenkartoffel"},
+       {"name": "Ofenkartoffel mit Speck", "price": 13.9}
+      ]
+     },
+     {
+      "title": "Burger",
+      "items": [
+       {"name": "Vider Alp Burger", "price": 24.9, "note": "mit Pommes"},
+       {"name": "Chili Cheese Burger", "price": 26.5, "note": "mit Pommes"},
+       {"name": "Pulled Beef Burger", "price": 27.2, "note": "mit Pommes"},
+       {"name": "Crispy Chicken Burger", "price": 26.9, "note": "mit Pommes"},
+       {"name": "Veganer Burger", "price": 26.5, "note": "mit Pommes"}
+      ]
+     },
+     {
+      "title": "Vegetarisch",
+      "items": [
+       {"name": "Spinatknödel", "price": 16.5, "note": "mit Butter und Parmesan"},
+       {"name": "Käsespätzle", "price": 17.5, "note": "mit Krautsalat und Röstzwiebeln"},
+       {"name": "Portion Pommes", "price": 7.9},
+       {"name": "Ofenkartoffel mit Sauerrahm", "price": 13.3}
+      ]
+     },
+     {
+      "title": "Kinder",
+      "items": [
+       {"name": "Portion Pommes", "price": 7.9},
+       {"name": "Spinatknödel mit Salat", "price": 10.5},
+       {"name": "Spaghetti Bolognese", "price": 9.9},
+       {"name": "Wiener Schnitzel mit Pommes", "price": 13.9}
+      ]
+     },
+     {
+      "title": "Nachspeisen",
+      "items": [
+       {"name": "Germknödel mit Mohn", "price": 11.5, "note": "mit Vanillesauce"},
+       {"name": "Germknödel mit Mohn", "price": 10.5, "note": "mit Butter"},
+       {"name": "Apfelstrudel", "price": 7.9, "note": "mit Sahne"},
+       {"name": "Apfelstrudel", "price": 8.9, "note": "mit Vanillesauce"},
+       {"name": "Topfenstrudel", "price": 7.9, "note": "mit Sahne"},
+       {"name": "Topfenstrudel", "price": 8.9, "note": "mit Vanillesauce"}
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "node/428167851",
@@ -631,7 +980,81 @@
    "web": "https://bodenalpe.at/restaurant/",
    "season": "03.12.2026 bis 17.04.2027",
    "hours": "11:00–15:00",
-   "specialties": ["Tiroler Küche", "Kaffee und Kuchen", "Jause"]
+   "specialties": ["Tiroler Küche", "Kaffee und Kuchen", "Jause"],
+   "menu": {
+    "url": "https://www.google.com/maps?cid=3214945436750540198&hl=de",
+    "currency": "EUR",
+    "photos": 2026,
+    "note": "Abgelesen aus Fotos in Google Maps vom Februar 2026 („Speisekarte 2026“).",
+    "sections": [
+     {
+      "title": "Warme Speisen",
+      "items": [
+       {"name": "Wiener Schnitzel vom Schwein", "price": 22.5, "note": "mit Pommes"},
+       {"name": "Tiroler Gröstl", "price": 19.2},
+       {"name": "Rindsgulasch mit Knödel", "price": 22},
+       {"name": "Berner Würstel mit Pommes", "price": 17.2},
+       {"name": "Spaghetti Bolognese", "price": 16.2},
+       {"name": "Hauswürstel mit Sauerkraut und Knödel", "price": 15.2},
+       {"name": "Hauswürstel mit Pommes", "price": 12.8},
+       {"name": "Hauswürstel mit Brot", "price": 10.5},
+       {"name": "Fleischkäse mit Spiegelei und Pommes", "price": 14},
+       {"name": "Frankfurter mit Pommes", "price": 11.5},
+       {"name": "Frankfurter mit Brot", "price": 8.8},
+       {"name": "Portion Pommes", "price": 7.5},
+       {"name": "Grillteller mit Pommes", "price": 25.5},
+       {"name": "Rumpsteak mit Pommes", "price": 28.5},
+       {"name": "Pfeffersteak mit Pommes", "price": 31},
+       {"name": "Bodenalmplatte", "price": 70, "note": "für 2 Personen"}
+      ]
+     },
+     {
+      "title": "Vegetarisch",
+      "items": [
+       {"name": "Käsespätzle", "price": 20.5},
+       {"name": "Schwammerlgulasch mit Knödel", "price": 17.5},
+       {"name": "Spaghetti mit Basilikumpesto", "price": 15.2}
+      ]
+     },
+     {
+      "title": "Suppen",
+      "items": [
+       {"name": "Frittatensuppe", "price": 7.5},
+       {"name": "Bouillon mit Backerbsen", "price": 7.5},
+       {"name": "Kaspressknödelsuppe", "price": 8.5},
+       {"name": "Leberknödelsuppe", "price": 8.5},
+       {"name": "Erbsensuppe mit Würstel", "price": 9},
+       {"name": "Gulaschsuppe mit Brot", "price": 10.5}
+      ]
+     },
+     {
+      "title": "Salate",
+      "items": [
+       {"name": "Kleiner Salatteller", "price": 7.8},
+       {"name": "Griechischer Salat", "price": 14.5},
+       {"name": "Salatteller mit Kaspressknödel", "price": 15.8},
+       {"name": "Salatteller mit Hühnerstreifen", "price": 17.2}
+      ]
+     },
+     {
+      "title": "Kalte Platten",
+      "items": [
+       {"name": "Käseplatte", "price": 18.3},
+       {"name": "Speckplatte", "price": 19},
+       {"name": "Brettljause", "price": 23}
+      ]
+     },
+     {
+      "title": "Süßspeisen",
+      "items": [
+       {"name": "Apfelstrudel", "price": 7.3},
+       {"name": "Apfelstrudel", "price": 8, "note": "mit Sahne oder Vanillesauce"},
+       {"name": "Germknödel", "price": 9.8},
+       {"name": "Kaiserschmarren mit Apfelmus", "price": 17.5}
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "node/1647173135",
@@ -650,7 +1073,101 @@
    "season": "26.11.2026 bis 02.05.2027",
    "hours": "08:30–16:30",
    "kitchen": "10:00–16:00",
-   "specialties": ["Pizza aus dem Holzofen"]
+   "specialties": ["Pizza aus dem Holzofen"],
+   "menu": {
+    "url": "https://www.google.com/maps?cid=5982719647503194379&hl=de",
+    "currency": "EUR",
+    "euro": 1,
+    "photos": 2025,
+    "note": "Karte der Selbstbedienung „Dreiländereck“, abgelesen aus Fotos in Google Maps vom Januar und März 2025. Vielleicht gibt es noch mehr, die Bildschirme wechseln durch. Heute ist es wahrscheinlich teurer. Euro und Franken haben dieselben Zahlen.",
+    "sections": [
+     {
+      "title": "Hauptspeisen",
+      "items": [
+       {"name": "Kalbsbratwurst mit Rösti", "price": 19.5},
+       {"name": "Berner Würstel mit Pommes", "price": 17},
+       {"name": "Currywurst mit Pommes", "price": 16.5},
+       {"name": "Schweinsbratwurst mit Pommes", "price": 14.5},
+       {"name": "Fleischkäse mit Spiegelei und Pommes", "price": 12.5},
+       {"name": "Frankfurter mit Pommes", "price": 12.5},
+       {"name": "Frankfurter mit Brot", "price": 9.5},
+       {"name": "Portion Pommes", "price": 5.5}
+      ]
+     },
+     {
+      "title": "Rösti und Ofenkartoffel",
+      "items": [
+       {"name": "Samnauner Bergkäse-Rösti", "price": 19.5},
+       {"name": "Vegi-Rösti", "price": 18.5},
+       {"name": "Schweizer Rösti", "price": 18.5},
+       {"name": "Bergbauern-Rösti Alp Trida", "price": 18.5},
+       {"name": "Ofenkartoffel mit Sauerrahm", "price": 11},
+       {"name": "Ofenkartoffel mit Bergkäse", "price": 16.5},
+       {"name": "Ofenkartoffel mit Käse und Speck", "price": 17.5},
+       {"name": "Ofenkartoffel mit Putenstreifen", "price": 17.5}
+      ]
+     },
+     {
+      "title": "Pasta",
+      "items": [
+       {"name": "Samnauner Spätzle mit Bergkäse", "price": 18.5},
+       {"name": "Spaghetti Carbonara", "price": 17},
+       {"name": "Spaghetti Bolognese", "price": 14},
+       {"name": "Spaghetti Napoli", "price": 14},
+       {"name": "Spaghetti Aglio Olio", "price": 14},
+       {"name": "Gemüselasagne", "price": 16}
+      ]
+     },
+     {
+      "title": "Pizza",
+      "items": [
+       {"name": "Pizza Margherita", "price": 15.5},
+       {"name": "Pizza Marinara", "price": 16.5},
+       {"name": "Pizza Salami", "price": 17},
+       {"name": "Pizza Funghi", "price": 17},
+       {"name": "Pizza Ortolana", "price": 17.5},
+       {"name": "Pizza Prosciutto", "price": 17.5},
+       {"name": "Pizza Regina", "price": 18.5}
+      ]
+     },
+     {
+      "title": "Suppen",
+      "items": [
+       {"name": "Samnauner Bergkäsesuppe", "price": 8},
+       {"name": "Bündner Gerstensuppe", "price": 8},
+       {"name": "Gulaschsuppe", "price": 8},
+       {"name": "Tomatensuppe", "price": 8},
+       {"name": "Nudel-, Frittaten- oder Backerbsensuppe", "price": 7}
+      ]
+     },
+     {
+      "title": "Jause",
+      "items": [
+       {"name": "Bündner Jause", "price": 24},
+       {"name": "Bündner Jause", "price": 46, "note": "für 2 Personen"},
+       {"name": "Samnauner Käseauswahl", "price": 22},
+       {"name": "Schinkengipfeli", "price": 3.5},
+       {"name": "Laugenbrezel", "price": 3.3}
+      ]
+     },
+     {
+      "title": "Kinder",
+      "items": [
+       {"name": "Spaghetti", "price": 9.5},
+       {"name": "Spätzle", "price": 9.5},
+       {"name": "Kaiserschmarren", "price": 8.5}
+      ]
+     },
+     {
+      "title": "Nachspeisen",
+      "items": [
+       {"name": "Apfel- oder Topfenstrudel", "price": 7.5},
+       {"name": "Apfel- oder Topfenstrudel", "price": 8.5, "note": "mit Vanillesauce oder Sahne"},
+       {"name": "Kaiserschmarren", "price": 15}
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "node/324007508",
@@ -661,7 +1178,42 @@
    "phone": "+41 81 861 86 81",
    "web": "https://bergbahnen-samnaun.ch/restaurant-skihaus/",
    "kitchen": "10:00–16:00",
-   "specialties": ["Fondue", "Raclette", "Schweizer Küche"]
+   "specialties": ["Fondue", "Raclette", "Schweizer Küche"],
+   "menu": {
+    "url": "https://www.google.com/maps?cid=4681266869727984602&hl=de",
+    "currency": "EUR",
+    "euro": 1,
+    "photos": 2025,
+    "note": "Nur ein Teil der Karte, abgelesen aus Fotos in Google Maps vom März 2025. Heute ist es wahrscheinlich teurer. Euro und Franken haben dieselben Zahlen.",
+    "sections": [
+     {
+      "title": "Skihaus-Hits",
+      "items": [
+       {"name": "Schweizer Wurstsalat", "price": 16},
+       {"name": "Bündner Pizokel mit Gemüse", "price": 19.5},
+       {"name": "Bündner Pizokel mit Gemüse und Speck", "price": 21.5},
+       {"name": "Hausgemachte Capuns", "price": 22},
+       {"name": "Tiroler Kaspressknödel auf Sauerkraut", "price": 21},
+       {"name": "Polenta mit Bergkäse und Ratatouille", "price": 21},
+       {"name": "Plain in Pigna", "price": 21, "note": "Engadiner Ofenrösti"},
+       {"name": "Hirschbratwurst mit Pommes frites", "price": 22.5},
+       {"name": "Rippelen", "price": 24},
+       {"name": "Engadiner Schnitzel", "price": 26, "note": "mit Bergkäse überbacken statt paniert, mit Pommes frites"},
+       {"name": "Käsefondue", "price": 29, "note": "für 1 Person"}
+      ]
+     },
+     {
+      "title": "Nachspeisen",
+      "items": [
+       {"name": "Apfelstrudel", "price": 9.5},
+       {"name": "Topfenstrudel", "price": 9.5},
+       {"name": "Kaiserschmarren", "price": 17},
+       {"name": "Cremeschnitte", "price": 8.5},
+       {"name": "Tiroler Kiachl", "price": 8.5}
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "node/14076757644",
@@ -672,7 +1224,31 @@
    "phone": "+41 81 861 86 85",
    "web": "https://bergbahnen-samnaun.ch/restaurant-alp-bella/",
    "kitchen": "10:00–16:00",
-   "specialties": ["Grillhendl", "Schweizer und österreichische Klassiker"]
+   "specialties": ["Grillhendl", "Schweizer und österreichische Klassiker"],
+   "menu": {
+    "url": "https://www.google.com/maps?cid=8916597094283889744&hl=de",
+    "currency": "EUR",
+    "euro": 1,
+    "photos": 2023,
+    "note": "Nur einzelne Preise, die ganze Karte zeigt kein Foto. Abgelesen aus Google Maps: Chicken Deluxe vom März 2026, Getränke vom Januar 2023. Euro und Franken haben dieselben Zahlen.",
+    "sections": [
+     {
+      "title": "Angebot",
+      "items": [
+       {"name": "Chicken Deluxe", "price": 99, "note": "2 Portionen Grillhuhn mit Pommes und Salat, dazu eine Flasche Champagner"}
+      ]
+     },
+     {
+      "title": "Getränke",
+      "items": [
+       {"name": "Bier vom Fass", "price": 4.6, "note": "0,3 l"},
+       {"name": "Bier vom Fass", "price": 5.9, "note": "0,4 l"},
+       {"name": "Weißbier", "price": 7.2, "note": "0,5 l"},
+       {"name": "Almdudler oder Rivella", "price": 5.8}
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "way/138957448",
@@ -686,7 +1262,45 @@
    "season": "26.11.2026 bis 02.05.2027",
    "hours": "08:30–16:30",
    "kitchen": "10:00–16:00",
-   "specialties": ["Burger vom Grill", "Jause"]
+   "specialties": ["Burger vom Grill", "Jause"],
+   "menu": {
+    "url": "https://www.google.com/maps?cid=14605191995802417774&hl=de",
+    "currency": "EUR",
+    "euro": 1,
+    "photos": 2026,
+    "note": "Karte der Selbstbedienung, abgelesen aus Fotos in Google Maps vom Januar und Februar 2026. Euro und Franken haben dieselben Zahlen.",
+    "sections": [
+     {
+      "title": "Hauptgerichte",
+      "items": [
+       {"name": "Schnitzel Wiener Art", "price": 21.5, "note": "mit Pommes"},
+       {"name": "Tiroler Gröstl", "price": 18.5},
+       {"name": "Chili con Carne mit Reis", "price": 17},
+       {"name": "Currywurst mit Pommes", "price": 17},
+       {"name": "Frankfurter mit Pommes", "price": 13.5},
+       {"name": "Frankfurter mit Brot", "price": 10.5}
+      ]
+     },
+     {
+      "title": "Pasta und Knödel",
+      "items": [
+       {"name": "Spinatknödel", "price": 18},
+       {"name": "Käsespätzle", "price": 19.5},
+       {"name": "Spaghetti Napoli", "price": 15.5},
+       {"name": "Spaghetti Bolognese", "price": 15.5}
+      ]
+     },
+     {
+      "title": "Suppen",
+      "items": [
+       {"name": "Gulaschsuppe", "price": 8.5},
+       {"name": "Bündner Gerstensuppe", "price": 8.5},
+       {"name": "Flädlisuppe", "price": 7.5},
+       {"name": "Rinderbrühe", "price": 7.5, "note": "mit Gemüse, Nudeln oder Backerbsen"}
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "way/138957834",
@@ -810,7 +1424,109 @@
    "source": "https://www.camona.ch/de/restaurant",
    "phone": "+41 81 861 83 83",
    "web": "https://www.camona.ch/de/restaurant",
-   "specialties": ["Pizza aus dem Holzofen", "Hausgemachte Pasta", "Grillgerichte"]
+   "specialties": ["Pizza aus dem Holzofen", "Hausgemachte Pasta", "Grillgerichte"],
+   "menu": {
+    "url": "https://www.google.com/maps?cid=11983796637169305661&hl=de",
+    "currency": "CHF",
+    "euro": 1.08,
+    "photos": 2021,
+    "note": "Abgelesen aus Fotos in Google Maps vom August 2021 und Januar 2022, neuere haben wir nicht gefunden. Heute ist es wahrscheinlich teurer.",
+    "sections": [
+     {
+      "title": "Vorspeisen und Salate",
+      "items": [
+       {"name": "Riesengarnelen", "price": 24},
+       {"name": "Carpaccio vom Rind", "price": 19.9},
+       {"name": "Tomaten mit Mozzarella", "price": 12.8},
+       {"name": "Bergbauernsalat", "price": 12.8},
+       {"name": "Gemischter Salat", "price": 10.8},
+       {"name": "Grüner Salat", "price": 8.2}
+      ]
+     },
+     {
+      "title": "Suppen",
+      "items": [
+       {"name": "Tagessuppe", "price": 7.7},
+       {"name": "Flädlisuppe", "price": 7.7},
+       {"name": "Knoblauchcremesuppe", "price": 9.2},
+       {"name": "Tomatencremesuppe", "price": 9.2}
+      ]
+     },
+     {
+      "title": "Fleisch und Fisch",
+      "items": [
+       {"name": "Schnitzel „Wiener Art“", "price": 31, "note": "mit Gemüse und Pommes frites"},
+       {"name": "Rahmgeschnetzeltes Zürcher Art", "price": 32, "note": "mit Rösti"},
+       {"name": "Holzfällersteak", "price": 32.2, "note": "mit Pommes"},
+       {"name": "Hütten-Pfandl", "note": "Preis auf dem Foto unscharf"},
+       {"name": "Entrecôte mit Pfeffersauce", "price": 39, "note": "mit Pommes"},
+       {"name": "Poulet-Piccata", "price": 29},
+       {"name": "Zanderfilet", "price": 27}
+      ]
+     },
+     {
+      "title": "Fitness-Teller mit Salat",
+      "items": [
+       {"name": "Entrecôte", "price": 29.6},
+       {"name": "Schweinesteak", "price": 24.5},
+       {"name": "Schweineschnitzel „Wiener Art“", "price": 24.5},
+       {"name": "Pouletbrust", "price": 20.4}
+      ]
+     },
+     {
+      "title": "Pizza",
+      "items": [
+       {"name": "Pizza Anno 1846", "price": 6, "note": "klein 4,50 CHF"},
+       {"name": "Pizza Margherita", "price": 14.5, "note": "klein 12 CHF"},
+       {"name": "Pizza Marinara", "price": 15, "note": "klein 12,50 CHF"},
+       {"name": "Pizza Cipolla", "price": 15.5, "note": "klein 13 CHF"},
+       {"name": "Pizza Napoletana", "price": 16.5, "note": "klein 14 CHF"},
+       {"name": "Pizza Funghi", "price": 17.5, "note": "klein 15 CHF"},
+       {"name": "Pizza Prosciutto", "price": 17.5, "note": "klein 15 CHF"},
+       {"name": "Pizza Salami", "price": 18.4, "note": "klein 15,90 CHF"},
+       {"name": "Pizza Calzone", "price": 19, "note": "klein 16,50 CHF"},
+       {"name": "Pizza La Jenna", "price": 19, "note": "klein 16,50 CHF"},
+       {"name": "Pizza Al Tonno", "price": 19.4, "note": "klein 16,90 CHF"},
+       {"name": "Pizza Hawaii", "price": 19.9, "note": "klein 17,40 CHF"},
+       {"name": "Pizza Formaggi", "price": 19.9, "note": "klein 17,40 CHF"},
+       {"name": "Pizza Bianca", "price": 19.9, "note": "klein 17,40 CHF"},
+       {"name": "Pizza Quattro Stagioni", "price": 20, "note": "klein 17,50 CHF"},
+       {"name": "Pizza Montanara", "price": 20, "note": "klein 17,50 CHF"},
+       {"name": "Pizza Alle Verdure", "price": 20.4, "note": "klein 17,90 CHF"},
+       {"name": "Pizza Capricciosa", "price": 20.5, "note": "klein 18 CHF"},
+       {"name": "Pizza Al Pizzaiolo", "price": 21, "note": "klein 18,50 CHF"},
+       {"name": "Pizza Diavolo", "price": 21, "note": "klein 18,50 CHF"},
+       {"name": "Pizza Paesana", "price": 21, "note": "klein 18,50 CHF"},
+       {"name": "Pizza Casareccia", "price": 21, "note": "klein 18,50 CHF"},
+       {"name": "Pizza Mascarpone", "price": 21.5, "note": "klein 19 CHF"},
+       {"name": "Pizza Alla Quercia", "price": 22, "note": "klein 19,50 CHF"},
+       {"name": "Pizza Regina", "price": 22, "note": "klein 19,50 CHF"},
+       {"name": "Pizza Pastore", "price": 22, "note": "klein 19,50 CHF"},
+       {"name": "Pizza Älpler", "price": 22, "note": "klein 19,50 CHF"},
+       {"name": "Pizza Della Casa", "price": 22.5, "note": "klein 20 CHF"},
+       {"name": "Pizza Camona", "price": 22.5, "note": "klein 20 CHF"},
+       {"name": "Pizza Rucola e Prosciutto", "price": 22.5, "note": "klein 20 CHF"},
+       {"name": "Pizza Mexicana", "price": 22.5, "note": "klein 20 CHF"},
+       {"name": "Pizza Contadino", "price": 23, "note": "klein 20,50 CHF"},
+       {"name": "Pizza Nonno", "price": 25.5},
+       {"name": "Pizza Stroganoff", "price": 26, "note": "klein 23,50 CHF"},
+       {"name": "Pizza Schmuggler", "price": 26.6, "note": "klein 24,10 CHF"},
+       {"name": "Pizza Grischun", "price": 26.6, "note": "klein 24,10 CHF"},
+       {"name": "Pizza Steinböckli", "price": 26.6, "note": "klein 24,10 CHF"}
+      ]
+     },
+     {
+      "title": "Kinder",
+      "items": [
+       {"name": "Kleines Wiener Schnitzel vom Schwein", "price": 10, "note": "mit Pommes"},
+       {"name": "Chicken Nuggets", "price": 10, "note": "mit Pommes"},
+       {"name": "Fischstäbchen", "price": 10, "note": "mit Pommes"},
+       {"name": "Micky-Maus-Pizza", "price": 14.8},
+       {"name": "Eiszwerg", "price": 7}
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "node/14078067771",

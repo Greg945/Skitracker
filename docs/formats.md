@@ -134,7 +134,8 @@ Minuten ab Mitternacht Ortszeit.
 Speisekarten zu den Orten mit `kind` = `hut`, `{"asOf": …, "restaurants": [{"id": "way/1", "summary": …, "service": ["table", "self"],
 "mood": "party", "moodNote": …, "season": …, "hours": …, "kitchen": …, "phone": …, "web": …, "source": …, "specialties": […],
 "menu": {"url": …, "currency": "EUR", "note": …, "sections": [{"title": …, "items": [{"name": …, "price": 21, "note": …}]}]}}]}`. `menu.euro` (seit Android 4.91 Build 140.2, sonst 1) = so viele Euro
-zählt eine Einheit von `currency`. Kindergerichte stehen in einem Abschnitt, dessen Titel mit „Kinder“ beginnt. `id` wie in
+zählt eine Einheit von `currency`. `menu.photos` (seit Android 4.92 Build 141.1, fehlt bei PDFs) = Jahr des ältesten Fotos, wenn die Karte aus
+Google-Maps-Fotos abgelesen ist; `url` zeigt dann auf den Ort in Google Maps. `price` fehlt, wenn er nicht lesbar war. Kindergerichte stehen in einem Abschnitt, dessen Titel mit „Kinder“ beginnt. `id` wie in
 `pois.json`, `mood` = `calm`, `lively` oder `party`. Pflicht sind nur `id`, `summary` und `source`.
 Die Dateien sind plattformneutral. Android nutzt dieselben Dateien (beim ersten Sync entscheiden: aus
 `ios/` mit einbinden oder nach `shared/` verschieben).

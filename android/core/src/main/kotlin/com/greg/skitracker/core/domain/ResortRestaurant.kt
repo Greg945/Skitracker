@@ -27,7 +27,7 @@ data class ResortRestaurant(
     val source: String,
     /** Wofür das Haus wirbt, ohne Preise. */
     val specialties: List<String> = emptyList(),
-    /** null = das Haus veröffentlicht keine Karte. */
+    /** null = keine Karte gefunden, weder beim Haus noch auf Fotos. */
     val menu: Menu? = null,
 ) {
     @Serializable
@@ -44,6 +44,8 @@ data class ResortRestaurant(
         val sections: List<Section>,
         /** So viele Euro zählt eine Einheit von [currency]: der Kurs, oder 1, wenn das Haus in Euro dieselben Zahlen verlangt. */
         val euro: Double = 1.0,
+        /** Jahr des ältesten Fotos, wenn die Karte aus Fotos in Google Maps abgelesen ist. null = Karte des Hauses als PDF. */
+        val photos: Int? = null,
     )
 
     @Serializable
