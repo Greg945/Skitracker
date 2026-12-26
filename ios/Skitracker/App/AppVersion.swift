@@ -17,11 +17,14 @@ enum AppVersion {
         return out
     }
 
-    static let number = "4.88"
-    static let build = 136
+    static let number = "4.89"
+    static let build = 137
     static let date = "26.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.89: Restaurants und WCs sind auf der Karte eingezeichnet und lassen sich einzeln ein- und ausblenden",
+        "4.89: Piste, Lift, Restaurant oder WC antippen und mit „Hierhin navigieren“ gleich hinführen lassen",
+        "4.89: Alle Kartenknöpfe stecken in einem einzigen Knopf, der beim Antippen ausfährt",
         "4.88: Leichte Farbverläufe „Gletscherlicht“: Blau läuft in Eistürkis, Rot leuchtet leicht auf, überall in der App",
         "4.87: Die Plakatfarben sind viel kräftiger: eisblaue Köpfe mit rotem Strich, rote und blaue Tafeln, farbige Kacheln und satte Symbole",
         "4.86: Neue Farben wie auf einem alten Skiplakat: Nachtblau, Rot, Eisblau und Tannengrün",

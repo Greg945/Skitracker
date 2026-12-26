@@ -245,12 +245,14 @@ struct WayHomeRow: View {
     }
 }
 
-/// Führt zu einem Punkt (Freund, Treffpunkt). Braucht den eigenen Standort im Skigebiet.
+/// Führt zu einem Ziel: Piste, Lift, Hütte, WC, Freund, Treffpunkt. Los geht es am eigenen Standort im Skigebiet.
 struct GuideButton: View {
     @Environment(AppEnvironment.self) private var environment
     let title: LocalizedStringKey
     let goal: NavigationService.Goal
     let name: String
+    /// Ohne Standort im Skigebiet zeigt der Knopf die Route in der Navi, statt nur zu sagen, dass es nicht geht.
+    let plansAhead: Bool
     let onStart: () -> Void
     @State private var problem: String?
     @State private var planning = false
@@ -259,8 +261,9 @@ struct GuideButton: View {
         self.init(title: title, goal: .point(point, title: name), name: name)
     }
 
-    /// `onStart` läuft, sobald die Führung begonnen hat (z. B. das Blatt schließen).
-    init(title: LocalizedStringKey = "Hinführen", goal: NavigationService.Goal, name: String, onStart: @escaping () -> Void = {}) {
+    /// `onStart` läuft, sobald die Führung begonnen hat oder die Navi die Route zeigt (z. B. das Blatt schließen).
+    init(title: LocalizedStringKey = "Hinführen", goal: NavigationService.Goal, name: String, plansAhead: Bool = false, onStart: @escaping () -> Void = {}) {
+        self.plansAhead = plansAhead
         self.title = title
         self.goal = goal
         self.name = name
@@ -270,25 +273,31 @@ struct GuideButton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             Button { guide() } label: {
-                StickerButtonLabel(title: title, systemImage: "location.north.line.fill", isBusy: planning)
+                StickerButtonLabel(title: title, systemImage: "location.north.line.fill", isBusy: planning, fill: plansAhead ? Theme.accent : Theme.surface)
             }
             .buttonStyle(.pressable)
             .disabled(planning)
             .accessibilityLabel("Zu \(name) führen")
+            .accessibilityIdentifier("guide.start")
             if let problem { Text(problem).font(.caption).foregroundStyle(Theme.textSecondary) }
         }
     }
 
     private func guide() {
         guard let resort = environment.defaultResort else { return }
-        guard let start = environment.ownLocation, resort.manifest.contains(start) else {
-            problem = String(localized: "Dafür brauche ich deinen Standort im Skigebiet.")
-            return
-        }
         planning = true
         problem = nil
         Task {
             defer { planning = false }
+            guard let start = await environment.currentLocation(), resort.manifest.contains(start) else {
+                if plansAhead {
+                    environment.router.plan(to: goal)
+                    onStart()
+                } else {
+                    problem = String(localized: "Dafür brauche ich deinen Standort im Skigebiet.")
+                }
+                return
+            }
             if await environment.navigation.navigate(to: goal, from: start, resort: resort) {
                 environment.router.mapMode = .map
                 environment.router.tab = .today
@@ -307,18 +316,19 @@ struct StickerButtonLabel: View {
     let title: LocalizedStringKey
     let systemImage: String
     var isBusy = false
+    var fill: Color = Theme.surface
 
     var body: some View {
         HStack(spacing: Spacing.xs) {
-            if isBusy { ProgressView().controlSize(.small) } else { Image(systemName: systemImage) }
+            if isBusy { ProgressView().controlSize(.small).tint(Theme.onFill(fill)) } else { Image(systemName: systemImage) }
             Text(title)
         }
         .font(.subheadline.weight(.bold))
         .lineLimit(1)
-        .foregroundStyle(Theme.ink)
+        .foregroundStyle(Theme.onFill(fill))
         .padding(.horizontal, Spacing.l)
         .frame(height: 44)
-        .background { CapsuleSticker(fill: Theme.surface, offset: 2) }
+        .background { CapsuleSticker(fill: fill, offset: 2) }
     }
 }
 
@@ -327,6 +337,21 @@ extension AppEnvironment {
     var ownLocation: GeoPoint? {
         if tracking.isRecording, let last = tracking.livePoints.last { return last.coordinate }
         return compass.location
+    }
+
+    /// Eigener Standort von jetzt. Auf „Heute“ läuft der Kompass ohne Aufnahme nicht; dann misst er hier kurz.
+    func currentLocation(timeout: TimeInterval = 5) async -> GeoPoint? {
+        if tracking.isRecording, let last = tracking.livePoints.last { return last.coordinate }
+        compass.start()
+        defer { compass.stop() }
+        var deadline = Date.now.addingTimeInterval(timeout)
+        while !compass.isDenied, .now < deadline {
+            if let location = compass.location, let updated = compass.updated, Date.now.timeIntervalSince(updated) < 60 { return location }
+            guard (try? await Task.sleep(for: .milliseconds(200))) != nil else { return nil }
+            // Solange iOS noch nach der Erlaubnis fragt, läuft die Zeit nicht.
+            if compass.isUndecided { deadline = Date.now.addingTimeInterval(timeout) }
+        }
+        return nil
     }
 }
 

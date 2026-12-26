@@ -33,8 +33,8 @@ struct ElementDetailSheet: View {
                 Section {
                 } header: {
                     VStack(spacing: Spacing.l) {
+                        actions   // ganz oben, damit „Hierhin navigieren“ auch im halben Blatt gleich zu sehen ist
                         ElementHeroCard(selection: selection, stats: stats, facts: facts, sunDay: sunDay, rating: environment.crewRatings.summary(for: key))
-                        actions
                         if pages.count > 1 {
                             GroupPicker(selection: $page, options: pages.map { ($0, title(of: $0)) })
                                 .accessibilityIdentifier("map.detail.page")
@@ -109,23 +109,19 @@ struct ElementDetailSheet: View {
         .accessibilityIdentifier("map.detail")
     }
 
-    /// Zur Karte und zur Navi. Hinführen nur, wo es geht: im Skigebiet.
-    @ViewBuilder
+    /// Zur Navi und zur Karte.
     private var actions: some View {
-        let guides = environment.ownLocation.map(resort.manifest.contains) ?? false
-        if guides || !isOverMap {
-            HStack(alignment: .top, spacing: Spacing.m) {
-                if guides { GuideButton(goal: .group(key), name: title) { dismiss() } }
-                if !isOverMap {
-                    Button {
-                        dismiss()
-                        environment.router.showOnMap(selection)
-                    } label: { StickerButtonLabel(title: "Auf der Karte", systemImage: "map.fill") }
-                        .buttonStyle(.pressable)
-                        .accessibilityIdentifier("map.detail.showOnMap")
-                }
-                Spacer(minLength: 0)
+        HStack(alignment: .top, spacing: Spacing.m) {
+            GuideButton(title: isOverMap ? "Hierhin navigieren" : "Navigieren", goal: .group(key), name: title, plansAhead: true) { dismiss() }
+            if !isOverMap {
+                Button {
+                    dismiss()
+                    environment.router.showOnMap(selection)
+                } label: { StickerButtonLabel(title: "Auf der Karte", systemImage: "map.fill") }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("map.detail.showOnMap")
             }
+            Spacer(minLength: 0)
         }
     }
 

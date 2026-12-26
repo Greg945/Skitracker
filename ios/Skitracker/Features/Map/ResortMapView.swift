@@ -157,6 +157,7 @@ struct ResortMapView: UIViewRepresentable {
     /// Route (Navigation) und Freunde.
     var overlays: MapOverlays = .none
     var onTap: ((GeoPoint) -> Void)?
+    var onPlace: (ResortPlace) -> Void = { _ in }
     var onSelect: (MapSelection) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -677,9 +678,9 @@ struct ResortMapView: UIViewRepresentable {
             guard let source = highlightSource, parent.overlays.highlight != shownHighlight else { return }
             let isNew = parent.overlays.highlight?.id != shownHighlight?.id
             shownHighlight = parent.overlays.highlight
-            guard let highlight = shownHighlight, !highlight.lines.isEmpty else { source.shape = nil; return }
+            guard let highlight = shownHighlight else { source.shape = nil; return }
             highlightLine?.lineColor = NSExpression(forConstantValue: highlight.difficulty.map(Self.pisteColor) ?? UIColor(Theme.ink))
-            source.shape = MLNMultiPolyline(polylines: highlight.lines.map { points in
+            source.shape = highlight.lines.isEmpty ? nil : MLNMultiPolyline(polylines: highlight.lines.map { points in
                 var coords = points.map(\.clLocation)
                 return MLNPolyline(coordinates: &coords, count: UInt(coords.count))
             })
@@ -690,13 +691,21 @@ struct ResortMapView: UIViewRepresentable {
         /// Rückt die Piste über das Blatt, falls sie nicht schon ganz im freien Teil der Karte liegt.
         private func reveal(_ highlight: MapHighlight, on map: MLNMapView) {
             guard shownHighlight?.id == highlight.id, map.bounds.height > 0 else { return }
+            let padding = UIEdgeInsets(top: parent.follow == nil ? 110 : 150, left: 32,
+                                       bottom: map.bounds.height * MapHighlight.sheetFraction + 24, right: 32)
+            if let point = highlight.point {
+                // Nur verschieben, der Zoom bleibt.
+                let shown = map.convert(point.clLocation, toPointTo: map), free = map.bounds.inset(by: padding)
+                if free.contains(shown) { return }
+                let center = CGPoint(x: map.bounds.midX + shown.x - free.midX, y: map.bounds.midY + shown.y - free.midY)
+                map.setCenter(map.convert(center, toCoordinateFrom: map), animated: true)
+                return
+            }
             let points = highlight.lines.flatMap { $0 }
             let lats = points.map(\.latitude), lons = points.map(\.longitude)
             guard let south = lats.min(), let north = lats.max(), let west = lons.min(), let east = lons.max() else { return }
             let bounds = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: south, longitude: west),
                                              ne: CLLocationCoordinate2D(latitude: north, longitude: east))
-            let padding = UIEdgeInsets(top: parent.follow == nil ? 110 : 150, left: 32,
-                                       bottom: map.bounds.height * MapHighlight.sheetFraction + 24, right: 32)
             let shown = map.convert(bounds, toRectTo: map)
             if map.bounds.inset(by: padding).contains(shown), max(shown.width, shown.height) >= 60 { return }
             map.setVisibleCoordinateBounds(bounds, edgePadding: padding, animated: true, completionHandler: nil)
@@ -724,6 +733,8 @@ struct ResortMapView: UIViewRepresentable {
             line.lineCap = NSExpression(forConstantValue: "round")
             line.lineJoin = NSExpression(forConstantValue: "round")
             style.addLayer(line)
+
+            addPlaceLayers(to: style)
 
             let friends = MLNShapeSource(identifier: "friends", shape: nil, options: nil)
             style.addSource(friends)
@@ -755,8 +766,92 @@ struct ResortMapView: UIViewRepresentable {
             style.addLayer(label)
         }
 
+        // MARK: Hütten und WCs
+
+        private var placeSource: MLNShapeSource?
+        /// Was gerade als Schildchen auf der Karte liegt, und welches davon hervorgehoben ist.
+        private var shownPins = PlacePins([])
+        private var shownPlace: String?
+
+        private static func imageName(_ kind: ResortPlace.Kind, beside: Bool, selected: Bool) -> String {
+            "place-\(kind.rawValue)" + (beside ? "-beside" : "") + (selected ? "-selected" : "")
+        }
+
+        /// Rundes Schildchen mit Symbol. Bei `beside` ist links so viel leer, dass es neben dem Ort steht.
+        private static func image(_ kind: ResortPlace.Kind, beside: Bool, selected: Bool) -> UIImage {
+            let side = PlacePins.diameter + 12, shift = beside ? PlacePins.sideOffset : 0
+            let size = CGSize(width: side + 2 * shift, height: side)
+            let symbol = UIImage(systemName: ResortPlace(id: "", kind: kind, lat: 0, lon: 0).systemImage,
+                                 withConfiguration: UIImage.SymbolConfiguration(pointSize: PlacePins.diameter * 0.46, weight: .bold))?
+                .withTintColor(.white, renderingMode: .alwaysOriginal)
+            return UIGraphicsImageRenderer(size: size).image { ctx in
+                let center = CGPoint(x: size.width / 2 + shift, y: side / 2)
+                func circle(_ diameter: Double, _ color: UIColor) {
+                    color.setFill()
+                    ctx.cgContext.fillEllipse(in: CGRect(x: center.x - diameter / 2, y: center.y - diameter / 2, width: diameter, height: diameter))
+                }
+                if selected { circle(PlacePins.diameter + 11, UIColor(Theme.ink)) }
+                circle(PlacePins.diameter + (selected ? 5 : 3), .white)
+                circle(PlacePins.diameter, UIColor(kind.color))
+                if let symbol {
+                    symbol.draw(at: CGPoint(x: center.x - symbol.size.width / 2, y: center.y - symbol.size.height / 2))
+                }
+            }
+        }
+
+        private func addPlaceLayers(to style: MLNStyle) {
+            for kind in [ResortPlace.Kind.hut, .toilet, .rescue] {
+                for beside in [false, true] {
+                    for selected in [false, true] {
+                        style.setImage(Self.image(kind, beside: beside, selected: selected), forName: Self.imageName(kind, beside: beside, selected: selected))
+                    }
+                }
+            }
+            let source = MLNShapeSource(identifier: "places", shape: nil, options: nil)
+            style.addSource(source)
+            placeSource = source
+            shownPins = PlacePins([])
+            shownPlace = nil
+            let pins = MLNSymbolStyleLayer(identifier: "places-pin", source: source)
+            pins.minimumZoomLevel = Float(PlacePins.minimumZoom)
+            pins.iconImageName = NSExpression(mglJSONObject: ["get", "icon"])
+            pins.iconScale = NSExpression(mglJSONObject: ["interpolate", ["linear"], ["zoom"], PlacePins.small.zoom, PlacePins.small.scale, PlacePins.fullZoom, 1])
+            // Eingeschaltet heißt: alle sind da, auch wenn sie sich in der Übersicht berühren.
+            pins.iconAllowsOverlap = NSExpression(forConstantValue: true)
+            style.addLayer(pins)
+            // Namen erst beim Hineinzoomen und nur, wo Platz ist.
+            let names = MLNSymbolStyleLayer(identifier: "places-name", source: source)
+            names.minimumZoomLevel = 12.5
+            names.text = NSExpression(mglJSONObject: ["get", "name"])
+            names.textFontNames = NSExpression(forConstantValue: ["NotoSansMedium"])
+            names.textFontSize = NSExpression(forConstantValue: 12)
+            names.textAnchor = NSExpression(forConstantValue: "top")
+            names.textOffset = NSExpression(forConstantValue: NSValue(cgVector: CGVector(dx: 0, dy: 1.35)))
+            names.textColor = NSExpression(forConstantValue: UIColor(ResortPlace.Kind.hut.color))
+            names.textHaloColor = NSExpression(forConstantValue: UIColor.white)
+            names.textHaloWidth = NSExpression(forConstantValue: 2)
+            style.addLayer(names)
+        }
+
+        private func updatePlaces() {
+            guard let source = placeSource else { return }
+            let pins = PlacePins(parent.overlays.places), selected = parent.overlays.highlight?.point == nil ? nil : parent.overlays.highlight?.id
+            guard pins != shownPins || selected != shownPlace else { return }
+            shownPins = pins
+            shownPlace = selected
+            let features = pins.pins.map { pin -> MLNPointFeature in
+                let f = MLNPointFeature()
+                f.coordinate = pin.place.point.clLocation
+                f.attributes = ["icon": Self.imageName(pin.place.kind, beside: pin.isBeside, selected: pin.place.id == selected),
+                                "name": pin.place.name ?? ""]
+                return f
+            }
+            source.shape = features.isEmpty ? nil : MLNShapeCollectionFeature(shapes: features)
+        }
+
         func updateOverlays() {
             updateSun()
+            updatePlaces()
             updateClosed()
             guard routeSource != nil, parent.overlays != shownOverlays else { return }
             shownOverlays = parent.overlays
@@ -809,6 +904,11 @@ struct ResortMapView: UIViewRepresentable {
             let radius = 22 * map.metersPerPoint(atLatitude: coordinate.latitude)
             let geo = GeoPoint(latitude: coordinate.latitude, longitude: coordinate.longitude)
             if let onTap = parent.onTap { onTap(geo); return }
+            if map.zoomLevel >= PlacePins.minimumZoom,
+               let place = shownPins.pick(at: point, scale: PlacePins.scale(atZoom: map.zoomLevel), toScreen: { map.convert($0.clLocation, toPointTo: map) }) {
+                parent.onPlace(place)
+                return
+            }
             if let selection = picker.pick(at: geo, radius: radius) { parent.onSelect(selection) }
         }
     }

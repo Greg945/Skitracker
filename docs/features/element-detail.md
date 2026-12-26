@@ -11,8 +11,10 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
 - **Drei Seiten** (seit 4.83, vorher eine lange Liste): „Die Piste“ / „Der Lift“ (Fakten, Höhenprofil, Lifte, Sonne, Video ganz unten), „Bewertungen“
   (nur Pisten) und „Deine Fahrten“ (nur wenn gefahren). Gibt es nur eine Seite, fehlt die Auswahl. Noch nie gefahrene Pisten zeigen keine eigene
   Tafel „Zahlen“, weil Länge, Höhenmeter und Fahrzeit schon im Kopf stehen.
-- Knöpfe unter dem Kopf (seit 4.59): **Hinführen** startet die Navi zum Start der Piste bzw. zur Talstation (nur mit Standort im
-  Skigebiet; gemieden wird, was zu ist oder nicht zum Können passt), **Auf der Karte** wechselt zu Heute und hebt die Piste dort hervor (nicht, wenn das Blatt schon
+- Knöpfe ganz oben (seit iOS 4.89, vorher unter dem Kopf): **Hierhin navigieren** (früher „Hinführen“) startet die Navi zum Start der Piste bzw. zur Talstation. Seit
+  iOS 4.89 ist der Knopf immer da: Er holt den Standort selbst (höchstens 5 s). Ist man nicht im Skigebiet oder fehlt der Standort, öffnet er die Route in
+  Berg → Navi ab dem gewählten Start. Vorher erschien er nur, wenn der Standort schon bekannt war, auf „Heute“ also nur während einer Aufnahme.
+  Gemieden wird, was zu ist oder nicht zum Können passt. **Auf der Karte** wechselt zu Heute und hebt die Piste dort hervor (nicht, wenn das Blatt schon
   über der Karte liegt).
 - Pisten mit hinterlegtem Video: Karte „Video der Piste“ ([Pisten-Videos](piste-videos.md)).
 - **Höhenprofil** jeder Piste (seit 4.53, `PisteProfile`), auch ohne je dort gefahren zu sein: Höhe über der Strecke von oben nach

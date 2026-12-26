@@ -241,37 +241,6 @@ struct RoundIconButtonStyle: ButtonStyle {
     static let minimumTarget: CGFloat = 52
 }
 
-/// Mehrere Kartenknöpfe als eine Leiste untereinander statt einzelner Kreise.
-struct MapControls<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Group(subviews: content) { buttons in
-                ForEach(buttons) { button in
-                    if button.id != buttons.first?.id { Rectangle().fill(Theme.stroke).frame(width: 28, height: ControlColumn.separator) }
-                    button
-                }
-            }
-        }
-        .buttonStyle(MapControlStyle())
-        .background { CapsuleSticker(fill: Theme.surface) }
-        .accessibilityElement(children: .contain)
-    }
-}
-
-/// Ein Knopf in `MapControls`.
-private struct MapControlStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 18, weight: .bold))
-            .foregroundStyle(Theme.textPrimary)
-            .frame(width: 48, height: ControlColumn.buttonHeight)
-            .opacity(configuration.isPressed ? 0.5 : 1)
-            .contentShape(Rectangle())
-    }
-}
-
 /// Hauptaktion eines Bildschirms: roter Sticker, drückt sich beim Antippen in den Schatten.
 struct PrimaryButtonStyle: ButtonStyle {
     var fill: Color = Theme.violet

@@ -551,6 +551,17 @@ final class MapSettings {
     @ObservationIgnored private let defaults: UserDefaults
     static let onlineKey = "mapOnlineDetail"
     static let lockScreenKey = "lockScreenSpeed"
+    static let hutsKey = "mapHuts"
+    static let toiletsKey = "mapToilets"
+
+    /// Hütten und Restaurants auf der Karte zeigen.
+    var showsHuts: Bool {
+        didSet { defaults.set(showsHuts, forKey: Self.hutsKey) }
+    }
+    /// WCs auf der Karte zeigen.
+    var showsToilets: Bool {
+        didSet { defaults.set(showsToilets, forKey: Self.toiletsKey) }
+    }
 
     /// Tempo während der Aufzeichnung auf dem Sperrbildschirm zeigen.
     var lockScreen: Bool {
@@ -568,5 +579,7 @@ final class MapSettings {
         self.defaults = defaults
         onlineDetail = defaults.object(forKey: Self.onlineKey) as? Bool ?? true
         lockScreen = defaults.object(forKey: Self.lockScreenKey) as? Bool ?? true
+        showsHuts = defaults.object(forKey: Self.hutsKey) as? Bool ?? true
+        showsToilets = defaults.object(forKey: Self.toiletsKey) as? Bool ?? true
     }
 }

@@ -603,6 +603,12 @@ Harte Regeln:
 - 26.12.2026: **Version 4.88 (Build 136): leichte Verläufe „Gletscherlicht“** (Gregs Wahl aus vier Entwürfen). Flächen immer mit `Theme.gradient(_:)` füllen, Köpfe und Seiten mit
   `Theme.sky(_:)`; die zwei Stufen je Farbe stehen in `Theme.shades(_:)`, `ContrastTests` prüft beide Enden. `StickerShape`, `CapsuleSticker`, `IconBadge` und `RoundIconButtonStyle`
   machen es selbst. Schrift, Linien und Ränder bleiben einfarbig. `Theme.cta` ist entfallen.
+- 26.12.2026: **Version 4.89 (Build 137): Restaurants und WCs auf der Karte, Kartenmenü, „Hierhin navigieren“.** `PlacePins` (Maße, Antippen) gilt für beide Karten,
+  `MapOverlays.places` sagt, was gezeigt wird (`AppEnvironment.placesOnMap`). Hütte oder WC öffnet `PlaceSheet` im selben Blatt wie eine Piste (`elementSheet(place:)`).
+  Alle Kartenknöpfe stehen in `MapMenu` (neuer Knopf = neue Zeile in `TodayView.mapMenu`, Ebenen als `MapLayerToggle`); `ControlColumn` und `MapControls` sind
+  entfallen. Eigener Standort auf Abruf: `AppEnvironment.currentLocation()`, `ownLocation` ist auf „Heute“ ohne Aufnahme leer. Ziel an die Navi: `AppRouter.plan(to:)`.
+  Startargument `-mapMenuOpen YES`. Antippen und Lage auf der echten Karte am iPhone geprüft (`build/lookmap.sh`, nicht im Repo), UI-Tests nur kompiliert.
+  Lehre: Beim Zeichnen am iPhone `window.isUserInteractionEnabled = false` setzen, sonst verschieben Finger am Gerät die Karte.
 
 ## Offene Fragen
 

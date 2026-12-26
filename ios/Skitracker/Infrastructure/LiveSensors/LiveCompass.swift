@@ -17,6 +17,9 @@ final class LiveCompass: NSObject, CLLocationManagerDelegate {
     private(set) var heading: Double?
     private(set) var isDenied = false
 
+    /// Die Frage nach dem Standort ist noch offen.
+    var isUndecided: Bool { manager.authorizationStatus == .notDetermined }
+
     @ObservationIgnored private let manager = CLLocationManager()
     @ObservationIgnored private var users = 0
     @ObservationIgnored private var course: Double?

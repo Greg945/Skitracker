@@ -61,15 +61,8 @@ struct SunButton: View {
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
-        let sun = environment.sun!
-        Button { sun.isOn.toggle() } label: {
-            Image(systemName: sun.isOn ? "sun.max.fill" : "sun.max")
-                .foregroundStyle(sun.isOn ? Theme.accent : Theme.textPrimary)
-        }
-        .sensoryFeedback(.selection, trigger: sun.isOn)
-        .accessibilityLabel("Sonne auf den Pisten")
-        .accessibilityValue(sun.isOn ? "an" : "aus")
-        .accessibilityIdentifier("map.sun")
+        MapLayerToggle(title: "Sonne auf den Pisten", systemImage: "sun.max.fill", isOn: Bindable(environment.sun!).isOn)
+            .accessibilityIdentifier("map.sun")
     }
 }
 

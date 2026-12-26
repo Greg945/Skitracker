@@ -1,12 +1,20 @@
 import SwiftUI
 
-/// Die angetippte Piste (alle ihre Stränge) oder der Lift, auf der Karte hervorgehoben.
+/// Die angetippte Piste (alle ihre Stränge), der Lift, die Hütte oder das WC, auf der Karte hervorgehoben.
 struct MapHighlight: Equatable {
     /// Gruppe, z. B. „piste:12“.
     var id: String
     var lines: [[GeoPoint]]
     /// nil = Lift.
     var difficulty: PisteDifficulty?
+    /// Nur bei Hütte und WC: ihr Ort, dann ohne `lines`.
+    var point: GeoPoint?
+
+    init(_ place: ResortPlace) {
+        id = place.id
+        lines = []
+        point = place.point
+    }
 
     init(_ selection: MapSelection, resort: Resort) {
         switch selection {
@@ -29,27 +37,43 @@ struct MapHighlight: Equatable {
 extension View {
     /// Pistenblatt über einer Karte: Halb offen bleibt die Karte dahinter beweglich, und Antippen einer anderen Piste tauscht den Inhalt.
     /// `marker` = Stelle, die im Höhenprofil gewählt ist.
-    func elementSheet(_ selection: Binding<MapSelection?>, resort: Resort?, marker: Binding<GeoPoint?>) -> some View {
-        modifier(ElementSheet(selection: selection, resort: resort, marker: marker))
+    /// `place` = angetippte Hütte oder WC, im selben Blatt; höchstens eines von beiden ist gesetzt.
+    func elementSheet(_ selection: Binding<MapSelection?>, place: Binding<ResortPlace?> = .constant(nil), resort: Resort?, marker: Binding<GeoPoint?>) -> some View {
+        modifier(ElementSheet(selection: selection, place: place, resort: resort, marker: marker))
     }
 }
 
 private struct ElementSheet: ViewModifier {
     @Binding var selection: MapSelection?
+    @Binding var place: ResortPlace?
     let resort: Resort?
     @Binding var marker: GeoPoint?
     /// Bleibt beim Schließen stehen, sonst wäre das Blatt während der Bewegung leer.
-    @State private var last: MapSelection?
+    @State private var last: Item?
     @State private var detent = ElementSheet.half
+
+    private enum Item: Equatable {
+        case element(MapSelection), place(ResortPlace)
+        var id: String {
+            switch self { case .element(let s): s.id; case .place(let p): p.id }
+        }
+    }
+
+    private var item: Item? { place.map(Item.place) ?? selection.map(Item.element) }
 
     private static let half = PresentationDetent.fraction(MapHighlight.sheetFraction)
 
     func body(content: Content) -> some View {
         content
             // Nicht `sheet(item:)`: Das schließt und öffnet sich bei jeder neuen Piste.
-            .sheet(isPresented: Binding(get: { selection != nil }, set: { if !$0 { selection = nil } })) {
-                if let resort, let item = selection ?? last {
-                    ElementDetailSheet(resort: resort, selection: item, marker: $marker, isOverMap: true)
+            .sheet(isPresented: Binding(get: { item != nil }, set: { if !$0 { selection = nil; place = nil } })) {
+                if let resort, let item = item ?? last {
+                    Group {
+                        switch item {
+                        case .element(let selection): ElementDetailSheet(resort: resort, selection: selection, marker: $marker, isOverMap: true)
+                        case .place(let place): PlaceSheet(resort: resort, place: place)
+                        }
+                    }
                         .id(item.id)
                         .presentationDetents([Self.half, .large], selection: $detent)
                         .presentationBackgroundInteraction(.enabled(upThrough: Self.half))
@@ -57,7 +81,7 @@ private struct ElementSheet: ViewModifier {
                         .presentationDragIndicator(.visible)
                 }
             }
-            .onChange(of: selection) { old, new in
+            .onChange(of: item) { old, new in
                 marker = nil
                 if let new { last = new }
                 if old == nil { detent = Self.half }

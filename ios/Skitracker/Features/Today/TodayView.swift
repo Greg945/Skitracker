@@ -13,16 +13,17 @@ struct TodayView: View {
     @State private var boardSize: TodayBoard.Size = .normal
     /// Nur Karte bzw. Pistenplan mit ihren Knöpfen, ohne Tafel und Tab-Leiste.
     @State private var fullScreen = false
-    /// Oberkante der Tafel und der Kartenknöpfe: Dazwischen ist Platz für die Leiste.
-    @State private var boardTop: CGFloat = .infinity
-    @State private var controlsTop: CGFloat = 0
     // Karte
     @State private var follow: UserFollowMode = .off
     @State private var planCenter = 0
     /// Der eigene Standort liegt auf dem Pistenplan.
     @State private var isOnPlan = false
     @State private var selection: MapSelection?
-    /// Angetippte Piste auf der Karte; einmal je Auswahl gebaut, nicht bei jedem Messwert.
+    /// Angetippte Hütte oder WC; dann ist `selection` nil.
+    @State private var place: ResortPlace?
+    /// Ausgefahrenes Kartenmenü (Test: `-mapMenuOpen YES` öffnet es gleich).
+    @State private var menuOpen = UserDefaults.standard.bool(forKey: "mapMenuOpen")
+    /// Angetippte Piste, Hütte … auf der Karte; einmal je Auswahl gebaut, nicht bei jedem Messwert.
     @State private var highlight: MapHighlight?
     /// Im Höhenprofil gewählte Stelle.
     @State private var profileMarker: GeoPoint?
@@ -35,6 +36,8 @@ struct TodayView: View {
     @State private var openRuns = false
 
     private var tracking: TrackingService { environment.tracking }
+    /// Ein Blatt zu etwas Angetipptem liegt über der Karte.
+    private var isSheetOpen: Bool { selection != nil || place != nil }
     /// Umschalter und Zahnrad bleiben immer frei.
     private static let topBarHeight: CGFloat = 64
 
@@ -57,12 +60,13 @@ struct TodayView: View {
                         }
                         Spacer(minLength: 0)
                     }
+                    .zIndex(menuOpen ? 1 : 0)   // ausgefahren liegt das Menü auch über einer hohen Tafel
                     VStack(spacing: 0) {
                         Spacer(minLength: Self.topBarHeight)
                         SunTimePanel()
                             .padding(.horizontal, Spacing.m)
                             .padding(.bottom, Spacing.s)
-                            .hidden(behindSheet: selection != nil)
+                            .hidden(behindSheet: isSheetOpen)
                         if fullScreen {
                             if let attribution { MapAttribution(text: attribution).padding(.horizontal, Spacing.m) }
                         } else {
@@ -71,16 +75,14 @@ struct TodayView: View {
                             } onOpenRuns: {
                                 openRuns = true
                             }
-                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("today")).minY.rounded() } action: { boardTop = $0 }
                             .padding(.horizontal, Spacing.m)
                             .padding(.bottom, Spacing.s)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
-                            .hidden(behindSheet: selection != nil)
+                            .hidden(behindSheet: isSheetOpen)
                         }
                     }
                 }
             }
-            .coordinateSpace(.named("today"))
             .toolbar(.hidden, for: .navigationBar)
             .toolbar(fullScreen ? .hidden : .automatic, for: .tabBar)
             .sensoryFeedback(.selection, trigger: fullScreen)
@@ -130,14 +132,7 @@ struct TodayView: View {
     @ViewBuilder
     private var mapLayer: some View {
         if let resort = environment.defaultResort {
-            Group {
-                if environment.router.mapMode == .plan {
-                    PistePlanView(resortID: resort.id, centerRequest: planCenter, selected: highlight?.id, isLocated: $isOnPlan) { selection = $0 }
-                } else {
-                    ResortMap(resort: resort, track: currentTrack, coveredBottom: 0.42, marker: profileMarker, follow: $follow, overlays: overlays(resort)) { selection = $0 }
-                        .sunUpdates()
-                }
-            }
+            mapOrPlan(resort)
             .task(id: selectedDay?.id) { await loadDayTrack() }
             .onAppear { environment.crew.startLive() }
             .onDisappear { environment.crew.stopLive() }
@@ -148,26 +143,51 @@ struct TodayView: View {
                 if active { environment.compass.start() } else { environment.compass.stop() }
             }
             .onChange(of: finishedDay?.id) { applyTestSelection(resort) }
-            .elementSheet($selection, resort: resort, marker: $profileMarker)
-            .onChange(of: selection) { _, new in highlight = new.map { MapHighlight($0, resort: resort) } }
+            .elementSheet($selection, place: $place, resort: resort, marker: $profileMarker)
+            .onChange(of: selection) { updateHighlight(resort) }
+            .onChange(of: place) { updateHighlight(resort) }
+            .onChange(of: environment.router.mapMode) { closeMenu() }
             .task(id: environment.router.mapTarget) {
                 guard let target = environment.router.mapTarget else { return }
                 tracking.finishedDayID = nil
                 // DEVICE-VERIFY: Das Blatt, aus dem man kommt, muss erst zu sein, sonst zeigt iOS das neue nicht.
                 try? await Task.sleep(for: .milliseconds(600))
                 guard !Task.isCancelled else { return }
-                selection = target
+                openElement(target)
                 environment.router.mapTarget = nil
             }
-            .onChange(of: isInterrupted) { _, interrupted in if interrupted { selection = nil } }
+            .onChange(of: isInterrupted) { _, interrupted in if interrupted { selection = nil; place = nil; closeMenu() } }
         } else {
             AlpineScene(showRun: true, fadeToPage: false)
         }
     }
 
+    @ViewBuilder
+    private func mapOrPlan(_ resort: Resort) -> some View {
+        if environment.router.mapMode == .plan {
+            PistePlanView(resortID: resort.id, centerRequest: planCenter, selected: highlight?.id, isLocated: $isOnPlan, onSelect: openElement)
+        } else {
+            ResortMap(resort: resort, track: currentTrack, coveredBottom: 0.42, marker: profileMarker, follow: $follow, overlays: overlays(resort),
+                      onPlace: openPlace, onSelect: openElement)
+                .sunUpdates()
+        }
+    }
+
+    private func openElement(_ new: MapSelection) { place = nil; selection = new; closeMenu() }
+    private func openPlace(_ new: ResortPlace) { selection = nil; place = new; closeMenu() }
+
+    private func closeMenu() {
+        guard menuOpen else { return }
+        withAnimation(Motion.enter) { menuOpen = false }
+    }
+
+    private func updateHighlight(_ resort: Resort) {
+        highlight = place.map { MapHighlight($0) } ?? selection.map { MapHighlight($0, resort: resort) }
+    }
+
     private func overlays(_ resort: Resort) -> MapOverlays {
         MapOverlays(route: environment.navigation.route?.line ?? [], friends: environment.friendPins,
-                    sun: environment.sun.isOn ? environment.sun.snapshot : nil, faded: environment.closedLines(resort), highlight: highlight)
+                    sun: environment.sun.isOn ? environment.sun.snapshot : nil, faded: environment.closedLines(resort), places: environment.placesOnMap, highlight: highlight)
     }
 
     /// Das Pistenblatt bleibt lange offen, und iOS zeigt immer nur eines: Wichtigeres muss es sofort schließen.
@@ -175,7 +195,7 @@ struct TodayView: View {
         tracking.fallAlert != nil || finishedDay != nil || environment.router.showsEmergency || environment.router.tab != .today
     }
 
-    /// Oben Karte oder Pistenplan und das Zahnrad, darunter links der Notfall, rechts alle Kartenknöpfe als eine Leiste.
+    /// Oben Karte oder Pistenplan und das Zahnrad, darunter links der Notfall, rechts das Kartenmenü.
     private func topBar(mode: Binding<AppRouter.MapMode>) -> some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             HStack(spacing: Spacing.s) {
@@ -187,7 +207,7 @@ struct TodayView: View {
                         .accessibilityIdentifier("today.mapMode")
                 }
                 Spacer(minLength: 0)
-                if !fullScreen, selection == nil { SettingsButton(floating: true) }
+                if !fullScreen, !isSheetOpen { SettingsButton(floating: true) }
             }
             if environment.defaultResort != nil {
                 HStack(alignment: .top, spacing: Spacing.s) {
@@ -201,8 +221,7 @@ struct TodayView: View {
                     }
                     .padding(.top, 6)   // Mitte des Knopfs daneben
                     Spacer(minLength: 0)
-                    mapControls
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("today")).minY.rounded() } action: { controlsTop = $0 }
+                    mapMenu
                 }
             }
         }
@@ -210,31 +229,33 @@ struct TodayView: View {
         .padding(.top, Spacing.s)
     }
 
-    /// Nur so viele Knöpfe, wie über der Tafel ganz zu sehen sind. Vollbild bleibt immer: Dort sind alle da.
-    private var mapControls: some View {
+    /// Alles, was die Karte kann, hinter einem Knopf. Auf dem Pistenplan nur, was es dort gibt.
+    private var mapMenu: some View {
         let onMap = environment.router.mapMode == .map
-        let hasLocate = onMap || isOnPlan, hasTrack = onMap && (tracking.isRecording || !days.isEmpty)
-        let room = fullScreen || selection != nil ? Int.max : ControlColumn.capacity(in: boardTop - controlsTop - Spacing.s)
-        let fitsAll = room >= 2 + (hasLocate ? 1 : 0) + (hasTrack ? 1 : 0)
-        return MapControls {
-            if hasLocate, fitsAll || room >= 2 {
-                if onMap {
-                    LocateButton(mode: $follow)
-                } else {
-                    Button { planCenter += 1 } label: { Image(systemName: "location") }
-                        .accessibilityLabel("Zu meinem Standort")
-                        .accessibilityIdentifier("plan.locate")
-                }
+        return MapMenu(isOpen: $menuOpen) {
+            if onMap {
+                LocateButton(mode: $follow)
+            } else if isOnPlan {
+                Button { planCenter += 1 } label: { Image(systemName: "location") }
+                    .accessibilityLabel("Zu meinem Standort")
+                    .accessibilityIdentifier("plan.locate")
             }
-            if fitsAll || room >= 3 { SunButton() }
-            if hasTrack, fitsAll { trackMenu }
+            if onMap, !environment.places.isEmpty {
+                MapLayerToggle(title: "Restaurants auf der Karte", systemImage: "fork.knife", tint: ResortPlace.Kind.hut.color,
+                               isOn: Bindable(environment.mapSettings).showsHuts)
+                    .accessibilityIdentifier("map.huts")
+                MapLayerToggle(title: "WCs auf der Karte", systemImage: "toilet.fill", tint: ResortPlace.Kind.toilet.color,
+                               isOn: Bindable(environment.mapSettings).showsToilets)
+                    .accessibilityIdentifier("map.toilets")
+            }
+            SunButton()
+            if onMap, tracking.isRecording || !days.isEmpty { trackMenu }
             fullScreenButton
         }
-        .animation(Motion.enter, value: room)
     }
 
     private var fullScreenButton: some View {
-        Button { withAnimation(Motion.enter) { fullScreen.toggle() } } label: {
+        Button { withAnimation(Motion.enter) { fullScreen.toggle(); menuOpen = false } } label: {
             Image(systemName: fullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
         }
         .accessibilityLabel(fullScreen ? "Vollbild beenden" : "Vollbild")

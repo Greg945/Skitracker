@@ -1,6 +1,6 @@
 # Karte und Pistenplan
 
-**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 2.0
+**Stand:** iOS ✅ seit 1.0 · Android 🟡 seit 2.0 (es fehlen Restaurants und WCs auf der Karte und das Kartenmenü aus iOS 4.89)
 
 ## Was es tut
 Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Standort; zusätzlich der offizielle Pistenplan.
@@ -15,6 +15,12 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
 - Alle Karten verschieb- und zoombar, auch in Listen (Liste scrollt außerhalb der Karte).
 - Antippen einer Piste/eines Lifts öffnet das Detailblatt (`element-detail.md`); Treffer per Abstand zur Linie
   (Radius 22 pt, Lift gewinnt bei ähnlichem Abstand).
+- **Restaurants und WCs** (seit iOS 4.89, `PlacePins`): runde Schildchen auf der Karte von „Heute“, Hütten/Restaurants tannengrün mit Besteck, WCs
+  blau. Beide im Kartenmenü einzeln ein- und ausschaltbar (Standard an, gespeichert). Daten aus dem Skigebiets-Paket (`ischgl.pois.json`, nur Orte an der
+  Piste), also offline; in OpenStreetMap stehen dort nur drei WCs. Schildchen 28 pt ab Zoom 13, bis Zoom 10 auf 60 % verkleinert, unter Zoom 9,5
+  ausgeblendet; Namen der Hütten ab Zoom 12,5, wo Platz ist. Liegt ein WC höchstens 100 m neben einer gezeigten Hütte, steht es rechts neben ihr.
+  Antippen (Schildchen + 8 pt, geht vor Piste und Lift) öffnet ein Blatt mit Name, „Hierhin navigieren“, nächster Piste mit Nummer (bis 200 m) und
+  nächstem Lift (Station bis 400 m); das gewählte Schildchen bekommt einen Tinte-Rand. Auf dem Pistenplan sind Hütten schon aufgemalt, dort gibt es keine.
 - **Karte bleibt bedienbar** (seit 4.54): Das Detailblatt öffnet sich halb (42 % der Höhe), dahinter lässt sich die Karte weiter
   verschieben und zoomen. Eine andere Piste antippen tauscht den Inhalt. Die Piste ist mit allen ihren Strängen hervorgehoben: dick in ihrer
   Farbe, weißer Saum, Tinte-Rand; auf dem Pistenplan ein Kobalt-Ring um die Nummer. Liegt sie unter dem Blatt oder außerhalb, rückt die
@@ -25,7 +31,11 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
 - Pistenplan: zoombares Bild mit eigenem Standort (Thin-Plate-Spline über Passpunkte) und Kompass. Ist man nicht auf dem Plan, fehlt nur der
   Standort-Knopf, einen Hinweis gibt es dazu nicht mehr (seit 4.83). Er öffnet immer in ganzer Höhe und mittig; ändert sich die Fläche (Vollbild),
   bleibt der Ausschnitt. Vorher stand er manchmal in voller Größe am oberen Rand, und man sah nur Himmel.
-- **Knöpfe** (seit 4.83): Standort, Sonne, Skitag wählen und Vollbild stehen rechts in einer gemeinsamen Leiste, oben nur Umschalter und
+- **Kartenmenü** (seit iOS 4.89): rechts steht nur noch ein Knopf. Antippen fährt eine Leiste nach unten aus: Standort, Restaurants, WCs, Sonne,
+  Skitag wählen, Vollbild (Pistenplan: Standort, Sonne, Vollbild). Eingeschaltete Ebenen sind farbig gefüllt. Offen liegt sie über Tafel und Navigationsleiste
+  und verschiebt nichts. Sie schließt sich mit dem Kreuz, beim Öffnen eines Blatts, bei Vollbild und beim Wechsel zwischen Karte und Pistenplan. Der Notfall-Knopf
+  bleibt absichtlich daneben, damit er immer sofort erreichbar ist.
+- **Knöpfe bis iOS 4.88** (Android weiterhin): Standort, Sonne, Skitag wählen und Vollbild stehen rechts in einer gemeinsamen Leiste, oben nur Umschalter und
   Zahnrad, links Notfall und Sonnen-Hinweis. Eine hohe Tafel (große Schrift, kleines iPhone) wird scrollbar, und die Leiste zeigt nur die Knöpfe,
   die darüber ganz Platz haben (seit 4.85: erst fällt „Skitag wählen“ weg, dann Sonne, dann Standort; Vollbild bleibt immer, dort sind alle da).
   „Skitag starten“ bzw. „Skitag beenden“ bleibt immer sichtbar. Kein Maßstabsbalken. Quellenangabe kurz „© OpenStreetMap · OpenSkiMap“, ausführlich in den Einstellungen.
@@ -39,7 +49,8 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
 - Ohne GPU (Simulator/VM) vereinfachte schematische Karte.
 
 ## Referenz-Code
-- iOS: `Features/Map/`, `Infrastructure/Map/MapStyle.swift`, `Core/Matching/ElementPicker.swift`,
+- iOS: `Features/Map/`, `Infrastructure/Map/MapStyle.swift`, `Core/Matching/ElementPicker.swift`, `Core/Matching/PlacePins.swift`,
+  `Features/Map/PlaceSheet.swift`, `DesignSystem/MapMenu.swift`,
   `Core/Geo/PlanProjection.swift`, `Infrastructure/LiveSensors/LiveCompass.swift`
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/map/MapStyle.kt`, `app/.../features/map/ResortMap.kt`, `app/.../features/mountain/MountainScreen.kt`
 

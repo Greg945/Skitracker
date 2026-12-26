@@ -54,6 +54,8 @@ final class AppRouter {
     var openDay: UUID?
     /// Diese Piste oder dieser Lift soll auf der Karte aufgehen (danach wieder nil).
     var mapTarget: MapSelection?
+    /// Dieses Ziel soll die Navi planen und zeigen (danach wieder nil).
+    var plannedGoal: NavigationService.Goal?
     /// Notfall-Blatt auf „Heute“ (Knopf oder Siri).
     var showsEmergency = false
 
@@ -62,6 +64,13 @@ final class AppRouter {
         mapMode = .map
         tab = .today
         mapTarget = selection
+    }
+
+    /// Route zu diesem Ziel in der Navi ansehen, ohne sie zu starten.
+    func plan(to goal: NavigationService.Goal) {
+        plannedGoal = goal
+        mountainPage = .navigate
+        tab = .mountain
     }
 
     enum MountainPage: Hashable { case overview, pistes, navigate }

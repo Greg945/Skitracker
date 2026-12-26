@@ -290,8 +290,7 @@ private struct PistesPage: View {
                 }
                 HStack(spacing: Spacing.s) {
                     Button {
-                        environment.router.mountainPage = .navigate
-                        NavigatePage.pendingGoal = next.item.key
+                        environment.router.plan(to: .group(next.item.key))
                     } label: {
                         Label("Hinführen", systemImage: "location.north.line.fill")
                     }
@@ -396,8 +395,6 @@ struct NavigatePage: View {
     @State private var failed = false
     @State private var failedTour = false
     @State private var choosingStart = false
-    /// Ziel, das ein anderer Bildschirm vorgibt (z. B. „Hinführen“ zur nächsten Piste).
-    static var pendingGoal: String?
     /// Runde über neue Pisten, die ein anderer Bildschirm vorgibt (Stunden).
     static var pendingTourHours: Int?
 
@@ -575,10 +572,15 @@ struct NavigatePage: View {
         }
         .onAppear {
             environment.compass.start()
-            if let pending = Self.pendingGoal { Self.pendingGoal = nil; plan(to: .group(pending)) }
             if let hours = Self.pendingTourHours { Self.pendingTourHours = nil; planTour(hours: hours) }
         }
         .onDisappear { environment.compass.stop() }
+        // Ziel, das ein anderer Bildschirm vorgibt (nächste Piste, etwas auf der Karte Angetipptes)
+        .onChange(of: environment.router.plannedGoal, initial: true) { _, new in
+            guard let new else { return }
+            environment.router.plannedGoal = nil
+            plan(to: new)
+        }
         .onChange(of: environment.navigation.ability) { if let goal { plan(to: goal) } }
         .onChange(of: environment.navigation.origin) { if let goal { plan(to: goal) } }
         .task(id: environment.places.count) { known = Destinations(resort: resort, places: environment.places) }

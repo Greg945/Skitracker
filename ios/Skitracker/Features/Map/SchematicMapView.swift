@@ -15,6 +15,7 @@ struct SchematicMapView: View {
     var embedded = false
     var overlays: MapOverlays = .none
     var onTap: ((GeoPoint) -> Void)?
+    var onPlace: (ResortPlace) -> Void = { _ in }
     var onSelect: (MapSelection) -> Void = { _ in }
 
     @State private var scale: Double = 1
@@ -100,6 +101,14 @@ struct SchematicMapView: View {
                     ctx.stroke(path, with: .color(Theme.ink), style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
                     ctx.stroke(path, with: .color(Theme.marker), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
                 }
+                for pin in PlacePins(overlays.places).pins {
+                    let c = PlacePins.center(pin, at: toScreen(pin.place.point), scale: Self.pinScale), d = PlacePins.diameter * Self.pinScale
+                    let r = CGRect(x: c.x - d / 2, y: c.y - d / 2, width: d, height: d)
+                    if pin.place.id == overlays.highlight?.id { ctx.fill(Path(ellipseIn: r.insetBy(dx: -4, dy: -4)), with: .color(Theme.ink)) }
+                    ctx.fill(Path(ellipseIn: r.insetBy(dx: -1.5, dy: -1.5)), with: .color(.white))
+                    ctx.fill(Path(ellipseIn: r), with: .color(pin.place.kind.color))
+                    ctx.draw(Text(Image(systemName: pin.place.systemImage)).font(.system(size: d * 0.5, weight: .bold)).foregroundStyle(.white), at: c)
+                }
                 for f in overlays.friends {
                     let c = toScreen(f.point)
                     let r = CGRect(x: c.x - 13, y: c.y - 13, width: 26, height: 26)
@@ -149,6 +158,9 @@ struct SchematicMapView: View {
     }
 
     // MARK: Geometrie
+
+    /// Schildchen der Hütten und WCs, hier immer gleich groß.
+    private static let pinScale = 0.75
 
     private func baseScale(for size: CGSize) -> Double {
         // Ganzes Skigebiet sichtbar: bbox-Breite in Metern auf die Ansicht
@@ -201,6 +213,10 @@ struct SchematicMapView: View {
         let north = -(Double(point.y) - size.height / 2 - o.height) / s
         let geo = projection.unproject(east: east, north: north)
         if let onTap { onTap(geo); return }
+        if let place = PlacePins(overlays.places).pick(at: point, scale: Self.pinScale, toScreen: screenTransform(size: size, scale: s, offset: o)) {
+            onPlace(place)
+            return
+        }
         if let selection = ElementPicker(resort: resort).pick(at: geo, radius: 25 / s) {   // 25 pt
             onSelect(selection)
         }

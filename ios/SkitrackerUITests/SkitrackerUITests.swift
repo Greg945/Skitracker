@@ -357,11 +357,11 @@ final class SkitrackerUITests: XCTestCase {
         }
         app.launch()
 
-        let locate = app.buttons["map.locate"]
-        XCTAssertTrue(locate.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["map.menu"].waitForExistence(timeout: 10))
         sleep(5)   // Kacheln rendern (Start mit `-mapZoom 3.5`: Europa)
         attachScreenshot(app, name: "W2-Weltkarte")
-        locate.tap()
+        openMapMenu(app)
+        app.buttons["map.locate"].tap()
         sleep(5)
         attachScreenshot(app, name: "W1-Karte-Standort")
 
@@ -372,6 +372,7 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["map.plan"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["plan.marker"].waitForExistence(timeout: 5))
         attachScreenshot(app, name: "W3-Pistenplan-Standort")
+        openMapMenu(app)
         app.buttons["plan.locate"].tap()
         sleep(2)
         attachScreenshot(app, name: "W4-Pistenplan-gezoomt")
@@ -858,7 +859,15 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         sleep(3)
         attachScreenshot(app, name: "V1-Karte-normal")
+        openMapMenu(app)
+        for id in ["map.locate", "map.huts", "map.toilets", "map.sun"] { XCTAssertTrue(app.buttons[id].isHittable, id) }
+        XCTAssertEqual(app.buttons["map.huts"].value as? String, "an")
+        app.buttons["map.huts"].tap()
+        XCTAssertEqual(app.buttons["map.huts"].value as? String, "aus")
+        app.buttons["map.huts"].tap()
+        attachScreenshot(app, name: "V1b-Kartenmenue")
         full.tap()
+        XCTAssertTrue(full.waitForNonExistence(timeout: 5))   // Vollbild schließt das Menü
         XCTAssertTrue(start.waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.tabBars.buttons["Berg"].isHittable)
         XCTAssertTrue(app.descendants(matching: .any)["map.attribution"].firstMatch.exists)
@@ -872,6 +881,7 @@ final class SkitrackerUITests: XCTestCase {
         toggleSun(app)
         sleep(1)
         attachScreenshot(app, name: "V3-Plan-Vollbild")
+        openMapMenu(app)
         full.tap()
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         XCTAssertTrue(app.tabBars.buttons["Berg"].waitForExistence(timeout: 5))
@@ -999,7 +1009,17 @@ final class SkitrackerUITests: XCTestCase {
 
     /// Sonne auf Karte und Pistenplan an- oder ausschalten.
     private func toggleSun(_ app: XCUIApplication) {
+        openMapMenu(app)
         app.buttons["map.sun"].firstMatch.tap()
+        app.buttons["map.menu"].tap()
+        XCTAssertTrue(app.buttons["map.sun"].waitForNonExistence(timeout: 5))
+    }
+
+    /// Alle Kartenknöpfe liegen hinter dem Kartenmenü.
+    private func openMapMenu(_ app: XCUIApplication) {
+        let open = app.buttons["map.fullScreen"]
+        if !open.exists { app.buttons["map.menu"].tap() }
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
     }
 
     /// Einstellungen über das Zahnrad öffnen (kein eigener Tab mehr).

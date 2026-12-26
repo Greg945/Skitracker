@@ -8,7 +8,9 @@ struct MapOverlays: Equatable {
     var sun: SunSnapshot?
     /// Diese Linien sind auf der Karte blass: heute geschlossen oder gerade nicht gefragt.
     var faded: [[GeoPoint]] = []
-    /// Angetippte Piste oder Lift.
+    /// Hütten und WCs.
+    var places: [ResortPlace] = []
+    /// Angetippte Piste, Lift, Hütte oder WC.
     var highlight: MapHighlight?
 
     static let none = MapOverlays()
@@ -25,6 +27,17 @@ struct FriendPin: Equatable, Identifiable {
     var detail: String
 }
 
+extension ResortPlace.Kind {
+    /// Farbe des Schildchens auf der Karte und des Schalters dazu.
+    var color: Color {
+        switch self {
+        case .hut: Theme.pine
+        case .toilet: Theme.cobaltDeep
+        case .rescue: Theme.danger
+        }
+    }
+}
+
 extension Color {
     /// Farbe aus „#RRGGBB“.
     init(hexString: String) {
@@ -34,6 +47,11 @@ extension Color {
 }
 
 extension AppEnvironment {
+    /// Hütten und WCs, soweit im Kartenmenü eingeschaltet.
+    var placesOnMap: [ResortPlace] {
+        places.filter { $0.kind == .hut && mapSettings.showsHuts || $0.kind == .toilet && mapSettings.showsToilets }
+    }
+
     /// Alle Freunde mit bekannter Position (deine Live-Crew und der Beispielfreund) und der Treffpunkt.
     var friendPins: [FriendPin] { livePins(crewLive.friends) + demoPins + meetingPins }
 
