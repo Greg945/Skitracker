@@ -11,7 +11,7 @@ object AppVersion {
     const val NUMBER = "4.90"
     const val BUILD = 139
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 3
+    const val PATCH = 4
     const val DATE = "26.12.2026"
 
     /** Neuerungen einer Version. */

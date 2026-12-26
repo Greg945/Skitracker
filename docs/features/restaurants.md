@@ -16,7 +16,8 @@ wird (Gregs Wunsch vom 26.12.2026). Funktioniert ohne Netz.
 - **Stimmung**: „Gemütlich“, „Lebhaft“, „Laut, Après-Ski“. Sie kommt aus den Beschreibungen der Häuser und aus Reiseberichten, nicht aus einer
   Messung. Ohne Quelle steht „wissen wir nicht“, es wird nichts geraten.
 - **Speisekarten**: abgelesen aus den PDFs der Betreiber (Stand 26.12.2026), 7 von 18 Häusern veröffentlichen eine. Die übrigen zeigen nur, wofür
-  sie werben. „Original öffnen (PDF)“ holt die aktuelle Karte aus dem Netz. Steht auf einer Karte kein Datum oder ist sie alt, sagt die Seite das.
+  sie werben. „Original öffnen (PDF)“ holt die aktuelle Karte aus dem Netz. Bei jeder Karte steht, von wann sie ist
+  (Silvretta-Häuser November 2026, Schmuggler-Alm Winter 2026/27, Sattel noch Winter 2024/25).
 - Die Preise ändern sich nicht von selbst. Vor jeder Saison die PDFs neu ablesen und `asOf` und die Hinweise anpassen.
 
 ## Referenz-Code

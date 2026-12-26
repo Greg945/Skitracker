@@ -15,16 +15,16 @@
    "menu": {
     "url": "https://cloud.silvretta.at/share/speisekarten/alpenhaus.pdf",
     "currency": "EUR",
-    "note": "Karte vom Restaurant mit Bedienung, dazu 9 € Gedeck pro Person. Die Karte trägt kein Datum. Die Preise können sich geändert haben, es gilt das Original.",
+    "note": "Karte vom November 2026 für diesen Winter. Sie gilt im Restaurant mit Bedienung, dazu kommen 9 € Gedeck pro Person.",
     "sections": [
      {
       "title": "Vorspeisen",
       "items": [
        {"name": "Carpaccio „Cipriani“ vom Tiroler Weiderind", "price": 27},
        {"name": "Burrata", "price": 25},
-       {"name": "Variation von der Gänseleber", "price": 51},
+       {"name": "Symphonie von der Gänseleber", "price": 51},
        {"name": "Beef Tatar", "price": 45},
-       {"name": "Ceviche vom Thunfisch", "price": 65},
+       {"name": "Ceviche vom Thunfisch", "price": 65, "note": "mit 5 g Kaviar"},
        {"name": "Caesar Salat", "price": 28}
       ]
      },
@@ -127,8 +127,19 @@
    "menu": {
     "url": "https://cloud.silvretta.at/share/speisekarten/idalp.pdf",
     "currency": "EUR",
-    "note": "Frühstück von 09:00 bis 10:30, danach die ganze Karte. Die Karte trägt kein Datum. Die Preise können sich geändert haben, es gilt das Original.",
+    "note": "Karte vom November 2026 für diesen Winter. Sie gilt im Restaurant Panorama mit Bedienung. Frühstück gibt es von 09:00 bis 10:30, danach die ganze Karte.",
     "sections": [
+     {
+      "title": "Frühstück",
+      "items": [
+       {"name": "Schinken-Käse-Toast", "price": 12},
+       {"name": "Früchtejoghurt", "price": 7.5},
+       {"name": "Ham & Eggs oder Bacon & Eggs", "price": 15},
+       {"name": "Strammer Max", "price": 15},
+       {"name": "Omelett oder Rührei", "price": 12},
+       {"name": "Power-Frühstück", "price": 30}
+      ]
+     },
      {
       "title": "Suppen",
       "items": [
@@ -242,7 +253,7 @@
    "menu": {
     "url": "https://cloud.silvretta.at/share/speisekarten/hoellboden.pdf",
     "currency": "EUR",
-    "note": "Die Karte trägt kein Datum. Die Preise können sich geändert haben, es gilt das Original.",
+    "note": "Karte vom November 2026 für diesen Winter.",
     "sections": [
      {
       "title": "Suppen",
@@ -279,8 +290,8 @@
      {
       "title": "Hauptspeisen",
       "items": [
-       {"name": "Dry Aged Rib Eye", "price": 55},
-       {"name": "Almochsen-Steak", "price": 55},
+       {"name": "Dry Aged Rib Eye", "price": 55, "note": "350 g"},
+       {"name": "Almochsen-Steak", "price": 55, "note": "200 g"},
        {"name": "Wiener Schnitzel vom Kalb", "price": 32},
        {"name": "Lounge Grillteller", "price": 34},
        {"name": "Toast „Höllboden“", "price": 28},
@@ -335,6 +346,8 @@
    "summary": "Glasbau am Pardatschgrat auf rund 2.620 m mit Rundblick und Liegestühlen. Unten Selbstbedienung, im ersten Stock mit Bedienung.",
    "service": ["table", "self"],
    "source": "https://www.ischgl.com/en/plan-your-trip/ischgl-a-z/pardorama-mountain-restaurant_infra_100005249",
+   "mood": "calm",
+   "moodNote": "Die Speisekarte verspricht eine ruhige, stilvolle Atmosphäre.",
    "phone": "+43 5444 606831",
    "season": "26.11.2026 bis 02.05.2027",
    "hours": "08:30–16:00",
@@ -342,7 +355,7 @@
    "menu": {
     "url": "https://cloud.silvretta.at/share/speisekarten/pardorama.pdf",
     "currency": "EUR",
-    "note": "Bergfrühstück von 09:00 bis 10:30. Die Karte trägt kein Datum. Die Preise können sich geändert haben, es gilt das Original.",
+    "note": "Karte vom November 2026 für diesen Winter. Sie gilt im Restaurant mit Bedienung. Bergfrühstück gibt es von 09:00 bis 10:30.",
     "sections": [
      {
       "title": "Frühstück",
@@ -467,7 +480,7 @@
    "menu": {
     "url": "https://cloud.silvretta.at/share/speisekarten/gampenalpe.pdf",
     "currency": "EUR",
-    "note": "Die Karte trägt kein Datum. Die Preise können sich geändert haben, es gilt das Original.",
+    "note": "Karte vom November 2026 für diesen Winter.",
     "sections": [
      {
       "title": "Suppen",
