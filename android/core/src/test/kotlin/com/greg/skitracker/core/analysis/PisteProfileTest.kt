@@ -55,6 +55,22 @@ class PisteProfileTest {
         assertEquals(PisteProfile.Steepness.EASY, PisteProfile.Steepness.of(-3.0))
     }
 
+    /** Länge, Höhen und Gefälle im Kopf kommen von derselben Abfahrt wie das Höhenprofil, nicht aus der Summe aller Varianten. */
+    @Test
+    fun factsMatchTheProfile() {
+        val resort = Fixtures.ischgl
+        for ((ref, length) in listOf("13" to 1200.0, "11" to 1800.0, "12" to 2400.0)) {
+            val key = "piste:$ref"
+            val profile = PisteProfile.all(resort.pistes.filter { it.groupKey == key }, null).first()
+            val facts = resort.factsForPisteGroup(key, profile)
+            assertEquals(length, facts.length, 100.0, ref)
+            assertEquals(profile.length, facts.length)
+            assertEquals(profile.gradient, facts.gradient!!, 0.001)
+            // Ohne Profil der längste einzelne Weg, nie die Summe
+            assertTrue(resort.factsForPisteGroup(key).length <= profile.length + 100, ref)
+        }
+    }
+
     /** Jede Piste im Paket, die nicht nur ein Stummel ist, hat ein Profil mit passenden Höhen. */
     @Test
     fun everyPisteOfIschglHasAProfile() {
@@ -62,10 +78,11 @@ class PisteProfileTest {
         for ((key, ways) in resort.pistes.groupBy { it.groupKey }) {
             // Verbindungen aus einzelnen Stummeln haben keins.
             if (ways.none { !it.isArea && it.length >= 80 }) continue
-            val facts = resort.factsForPisteGroup(key)
+            val top = ways.mapNotNull { it.maxElevation }.maxOrNull() ?: 0.0
+            val bottom = ways.mapNotNull { it.minElevation }.minOrNull() ?: 0.0
             val all = PisteProfile.all(ways, null)
             assertTrue(all.isNotEmpty(), key)
-            for (p in all) assertTrue(p.top <= (facts.top ?: 0.0) + 5 && p.bottom >= (facts.bottom ?: 0.0) - 5, key)
+            for (p in all) assertTrue(p.top <= top + 5 && p.bottom >= bottom - 5, key)
         }
     }
 

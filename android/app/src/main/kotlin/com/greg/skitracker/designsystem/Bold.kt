@@ -3,6 +3,7 @@ package com.greg.skitracker.designsystem
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -357,11 +358,11 @@ fun <T> TabHeader(
     }
 }
 
-/** Inhalt einer Unter-Seite: scrollbar, mit Abstand. */
+/** Inhalt einer Unter-Seite: scrollbar, mit Abstand. [state] von außen, wenn die Stelle einen anderen Bildschirm überleben soll. */
 @Composable
-fun PageScroll(spacing: Dp = Spacing.l, content: @Composable ColumnScope.() -> Unit) {
+fun PageScroll(spacing: Dp = Spacing.l, state: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().verticalScroll(state)
             .padding(start = Spacing.l, end = Spacing.l, top = Spacing.s, bottom = Spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(spacing), content = content,
     )

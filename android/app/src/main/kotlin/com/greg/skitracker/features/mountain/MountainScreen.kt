@@ -391,9 +391,11 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
     val c = context.container
     val nav = navigator
     val me = rememberMyLocation(context)
-    var level by remember { mutableStateOf(PisteCollection.Level.BLUE) }
-    PageScroll {
-        val col = totals?.collection
+    val router = c.router
+    val level = router.pisteLevel
+    val col = totals?.collection
+    // Solange nur der Ladekreis da ist, eine eigene Stelle: Die kurze Seite würde die gemerkte auf 0 kürzen.
+    PageScroll(state = if (col == null) rememberScrollState() else router.pistesScroll) {
         if (col == null) {
             Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AppColors.cobalt) }
             return@PageScroll
@@ -428,12 +430,13 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
         val navState by c.navigation.state.collectAsState()
         val closedNow = c.navigation.closedGroups()
         val nextKey = listOf(Math.round(here.latitude * 500), Math.round(here.longitude * 350), navState.ability, closedNow, col.drivenCount)
-        val next by produceState<Pair<PisteCollection.Item, Double>?>(null, nextKey) {
+        // Mit dem letzten Vorschlag beginnen, sonst fehlt die Karte beim Zurückkommen kurz und die Liste rutscht.
+        LaunchedEffect(nextKey) {
             val missing = col.items.filter { !it.driven }
             val tour = c.navigation.planTour(missing.map { it.key }.toSet(), here, resort, 6 * 3600.0, maxCount = 1)
-            value = tour?.let { t -> missing.firstOrNull { it.key == t.keys.firstOrNull() }?.let { it to t.timeToFirst } }
+            router.nextPiste = tour?.let { t -> missing.firstOrNull { it.key == t.keys.firstOrNull() }?.let { it to t.timeToFirst } }
         }
-        next?.takeIf { !it.first.driven }?.let { (item, time) ->
+        router.nextPiste?.takeIf { next -> col.items.any { it.key == next.first.key && !it.driven } }?.let { (item, time) ->
             Box {
                 AppCard(fill = AppColors.violet) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -475,7 +478,7 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
         val levels = col.levels.map { it.level }
         if (levels.isNotEmpty()) {
             val shown = if (level in levels) level else levels.first()
-            GroupPicker(shown, levels.map { it to it.title }, { level = it })
+            GroupPicker(shown, levels.map { it to it.title }, { router.pisteLevel = it })
             Checklist(col.items(shown))
         }
     }
@@ -896,8 +899,8 @@ fun RouteStepRow(step: SkiRoute.Step, highlighted: Boolean = false, steepest: Do
 @Composable
 private fun LiftsPage(resort: Resort, totals: SeasonTotals?) {
     val nav = navigator
-    PageScroll {
-        val t = totals
+    val t = totals
+    PageScroll(state = if (t == null) rememberScrollState() else LocalContext.current.container.router.liftsScroll) {
         if (t == null) {
             Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AppColors.cobalt) }
             return@PageScroll

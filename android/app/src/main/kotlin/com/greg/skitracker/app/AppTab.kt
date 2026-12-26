@@ -54,6 +54,11 @@ class AppRouter {
     var seasonFilter by mutableStateOf<com.greg.skitracker.core.analysis.SeasonFilter>(com.greg.skitracker.core.analysis.SeasonFilter.Latest)
     /** Unter „Pisten & Lifte“: Lifte statt Pisten. */
     var showsLifts by mutableStateOf(false)
+    /** Farbe, Stelle und Vorschlag unter „Pisten & Lifte“, damit die Liste nach einem Blick auf eine Piste noch dort steht. */
+    var pisteLevel by mutableStateOf(com.greg.skitracker.core.analysis.PisteCollection.Level.BLUE)
+    val pistesScroll = androidx.compose.foundation.ScrollState(0)
+    val liftsScroll = androidx.compose.foundation.ScrollState(0)
+    var nextPiste by mutableStateOf<Pair<com.greg.skitracker.core.analysis.PisteCollection.Item, Double>?>(null)
     /** Suche, Filter, Reihenfolge und Stelle der Restaurantliste, damit sie nach einem Blick in die Speisekarte noch stimmen. */
     var restaurantQuery by mutableStateOf("")
     var restaurantFilter by mutableStateOf(RestaurantFilter.ALL)

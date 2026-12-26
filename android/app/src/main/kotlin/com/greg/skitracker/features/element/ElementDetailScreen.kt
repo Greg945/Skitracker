@@ -136,7 +136,6 @@ fun ElementDetailContent(
     val isLift = groupKey.startsWith("lift:")
     val piste = if (isLift) null else resort.pisteForGroup(groupKey)
     val lift = if (isLift) resort.liftForGroup(groupKey) else null
-    val facts = if (isLift) resort.factsForLiftGroup(groupKey) else resort.factsForPisteGroup(groupKey)
     val totals = rememberSeasonTotals()
     val stats by produceState<ElementStats?>(null, totals) {
         value = totals?.let { t -> withContext(Dispatchers.Default) {
@@ -152,6 +151,9 @@ fun ElementDetailContent(
         if (isLift) return@produceState
         val ways = resort.pistes.filter { it.groupKey == groupKey }
         value = withContext(Dispatchers.Default) { PisteProfile.all(ways, c.terrain(resort.id)) }
+    }
+    val facts = remember(groupKey, profiles) {
+        if (isLift) resort.factsForLiftGroup(groupKey) else resort.factsForPisteGroup(groupKey, profiles.firstOrNull())
     }
     val rating = if (piste == null) null else rememberCrewRatings().summary(groupKey)
     var page by rememberSaveable { mutableStateOf(ElementPage.INFO) }

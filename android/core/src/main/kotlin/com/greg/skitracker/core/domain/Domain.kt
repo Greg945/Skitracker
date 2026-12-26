@@ -1,5 +1,6 @@
 package com.greg.skitracker.core.domain
 
+import com.greg.skitracker.core.analysis.PisteProfile
 import com.greg.skitracker.core.geo.GeoMath
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -225,14 +226,20 @@ class Resort(
         return l.title
     }
 
-    fun factsForPisteGroup(key: String): ElementFacts {
+    /**
+     * Eckdaten der längsten durchgehenden Abfahrt, nicht die Summe aller Varianten. [profile]: das längste aus [PisteProfile.all];
+     * ohne Profil (oder solange es noch rechnet) zählt der längste einzelne Weg.
+     */
+    fun factsForPisteGroup(key: String, profile: PisteProfile? = null): ElementFacts {
         val ways = pistes.filter { it.groupKey == key }
         val lines = ways.filter { !it.isArea }
+        val longest = lines.maxByOrNull { it.length }
+        val heights = longest?.let { listOf(it) } ?: ways   // nur Flächen: deren Höhen, ohne Länge
         return ElementFacts(
             sections = maxOf(lines.size, if (ways.isEmpty()) 0 else 1),
-            length = lines.sumOf { it.length },
-            top = ways.mapNotNull { it.maxElevation }.maxOrNull(),
-            bottom = ways.mapNotNull { it.minElevation }.minOrNull(),
+            length = profile?.length ?: longest?.length ?: 0.0,
+            top = profile?.top ?: heights.mapNotNull { it.maxElevation }.maxOrNull(),
+            bottom = profile?.bottom ?: heights.mapNotNull { it.minElevation }.minOrNull(),
         )
     }
 
@@ -258,7 +265,7 @@ class Resort(
 data class ElementFacts(
     /** Anzahl der Teilstücke bzw. Sektionen. */
     val sections: Int,
-    /** Gesamtlänge, m (Pistenflächen zählen nicht mit). */
+    /** Lifte: alle Sektionen zusammen. Pisten: längste durchgehende Abfahrt (Pistenflächen zählen nicht mit), m. */
     val length: Double,
     val top: Double?,
     val bottom: Double?,
