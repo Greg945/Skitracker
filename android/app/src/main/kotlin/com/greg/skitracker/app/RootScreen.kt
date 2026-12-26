@@ -49,7 +49,7 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
         }
         BackHandler(enabled = top != null) { navigator.pop() }
         if (top != null) {
-            Box(Modifier.fillMaxSize().background(AppColors.page).systemBarsPadding()) {
+            Box(Modifier.fillMaxSize().background(AppColors.background).systemBarsPadding()) {
                 when (top) {
                     is Screen.DayDetail -> DayDetailScreen(top.dayID)
                     is Screen.DayReplay -> DayReplayScreen(top.dayID)

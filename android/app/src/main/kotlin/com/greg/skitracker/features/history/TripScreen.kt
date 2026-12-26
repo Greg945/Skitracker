@@ -165,7 +165,7 @@ private fun Header(trip: SkiTrip, s: TripSummary) {
             Text("bergab an ${s.days.size} Skitagen" + if (rest > 0) ", $rest ohne Ski" else "", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
         }
         TileGrid(3, listOf(
-            { m -> StatTile("Abfahrten", "${s.runs}", m) },
+            { m -> StatTile("Abfahrten", "${s.runs}", m, fill = AppColors.violetSoft) },
             { m -> StatTile("Strecke", Format.distance(s.distance), m) },
             { m -> StatTile("Lifte", "${s.lifts}", m) },
         ))
@@ -248,7 +248,7 @@ fun TripRow(trip: SkiTrip, days: List<DayRecord>, onClick: () -> Unit) {
         Modifier.fillMaxWidth().background(AppColors.surface, shape).border(1.5.dp, AppColors.stroke, shape).pressable(onClick).padding(Spacing.m),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
-        Box(Modifier.size(52.dp).background(AppColors.marker, RoundedCornerShape(Radius.s)).border(1.5.dp, AppColors.outline, RoundedCornerShape(Radius.s)),
+        Box(Modifier.size(52.dp).background(AppColors.gradient(AppColors.marker), RoundedCornerShape(Radius.s)).border(1.5.dp, AppColors.outline, RoundedCornerShape(Radius.s)),
             contentAlignment = Alignment.Center) { Icon(Icons.Filled.Luggage, null, tint = AppColors.ink) }
         Column(Modifier.weight(1f)) {
             Text(trip.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)

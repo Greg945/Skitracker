@@ -471,13 +471,13 @@ private fun DayProfilePicker(points: List<TrackPoint>, relief: List<DayRelief.Sa
             val lw = 2.dp.toPx()
             fun pt(p: TrackPoint) = Offset(((p.timestamp - first) / total * size.width).toFloat(), (lw + (1 - (p.altitude - lo) / range) * (size.height - lw * 2)).toFloat())
             for (j in jumps) {
-                drawCircle(Color(0xFF3EE0A8), 3.5.dp.toPx(), pt(points[j]))
-                drawCircle(Color(0xFF14182E), 3.5.dp.toPx(), pt(points[j]), style = Stroke(1.dp.toPx()))
+                drawCircle(AppColors.marker, 3.5.dp.toPx(), pt(points[j]))
+                drawCircle(AppColors.ink, 3.5.dp.toPx(), pt(points[j]), style = Stroke(1.dp.toPx()))
             }
             chosen?.let {
                 val q = pt(it)
                 drawLine(AppColors.textSecondary, Offset(q.x, 0f), Offset(q.x, size.height), strokeWidth = 1.dp.toPx())
-                drawCircle(Color(0xFF7B4DFF), 5.dp.toPx(), q)
+                drawCircle(AppColors.run, 5.dp.toPx(), q)
                 drawCircle(Color.White, 5.dp.toPx(), q, style = Stroke(2.dp.toPx()))
             }
         }
@@ -556,7 +556,7 @@ private fun RunFloatCard(
 
 @Composable
 private fun Mini(title: String, value: String, modifier: Modifier) {
-    Column(modifier.background(AppColors.field, RoundedCornerShape(Radius.s)).padding(Spacing.s)) {
+    Column(modifier.background(AppColors.gradient(AppColors.field), RoundedCornerShape(Radius.s)).padding(Spacing.s)) {
         Text(title, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary, maxLines = 1)
         BigNumber(formatted = value, style = AppText.metricSmall)
     }
@@ -827,9 +827,9 @@ private fun AreaPage(summary: DaySummary, resort: Resort?, onSelect: (String) ->
             for ((key, count) in pistes) {
                 val piste = resort.pisteForGroup(key)
                 val shape = RoundedCornerShape(Radius.s)
-                val onFill = AppColors.onFill(piste?.difficulty?.color ?: AppColors.run)
+                val onFill = AppColors.onFill(piste?.difficulty?.color ?: AppColors.cobalt)
                 Column(
-                    Modifier.width(cell).height(52.dp).pressable { onSelect(key) }.background(piste?.difficulty?.color ?: AppColors.run, shape).border(1.5.dp, AppColors.outline, shape),
+                    Modifier.width(cell).height(52.dp).pressable { onSelect(key) }.background(piste?.difficulty?.color ?: AppColors.cobalt, shape).border(1.5.dp, AppColors.outline, shape),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
                     Text(piste?.ref ?: resort.titleForGroup(key), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = onFill, maxLines = 1)

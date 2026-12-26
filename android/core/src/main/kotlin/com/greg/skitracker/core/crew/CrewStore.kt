@@ -115,7 +115,7 @@ class CrewStore(private val file: File?, private val scope: CoroutineScope, priv
     }
 
     companion object {
-        val PALETTE = listOf("#3A5BF0", "#0E9F73", "#D9363E", "#14182E", "#E0459B", "#7A5CFF")
+        val PALETTE = listOf("#3F6F9E", "#1C5247", "#D42A34", "#14284F", "#A51A28", "#4B3A6B")
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
     }
 }

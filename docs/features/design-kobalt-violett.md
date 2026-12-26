@@ -1,6 +1,6 @@
 # Design „Kobalt & Violett“ (ersetzt „Pulverschnee“)
 
-**Stand:** iOS ✅ seit 3.0, Farben „Plakat 1936“ ✅ seit 4.86, kräftiger eingesetzt ✅ seit 4.87, leichte Verläufe ✅ seit 4.88 (Android ⏳) · Android ✅ seit 0.4 (Build 14): Farben, Sticker, Doodles, Landschaft, vier Tabs mit Unter-Tabs, Heute-Tafel und Tagesdetail
+**Stand:** iOS ✅ seit 3.0, Farben „Plakat 1936“ ✅ seit 4.86, kräftiger eingesetzt ✅ seit 4.87, leichte Verläufe ✅ seit 4.88 · Android ✅ seit 0.4 (Build 14), Farben „Plakat 1936“ samt Verläufen seit 4.88: Farben, Sticker, Doodles, Landschaft, vier Tabs mit Unter-Tabs, Heute-Tafel und Tagesdetail
 
 ## Was es tut
 Mutiges, verspieltes Erscheinungsbild im Stil eines Skizzenbuchs am Berg: zwei Hauptfarben, eine Kontrastfarbe,
@@ -14,9 +14,9 @@ Verworfen wurden ein dunkelblaues Glas-Design und die Farben Tangerine/Orange mi
 
 ## Farben
 Seit iOS 4.86 (Gregs Wunsch vom 26.12.2026) gelten die Farben des Entwurfs „Plakat 1936“, eines Skiplakats der 1930er. Formen, Schrift und
-Aufbau bleiben. Das ganze Plakat-Design liegt im Branch `design/plakat-1936`. Android hat noch die alten Werte (letzte Spalte).
+Aufbau bleiben. Das ganze Plakat-Design liegt im Branch `design/plakat-1936`. Android hat dieselben Werte seit 4.88, dort heißen sie genauso (`AppColors`, `AppColors.gradient`, `AppColors.sky`).
 
-| Rolle (Name im Code) | iOS seit 4.86 | Wofür | davor / Android |
+| Rolle (Name im Code) | seit 4.86 | Wofür | davor |
 |---|---|---|---|
 | Auswahl (`cobalt`) | Gletscherblau `#3F6F9E` | Auswahl, gewählter Unter-Tab, Fortschritt, weiße Schrift darauf | Kobalt `#3A5BF0` |
 | Kräftig (`violet`) | Plakatrot `#D42A34` | Hauptknopf, Start-Schieber, Abfahrten, kräftige Tafeln, weiße Schrift darauf | Violett `#7B4DFF` (Hauptknopf Kobalt) |

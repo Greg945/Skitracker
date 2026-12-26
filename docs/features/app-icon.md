@@ -1,10 +1,9 @@
 # App-Symbol
 
-**Stand:** iOS ✅ seit 4.2 (Build 38), neues Bild „Plakat 1936“ seit 4.86 (Android ⏳) · Android ✅ seit 4.3 (Build 38)
+**Stand:** iOS ✅ seit 4.2 (Build 38), neues Bild „Plakat 1936“ seit 4.86 · Android ✅ seit 4.3 (Build 38), neues Bild seit 4.88
 
 ## Was es tut
 Macht die App auf dem Home-Bildschirm erkennbar: weißer Gipfel mit eisblauer Schattenseite vor roter Sonne am nachtblauen Himmel.
-Android zeigt noch das alte Bild: weißer Berg auf Kobaltblau, violetter Gipfel dahinter, mintgrüne Skispur.
 
 ## Verhalten
 - Flache Farben aus dem Theme, keine Ränder, kein Text.

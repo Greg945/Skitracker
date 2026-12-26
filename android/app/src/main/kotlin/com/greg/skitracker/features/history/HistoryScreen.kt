@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -197,7 +196,7 @@ fun HistoryScreen() {
     val allTechnique = rememberTechniqueTotals()
     var pendingDelete by remember { mutableStateOf<DayRecord?>(null) }
     var bestPart by rememberSaveable { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize()) {
         TabHeader(
             "Verlauf", router.historyPage,
             listOf(
@@ -275,22 +274,22 @@ private fun DaysPage(days: List<DayRecord>, totals: SeasonTotals?, allDays: List
 /** Die Saison als Gebirge: die Reliefs der letzten Tage hintereinander, davor die Summen. */
 @Composable
 private fun SeasonHeader(totals: SeasonTotals?, days: List<DayRecord>, reliefs: Map<String, List<DayRelief.Sample>>) {
-    AppCard {
+    AppCard(fill = AppColors.violet) {
         Box(Modifier.fillMaxWidth()) {
             val recent = days.take(6).mapNotNull { reliefs[it.id] }.filter { it.size > 1 }
             Box(Modifier.fillMaxWidth().height(70.dp)) {
                 recent.withIndex().reversed().forEach { (i, samples) ->
                     DayReliefView(
                         samples, Modifier.fillMaxSize().padding(top = (i * 4).dp),
-                        lineWidth = if (i == 0) 2.5.dp else 1.2.dp, filled = i == 0, alpha = if (i == 0) 1f else 0.4f - i * 0.05f,
+                        lineWidth = if (i == 0) 2.5.dp else 1.2.dp, filled = i == 0, alpha = if (i == 0) 1f else 0.4f - i * 0.05f, onRed = true,
                     )
                 }
             }
         }
         Column {
-            BigNumber(formatted = Format.altitude(totals?.descent ?: 0.0), style = AppText.hero)
+            BigNumber(formatted = Format.altitude(totals?.descent ?: 0.0), style = AppText.hero, color = AppColors.onAccent, unitColor = AppColors.onAccent)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("bergab diese Saison", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                Text("bergab diese Saison", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.onAccent)
                 StickerChip(totals?.let { if (it.days == 1) "1 Skitag" else "${it.days} Skitage" } ?: "–", Icons.Filled.AcUnit)
             }
         }
@@ -301,6 +300,7 @@ private fun SeasonHeader(totals: SeasonTotals?, days: List<DayRecord>, reliefs: 
                 { m -> StatTile("Lifte", "${totals?.lifts ?: 0}", m, icon = Icons.Filled.Landscape) },
                 { m -> StatTile("Strecke", Format.distance(totals?.distance ?: 0.0), m, icon = Icons.Filled.Straighten) },
             ),
+            tinted = false,
         )
     }
 }
@@ -322,7 +322,7 @@ private fun DayRow(day: DayRecord, relief: List<DayRelief.Sample>, onClick: () -
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         Column(
-            Modifier.size(52.dp).background(AppColors.cobalt, RoundedCornerShape(Radius.s)).border(1.5.dp, AppColors.outline, RoundedCornerShape(Radius.s)),
+            Modifier.size(52.dp).background(AppColors.gradient(AppColors.cobalt), RoundedCornerShape(Radius.s)).border(1.5.dp, AppColors.outline, RoundedCornerShape(Radius.s)),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             Text("${d.dayOfMonth}", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.onAccent, lineHeight = 22.sp)
@@ -427,8 +427,8 @@ internal fun RecordList(entries: List<RecordBook.Entry>) {
 private fun RecordTile(entry: RecordBook.Entry, modifier: Modifier, onClick: () -> Unit) {
     AppCard(modifier.pressable(onClick), padding = Spacing.m) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(28.dp).background(AppColors.cobaltSoft, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(entry.icon(), null, tint = AppColors.accentText, modifier = Modifier.size(16.dp))
+            Box(Modifier.size(28.dp).background(AppColors.gradient(AppColors.cobalt), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(entry.icon(), null, tint = AppColors.onAccent, modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.weight(1f))
             Text(shortDate(entry.date), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.textTertiary, maxLines = 1)
@@ -444,12 +444,12 @@ internal fun RecordTicket(entry: RecordBook.Entry, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Radius.m)
     Row(
         Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).pressable(onClick)
-            .background(AppColors.surfaceRaised, shape).border(1.5.dp, AppColors.outline, shape),
+            .background(AppColors.gradient(AppColors.surfaceRaised), shape).border(1.5.dp, AppColors.outline, shape),
     ) {
         Box(
-            Modifier.width(64.dp).fillMaxHeight().background(AppColors.cobaltSoft, RoundedCornerShape(topStart = Radius.m, bottomStart = Radius.m)),
+            Modifier.width(64.dp).fillMaxHeight().background(AppColors.gradient(AppColors.violet), RoundedCornerShape(topStart = Radius.m, bottomStart = Radius.m)),
             contentAlignment = Alignment.Center,
-        ) { Icon(entry.icon(), null, tint = AppColors.cobalt, modifier = Modifier.size(22.dp)) }
+        ) { Icon(entry.icon(), null, tint = AppColors.onAccent, modifier = Modifier.size(22.dp)) }
         Canvas(Modifier.width(1.dp).fillMaxHeight()) {
             drawLine(AppColors.ink.copy(alpha = 0.5f), Offset(0f, 0f), Offset(0f, size.height), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
         }

@@ -35,6 +35,9 @@ import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -69,18 +72,18 @@ import kotlin.math.roundToInt
 
 /** Große Zahl mit kleiner Einheit daneben („4.049 m“). */
 @Composable
-fun BigNumber(value: String, unit: String? = null, style: TextStyle = AppText.metric, color: Color = AppColors.textPrimary, modifier: Modifier = Modifier) {
+fun BigNumber(value: String, unit: String? = null, style: TextStyle = AppText.metric, color: Color = AppColors.textPrimary, unitColor: Color = AppColors.textSecondary, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(value, style = style, color = color, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, modifier = Modifier.alignByBaseline())
-        if (!unit.isNullOrEmpty()) Text(unit, style = AppText.unit, color = AppColors.textSecondary, maxLines = 1, modifier = Modifier.alignByBaseline())
+        if (!unit.isNullOrEmpty()) Text(unit, style = AppText.unit, color = unitColor, maxLines = 1, modifier = Modifier.alignByBaseline())
     }
 }
 
 /** Formatierter Wert wie „12,4 km“, in Zahl und Einheit zerlegt. */
 @Composable
-fun BigNumber(formatted: String, style: TextStyle = AppText.metric, color: Color = AppColors.textPrimary, modifier: Modifier = Modifier) {
+fun BigNumber(formatted: String, style: TextStyle = AppText.metric, color: Color = AppColors.textPrimary, unitColor: Color = AppColors.textSecondary, modifier: Modifier = Modifier) {
     val (v, u) = splitUnit(formatted)
-    BigNumber(v, u, style, color, modifier)
+    BigNumber(v, u, style, color, unitColor, modifier)
 }
 
 /** Zerlegt „12,4 km“ in („12,4“, „km“); nur, wenn hinten wirklich eine Einheit (ohne Ziffern) steht. */
@@ -123,7 +126,7 @@ fun <T> SegmentTabs(selection: T, options: List<TabOption<T>>, onSelect: (T) -> 
                     .height(38.dp)
                     .then(
                         if (selected) Modifier.sticker(CircleShape, AppColors.cobalt, offset = 2.5.dp)
-                        else Modifier.background(AppColors.surface, CircleShape).border(1.5.dp, AppColors.stroke, CircleShape),
+                        else Modifier.background(AppColors.gradient(AppColors.surface), CircleShape).border(1.5.dp, AppColors.stroke, CircleShape),
                     )
                     .pressable { if (!selected) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(o.value) } }
                     .padding(horizontal = Spacing.m + 2.dp),
@@ -174,7 +177,7 @@ fun MiniChartView(chart: MiniChart, tint: Color = AppColors.cobalt) {
             val count = minOf(maxOf(chart.total, chart.filled), 14)
             for (i in 0 until count) {
                 Box(
-                    Modifier.size(7.dp).background(if (i < chart.filled) tint else AppColors.cobaltSoft, CircleShape)
+                    Modifier.size(7.dp).background(if (i < chart.filled) tint else AppColors.surface, CircleShape)
                         .border(1.5.dp, if (i == chart.filled - 1) AppColors.ink else Color.Transparent, CircleShape),
                 )
             }
@@ -190,16 +193,20 @@ fun MiniChartView(chart: MiniChart, tint: Color = AppColors.cobalt) {
     }
 }
 
-/** Kennzahl-Kachel: Symbol und Etikett oben, große Zahl, Mini-Grafik unten. Antippbar, wenn [onClick] gesetzt ist. */
+/** Einheitliche Farbe aller Kacheln eines [TileGrid]; null = jede behält ihre eigene. */
+private val LocalTileFill = compositionLocalOf<Color?> { null }
+
+/** Kennzahl-Kachel (eisblau; Abfahrten und Höhenmeter bergab hellrot): Symbol und Etikett oben, große Zahl, Mini-Grafik unten. Antippbar, wenn [onClick] gesetzt ist. */
 @Composable
 fun StatTile(
     title: String, value: String, modifier: Modifier = Modifier, unit: String? = null, icon: ImageVector? = null,
-    chart: MiniChart? = null, tint: Color = AppColors.cobalt, detail: String? = null, onClick: (() -> Unit)? = null,
+    chart: MiniChart? = null, tint: Color = AppColors.cobalt, detail: String? = null,
+    fill: Color = AppColors.cobaltSoft, onClick: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(Radius.m)
     Column(
         modifier.fillMaxWidth().let { if (onClick != null) it.pressable(onClick) else it }
-            .background(AppColors.surface, shape).border(1.5.dp, AppColors.outline, shape).padding(Spacing.m),
+            .background(AppColors.gradient(LocalTileFill.current ?: fill), shape).border(1.5.dp, AppColors.outline, shape).padding(Spacing.m),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -213,9 +220,9 @@ fun StatTile(
     }
 }
 
-/** Raster aus Kacheln (gleich breite Spalten). */
+/** Raster aus Kacheln (gleich breite Spalten). [tinted] = false: weiße Kacheln, für kräftige Tafeln. */
 @Composable
-fun TileGrid(columns: Int = 3, tiles: List<@Composable (Modifier) -> Unit>) {
+fun TileGrid(columns: Int = 3, tiles: List<@Composable (Modifier) -> Unit>, tinted: Boolean = true) = CompositionLocalProvider(LocalTileFill provides if (tinted) null else AppColors.surface) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         tiles.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -308,8 +315,8 @@ fun StickerChip(text: String, icon: ImageVector? = null, fill: Color = AppColors
     }
 }
 
-/** Handgezogener Marker-Strich hinter einem Text (Überschriften, Bestwerte). */
-fun Modifier.markerMark(color: Color = AppColors.marker): Modifier = drawBehind {
+/** Handgezogener roter Marker-Strich hinter einem Text (Überschriften, Bestwerte). */
+fun Modifier.markerMark(color: Color = AppColors.violet): Modifier = drawBehind {
     val h = 13.dp.toPx()
     val pad = 6.dp.toPx()
     val size = Size(size.width + 2 * pad, h)
@@ -326,18 +333,22 @@ fun ScreenTitle(title: String, modifier: Modifier = Modifier, subtitle: String? 
             Text(title, style = AppText.display, color = AppColors.textPrimary, modifier = Modifier.markerMark())
             doodle?.let { Doodle(it, 40.dp, Modifier.offset(y = (-6).dp), blob = doodleBlob, tilt = 8f) }
         }
-        subtitle?.let { Text(it, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary) }
+        subtitle?.let { Text(it, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary) }
     }
 }
 
-/** Kopf eines Haupt-Tabs: Überschrift mit Marker-Strich und Doodle, rechts Knöpfe, darunter die Unter-Tabs. */
+/** Kopf eines Haupt-Tabs auf eisblauem Feld bis unter die Statusleiste: Überschrift mit Marker-Strich und Doodle, rechts Knöpfe, darunter die Unter-Tabs. */
 @Composable
 fun <T> TabHeader(
     title: String, page: T, pages: List<TabOption<T>>, onPage: (T) -> Unit,
-    subtitle: String? = null, doodle: DoodleKind? = null, doodleBlob: Color = AppColors.marker,
+    subtitle: String? = null, doodle: DoodleKind? = null, doodleBlob: Color = AppColors.surface,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
-    Column(Modifier.padding(top = Spacing.s, bottom = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+    Column(
+        Modifier.padding(bottom = Spacing.xs).background(AppColors.sky(AppColors.band))
+            .drawBehind { drawRect(AppColors.outline, Offset(0f, size.height - Sticker.border.toPx()), Size(size.width, Sticker.border.toPx())) }
+            .statusBarsPadding().padding(vertical = Spacing.s),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Row(Modifier.padding(horizontal = Spacing.l), verticalAlignment = Alignment.Top) {
             ScreenTitle(title, Modifier.weight(1f), subtitle, doodle, doodleBlob)
             trailing()
@@ -356,22 +367,22 @@ fun PageScroll(spacing: Dp = Spacing.l, content: @Composable ColumnScope.() -> U
     )
 }
 
-/** Kleine Auswahl in einer Kapsel; gewählt ist ein Mint-Feld mit Tinte-Rand (wie `GroupPicker`). */
+/** Kleine Auswahl in einer Kapsel; gewählt ist ein blaues Feld mit Tinte-Rand (wie `GroupPicker`). */
 @Composable
 fun <T> GroupPicker(selection: T, options: List<Pair<T, String>>, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
-    Row(modifier.fillMaxWidth().background(AppColors.field, CircleShape).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(modifier.fillMaxWidth().background(AppColors.gradient(AppColors.cobaltSoft), CircleShape).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((value, title) in options) {
             val selected = value == selection
             Box(
                 Modifier.weight(1f).height(34.dp)
-                    .then(if (selected) Modifier.background(AppColors.marker, CircleShape).border(1.5.dp, AppColors.outline, CircleShape) else Modifier)
+                    .then(if (selected) Modifier.background(AppColors.gradient(AppColors.cobalt), CircleShape).border(1.5.dp, AppColors.outline, CircleShape) else Modifier)
                     .clickable(remember { MutableInteractionSource() }, indication = null) {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(value)
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (selected) AppColors.ink else AppColors.textSecondary, maxLines = 1)
+                Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (selected) AppColors.onAccent else AppColors.textSecondary, maxLines = 1)
             }
         }
     }

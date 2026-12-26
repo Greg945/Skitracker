@@ -8,10 +8,10 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `date` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "4.85"
-    const val BUILD = 133
+    const val NUMBER = "4.88"
+    const val BUILD = 136
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 8
+    const val PATCH = 0
     const val DATE = "26.12.2026"
 
     /** Neuerungen einer Version. */
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Wie iOS 4.86 bis 4.88: Farben wie auf einem alten Skiplakat (Nachtblau, Rot, Eisblau, Tannengrün), leichte Verläufe und ein neues App-Symbol",
         "4.85: Snowboard lernen: Beim Sturz nach vorne sieht man das Kippen von Anfang an",
         "4.85: Snowboard lernen: Auf den Zehen bleibt der Oberkörper aufrecht, der Pfeil zum Tal ist immer zu sehen",
         "4.85: Snowboard lernen: zwölf neue Übungen zum Üben und für danach, von Kanten fühlen bis Carven, Ollie und 180",

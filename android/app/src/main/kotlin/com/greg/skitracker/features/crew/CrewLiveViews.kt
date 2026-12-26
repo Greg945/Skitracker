@@ -316,7 +316,7 @@ private fun NameField(name: String, onChange: (String) -> Unit) = AppCard {
     Text("Dein Name (so sehen dich die anderen)", style = AppText.eyebrow, color = AppColors.textSecondary)
     BasicTextField(
         name, onChange, singleLine = true, textStyle = AppText.title.copy(color = AppColors.textPrimary),
-        modifier = Modifier.fillMaxWidth().background(AppColors.field, RoundedCornerShape(Radius.s)).padding(Spacing.s),
+        modifier = Modifier.fillMaxWidth().background(AppColors.gradient(AppColors.field), RoundedCornerShape(Radius.s)).padding(Spacing.s),
     )
 }
 

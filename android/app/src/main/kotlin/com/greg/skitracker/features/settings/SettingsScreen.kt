@@ -750,7 +750,7 @@ private fun Group(title: String? = null, footer: String? = null, content: @Compo
 
 @Composable
 private fun IconBadge(icon: ImageVector, tint: Color) {
-    Box(Modifier.size(28.dp).background(tint, RoundedCornerShape(Radius.s - 2.dp)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(28.dp).background(AppColors.gradient(tint), RoundedCornerShape(Radius.s - 2.dp)), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
     }
 }

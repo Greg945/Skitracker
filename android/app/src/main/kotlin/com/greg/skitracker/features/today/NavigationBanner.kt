@@ -113,7 +113,7 @@ fun NavigationBanner(modifier: Modifier = Modifier) {
             val step = (if (progress == null) current else next ?: current) ?: return@Column
             Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 Box(
-                    Modifier.size(56.dp).background(AppColors.marker, RoundedCornerShape(16.dp)).border(2.dp, AppColors.outline, RoundedCornerShape(16.dp)),
+                    Modifier.size(56.dp).background(AppColors.gradient(AppColors.marker), RoundedCornerShape(16.dp)).border(2.dp, AppColors.outline, RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center,
                 ) { Icon(step.icon, null, tint = AppColors.ink, modifier = Modifier.size(30.dp)) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

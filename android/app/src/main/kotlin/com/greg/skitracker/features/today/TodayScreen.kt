@@ -79,6 +79,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -300,10 +301,10 @@ fun TodayScreen() {
                     ) { _, dy -> total += dy }
                 },
             shape = RoundedCornerShape(Radius.xl),
-            color = AppColors.surfaceRaised.copy(alpha = 0.96f),
+            color = Color.Transparent,
             shadowElevation = 6.dp,
         ) {
-            Column(Modifier.padding(Spacing.m).animateContentSize(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            Column(Modifier.background(AppColors.gradient(AppColors.cobaltSoft)).padding(Spacing.m).animateContentSize(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 // Griff: Tippen klappt die Tafel ein.
                 Box(Modifier.fillMaxWidth().height(14.dp).clickable { minimized = !minimized }, contentAlignment = Alignment.Center) {
                     Box(Modifier.size(width = 36.dp, height = 5.dp).clip(RoundedCornerShape(50)).background(AppColors.quiet.copy(alpha = 0.5f)))
@@ -521,7 +522,7 @@ fun MaximumTodayToggle() {
     val power by c.settings.power.collectAsState()
     val on = power.isMaximumForToday()
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(if (on) AppColors.markerSoft else AppColors.field).padding(horizontal = Spacing.m, vertical = Spacing.s),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(if (on) AppColors.markerSoft else AppColors.surface).padding(horizontal = Spacing.m, vertical = Spacing.s),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
         Icon(Icons.Filled.GpsFixed, null, tint = AppColors.ink, modifier = Modifier.size(18.dp))
@@ -600,7 +601,7 @@ private fun LastRunRow(runs: List<com.greg.skitracker.core.tracking.Segment>, re
             Spacer(Modifier.weight(1f))
             if (com.greg.skitracker.core.analysis.RunAnnouncement.isFastest(runs))
                 Text("🏆 Schnellste", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AppColors.ink,
-                    modifier = Modifier.background(AppColors.marker, RoundedCornerShape(50)).padding(horizontal = Spacing.s, vertical = 2.dp))
+                    modifier = Modifier.background(AppColors.gradient(AppColors.marker), RoundedCornerShape(50)).padding(horizontal = Spacing.s, vertical = 2.dp))
             Text("›", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AppColors.textTertiary)
         }
         Text("${Format.speed(run.maxSpeed)} Spitze · ${Format.altitude(run.descent)} · ${Format.distance(run.distance)} · ${Format.duration(run.duration)}",
@@ -631,8 +632,8 @@ private fun LiftProgressRow(status: com.greg.skitracker.core.tracking.LiftProgre
             Text(resort?.titleForGroup(status.key) ?: "Lift", Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1)
             Text(if (status.endsAtMiddleStation) "$time bis zur Mittelstation" else time, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AppColors.accentText, maxLines = 1)
         }
-        Box(Modifier.fillMaxWidth().height(8.dp).background(AppColors.field, RoundedCornerShape(4.dp))) {
-            Box(Modifier.fillMaxWidth(status.fraction.toFloat().coerceIn(0.03f, 1f)).height(8.dp).background(AppColors.cobalt, RoundedCornerShape(4.dp)))
+        Box(Modifier.fillMaxWidth().height(8.dp).background(AppColors.surface, RoundedCornerShape(4.dp))) {
+            Box(Modifier.fillMaxWidth(status.fraction.toFloat().coerceIn(0.03f, 1f)).height(8.dp).background(AppColors.gradient(AppColors.cobalt), RoundedCornerShape(4.dp)))
         }
     }
 }
@@ -653,19 +654,21 @@ private fun LiveContent(live: TrackingSession.Live, resort: com.greg.skitracker.
         // Im Lift zählt die Abfahrt davor, nicht das Tempo der Gondel.
         if (showsLastRun) {
             val prompt by LocalContext.current.container.ratingPrompt.current.collectAsState()
-            Column(Modifier.fillMaxWidth().background(AppColors.field, RoundedCornerShape(Radius.m)).padding(horizontal = Spacing.m, vertical = Spacing.xs)) {
+            Column(Modifier.fillMaxWidth().background(AppColors.gradient(AppColors.surface), RoundedCornerShape(Radius.m)).padding(horizontal = Spacing.m, vertical = Spacing.xs)) {
                 LastRunRow(matchedRuns(live, resort), resort, onOpenRuns)
                 prompt?.let { com.greg.skitracker.features.ratings.RateRunRow(it.keys) }
             }
         } else SpeedReadout(m.currentSpeed, live.topSpeed, compact = false)
+        // Die drei Tageswerte stehen weiß auf Gletscherblau.
+        val white = AppColors.onAccent
+        Row(Modifier.fillMaxWidth().background(AppColors.gradient(AppColors.cobalt), RoundedCornerShape(Radius.m)).padding(horizontal = Spacing.m, vertical = Spacing.s)) {
+            Stat("Abfahrten", "${summary.runs.size}", Modifier.weight(1f), tint = white, labelColor = white)
+            Stat("Bergab", Format.altitude(live.skiDescent), Modifier.weight(1f), tint = white, labelColor = white)
+            if (showsLastRun) Stat("Höchsttempo", Format.speed(live.topSpeed), Modifier.weight(1f), tint = white, labelColor = white)
+            else Stat("Strecke", Format.distance(m.distance), Modifier.weight(1f), tint = white, labelColor = white)
+        }
         InsetPanel {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                Row {
-                    Stat("Abfahrten", "${summary.runs.size}", Modifier.weight(1f))
-                    Stat("Bergab", Format.altitude(live.skiDescent), Modifier.weight(1f))
-                    if (showsLastRun) Stat("Höchsttempo", Format.speed(live.topSpeed), Modifier.weight(1f))
-                    else Stat("Strecke", Format.distance(m.distance), Modifier.weight(1f))
-                }
                 Row {
                     Stat("Lifte", "${summary.lifts.size}", Modifier.weight(1f))
                     Stat("Bergauf", Format.altitude(m.ascent), Modifier.weight(1f))

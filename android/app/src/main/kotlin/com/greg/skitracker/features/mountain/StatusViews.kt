@@ -112,17 +112,17 @@ fun ResortStatusCard(resort: Resort) {
     }
     val fresh = s.isFresh(System.currentTimeMillis() / 1000.0)
     Box(Modifier.alpha(if (fresh) 1f else 0.65f)) {
-        AppCard(onClick = { showClosed = true }) {
+        AppCard(fill = AppColors.cobalt, onClick = { showClosed = true }) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
                     Count(s.openLifts, s.lifts.size, "Lifte offen", Modifier.weight(1f))
-                    Box(Modifier.width(1.5.dp).height(44.dp).background(AppColors.stroke))
+                    Box(Modifier.width(1.5.dp).height(44.dp).background(AppColors.onAccent.copy(alpha = 0.4f)))
                     Count(s.openPistes, s.pistes.size, "Pisten offen", Modifier.weight(1f))
-                    Icon(Icons.Filled.ChevronRight, null, tint = AppColors.textTertiary)
+                    Icon(Icons.Filled.ChevronRight, null, tint = AppColors.onAccent)
                 }
                 Text(
                     StatusText.asOf(s.asOf) + " · " + ResortStatus.SOURCE + if (fresh) "" else " · nicht mehr aktuell",
-                    fontSize = 12.sp, color = AppColors.textTertiary,
+                    fontSize = 12.sp, color = AppColors.onAccent,
                 )
             }
         }
@@ -134,10 +134,10 @@ fun ResortStatusCard(resort: Resort) {
 private fun Count(open: Int, total: Int, title: String, modifier: Modifier) {
     Column(modifier) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("$open", style = AppText.metric, color = AppColors.textPrimary)
-            Text("von $total", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary, modifier = Modifier.padding(bottom = 4.dp))
+            Text("$open", style = AppText.metric, color = AppColors.onAccent)
+            Text("von $total", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AppColors.onAccent, modifier = Modifier.padding(bottom = 4.dp))
         }
-        Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary, maxLines = 1)
+        Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.onAccent, maxLines = 1)
     }
 }
 
@@ -240,8 +240,8 @@ fun WayHomeRow() {
     AppCard(padding = Spacing.m) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                Box(Modifier.size(40.dp).background(AppColors.cobaltSoft, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Home, null, tint = AppColors.accentText, modifier = Modifier.size(20.dp))
+                Box(Modifier.size(40.dp).background(AppColors.gradient(AppColors.cobalt), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Home, null, tint = AppColors.onAccent, modifier = Modifier.size(20.dp))
                 }
                 Column(Modifier.weight(1f)) {
                     if (info != null) {

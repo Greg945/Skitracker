@@ -21,8 +21,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val pineLight = Color(0xFF3E8E62)
-
 /**
  * Gezeichnete Alpenlandschaft (wie `AlpineScene.swift`): Himmel, Sonne, ferne Kette, zwei Gipfel mit Schnee- und
  * Schattenseite, optional Piste und Lift, Schneehügel und Tannen.
@@ -150,7 +148,7 @@ fun AlpineScene(modifier: Modifier = Modifier, showRun: Boolean = false, fadeToP
                 val bottom = by - th * (2 - i) * 0.22f
                 val half = tw / 2 * (1 - (2 - i) * 0.18f)
                 drawPath(Path().apply { moveTo(bx, top); lineTo(bx + half, bottom); lineTo(bx, bottom); close() }, AppColors.pine)
-                drawPath(Path().apply { moveTo(bx, top); lineTo(bx - half, bottom); lineTo(bx, bottom); close() }, pineLight)
+                drawPath(Path().apply { moveTo(bx, top); lineTo(bx - half, bottom); lineTo(bx, bottom); close() }, AppColors.pineLight)
             }
             drawRect(AppColors.pine, Offset(bx - tw * 0.05f, by - th * 0.04f), Size(tw * 0.1f, th * 0.08f))
         }

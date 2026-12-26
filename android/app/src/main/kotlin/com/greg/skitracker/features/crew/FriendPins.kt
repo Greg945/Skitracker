@@ -31,7 +31,7 @@ fun rememberFriendPins(onMountain: Boolean = false): List<FriendPin> {
         live.meetingPoint?.let { m ->
             val p = m.point ?: return@let
             val at = m.at?.let { " um ${Format.time(it)}" } ?: ""
-            add(FriendPin(MEET_ID, "⚑", m.title.ifBlank { "Treffpunkt" }, p, "#FF7A1A", "Treffpunkt$at"))
+            add(FriendPin(MEET_ID, "⚑", m.title.ifBlank { "Treffpunkt" }, p, "#14284F", "Treffpunkt$at"))
         }
         demo?.takeIf { c.crew.showsDemo(live.isMember) }?.let { p ->
             val detail = if (p.onLift) "im Lift ${p.title}" else "${p.title} · ${Format.speed(p.speed)}"

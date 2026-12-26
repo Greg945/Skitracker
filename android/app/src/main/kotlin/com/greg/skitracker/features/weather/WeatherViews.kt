@@ -70,11 +70,11 @@ fun WeatherCode.Symbol.icon(): ImageVector = when (this) {
 }
 
 fun WeatherCode.Symbol.tint(): Color = when (this) {
-    WeatherCode.Symbol.SUN, WeatherCode.Symbol.MOSTLY_SUN -> Color(0xFFF2A516)
-    WeatherCode.Symbol.SNOW -> Color(0xFF5AA9E6)
-    WeatherCode.Symbol.RAIN, WeatherCode.Symbol.DRIZZLE -> Color(0xFF3B6FE0)
-    WeatherCode.Symbol.THUNDER -> Color(0xFF7A4BD1)
-    else -> AppColors.textSecondary
+    WeatherCode.Symbol.SUN, WeatherCode.Symbol.MOSTLY_SUN -> AppColors.sun
+    WeatherCode.Symbol.SNOW -> AppColors.cobalt
+    WeatherCode.Symbol.RAIN, WeatherCode.Symbol.DRIZZLE -> AppColors.cobalt
+    WeatherCode.Symbol.THUNDER -> AppColors.cobalt
+    else -> AppColors.queue
 }
 
 /** Wetter kurz auf der Tafel von „Heute“: Tal und Berg nebeneinander. */
@@ -84,7 +84,7 @@ fun WeatherStrip() {
     val weather by c.weather.weather.collectAsState()
     val error by c.weather.error.collectAsState()
     LaunchedEffect(Unit) { c.weather.refresh() }
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(AppColors.field).padding(Spacing.m)) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(AppColors.gradient(AppColors.surface)).padding(Spacing.m)) {
         val w = weather
         when {
             w != null -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), verticalAlignment = Alignment.CenterVertically) {
@@ -183,7 +183,7 @@ private fun DayTile(d: ResortWeather.Day, modifier: Modifier) {
         Text(name, style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary)
         Icon(symbol.icon(), null, Modifier.size(22.dp), tint = symbol.tint())
         Text("${d.maxTemperature.roundToInt()}° / ${d.minTemperature.roundToInt()}°", style = MaterialTheme.typography.bodySmall, color = AppColors.textPrimary)
-        if (d.snowfall >= 0.5) Text("${d.snowfall.roundToInt()} cm", style = MaterialTheme.typography.labelSmall, color = Color(0xFF5AA9E6))
+        if (d.snowfall >= 0.5) Text("${d.snowfall.roundToInt()} cm", style = MaterialTheme.typography.labelSmall, color = AppColors.accentText)
     }
 }
 

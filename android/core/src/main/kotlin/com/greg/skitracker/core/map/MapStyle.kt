@@ -355,12 +355,12 @@ object MapStyle {
             )
         }
         layers.addAll(areaLayers)
-        // Sonne auf den Pisten: breiter Strich in Mint unter den Pistenlinien
+        // Sonne auf den Pisten: breiter hellblauer Strich unter den Pistenlinien
         sources[SUN_SOURCE] = mapOf("type" to "geojson", "data" to mapOf("type" to "FeatureCollection", "features" to emptyList<Any>()))
         layers += mapOf(
             "id" to "sun-line", "type" to "line", "source" to SUN_SOURCE,
             "layout" to mapOf("line-cap" to "round", "line-join" to "round"),
-            "paint" to mapOf("line-color" to "#3EE0A8", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 5, 15, 14, 17, 22)),
+            "paint" to mapOf("line-color" to "#7FB8DE", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 5, 15, 14, 17, 22)),
         )
         layers.addAll(lineLayers)
         layers += mapOf(
@@ -381,7 +381,7 @@ object MapStyle {
         // Angetippte Piste: dick in ihrer Farbe mit weißem Saum und Tinte-Rand, hebt sich von jeder Pistenfarbe ab. Die Nummern liegen darüber.
         sources[HIGHLIGHT_SOURCE] = mapOf("type" to "geojson", "data" to mapOf("type" to "FeatureCollection", "features" to emptyList<Any>()))
         for ((id, color, widths) in listOf(
-            Triple("highlight-outline", "#14182E", listOf(9, 15, 20)), Triple("highlight-casing", "#ffffff", listOf(6.5, 12, 17)),
+            Triple("highlight-outline", "#14284F", listOf(9, 15, 20)), Triple("highlight-casing", "#ffffff", listOf(6.5, 12, 17)),
             Triple("highlight-line", listOf("get", "color"), listOf(3.5, 7, 11)),
         )) layers += mapOf(
             "id" to id, "type" to "line", "source" to HIGHLIGHT_SOURCE,
@@ -415,13 +415,14 @@ object MapStyle {
             "id" to "track-casing$suffix", "type" to "line", "source" to source,
             "filter" to listOf("in", listOf("get", "kind"), listOf("literal", listOf("run", "heat"))),
             "paint" to mapOf(
-                "line-color" to "#ffffff", "line-opacity" to dimOpacity,
-                "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 3.5, 16, 8),
+                // Die eigene Spur ist rot wie eine rote Piste, ihr nachtblauer Rand unterscheidet sie.
+                "line-color" to listOf("match", listOf("get", "kind"), "run", "#14284F", "#ffffff"), "line-opacity" to dimOpacity,
+                "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 4.5, 16, 10),
             ),
         )
         val heat = mutableListOf<Any?>("interpolate", listOf("linear"), listOf("get", "kmh"))
         for (s in SpeedScale.stops) { heat += s.kmh; heat += s.hex }
-        val color = listOf("match", listOf("get", "kind"), "heat", heat, "run", "#7B4DFF", "lift", "#14182E", "#2E8A57")
+        val color = listOf("match", listOf("get", "kind"), "heat", heat, "run", "#D42A34", "lift", "#14284F", "#1C5247")
         val width = listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 2, 16, 5)
         for ((source, suffix) in trackSources) for ((id, isLift) in listOf("track-line" to false, "track-line-lift" to true)) {
             val paint = mutableMapOf<String, Any?>("line-color" to color, "line-width" to width, "line-opacity" to dimOpacity)
@@ -437,8 +438,8 @@ object MapStyle {
             "id" to "track-points-circle", "type" to "circle", "source" to TRACK_POINTS_SOURCE,
             "paint" to mapOf(
                 "circle-radius" to listOf("match", listOf("get", "role"), "cursor", 7, "jump", 8, 6),
-                "circle-color" to listOf("match", listOf("get", "role"), "cursor", "#7B4DFF", "jump", "#3EE0A8", "#14182E"),
-                "circle-stroke-color" to listOf("match", listOf("get", "role"), "jump", "#14182E", "#ffffff"), "circle-stroke-width" to 2.5,
+                "circle-color" to listOf("match", listOf("get", "role"), "cursor", "#D42A34", "jump", "#A9CBE0", "#14284F"),
+                "circle-stroke-color" to listOf("match", listOf("get", "role"), "jump", "#14284F", "#ffffff"), "circle-stroke-width" to 2.5,
             ),
         )
         // Sprünge: eigene Ebene ohne Überlappung, sonst sind viele Sprünge an einer Stelle unlesbar (der Punkt bleibt).
@@ -451,17 +452,17 @@ object MapStyle {
             ),
             "paint" to mapOf("text-halo-color" to "#ffffff", "text-halo-width" to 2),
         )
-        // Route (Navigation): Mint mit Tinte-Rand; Freunde: Kreis in ihrer Farbe mit Anfangsbuchstabe und Name.
+        // Route (Navigation): Eisblau mit Tinte-Rand; Freunde: Kreis in ihrer Farbe mit Anfangsbuchstabe und Name.
         sources[ROUTE_SOURCE] = mapOf("type" to "geojson", "data" to emptyCollection)
         sources[FRIENDS_SOURCE] = mapOf("type" to "geojson", "data" to emptyCollection)
         val round = mapOf("line-cap" to "round", "line-join" to "round")
         layers += mapOf(
             "id" to "route-casing", "type" to "line", "source" to ROUTE_SOURCE, "layout" to round,
-            "paint" to mapOf("line-color" to "#14182E", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 6, 16, 12)),
+            "paint" to mapOf("line-color" to "#14284F", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 6, 16, 12)),
         )
         layers += mapOf(
             "id" to "route-line", "type" to "line", "source" to ROUTE_SOURCE, "layout" to round,
-            "paint" to mapOf("line-color" to "#3EE0A8", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 3.5, 16, 8)),
+            "paint" to mapOf("line-color" to "#A9CBE0", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 3.5, 16, 8)),
         )
         layers += mapOf(
             "id" to "friends-circle", "type" to "circle", "source" to FRIENDS_SOURCE,
@@ -481,7 +482,7 @@ object MapStyle {
                 "text-field" to listOf("get", "label"), "text-font" to listOf("NotoSansMedium"), "text-size" to 12,
                 "text-offset" to listOf(0, 1.9), "text-anchor" to "top", "text-allow-overlap" to true,
             ),
-            "paint" to mapOf("text-color" to "#14182E", "text-halo-color" to "#ffffff", "text-halo-width" to 2),
+            "paint" to mapOf("text-color" to "#14284F", "text-halo-color" to "#ffffff", "text-halo-width" to 2),
         )
         // Eigener Standort (blauer Punkt mit Genauigkeitskreis); Android zeichnet ihn selbst, ohne LocationComponent.
         layers += mapOf(
@@ -683,7 +684,7 @@ data class MapTrack(
             mapOf(
                 "type" to "FeatureCollection",
                 "features" to if (highlight == null || highlight.lines.isEmpty()) emptyList() else listOf(
-                    mapOf("type" to "Feature", "properties" to mapOf("color" to (highlight.difficulty?.let { MapStyle.pisteColor(it) } ?: "#14182E")),
+                    mapOf("type" to "Feature", "properties" to mapOf("color" to (highlight.difficulty?.let { MapStyle.pisteColor(it) } ?: "#14284F")),
                         "geometry" to mapOf("type" to "MultiLineString", "coordinates" to highlight.lines.map { l -> l.map { listOf(it.longitude, it.latitude) } })),
                 ),
             ),

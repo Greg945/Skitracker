@@ -208,7 +208,7 @@ private fun AnimationCard(drill: Drill, goofy: Boolean) {
 /** Kleine Zeichnung mit ihrer Aussage darunter. */
 @Composable
 private fun DiagramTile(label: String, color: Color, modifier: Modifier, drawing: @Composable (Modifier) -> Unit) {
-    Column(modifier.background(AppColors.field, RoundedCornerShape(Radius.s)).padding(Spacing.s), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.background(AppColors.gradient(AppColors.field), RoundedCornerShape(Radius.s)).padding(Spacing.s), horizontalAlignment = Alignment.CenterHorizontally) {
         drawing(Modifier.fillMaxWidth().height(68.dp))
         Text(label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
     }

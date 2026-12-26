@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -154,14 +153,14 @@ fun ProfileScreen() {
     val totals = rememberSeasonTotals(router.seasonFilter)
     val technique = rememberTechniqueTotals(router.seasonFilter)
     val nav = navigator
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize()) {
         TabHeader(
             "Profil", router.profilePage,
             listOf(
                 TabOption(ProfilePage.ME, "Ich", Icons.Filled.Person),
                 TabOption(ProfilePage.CREW, "Crew", Icons.Filled.Groups),
             ),
-            { router.profilePage = it }, subtitle = crew.myName, doodle = router.profilePage.doodle, doodleBlob = AppColors.cobaltSoft,
+            { router.profilePage = it }, subtitle = crew.myName, doodle = router.profilePage.doodle,
         ) { RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) }, size = 40.dp) }
         when (router.profilePage) {
             ProfilePage.ME -> MePage(totals, technique, all.filter { !it.isActive })
@@ -172,12 +171,12 @@ fun ProfileScreen() {
 
 /** Runder Sticker mit Anfangsbuchstabe in der Farbe des Fahrers. */
 @Composable
-fun AvatarSticker(initial: String, color: String, size: Dp = 44.dp) {
+fun AvatarSticker(initial: String, color: String, size: Dp = 44.dp, ring: Color? = null) {
     val off = 2.5.dp
     Box(Modifier.size(size + off)) {
         Box(Modifier.offset(off, off).size(size).background(AppColors.hardShadow, CircleShape))
         Box(
-            Modifier.size(size).background(hexColor(color), CircleShape).border(Sticker.border, AppColors.outline, CircleShape),
+            Modifier.size(size).background(hexColor(color), CircleShape).border(if (ring == null) Sticker.border else 3.dp, ring ?: AppColors.outline, CircleShape),
             contentAlignment = Alignment.Center,
         ) { Text(initial, color = Color.White, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.ExtraBold) }
     }
@@ -197,9 +196,10 @@ private fun MePage(totals: SeasonTotals?, technique: TechniqueTotals?, allDays: 
     var name by remember(crew.myName) { mutableStateOf(crew.myName) }
     PageScroll {
         com.greg.skitracker.features.history.SeasonPicker(allDays)
-        AppCard {
+        AppCard(fill = AppColors.cobalt) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                AvatarSticker(crew.myName.firstOrNull()?.uppercase() ?: "?", crew.myColor, 72.dp)
+                // Weißer Ring: Die Farbe ist wählbar, auch Gletscherblau.
+                AvatarSticker(crew.myName.firstOrNull()?.uppercase() ?: "?", crew.myColor, 72.dp, ring = AppColors.onAccent)
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                     if (editing) {
                         BasicTextField(
@@ -207,15 +207,15 @@ private fun MePage(totals: SeasonTotals?, technique: TechniqueTotals?, allDays: 
                             textStyle = AppText.title.copy(color = AppColors.textPrimary),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = { c.crew.setName(name.trim().ifEmpty { "Ich" }); editing = false }),
-                            modifier = Modifier.fillMaxWidth().background(AppColors.field, RoundedCornerShape(Radius.s)).padding(Spacing.s),
+                            modifier = Modifier.fillMaxWidth().background(AppColors.gradient(AppColors.field), RoundedCornerShape(Radius.s)).padding(Spacing.s),
                         )
                     } else {
                         Row(Modifier.pressable { editing = true }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            Text(crew.myName, style = AppText.title, color = AppColors.textPrimary)
-                            Icon(Icons.Filled.Edit, "Name und Farbe ändern", tint = AppColors.textTertiary, modifier = Modifier.size(14.dp))
+                            Text(crew.myName, style = AppText.title, color = AppColors.onAccent)
+                            Icon(Icons.Filled.Edit, "Name und Farbe ändern", tint = AppColors.onAccent, modifier = Modifier.size(14.dp))
                         }
                     }
-                    Text(if (days == 1) "1 Skitag diesen Winter" else "$days Skitage diesen Winter", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                    Text(if (days == 1) "1 Skitag diesen Winter" else "$days Skitage diesen Winter", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.onAccent)
                 }
             }
             if (editing) {
@@ -225,7 +225,7 @@ private fun MePage(totals: SeasonTotals?, technique: TechniqueTotals?, allDays: 
                         val scale by animateFloatAsState(if (selected) 1.15f else 1f, label = "color")
                         Box(
                             Modifier.size(28.dp).scale(scale).background(hexColor(hex), CircleShape)
-                                .border(if (selected) 3.dp else 1.dp, AppColors.outline, CircleShape).pressable { c.crew.setColor(hex) },
+                                .border(if (selected) 3.dp else 1.dp, AppColors.onAccent, CircleShape).pressable { c.crew.setColor(hex) },
                         )
                     }
                 }
@@ -235,9 +235,9 @@ private fun MePage(totals: SeasonTotals?, technique: TechniqueTotals?, allDays: 
         TileGrid(
             2,
             listOf(
-                { m -> StatTile("Bergab", Format.altitude(totals?.descent ?: 0.0), m, icon = Icons.Filled.SouthEast) },
+                { m -> StatTile("Bergab", Format.altitude(totals?.descent ?: 0.0), m, icon = Icons.Filled.SouthEast, fill = AppColors.violetSoft) },
                 { m -> StatTile("Strecke", Format.distance(totals?.distance ?: 0.0), m, icon = Icons.Filled.Straighten) },
-                { m -> StatTile("Abfahrten", "${totals?.runs ?: 0}", m, icon = Icons.Filled.DownhillSkiing, chart = MiniChart.Dots(min(totals?.runs ?: 0, 14), 14)) },
+                { m -> StatTile("Abfahrten", "${totals?.runs ?: 0}", m, icon = Icons.Filled.DownhillSkiing, fill = AppColors.violetSoft, chart = MiniChart.Dots(min(totals?.runs ?: 0, 14), 14)) },
                 { m -> StatTile("Spitze", Format.speed(topSpeed), m, icon = Icons.Filled.Speed) },
             ),
         )

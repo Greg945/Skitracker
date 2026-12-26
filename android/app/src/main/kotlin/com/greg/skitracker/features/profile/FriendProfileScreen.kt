@@ -122,16 +122,16 @@ fun FriendProfileScreen(friendID: String) {
             stats.today(live.clock.takeIf { it > 0 } ?: (System.currentTimeMillis() / 1000.0))?.let { t ->
                 SectionTitle("Heute")
                 TileGrid(3, listOf(
-                    { m -> StatTile("Abfahrten", "${t.runs}", m) },
-                    { m -> StatTile("Bergab", Format.altitude(t.descent), m) },
+                    { m -> StatTile("Abfahrten", "${t.runs}", m, fill = AppColors.violetSoft) },
+                    { m -> StatTile("Bergab", Format.altitude(t.descent), m, fill = AppColors.violetSoft) },
                     { m -> StatTile("Spitze", Format.speed(t.topSpeed), m) },
                 ))
             }
             Text("Winter ${stats.season.name}", style = AppText.title, color = AppColors.textPrimary)
             TileGrid(2, buildList {
                 add { m -> StatTile("Skitage", "${stats.days}", m) }
-                add { m -> StatTile("Abfahrten", "${stats.runs}", m) }
-                add { m -> StatTile("Bergab", Format.altitude(stats.descent), m) }
+                add { m -> StatTile("Abfahrten", "${stats.runs}", m, fill = AppColors.violetSoft) }
+                add { m -> StatTile("Bergab", Format.altitude(stats.descent), m, fill = AppColors.violetSoft) }
                 add { m -> StatTile("Strecke", Format.distance(stats.distance), m) }
                 add { m -> StatTile("Spitze", Format.speed(stats.topSpeed), m) }
                 add { m -> StatTile("Pisten", "${stats.pistes} von ${stats.pisteTotal}", m) }

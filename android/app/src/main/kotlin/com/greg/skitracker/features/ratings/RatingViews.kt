@@ -328,7 +328,7 @@ private fun RatingEditor(key: String, title: String, onDismiss: () -> Unit) {
                 textStyle = AppText.headline.copy(color = AppColors.textPrimary, fontWeight = FontWeight.Normal),
                 modifier = Modifier.fillMaxWidth(),
                 decorationBox = { field ->
-                    Box(Modifier.fillMaxWidth().background(AppColors.field, RoundedCornerShape(Radius.m)).border(1.5.dp, AppColors.stroke, RoundedCornerShape(Radius.m)).padding(Spacing.m)) {
+                    Box(Modifier.fillMaxWidth().background(AppColors.gradient(AppColors.field), RoundedCornerShape(Radius.m)).border(1.5.dp, AppColors.stroke, RoundedCornerShape(Radius.m)).padding(Spacing.m)) {
                         if (note.isEmpty()) Text("Zum Beispiel: früh am Morgen am besten", color = AppColors.textTertiary)
                         field()
                     }

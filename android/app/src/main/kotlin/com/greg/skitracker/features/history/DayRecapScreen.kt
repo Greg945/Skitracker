@@ -100,7 +100,7 @@ fun DayRecapScreen(dayID: String) {
                 BigNumber(Format.altitude(day.descent).removeSuffix(" m"), "m")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                StatTile("Abfahrten", "${day.runCount}", Modifier.weight(1f))
+                StatTile("Abfahrten", "${day.runCount}", Modifier.weight(1f), fill = AppColors.violetSoft)
                 StatTile("Strecke", Format.distance(day.distance), Modifier.weight(1f))
                 StatTile("Spitze", Format.speed(day.maxSpeed), Modifier.weight(1f))
             }

@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.rememberScrollState
@@ -227,7 +226,7 @@ fun MountainScreen() {
     val router = c.router
     val resort = c.defaultResort
     val totals = withToday(rememberSeasonTotals())
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize()) {
         if (resort == null) {
             PageScroll { DoodleEmptyState(DoodleKind.PEAK_FLAG, "Keine Kartendaten", "Das Skigebiets-Paket fehlt.") }
             return@Column
@@ -239,7 +238,7 @@ fun MountainScreen() {
                 TabOption(MountainPage.PISTES, "Pisten & Lifte", Icons.Filled.SportsScore),
                 TabOption(MountainPage.NAVIGATE, "Navi", Icons.Filled.Navigation),
             ),
-            { router.mountainPage = it }, subtitle = resort.manifest.name, doodle = router.mountainPage.doodle, doodleBlob = AppColors.violetSoft,
+            { router.mountainPage = it }, subtitle = resort.manifest.name, doodle = router.mountainPage.doodle,
         ) { RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) }, size = 40.dp) }
         when (router.mountainPage) {
             MountainPage.OVERVIEW -> OverviewPage(resort, totals)
@@ -483,8 +482,8 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
 @Composable
 private fun LinkRow(title: String, detail: String, icon: ImageVector, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().pressable(onClick), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        Box(Modifier.size(36.dp).background(AppColors.cobaltSoft, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = AppColors.accentText, modifier = Modifier.size(20.dp))
+        Box(Modifier.size(36.dp).background(AppColors.gradient(AppColors.cobalt), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = AppColors.onAccent, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
@@ -707,8 +706,8 @@ private fun GoalList(goals: List<Destination>, status: ResortStatus?, planned: N
             ) {
                 Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
                     if (d.place != null || d.isLift) {
-                        Box(Modifier.size(30.dp).background(AppColors.cobaltSoft, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(if (d.isLift) Icons.Filled.Workspaces else Icons.Filled.Restaurant, null, tint = AppColors.accentText, modifier = Modifier.size(16.dp))
+                        Box(Modifier.size(30.dp).background(AppColors.gradient(AppColors.cobalt), CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(if (d.isLift) Icons.Filled.Workspaces else Icons.Filled.Restaurant, null, tint = AppColors.onAccent, modifier = Modifier.size(16.dp))
                         }
                     } else PisteDot(d.color, 16.dp)
                 }
@@ -914,8 +913,8 @@ private fun LiftsPage(resort: Resort, totals: SeasonTotals?) {
         AppCard(padding = Spacing.m) {
             for ((key, count) in rows) {
                 Row(Modifier.fillMaxWidth().pressable { nav.push(Screen.Element(key)) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                    Box(Modifier.size(30.dp).background(AppColors.cobaltSoft, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Workspaces, null, tint = AppColors.ink, modifier = Modifier.size(16.dp))
+                    Box(Modifier.size(30.dp).background(AppColors.gradient(AppColors.cobalt), CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Workspaces, null, tint = AppColors.onAccent, modifier = Modifier.size(16.dp))
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(resort.titleForGroup(key), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1)
@@ -1129,7 +1128,7 @@ fun PistePlanScreen(
                         val ring = (outer + inner) / 2
                         for (l in sunny) {
                             val c = Offset(dx + l.x.toFloat() * s, dy + l.y.toFloat() * s)
-                            drawCircle(AppColors.sun.copy(alpha = 0.72f), ring, c, style = Stroke(outer - inner))
+                            drawCircle(AppColors.sunMark.copy(alpha = 0.72f), ring, c, style = Stroke(outer - inner))
                             drawCircle(AppColors.ink, inner, c, style = Stroke(1.2.dp.toPx() / scale))
                             drawCircle(AppColors.ink, outer, c, style = Stroke(1.2.dp.toPx() / scale))
                         }

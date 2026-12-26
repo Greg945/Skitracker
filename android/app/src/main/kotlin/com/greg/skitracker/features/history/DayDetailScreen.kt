@@ -400,8 +400,8 @@ fun ElevationChart(samples: List<ElevationProfile.Sample>, cursor: ElevationProf
             drawLine(Color(SpeedScale.argb(b.speed)), Offset(x(a.distance), y(a.altitude)), Offset(x(b.distance), y(b.altitude)), strokeWidth = 3.dp.toPx())
         }
         for (j in jumps) ElevationProfile.nearestToIndex(samples, j)?.let {
-            drawCircle(Color(0xFF3EE0A8), 4.dp.toPx(), Offset(x(it.distance), y(it.altitude)))
-            drawCircle(Color(0xFF14182E), 4.dp.toPx(), Offset(x(it.distance), y(it.altitude)), style = Stroke(1.5.dp.toPx()))
+            drawCircle(AppColors.marker, 4.dp.toPx(), Offset(x(it.distance), y(it.altitude)))
+            drawCircle(AppColors.ink, 4.dp.toPx(), Offset(x(it.distance), y(it.altitude)), style = Stroke(1.5.dp.toPx()))
         }
         cursor?.let {
             drawLine(AppColors.textSecondary, Offset(x(it.distance), 0f), Offset(x(it.distance), size.height), strokeWidth = 1.dp.toPx())

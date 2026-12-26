@@ -247,7 +247,7 @@ fun SunDayBar(day: SunDay, now: Double, modifier: Modifier = Modifier) {
             day.shares.forEachIndexed { i, share ->
                 if (share > 0) {
                     val h = (plotH * share).toFloat()
-                    drawRect(AppColors.sun, Offset(i * w, plotH - h), Size(w + 0.5f, h))
+                    drawRect(AppColors.sunMark, Offset(i * w, plotH - h), Size(w + 0.5f, h))
                 }
             }
         }

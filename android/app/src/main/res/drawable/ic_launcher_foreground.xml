@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- App-Symbol wie iOS 4.3 (ios/Tools/make_app_icon.swift): weißer Berg auf Kobaltblau, violetter Gipfel dahinter,
-     mintgrüne Skispur, Rand in Tinte. Gezeichnet im 1024er-Raster von iOS, verkleinert auf die sichtbaren 72 dp der
-     Mitte; der Hintergrund (Kobalt) kommt aus @color/launcher_background. -->
+<!-- App-Symbol wie iOS 4.86 (ios/Tools/make_app_icon.swift): Skiplakat, weiß-eisblauer Gipfel vor roter Sonne. Gezeichnet im
+     1024er-Raster von iOS, verkleinert auf die sichtbaren 72 dp der Mitte und über den Rand hinaus verlängert; der
+     Nachthimmel kommt aus @color/launcher_background. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -12,36 +12,20 @@
         android:translateY="18"
         android:scaleX="0.0703125"
         android:scaleY="0.0703125">
-        <!-- Violetter Gipfel dahinter -->
+        <!-- Sonne -->
         <path
-            android:fillColor="#7B4DFF"
-            android:strokeColor="#14182E"
-            android:strokeWidth="30"
-            android:strokeLineJoin="round"
-            android:pathData="M-200,1100 L235,430 L700,1100 Z" />
-        <!-- Weißer Berg -->
+            android:fillColor="#D42A34"
+            android:pathData="M560,320 a190,190 0 1,0 380,0 a190,190 0 1,0 -380,0 Z" />
+        <!-- Gipfel -->
         <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M30,1120 L585,190 L1180,1120 Z" />
-        <group>
-            <clip-path android:pathData="M30,1120 L585,190 L1180,1120 Z" />
-            <!-- Schattenseite -->
-            <path
-                android:fillColor="#C9D3FF"
-                android:pathData="M585,190 L1180,1120 L830,1120 L745,760 L670,560 L640,380 Z" />
-            <!-- Skispur -->
-            <path
-                android:fillColor="#3EE0A8"
-                android:strokeColor="#14182E"
-                android:strokeWidth="30"
-                android:strokeLineJoin="round"
-                android:pathData="M585,300 C612,375 680,450 676,560 C671,690 523,740 548,850 C573,960 700,1040 790,1130 L390,1130 C335,1040 326,940 366,850 C419,730 598,690 604,560 C609,460 588,380 585,300 Z" />
-        </group>
-        <!-- Rand des Bergs -->
+            android:fillColor="#FBFDFF"
+            android:pathData="M-260,1300 L-260,1213 L150,610 L250,690 L480,200 L640,480 L710,430 L1258,1300 Z" />
+        <!-- Eisblaue Schattenseite -->
         <path
-            android:strokeColor="#14182E"
-            android:strokeWidth="30"
-            android:strokeLineJoin="round"
-            android:pathData="M30,1120 L585,190 L1180,1120 Z" />
+            android:fillColor="#A9CBE0"
+            android:pathData="M480,200 L640,480 L710,430 L1258,1300 L430,1300 L570,780 L450,640 L525,450 Z" />
+        <path
+            android:fillColor="#5F8FB8"
+            android:pathData="M640,480 L710,430 L1258,1300 L1230,1300 L830,800 Z" />
     </group>
 </vector>

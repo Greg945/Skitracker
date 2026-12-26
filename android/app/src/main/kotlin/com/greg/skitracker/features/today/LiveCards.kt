@@ -67,7 +67,7 @@ fun SpeedReadout(speed: Double, maxSpeed: Double, compact: Boolean = false) {
 /** Kasten mit hellem Grund innerhalb einer Karte. */
 @Composable
 fun InsetPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(AppColors.field).padding(Spacing.m)) { content() }
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(AppColors.gradient(AppColors.surface)).padding(Spacing.m)) { content() }
 }
 
 /** Technik live: Aufkantwinkel (Neigungsanzeige), G-Kraft, Tageswerte (wie `LiveTechniqueCard.swift`). */

@@ -41,9 +41,9 @@ import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.tracking.DaySummary
 import com.greg.skitracker.core.tracking.Segment
 
-/** Farbe einer Abfahrt: Piste (blau/rot/schwarz), sonst Violett. */
+/** Farbe einer Abfahrt: Piste (blau/rot/schwarz), sonst Gletscherblau. */
 fun runColor(run: Segment, resort: Resort?): Color =
-    run.primaryKey?.let { resort?.pisteForGroup(it) }?.difficulty?.color ?: AppColors.run
+    run.primaryKey?.let { resort?.pisteForGroup(it) }?.difficulty?.color ?: AppColors.queue
 
 /**
  * Ein Balken je Abfahrt (wie `RunsBarChart`): Höhe = Höhenmeter, Farbe = Piste. Antippen wählt eine Fahrt, nochmal
@@ -118,7 +118,7 @@ private fun legend(runs: List<Segment>, resort: Resort?): List<Triple<Color, Str
     }
     // Ohne Auswertung (`matches == null`, z. B. die laufende Abfahrt) ist die Piste offen, nicht „abseits“.
     val other = runs.count { it.matches != null } - out.sumOf { it.third }
-    if (other > 0) out += Triple(AppColors.run, "Abseits", other)
+    if (other > 0) out += Triple(AppColors.queue, "Abseits", other)
     return out
 }
 
@@ -133,9 +133,9 @@ fun DayTiles(segments: List<Segment>, distance: Double, descent: Double, maxSpee
     TileGrid(
         columns,
         listOf(
-            { m -> StatTile("Bergab", Format.altitude(descent), m, icon = Icons.Filled.SouthEast, chart = if (runs.size > 1) MiniChart.Bars(runs.map { it.descent }, runs.indices.maxByOrNull { runs[it].descent }) else null) },
+            { m -> StatTile("Bergab", Format.altitude(descent), m, icon = Icons.Filled.SouthEast, fill = AppColors.violetSoft, chart = if (runs.size > 1) MiniChart.Bars(runs.map { it.descent }, runs.indices.maxByOrNull { runs[it].descent }) else null) },
             { m -> StatTile("Strecke", Format.distance(distance), m, icon = Icons.Filled.Gesture, chart = if (cumulative.size > 2) MiniChart.Line(cumulative) else null) },
-            { m -> StatTile("Abfahrten", "${runs.size}", m, icon = Icons.Filled.DownhillSkiing, chart = MiniChart.Dots(runs.size, maxOf(runs.size, 10)), onClick = onOpenRuns) },
+            { m -> StatTile("Abfahrten", "${runs.size}", m, icon = Icons.Filled.DownhillSkiing, fill = AppColors.violetSoft, chart = MiniChart.Dots(runs.size, maxOf(runs.size, 10)), onClick = onOpenRuns) },
             { m ->
                 StatTile(
                     "Zeit", Format.hoursMinutes(time), m, icon = Icons.Filled.Schedule,

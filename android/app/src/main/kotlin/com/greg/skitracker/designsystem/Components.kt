@@ -87,7 +87,7 @@ fun Modifier.sticker(shape: Shape, fill: Color, offset: Dp = Sticker.offset, pre
         val o = if (pressed) 1.dp.toPx() else offset.toPx()
         val outline = shape.createOutline(size, layoutDirection, this)
         translate(o, o) { drawOutline(outline, AppColors.hardShadow) }
-    }.background(fill, shape).border(Sticker.border, AppColors.outline, shape)
+    }.background(AppColors.gradient(fill), shape).border(Sticker.border, AppColors.outline, shape)
 
 /** Abschnittsüberschrift. */
 @Composable
@@ -101,11 +101,11 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composa
 
 /** Eine Zahl mit Beschriftung. */
 @Composable
-fun Stat(label: String, value: String, modifier: Modifier = Modifier, icon: ImageVector? = null, tint: Color = AppColors.textPrimary) {
+fun Stat(label: String, value: String, modifier: Modifier = Modifier, icon: ImageVector? = null, tint: Color = AppColors.textPrimary, labelColor: Color = AppColors.textSecondary) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             if (icon != null) Icon(icon, null, Modifier.size(14.dp), tint = AppColors.textTertiary)
-            Text(label, style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = labelColor, maxLines = 1)
         }
         Text(value, style = AppText.metricSmall, color = tint, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
@@ -124,11 +124,11 @@ fun StatGrid(items: List<Pair<String, String>>, columns: Int = 3, modifier: Modi
     }
 }
 
-/** Hauptaktion: Kobalt-Kapsel als Sticker, drückt sich beim Antippen in den Schatten. */
+/** Hauptaktion: rote Kapsel als Sticker, drückt sich beim Antippen in den Schatten. */
 @Composable
 fun PrimaryButton(
     text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true,
-    fill: Color = AppColors.cobalt, onClick: () -> Unit,
+    fill: Color = AppColors.violet, onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
