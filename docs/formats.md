@@ -133,7 +133,8 @@ Minuten ab Mitternacht Ortszeit.
 `<id>.restaurants.json` (seit Android 4.90 Build 139.3, darf fehlen, liegt vorerst in `android/app/src/main/assets/Resorts/<id>/`): Infos und
 Speisekarten zu den Orten mit `kind` = `hut`, `{"asOf": …, "restaurants": [{"id": "way/1", "summary": …, "service": ["table", "self"],
 "mood": "party", "moodNote": …, "season": …, "hours": …, "kitchen": …, "phone": …, "web": …, "source": …, "specialties": […],
-"menu": {"url": …, "currency": "EUR", "note": …, "sections": [{"title": …, "items": [{"name": …, "price": 21, "note": …}]}]}}]}`. `id` wie in
+"menu": {"url": …, "currency": "EUR", "note": …, "sections": [{"title": …, "items": [{"name": …, "price": 21, "note": …}]}]}}]}`. `menu.euro` (seit Android 4.91 Build 140.2, sonst 1) = so viele Euro
+zählt eine Einheit von `currency`. Kindergerichte stehen in einem Abschnitt, dessen Titel mit „Kinder“ beginnt. `id` wie in
 `pois.json`, `mood` = `calm`, `lively` oder `party`. Pflicht sind nur `id`, `summary` und `source`.
 Die Dateien sind plattformneutral. Android nutzt dieselben Dateien (beim ersten Sync entscheiden: aus
 `ios/` mit einbinden oder nach `shared/` verschieben).

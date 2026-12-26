@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.greg.skitracker.app.AppRouter.RestaurantFilter
+import com.greg.skitracker.app.AppRouter.RestaurantSort
 import com.greg.skitracker.app.Screen
 import com.greg.skitracker.app.container
 import com.greg.skitracker.app.navigator
@@ -98,9 +99,10 @@ fun RestaurantsScreen() {
     val me = rememberMyLocation(context)?.takeIf { resort?.manifest?.contains(it) == true }
     val all = remember(c) { c.places.mapNotNull { p -> c.restaurants[p.id]?.let { p to it } } }
     val query = router.restaurantQuery
+    val bySchnitzel = router.restaurantSort == RestaurantSort.SCHNITZEL
     val shown = all.filter { (p, r) -> router.restaurantFilter.accepts(r) && r.matches(query, p.title) }
         .map { (p, r) -> Triple(p, r, me?.let { GeoMath.distance(it, p.point) }) }
-        .sortedWith(compareBy({ it.third ?: 0.0 }, { it.first.title }))
+        .sortedWith(compareBy({ if (bySchnitzel) it.second.schnitzelIndex ?: Double.MAX_VALUE else 0.0 }, { it.third ?: 0.0 }, { it.first.title }))
     Column(Modifier.fillMaxSize().imePadding()) {
         ScreenHeader("Restaurants", onBack = { nav.pop() })
         Column(
@@ -119,8 +121,19 @@ fun RestaurantsScreen() {
                 listOf(RestaurantFilter.ALL to "Alle", RestaurantFilter.MENU to "Mit Karte", RestaurantFilter.PARTY to "Après-Ski", RestaurantFilter.CALM to "Gemütlich"),
                 { router.restaurantFilter = it },
             )
+            GroupPicker(
+                router.restaurantSort,
+                listOf(RestaurantSort.NEAREST to if (me != null) "Nächste zuerst" else "Nach Name", RestaurantSort.SCHNITZEL to "Schnitzelindex"),
+                { router.restaurantSort = it },
+            )
+            if (bySchnitzel) Text("Günstigstes Schnitzel mit Pommes auf der Karte, ohne Kinderteller. Franken sind in Euro umgerechnet.", fontSize = 13.sp, color = AppColors.textSecondary)
             if (shown.isEmpty()) Text("Nichts gefunden. Nicht jedes Restaurant veröffentlicht seine Speisekarte.", color = AppColors.textSecondary)
-            for ((place, restaurant, distance) in shown) RestaurantCard(place, restaurant, distance, query) { nav.push(Screen.Restaurant(place.id)) }
+            val firstUnknown = if (bySchnitzel) shown.firstOrNull { it.second.schnitzelIndex == null } else null
+            for (entry in shown) {
+                val (place, restaurant, distance) = entry
+                if (entry === firstUnknown) SectionTitle("Schnitzelpreis unbekannt")
+                RestaurantCard(place, restaurant, distance, query) { nav.push(Screen.Restaurant(place.id)) }
+            }
             Text((if (me != null) "Entfernung in Luftlinie. " else "") + "Angaben vor allem von den Seiten der Restaurants und Bergbahnen, Stand 26.12.2026.", fontSize = 11.sp, color = AppColors.textTertiary)
         }
     }
@@ -141,6 +154,7 @@ private fun RestaurantCard(place: ResortPlace, r: ResortRestaurant, distance: Do
         if (r.mood != null || r.menu != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             r.mood?.let { StickerChip(it.title, fill = it.fill) }
             if (r.menu != null) StickerChip("Speisekarte", Icons.AutoMirrored.Filled.MenuBook, Color.White)
+            r.schnitzelIndexText?.let { StickerChip("Schnitzel $it") }
         }
         val hits = r.dishes(query)
         if (hits.isEmpty()) {
@@ -197,6 +211,7 @@ fun RestaurantScreen(id: String) {
             } else {
                 SectionTitle("Speisekarte")
                 Text(menu.note, fontSize = 13.sp, color = AppColors.textSecondary)
+                r.schnitzelIndexText?.let { AppCard { ValueRow("Schnitzelindex", it) } }
                 for ((i, section) in menu.sections.withIndex()) FoldCard(section.title, "${section.items.size}", initiallyOpen = i == 0) {
                     section.items.forEachIndexed { k, dish ->
                         if (k > 0) HorizontalDivider(color = AppColors.stroke)

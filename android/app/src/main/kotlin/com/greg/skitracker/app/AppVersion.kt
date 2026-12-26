@@ -11,7 +11,7 @@ object AppVersion {
     const val NUMBER = "4.91"
     const val BUILD = 140
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 1
+    const val PATCH = 2
     const val DATE = "26.12.2026"
 
     /** Neuerungen einer Version. */
@@ -32,6 +32,8 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.91: Restaurants: Der Schnitzelindex zeigt, was das günstigste Schnitzel mit Pommes kostet, und sortiert die Liste danach",
+        "4.91: Restaurants: „Webseite“ öffnet die deutsche Seite",
         "Wie iOS 4.91: Bestzeit, Krone und Durchschnitte einer Piste zählen nur noch, wenn du sie fast ganz gefahren bist (mindestens 80 %)",
         "4.90: Neu unter Berg → Übersicht: Restaurants mit Speisekarten, Öffnungszeiten und wo es wegen Après-Ski laut wird, auch ohne Netz",
         "4.90: Kartenmenü: „Standort“ fährt jetzt sofort zu dir, auch wenn das Handy still liegt",

@@ -54,9 +54,10 @@ class AppRouter {
     var seasonFilter by mutableStateOf<com.greg.skitracker.core.analysis.SeasonFilter>(com.greg.skitracker.core.analysis.SeasonFilter.Latest)
     /** Unter „Pisten & Lifte“: Lifte statt Pisten. */
     var showsLifts by mutableStateOf(false)
-    /** Suche, Filter und Stelle der Restaurantliste, damit sie nach einem Blick in die Speisekarte noch stimmen. */
+    /** Suche, Filter, Reihenfolge und Stelle der Restaurantliste, damit sie nach einem Blick in die Speisekarte noch stimmen. */
     var restaurantQuery by mutableStateOf("")
     var restaurantFilter by mutableStateOf(RestaurantFilter.ALL)
+    var restaurantSort by mutableStateOf(RestaurantSort.NEAREST)
     val restaurantScroll = androidx.compose.foundation.ScrollState(0)
     /** Ziel, das ein anderer Bildschirm für „Navi“ vorgibt (z. B. „Hinführen“ zur nächsten Piste). */
     var pendingGoal by mutableStateOf<com.greg.skitracker.core.routing.NavigationService.Goal?>(null)
@@ -82,6 +83,9 @@ class AppRouter {
     }
 
     enum class RestaurantFilter { ALL, MENU, PARTY, CALM }
+
+    /** NEAREST gilt nur im Skigebiet, sonst nach Name. */
+    enum class RestaurantSort { NEAREST, SCHNITZEL }
 
     enum class HistoryPage(val doodle: DoodleKind) {
         DAYS(DoodleKind.SQUIGGLE), BEST(DoodleKind.STAR)

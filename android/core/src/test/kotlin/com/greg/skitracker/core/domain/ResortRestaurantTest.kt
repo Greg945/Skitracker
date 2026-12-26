@@ -4,6 +4,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Die mitgelieferte Restaurantliste von Ischgl gegen die Orte auf der Karte. */
@@ -42,6 +43,38 @@ class ResortRestaurantTest {
         assertFalse(hut.matches("Pizza", "Alm"))
         assertEquals(1, hut.dishes("KAISER").size)
         assertTrue(hut.dishes(" ").isEmpty())
+    }
+
+    @Test
+    fun schnitzelIndexIsTheCheapestAdultSchnitzelWithFries() {
+        fun dish(name: String, price: Double?, note: String? = null) = ResortRestaurant.Dish(name, price, note)
+        fun hut(euro: Double, vararg dishes: ResortRestaurant.Dish) = ResortRestaurant("x", "", source = "", menu = ResortRestaurant.Menu(
+            "https://x", "CHF", "", listOf(
+                ResortRestaurant.Section("Fleisch", dishes.toList()),
+                ResortRestaurant.Section("Kinder", listOf(dish("Kleines Schnitzel mit Pommes", 12.0))),
+            ), euro))
+        val hut = hut(1.08, dish("Wiener Schnitzel", 39.0, "mit Pommes frites"), dish("Schweineschnitzel mit Pommes", 32.0),
+            dish("Schnitzel", 20.0, "mit Kartoffeln"), dish("Schnitzel mit Pommes", null), dish("Burger", 15.0, "mit Pommes"))
+        assertEquals("Schweineschnitzel mit Pommes", hut.schnitzel?.name)
+        assertEquals(34.56, hut.schnitzelIndex!!, 0.001)
+        assertEquals("ca. 35 €", hut.schnitzelIndexText)
+        assertEquals("28,50 €", hut(1.0, dish("Schnitzel mit Pommes", 28.5)).schnitzelIndexText)
+        assertNull(hut(1.0, dish("Burger", 15.0, "mit Pommes")).schnitzelIndex)
+        assertNull(ResortRestaurant("x", "", source = "").schnitzelIndexText)
+    }
+
+    @Test
+    fun everyMenuInIschglHasASchnitzelIndex() {
+        val index = restaurants.filter { it.menu != null }.associate { it.id to it.schnitzelIndexText }
+        assertEquals(mapOf(
+            "way/51031836" to "37 €", "way/51031829" to "32 €", "node/247908421" to "32 €", "node/249309600" to "32 €",
+            "way/246634811" to "32 €", "way/138957834" to "34 €", "node/14078067771" to "ca. 35 €",
+        ), index)
+    }
+
+    @Test
+    fun pagesOpenInGerman() {
+        assertTrue(restaurants.flatMap { listOfNotNull(it.web, it.source) }.none { "/en/" in it })
     }
 
     @Test

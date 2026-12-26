@@ -11,6 +11,14 @@ wird (Gregs Wunsch vom 26.12.2026). Funktioniert ohne Netz.
 - Die Liste hat dieselben Hütten wie die Karte (`<id>.pois.json`). Im Skigebiet steht die nächste oben (Luftlinie), sonst nach Name.
 - Suche über Name, Spezialität und Gericht. Passen Gerichte, zeigt die Karte bis zu drei davon mit Preis.
 - Filter: Alle, Mit Karte (Speisekarte da), Après-Ski (lebhaft oder laut), Gemütlich. Suche, Filter und Stelle bleiben beim Zurückgehen.
+- **Schnitzelindex** (seit Build 140.2, Gregs Wunsch): Preis des günstigsten Schnitzels mit Pommes auf der Karte. Er steht als Schild „Schnitzel 32 €“
+  in der Liste und auf der Seite. Umschalter unter den Filtern: „Nächste zuerst“ (außerhalb „Nach Name“) oder „Schnitzelindex“ (günstigstes oben,
+  bei Gleichstand nach Entfernung bzw. Name). Häuser ohne bekannten Preis stehen darunter unter „Schnitzelpreis unbekannt“.
+  - Zählt: Name enthält „Schnitzel“, Pommes stehen in Name oder Hinweis. Zählt nicht: Kinderteller (Abschnitt „Kinder…“), Cordon bleu, Schnitzel mit
+    anderer Beilage, Gedeck.
+  - Franken werden über `menu.euro` in Euro verglichen: Sattel verlangt in Euro dieselben Zahlen (1), bei der Schmuggler-Alm gilt der EZB-Kurs vom
+    24.12.2026 (1,08), dort steht „ca.“ davor und der Preis ist auf ganze Euro gerundet.
+- „Webseite“ öffnet immer die deutsche Seite.
 - Eine Seite zeigt: Stimmung mit Begründung, Bedienung oder Selbstbedienung, Zeiten, Saison, „Hierhin navigieren“, Speisekarte nach
   Abschnitten zum Aufklappen, Telefon, Webseite.
 - **Stimmung**: „Gemütlich“, „Lebhaft“, „Laut, Après-Ski“. Sie kommt aus den Beschreibungen der Häuser und aus Reiseberichten, nicht aus einer
@@ -29,4 +37,5 @@ wird (Gregs Wunsch vom 26.12.2026). Funktioniert ohne Netz.
 Keine geplant. Beim Sync die Datendatei zu den anderen nach `ios/Skitracker/Resources/Resorts/ischgl/` verschieben, Android liest sie dort mit.
 
 ## Tests
-Android `ResortRestaurantTest`: jede Hütte der Karte hat einen Eintrag, Preise und Links sind plausibel, Suche.
+Android `ResortRestaurantTest`: jede Hütte der Karte hat einen Eintrag, Preise und Links sind plausibel, Suche, Schnitzelindex (Regeln und die sieben
+Werte von Ischgl), keine englischen Seiten.

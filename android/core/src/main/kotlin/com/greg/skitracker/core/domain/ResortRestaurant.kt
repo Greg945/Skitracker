@@ -37,15 +37,37 @@ data class ResortRestaurant(
     enum class Mood { @SerialName("calm") CALM, @SerialName("lively") LIVELY, @SerialName("party") PARTY }
 
     @Serializable
-    data class Menu(val url: String, val currency: String, val note: String, val sections: List<Section>)
+    data class Menu(
+        val url: String,
+        val currency: String,
+        val note: String,
+        val sections: List<Section>,
+        /** So viele Euro zählt eine Einheit von [currency]: der Kurs, oder 1, wenn das Haus in Euro dieselben Zahlen verlangt. */
+        val euro: Double = 1.0,
+    )
 
     @Serializable
-    data class Section(val title: String, val items: List<Dish>)
+    data class Section(val title: String, val items: List<Dish>) {
+        val isForKids: Boolean get() = title.startsWith("Kinder")
+    }
 
     @Serializable
     data class Dish(val name: String, val price: Double? = null, val note: String? = null)
 
     val dishes: List<Dish> get() = menu?.sections.orEmpty().flatMap { it.items }
+
+    /** Günstigstes Schnitzel mit Pommes auf der Karte, ohne Kinderteller. null = keins bekannt. */
+    val schnitzel: Dish?
+        get() = menu?.sections.orEmpty().filter { !it.isForKids }.flatMap { it.items }
+            .filter { it.price != null && it.name.contains("Schnitzel", ignoreCase = true) && "${it.name} ${it.note}".contains("Pommes", ignoreCase = true) }
+            .minByOrNull { it.price!! }
+
+    /** Schnitzelindex: Preis von [schnitzel] in Euro, damit sich Häuser in Österreich und der Schweiz vergleichen lassen. */
+    val schnitzelIndex: Double? get() = schnitzel?.price?.let { it * menu!!.euro }
+
+    /** „32 €“, umgerechnet und gerundet „ca. 35 €“. */
+    val schnitzelIndexText: String?
+        get() = schnitzelIndex?.let { if (menu!!.euro == 1.0) price(it, "EUR") else "ca. ${price(Math.round(it).toDouble(), "EUR")}" }
 
     /** Gerichte zur Suche. Groß- und Kleinschreibung zählt nicht. */
     fun dishes(query: String): List<Dish> = query.trim().let { q -> if (q.isEmpty()) emptyList() else dishes.filter { it.name.contains(q, ignoreCase = true) } }
