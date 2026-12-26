@@ -60,6 +60,7 @@ data class RiderState(
     /** Blickrichtung wie [yaw]. */
     val look: Double,
     val sit: Double,
+    /** Oberkörper: 1 liegt auf dem Rücken, unter 0 kippt er nach vorne. */
     val recline: Double,
     val tuck: Double,
     /** Knie im Schnee: 0 stehend, 1 kniend. */
