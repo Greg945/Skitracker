@@ -235,7 +235,7 @@ fun FoldCard(title: String, summary: String? = null, initiallyOpen: Boolean = fa
 
 /**
  * Alle Kartenknöpfe hinter einem einzigen Knopf (wie `MapMenu` auf iOS): Antippen fährt die Leiste nach unten aus, noch
- * einmal antippen schließt sie. Sie liegt über allem darunter und verschiebt nichts.
+ * einmal antippen schließt sie. Sie liegt über allem darunter und verschiebt nichts; „Heute“ macht die Tafel solange klein.
  */
 @Composable
 fun MapMenu(isOpen: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, buttons: List<@Composable () -> Unit>) {

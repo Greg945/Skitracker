@@ -33,7 +33,7 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
   bleibt der Ausschnitt. Vorher stand er manchmal in voller Größe am oberen Rand, und man sah nur Himmel.
 - **Kartenmenü** (seit 4.89): rechts steht nur noch ein Knopf. Antippen fährt eine Leiste nach unten aus: Standort, Restaurants, WCs, Sonne,
   Skitag wählen, Vollbild (Pistenplan: Standort, Sonne, Vollbild). Eingeschaltete Ebenen sind farbig gefüllt. Offen liegt sie über Tafel und Navigationsleiste
-  und verschiebt nichts. Sie schließt sich mit dem Kreuz, beim Öffnen eines Blatts, bei Vollbild und beim Wechsel zwischen Karte und Pistenplan. Der Notfall-Knopf
+  und verschiebt nichts. Android macht die Tafel solange klein, damit das Menü ihren Text nicht verdeckt (seit 4.90 Build 139.1, iOS ⏳). Sie schließt sich mit dem Kreuz, beim Öffnen eines Blatts, bei Vollbild und beim Wechsel zwischen Karte und Pistenplan. Der Notfall-Knopf
   bleibt absichtlich daneben, damit er immer sofort erreichbar ist.
 - **Knöpfe bis 4.88**: Standort, Sonne, Skitag wählen und Vollbild stehen rechts in einer gemeinsamen Leiste, oben nur Umschalter und
   Zahnrad, links Notfall und Sonnen-Hinweis. Eine hohe Tafel (große Schrift, kleines iPhone) wird scrollbar, und die Leiste zeigt nur die Knöpfe,

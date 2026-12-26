@@ -548,6 +548,7 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
     var route by remember { mutableStateOf<SkiRoute?>(null) }
     var planning by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var failedGoal by remember { mutableStateOf<String?>(null) }
     var failedTour by remember { mutableStateOf(false) }
     val status by c.resortStatus.status.collectAsState()
     LaunchedEffect(Unit) { c.resortStatus.refresh() }
@@ -563,7 +564,14 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
             planning = false
             route = r
             failed = r == null
-            if (r == null) goal = null
+            if (r == null) {
+                goal = null
+                failedGoal = when (new) {
+                    is NavigationService.Goal.Group -> resort.titleForGroup(new.key)
+                    is NavigationService.Goal.Point -> new.title
+                    is NavigationService.Goal.Tour -> null
+                }
+            }
         }
     }
     fun plan(key: String) = plan(NavigationService.Goal.Group(key))
@@ -573,7 +581,7 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
             val found = c.navigation.nearest(c.places.filter { it.kind == kind }.map { NavigationService.Place(it.point, it.title) }, start, resort)
             if (goal != null) return@launch   // inzwischen selbst ein Ziel angetippt
             planning = false
-            goal = found?.first; route = found?.second; failed = found == null
+            goal = found?.first; route = found?.second; failed = found == null; failedGoal = null
         }
     }
     /** So viele neue Pisten wie möglich in 1 bis 3 Stunden (iOS 4.24). */
@@ -660,7 +668,7 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
                 }
                 if (query.isNotEmpty()) Icon(Icons.Filled.Cancel, "Suche löschen", tint = AppColors.textTertiary, modifier = Modifier.pressable { query = "" })
             }
-            if (failed) Banner(if (failedTour) "In dieser Zeit geht sich keine neue Piste aus. Probier mehr Zeit oder ein anderes Können." else "Kein Weg gefunden. Probier ein anderes Können.", AppColors.danger, Icons.Filled.Warning)
+            if (failed) Banner(if (failedTour) "In dieser Zeit geht sich keine neue Piste aus. Probier mehr Zeit oder ein anderes Können." else "Kein Weg ${failedGoal?.let { "zu „$it“ " } ?: ""}gefunden. Probier ein anderes Können.", AppColors.danger, Icons.Filled.Warning)
             if (query.isEmpty() && undriven.isNotEmpty()) AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     Icon(Icons.Filled.Flag, null, tint = AppColors.textPrimary, modifier = Modifier.size(16.dp))

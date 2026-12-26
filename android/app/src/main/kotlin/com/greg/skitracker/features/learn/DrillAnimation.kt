@@ -50,6 +50,9 @@ private const val ARROW_FROM = 14
 /** Ab dieser Neigung in Grad zeigt ein Pfeil, wo das Tal ist. */
 private const val SLOPE_FROM = 3.0
 
+/** Nose und belasteter Schuh: kräftiges Grün, auf weißem Board und Schnee sofort zu sehen und keine Kantenfarbe. */
+private val noseGreen = Color(0xFF14A06B)
+
 /** Ab hier steht das Gewicht deutlich auf einem Fuß. */
 internal const val LOADED = 0.35
 
@@ -359,7 +362,7 @@ private fun DrawScope.rider(camera: Camera, p: RiderPose, s: RiderState, scale: 
         val whole = outlineOf(-1.0, 1.0)
         drawPath(whole, AppColors.ink, style = Stroke(meters(0.03) + 2 * outline, join = StrokeJoin.Round))
         drawPath(whole, AppColors.surface)
-        drawPath(outlineOf(straight - 0.05, 1.0), AppColors.marker)
+        drawPath(outlineOf(straight - 0.05, 1.0), noseGreen)
         if (s.engaged != RiderState.Edge.FLAT) {
             val side = if (s.engaged == RiderState.Edge.TOE) half else -half
             drawLine(s.engaged.color, camera.point(p.onBoard(straight, side)), camera.point(p.onBoard(-straight, side)), 4.5.dp.toPx(), StrokeCap.Round)
@@ -374,9 +377,9 @@ private fun DrawScope.rider(camera: Camera, p: RiderPose, s: RiderState, scale: 
         // Der Schuh, auf dem das Gewicht steht, leuchtet.
         val loaded = if (front) s.weight > LOADED else s.weight < -LOADED
         val sole = ankle - p.boardUp * 0.03
-        limb(0.11, if (loaded) AppColors.marker else AppColors.ink, sole - foot * 0.07, sole + foot * 0.14)
+        limb(0.11, if (loaded) noseGreen else AppColors.ink, sole - foot * 0.07, sole + foot * 0.14)
         limb(0.13, color, ankle + (knee - ankle) * 0.25, knee, hip)
-        limb(0.12, if (loaded) AppColors.marker else AppColors.ink, ankle, ankle + (knee - ankle) * 0.35)
+        limb(0.12, if (loaded) noseGreen else AppColors.ink, ankle, ankle + (knee - ankle) * 0.35)
     }
 
     val parts = listOf(
@@ -488,7 +491,7 @@ internal fun PressureDiagram(motion: RiderMotion, time: () -> Float, sides: Side
         val line = 1.5.dp.toPx()
         drawRoundRect(AppColors.surface, Offset(left, top), Size(w, h), radius)
         clipRect(if (nose < 0) left else left + w - h / 2, top, if (nose < 0) left + h / 2 else left + w, top + h) {
-            drawRoundRect(AppColors.marker, Offset(left, top), Size(w, h), radius)
+            drawRoundRect(noseGreen, Offset(left, top), Size(w, h), radius)
         }
         drawRoundRect(AppColors.ink, Offset(left, top), Size(w, h), radius, style = Stroke(line))
         // Von oben gesehen liegen die Zehen bei Regular rechts von der Fahrtrichtung, bei Goofy links.

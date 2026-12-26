@@ -761,7 +761,7 @@ private fun NavRow(title: String, icon: ImageVector, tint: Color, value: String?
         IconBadge(icon, tint)
         Spacer(Modifier.width(Spacing.m))
         Text(title, color = AppColors.textPrimary, modifier = Modifier.weight(1f))
-        value?.let { Text(it, color = AppColors.textSecondary, style = MaterialTheme.typography.bodyMedium) }
+        value?.let { Text(it, Modifier.padding(start = Spacing.m), color = AppColors.textSecondary, style = MaterialTheme.typography.bodyMedium) }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = AppColors.textTertiary)
     }
 }

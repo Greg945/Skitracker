@@ -36,6 +36,8 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 | Sensor-Labor (`ios/Skitracker/Features/SensorLab/`) | iOS → Android | Einzelsensoren mit Kurven und CSV-Export, reines Entwickler-Werkzeug. Bei Bedarf nachziehen. |
 | Replay-Diagnose (`ios/Skitracker/Features/Debug/SensorDebugView.swift`) | iOS → Android | Replays lassen sich über den Testmodus abspielen; die eigene Diagnose-Ansicht fehlt. |
 | Navi-Start per Tipp auf die Karte (iOS 4.2, `559df90`) | iOS → Android | Android wählt den Start aus einer Liste (Stationen, Piste oben, Hütte). Der Tipp auf die Karte öffnet dort das Pisten-Blatt. |
+| Tafel klein, solange das Kartenmenü offen ist (Android 4.90, Build 139.1) | Android → iOS | Auf iOS liegt das Menü noch über der Tafel (`TodayView.swift`, `MapMenu.swift`). |
+| „Kein Weg zu … gefunden“ nennt das Ziel (Android 4.90, Build 139.1) | Android → iOS | `MountainView.swift`, bisher nur „Kein Weg gefunden“. |
 | Snowboard lernen (`docs/features/learn-snowboard.md`, `95e6321` bis `e4b5a58`) | Android → iOS | Bleibt vorerst nur auf Android (Gregs Entscheidung vom 26.12.2026). Kommt auf iOS, wenn er es sagt. |
 
 ## Bewusst nicht übernommen

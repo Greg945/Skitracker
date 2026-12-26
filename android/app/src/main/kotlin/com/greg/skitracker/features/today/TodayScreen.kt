@@ -247,10 +247,11 @@ fun TodayScreen() {
             Box(Modifier.fillMaxSize().background(AppColors.skyLow))
         }
 
-        // Obere Leiste, darunter die Führung der Navigation. Ausgefahren liegt das Kartenmenü auch über einer hohen Tafel.
+        // Obere Leiste, darunter die Führung der Navigation. Das ausgefahrene Kartenmenü liegt darüber.
         Column(Modifier.fillMaxWidth().zIndex(if (menuOpen) 1f else 0f).statusBarsPadding()) {
         val full = c.router.fullscreen
-        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.l).padding(top = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+        // Feste Höhe: Ohne Zahnrad (Blatt offen, Vollbild) rutscht darunter nichts hoch.
+        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.l).padding(top = Spacing.s).heightIn(min = 44.dp + Sticker.offset), verticalAlignment = Alignment.CenterVertically) {
             if (resort != null) Box(Modifier.width(250.dp).background(AppColors.surface, CircleShape).border(Sticker.border, AppColors.outline, CircleShape)) {
                 GroupPicker(c.router.mapMode, listOf(AppRouter.MapMode.MAP to "Karte", AppRouter.MapMode.PLAN to "Pistenplan"), { c.router.mapMode = it })
             }
@@ -314,7 +315,9 @@ fun TodayScreen() {
         LaunchedEffect(live.isRecording) { c.router.fullscreen = false }
         // Zeitregler der Sonne und Tafel
         if (!c.router.fullscreen && element == null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-        SunTimePanel(Modifier.fillMaxWidth().padding(horizontal = Spacing.m))
+        // Offenes Kartenmenü: Tafel klein und Zeitregler weg, damit das Menü nichts verdeckt. Danach ist beides wieder wie vorher.
+        val small = minimized || menuOpen
+        if (!menuOpen) SunTimePanel(Modifier.fillMaxWidth().padding(horizontal = Spacing.m))
         Surface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s)
                 .pointerInput(Unit) {
@@ -322,8 +325,8 @@ fun TodayScreen() {
                     detectVerticalDragGestures(
                         onDragStart = { total = 0f },
                         onDragEnd = {
-                            if (total > 40) minimized = true
-                            if (total < -40) minimized = false
+                            if (total > 40) { minimized = true; menuOpen = false }
+                            if (total < -40) { minimized = false; menuOpen = false }
                         },
                     ) { _, dy -> total += dy }
                 },
@@ -333,12 +336,12 @@ fun TodayScreen() {
         ) {
             Column(Modifier.background(AppColors.gradient(AppColors.cobaltSoft)).padding(Spacing.m).animateContentSize(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 // Griff: Tippen klappt die Tafel ein.
-                Box(Modifier.fillMaxWidth().height(14.dp).clickable { minimized = !minimized }, contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(14.dp).clickable { minimized = !small; menuOpen = false }, contentAlignment = Alignment.Center) {
                     Box(Modifier.size(width = 36.dp, height = 5.dp).clip(RoundedCornerShape(50)).background(AppColors.quiet.copy(alpha = 0.5f)))
                 }
-                if (minimized) {
+                if (small) {
                     MostUrgentNote(live, c.resortError)
-                    if (live.isRecording && !finishing) CompactLive(live) { minimized = false } else Controls(live, expanded, { expanded = !expanded }, { confirmStop = true })
+                    if (live.isRecording && !finishing) CompactLive(live) { minimized = false; menuOpen = false } else Controls(live, expanded, { expanded = !expanded }, { confirmStop = true })
                 } else {
                     val content: @Composable () -> Unit = {
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {

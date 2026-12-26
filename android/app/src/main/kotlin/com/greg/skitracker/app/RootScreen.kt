@@ -3,6 +3,8 @@ package com.greg.skitracker.app
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -83,6 +85,8 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
         } else {
             Scaffold(
                 containerColor = AppColors.page,
+                // Oben reichen Karte und Köpfe bis unter die Statusleiste, den Abstand halten sie selbst (`statusBarsPadding`).
+                contentWindowInsets = WindowInsets.navigationBars,
                 bottomBar = {
                     if (!(router.fullscreen && router.tab == AppTab.Today)) NavigationBar(containerColor = AppColors.surfaceRaised) {
                         AppTab.entries.forEach { tab ->

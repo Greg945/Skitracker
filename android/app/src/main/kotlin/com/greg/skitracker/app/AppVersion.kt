@@ -11,7 +11,7 @@ object AppVersion {
     const val NUMBER = "4.90"
     const val BUILD = 139
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 0
+    const val PATCH = 1
     const val DATE = "26.12.2026"
 
     /** Neuerungen einer Version. */
@@ -32,6 +32,9 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.90: Das offene Kartenmenü verdeckt die Tafel nicht mehr, und die farbigen Köpfe reichen bis unter die Statusleiste",
+        "4.90: Snowboard lernen: Die Spitze vom Board und der belastete Schuh sind wieder kräftig grün",
+        "4.90: Findet die Navi keinen Weg, steht dabei, zu welchem Ziel",
         "4.90: Gleicher Stand wie iOS 4.90. Beim Sturz-Hinweis steht keine Warnung mehr, dass der Standort alt ist",
         "Wie iOS 4.89: Nach „Skitag beenden“ läuft die Auswertung im Hintergrund, die App bleibt dabei bedienbar",
         "Wie iOS 4.89: Restaurants und WCs sind auf der Karte eingezeichnet und lassen sich einzeln ein- und ausblenden",
