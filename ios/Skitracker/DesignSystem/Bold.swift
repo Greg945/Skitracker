@@ -114,7 +114,7 @@ struct SegmentTabs<Value: Hashable>: View {
                             CapsuleSticker(fill: Theme.cobalt, offset: 2.5)
                                 .matchedGeometryEffect(id: "pill", in: ns)
                         } else {
-                            Capsule().fill(Theme.surface)
+                            Capsule().fill(Theme.gradient(Theme.surface))
                                 .overlay(Capsule().strokeBorder(Theme.stroke, lineWidth: 1.5))
                         }
                     }
@@ -341,7 +341,7 @@ struct PercentRing: View {
         ZStack {
             Circle().stroke(Theme.cobaltSoft, lineWidth: lineWidth)
             Circle().trim(from: 0, to: max(0.001, min(shown, 1)))
-                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(Theme.gradient(color), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Circle().strokeBorder(Theme.outline, lineWidth: 1.5)
                 .padding(-lineWidth / 2)
@@ -498,7 +498,7 @@ struct TabHeader<Page: Hashable, Trailing: View>: View {
         .padding(.top, Spacing.s)
         .padding(.bottom, Spacing.s)
         .background {
-            Theme.band
+            Theme.sky(Theme.band)
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.outline).frame(height: Sticker.border) }
                 .ignoresSafeArea(edges: .top)
         }

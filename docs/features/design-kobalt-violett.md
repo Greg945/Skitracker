@@ -1,6 +1,6 @@
 # Design „Kobalt & Violett“ (ersetzt „Pulverschnee“)
 
-**Stand:** iOS ✅ seit 3.0, Farben „Plakat 1936“ ✅ seit 4.86, kräftiger eingesetzt ✅ seit 4.87 (Android ⏳) · Android ✅ seit 0.4 (Build 14): Farben, Sticker, Doodles, Landschaft, vier Tabs mit Unter-Tabs, Heute-Tafel und Tagesdetail
+**Stand:** iOS ✅ seit 3.0, Farben „Plakat 1936“ ✅ seit 4.86, kräftiger eingesetzt ✅ seit 4.87, leichte Verläufe ✅ seit 4.88 (Android ⏳) · Android ✅ seit 0.4 (Build 14): Farben, Sticker, Doodles, Landschaft, vier Tabs mit Unter-Tabs, Heute-Tafel und Tagesdetail
 
 ## Was es tut
 Mutiges, verspieltes Erscheinungsbild im Stil eines Skizzenbuchs am Berg: zwei Hauptfarben, eine Kontrastfarbe,
@@ -40,6 +40,26 @@ Aufbau bleiben. Das ganze Plakat-Design liegt im Branch `design/plakat-1936`. An
     Tageswerte der Aufnahme gletscherblau. Darauf nur weiße Schrift, Kacheln darin weiß.
   - Kacheln (`StatTile`) sind eisblau, Abfahrten und „Bergab“ hellrot. Die Heute-Tafel ist eisblau, ihre Innenflächen weiß.
   - Symbole in Zeilen stehen weiß auf voller Farbe (`IconBadge`, mindestens 3 : 1).
+- Leichte Verläufe „Gletscherlicht“ (seit iOS 4.88, Gregs Wahl vom 26.12.2026 aus vier Entwürfen): Jede Flächenfarbe läuft von links oben nach
+  rechts unten, Köpfe und Seiten von oben nach unten. Die Farben der Tabelle oben gelten weiter für Schrift, Linien und Diagramme.
+
+  | Fläche | von | bis |
+  |---|---|---|
+  | Auswahl (`cobalt`) | `#2F5C93` | `#3B7AA1` |
+  | Kräftig (`violet`) | `#BE1F30` | `#D93A44` |
+  | Tinte (`ink`) | `#14284F` | `#23406F` |
+  | Marker (`marker`) | `#C6E3EE` | `#9CC3DE` |
+  | Grün, Warnung (Symbole) | `#1F6B4B`, `#A51A28` | `#2A7D5E`, `#B92B38` |
+  | `cobaltSoft` | `#DDF1F4` | `#BCD8EE` |
+  | `violetSoft` | `#FBDDE0` | `#F6C6C0` |
+  | `markerSoft` | `#D3EBF1` | `#BAD8EA` |
+  | Feld | `#E6F3F7` | `#D2E4F2` |
+  | Tafel weiß | `#FFFFFF` | `#EEF8FA` |
+  | Seite | `#F0F9FA` | `#DAE8F5` |
+  | Eishimmel (`band`) | `#6FA6D2` | `#C3E5EC` |
+
+  - Schrift hat auf beiden Enden mindestens 4,5 : 1. Ränder und Schatten bleiben einfarbig.
+  - Einfarbig bleiben Pistenfarben, Avatare, Balken in Diagrammen und die weißen Zeilen der Listen.
 - Aufteilung nach der 60-30-10-Regel:
   - Blasses Eis und Weiß tragen die Fläche.
   - Gletscherblau und Rot tragen die Farbe.

@@ -549,7 +549,7 @@ private struct DayRow: View {
                     .foregroundStyle(Theme.onAccent)
             }
             .frame(width: 52, height: 52)
-            .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).fill(Theme.cobalt)
+            .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).fill(Theme.gradient(Theme.cobalt))
                 .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5)))
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 HStack(alignment: .firstTextBaseline) {
@@ -655,7 +655,7 @@ struct RecordTicket: View {
                 .foregroundStyle(Theme.onAccent)
                 .frame(width: 64)
                 .frame(maxHeight: .infinity)
-                .background(Theme.violet)
+                .background(Theme.gradient(Theme.violet))
             Rectangle()
                 .fill(.clear)
                 .frame(width: 1)

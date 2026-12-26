@@ -5,8 +5,10 @@ import SwiftUI
 /// Seitenhintergrund: blasses Eis, oben kräftiger Eishimmel. Statisch.
 struct AppBackground: View {
     var body: some View {
-        LinearGradient(stops: [.init(color: Theme.band, location: 0),
-                               .init(color: Theme.page, location: 0.2)],
+        LinearGradient(stops: [.init(color: Theme.shades(Theme.band)[0], location: 0),
+                               .init(color: Theme.shades(Theme.band)[1], location: 0.13),
+                               .init(color: Theme.shades(Theme.page)[0], location: 0.2),
+                               .init(color: Theme.shades(Theme.page)[1], location: 1)],
                        startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea()
             .accessibilityHidden(true)
@@ -50,7 +52,7 @@ extension View {
     func insetPanel(padding: CGFloat = Spacing.l, radius: CGFloat = Radius.m) -> some View {
         self
             .padding(padding)
-            .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .background(Theme.gradient(Theme.surfaceRaised), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
 
@@ -92,7 +94,7 @@ struct StickerShape: View {
                 shape.fill(Theme.hardShadow)
                     .offset(x: pressed ? 1 : offset, y: pressed ? 1 : offset)
             }
-            shape.fill(fill)
+            shape.fill(Theme.gradient(fill))
                 .overlay(shape.strokeBorder(Theme.outline, lineWidth: Sticker.border))
         }
     }
@@ -111,7 +113,7 @@ struct IconBadge: View {
             .font(.system(size: size * 0.44, weight: .bold))
             .foregroundStyle(Theme.onAccent)
             .frame(width: size, height: size)
-            .background(tint, in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
+            .background(Theme.gradient(tint), in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
     }
 }
 
@@ -158,7 +160,7 @@ struct ProgressRing: View {
         ZStack {
             Circle().stroke(Theme.cobaltSoft, lineWidth: lineWidth)
             Circle().trim(from: 0, to: p)
-                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(Theme.gradient(color), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
         }
     }
@@ -224,7 +226,7 @@ struct RoundIconButtonStyle: ButtonStyle {
             .background {
                 ZStack {
                     Circle().fill(Theme.hardShadow).offset(x: configuration.isPressed ? 1 : 3, y: configuration.isPressed ? 1 : 3)
-                    Circle().fill(dark ? Theme.ink : Theme.surface)
+                    Circle().fill(Theme.gradient(dark ? Theme.ink : Theme.surface))
                         .overlay(Circle().strokeBorder(Theme.outline, lineWidth: Sticker.border))
                 }
             }
@@ -333,7 +335,7 @@ struct CapsuleSticker: View {
     var body: some View {
         ZStack {
             Capsule().fill(Theme.hardShadow).offset(x: pressed ? 1 : offset, y: pressed ? 1 : offset)
-            Capsule().fill(fill).overlay(Capsule().strokeBorder(Theme.outline, lineWidth: Sticker.border))
+            Capsule().fill(Theme.gradient(fill)).overlay(Capsule().strokeBorder(Theme.outline, lineWidth: Sticker.border))
         }
     }
 }
@@ -376,7 +378,7 @@ struct SwipeStartButton: View {
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(Theme.ink)
                         .frame(width: knob, height: knob)
-                        .background(Circle().fill(Theme.marker).overlay(Circle().strokeBorder(Theme.outline, lineWidth: Sticker.border)))
+                        .background(Circle().fill(Theme.gradient(Theme.marker)).overlay(Circle().strokeBorder(Theme.outline, lineWidth: Sticker.border)))
                         .padding(inset)
                         .offset(x: offset)
                         .gesture(DragGesture(minimumDistance: 4)

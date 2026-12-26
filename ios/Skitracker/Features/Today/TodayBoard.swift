@@ -223,7 +223,7 @@ struct TodayBoard: View {
                     if let prompt = environment.ratingPrompt.current { RateRunRow(keys: prompt.keys) }
                 }
                 .padding(.horizontal, Spacing.m).padding(.vertical, Spacing.xs)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                .background(Theme.gradient(Theme.surface), in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
                 .transition(.swap)
             } else {
                 SpeedReadout(speed: m.currentSpeed, maxSpeed: tracking.topSpeed).transition(.swap)
@@ -240,7 +240,7 @@ struct TodayBoard: View {
                 }
             }
             .padding(.horizontal, Spacing.m).padding(.vertical, Spacing.s)
-            .background(Theme.cobalt, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+            .background(Theme.gradient(Theme.cobalt), in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
         }
         .padding(.horizontal, Spacing.xs)
         .animation(Motion.enter, value: tracking.liftStatus == nil)
@@ -445,7 +445,7 @@ struct LiftProgressRow: View {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(Theme.surface)
-                    Capsule().fill(Theme.cobalt).frame(width: max(8, geo.size.width * status.fraction))
+                    Capsule().fill(Theme.gradient(Theme.cobalt)).frame(width: max(8, geo.size.width * status.fraction))
                 }
             }
             .frame(height: 8)

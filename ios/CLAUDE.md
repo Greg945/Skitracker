@@ -597,9 +597,12 @@ Harte Regeln:
   `design/plakat-1936`). Die Namen in `Theme` bezeichnen Rollen: `cobalt` ist Gletscherblau, `violet` Rot, `marker` Eisblau. Rot heißt jetzt auch „Abfahrt“ und
   „rote Piste“: Unbekannte Pisten nie mit `Theme.run` füllen, Sonne auf der Karte immer `Theme.sunMark`. Alle 481 Unit-Tests am iPhone grün, Seiten dort gezeichnet.
 - 26.12.2026: **Version 4.87 (Build 135): Plakatfarben kräftiger** (Gregs Wunsch „noch präsenter“). `Theme.band` hinter `TabHeader` und oben in `AppBackground`, kräftige Tafeln
-  mit `Theme.onAccent` (`BigNumber.unitColor`, `FigureLabel.labelColor`), `StatTile.fill`, `TileGrid(tinted: false)` auf kräftigen Tafeln, `DayRelief(onRed:)`. Ohne iPhone gebaut:
-  Seiten am Mac gezeichnet, Kontraste nachgerechnet. **Am iPhone offen:** Unit-Tests (`ContrastTests` erweitert), Köpfe hinter der Statusleiste, Farben in der Sonne.
+  mit `Theme.onAccent` (`BigNumber.unitColor`, `FigureLabel.labelColor`), `StatTile.fill`, `TileGrid(tinted: false)` auf kräftigen Tafeln, `DayRelief(onRed:)`. 483 Unit-Tests am iPhone grün,
+  Seiten dort gezeichnet. Offen: Farben in der Sonne.
   Lehre: Zeichnet `build/mac` zwei Haupt-Tabs direkt nacheinander, bleibt der zweite leer; je Gruppe nur einen Tab (`build/mac/draw.sh` zeichnet ohne neu zu bauen).
+- 26.12.2026: **Version 4.88 (Build 136): leichte Verläufe „Gletscherlicht“** (Gregs Wahl aus vier Entwürfen). Flächen immer mit `Theme.gradient(_:)` füllen, Köpfe und Seiten mit
+  `Theme.sky(_:)`; die zwei Stufen je Farbe stehen in `Theme.shades(_:)`, `ContrastTests` prüft beide Enden. `StickerShape`, `CapsuleSticker`, `IconBadge` und `RoundIconButtonStyle`
+  machen es selbst. Schrift, Linien und Ränder bleiben einfarbig. `Theme.cta` ist entfallen.
 
 ## Offene Fragen
 

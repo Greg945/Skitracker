@@ -36,7 +36,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Messqualität, Protokoll und Export](recording-log.md) | ✅ | ✅ |
 | [Entwickler-Werkzeuge](developer-tools.md) | ✅ | 🟡 |
 | [Einstellungen durchsuchen](settings-search.md) | ✅ | ✅ |
-| [Design „Kobalt & Violett“](design-kobalt-violett.md), iOS seit 4.86 in den Farben „Plakat 1936“ (kräftiger seit 4.87) | ✅ | ⏳ neue Farben |
+| [Design „Kobalt & Violett“](design-kobalt-violett.md), iOS seit 4.86 in den Farben „Plakat 1936“ (kräftiger seit 4.87, leichte Verläufe seit 4.88) | ✅ | ⏳ neue Farben |
 | [Navigation auf der Piste](navigation.md) | ✅ | ✅ |
 | [Freunde-Profile, Rangliste und Beispielfreund](crew.md) | ✅ | ✅ |
 | [Live-Crew: Freunde live auf der Karte](live-crew.md) | ✅ | ✅ |

@@ -30,6 +30,28 @@ struct ContrastTests {
         }
     }
 
+    /// Dieselben Regeln gelten auf beiden Enden der Verläufe.
+    @Test func textIsReadableAcrossGradients() {
+        for fill in [Theme.cobalt, Theme.violet, Theme.ink, Theme.marker] + Theme.fills {
+            for shade in Theme.shades(fill) { #expect(contrast(Theme.onFill(fill), shade) >= 4.5, "\(fill) \(shade)") }
+        }
+        for shade in Theme.shades(Theme.band) { #expect(contrast(Theme.textPrimary, shade) >= 4.5) }
+        for tint in [Theme.success, Theme.warning] {
+            for shade in Theme.shades(tint) { #expect(contrast(.white, shade) >= 3) }
+        }
+        let texts = [Theme.textPrimary, Theme.textSecondary, Theme.textTertiary, Theme.accentText, Theme.markerInk, Theme.warning]
+        for surface in [Theme.surface, Theme.page, Theme.field, Theme.cobaltSoft, Theme.violetSoft, Theme.markerSoft] {
+            for shade in Theme.shades(surface) {
+                for text in texts { #expect(contrast(text, shade) >= 4.5, "\(text) auf \(shade)") }
+            }
+        }
+    }
+
+    /// Nur Flächenfarben verlaufen. Pistenfarben bleiben echt.
+    @Test func pisteColorsStayFlat() {
+        for color in [Theme.pisteBlue, Theme.pisteRed, Theme.pisteBlack, Theme.pisteOrange] { #expect(Theme.shades(color) == [color, color]) }
+    }
+
     /// Auf dem Eishimmel hinter Köpfen steht nur Tinte.
     @Test func inkIsReadableOnTheBand() {
         #expect(contrast(Theme.textPrimary, Theme.band) >= 4.5)

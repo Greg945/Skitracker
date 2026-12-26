@@ -97,8 +97,38 @@ enum Theme {
     static let pisteOrange = Color(hex: 0xE8890C)
     static let pisteGrey = Color(hex: 0x7D7D7D)
 
-    /// Hauptknopf: Rot, leicht nach Tief verlaufend.
-    static let cta = LinearGradient(colors: [violet, violetDeep], startPoint: .leading, endPoint: .trailing)
+    // MARK: Verläufe „Gletscherlicht“
+
+    /// Die zwei Stufen, zwischen denen eine Flächenfarbe leicht verläuft: Blau in Eistürkis, Rot leuchtet leicht auf, Weiß wird ein Hauch Eis.
+    /// Alle anderen Farben (Pisten, Avatare) bleiben einfarbig. Schrift muss auf beiden Stufen lesbar sein (`ContrastTests`).
+    static func shades(_ fill: Color) -> [Color] {
+        switch fill {
+        case cobalt: [Color(hex: 0x2F5C93), Color(hex: 0x3B7AA1)]
+        case violet: [Color(hex: 0xBE1F30), Color(hex: 0xD93A44)]
+        case ink: [Color(hex: 0x14284F), Color(hex: 0x23406F)]
+        case success: [Color(hex: 0x1F6B4B), Color(hex: 0x2A7D5E)]
+        case warning: [Color(hex: 0xA51A28), Color(hex: 0xB92B38)]
+        case cobaltSoft: [Color(hex: 0xDDF1F4), Color(hex: 0xBCD8EE)]
+        case violetSoft: [Color(hex: 0xFBDDE0), Color(hex: 0xF6C6C0)]
+        case markerSoft: [Color(hex: 0xD3EBF1), markerSoft]
+        case marker: [Color(hex: 0xC6E3EE), Color(hex: 0x9CC3DE)]
+        case field: [Color(hex: 0xE6F3F7), Color(hex: 0xD2E4F2)]
+        case surface: [surface, Color(hex: 0xEEF8FA)]
+        case page: [Color(hex: 0xF0F9FA), Color(hex: 0xDAE8F5)]
+        case band: [Color(hex: 0x6FA6D2), Color(hex: 0xC3E5EC)]
+        default: [fill, fill]
+        }
+    }
+
+    /// Leichter Verlauf einer Flächenfarbe von links oben nach rechts unten.
+    static func gradient(_ fill: Color) -> LinearGradient {
+        LinearGradient(colors: shades(fill), startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
+    /// Himmel und Seiten verlaufen von oben nach unten.
+    static func sky(_ fill: Color) -> LinearGradient {
+        LinearGradient(colors: shades(fill), startPoint: .top, endPoint: .bottom)
+    }
 
     /// Messkanäle im Sensor-Labor (x, y, z, Betrag, …), gut unterscheidbar auf Hell.
     static let channelColors: [Color] = [Color(hex: 0xD9363E), Color(hex: 0x3F8A00), Color(hex: 0x2A6FDB),

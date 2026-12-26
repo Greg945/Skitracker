@@ -431,7 +431,7 @@ private struct DayPanel<Header: View, Content: View>: View {
         .frame(maxWidth: .infinity)
         .background {
             UnevenRoundedRectangle(topLeadingRadius: Radius.xl, topTrailingRadius: Radius.xl, style: .continuous)
-                .fill(Theme.page)
+                .fill(Theme.sky(Theme.page))
                 .overlay(UnevenRoundedRectangle(topLeadingRadius: Radius.xl, topTrailingRadius: Radius.xl, style: .continuous)
                     .strokeBorder(Theme.outline, lineWidth: Sticker.border))
                 .ignoresSafeArea(edges: .bottom)

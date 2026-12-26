@@ -37,7 +37,7 @@ struct StatCell: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Spacing.m)
         .padding(.vertical, Spacing.s + 2)
-        .background(highlight == nil ? Theme.field : Theme.markerSoft, in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
+        .background(Theme.gradient(highlight == nil ? Theme.field : Theme.markerSoft), in: RoundedRectangle(cornerRadius: Radius.s, style: .continuous))
         .overlay {
             if highlight != nil {
                 RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.outline, lineWidth: 1.5)
@@ -100,7 +100,7 @@ struct GroupPicker<Value: Hashable>: View {
                         .frame(height: 40)
                         .background {
                             if selected {
-                                Capsule().fill(Theme.cobalt)
+                                Capsule().fill(Theme.gradient(Theme.cobalt))
                                     .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1.5))
                                     .matchedGeometryEffect(id: "sel", in: ns)
                             }
@@ -112,7 +112,7 @@ struct GroupPicker<Value: Hashable>: View {
             }
         }
         .padding(4)
-        .background(Theme.cobaltSoft, in: Capsule())
+        .background(Theme.gradient(Theme.cobaltSoft), in: Capsule())
         .sensoryFeedback(.selection, trigger: selection)
     }
 }

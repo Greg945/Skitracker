@@ -123,7 +123,7 @@ struct ShareCard: View {
         }
         .padding(24)
         .frame(width: 360, height: 450)
-        .background(Theme.cobalt)
+        .background(Theme.gradient(Theme.cobalt))
         .environment(\.colorScheme, .light)
     }
 
