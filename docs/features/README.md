@@ -12,7 +12,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Abfahrten und Liftfahrten erkennen](segments.md) | ✅ | ✅ |
 | [Skigebiets-Daten (Ischgl)](resort-data.md) | ✅ | ✅ |
 | [Pisten und Lifte zuordnen](map-matching.md) | ✅ | ✅ |
-| [Karte und Pistenplan](map.md) | ✅ | 🟡 |
+| [Karte und Pistenplan](map.md) | ✅ | ✅ |
 | [Pisten- und Lift-Detail](element-detail.md) | ✅ | ✅ |
 | [Pisten-Videos](piste-videos.md) | ✅ | ✅ |
 | [Snowboard lernen](learn-snowboard.md) | ⏳ | ✅ |

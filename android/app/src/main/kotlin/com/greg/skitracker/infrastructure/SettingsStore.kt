@@ -30,6 +30,10 @@ data class SourceSettings(
     val usesBarometer: Boolean = false,
     /** Sonne auf Karte und Pistenplan zeigen. */
     val mapSun: Boolean = true,
+    /** Hütten und Restaurants auf der Karte zeigen. */
+    val mapHuts: Boolean = true,
+    /** WCs auf der Karte zeigen. */
+    val mapToilets: Boolean = true,
 )
 
 /** Snowboard lernen: welche Übungen sitzen und welcher Fuß vorne ist. */

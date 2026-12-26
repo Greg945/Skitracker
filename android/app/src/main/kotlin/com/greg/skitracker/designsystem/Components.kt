@@ -1,5 +1,17 @@
 package com.greg.skitracker.designsystem
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -221,23 +233,47 @@ fun FoldCard(title: String, summary: String? = null, initiallyOpen: Boolean = fa
     }
 }
 
-/** Knöpfe auf der Karte in einer Leiste (wie `MapControls` auf iOS), mit Strich dazwischen. */
+/**
+ * Alle Kartenknöpfe hinter einem einzigen Knopf (wie `MapMenu` auf iOS): Antippen fährt die Leiste nach unten aus, noch
+ * einmal antippen schließt sie. Sie liegt über allem darunter und verschiebt nichts.
+ */
 @Composable
-fun MapControls(buttons: List<@Composable () -> Unit>, modifier: Modifier = Modifier) {
-    Column(modifier.padding(end = Sticker.offset, bottom = Sticker.offset).width(48.dp).sticker(RoundedCornerShape(24.dp), AppColors.surface).clip(RoundedCornerShape(24.dp)),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        buttons.forEachIndexed { i, button ->
-            if (i > 0) Box(Modifier.size(28.dp, com.greg.skitracker.core.map.ControlColumn.SEPARATOR.dp).background(AppColors.stroke))
-            button()
+fun MapMenu(isOpen: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, buttons: List<@Composable () -> Unit>) {
+    val shape = RoundedCornerShape(24.dp)
+    // Nach außen nur so hoch wie der Knopf; der Rest ragt darüber hinaus und bleibt antippbar.
+    Box(modifier.padding(end = Sticker.offset).size(48.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
+        Column(Modifier.width(48.dp).sticker(shape, AppColors.surface).clip(shape), horizontalAlignment = Alignment.CenterHorizontally) {
+            MapControlButton(if (isOpen) Icons.Filled.Close else Icons.Filled.Layers, if (isOpen) "Kartenmenü schließen" else "Kartenmenü", height = 48.dp, onClick = onToggle)
+            AnimatedVisibility(isOpen, enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(), exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut()) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    for (button in buttons) {
+                        Box(Modifier.size(28.dp, 1.dp).background(AppColors.stroke))
+                        button()
+                    }
+                }
+            }
         }
     }
 }
 
-/** Ein Knopf in [MapControls]. */
+/** Ein Knopf in [MapMenu]. */
 @Composable
-fun MapControlButton(icon: ImageVector, description: String, tint: Color = AppColors.textPrimary, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp, com.greg.skitracker.core.map.ControlColumn.BUTTON_HEIGHT.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+fun MapControlButton(icon: ImageVector, description: String, tint: Color = AppColors.textPrimary, height: Dp = 52.dp, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp, height).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, description, tint = tint, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** Schalter für eine Ebene der Karte: an = weißes Symbol auf der Farbe, die es auch auf der Karte hat. */
+@Composable
+fun MapLayerToggle(title: String, icon: ImageVector, isOn: Boolean, tint: Color = AppColors.accent, onChange: (Boolean) -> Unit) {
+    Box(
+        Modifier.size(48.dp, 52.dp).toggleable(isOn, role = Role.Switch, onValueChange = onChange).semantics { contentDescription = title },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(36.dp).then(if (isOn) Modifier.background(AppColors.gradient(tint), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = if (isOn) AppColors.onAccent else AppColors.textPrimary, modifier = Modifier.size(20.dp))
+        }
     }
 }
 

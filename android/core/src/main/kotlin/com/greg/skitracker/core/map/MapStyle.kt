@@ -53,6 +53,7 @@ object MapStyle {
     const val FADED_SOURCE = "faded"
     const val HIGHLIGHT_SOURCE = "highlight"
     const val FRIENDS_SOURCE = "friends"
+    const val PLACES_SOURCE = "places-pins"
 
     /** Eine Offline-Basiskarte (Protomaps-Schema). `url` z. B. `file:///…/ischgl.basemap.pmtiles`. */
     data class Basemap(val id: String, val url: String, val minzoom: Double, val detailMaxzoom: Double?)
@@ -464,6 +465,26 @@ object MapStyle {
             "id" to "route-line", "type" to "line", "source" to ROUTE_SOURCE, "layout" to round,
             "paint" to mapOf("line-color" to "#A9CBE0", "line-width" to listOf("interpolate", listOf("linear"), listOf("zoom"), 11, 3.5, 16, 8)),
         )
+        // Hütten und WCs als Schildchen, die Bilder dazu kommen aus der App ([PlacePins.imageName]).
+        sources[PLACES_SOURCE] = mapOf("type" to "geojson", "data" to emptyCollection)
+        layers += mapOf(
+            "id" to "places-pin", "type" to "symbol", "source" to PLACES_SOURCE, "minzoom" to PlacePins.MINIMUM_ZOOM,
+            "layout" to mapOf(
+                "icon-image" to listOf("get", "icon"),
+                "icon-size" to listOf("interpolate", listOf("linear"), listOf("zoom"), PlacePins.SMALL_ZOOM, PlacePins.SMALL_SCALE, PlacePins.FULL_ZOOM, 1),
+                // Eingeschaltet heißt: alle sind da, auch wenn sie sich in der Übersicht berühren.
+                "icon-allow-overlap" to true,
+            ),
+        )
+        // Namen erst beim Hineinzoomen und nur, wo Platz ist.
+        layers += mapOf(
+            "id" to "places-name", "type" to "symbol", "source" to PLACES_SOURCE, "minzoom" to 12.5,
+            "layout" to mapOf(
+                "text-field" to listOf("get", "name"), "text-font" to listOf("NotoSansMedium"), "text-size" to 12,
+                "text-anchor" to "top", "text-offset" to listOf(0, 1.35),
+            ),
+            "paint" to mapOf("text-color" to "#1C5247", "text-halo-color" to "#ffffff", "text-halo-width" to 2),
+        )
         layers += mapOf(
             "id" to "friends-circle", "type" to "circle", "source" to FRIENDS_SOURCE,
             "paint" to mapOf("circle-radius" to 13, "circle-color" to listOf("get", "color"), "circle-stroke-color" to "#ffffff", "circle-stroke-width" to 3),
@@ -690,6 +711,20 @@ data class MapTrack(
             ),
         ).toString()
 
+        /** GeoJSON für [MapStyle.PLACES_SOURCE]; [selected] = `key` der angetippten Hütte. */
+        fun placesGeoJson(pins: PlacePins, selected: String?): String = json(
+            mapOf(
+                "type" to "FeatureCollection",
+                "features" to pins.pins.map { pin ->
+                    mapOf(
+                        "type" to "Feature",
+                        "properties" to mapOf("icon" to PlacePins.imageName(pin.place.kind, pin.isBeside, pin.place.key == selected), "name" to (pin.place.name ?: "")),
+                        "geometry" to mapOf("type" to "Point", "coordinates" to listOf(pin.place.lon, pin.place.lat)),
+                    )
+                },
+            ),
+        ).toString()
+
         /** GeoJSON für [MapStyle.FRIENDS_SOURCE]. */
         fun friendsGeoJson(friends: List<FriendPin>): String = json(
             mapOf(
@@ -716,11 +751,17 @@ data class MapTrack(
     }
 }
 
-/** Die angetippte Piste (alle ihre Stränge) oder der Lift, auf der Karte hervorgehoben. [difficulty] null = Lift. */
-data class MapHighlight(val id: String, val lines: List<List<GeoPoint>>, val difficulty: PisteDifficulty?) {
+/** Die angetippte Piste (alle ihre Stränge), der Lift, die Hütte oder das WC, auf der Karte hervorgehoben. [difficulty] null = Lift. */
+data class MapHighlight(
+    val id: String, val lines: List<List<GeoPoint>>, val difficulty: PisteDifficulty?,
+    /** Nur bei Hütte und WC: ihr Ort, dann ohne [lines]. */
+    val point: GeoPoint? = null,
+) {
     companion object {
         /** Anteil der Kartenhöhe, den das Blatt unten verdeckt, solange die Karte bedienbar bleibt. */
         const val SHEET_FRACTION = 0.42f
+
+        fun of(place: com.greg.skitracker.core.domain.ResortPlace) = MapHighlight(place.key, emptyList(), null, place.point)
 
         fun of(groupKey: String, resort: Resort): MapHighlight? {
             if (groupKey.startsWith("lift:")) {
@@ -742,7 +783,9 @@ data class MapOverlays(
     val sun: com.greg.skitracker.core.sun.SunSnapshot? = null,
     /** Diese Linien sind auf der Karte blass: heute geschlossen oder gerade nicht gefragt. */
     val faded: List<List<GeoPoint>> = emptyList(),
-    /** Angetippte Piste oder Lift. */
+    /** Hütten und WCs. */
+    val places: List<com.greg.skitracker.core.domain.ResortPlace> = emptyList(),
+    /** Angetippte Piste, Lift, Hütte oder WC. */
     val highlight: MapHighlight? = null,
 ) {
     companion object {

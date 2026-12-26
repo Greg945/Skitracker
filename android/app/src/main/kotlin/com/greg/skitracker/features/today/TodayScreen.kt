@@ -1,5 +1,13 @@
 package com.greg.skitracker.features.today
 
+import com.greg.skitracker.features.map.color
+import com.greg.skitracker.features.map.icon
+import com.greg.skitracker.core.domain.ResortPlace
+import com.greg.skitracker.app.AppRouter
+import com.greg.skitracker.designsystem.Sticker
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.zIndex
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Switch
@@ -85,8 +93,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import com.greg.skitracker.app.MainActivity
 import com.greg.skitracker.app.Screen
 import com.greg.skitracker.app.container
@@ -102,7 +108,8 @@ import com.greg.skitracker.designsystem.Banner
 import com.greg.skitracker.designsystem.Format
 import com.greg.skitracker.designsystem.FrostChip
 import com.greg.skitracker.designsystem.MapControlButton
-import com.greg.skitracker.designsystem.MapControls
+import com.greg.skitracker.designsystem.MapLayerToggle
+import com.greg.skitracker.designsystem.MapMenu
 import com.greg.skitracker.designsystem.PrimaryButton
 import com.greg.skitracker.designsystem.Radius
 import com.greg.skitracker.designsystem.RoundIconButton
@@ -148,13 +155,20 @@ fun TodayScreen() {
     var hideTrack by rememberSaveable { mutableStateOf(false) }
     var selectedDayID by rememberSaveable { mutableStateOf<String?>(null) }
     var trackMenu by remember { mutableStateOf(false) }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    val finishing by c.isFinishing.collectAsState()
     var boardPage by rememberSaveable { mutableStateOf(BoardPage.LIVE) }
     var selectedRun by remember { mutableStateOf<Int?>(null) }
     if (!live.isRecording && expanded) expanded = false
-    // Angetippte Piste oder Lift: das Blatt liegt über der Karte, sie bleibt bedienbar.
+    // Angetippte Piste, Lift, Hütte oder WC: das Blatt liegt über der Karte, sie bleibt bedienbar.
     var element by rememberSaveable { mutableStateOf<String?>(null) }
     var profileMarker by remember { mutableStateOf<com.greg.skitracker.core.domain.GeoPoint?>(null) }
-    val highlight = remember(element, c.defaultResort) { element?.let { key -> c.defaultResort?.let { com.greg.skitracker.core.map.MapHighlight.of(key, it) } } }
+    val highlight = remember(element, c.defaultResort) { 
+        element?.let { key ->
+            c.places.firstOrNull { it.key == key }?.let { com.greg.skitracker.core.map.MapHighlight.of(it) }
+                ?: c.defaultResort?.let { com.greg.skitracker.core.map.MapHighlight.of(key, it) }
+        }
+    }
     // Heute geschlossene Pisten und Lifte sind blass.
     val status by c.resortStatus.status.collectAsState()
     val closed = status?.takeIf { it.isFresh(System.currentTimeMillis() / 1000.0) }?.closedGroups ?: emptySet()
@@ -207,10 +221,12 @@ fun TodayScreen() {
     val sunPreview by c.sun.preview.collectAsState()
     // Zeitregler offen: Tafel einklappen, damit die Karte sichtbar bleibt.
     LaunchedEffect(sunPreview == null) { if (sunPreview != null) minimized = true }
-    // Oberkante der Tafel und der Knopfleiste (px): Dazwischen ist Platz für die Knöpfe.
-    var boardTop by remember { mutableStateOf(Float.POSITIVE_INFINITY) }
-    var controlsTop by remember { mutableStateOf(0f) }
-    val density = androidx.compose.ui.platform.LocalDensity.current
+    // Ein Blatt oder der Wechsel zwischen Karte und Pistenplan schließt das Kartenmenü.
+    LaunchedEffect(element, c.router.mapMode, live.fallAlert != null) { menuOpen = false }
+    BackHandler(menuOpen) { menuOpen = false }
+    val places = remember(source.mapHuts, source.mapToilets, c.places) {
+        c.places.filter { (it.kind == ResortPlace.Kind.HUT && source.mapHuts) || (it.kind == ResortPlace.Kind.TOILET && source.mapToilets) }
+    }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         // Griff, Knopf, Quellenangabe und obere Leiste: So viel braucht die Tafel außer ihrem Inhalt.
         val contentMax = (maxHeight - 250.dp).coerceAtLeast(120.dp)
@@ -223,57 +239,69 @@ fun TodayScreen() {
                 resort, Modifier.fillMaxSize(), track = track, coveredBottom = 0.42f, follow = follow,
                 onFollowChange = { follow = it },
                 marker = profileMarker,
-                overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins, sun = sunOverlay, faded = faded, highlight = highlight),
+                overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins, sun = sunOverlay, faded = faded, places = places, highlight = highlight),
                 onSelect = { sel -> element = selectionKey(sel) },
+                onPlace = { element = it.key },
             )
         } else {
             Box(Modifier.fillMaxSize().background(AppColors.skyLow))
         }
 
-        // Obere Leiste, darunter die Führung der Navigation
-        Column(Modifier.fillMaxWidth().statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s)) {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        // Obere Leiste, darunter die Führung der Navigation. Ausgefahren liegt das Kartenmenü auch über einer hohen Tafel.
+        Column(Modifier.fillMaxWidth().zIndex(if (menuOpen) 1f else 0f).statusBarsPadding()) {
+        val full = c.router.fullscreen
+        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.l).padding(top = Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+            if (resort != null) Box(Modifier.width(250.dp).background(AppColors.surface, CircleShape).border(Sticker.border, AppColors.outline, CircleShape)) {
+                GroupPicker(c.router.mapMode, listOf(AppRouter.MapMode.MAP to "Karte", AppRouter.MapMode.PLAN to "Pistenplan"), { c.router.mapMode = it })
+            }
+            Spacer(Modifier.weight(1f))
+            if (!full && element == null) RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) })
+        }
+        Row(Modifier.fillMaxWidth().zIndex(1f).padding(horizontal = Spacing.l, vertical = Spacing.s), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            RoundIconButton(Icons.Filled.LocalHospital, "Notfall", { nav.push(Screen.Emergency) }, tint = AppColors.danger)
+            Column(Modifier.weight(1f).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 live.poorReception?.let { FrostChip("GPS ±${Format.distance(it)}", Icons.Filled.GpsFixed) }
                 weather?.let { FrostChip("${it.summit.current.temperature.roundToInt()}° am Berg", Icons.Filled.Thermostat) }
                 if (resort != null) SunChip()
-                RoundIconButton(Icons.Filled.LocalHospital, "Notfall", { nav.push(Screen.Emergency) }, tint = AppColors.danger)
             }
-            Spacer(Modifier.weight(1f))
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s), horizontalAlignment = Alignment.End) {
-                val full = c.router.fullscreen
-                if (!full && element == null) RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) })
-                // Nur so viele Knöpfe, wie über der Tafel ganz zu sehen sind; Vollbild bleibt immer, dort sind alle da.
-                if (resort != null) {
-                    val boardShown = !full && element == null
-                    val room = if (boardShown && boardTop.isFinite()) com.greg.skitracker.core.map.ControlColumn.capacity(with(density) { (boardTop - controlsTop).toDp().value.toDouble() } - Spacing.s.value) else Int.MAX_VALUE
-                    val buttons = buildList<@Composable () -> Unit> {
-                        add { MapControlButton(if (full) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, if (full) "Vollbild beenden" else "Vollbild") { c.router.fullscreen = !full } }
+            // Alles, was die Karte kann, hinter einem Knopf. Auf dem Pistenplan nur, was es dort gibt.
+            if (resort != null) Box {
+                MapMenu(menuOpen, { menuOpen = !menuOpen }, buttons = buildList {
+                    if (!plan) {
                         add {
-                            MapControlButton(if (plan) Icons.Filled.Public else Icons.Filled.Map, if (plan) "Karte zeigen" else "Pistenplan zeigen") {
-                                c.router.mapMode = if (plan) com.greg.skitracker.app.AppRouter.MapMode.MAP else com.greg.skitracker.app.AppRouter.MapMode.PLAN
-                            }
-                        }
-                        if (!plan) add {
                             MapControlButton(if (follow == FollowMode.FOLLOW) Icons.Filled.MyLocation else Icons.Filled.LocationSearching, "Standort",
                                 tint = if (follow == FollowMode.FOLLOW) AppColors.accent else AppColors.textPrimary) {
                                 follow = if (follow == FollowMode.FOLLOW) FollowMode.OFF else FollowMode.FOLLOW
                             }
                         }
-                        add { SunButton(inBar = true) }
-                        if (!plan && (live.isRecording || finished.isNotEmpty())) add { MapControlButton(Icons.Filled.Route, "Skitag wählen") { trackMenu = true } }
-                    }
-                    Box(Modifier.onGloballyPositioned { controlsTop = it.positionInRoot().y }) {
-                        MapControls(buttons.take(room))
-                        DropdownMenu(expanded = trackMenu, onDismissRequest = { trackMenu = false }) {
-                            DropdownMenuItem(text = { Text("Kein Track") }, onClick = { hideTrack = true; trackMenu = false })
-                            if (live.isRecording) {
-                                DropdownMenuItem(text = { Text("Heute (live)") }, onClick = { hideTrack = false; selectedDayID = null; trackMenu = false })
+                        if (c.places.isNotEmpty()) {
+                            add {
+                                MapLayerToggle("Restaurants auf der Karte", ResortPlace.Kind.HUT.icon, source.mapHuts, ResortPlace.Kind.HUT.color) { on ->
+                                    c.settings.updateSource { it.copy(mapHuts = on) }
+                                }
                             }
-                            for (d in finished.take(15)) {
-                                DropdownMenuItem(text = { Text(Format.shortDay(d.startDate)) }, onClick = { hideTrack = false; selectedDayID = d.id; trackMenu = false })
+                            add {
+                                MapLayerToggle("WCs auf der Karte", ResortPlace.Kind.TOILET.icon, source.mapToilets, ResortPlace.Kind.TOILET.color) { on ->
+                                    c.settings.updateSource { it.copy(mapToilets = on) }
+                                }
                             }
                         }
+                    }
+                    add { SunButton(inMenu = true) }
+                    if (!plan && (live.isRecording || finished.isNotEmpty())) add { MapControlButton(Icons.Filled.Route, "Skitag wählen") { trackMenu = true } }
+                    add {
+                        MapControlButton(if (full) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, if (full) "Vollbild beenden" else "Vollbild") {
+                            c.router.fullscreen = !full; menuOpen = false
+                        }
+                    }
+                })
+                DropdownMenu(expanded = trackMenu, onDismissRequest = { trackMenu = false }) {
+                    DropdownMenuItem(text = { Text("Kein Track") }, onClick = { hideTrack = true; trackMenu = false })
+                    if (live.isRecording) {
+                        DropdownMenuItem(text = { Text("Heute (live)") }, onClick = { hideTrack = false; selectedDayID = null; trackMenu = false })
+                    }
+                    for (d in finished.take(15)) {
+                        DropdownMenuItem(text = { Text(Format.shortDay(d.startDate)) }, onClick = { hideTrack = false; selectedDayID = d.id; trackMenu = false })
                     }
                 }
             }
@@ -289,7 +317,6 @@ fun TodayScreen() {
         SunTimePanel(Modifier.fillMaxWidth().padding(horizontal = Spacing.m))
         Surface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.m, vertical = Spacing.s)
-                .onGloballyPositioned { boardTop = it.positionInRoot().y }
                 .pointerInput(Unit) {
                     var total = 0f
                     detectVerticalDragGestures(
@@ -311,7 +338,7 @@ fun TodayScreen() {
                 }
                 if (minimized) {
                     MostUrgentNote(live, c.resortError)
-                    if (live.isRecording) CompactLive(live) { minimized = false } else Controls(live, expanded, { expanded = !expanded }, { confirmStop = true })
+                    if (live.isRecording && !finishing) CompactLive(live) { minimized = false } else Controls(live, expanded, { expanded = !expanded }, { confirmStop = true })
                 } else {
                     val content: @Composable () -> Unit = {
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
@@ -367,8 +394,7 @@ fun TodayScreen() {
                 TextButton(onClick = {
                     confirmStop = false
                     val id = c.store.activeDay()?.takeIf { it.mode == com.greg.skitracker.core.tracking.TrackingMode.SKI }?.id
-                    c.stopDay()
-                    id?.let { nav.push(Screen.DayRecap(it)) }
+                    c.finishDay { id?.let { nav.push(Screen.DayRecap(it)) } }
                 }) { Text("Beenden und speichern", color = AppColors.danger) }
             },
             dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Abbrechen") } },
@@ -762,20 +788,26 @@ private fun CompactLive(live: TrackingSession.Live, onClick: () -> Unit) {
     }
 }
 
+/** Steht statt der Knöpfe, solange gestartet oder ausgewertet wird. */
+@Composable
+private fun Busy(text: String) {
+    Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(22.dp), color = AppColors.accent, strokeWidth = 2.dp)
+        Spacer(Modifier.width(Spacing.s))
+        Text(text, color = AppColors.textSecondary)
+    }
+}
+
 @Composable
 private fun Controls(live: TrackingSession.Live, expanded: Boolean, toggleExpanded: () -> Unit, stop: () -> Unit) {
     val context = LocalContext.current
+    val finishing by context.container.isFinishing.collectAsState()
+    if (finishing) return Busy("Wird ausgewertet …")
     when (live.state) {
         TrackingSession.State.IDLE -> PrimaryButton("Skitag starten", icon = Icons.Filled.PlayArrow) {
             (context as? MainActivity)?.requestStart() ?: context.container.startDay()
         }
-        TrackingSession.State.STARTING -> Row(
-            Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CircularProgressIndicator(Modifier.size(22.dp), color = AppColors.accent, strokeWidth = 2.dp)
-            Spacer(Modifier.width(Spacing.s))
-            Text("Starte …", color = AppColors.textSecondary)
-        }
+        TrackingSession.State.STARTING -> Busy("Starte …")
         TrackingSession.State.RECORDING -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), verticalAlignment = Alignment.CenterVertically) {
             RoundIconButton(if (expanded) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess, if (expanded) "Weniger anzeigen" else "Mehr anzeigen", toggleExpanded)
             SecondaryButton("Skitag beenden", Modifier.weight(1f), icon = Icons.Filled.Stop, tint = AppColors.danger, onClick = stop)

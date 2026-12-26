@@ -91,14 +91,10 @@ fun rememberSunOverlay(): SunSnapshot? {
 
 /** Knopf „Sonne auf den Pisten“ (Karte und Pistenplan). */
 @Composable
-fun SunButton(dark: Boolean = false, inBar: Boolean = false) {
+fun SunButton(dark: Boolean = false, inMenu: Boolean = false) {
     val sun = LocalContext.current.container.sun
     val on by sun.isOn.collectAsState()
-    if (inBar) com.greg.skitracker.designsystem.MapControlButton(
-        if (on) Icons.Filled.WbSunny else Icons.Outlined.WbSunny,
-        if (on) "Sonne auf den Pisten: an" else "Sonne auf den Pisten: aus",
-        tint = if (on) AppColors.accent else AppColors.textPrimary,
-    ) { sun.setOn(!on) }
+    if (inMenu) com.greg.skitracker.designsystem.MapLayerToggle("Sonne auf den Pisten", Icons.Filled.WbSunny, on) { sun.setOn(it) }
     else RoundIconButton(
         if (on) Icons.Filled.WbSunny else Icons.Outlined.WbSunny,
         if (on) "Sonne auf den Pisten: an" else "Sonne auf den Pisten: aus",

@@ -8,8 +8,8 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `date` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "4.88"
-    const val BUILD = 136
+    const val NUMBER = "4.89"
+    const val BUILD = 138
     /** Reine Android-Änderungen seit dem letzten Sync. */
     const val PATCH = 0
     const val DATE = "26.12.2026"
@@ -32,6 +32,10 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "Wie iOS 4.89: Nach „Skitag beenden“ läuft die Auswertung im Hintergrund, die App bleibt dabei bedienbar",
+        "Wie iOS 4.89: Restaurants und WCs sind auf der Karte eingezeichnet und lassen sich einzeln ein- und ausblenden",
+        "Wie iOS 4.89: Piste, Lift, Restaurant oder WC antippen und mit „Hierhin navigieren“ gleich hinführen lassen",
+        "Wie iOS 4.89: Alle Kartenknöpfe stecken in einem einzigen Knopf, der beim Antippen ausfährt; Karte und Pistenplan wechselt man oben links",
         "Wie iOS 4.86 bis 4.88: Farben wie auf einem alten Skiplakat (Nachtblau, Rot, Eisblau, Tannengrün), leichte Verläufe und ein neues App-Symbol",
         "4.85: Snowboard lernen: Beim Sturz nach vorne sieht man das Kippen von Anfang an",
         "4.85: Snowboard lernen: Auf den Zehen bleibt der Oberkörper aufrecht, der Pfeil zum Tal ist immer zu sehen",

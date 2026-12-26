@@ -403,6 +403,20 @@ class AppContainer(val context: Context) {
         tracking.stop()
     }
 
+    /** „Skitag beenden“ läuft: Die Sensoren sind schon aus, der Tag wird noch ausgewertet. */
+    val isFinishing = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /** Beendet den Skitag neben dem Hauptthread, damit die Oberfläche dabei nicht stehen bleibt; [onDone] läuft danach auf dem Hauptthread. */
+    fun finishDay(onDone: () -> Unit = {}) {
+        if (!isFinishing.compareAndSet(expect = false, update = true)) return
+        scope.launch(kotlinx.coroutines.Dispatchers.Main) {
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { tracking.stop() }
+            } finally { isFinishing.value = false }
+            onDone()
+        }
+    }
+
     /** Beim Start der App: laufenden Tag fortsetzen, Auto-Start einrichten, Wetter laden. */
     fun launch() {
         recordingLog.add("APP", "App gestartet, Version ${AppVersion.display}, Android ${android.os.Build.VERSION.RELEASE}, ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")

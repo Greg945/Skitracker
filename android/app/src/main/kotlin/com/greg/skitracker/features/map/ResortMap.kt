@@ -2,10 +2,12 @@ package com.greg.skitracker.features.map
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
+import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,14 +28,18 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.greg.skitracker.app.container
 import com.greg.skitracker.core.domain.GeoPoint
 import com.greg.skitracker.core.domain.Resort
+import com.greg.skitracker.core.domain.ResortPlace
 import com.greg.skitracker.core.map.MapHighlight
 import com.greg.skitracker.core.map.MapStyle
 import com.greg.skitracker.core.map.MapTrack
 import com.greg.skitracker.core.map.MapOverlays
+import com.greg.skitracker.core.map.PlacePins
 import com.greg.skitracker.core.matching.ElementPicker
 import com.greg.skitracker.core.matching.MapSelection
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -72,6 +78,8 @@ fun ResortMap(
     /** Route (Navigation) und Freunde. */
     overlays: MapOverlays = MapOverlays.NONE,
     onSelect: (MapSelection) -> Unit = {},
+    /** Hütte oder WC angetippt (`overlays.places`). */
+    onPlace: (ResortPlace) -> Unit = {},
 ) {
     val context = LocalContext.current
     val c = context.container
@@ -83,6 +91,7 @@ fun ResortMap(
     }
     val holder = remember { MapHolder(resort) }
     holder.onSelect = onSelect
+    holder.onPlace = onPlace
     holder.onFollowChange = onFollowChange
 
     val me = if (follow != null) rememberMyLocation(context) else null
@@ -166,6 +175,9 @@ private class MapHolder(val resort: Resort) {
     var me: GeoPoint? = null
     var follow = FollowMode.OFF
     var onSelect: (MapSelection) -> Unit = {}
+    var onPlace: (ResortPlace) -> Unit = {}
+    private var pins = PlacePins.NONE
+    private var shownPlace: String? = null
     var onFollowChange: (FollowMode) -> Unit = {}
     private var shownTrack: MapTrack? = null
     private var shownMarker: GeoPoint? = null
@@ -188,6 +200,7 @@ private class MapHolder(val resort: Resort) {
         m.addOnMapClickListener { latLng ->
             // 22 dp Fangradius wie auf dem iPhone (Finger, dünne Linien).
             val density = view?.resources?.displayMetrics?.density ?: 2f
+            pickPlace(m, latLng, density.toDouble())?.let { onPlace(it); return@addOnMapClickListener true }
             val radius = 22 * density * m.projection.getMetersPerPixelAtLatitude(latLng.latitude)
             picker.pick(GeoPoint(latLng.latitude, latLng.longitude), radius)?.let { onSelect(it); true } ?: false
         }
@@ -220,6 +233,9 @@ private class MapHolder(val resort: Resort) {
             shownMe = null
             shownOverlays = null
             shownHighlight = null
+            pins = PlacePins.NONE
+            shownPlace = null
+            view?.context?.let { PlaceImages.add(it, s) }
             refresh()
         }
     }
@@ -270,6 +286,13 @@ private class MapHolder(val resort: Resort) {
             s.getSourceAs<GeoJsonSource>(MapStyle.FADED_SOURCE)?.setGeoJson(MapTrack.linesGeoJson(overlays.faded))
         }
         val highlight = overlays.highlight
+        val newPins = PlacePins.of(overlays.places)
+        val selectedPlace = highlight?.takeIf { it.point != null }?.id
+        if (newPins != pins || selectedPlace != shownPlace) {
+            pins = newPins
+            shownPlace = selectedPlace
+            s.getSourceAs<GeoJsonSource>(MapStyle.PLACES_SOURCE)?.setGeoJson(MapTrack.placesGeoJson(newPins, selectedPlace))
+        }
         if (highlight != shownHighlight) {
             val isNew = highlight?.id != shownHighlight?.id
             shownHighlight = highlight
@@ -285,6 +308,14 @@ private class MapHolder(val resort: Resort) {
                 m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.latitude, p.longitude), zoom))
             }
         }
+    }
+
+    /** Hütte oder WC unter dem Finger; geht vor Piste und Lift. */
+    private fun pickPlace(m: MapLibreMap, tap: LatLng, density: Double): ResortPlace? {
+        val zoom = m.cameraPosition.zoom
+        if (zoom < PlacePins.MINIMUM_ZOOM || pins.pins.isEmpty()) return null
+        fun spot(p: LatLng) = m.projection.toScreenLocation(p).let { PlacePins.Spot(it.x / density, it.y / density) }
+        return pins.pick(spot(tap), PlacePins.scale(zoom)) { spot(LatLng(it.latitude, it.longitude)) }
     }
 
     /** Erster Ausschnitt: die Spur, sonst das ganze Skigebiet, jeweils im freien Teil der Karte. */
@@ -313,11 +344,20 @@ private class MapHolder(val resort: Resort) {
         val v = view ?: return
         val m = map ?: return
         val points = highlight.lines.flatten()
-        if (shownHighlight?.id != highlight.id || v.height == 0 || points.size < 2) return
+        if (shownHighlight?.id != highlight.id || v.height == 0 || (highlight.point == null && points.size < 2)) return
         val density = v.resources.displayMetrics.density
         val side = 32 * density
         val top = 120 * density
         val bottom = v.height * MapHighlight.SHEET_FRACTION + 24 * density
+        highlight.point?.let { p ->
+            // Nur verschieben, der Zoom bleibt.
+            val at = m.projection.toScreenLocation(LatLng(p.latitude, p.longitude))
+            if (at.x in side..v.width - side && at.y in top..v.height - bottom) return
+            if (follow != FollowMode.OFF) onFollowChange(FollowMode.OFF)
+            val center = android.graphics.PointF(at.x, v.height / 2f + at.y - (top + v.height - bottom) / 2)
+            m.animateCamera(CameraUpdateFactory.newLatLng(m.projection.fromScreenLocation(center)))
+            return
+        }
         val shown = points.map { m.projection.toScreenLocation(LatLng(it.latitude, it.longitude)) }
         val xs = shown.map { it.x }
         val ys = shown.map { it.y }
@@ -356,4 +396,26 @@ fun rememberMyLocation(context: Context): GeoPoint? {
         onDispose { lm.removeUpdates(listener) }
     }
     return point
+}
+
+/**
+ * Eigener Standort von jetzt: aus der Aufnahme, sonst misst das Handy hier kurz (höchstens [timeout] ms). null ohne
+ * Erlaubnis oder ohne Empfang.
+ */
+@SuppressLint("MissingPermission")
+suspend fun currentLocation(context: Context, timeout: Long = 5_000): GeoPoint? {
+    context.container.tracking.latestLocation()?.first?.coordinate?.let { return it }
+    val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+    fun fresh() = providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+        .filter { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1e9 < 60 }.minByOrNull { it.accuracy }
+    fresh()?.let { return GeoPoint(it.latitude, it.longitude) }
+    // Das GPS entscheidet sofort; der ungenauere Ort aus Mobilfunk und WLAN gilt erst, wenn die Zeit um ist.
+    val gps = CompletableDeferred<Location>()
+    var rough: Location? = null
+    val listener = LocationListener { if (it.provider == LocationManager.GPS_PROVIDER) gps.complete(it) else rough = it }
+    val listening = providers.count { runCatching { lm.requestLocationUpdates(it, 500L, 0f, listener, Looper.getMainLooper()) }.isSuccess }
+    if (listening == 0) return null
+    val found = try { withTimeoutOrNull(timeout) { gps.await() } ?: rough } finally { lm.removeUpdates(listener) }
+    return found?.let { GeoPoint(it.latitude, it.longitude) }
 }

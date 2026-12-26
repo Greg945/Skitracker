@@ -46,18 +46,21 @@ import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.Sticker
 import com.greg.skitracker.features.element.ElementDetailContent
 import com.greg.skitracker.features.element.shortTitleForGroup
+import com.greg.skitracker.core.domain.ResortPlace
 
 /** Ganz aufgezogen bleibt oben ein Streifen Karte stehen. */
 private const val LARGE = 0.92f
 
 /**
  * Pistenblatt über einer Karte (wie `ElementSheet.swift`): Halb offen bleibt die Karte dahinter beweglich, und Antippen
- * einer anderen Piste tauscht nur den Inhalt. Bewusst kein `ModalBottomSheet`, das sperrt die Karte dahinter.
+ * einer anderen Piste, Hütte oder eines WCs ([ResortPlace.key]) tauscht nur den Inhalt. Bewusst kein `ModalBottomSheet`, das sperrt die Karte dahinter.
  */
 @Composable
 fun ElementSheet(groupKey: String?, onClose: () -> Unit, onMarker: (GeoPoint?) -> Unit) {
-    val resort = LocalContext.current.container.defaultResort ?: return
+    val c = LocalContext.current.container
+    val resort = c.defaultResort ?: return
     if (groupKey == null) return
+    val place = if (groupKey.startsWith(ResortPlace.KEY_PREFIX)) c.places.firstOrNull { it.key == groupKey } ?: return else null
     BackHandler(onBack = onClose)
     var large by remember { mutableStateOf(false) }
     var drag by remember { mutableFloatStateOf(0f) }
@@ -96,11 +99,12 @@ fun ElementSheet(groupKey: String?, onClose: () -> Unit, onMarker: (GeoPoint?) -
                     Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.xs),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s),
                 ) {
-                    Text(resort.shortTitleForGroup(groupKey), Modifier.weight(1f), style = AppText.title, color = AppColors.textPrimary, maxLines = 2)
+                    Text(place?.let { if (it.kind == ResortPlace.Kind.TOILET) "WC" else "Restaurant" } ?: resort.shortTitleForGroup(groupKey), Modifier.weight(1f), style = AppText.title, color = AppColors.textPrimary, maxLines = 2)
                     RoundIconButton(Icons.Filled.Close, "Schließen", onClose, size = 40.dp)
                 }
             }
-            key(groupKey) { ElementDetailContent(groupKey, Modifier.fillMaxWidth().weight(1f), isOverMap = true, onLeave = onClose, onMarker = onMarker) }
+            if (place != null) key(groupKey) { PlaceDetailContent(place, resort, Modifier.fillMaxWidth().weight(1f), onClose) }
+            else key(groupKey) { ElementDetailContent(groupKey, Modifier.fillMaxWidth().weight(1f), isOverMap = true, onLeave = onClose, onMarker = onMarker) }
         }
     }
 }

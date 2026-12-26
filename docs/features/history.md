@@ -28,8 +28,8 @@ Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lif
 - **Abfahrt/Liftfahrt**: Karte, vier Werte, Höhenprofil. Technik, Schwünge, Sprünge, Bahn und alle Zahlen sind
   zugeklappte Tafeln mit dem Ergebnis im Titel. „Wo die Zeit blieb“ erscheint nur, wenn sich die beiden Fahrten irgendwo um mindestens 1 s
   unterscheiden (seit 4.83).
-- **Beenden** (seit iOS 4.89, Build 138): Die Sensoren sind sofort aus und alles ist gesichert, die Auswertung läuft im Hintergrund; so lange steht auf dem Knopf
-  „Wird ausgewertet …“. Endet die App dabei, ist der Tag noch offen und läuft beim nächsten Öffnen weiter. Siri, Auto-Stopp und Replays werten wie bisher sofort aus.
+- **Beenden** (seit 4.89, Build 138): Die Sensoren sind sofort aus und alles ist gesichert, die Auswertung läuft im Hintergrund; so lange steht auf dem Knopf
+  „Wird ausgewertet …“. Endet die App dabei, ist der Tag auf iOS noch offen und läuft beim nächsten Öffnen weiter; auf Android ist er schon abgeschlossen. Siri, Auto-Stopp und Replays werten wie bisher sofort aus.
 - **Rückblick** nach „Skitag beenden“: Höhenmeter, Relief, drei Werte, neue Bestwerte und neue Pisten, Teilen. Gibt es
   einen Vorschlag zum Abschneiden der Heimfahrt, steht er hier (`day-edit.md`).
 - **Einordnung** im Tagesdetail (seit iOS 4.36 und Android 4.36, `DayStanding`): Rang nach Höhenmetern unter den Skitagen desselben Winters und

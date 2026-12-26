@@ -17,6 +17,8 @@ data class ResortPlace(
     enum class Kind { @SerialName("hut") HUT, @SerialName("toilet") TOILET, @SerialName("rescue") RESCUE }
 
     val point: GeoPoint get() = GeoPoint(lat, lon)
+    /** Schlüssel beim Antippen auf der Karte, neben „piste:12“ und „lift:A1“. */
+    val key: String get() = KEY_PREFIX + id
     val title: String
         get() = name ?: when (kind) {
             Kind.HUT -> "Hütte"
@@ -28,6 +30,7 @@ data class ResortPlace(
     data class File(val asOf: String, val source: String? = null, val places: List<ResortPlace>)
 
     companion object {
+        const val KEY_PREFIX = "place:"
         private val json = Json { ignoreUnknownKeys = true }
         fun parse(text: String): File = json.decodeFromString(File.serializer(), text)
     }

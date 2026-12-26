@@ -66,8 +66,7 @@ class MainActivity : ComponentActivity() {
             ACTION_EMERGENCY -> container.router.showsEmergency = true
             ACTION_STOP_DAY -> {
                 if (container.tracking.isRecording) {
-                    container.stopDay()
-                    Toast.makeText(this, "Skitag gespeichert", Toast.LENGTH_SHORT).show()
+                    container.finishDay { Toast.makeText(applicationContext, "Skitag gespeichert", Toast.LENGTH_SHORT).show() }
                 }
             }
             ACTION_DAY_STATUS -> {

@@ -77,7 +77,7 @@ import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.StatGrid
 import com.greg.skitracker.designsystem.color
 import com.greg.skitracker.features.map.ResortMap
-import com.greg.skitracker.features.map.rememberMyLocation
+import com.greg.skitracker.features.map.GuideButton
 import com.greg.skitracker.features.history.rememberSeasonTotals
 import com.greg.skitracker.features.today.InsetPanel
 import com.greg.skitracker.features.today.selectionKey
@@ -159,8 +159,8 @@ fun ElementDetailContent(
         modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
+        Actions(groupKey, isOverMap, onLeave)   // ganz oben, damit „Hierhin navigieren“ auch im halben Blatt gleich zu sehen ist
         ElementHero(piste, lift, facts, stats, sunDay, rating)
-        Actions(groupKey, isOverMap, onLeave)
         if (pages.size > 1) GroupPicker(shown, pages.map {
             it to when (it) { ElementPage.INFO -> if (isLift) "Der Lift" else "Die Piste"; ElementPage.RATINGS -> "Bewertungen"; ElementPage.RIDES -> "Deine Fahrten" }
         }, { page = it })
@@ -359,35 +359,17 @@ private fun Connections(groupKey: String) {
     }
 }
 
-/** Zur Karte und zur Navi. Hinführen nur, wo es geht: im Skigebiet. */
+/** Zur Navi und zur Karte. */
 @Composable
 private fun Actions(groupKey: String, isOverMap: Boolean, onLeave: () -> Unit) {
-    val context = LocalContext.current
-    val c = context.container
+    val c = LocalContext.current.container
     val nav = navigator
-    val resort = c.defaultResort ?: return
-    val me = rememberMyLocation(context)?.takeIf { resort.manifest.contains(it) }
-    val scope = rememberCoroutineScope()
-    var planning by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    if (me == null && isOverMap) return
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        if (me != null) SecondaryButton(if (planning) "Plane …" else "Hinführen", Modifier.weight(1f), Icons.Filled.Navigation) {
-            if (planning) return@SecondaryButton
-            planning = true; problem = null
-            scope.launch {
-                val ok = c.navigation.navigate(NavigationService.Goal.Group(groupKey), me, resort)
-                planning = false
-                if (ok) {
-                    onLeave(); nav.popTo { false }; c.router.tab = AppTab.Today
-                } else problem = "Kein Weg gefunden, der offen ist und zu deinem Können passt."
-            }
-        }
+        GuideButton(if (isOverMap) "Hierhin navigieren" else "Navigieren", NavigationService.Goal.Group(groupKey), Modifier.weight(1f), onLeave)
         if (!isOverMap) SecondaryButton("Auf der Karte", Modifier.weight(1f), Icons.Filled.Map) {
             onLeave(); nav.popTo { false }; c.router.showOnMap(groupKey)
         }
     }
-    problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary) }
 }
 
 /** „Heute offen“ bzw. „Heute geschlossen“ mit Betriebszeit, nur mit frischem Stand. */

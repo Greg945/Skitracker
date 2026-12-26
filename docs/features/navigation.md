@@ -49,7 +49,7 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
   Manche Pistennummern haben Abschnitte verschiedener Farbe (z. B. Piste 64: blau, ein Stück schwarz). Seit 4.80 (Android schon seit 4.24) fährt
   die Runde nur die Abschnitte, die zum Können passen; vorher zählte nur die Farbe des ersten, und „Nur blau“ konnte über Rot oder Schwarz führen.
 - **Schnellste neue Piste** (Berg → Pisten & Lifte): seit iOS 4.24 nach Fahrzeit statt nach Luftlinie und passend zum Können.
-- **Von der Karte aus** (seit iOS 4.89): Piste, Lift, Restaurant oder WC antippen → „Hierhin navigieren“ (`map.md`, `element-detail.md`).
+- **Von der Karte aus** (seit 4.89): Piste, Lift, Restaurant oder WC antippen → „Hierhin navigieren“ (`map.md`, `element-detail.md`).
 - **Weitere Ziele** (seit iOS 4.0): Freund auf der Karte, Treffpunkt der Crew, Heimweg. Ziel abseits der Piste = nächste
   Stelle im Netz.
 - Geschlossene Pisten und Lifte (`resort-status.md`) werden umfahren, solange der Stand frisch ist. Schließt unterwegs etwas auf der weiteren Route (seit
