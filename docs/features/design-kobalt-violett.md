@@ -1,6 +1,6 @@
 # Design „Kobalt & Violett“ (ersetzt „Pulverschnee“)
 
-**Stand:** iOS ✅ seit 3.0, Farben „Plakat 1936“ ✅ seit 4.86 (Android ⏳) · Android ✅ seit 0.4 (Build 14): Farben, Sticker, Doodles, Landschaft, vier Tabs mit Unter-Tabs, Heute-Tafel und Tagesdetail
+**Stand:** iOS ✅ seit 3.0, Farben „Plakat 1936“ ✅ seit 4.86, kräftiger eingesetzt ✅ seit 4.87 (Android ⏳) · Android ✅ seit 0.4 (Build 14): Farben, Sticker, Doodles, Landschaft, vier Tabs mit Unter-Tabs, Heute-Tafel und Tagesdetail
 
 ## Was es tut
 Mutiges, verspieltes Erscheinungsbild im Stil eines Skizzenbuchs am Berg: zwei Hauptfarben, eine Kontrastfarbe,
@@ -23,7 +23,9 @@ Aufbau bleiben. Das ganze Plakat-Design liegt im Branch `design/plakat-1936`. An
 | Marker (`marker`) | Eisblau `#A9CBE0` | Markierungen, Bestwerte, Sticker; nur als Füllung mit Tinte darauf | Mint `#3EE0A8` |
 | Marker als Schrift | Tannengrün `#1C5247` | | `#0E7A57` |
 | Tinte (`ink`) | Nachtblau `#14284F` | Text, Ränder, Lifte, dunkle Flächen | `#14182E` |
-| Seite | `#F3F8FB`, Tafeln weiß | | `#F7F6FF` |
+| Seite | `#E4F0F8` (bis 4.86 `#F3F8FB`), Tafeln weiß | | `#F7F6FF` |
+| Eishimmel (`band`) | `#93C1DF` | Kopf der Haupt-Tabs, oberer Rand jeder Seite; Schrift darauf nur Tinte | – |
+| Helle Stufen | `cobaltSoft` `#C2DDEE`, `violetSoft` `#F7C9C6`, `markerSoft` `#BAD8EA`, Feld `#D8E8F3` | Kacheln, Heute-Tafel, Umschalter | |
 | Anstehen | Gletscherblau hell `#5F8FB8` | | Beere `#B8408F` |
 | Warnung | Dunkelrot `#A51A28` | | dunkle Beere `#9A2F7A` |
 
@@ -32,8 +34,14 @@ Aufbau bleiben. Das ganze Plakat-Design liegt im Branch `design/plakat-1936`. An
 - Besonnte Pisten sind auf Karte und Plan eisblau (`sunMark` `#7FB8DE`), die Sonne in Wetter und Landschaft ist rot.
 - Wählbare Farben des eigenen Avatars passen dazu; eine früher gewählte Farbe bleibt.
 - Weiter unten genannte Farbnamen (Kobalt, Violett, Mint) meinen die Rollen aus dieser Tabelle.
+- Farbe auf der Fläche (seit iOS 4.87, Gregs Wunsch vom 26.12.2026: „noch präsenter“):
+  - Berg, Verlauf und Profil haben einen eisblauen Kopf mit Tinte-Linie darunter; der Marker-Strich unter Überschriften ist rot.
+  - Höchstens eine oder zwei kräftige Tafeln je Seite: Winter-Tafel im Verlauf rot, offene Lifte und Pisten, eigenes Profil und die drei
+    Tageswerte der Aufnahme gletscherblau. Darauf nur weiße Schrift, Kacheln darin weiß.
+  - Kacheln (`StatTile`) sind eisblau, Abfahrten und „Bergab“ hellrot. Die Heute-Tafel ist eisblau, ihre Innenflächen weiß.
+  - Symbole in Zeilen stehen weiß auf voller Farbe (`IconBadge`, mindestens 3 : 1).
 - Aufteilung nach der 60-30-10-Regel:
-  - Papier und Weiß tragen die Fläche.
+  - Blasses Eis und Weiß tragen die Fläche.
   - Gletscherblau und Rot tragen die Farbe.
   - Eisblau nur für kleine Akzente.
 - Kein Orange und kein Gelb im App-Design (Gregs Wunsch). Pistenfarben bleiben trotzdem echt: blau, rot, schwarz
@@ -45,7 +53,7 @@ Aufbau bleiben. Das ganze Plakat-Design liegt im Branch `design/plakat-1936`. An
   - Zahl groß, Einheit klein daneben (`BigNumber`).
   - Kleine Etiketten in normaler Schreibung, halbfett, ohne Versalien und Sperrung.
 - Sticker-Stil:
-  - Schrift hat mindestens 4,5 : 1 Kontrast auf Weiß, Papier und Feldern (seit 4.52): Nebensächliches `#52627F` (Android `#666B83`), Grün als Schrift
+  - Schrift hat mindestens 4,5 : 1 Kontrast auf Weiß, Papier, Feldern (seit 4.52) und den hellen Stufen (seit 4.87, Grün ausgenommen: nur auf Weiß, Papier und Feldern): Nebensächliches `#4A5A78` (Android `#666B83`), Grün als Schrift
     `#1F6B4B` (Android `#267A4B`). Das frühere helle Grau `#9398AD` (`Theme.quiet`, 2,9 : 1) ist nur noch für Hilfslinien und ruhige Flächen da.
   - Schrift auf einer Farbe kommt aus `Theme.onFill`: Weiß auf Kobalt, Violett, Tinte und den Pisten, Tinte auf Mint und auf dem Orange der
     Skirouten; auf Violett und Kobalt nie durchscheinend (seit 4.55).

@@ -771,7 +771,7 @@ struct SegmentDetailView: View {
                 StatTile(title: "Strecke", value: Format.distance(segment.distance), systemImage: "ruler")
             } else {
                 StatTile(title: "Spitze", value: Format.speed(segment.maxSpeed), systemImage: "gauge.with.dots.needle.67percent")
-                StatTile(title: "Bergab", value: Format.altitude(segment.descent), systemImage: "arrow.down.right")
+                StatTile(title: "Bergab", value: Format.altitude(segment.descent), systemImage: "arrow.down.right", fill: Theme.violetSoft)
                 StatTile(title: "Zeit", value: Format.duration(segment.duration), systemImage: "clock")
                 StatTile(title: "Strecke", value: Format.distance(segment.distance), systemImage: "ruler")
             }

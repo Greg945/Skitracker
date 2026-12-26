@@ -43,7 +43,7 @@ struct MountainView: View {
                 if let resort = environment.defaultResort {
                     VStack(spacing: 0) {
                         TabHeader(title: String(localized: "Berg"), subtitle: resort.manifest.name,
-                                  doodle: router.mountainPage.doodle, doodleBlob: Theme.violetSoft, page: $router.mountainPage,
+                                  doodle: router.mountainPage.doodle, page: $router.mountainPage,
                                   pages: [(.overview, String(localized: "Übersicht"), "mountain.2.fill"),
                                           (.pistes, String(localized: "Pisten & Lifte"), "flag.checkered"),
                                           (.navigate, String(localized: "Navi"), "location.north.line.fill")],

@@ -101,7 +101,7 @@ struct TripView: View {
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
             }
             TileGrid(columns: 3) {
-                StatTile(title: "Abfahrten", value: "\(s.runs)")
+                StatTile(title: "Abfahrten", value: "\(s.runs)", fill: Theme.violetSoft)
                 StatTile(title: "Strecke", value: Format.distance(s.distance))
                 StatTile(title: "Lifte", value: "\(s.lifts)")
             }

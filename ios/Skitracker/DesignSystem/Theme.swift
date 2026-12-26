@@ -15,13 +15,13 @@ enum Theme {
     // Hauptfarben
     static let cobalt = Color(hex: 0x3F6F9E)
     static let cobaltDeep = Color(hex: 0x2B5C8E)
-    static let cobaltSoft = Color(hex: 0xDCEBF4)
+    static let cobaltSoft = Color(hex: 0xC2DDEE)
     static let violet = Color(hex: 0xD42A34)
     static let violetDeep = Color(hex: 0xA51A28)
-    static let violetSoft = Color(hex: 0xF8DCDC)
+    static let violetSoft = Color(hex: 0xF7C9C6)
     // Kontrast
     static let marker = Color(hex: 0xA9CBE0)
-    static let markerSoft = Color(hex: 0xCFE2EE)
+    static let markerSoft = Color(hex: 0xBAD8EA)
     /// Marker dunkel genug für Linien und Text auf Papier.
     static let markerInk = Color(hex: 0x1C5247)
 
@@ -42,13 +42,15 @@ enum Theme {
     static let sunMark = Color(hex: 0x7FB8DE)
 
     // Flächen
-    static let page = Color(hex: 0xF3F8FB)
+    static let page = Color(hex: 0xE4F0F8)
+    /// Farbfeld hinter dem Kopf jedes Haupt-Tabs und oben auf jeder Seite: Eishimmel des Plakats. Schrift darauf immer Tinte.
+    static let band = Color(hex: 0x93C1DF)
     /// Tafel (Sticker): weiß mit Tinte-Rand.
     static let surface = Color.white
     /// Weiße Innenfläche einer Tafel.
     static let surfaceRaised = Color.white
     /// Feld innerhalb einer weißen Fläche (Zellen, Eingaben).
-    static let field = Color(hex: 0xE6EFF5)
+    static let field = Color(hex: 0xD8E8F3)
     static let row = Color.white
     static let stroke = Color(hex: 0x14284F, opacity: 0.10)
     /// Kräftiger Sticker-Rand.
@@ -62,7 +64,7 @@ enum Theme {
     static let textPrimary = Color(hex: 0x14284F)
     static let textSecondary = Color(hex: 0x45567A)
     /// Nebensächliches, aber lesbar: mindestens 4,5 : 1 auf Weiß, Papier und `field`.
-    static let textTertiary = Color(hex: 0x52627F)
+    static let textTertiary = Color(hex: 0x4A5A78)
     /// Hilfslinien und ruhige Flächen, nie Schrift (nur 2,9 : 1).
     static let quiet = Color(hex: 0x8FA3B8)
     static let onInk = Color.white

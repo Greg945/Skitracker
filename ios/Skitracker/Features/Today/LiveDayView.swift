@@ -69,7 +69,7 @@ struct LiveDayView: View {
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
             }
             TileGrid(columns: 2) {
-                StatTile(title: "Abfahrten", value: "\(summary.runs.count)")
+                StatTile(title: "Abfahrten", value: "\(summary.runs.count)", fill: Theme.violetSoft)
                     .accessibilityIdentifier("live.runCount")
                 StatTile(title: "Lifte", value: "\(summary.lifts.count)")
                 StatTile(title: "Spitze", value: Format.speed(tracking.topSpeed))

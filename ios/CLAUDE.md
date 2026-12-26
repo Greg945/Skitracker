@@ -596,6 +596,10 @@ Harte Regeln:
 - 26.12.2026: **Version 4.86 (Build 134): Farben und App-Symbol „Plakat 1936“** (Gregs Wunsch: auf `main` nur Farben und Logo, das ganze Design im Branch
   `design/plakat-1936`). Die Namen in `Theme` bezeichnen Rollen: `cobalt` ist Gletscherblau, `violet` Rot, `marker` Eisblau. Rot heißt jetzt auch „Abfahrt“ und
   „rote Piste“: Unbekannte Pisten nie mit `Theme.run` füllen, Sonne auf der Karte immer `Theme.sunMark`. Alle 481 Unit-Tests am iPhone grün, Seiten dort gezeichnet.
+- 26.12.2026: **Version 4.87 (Build 135): Plakatfarben kräftiger** (Gregs Wunsch „noch präsenter“). `Theme.band` hinter `TabHeader` und oben in `AppBackground`, kräftige Tafeln
+  mit `Theme.onAccent` (`BigNumber.unitColor`, `FigureLabel.labelColor`), `StatTile.fill`, `TileGrid(tinted: false)` auf kräftigen Tafeln, `DayRelief(onRed:)`. Ohne iPhone gebaut:
+  Seiten am Mac gezeichnet, Kontraste nachgerechnet. **Am iPhone offen:** Unit-Tests (`ContrastTests` erweitert), Köpfe hinter der Statusleiste, Farben in der Sonne.
+  Lehre: Zeichnet `build/mac` zwei Haupt-Tabs direkt nacheinander, bleibt der zweite leer; je Gruppe nur einen Tab (`build/mac/draw.sh` zeichnet ohne neu zu bauen).
 
 ## Offene Fragen
 

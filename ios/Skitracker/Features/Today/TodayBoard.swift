@@ -64,7 +64,7 @@ struct TodayBoard: View {
             }
         }
         .padding(.top, -Spacing.s)
-        .card(padding: Spacing.m, radius: Radius.xl, raised: true)
+        .card(padding: Spacing.m, radius: Radius.xl, fill: Theme.cobaltSoft, raised: true)
         .gesture(DragGesture(minimumDistance: 12).onEnded { v in
             if v.translation.height > 40 { step(-1) } else if v.translation.height < -40 { step(1) }
         })
@@ -223,22 +223,24 @@ struct TodayBoard: View {
                     if let prompt = environment.ratingPrompt.current { RateRunRow(keys: prompt.keys) }
                 }
                 .padding(.horizontal, Spacing.m).padding(.vertical, Spacing.xs)
-                .background(Theme.field, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
                 .transition(.swap)
             } else {
                 SpeedReadout(speed: m.currentSpeed, maxSpeed: tracking.topSpeed).transition(.swap)
             }
             HStack(alignment: .top, spacing: Spacing.m) {
-                FigureLabel(value: "\(tracking.summary.runs.count)", title: "Abfahrten")
+                FigureLabel(value: "\(tracking.summary.runs.count)", title: "Abfahrten", valueColor: Theme.onAccent, labelColor: Theme.onAccent)
                     .accessibilityIdentifier("today.runs")
-                FigureLabel(value: Format.altitude(tracking.skiDescent), title: "Bergab")
+                FigureLabel(value: Format.altitude(tracking.skiDescent), title: "Bergab", valueColor: Theme.onAccent, labelColor: Theme.onAccent)
                 if showsLastRun {
-                    FigureLabel(value: Format.speed(tracking.topSpeed), title: "Höchsttempo").transition(.swap)
+                    FigureLabel(value: Format.speed(tracking.topSpeed), title: "Höchsttempo", valueColor: Theme.onAccent, labelColor: Theme.onAccent).transition(.swap)
                 } else {
-                    FigureLabel(value: Format.distance(m.distance), title: "Strecke").transition(.swap)
+                    FigureLabel(value: Format.distance(m.distance), title: "Strecke", valueColor: Theme.onAccent, labelColor: Theme.onAccent).transition(.swap)
                         .accessibilityIdentifier("today.distance")
                 }
             }
+            .padding(.horizontal, Spacing.m).padding(.vertical, Spacing.s)
+            .background(Theme.cobalt, in: RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
         }
         .padding(.horizontal, Spacing.xs)
         .animation(Motion.enter, value: tracking.liftStatus == nil)
@@ -442,7 +444,7 @@ struct LiftProgressRow: View {
             .font(.subheadline.weight(.bold))
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.field)
+                    Capsule().fill(Theme.surface)
                     Capsule().fill(Theme.cobalt).frame(width: max(8, geo.size.width * status.fraction))
                 }
             }

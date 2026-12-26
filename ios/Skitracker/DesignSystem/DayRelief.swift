@@ -14,6 +14,8 @@ struct DayRelief: View {
     var lineWidth: CGFloat = 2
     /// Fläche unter der Linie (Schnee mit Lavendel-Schatten).
     var filled = true
+    /// Auf einer roten Tafel: Abfahrten weiß statt rot.
+    var onRed = false
 
     var body: some View {
         Canvas { ctx, size in
@@ -31,7 +33,7 @@ struct DayRelief: View {
                 for s in samples { area.addLine(to: pt(s)) }
                 area.addLine(to: CGPoint(x: pt(samples[samples.count - 1]).x, y: size.height))
                 area.closeSubpath()
-                ctx.fill(area, with: .linearGradient(Gradient(colors: [Theme.cobaltSoft, Theme.cobaltSoft.opacity(0.2)]),
+                ctx.fill(area, with: .linearGradient(Gradient(colors: onRed ? [.white.opacity(0.3), .white.opacity(0.05)] : [Theme.cobaltSoft, Theme.cobaltSoft.opacity(0.2)]),
                                                      startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
             }
             // Linie stückweise nach Abschnitt gefärbt
@@ -46,7 +48,7 @@ struct DayRelief: View {
                     if samples[j].kind != kind { break }
                     j += 1
                 }
-                ctx.stroke(line, with: .color(Self.color(kind)),
+                ctx.stroke(line, with: .color(onRed && kind != .lift ? (kind == .run ? .white : Theme.marker) : Self.color(kind)),
                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
                 i = min(j, samples.count - 1)
                 if j >= samples.count { break }

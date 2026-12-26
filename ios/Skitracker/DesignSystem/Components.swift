@@ -2,11 +2,11 @@ import SwiftUI
 
 // MARK: - Hintergrund
 
-/// Seitenhintergrund: warmes Weiß, oben ein Hauch Kobalt. Statisch.
+/// Seitenhintergrund: blasses Eis, oben kräftiger Eishimmel. Statisch.
 struct AppBackground: View {
     var body: some View {
-        LinearGradient(stops: [.init(color: Theme.cobaltSoft.opacity(0.8), location: 0),
-                               .init(color: Theme.page, location: 0.3)],
+        LinearGradient(stops: [.init(color: Theme.band, location: 0),
+                               .init(color: Theme.page, location: 0.2)],
                        startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea()
             .accessibilityHidden(true)
@@ -100,7 +100,7 @@ struct StickerShape: View {
 
 // MARK: - Bausteine
 
-/// Symbol in einem zarten Kreis. Farbe nur, wenn sie etwas bedeutet (Abfahrt, Lift, Warnung).
+/// Weißes Symbol auf einem kräftigen Farbfeld. `tint` ist die Farbe des Felds und muss dunkel genug für Weiß sein.
 struct IconBadge: View {
     let systemImage: String
     var tint: Color = Theme.textSecondary
@@ -109,9 +109,9 @@ struct IconBadge: View {
     var body: some View {
         Image(systemName: systemImage)
             .font(.system(size: size * 0.44, weight: .bold))
-            .foregroundStyle(tint)
+            .foregroundStyle(Theme.onAccent)
             .frame(width: size, height: size)
-            .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
+            .background(tint, in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
     }
 }
 
@@ -169,14 +169,16 @@ struct FigureLabel: View {
     let value: String
     let title: LocalizedStringKey
     var valueColor: Color = Theme.textPrimary
+    /// Etikett und Einheit; auf einer kräftigen Tafel weiß.
+    var labelColor: Color = Theme.textSecondary
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xxs) {
             Text(title)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(Theme.textSecondary)
+                .foregroundStyle(labelColor)
                 .lineLimit(1)
-            BigNumber(formatted: value, style: .metricSmall, color: valueColor)
+            BigNumber(formatted: value, style: .metricSmall, color: valueColor, unitColor: labelColor)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

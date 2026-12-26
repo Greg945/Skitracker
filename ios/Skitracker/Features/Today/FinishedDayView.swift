@@ -27,7 +27,7 @@ struct FinishedDayView: View {
                 }
                 if relief.count > 1 { DayRelief(samples: relief, lineWidth: 2.5).frame(height: 90).accessibilityHidden(true) }
                 TileGrid(columns: 3) {
-                    StatTile(title: "Abfahrten", value: "\(day.runCount)")
+                    StatTile(title: "Abfahrten", value: "\(day.runCount)", fill: Theme.violetSoft)
                     StatTile(title: "Spitze", value: Format.speed(day.maxSpeed))
                     StatTile(title: "Strecke", value: Format.distance(day.distance))
                 }

@@ -23,7 +23,7 @@ struct ProfileView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 TabHeader(title: String(localized: "Profil"), subtitle: environment.crew.needsName ? nil : environment.crew.myName,
-                          doodle: router.profilePage.doodle, doodleBlob: Theme.cobaltSoft, page: $router.profilePage,
+                          doodle: router.profilePage.doodle, page: $router.profilePage,
                           pages: [(.me, String(localized: "Ich"), "person.fill"),
                                   (.crew, String(localized: "Crew"), "person.3.fill")],
                           identifier: "profile.tabs") {
@@ -86,20 +86,22 @@ private struct MePage: View {
             VStack(alignment: .leading, spacing: Spacing.m) {
                 HStack(spacing: Spacing.m) {
                     AvatarSticker(initial: environment.crewMe.initial, color: crew.myColor, size: 72)
+                        .overlay(Circle().strokeBorder(Theme.onAccent, lineWidth: 3))   // die Farbe ist wählbar, auch Gletscherblau
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
                         if editing {
                             TextField("Dein Name", text: $crew.myName)
                                 .font(.system(.title2, weight: .heavy).width(.expanded))
                                 .textFieldStyle(.plain)
+                                .foregroundStyle(Theme.onAccent).tint(Theme.onAccent)
                                 .submitLabel(.done)
                                 .onSubmit { withAnimation(Motion.enter) { editing = false } }
                                 .accessibilityIdentifier("profile.name")
                         } else {
-                            Text(crew.myName).appText(.title).foregroundStyle(Theme.textPrimary)
+                            Text(crew.myName).appText(.title).foregroundStyle(Theme.onAccent)
                         }
                         Text(totals.days == 1 ? "1 Skitag" : "\(totals.days) Skitage")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.textSecondary)
+                            .foregroundStyle(Theme.onAccent)
                     }
                     Spacer(minLength: 0)
                     Button { withAnimation(Motion.enter) { editing.toggle() } } label: { Image(systemName: editing ? "checkmark" : "pencil") }
@@ -125,13 +127,13 @@ private struct MePage: View {
                 .transition(.opacity) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
+            .card(fill: Theme.cobalt)
 
             Text(season.map { "Winter \($0.name)" } ?? "Alle Winter").appText(.title).foregroundStyle(Theme.textPrimary)
             TileGrid(columns: 2) {
-                StatTile(title: "Bergab", value: Format.altitude(totals.descent), systemImage: "arrow.down.right")
+                StatTile(title: "Bergab", value: Format.altitude(totals.descent), systemImage: "arrow.down.right", fill: Theme.violetSoft)
                 StatTile(title: "Strecke", value: Format.distance(totals.distance), systemImage: "ruler")
-                StatTile(title: "Abfahrten", value: "\(totals.runs)", systemImage: "figure.skiing.downhill")
+                StatTile(title: "Abfahrten", value: "\(totals.runs)", systemImage: "figure.skiing.downhill", fill: Theme.violetSoft)
                 StatTile(title: "Spitze", value: Format.speed(totals.records.entry(.topSpeed)?.value ?? 0), systemImage: "gauge.with.dots.needle.67percent")
             }
             Button {

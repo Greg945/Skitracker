@@ -8,6 +8,7 @@ struct BigNumber: View {
     var unit: String?
     var style: AppTextStyle = .metric
     var color: Color = Theme.textPrimary
+    var unitColor: Color = Theme.textSecondary
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -22,7 +23,7 @@ struct BigNumber: View {
                 Text(unit)
                     .appText(.unit)
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)   // sonst bleibt neben „km/h“ kein Platz für die Zahl
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(unitColor)
                     .lineLimit(1)
                     .fixedSize()
             }
@@ -33,9 +34,9 @@ struct BigNumber: View {
 
 extension BigNumber {
     /// Zerlegt einen formatierten Wert wie „12,4 km“ in Zahl und Einheit.
-    init(formatted: String, style: AppTextStyle = .metric, color: Color = Theme.textPrimary) {
+    init(formatted: String, style: AppTextStyle = .metric, color: Color = Theme.textPrimary, unitColor: Color = Theme.textSecondary) {
         let parts = BigNumber.split(formatted)
-        self.init(value: parts.value, unit: parts.unit, style: style, color: color)
+        self.init(value: parts.value, unit: parts.unit, style: style, color: color, unitColor: unitColor)
     }
 
     static func split(_ text: String) -> (value: String, unit: String?) {
@@ -184,7 +185,7 @@ struct MiniChartView: View {
             HStack(spacing: 3) {
                 ForEach(0..<count, id: \.self) { i in
                     Circle()
-                        .fill(i < filled ? tint : Theme.cobaltSoft)
+                        .fill(i < filled ? tint : Theme.surface)
                         .overlay(Circle().strokeBorder(i == filled - 1 ? Theme.ink : .clear, lineWidth: 1.5))
                         .frame(width: 7, height: 7)
                 }
@@ -218,7 +219,10 @@ struct StatTile: View {
     var chart: MiniChart = .none
     var tint: Color = Theme.cobalt
     var detail: String?
+    /// Eisblau; Abfahrten und Höhenmeter bergab hellrot, wie überall.
+    var fill: Color = Theme.cobaltSoft
     var action: (() -> Void)?
+    @Environment(\.tileFill) private var tileFill
 
     var body: some View {
         if let action {
@@ -264,19 +268,27 @@ struct StatTile: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(Spacing.m)
-        .background { StickerShape(radius: Radius.m, raised: action != nil) }
+        .background { StickerShape(radius: Radius.m, fill: tileFill ?? fill, raised: action != nil) }
         .contentShape(RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
 
+extension EnvironmentValues {
+    /// Einheitliche Farbe aller `StatTile`s eines `TileGrid`; nil = jede behält ihre eigene.
+    @Entry var tileFill: Color?
+}
+
 /// Raster aus `StatTile`s: gleich breite Spalten, alle Kacheln einer Zeile gleich hoch.
 struct TileGrid<Content: View>: View {
     var columns = 3
+    /// Auf einer kräftigen Tafel bleiben die Kacheln weiß.
+    var tinted = true
     @ViewBuilder let content: Content
 
     var body: some View {
         TileLayout(columns: columns, spacing: Spacing.s) { content }
+            .environment(\.tileFill, tinted ? nil : Theme.surface)
     }
 }
 
@@ -416,10 +428,10 @@ struct StickerChip: View {
 }
 
 extension View {
-    /// Handgezogener Marker-Strich hinter einem Text (Überschriften, Bestwerte).
+    /// Handgezogener roter Marker-Strich hinter einem Text (Überschriften, Bestwerte).
     func markerMark() -> some View {
         background(alignment: .bottom) {
-            MarkerStroke().fill(Theme.marker)
+            MarkerStroke().fill(Theme.violet)
                 .frame(height: 13)
                 .offset(y: -3)
                 .padding(.horizontal, -6)
@@ -456,19 +468,19 @@ struct ScreenTitle: View {
             if let subtitle {
                 Text(subtitle)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.textPrimary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// Kopf eines Haupt-Tabs: große Überschrift mit Marker-Strich und eigenem Doodle, rechts Knöpfe, darunter die Unter-Tabs.
+/// Kopf eines Haupt-Tabs auf eisblauem Feld: große Überschrift mit Marker-Strich und eigenem Doodle, rechts Knöpfe, darunter die Unter-Tabs.
 struct TabHeader<Page: Hashable, Trailing: View>: View {
     let title: String
     var subtitle: String?
     var doodle: DoodleKind?
-    var doodleBlob: Color = Theme.marker
+    var doodleBlob: Color = Theme.surface
     @Binding var page: Page
     let pages: [(value: Page, title: String, systemImage: String?)]
     var identifier = "tabs"
@@ -484,6 +496,12 @@ struct TabHeader<Page: Hashable, Trailing: View>: View {
             SegmentTabs(selection: $page, options: pages, identifier: identifier)
         }
         .padding(.top, Spacing.s)
+        .padding(.bottom, Spacing.s)
+        .background {
+            Theme.band
+                .overlay(alignment: .bottom) { Rectangle().fill(Theme.outline).frame(height: Sticker.border) }
+                .ignoresSafeArea(edges: .top)
+        }
         .padding(.bottom, Spacing.xs)
     }
 }

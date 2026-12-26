@@ -112,7 +112,7 @@ struct GroupPicker<Value: Hashable>: View {
             }
         }
         .padding(4)
-        .background(Theme.field, in: Capsule())
+        .background(Theme.cobaltSoft, in: Capsule())
         .sensoryFeedback(.selection, trigger: selection)
     }
 }

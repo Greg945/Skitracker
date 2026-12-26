@@ -19,12 +19,26 @@ struct ContrastTests {
         let texts: [(String, Color)] = [("textPrimary", Theme.textPrimary), ("textSecondary", Theme.textSecondary), ("textTertiary", Theme.textTertiary),
                                         ("accentText", Theme.accentText), ("markerInk", Theme.markerInk), ("success", Theme.success),
                                         ("warning", Theme.warning)]
-        let surfaces: [(String, Color)] = [("surface", Theme.surface), ("page", Theme.page), ("field", Theme.field)]
+        let surfaces: [(String, Color)] = [("surface", Theme.surface), ("page", Theme.page), ("field", Theme.field),
+                                           ("cobaltSoft", Theme.cobaltSoft), ("violetSoft", Theme.violetSoft), ("markerSoft", Theme.markerSoft)]
         for (name, text) in texts {
-            for (place, surface) in surfaces {
+            // Grün steht nur auf hellen Flächen, nicht auf den hellroten und eisblauen Kacheln.
+            for (place, surface) in name == "success" ? Array(surfaces.prefix(3)) : surfaces {
                 let value = contrast(text, surface)
                 #expect(value >= 4.5, "\(name) auf \(place): \(value)")
             }
+        }
+    }
+
+    /// Auf dem Eishimmel hinter Köpfen steht nur Tinte.
+    @Test func inkIsReadableOnTheBand() {
+        #expect(contrast(Theme.textPrimary, Theme.band) >= 4.5)
+    }
+
+    /// Weiße Symbole auf den Farbfeldern von `IconBadge`: mindestens 3 : 1 (Grafik).
+    @Test func iconsAreReadableOnBadges() {
+        for tint in [Theme.accent, Theme.run, Theme.lift, Theme.success, Theme.warning, Theme.danger, Theme.textSecondary, Theme.textTertiary] + Theme.channelColors {
+            #expect(contrast(.white, tint) >= 3)
         }
     }
 

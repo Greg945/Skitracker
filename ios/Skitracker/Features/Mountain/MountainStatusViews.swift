@@ -35,13 +35,13 @@ struct ResortStatusCard: View {
                     VStack(alignment: .leading, spacing: Spacing.m) {
                         HStack(spacing: Spacing.l) {
                             count(s.openLifts, of: s.lifts.count, "Lifte offen")
-                            Rectangle().fill(Theme.stroke).frame(width: 1.5, height: 44)
+                            Rectangle().fill(Theme.onAccent.opacity(0.4)).frame(width: 1.5, height: 44)
                             count(s.openPistes, of: s.pistes.count, "Pisten offen")
-                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.onAccent)
                         }
                         footer(s, failed: service.failed)
                     }
-                    .card()
+                    .card(fill: Theme.cobalt)
                     .opacity(s.isFresh(at: .now) ? 1 : 0.65)
                 }
                 .buttonStyle(.pressable)
@@ -63,10 +63,10 @@ struct ResortStatusCard: View {
     private func count(_ open: Int, of total: Int, _ title: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text("\(open)").appText(.metric).monospacedDigit().foregroundStyle(Theme.textPrimary)
-                Text("von \(total)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.textSecondary)
+                Text("\(open)").appText(.metric).monospacedDigit().foregroundStyle(Theme.onAccent)
+                Text("von \(total)").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.onAccent)
             }
-            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+            Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Theme.onAccent)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
@@ -76,7 +76,7 @@ struct ResortStatusCard: View {
     private func footer(_ s: ResortStatus, failed: Bool) -> some View {
         let old = !s.isFresh(at: .now)
         return Text(StatusText.asOf(s.asOf) + " · " + ResortStatus.source + (old ? String(localized: " · nicht mehr aktuell") : ""))
-            .font(.caption).foregroundStyle(Theme.textTertiary)
+            .font(.caption).foregroundStyle(Theme.onAccent)
     }
 }
 

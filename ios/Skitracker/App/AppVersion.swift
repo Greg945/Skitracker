@@ -17,11 +17,12 @@ enum AppVersion {
         return out
     }
 
-    static let number = "4.86"
-    static let build = 134
+    static let number = "4.87"
+    static let build = 135
     static let date = "26.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.87: Die Plakatfarben sind viel kräftiger: eisblaue Köpfe mit rotem Strich, rote und blaue Tafeln, farbige Kacheln und satte Symbole",
         "4.86: Neue Farben wie auf einem alten Skiplakat: Nachtblau, Rot, Eisblau und Tannengrün",
         "4.86: Neues App-Symbol: weißer Gipfel vor roter Sonne",
         "4.85: Uhrzeiten überall gleich geschrieben (09:57), Beschriftungen in Diagrammen und Kacheln nicht mehr abgeschnitten",

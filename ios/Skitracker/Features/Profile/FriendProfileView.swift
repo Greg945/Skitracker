@@ -31,8 +31,8 @@ struct FriendProfileView: View {
                 if let today = stats.today(at: environment.crewLive.clock) {
                     SectionTitle(title: "Heute", systemImage: "sun.max")
                     TileGrid(columns: 3) {
-                        StatTile(title: "Abfahrten", value: "\(today.runs)")
-                        StatTile(title: "Bergab", value: Format.altitude(today.descent))
+                        StatTile(title: "Abfahrten", value: "\(today.runs)", fill: Theme.violetSoft)
+                        StatTile(title: "Bergab", value: Format.altitude(today.descent), fill: Theme.violetSoft)
                         StatTile(title: "Spitze", value: Format.speed(today.topSpeed))
                     }
                     .accessibilityElement(children: .contain)
@@ -41,8 +41,8 @@ struct FriendProfileView: View {
                 Text("Winter \(stats.season.name)").appText(.title).foregroundStyle(Theme.textPrimary)
                 TileGrid(columns: 2) {
                     StatTile(title: "Skitage", value: "\(stats.days)", systemImage: "calendar")
-                    StatTile(title: "Abfahrten", value: "\(stats.runs)", systemImage: "figure.skiing.downhill")
-                    StatTile(title: "Bergab", value: Format.altitude(stats.descent), systemImage: "arrow.down.right")
+                    StatTile(title: "Abfahrten", value: "\(stats.runs)", systemImage: "figure.skiing.downhill", fill: Theme.violetSoft)
+                    StatTile(title: "Bergab", value: Format.altitude(stats.descent), systemImage: "arrow.down.right", fill: Theme.violetSoft)
                     StatTile(title: "Strecke", value: Format.distance(stats.distance), systemImage: "ruler")
                     StatTile(title: "Spitze", value: Format.speed(stats.topSpeed), systemImage: "gauge.with.dots.needle.67percent")
                     StatTile(title: "Pisten", value: "\(stats.pistes) von \(stats.pisteTotal)", systemImage: "flag.fill")

@@ -495,23 +495,23 @@ private struct SeasonHeader: View {
                 .frame(height: 70)
                 .frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 0) {
-                BigNumber(formatted: Format.altitude(totals?.descent ?? 0), style: .hero)
+                BigNumber(formatted: Format.altitude(totals?.descent ?? 0), style: .hero, color: Theme.onAccent, unitColor: Theme.onAccent)
                 HStack(spacing: Spacing.s) {
                     Text(season.map { "bergab im Winter \($0.name)" } ?? "bergab in allen Wintern")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(Theme.onAccent)
                     Spacer(minLength: 0)
                     StickerChip(text: totals.map { $0.days == 1 ? "1 Skitag" : "\($0.days) Skitage" } ?? "–", systemImage: "snowflake")
                 }
             }
-            TileGrid(columns: 3) {
+            TileGrid(columns: 3, tinted: false) {
                 StatTile(title: "Abfahrten", value: "\(totals?.runs ?? 0)", systemImage: "figure.skiing.downhill")
                     .accessibilityIdentifier("stats.runs")
                 StatTile(title: "Lifte", value: "\(totals?.lifts ?? 0)", systemImage: "cablecar")
                 StatTile(title: "Strecke", value: Format.distance(totals?.distance ?? 0), systemImage: "ruler")
             }
         }
-        .card()
+        .card(fill: Theme.violet)
         .textCase(nil)
     }
 
@@ -520,7 +520,7 @@ private struct SeasonHeader: View {
         let recent = days.prefix(6).compactMap { totals?.reliefs[$0.id] }.filter { $0.count > 1 }
         return ZStack(alignment: .bottom) {
             ForEach(Array(recent.enumerated().reversed()), id: \.offset) { i, samples in
-                DayRelief(samples: samples, lineWidth: i == 0 ? 2.5 : 1.2, filled: i == 0)
+                DayRelief(samples: samples, lineWidth: i == 0 ? 2.5 : 1.2, filled: i == 0, onRed: true)
                     .opacity(i == 0 ? 1 : 0.4 - Double(i) * 0.05)
                     .padding(.top, CGFloat(i) * 4)
             }
@@ -652,10 +652,10 @@ struct RecordTicket: View {
         HStack(spacing: 0) {
             Image(systemName: icon)
                 .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(Theme.cobalt)
+                .foregroundStyle(Theme.onAccent)
                 .frame(width: 64)
                 .frame(maxHeight: .infinity)
-                .background(Theme.cobaltSoft)
+                .background(Theme.violet)
             Rectangle()
                 .fill(.clear)
                 .frame(width: 1)
