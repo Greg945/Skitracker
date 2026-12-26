@@ -56,6 +56,7 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
   4.65), wird sofort neu geplant (im Lift erst nach dem Aussteigen) und angesagt: „Idjochbahn ist zu. Neue Route.“ Gibt es keinen anderen Weg,
   bleibt die alte Route, und die Leiste sagt es. Das Ziel selbst darf zu sein.
 - Kein Weg (z. B. nur blau ins Tal): Hinweis „Kein Weg gefunden. Probier ein anderes Können.“
+- **Außerhalb des Skigebiets** (z. B. daheim) bleibt die Anzeige stehen und es wird nicht neu geplant (seit Android 0.4, iOS 4.90).
 
 ## Referenz-Code
 - iOS: `Core/Routing/SkiRouter.swift` (`SkiNetwork`, `SkiRoute`), `Core/Routing/NavigationOrigin.swift`,
