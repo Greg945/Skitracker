@@ -22,25 +22,16 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 
 | Richtung | Sync-Punkt | Stand Quelle | Stand Ziel | Bemerkung |
 |---|---|---|---|---|
-| iOS → Android | `25d50e9` | iOS 4.92 (Build 141) | Android 4.92 (Build 141) | Alles bis iOS 4.92, gleiche Nummern auf beiden. Offen: Sensor-Labor, Replay-Diagnose, Navi-Start per Tipp auf die Karte (siehe unten). |
-| Android → iOS | `e883904` | Android 4.90 (Build 139) | iOS 4.90 (Build 139) | Alles außer dem Snowboard-Kurs. iOS ist nur zum Teil in der Cloud gebaut, die ganze App muss noch am Mac laufen. |
+| iOS → Android | `80473e3` | iOS 4.93 (Build 142) | Android 4.93 (Build 142) | Alles übernommen oder bewusst ausgelassen. |
+| Android → iOS | `75a9ade` | Android 4.93 (Build 142) | iOS 4.93 (Build 142) | Alles übernommen, auch Restaurants und Snowboard-Kurs. |
 
 <!-- Maschinenlesbar für scripts/sync-status.sh. Beim Sync hier den vollen Commit eintragen. -->
-<!-- sync-point ios->android: 25d50e9773231ed33a08c7cce60cba3a1da7d935 -->
-<!-- sync-point android->ios: e8839049e3082c683e4d7fdab2eaeedb7d35a006 -->
+<!-- sync-point ios->android: 80473e37dff793c0614b374ea9a49cd4b0a224fb -->
+<!-- sync-point android->ios: 75a9adef78e10528f8465ef0c4862952943b0e94 -->
 
 ## Offen (bei einem Teil-Sync bekannt, aber noch nicht übernommen)
 
-| Funktion | Richtung | Stand |
-|---|---|---|
-| Sensor-Labor (`ios/Skitracker/Features/SensorLab/`) | iOS → Android | Einzelsensoren mit Kurven und CSV-Export, reines Entwickler-Werkzeug. Bei Bedarf nachziehen. |
-| Replay-Diagnose (`ios/Skitracker/Features/Debug/SensorDebugView.swift`) | iOS → Android | Replays lassen sich über den Testmodus abspielen; die eigene Diagnose-Ansicht fehlt. |
-| Navi-Start per Tipp auf die Karte (iOS 4.2, `559df90`) | iOS → Android | Android wählt den Start aus einer Liste (Stationen, Piste oben, Hütte). Der Tipp auf die Karte öffnet dort das Pisten-Blatt. |
-| Tafel klein, solange das Kartenmenü offen ist (Android 4.90, Build 139.1) | Android → iOS | Auf iOS liegt das Menü noch über der Tafel (`TodayView.swift`, `MapMenu.swift`). |
-| Heller Verlauf unter der Statusleiste auf „Heute“ (Android 4.90, Build 139.2) | Android → iOS | Auch auf iOS reicht die Karte bis ganz oben (`TodayView.swift`), Ortsnamen können dort hinter Uhrzeit und Empfang stehen. |
-| „Kein Weg zu … gefunden“ nennt das Ziel (Android 4.90, Build 139.1) | Android → iOS | `MountainView.swift`, bisher nur „Kein Weg gefunden“. |
-| Restaurantliste mit Speisekarten (Android 4.90, `81044b3`) | Android → iOS | Nur auf Android gebaut, Greg hat über iOS noch nicht entschieden. |
-| Snowboard lernen (`docs/features/learn-snowboard.md`, `95e6321` bis `e4b5a58`) | Android → iOS | Bleibt vorerst nur auf Android (Gregs Entscheidung vom 26.12.2026). Kommt auf iOS, wenn er es sagt. |
+Nichts (Stand 28.12.2026).
 
 ## Bewusst nicht übernommen
 
@@ -48,7 +39,7 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 |---|---|---|
 | Signatur-Ablauf (`docs/features/signature-expiry.md`) | iOS → Android | Gibt es auf Android nicht, APKs laufen unbegrenzt. |
 | Bewegungs-Coprozessor (`CMMotionActivity`) | iOS → Android | Kein Gegenstück ohne Play-Dienste; Erkennung kommt ohne Aktivitäts-Ereignisse aus. |
-| Absolute Höhe (`CMAltimeter` absolut) | iOS → Android | Gibt es auf Android nicht; Höhe aus GPS (Geoid-korrigiert) und Barometer. |
+| Absolute Höhe (`CMAltimeter` absolut) | iOS → Android | Gibt es auf Android nicht; Höhe aus GPS (Geoid-korrigiert) und Barometer. Auch im Sensor-Labor fehlt sie dort. |
 | Siri / App Intents | iOS → Android | Ersetzt durch App Shortcuts (`shortcuts.xml`). |
 | Auto-Start „Direkt starten“ | iOS → Android | Android erlaubt keinen Start eines Standort-Dienstes aus dem Hintergrund; es kommt immer die Mitteilung. |
 | LZFSE-Kompression der Rohdaten (`5eb03e8`) | iOS → Android | Gibt es auf Android nicht. Android schreibt die `.skimotion`-Blöcke unkomprimiert (Flag-Bit 0 aus, wie der iOS-Standard); komprimierte Blöcke von iOS kann Android nicht lesen. |
@@ -93,3 +84,4 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 | 26.12.2026 | beide | `fc9ef60` / `e883904` | iOS 4.90 (139), Android 4.90 (139) | Elfter Sync, zum ersten Mal in beide Richtungen. Android: Farben „Plakat 1936“ mit Verläufen, App-Symbol, Restaurants und WCs auf der Karte, Kartenmenü, „Hierhin navigieren“, Beenden im Hintergrund. iOS: Strecke gegen die Luftlinie, Gehmodus ohne GPS-Drosselung, Warnung bei altem Notfall-Standort, Navi ignoriert Orte außerhalb des Skigebiets. Android: `:core`-Tests (350, 1 übersprungen) und Build in der Cloud, noch nicht am Gerät. iOS: Rechenkern in der Cloud getestet (87 Tests), App noch nicht gebaut. |
 | 26.12.2026 | iOS → Android | `47f86d3` | iOS 4.91 (140), Android 4.91 (140) | Auf beiden gleichzeitig gebaut: Bestzeit und Durchschnitte einer Piste nur aus Fahrten über mindestens 80 % ihrer längsten durchgehenden Abfahrt. |
 | 26.12.2026 | iOS → Android | `25d50e9` | iOS 4.92 (141), Android 4.92 (141) | Auf beiden gleichzeitig gebaut: Länge, Höhe, Gefälle und Fahrzeit einer Piste von der längsten durchgehenden Abfahrt. Nur Android: „Pisten & Lifte“ merkt sich die Stelle (iOS braucht das nicht, das Blatt liegt über der Liste). |
+| 28.12.2026 | beide | `80473e3` / `75a9ade` | iOS 4.93 (142), Android 4.93 (142) | Zwölfter Sync, in beide Richtungen, damit beide Apps alles können (Gregs Wunsch). iOS: Restaurants mit Speisekarten, Snowboard-Kurs, kleine Tafel bei offenem Kartenmenü, Verlauf unter der Statusleiste, „Kein Weg zu …“. Android: Navi-Start per Tipp auf die Karte, Standort-Knopf im Pistenplan, leisere Musik bei Ansagen, Sensor-Labor, Replay-Diagnose. iOS: alle Unit-Tests am iPhone grün, neue Seiten dort gezeichnet. Android: `:core`-Tests (370, 1 übersprungen) und Build am Mac, neue Ansichten noch nicht am Gerät. |
