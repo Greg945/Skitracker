@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Headphones
@@ -375,6 +376,7 @@ private fun DeveloperPage(open: (Page) -> Unit) {
     val nav = navigator
     val source by c.settings.source.collectAsState()
     Group("Sensoren", footer = if (c.hasBarometer) "Barometer aus: Höhe nur aus dem GPS, wie auf einem Handy ohne Barometer. Gilt sofort." else null) {
+        NavRow("Sensor-Labor", Icons.Filled.Science, AppColors.accent) { nav.push(Screen.SensorLab) }
         NavRow("Sensoren live", Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.SensorDebug) }
         if (c.hasBarometer) ToggleRow("Barometer benutzen", source.usesBarometer) { on ->
             c.settings.updateSource { it.copy(usesBarometer = on) }
@@ -384,6 +386,7 @@ private fun DeveloperPage(open: (Page) -> Unit) {
     Group("Erkennung") {
         NavRow("Auswertung prüfen", Icons.Filled.Science, AppColors.accent) { nav.push(Screen.ReplayCheck) }
         NavRow("Erkennung ausprobieren", Icons.Filled.Tune, AppColors.accent) { nav.push(Screen.DetectionLab) }
+        NavRow("Replay-Diagnose", Icons.Filled.PlayArrow, AppColors.accent) { nav.push(Screen.ReplayDiagnostics) }
         NavRow("Fusion A/B", Icons.Filled.CompareArrows, AppColors.accent) { nav.push(Screen.FusionCompare) }
     }
     Group("Testen und Fehler suchen") {
@@ -726,6 +729,8 @@ private fun SearchResults(query: String, open: (Page) -> Unit) {
             SettingsItem.POWER -> NavRow(item.title, Icons.Filled.BatteryStd, AppColors.success, power.profile.title) { open(Page.POWER) }
             SettingsItem.READINESS -> NavRow(item.title, Icons.Filled.Checklist, AppColors.success) { nav.push(Screen.Readiness) }
             SettingsItem.AUTOMATION -> NavRow(item.title, Icons.Filled.AutoAwesome, AppColors.accent) { open(Page.AUTOMATION) }
+            SettingsItem.SENSOR_LAB -> NavRow(item.title, Icons.Filled.Science, AppColors.accent) { nav.push(Screen.SensorLab) }
+            SettingsItem.REPLAY_DIAGNOSTICS -> NavRow(item.title, Icons.Filled.PlayArrow, AppColors.accent) { nav.push(Screen.ReplayDiagnostics) }
             SettingsItem.SENSORS_LIVE -> NavRow(item.title, Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.SensorDebug) }
             SettingsItem.FUSION_COMPARE -> NavRow(item.title, Icons.Filled.CompareArrows, AppColors.accent) { nav.push(Screen.FusionCompare) }
             SettingsItem.TEST_MODE -> NavRow(item.title, Icons.Filled.Science, AppColors.warning) { open(Page.TEST) }

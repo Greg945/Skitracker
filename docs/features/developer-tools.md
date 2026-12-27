@@ -1,6 +1,6 @@
 # Entwickler-Werkzeuge (Sensoren live, Sensor-Labor, Replay-Diagnose)
 
-**Stand:** iOS ✅ seit 1.0 · Android 🟡 (Fusion A/B und Höhenquelle seit 0.4 Build 17; Sensor-Labor und Replay-Diagnose fehlen)
+**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 4.93 (Fusion A/B und Höhenquelle seit 0.4 Build 17, Sensor-Labor und Replay-Diagnose seit 4.93)
 
 ## Was es tut
 Hilft beim Prüfen ohne echten Skitag.
@@ -10,7 +10,7 @@ Hilft beim Prüfen ohne echten Skitag.
   Android (seit 1.1) ist er versteckt: siebenmal auf die Version tippen blendet ihn ein und aus.
   Läuft ein Testmodus, bleibt er auf Android sichtbar.
 - Einstellungen → Entwickler → **Sensoren live**: Rohwerte aller Sensoren mit Rate, Alter, Zählern.
-- **Sensor-Labor** (wie phyphox): 10 Sensoren mit Live-Kurven, CSV-Export, Experimente Hangneigung und Höhen-Vergleich.
+- **Sensor-Labor** (wie phyphox): 10 Sensoren (Android 9) mit Live-Kurven, CSV-Export, Experimente Hangneigung und Höhen-Vergleich.
 - **Auswertung prüfen** (seit iOS 4.50 und Android 4.50): Schickt alle Replays (mitgelieferte und eigene Rohdaten) durch Engine, Erkennung und Zuordnung,
   je einmal mit und ohne Barometer, und vergleicht mit den Sollwerten im Kopf der Datei: Abfahrten und Lifte genau, Strecke ± 3 %, Höhenmeter
   des ganzen Tages samt Schieben zum Lift ± 2 % (bis 4.71 nur die Abfahrten, ± 4 %), Höchsttempo ± 1,5 m/s. Eigene Dateien haben keine Sollwerte, dort zählt der Unterschied „nur GPS“. Bericht als Text teilbar. Speichert
@@ -27,11 +27,12 @@ Hilft beim Prüfen ohne echten Skitag.
 
 ## Referenz-Code
 - iOS: `Features/Debug/`, `Features/SensorLab/`, `Infrastructure/Replay/` (`ReplayCheck`), `Core/Sensors/SensorSnapshot.swift`
-- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `app/.../features/debug/SensorDebugScreen.kt`, `FusionCompareScreen.kt`, Testmodus in `app/.../features/settings/SettingsScreen.kt`, `core/.../core/replay/`
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `app/.../features/debug/SensorDebugScreen.kt`, `FusionCompareScreen.kt`, `ReplayDiagnosticsScreen.kt`, `app/.../features/sensorlab/SensorLabScreen.kt`, `app/.../infrastructure/LabSensorReader.kt`,
+  `core/.../core/sensors/` (`LabSensor`, `SensorSeries`, `RawSensorStats`), Testmodus in `app/.../features/settings/SettingsScreen.kt`, `core/.../core/replay/`
 
 ## Plattform-Unterschiede
 Android: „Sensoren live“ (mit „Höhe für die Auswertung“), „Fusion A/B“ und der Testmodus (Gehen, Replay als
 Datenquelle, Rohdaten mitschreiben) sind portiert. Variante A heißt auf Android „Rotationsvektor“
-(`TYPE_GAME_ROTATION_VECTOR`) statt Apple-Lage; die CSV-Namen `A_Apple`/`B_Gyro` bleiben gleich. Sensor-Labor
-(Einzelsensoren mit Kurven, CSV) und die eigene Replay-Diagnose fehlen noch; ein Replay lässt sich über
-den Testmodus abspielen. Aktivitäts-Werte gibt es auf Android nicht. Rohdaten liegen im App-Speicher unter `Replays/`.
+(`TYPE_GAME_ROTATION_VECTOR`) statt Apple-Lage; die CSV-Namen `A_Apple`/`B_Gyro` bleiben gleich. Im Sensor-Labor
+fehlt auf Android die absolute Höhe (gibt es dort nicht), der Höhen-Vergleich zeigt GPS und Barometer. Vorzeichen und CSV sind wie auf iOS
+(flach liegend z = −9,81). Aktivitäts-Werte gibt es auf Android nicht. Rohdaten liegen im App-Speicher unter `Replays/`.

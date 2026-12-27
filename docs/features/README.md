@@ -15,8 +15,8 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Karte und Pistenplan](map.md) | ✅ | ✅ |
 | [Pisten- und Lift-Detail](element-detail.md) | ✅ | ✅ |
 | [Pisten-Videos](piste-videos.md) | ✅ | ✅ |
-| [Snowboard lernen](learn-snowboard.md) | ⏳ | ✅ |
-| [Restaurants mit Speisekarten](restaurants.md) | ⏳ | ✅ |
+| [Snowboard lernen](learn-snowboard.md) | ✅ | ✅ |
+| [Restaurants mit Speisekarten](restaurants.md) | ✅ | ✅ |
 | [Sonne auf den Pisten](sun.md) | ✅ | ✅ |
 | [Abfahrts-Analyse, Rekorde, Pisten-Fortschritt](run-analysis.md) | ✅ | ✅ |
 | [Technik-Analyse](technique.md) | ✅ | ✅ |
@@ -36,7 +36,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Sturz-Hinweis](fall-detection.md) | ✅ | ✅ |
 | [Wetter](weather.md) | ✅ | ✅ |
 | [Messqualität, Protokoll und Export](recording-log.md) | ✅ | ✅ |
-| [Entwickler-Werkzeuge](developer-tools.md) | ✅ | 🟡 |
+| [Entwickler-Werkzeuge](developer-tools.md) | ✅ | ✅ |
 | [Einstellungen durchsuchen](settings-search.md) | ✅ | ✅ |
 | [Design „Kobalt & Violett“](design-kobalt-violett.md), iOS seit 4.86 in den Farben „Plakat 1936“ (kräftiger seit 4.87, leichte Verläufe seit 4.88) | ✅ | ✅ |
 | [Navigation auf der Piste](navigation.md) | ✅ | ✅ |
@@ -51,8 +51,8 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [App aktualisieren](app-update.md) | ✅ | ✅ |
 | [App-Symbol](app-icon.md) | ✅ | ✅ |
 
-Android-Stand 4.92 (Build 141, 26.12.2026): auf iOS-Stand 4.92 gebracht, mit denselben Versionsnummern wie iOS
-(`../../SYNC.md` → „Versionsnummern“). Offen: Sensor-Labor, Replay-Diagnose, ein echter Tag am Berg.
+Stand 4.93 (Build 142, 28.12.2026): Beide Apps haben alle Funktionen, mit denselben Versionsnummern
+(`../../SYNC.md` → „Versionsnummern“). Offen auf Android: ein echter Tag am Berg.
 Was fehlt oder anders ist, steht in der jeweiligen Datei unter „Plattform-Unterschiede“ und in [`../../SYNC.md`](../../SYNC.md).
 
 Gemeinsame Dateiformate: [`../formats.md`](../formats.md).

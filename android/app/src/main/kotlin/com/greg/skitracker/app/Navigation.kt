@@ -27,6 +27,10 @@ sealed interface Screen {
     data object CrewRatings : Screen
     data object CollectionMap : Screen
     data object SensorDebug : Screen
+    data object SensorLab : Screen
+    data class SensorLabDetail(val sensor: com.greg.skitracker.core.sensors.LabSensor) : Screen
+    data object Inclinometer : Screen
+    data object ReplayDiagnostics : Screen
     data object Emergency : Screen
     data object RecordingLogs : Screen
     data object Readiness : Screen

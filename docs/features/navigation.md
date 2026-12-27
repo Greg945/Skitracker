@@ -65,7 +65,7 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/routing/` (`SkiRouter.kt`, `NavigationService.kt`), `app/.../features/mountain/MountainScreen.kt` (Navi), `app/.../features/today/NavigationBanner.kt`
 
 ## Plattform-Unterschiede
-- Android: Startort aus einer Liste (Stationen, Piste oben, Hütten, mit Suche); einen Punkt auf der Karte antippen geht noch nicht.
+- Android: Startort in einem Dialog (Stationen, Piste oben, Hütten, mit Suche; „Auf der Karte wählen“ seit 4.93).
 - Android: Vibration über die Compose-Haptik (bei jedem neuen Schritt, kurz davor, stärker beim Neuplanen).
 - Android: Ansagen mit der deutschen Stimme des Systems (TextToSpeech). In der Tasche läuft die Navi über den Herzschlag der
   Aufzeichnung (alle 3 s). Hütten stehen in der Suche statt in einer eigenen Liste.

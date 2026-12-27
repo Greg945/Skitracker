@@ -157,6 +157,9 @@ fun TodayScreen() {
     var selectedDayID by rememberSaveable { mutableStateOf<String?>(null) }
     var trackMenu by remember { mutableStateOf(false) }
     var menuOpen by rememberSaveable { mutableStateOf(false) }
+    // Pistenplan: Zähler rückt den eigenen Standort in die Mitte; den Knopf gibt es nur, wenn man auf dem Plan ist.
+    var planCenter by remember { mutableStateOf(0) }
+    var isOnPlan by remember { mutableStateOf(false) }
     val finishing by c.isFinishing.collectAsState()
     var boardPage by rememberSaveable { mutableStateOf(BoardPage.LIVE) }
     var selectedRun by remember { mutableStateOf<Int?>(null) }
@@ -234,7 +237,9 @@ fun TodayScreen() {
         val resort = c.defaultResort
         val plan = c.router.mapMode == com.greg.skitracker.app.AppRouter.MapMode.PLAN
         if (resort != null && plan) {
-            com.greg.skitracker.features.mountain.PistePlanScreen(embedded = true, bare = true, selected = element) { element = it }
+            com.greg.skitracker.features.mountain.PistePlanScreen(
+                embedded = true, bare = true, selected = element, centerRequest = planCenter, onLocated = { isOnPlan = it },
+            ) { element = it }
         } else if (resort != null) {
             ResortMap(
                 resort, Modifier.fillMaxSize(), track = track, coveredBottom = 0.42f, follow = follow,
@@ -294,6 +299,7 @@ fun TodayScreen() {
                             }
                         }
                     }
+                    if (plan && isOnPlan) add { MapControlButton(Icons.Filled.MyLocation, "Zu meinem Standort") { planCenter++ } }
                     add { SunButton(inMenu = true) }
                     if (!plan && (live.isRecording || finished.isNotEmpty())) add { MapControlButton(Icons.Filled.Route, "Skitag wählen") { trackMenu = true } }
                     add {

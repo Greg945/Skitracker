@@ -80,6 +80,8 @@ fun ResortMap(
     onSelect: (MapSelection) -> Unit = {},
     /** Hütte oder WC angetippt (`overlays.places`). */
     onPlace: (ResortPlace) -> Unit = {},
+    /** Gesetzt: Jeder Tipp meldet nur den Punkt auf der Karte, nichts wird ausgewählt. */
+    onTap: ((GeoPoint) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val c = context.container
@@ -92,6 +94,7 @@ fun ResortMap(
     val holder = remember { MapHolder(resort) }
     holder.onSelect = onSelect
     holder.onPlace = onPlace
+    holder.onTap = onTap
     holder.onFollowChange = onFollowChange
 
     val me = if (follow != null) rememberMyLocation(context) else null
@@ -177,6 +180,7 @@ private class MapHolder(val resort: Resort) {
     var follow = FollowMode.OFF
     var onSelect: (MapSelection) -> Unit = {}
     var onPlace: (ResortPlace) -> Unit = {}
+    var onTap: ((GeoPoint) -> Unit)? = null
     private var pins = PlacePins.NONE
     private var shownPlace: String? = null
     var onFollowChange: (FollowMode) -> Unit = {}
@@ -200,6 +204,7 @@ private class MapHolder(val resort: Resort) {
             .zoom(resort.manifest.zoom)
             .build()
         m.addOnMapClickListener { latLng ->
+            onTap?.let { it(GeoPoint(latLng.latitude, latLng.longitude)); return@addOnMapClickListener true }
             // 22 dp Fangradius wie auf dem iPhone (Finger, dünne Linien).
             val density = view?.resources?.displayMetrics?.density ?: 2f
             pickPlace(m, latLng, density.toDouble())?.let { onPlace(it); return@addOnMapClickListener true }

@@ -1,5 +1,11 @@
 package com.greg.skitracker.features.mountain
 
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.text.style.TextAlign
+import com.greg.skitracker.core.routing.entry
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -736,11 +742,16 @@ private fun GoalList(goals: List<Destination>, status: ResortStatus?, planned: N
     }
 }
 
-/** Startort wählen: eigener Standort, Tal- oder Bergstation, oben an einer Piste oder eine Hütte (wie `StartPicker.swift`). */
+/** Startort wählen: eigener Standort, Punkt auf der Karte, Tal- oder Bergstation, oben an einer Piste oder eine Hütte (wie `StartPicker.swift`). */
 @Composable
 private fun StartPicker(resort: Resort, onDismiss: () -> Unit) {
     val c = LocalContext.current.container
     var query by remember { mutableStateOf("") }
+    var onMap by remember { mutableStateOf(false) }
+    if (onMap) {
+        StartMapPicker(resort, onDismiss = { onMap = false }) { c.navigation.setOrigin(it); onDismiss() }
+        return
+    }
     val all = remember(resort) {
         buildList {
             for (key in resort.lifts.map { it.groupKey }.distinct().sortedWith { a, b -> PisteCollection.naturalCompare(resort.titleForGroup(a), resort.titleForGroup(b)) }) {
@@ -766,6 +777,8 @@ private fun StartPicker(resort: Resort, onDismiss: () -> Unit) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text("Mein Standort", Modifier.fillMaxWidth().clickable { c.navigation.setOrigin(null); onDismiss() }.padding(vertical = 10.dp),
                         fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.cobalt)
+                    if (query.isBlank()) Text("Auf der Karte wählen", Modifier.fillMaxWidth().clickable { onMap = true }.padding(vertical = 10.dp),
+                        fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.cobalt)
                     for (o in shown.take(150)) {
                         Text(o.title, Modifier.fillMaxWidth().clickable { c.navigation.setOrigin(o); onDismiss() }.padding(vertical = 8.dp),
                             fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary, maxLines = 1)
@@ -774,6 +787,42 @@ private fun StartPicker(resort: Resort, onDismiss: () -> Unit) {
             }
         },
     )
+}
+
+/** Startpunkt frei auf der Karte antippen. Er springt auf die nächste Piste oder Station. */
+@Composable
+private fun StartMapPicker(resort: Resort, onDismiss: () -> Unit, onChoose: (NavigationOrigin) -> Unit) {
+    val c = LocalContext.current.container
+    val scope = rememberCoroutineScope()
+    var picked by remember { mutableStateOf<NavigationOrigin?>(null) }
+    var missed by remember { mutableStateOf(false) }
+    LaunchedEffect(resort) { c.navigation.prepare(resort) }
+    // Als Dialog über der Navi: So bleiben Ziel und Route dahinter stehen.
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(AppColors.page)) {
+            ScreenHeader("Auf der Karte wählen", onBack = onDismiss)
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                ResortMap(resort, Modifier.fillMaxSize(), coveredBottom = 0.2f, marker = picked?.point, onTap = { p ->
+                    scope.launch {
+                        val entry = c.navigation.prepare(resort).entry(p)
+                        missed = entry == null
+                        picked = entry?.let { NavigationOrigin(it.point, it.key?.let { key -> "Punkt bei ${resort.titleForGroup(key)}" } ?: "Punkt auf der Karte") }
+                    }
+                })
+                Box(Modifier.align(Alignment.BottomCenter).padding(Spacing.m)) {
+                    AppCard(padding = Spacing.m, radius = Radius.xl) {
+                        val origin = picked
+                        Text(
+                            origin?.title ?: if (missed) "Hier ist keine Piste. Tipp näher an eine Piste oder einen Lift." else "Tipp auf die Stelle, an der du losfährst.",
+                            Modifier.fillMaxWidth(), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, textAlign = TextAlign.Center,
+                        )
+                        if (origin != null) PrimaryButton("Hier starten", icon = Icons.Filled.Place) { onChoose(origin) }
+                        Text(com.greg.skitracker.core.map.MapStyle.SHORT_ATTRIBUTION, style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
 }
 
 private class Destination(val key: String, val title: String, val isLift: Boolean, val color: Color, val place: ResortPlace? = null) {
@@ -1046,6 +1095,9 @@ private fun HourBars(byHour: Map<Int, Double>) {
     }
 }
 
+/** So groß erscheint der Plan mindestens, wenn er zum eigenen Standort springt. */
+private const val PLAN_LOCATE_SCALE = 3f
+
 /** Pistenplan als zoombares Bild, mit deinem Standort (Passpunkte aus `<id>.pistenplan.json`). */
 @Composable
 fun PistePlanScreen(
@@ -1053,6 +1105,10 @@ fun PistePlanScreen(
     bare: Boolean = false,
     /** Gruppe der angetippten Piste; ihre Nummern bekommen einen Ring. */
     selected: String? = null,
+    /** Wird die Zahl größer, rückt der eigene Standort groß in die Mitte. */
+    centerRequest: Int = 0,
+    /** Ob der eigene Standort auf dem Plan liegt. */
+    onLocated: (Boolean) -> Unit = {},
     /** null: das Blatt erscheint über dem Plan selbst. */
     onSelect: ((String) -> Unit)? = null,
 ) {
@@ -1078,6 +1134,27 @@ fun PistePlanScreen(
     var own by remember { mutableStateOf<String?>(null) }
     val ringed = selected ?: own
     val currentSelect by androidx.compose.runtime.rememberUpdatedState(onSelect ?: { own = it })
+    val here = image?.second?.let { plan -> me?.takeIf(plan::covers)?.let(plan::imagePoint) }
+    LaunchedEffect(here != null) { onLocated(here != null) }
+    DisposableEffect(Unit) { onDispose { onLocated(false) } }
+    // Nur auf einen neuen Tipp hin, nicht wenn der Plan später wieder erscheint.
+    var handledRequest by remember { mutableStateOf(centerRequest) }
+    LaunchedEffect(centerRequest) {
+        if (centerRequest == handledRequest) return@LaunchedEffect
+        handledRequest = centerRequest
+        val g = image?.second?.georeference ?: return@LaunchedEffect
+        val p = here ?: return@LaunchedEffect
+        val s = minOf(boxSize.width / g.width.toFloat(), boxSize.height / g.height.toFloat())
+        // Abstand des Standorts von der Bildmitte; genau so weit muss der Plan zurück.
+        val aside = Offset((p.x - g.width / 2.0).toFloat(), (p.y - g.height / 2.0).toFloat()) * s
+        val fromScale = scale
+        val from = offset
+        val toScale = maxOf(scale, PLAN_LOCATE_SCALE)
+        animate(0f, 1f, animationSpec = tween(350)) { t, _ ->
+            scale = fromScale + (toScale - fromScale) * t
+            offset = from + (-aside * toScale - from) * t
+        }
+    }
     // Die Nummer rückt über das Blatt.
     LaunchedEffect(ringed, boxSize) {
         val g = image?.second?.georeference ?: return@LaunchedEffect

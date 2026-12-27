@@ -21,7 +21,7 @@ Sagt im Lift die Werte der letzten Abfahrt an, damit das iPhone in der Tasche bl
 ## Plattform-Unterschiede
 - iOS: spricht im Hintergrund über den Hintergrundmodus `audio`, den schon die Navi nutzt.
 - Android: spricht mit der Sprachausgabe des Systems (TextToSpeech), solange der Vordergrund-Dienst der Aufzeichnung läuft. Musik wird
-  dabei noch nicht leiser (wie bei den Navi-Ansagen auf Android).
+  dabei leiser und danach wieder normal laut, ebenso bei den Navi-Ansagen (seit 4.93, wie iOS).
 
 ## Tests
 `RunAnnouncementTests`: Text, schnellste Abfahrt, Umsteigen, Talfahrt, kurze Rutscher.

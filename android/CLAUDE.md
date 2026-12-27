@@ -41,8 +41,11 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
 - 25.12.2026: **Zehnter Sync iOS → Android** (Version 4.85, Build 133), Stand iOS 4.85. Bis 4.81 am Redmi installiert, alles danach
   nur mit `:core`-Tests und Build in der Cloud geprüft.
 - 26.12.2026: **Elfter Sync, in beide Richtungen** (Version 4.90, Build 139): Farben „Plakat 1936“, App-Symbol, Restaurants und WCs auf der Karte, Kartenmenü,
-  „Hierhin navigieren“, Beenden im Hintergrund. `:core`-Tests und Build in der Cloud, noch nicht am Gerät angesehen. Der Snowboard-Kurs bleibt vorerst nur hier.
-- Fehlt noch: Sensor-Labor, eigene Replay-Diagnose (siehe `../SYNC.md` → „Offen“).
+  „Hierhin navigieren“, Beenden im Hintergrund. `:core`-Tests und Build in der Cloud, noch nicht am Gerät angesehen. Der Snowboard-Kurs blieb zunächst nur hier.
+- 28.12.2026: **Zwölfter Sync, in beide Richtungen** (Version 4.93, Build 142): Navi-Start auf der Karte antippen, Standort-Knopf im Pistenplan, Musik leiser bei
+  Ansagen, Sensor-Labor (`features/sensorlab/`, `infrastructure/LabSensorReader.kt`), Replay-Diagnose. Restaurants und Snowboard-Kurs gibt es jetzt auch auf iOS;
+  die Restaurant-Daten liegen seither bei den anderen Paketdaten unter `ios/`. `:core`-Tests (370, 1 übersprungen) und Build auf Gregs Mac, APK in
+  `build/Skitracker-4.93.apk`. Die neuen Ansichten sind noch auf keinem Handy angesehen.
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 

@@ -49,6 +49,18 @@ class RoutingAndCrewTest {
         assertTrue(sections.all { GeoMath.distance(bottom, top) >= GeoMath.length(it.line) * 0.9 })
     }
 
+    /** Ein Tipp auf die Karte springt auf die nächste Piste, weit weg vom Skigebiet auf nichts. */
+    @Test
+    fun tapSnapsToTheNearestPiste() {
+        val piste = resort.pistes.first { !it.isArea && !it.ref.isNullOrEmpty() && it.line.size > 6 }
+        val on = piste.line[piste.line.size / 2]
+        val entry = assertNotNull(net.entry(on))
+        assertTrue(GeoMath.distance(entry.point, on) < 25 && entry.key != null)
+        val beside = on.copy(latitude = on.latitude + 0.0002)   // rund 22 m daneben
+        assertTrue(GeoMath.distance(assertNotNull(net.entry(beside)).point, beside) <= 25)
+        assertNull(net.entry(com.greg.skitracker.core.domain.GeoPoint(48.1, 11.6)))
+    }
+
     @Test
     fun pistesHaveElevationsFromThePackage() {
         assertTrue(resort.pistes.count { it.elevations != null } > resort.pistes.size / 2)
