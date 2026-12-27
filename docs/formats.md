@@ -130,7 +130,7 @@ Minuten ab Mitternacht Ortszeit.
 `<id>.pois.json` (seit iOS 4.1, darf fehlen; `ios/Tools/fetch_pois.py`): Orte am Berg aus OpenStreetMap (ODbL),
 `{"asOf": …, "source": …, "places": [{"id": "way/1", "kind": "hut", "name": "Alp Trida", "lat": 46.9, "lon": 10.3}]}`, `kind` = `hut`, `toilet` oder
 `rescue`, `name` darf fehlen.
-`<id>.restaurants.json` (seit Android 4.90 Build 139.3, darf fehlen, liegt vorerst in `android/app/src/main/assets/Resorts/<id>/`): Infos und
+`<id>.restaurants.json` (seit Android 4.90 Build 139.3, darf fehlen, seit iOS 4.93 bei den anderen Dateien): Infos und
 Speisekarten zu den Orten mit `kind` = `hut`, `{"asOf": …, "restaurants": [{"id": "way/1", "summary": …, "service": ["table", "self"],
 "mood": "party", "moodNote": …, "season": …, "hours": …, "kitchen": …, "phone": …, "web": …, "source": …, "specialties": […],
 "menu": {"url": …, "currency": "EUR", "note": …, "sections": [{"title": …, "items": [{"name": …, "price": 21, "note": …}]}]}}]}`. `menu.euro` (seit Android 4.91 Build 140.2, sonst 1) = so viele Euro

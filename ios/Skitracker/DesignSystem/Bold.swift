@@ -424,9 +424,9 @@ struct StickerChip: View {
     var body: some View {
         HStack(spacing: 4) {
             if let systemImage { Image(systemName: systemImage).font(.caption2.weight(.bold)) }
-            Text(text).font(.caption.weight(.bold)).monospacedDigit()
+            Text(text).font(.caption.weight(.bold)).monospacedDigit().lineLimit(1)
         }
-        .foregroundStyle(Theme.ink)
+        .foregroundStyle(Theme.onFill(fill))
         .padding(.horizontal, Spacing.s + 2)
         .frame(height: 26)
         .background { CapsuleSticker(fill: fill, offset: 2) }

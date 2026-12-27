@@ -79,6 +79,13 @@ nonisolated struct ResortLoader: Sendable {
         return file.places.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
+    /// Speisekarten und Infos zu den Hütten (`<id>.restaurants.json`), nach `ResortPlace.id`; leer, wenn das Paket keine hat.
+    func restaurants(_ id: String) -> [String: ResortRestaurant] {
+        guard let url = try? url(id, "restaurants.json"), let data = try? Data(contentsOf: url),
+              let file = try? JSONDecoder().decode(ResortRestaurant.File.self, from: data) else { return [:] }
+        return Dictionary(file.restaurants.map { ($0.id, $0) }) { first, _ in first }
+    }
+
     /// Das Skigebiet, in dem die Punkte (überwiegend) liegen.
     func resort(containing points: [TrackPoint]) -> Resort? {
         guard !points.isEmpty else { return nil }

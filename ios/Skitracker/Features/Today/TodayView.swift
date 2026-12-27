@@ -48,6 +48,7 @@ struct TodayView: View {
                 ZStack(alignment: .bottom) {
                     mapLayer
                         .ignoresSafeArea()
+                    statusBarFade
                     // Oben und unten getrennt: Eine hohe Tafel (große Schrift, kleines iPhone) legt sich über die Kartenknöpfe,
                     // statt mit „Skitag starten“ unter die Tab-Leiste zu rutschen.
                     VStack(spacing: 0) {
@@ -60,17 +61,17 @@ struct TodayView: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .zIndex(menuOpen ? 1 : 0)   // ausgefahren liegt das Menü auch über einer hohen Tafel
+                    .zIndex(menuOpen ? 1 : 0)
                     VStack(spacing: 0) {
                         Spacer(minLength: Self.topBarHeight)
                         SunTimePanel()
                             .padding(.horizontal, Spacing.m)
                             .padding(.bottom, Spacing.s)
-                            .hidden(behindSheet: isSheetOpen)
+                            .hidden(behindSheet: isSheetOpen || menuOpen)
                         if fullScreen {
                             if let attribution { MapAttribution(text: attribution).padding(.horizontal, Spacing.m) }
                         } else {
-                            TodayBoard(size: $boardSize, maxHeight: min(geo.size.height * 0.62, geo.size.height - Self.topBarHeight - TodayBoard.fixedHeight), attribution: attribution) {
+                            TodayBoard(size: shownBoardSize, maxHeight: min(geo.size.height * 0.62, geo.size.height - Self.topBarHeight - TodayBoard.fixedHeight), attribution: attribution) {
                                 confirmStop = true
                             } onOpenRuns: {
                                 openRuns = true
@@ -121,6 +122,25 @@ struct TodayView: View {
             .onChange(of: tracking.state) { boardSize = .normal; fullScreen = false }
             .task { await environment.status.refresh() }
         }
+    }
+
+    /// Offenes Kartenmenü: Tafel klein, damit das Menü nichts verdeckt. Danach ist sie wieder wie vorher; wer sie anfasst, schließt das Menü.
+    private var shownBoardSize: Binding<TodayBoard.Size> {
+        Binding { menuOpen ? .small : boardSize } set: { boardSize = $0; closeMenu() }
+    }
+
+    /// Heller Verlauf unter der Statusleiste, sonst stehen Ortsnamen der Karte hinter Uhrzeit und Empfang.
+    private var statusBarFade: some View {
+        Color.clear
+            .frame(height: Spacing.m)
+            .background {
+                LinearGradient(stops: [.init(color: Theme.page.opacity(0.95), location: 0), .init(color: Theme.page.opacity(0.8), location: 0.7),
+                                       .init(color: Theme.page.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea(edges: .top)
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     private var finishedDay: SkiDayRecord? {

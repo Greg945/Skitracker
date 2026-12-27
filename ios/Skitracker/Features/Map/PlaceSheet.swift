@@ -26,6 +26,13 @@ struct PlaceSheet: View {
                 .accessibilityElement(children: .combine)
                 GuideButton(title: "Hierhin navigieren", goal: .point(place.point, title: place.title), name: place.title, plansAhead: true) { dismiss() }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if let restaurant = environment.restaurants[place.id] {
+                    NavigationLink { RestaurantView(place: place, restaurant: restaurant) { dismiss() } } label: {
+                        Label("Speisekarte und Infos", systemImage: "fork.knife")
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityIdentifier("place.restaurant")
+                }
                 if let around, around.piste != nil || around.lift != nil {
                     VStack(spacing: 0) {
                         if let piste = around.piste, let ref = piste.ref {

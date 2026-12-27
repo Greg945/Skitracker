@@ -33,8 +33,9 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
   bleibt der Ausschnitt. Vorher stand er manchmal in voller Größe am oberen Rand, und man sah nur Himmel.
 - **Kartenmenü** (seit 4.89): rechts steht nur noch ein Knopf. Antippen fährt eine Leiste nach unten aus: Standort, Restaurants, WCs, Sonne,
   Skitag wählen, Vollbild (Pistenplan: Standort, Sonne, Vollbild). Eingeschaltete Ebenen sind farbig gefüllt. Offen liegt sie über Tafel und Navigationsleiste
-  und verschiebt nichts. Android macht die Tafel solange klein, damit das Menü ihren Text nicht verdeckt (seit 4.90 Build 139.1, iOS ⏳). Sie schließt sich mit dem Kreuz, beim Öffnen eines Blatts, bei Vollbild und beim Wechsel zwischen Karte und Pistenplan. Der Notfall-Knopf
+  und verschiebt nichts. Die Tafel ist solange klein und der Zeitregler der Sonne weg, damit das Menü nichts verdeckt (Android seit 4.90, iOS seit 4.93); danach ist beides wieder wie vorher. Wer die Tafel anfasst, schließt das Menü. Sie schließt sich mit dem Kreuz, beim Öffnen eines Blatts, bei Vollbild und beim Wechsel zwischen Karte und Pistenplan. Der Notfall-Knopf
   bleibt absichtlich daneben, damit er immer sofort erreichbar ist.
+- Heller Verlauf unter der Statusleiste, damit Uhrzeit und Empfang auf der Karte lesbar bleiben (Android seit 4.90, iOS seit 4.93).
 - **Knöpfe bis 4.88**: Standort, Sonne, Skitag wählen und Vollbild stehen rechts in einer gemeinsamen Leiste, oben nur Umschalter und
   Zahnrad, links Notfall und Sonnen-Hinweis. Eine hohe Tafel (große Schrift, kleines iPhone) wird scrollbar, und die Leiste zeigt nur die Knöpfe,
   die darüber ganz Platz haben (seit 4.85: erst fällt „Skitag wählen“ weg, dann Sonne, dann Standort; Vollbild bleibt immer, dort sind alle da).
@@ -56,5 +57,5 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
 
 ## Plattform-Unterschiede
 Android nutzt MapLibre Native Android mit demselben Stil und denselben PMTiles (`pmtiles://file://…`, beim ersten
-Start aus den App-Daten kopiert). Der Pistenplan ist ein zoombares Bild mit Standort-Punkt,
-aber ohne eigenen Standort-Knopf. Während der Aufnahme bleiben fertige Stücke der Spur auf der Karte liegen, nur die letzten zwei Abschnitte kommen neu (auf beiden gleich).
+Start aus den App-Daten kopiert). Der Standort-Knopf im Pistenplan (Android seit 4.93) vergrößert
+den Plan mindestens dreifach und rückt den eigenen Standort in die Mitte. Während der Aufnahme bleiben fertige Stücke der Spur auf der Karte liegen, nur die letzten zwei Abschnitte kommen neu (auf beiden gleich).

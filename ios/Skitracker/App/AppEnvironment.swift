@@ -43,6 +43,10 @@ final class AppEnvironment {
     let navigation: NavigationService
     /// Hütten, WCs und Pistenrettung im Skigebiet.
     let places: [ResortPlace]
+    /// Speisekarten und Infos zu den Hütten, nach `ResortPlace.id`.
+    let restaurants: [String: ResortRestaurant]
+    /// Fortschritt im Snowboard-Kurs.
+    let learn: LearnStore
     /// Beschreibt den Standort für den Notruf.
     let emergencyLocator: EmergencyLocator?
     /// Offene Lifte und Pisten, Lawinenstufe.
@@ -111,6 +115,8 @@ final class AppEnvironment {
         autoBackup = AutoBackupService(backup: backup, directory: inMemory ? nil : FileManager.default
             .urls(for: .documentDirectory, in: .userDomainMask).first?.appending(path: "Backups"), defaults: settingsStore)
         places = loaded.first.map { loader.places($0.id) } ?? []
+        restaurants = loaded.first.map { loader.restaurants($0.id) } ?? [:]
+        learn = LearnStore(defaults: settingsStore)
         emergencyLocator = loaded.first.map(EmergencyLocator.init(resort:))
         status = ResortStatusService(hours: loaded.first.flatMap { loader.liftHours($0.id) },
                                      cache: inMemory ? nil : ResortStatusService.defaultCache)

@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 /** Die mitgelieferte Restaurantliste von Ischgl gegen die Orte auf der Karte. */
 class ResortRestaurantTest {
     private val resorts = File(System.getProperty("resortDir") ?: "../../ios/Skitracker/Resources/Resorts")
-    private val restaurants = ResortRestaurant.parse(File("../app/src/main/assets/Resorts/ischgl/ischgl.restaurants.json").readText()).restaurants
+    private val restaurants = ResortRestaurant.parse(File("../../ios/Skitracker/Resources/Resorts/ischgl/ischgl.restaurants.json").readText()).restaurants
     private val huts = ResortPlace.parse(File(resorts, "ischgl/ischgl.pois.json").readText()).places.filter { it.kind == ResortPlace.Kind.HUT }
 
     @Test

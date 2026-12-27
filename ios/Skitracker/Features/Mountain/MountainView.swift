@@ -15,6 +15,8 @@ struct MountainView: View {
     /// Zugeordnete Abfahrten des laufenden Skitags, je Startzeit.
     @State private var today: [Date: DayAnalyzer.FinishedRun] = [:]
     @State private var selection: MapSelection?
+    /// Hier statt als `NavigationLink`: „Hierhin navigieren“ muss von der Restaurantseite ganz zurück zur Navi.
+    @State private var showsRestaurants = false
 
     private var page: Page { environment.router.mountainPage }
 
@@ -70,6 +72,7 @@ struct MountainView: View {
             }
             .background { AppBackground() }
             .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $showsRestaurants) { RestaurantsView { showsRestaurants = false } }
             .task { await environment.status.refresh() }
             .task(id: days.map(\.id)) {
                 let new = await SeasonTotals.compute(days: days, environment: environment)
@@ -88,6 +91,22 @@ struct MountainView: View {
             WayHomeRow()
             if environment.weather.isAvailable { WeatherCard() }
             AvalancheRow()
+            VStack(spacing: 0) {
+                if !environment.restaurants.isEmpty {
+                    Button { showsRestaurants = true } label: {
+                        LinkRow(title: "Restaurants", detail: "Speisekarten, Zeiten und wo Après-Ski ist", systemImage: "fork.knife")
+                    }
+                    .accessibilityIdentifier("mountain.restaurants")
+                    Divider().overlay(Theme.stroke)
+                }
+                NavigationLink { LearnView() } label: {
+                    LinkRow(title: "Snowboard lernen", detail: "Für den ersten Tag: Übungen mit Animation", systemImage: "figure.snowboarding")
+                }
+                .accessibilityIdentifier("mountain.learn")
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, Spacing.m)
+            .background { StickerShape(raised: false) }
             if let pin = environment.friendsOnMountain.first {
                 Button { environment.router.tab = .today } label: {
                     HStack {
@@ -363,12 +382,18 @@ private struct PistesPage: View {
 /// Zeile einer Gruppe, die zu einer eigenen Seite führt.
 private struct LinkRow: View {
     let title: LocalizedStringKey
+    var detail: LocalizedStringKey?
     let systemImage: String
 
     var body: some View {
         HStack(spacing: Spacing.m) {
             IconBadge(systemImage: systemImage, tint: Theme.accent, size: 32)
-            Text(title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text(title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                if let detail { Text(detail).font(.footnote).foregroundStyle(Theme.textSecondary) }
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.vertical, detail == nil ? 0 : Spacing.s)
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Theme.textTertiary)
         }
@@ -394,6 +419,8 @@ struct NavigatePage: View {
     @State private var planning = false
     @State private var failed = false
     @State private var failedTour = false
+    /// Name des Ziels, zu dem es keinen Weg gibt.
+    @State private var failedGoal: String?
     @State private var choosingStart = false
     /// Runde über neue Pisten, die ein anderer Bildschirm vorgibt (Stunden).
     static var pendingTourHours: Int?
@@ -542,7 +569,8 @@ struct NavigatePage: View {
                 .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1.5))
                 if failed {
                     Banner(text: failedTour ? String(localized: "In dieser Zeit geht sich keine neue Piste aus. Probier mehr Zeit oder ein anderes Können.")
-                           : String(localized: "Kein Weg gefunden. Probier ein anderes Können."), systemImage: "exclamationmark.triangle", tint: Theme.danger)
+                           : failedGoal.map { String(localized: "Kein Weg zu „\($0)“ gefunden. Probier ein anderes Können.") }
+                           ?? String(localized: "Kein Weg gefunden. Probier ein anderes Können."), systemImage: "exclamationmark.triangle", tint: Theme.danger)
                 }
                 if query.isEmpty, !recent.isEmpty {
                     SectionTitle(title: "Zuletzt")
@@ -677,7 +705,7 @@ struct NavigatePage: View {
                 let found = await environment.navigation.nearest(of: environment.places.filter { $0.kind == kind }, from: start.point, resort: resort)
                 guard goal == nil else { return }   // inzwischen selbst ein Ziel angetippt
                 planning = false
-                withAnimation(Motion.bouncy) { goal = found?.goal; route = found?.route; failed = found == nil }
+                withAnimation(Motion.bouncy) { goal = found?.goal; route = found?.route; failed = found == nil; failedGoal = nil }
             }
         } label: {
             Label(title, systemImage: image).frame(maxWidth: .infinity)
@@ -685,6 +713,14 @@ struct NavigatePage: View {
         .buttonStyle(SecondaryButtonStyle())
         .disabled(planning)
         .accessibilityIdentifier("navigate.nearest.\(kind.rawValue)")
+    }
+
+    private func title(of goal: NavigationService.Goal) -> String? {
+        switch goal {
+        case .group(let key): resort.title(forGroup: key)
+        case .point(_, let title): title
+        case .tour: nil
+        }
     }
 
     private func plan(to new: NavigationService.Goal) {
@@ -697,7 +733,7 @@ struct NavigatePage: View {
             let r = await environment.navigation.preview(to: new, from: from, resort: resort)
             guard goal == new, environment.navigation.origin == origin else { return }   // inzwischen anders gewählt
             planning = false
-            withAnimation(Motion.bouncy) { route = r; failed = r == nil }
+            withAnimation(Motion.bouncy) { route = r; failed = r == nil; failedGoal = title(of: new) }
             if r == nil { goal = nil }
         }
     }

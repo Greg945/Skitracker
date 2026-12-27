@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Alle Kartenknöpfe hinter einem einzigen Knopf: Antippen fährt die Leiste nach unten aus, noch einmal antippen schließt sie.
-/// Die Leiste liegt über allem darunter und verschiebt nichts.
+/// Die Leiste liegt über allem darunter und verschiebt nichts; „Heute“ macht die Tafel solange klein.
 struct MapMenu<Content: View>: View {
     @Binding var isOpen: Bool
     @ViewBuilder let content: Content

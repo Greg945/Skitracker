@@ -17,11 +17,15 @@ enum AppVersion {
         return out
     }
 
-    static let number = "4.92"
-    static let build = 141
-    static let date = "26.12.2026"
+    static let number = "4.93"
+    static let build = 142
+    static let date = "28.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.93: Neu unter Berg → Übersicht: Restaurants mit Speisekarten, Öffnungszeiten, Après-Ski und Schnitzelindex, auch ohne Netz",
+        "4.93: Neu unter Berg → Übersicht: Snowboard lernen, 22 Übungen mit eigener Animation",
+        "4.93: Das offene Kartenmenü verdeckt die Tafel nicht mehr, und Uhrzeit und Empfang bleiben auf der Karte lesbar",
+        "4.93: Findet die Navi keinen Weg, steht dabei, zu welchem Ziel",
         "4.92: Länge, Höhe, Gefälle und Fahrzeit einer Piste gelten für die längste durchgehende Abfahrt, nicht mehr für alle Varianten zusammen",
         "4.91: Bestzeit, Krone und Durchschnitte einer Piste zählen nur noch, wenn du sie fast ganz gefahren bist (mindestens 80 %)",
         "4.90: Strecke: Meldet das GPS langsames Tempo zu niedrig, gleicht die Luftlinie das aus",

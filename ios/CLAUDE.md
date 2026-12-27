@@ -625,6 +625,11 @@ Harte Regeln:
   mindestens 80 %), vorher reichte die halbe übliche Strecke. In der Cloud geschrieben, `ElementStatsTests` dort grün (Swift 6.2, Linux);
   `ElementDetailSheet` und die App noch nicht gebaut, zusammen mit 4.90 am Mac nachholen.
 
+- 28.12.2026: **4.93 (Build 142): Restaurants und Snowboard-Kurs von Android übernommen**, dazu Tafel klein bei offenem Kartenmenü, Verlauf unter der
+  Statusleiste, „Kein Weg zu …“. `Core/Learn` (Texte, Abläufe, Körper), `Features/Learn` (alles in `Canvas`; die Zeit steht in `DrillClock`, nur wer sie im `body`
+  liest, zeichnet sich in jedem Bild neu), `LearnStore`; `ResortRestaurant`/`RestaurantList` (Core), `Features/Restaurants`. Alle Unit-Tests am iPhone grün, damit sind auch
+  4.90 bis 4.92 am Mac gebaut und am iPhone getestet. Neue Seiten am iPhone gezeichnet, Animation dort mit 60 Bildern je Sekunde. Antippen und UI-Tests nicht geprüft.
+
 ## Offene Fragen
 
 Derzeit keine. Gregs Antworten vom 5.12.2026 stehen in `Docs/PLAN.md` Abschnitt 11.

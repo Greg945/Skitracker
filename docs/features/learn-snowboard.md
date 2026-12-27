@@ -1,6 +1,6 @@
 # Snowboard lernen
 
-**Stand:** iOS ⏳ · Android ✅ seit 4.85 (Build 133.3)
+**Stand:** iOS ✅ seit 4.93 (Build 142) · Android ✅ seit 4.85 (Build 133.3)
 
 ## Was es tut
 Führt jemanden, der noch nie Snowboard gefahren ist, in zwölf Übungen vom Rollern bis zu verbundenen Kurven,
@@ -45,12 +45,13 @@ Schnee berühren. Neue Übung = neuer `RiderMotion` plus `Drill`; die `id`
 einer Übung nie ändern, damit der Fortschritt bleibt.
 
 ## Referenz-Code
-- iOS: fehlt noch
+- iOS: `Core/Learn/` (`SnowboardCourse` Texte, `SnowboardMotions` Abläufe, `RiderMotion` Körper), `Features/Learn/` (`LearnView`, `DrillView`,
+  `DrillAnimation`), Fortschritt in `Services/LearnStore.swift`
 - Android: `core/.../core/learn/` (`SnowboardCourse` Texte, `SnowboardMotions` Abläufe, `RiderMotion` Körper),
   `app/.../features/learn/` (`LearnScreen`, `DrillScreen`, `DrillAnimation`), Fortschritt in `SettingsStore.learn`
 
 ## Plattform-Unterschiede
-Keine geplant; iOS kommt, wenn Greg es möchte.
+Keine. Texte und Abläufe müssen auf beiden gleich bleiben: Eine Änderung immer in beiden Dateien machen.
 
 ## Tests
-Android `SnowboardCourseTest`.
+`SnowboardCourseTests` (iOS), `SnowboardCourseTest` (Android).

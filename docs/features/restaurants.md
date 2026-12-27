@@ -1,6 +1,6 @@
 # Restaurants mit Speisekarten
 
-**Stand:** iOS ⏳ · Android ✅ seit 4.90 (Build 139.3)
+**Stand:** iOS ✅ seit 4.93 (Build 142) · Android ✅ seit 4.90 (Build 139.3)
 
 ## Was es tut
 Zeigt alle Hütten und Restaurants im Skigebiet als Liste mit Speisekarte, Zeiten und der Angabe, wo es wegen Après-Ski laut
@@ -11,6 +11,7 @@ wird (Gregs Wunsch vom 26.12.2026). Funktioniert ohne Netz.
 - Die Liste hat dieselben Hütten wie die Karte (`<id>.pois.json`). Im Skigebiet steht die nächste oben (Luftlinie), sonst nach Name.
 - Suche über Name, Spezialität und Gericht. Passen Gerichte, zeigt die Karte bis zu drei davon mit Preis.
 - Filter: Alle, Mit Karte (Speisekarte da), Après-Ski (lebhaft oder laut), Gemütlich. Suche, Filter und Stelle bleiben beim Zurückgehen.
+- „Hierhin navigieren“ schließt Seite und Liste und zeigt die Route in der Navi.
 - **Schnitzelindex** (seit Build 140.2, Gregs Wunsch): Preis des günstigsten Schnitzels mit Pommes auf der Karte. Er steht als Schild „Schnitzel 32 €“
   in der Liste und auf der Seite. Umschalter unter den Filtern: „Nächste zuerst“ (außerhalb „Nach Name“) oder „Schnitzelindex“ (günstigstes oben,
   bei Gleichstand nach Entfernung bzw. Name). Häuser ohne bekannten Preis stehen darunter unter „Schnitzelpreis unbekannt“.
@@ -35,13 +36,13 @@ wird (Gregs Wunsch vom 26.12.2026). Funktioniert ohne Netz.
 - Die Preise ändern sich nicht von selbst. Vor jeder Saison PDFs und Fotos neu ablesen und `asOf`, `photos` und die Hinweise anpassen.
 
 ## Referenz-Code
-- iOS: fehlt noch
-- Android: `core/.../core/domain/ResortRestaurant.kt`, `app/.../features/restaurants/RestaurantsScreen.kt`,
-  Daten in `android/app/src/main/assets/Resorts/ischgl/ischgl.restaurants.json` (Format in `../formats.md`)
+- iOS: `Core/Domain/ResortRestaurant.swift` (Modell, Suche, Schnitzelindex, `RestaurantList`), `Features/Restaurants/RestaurantsView.swift`
+- Android: `core/.../core/domain/ResortRestaurant.kt`, `app/.../features/restaurants/RestaurantsScreen.kt`
+- Daten für beide: `ios/Skitracker/Resources/Resorts/ischgl/ischgl.restaurants.json` (Format in `../formats.md`)
 
 ## Plattform-Unterschiede
-Keine geplant. Beim Sync die Datendatei zu den anderen nach `ios/Skitracker/Resources/Resorts/ischgl/` verschieben, Android liest sie dort mit.
+Keine.
 
 ## Tests
-Android `ResortRestaurantTest`: jede Hütte der Karte hat einen Eintrag, Preise und Links sind plausibel, Suche, Schnitzelindex (Regeln und die 13
+`ResortRestaurantTests` (iOS), `ResortRestaurantTest` (Android): jede Hütte der Karte hat einen Eintrag, Preise und Links sind plausibel, Suche, Schnitzelindex (Regeln und die 13
 Werte von Ischgl), keine englischen Seiten.

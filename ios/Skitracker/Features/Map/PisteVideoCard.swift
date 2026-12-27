@@ -4,6 +4,11 @@ import SwiftUI
 /// hält am Ende der Piste an.
 struct PisteVideoCard: View {
     let video: PisteVideo
+    var heading: LocalizedStringKey = "Video der Piste"
+    /// Titel auf dem Startbild; nil = Nummer der Piste.
+    var label: String?
+    /// Zusatz neben dem Kanal, z. B. die Sprache.
+    var note: String?
     @Environment(\.openURL) private var openURL
     @State private var isOpen = false
     @State private var phase = YouTubeClipPlayer.Phase.loading
@@ -13,7 +18,7 @@ struct PisteVideoCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             HStack(spacing: Spacing.s) {
-                SectionTitle(title: "Video der Piste", systemImage: "play.rectangle.fill")
+                SectionTitle(title: heading, systemImage: "play.rectangle.fill")
                 if video.coverage == .partial { StickerLabel(text: "Teilstück") }
             }
             screen
@@ -22,7 +27,7 @@ struct PisteVideoCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: Radius.m, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Radius.m, style: .continuous)
                     .strokeBorder(Theme.outline, lineWidth: Sticker.border))
-            Text("\(video.channel) · YouTube")
+            Text([video.channel, "YouTube", note].compactMap { $0 }.joined(separator: " · "))
                 .font(.footnote)
                 .foregroundStyle(Theme.textSecondary)
                 .lineLimit(1)
@@ -75,14 +80,17 @@ struct PisteVideoCard: View {
                                         .overlay(Circle().strokeBorder(Theme.outline, lineWidth: Sticker.border))
                                 }
                             }
-                        Text(["Piste \(video.ref)", video.duration.map(Format.duration)].compactMap { $0 }.joined(separator: " · "))
+                        Text([label ?? "Piste \(video.ref)", video.duration.map(Format.duration)].compactMap { $0 }.joined(separator: " · "))
                             .appText(.headline)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .padding(.horizontal, Spacing.m)
                             .foregroundStyle(Theme.onAccent)
                     }
                 }
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel("Video von Piste \(video.ref) abspielen")
+            .accessibilityLabel(label.map { "Video \($0) abspielen" } ?? "Video von Piste \(video.ref) abspielen")
             .accessibilityIdentifier("map.detail.video.play")
         }
     }
