@@ -1,0 +1,39 @@
+# Band-Test (Huawei Band)
+
+**Stand:** iOS ➖ · Android ✅ seit 4.94 (nur zum Testen, unter „Entwickler“)
+
+## Was es tut
+Zeichnet das Handy an der Brust und ein Huawei Band am Schienbein gleichzeitig auf, ohne PC. Danach zeigt die App, wie gut die Banddaten
+sind und was sich mit beiden Geräten zusammen messen lässt. Die normale Auswertung der Skitage nutzt nichts davon.
+
+## Verhalten
+- Einstellungen → Entwickler → **Band-Test (Huawei)**. Der Schalter „Band mit aufzeichnen“ ist standardmäßig aus.
+- Voraussetzung: die App „Gadgetbridge IMU“ (`nodomain.freeyourgadget.gadgetbridge.imu`) auf demselben Handy, mit dem Band verbunden und mit
+  „Live-Bewegungsdaten (IMU)“ an. Sie liefert JSON-Zeilen auf Port 8765; Skitracker verbindet sich mit `127.0.0.1` und versucht es alle 2 s neu.
+- Mit Schalter an zeichnet jeder Skitag das Band in `Replays/<Name der Rohdaten>.skiband` mit auf (Format in `../formats.md`). Dabei gilt
+  das Profil „Maximal“ ohne Automatik, damit das Handy durchgehend mit 100 Hz misst. Bei einem Replay als Quelle wird kein Band aufgezeichnet.
+- Rohdaten mit Band-Datei werden nicht nach 14 Tagen gelöscht.
+- **Zeitabgleich:** Pakete tragen nur die Uhr des Bands. Die schnellsten Pakete ergeben den Gang beider Uhren, der feste Rest kommt aus dem
+  Vergleich der Stöße (Hüpfen), gesucht zwischen −0,3 und 6 s. Daraus folgt auch die Verzögerung von der Bewegung bis zum Handy.
+- **Noten:** Messrate gut ab 45 Hz, mittel ab 25 Hz. Fehlende Zeit gut bis 1 %, mittel bis 5 %. Abgleich gut bis 30 ms Streuung, mittel bis 60 ms.
+- **Zusammen:** Zehen und Fersen (ab 8° Neigung gegen den ruhigen Stand), Kantenwechsel, Oberkörper gegen Bein verdreht, wer zuerst dreht,
+  Stöße und Rütteln; für die ganze Aufnahme oder eine Abfahrt, dazu Kurven mit 10 s bis 5 min.
+- Trageort: vorderes Schienbein, Display nach vorne. Sitzt es andersherum, „Zehen und Fersen vertauschen“.
+- Teilen als ZIP (Bericht, `.skiband`, `.skimotion`, `.skireplay`). Löschen entfernt nur die Banddaten.
+
+## Grenzen
+- Gewicht vorne oder hinten misst keines der beiden Geräte. Die Neigung ist die des Beins, nicht der Winkel der Kante.
+- Die Verdrehung vergisst alte Drehung mit 5 s Zeitkonstante, weil Gyroskope weglaufen. Sie gilt nur für schnelle Bewegungen.
+- Stimmen Gyroskop und Beschleunigung des Bands nicht überein, meldet die App das; ein umgekehrter Drehsinn wird selbst korrigiert.
+- Mit dem echten Band und auf der Piste noch nicht geprüft (Stand 28.12.2026).
+
+## Referenz-Code
+- Android: `core/.../core/band/` (`BandStream`, `BandLink`, `BandAnalysis` mit `BandTuning`), `app/.../features/debug/BandTestScreen.kt`,
+  Start und Ende der Aufnahme in `app/.../app/SkitrackerApp.kt`
+
+## Plattform-Unterschiede
+Nur Android: Die Band-App läuft nur dort und liefert ihre Daten auf demselben Handy.
+
+## Tests
+`BandStreamTest` (Zeilen lesen, Datei schreiben und lesen) und `BandAnalysisTest` (erfundene Bewegung mit bekannter Verzögerung, Uhrendrift,
+Aussetzern, Neigung und Drehsinn).

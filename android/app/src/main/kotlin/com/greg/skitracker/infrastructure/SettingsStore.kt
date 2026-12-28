@@ -22,6 +22,10 @@ data class SourceSettings(
     val recordRawData: Boolean = true,
     /** Testmodus Gehen: Schwellwerte für Gehtempo. */
     val walkingTest: Boolean = false,
+    /** Band-Test: ein Huawei Band am Bein mit aufzeichnen (über „Gadgetbridge IMU“); gilt mit dem Profil „Maximal“. */
+    val bandTest: Boolean = false,
+    /** Band-Test: Das Display zeigt nach hinten, vorne und hinten sind vertauscht. */
+    val bandFlipped: Boolean = false,
     /** Karte: Online-Details außerhalb der Offline-Daten. */
     val mapOnlineDetail: Boolean = true,
     /** Das Barometer dieses Handys hat zuletzt nicht reagiert; die nächste Aufnahme beginnt mit GPS-Höhe. */

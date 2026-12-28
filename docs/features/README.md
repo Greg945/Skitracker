@@ -38,6 +38,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Wetter](weather.md) | ✅ | ✅ |
 | [Messqualität, Protokoll und Export](recording-log.md) | ✅ | ✅ |
 | [Entwickler-Werkzeuge](developer-tools.md) | ✅ | ✅ |
+| [Band-Test (Huawei Band)](band-test.md), nur zum Testen | ➖ | ✅ |
 | [Einstellungen durchsuchen](settings-search.md) | ✅ | ✅ |
 | [Design „Kobalt & Violett“](design-kobalt-violett.md), iOS seit 4.86 in den Farben „Plakat 1936“ (kräftiger seit 4.87, leichte Verläufe seit 4.88) | ✅ | ✅ |
 | [Navigation auf der Piste](navigation.md) | ✅ | ✅ |

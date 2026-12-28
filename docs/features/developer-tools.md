@@ -23,6 +23,7 @@ Hilft beim Prüfen ohne echten Skitag.
   (dieselbe Fahrt = gleiche Art, Deckung über die Hälfte der längeren). Speichert nichts und ändert nichts an der App; Bericht mit den
   geänderten Werten als Text teilbar.
 - **Replay-Diagnose / Testmodus**: `.skireplay` in die echte Pipeline einspeisen, Tempo bis 300× oder sofort.
+- **Band-Test (Huawei)** (nur Android, seit 4.94): eigene Datei [band-test.md](band-test.md).
 - Versionsanzeige mit Änderungen unten in den Einstellungen.
 
 ## Referenz-Code

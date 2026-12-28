@@ -48,6 +48,16 @@ Binär, **Little Endian**, Begleitdatei zur `.skireplay` (Profile Technik/Maxima
 - Achsen und Vorzeichen wie iOS `CMDeviceMotion` (`gravity + userAcceleration` in g, `rotationRate`, `attitude.quaternion`).
   Android muss seine Sensorwerte vor dem Schreiben in diese Konvention umrechnen.
 
+## Band-Rohdaten `.skiband` (Version 1, nur Android seit 4.94)
+
+Referenz: `android/core/src/main/kotlin/com/greg/skitracker/core/band/BandStream.kt`. Nur für den Band-Test, Begleitdatei mit gleichem Namen
+wie `.skireplay` und `.skimotion`. Text, eine Zeile je Paket, erste Zeile `skiband,1`.
+
+- Paket: `Sensor,Bandzeit,Handyzeit,Appzeit,Zähler,x,y,z,x,y,z,…`. Sensor 33 = Beschleunigung, 34 = Gyroskop. Zeiten in ms seit 1970: Uhr des
+  Bands, Ankunft in der Band-App, Ankunft in Skitracker. Zähler leer, wenn nicht lesbar.
+- Werte sind Rohwerte: Beschleunigung × 0,0023928226 = m/s², Gyroskop × 0,07085 = °/s. −32768 auf mindestens zwei Achsen = ungültig.
+- Ereignis: `#,Appzeit,Text` (`verbunden`, `getrennt` …).
+
 ## Trackpunkte (binär, in Speicher und Backup)
 
 Referenz: `ios/Skitracker/Core/Tracking/TrackPoint.swift` (`TrackPointCodec`).

@@ -76,6 +76,8 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     Screen.SensorLab -> com.greg.skitracker.features.sensorlab.SensorLabScreen()
                     is Screen.SensorLabDetail -> com.greg.skitracker.features.sensorlab.SensorLabDetailScreen(top.sensor)
                     Screen.Inclinometer -> com.greg.skitracker.features.sensorlab.InclinometerScreen()
+                    Screen.BandTest -> com.greg.skitracker.features.debug.BandTestScreen()
+                    is Screen.BandRecording -> com.greg.skitracker.features.debug.BandRecordingScreen(top.name)
                     Screen.ReplayDiagnostics -> com.greg.skitracker.features.debug.ReplayDiagnosticsScreen()
                     is Screen.Trip -> com.greg.skitracker.features.history.TripScreen(top.tripID)
                     Screen.Emergency -> com.greg.skitracker.features.safety.EmergencyScreen()

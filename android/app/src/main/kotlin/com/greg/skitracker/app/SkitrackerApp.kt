@@ -127,6 +127,17 @@ class AppContainer(val context: Context) {
     val fusion = FusionService(store, assets.replayDirectory, scope)
     val rawData = RawDataStore(assets.replayDirectory)
 
+    /** Band-Test (Entwickler): Bewegungsdaten eines Huawei Band aus „Gadgetbridge IMU“ auf diesem Handy. */
+    val band = com.greg.skitracker.core.band.BandLink(scope, log = { recordingLog.add("BAND", it) })
+
+    /** Band-Test an und echte Sensoren (ein Replay hat kein Band). */
+    val usesBand: Boolean get() = settings.source.value.let { it.bandTest && it.replayFileName == null }
+
+    /** Akku-Profil der Aufzeichnung. Der Band-Test braucht 100 Hz ohne Pause im Lift, sonst fehlt der Vergleich. */
+    private fun recordingPower(): com.greg.skitracker.core.power.PowerSettings = settings.power.value.let {
+        if (usesBand) it.copy(profile = PowerProfile.PRECISE, autoSave = com.greg.skitracker.core.power.PowerSettings.AutoSave()) else it
+    }
+
     /** Tab und Unter-Seiten (Bildschirme öffnen einander, z. B. „Route starten“ springt zu Heute). */
     val router = AppRouter()
 
@@ -246,7 +257,7 @@ class AppContainer(val context: Context) {
     init {
         tracking.isUIVisible = false   // erst die MainActivity macht sichtbar; nach einem Neustart des Dienstes gibt es keine
         tracking.trackingMode = { if (settings.source.value.walkingTest) TrackingMode.WALKING_TEST else TrackingMode.SKI }
-        tracking.powerSettings = { settings.power.value }
+        tracking.powerSettings = { recordingPower() }
         // Replays bringen ihr eigenes Barometer mit und sagen nichts über dieses Handy
         tracking.usesBarometer = { settings.source.value.usesBarometer }
         fusion.usesBarometer = { settings.source.value.usesBarometer }
@@ -292,9 +303,11 @@ class AppContainer(val context: Context) {
             val s = settings.source.value
             // Mit gespeicherten IMU-Rohdaten (Technik, Maximal) immer mitschreiben: die Fusion braucht GPS mit
             // Kurs und Genauigkeiten aus der Rohdatei, nicht nur die Trackpunkte.
-            val raw = s.recordRawData || settings.power.value.plan().motion.storesRaw
+            val raw = s.recordRawData || recordingPower().plan().motion.storesRaw
             if (s.replayFileName == null && raw && (freeStorage() ?: Long.MAX_VALUE) >= com.greg.skitracker.core.store.StorageSpace.CRITICAL) {
-                RawSensorRecorder(assets.replayDirectory, System.currentTimeMillis() / 1000.0)
+                RawSensorRecorder(assets.replayDirectory, System.currentTimeMillis() / 1000.0).also { r ->
+                    if (usesBand) band.startRecording(File(r.file.parentFile, "${r.file.nameWithoutExtension}.${com.greg.skitracker.core.band.BandFile.FILE_EXTENSION}"))
+                }
             } else null
         }
         tracking.onRunFinished = { segments, points ->
@@ -313,7 +326,7 @@ class AppContainer(val context: Context) {
         fusion.terrainFor = { id -> terrain(id) }
         fusion.canRun = { !isHot() }
         // Dienst beenden, wenn die Aufzeichnung (auch automatisch) endet.
-        tracking.onStopped = { TrackingForegroundService.stop(context) }
+        tracking.onStopped = { band.stopRecording(); TrackingForegroundService.stop(context) }
     }
 
     /** Hinweis, wenn am Handy kaum noch Platz ist (wie iOS 4.48), geprüft beim Öffnen der App. */
@@ -389,7 +402,7 @@ class AppContainer(val context: Context) {
         val item = s.replayFileName?.let { name -> assets.replays().firstOrNull { it.name == name } }
         if (item == null) {
             currentReplay = null
-            val power = settings.power.value
+            val power = recordingPower()
             return makeLiveSources(PowerPolicy.configuration(PowerPolicy.State.MOVING, power), power.plan().motion)
         }
         val source = ReplaySensorSource(assets.loadReplay(item), speed = if (s.replaySpeed <= 0) 0.0 else s.replaySpeed)
@@ -512,7 +525,10 @@ fun AppContainer.appBecameActive() {
 /** Alte IMU-Rohdaten laut Plan löschen (`SensorPlan.keepRawDays`). */
 private fun AppContainer.cleanRawData() {
     val days = settings.power.value.plan().keepRawDays ?: return
-    rawData.removeImu(days, keeping = tracking.currentRawFiles)
+    // Aufnahmen mit Band bleiben, bis man sie im Band-Test löscht: Ohne die Handydaten sind sie wertlos.
+    val withBand = assets.replayDirectory.listFiles().orEmpty().filter { it.extension == com.greg.skitracker.core.band.BandFile.FILE_EXTENSION }
+        .map { File(it.parentFile, "${it.nameWithoutExtension}.${com.greg.skitracker.core.sensors.ImuFileCodec.FILE_EXTENSION}").absoluteFile }
+    rawData.removeImu(days, keeping = tracking.currentRawFiles + withBand)
 }
 
 /** Akkuverbrauch je Profil (wie `BatteryMeter.swift`); beim Laden wird nicht gemessen. */
