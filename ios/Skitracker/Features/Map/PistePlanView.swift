@@ -33,6 +33,8 @@ struct PistePlanView: View {
     let resortID: String
     /// Zählt hoch, wenn zum eigenen Standort gesprungen werden soll (Knopf auf „Heute“).
     var centerRequest = 0
+    /// Vollbild: Der Plan füllt immer die ganze Fläche, bis unter Statusleiste und Rand.
+    var fillsScreen = false
     /// Gruppe der angetippten Piste; ihre Nummern bekommen einen Ring.
     var selected: String?
     /// Ob der eigene Standort auf dem Plan liegt. Nur dann gibt es dort den Standort-Knopf, sonst keinen Hinweis.
@@ -45,7 +47,7 @@ struct PistePlanView: View {
         Group {
             if let image {
                 ZoomableImage(image: image, marker: marker, friends: friendMarkers, sunny: sunMarkers, closed: closedMarkers,
-                              selected: selectedMarkers, centerRequest: centerRequest, onTap: select)
+                              selected: selectedMarkers, centerRequest: centerRequest, fillsScreen: fillsScreen, onTap: select)
                     .accessibilityIdentifier("map.plan")
             } else {
                 PlaceholderView(title: "Kein Pistenplan", systemImage: "photo",
@@ -165,6 +167,7 @@ struct ZoomableImage: UIViewRepresentable {
     var selected: [PlanSunMarker] = []
     /// Zählt hoch, wenn auf die Markierung gezoomt werden soll.
     var centerRequest = 0
+    var fillsScreen = false
     /// Einfacher Tipp: Bildpunkt und aktueller Zoom.
     var onTap: (CGPoint, CGFloat) -> Void = { _, _ in }
 
@@ -204,6 +207,7 @@ struct ZoomableImage: UIViewRepresentable {
         c.marker = marker
         c.friends = friends
         c.onTap = onTap
+        c.setFillsScreen(fillsScreen, in: scroll)
         if c.sunny != sunny || c.closed != closed {
             c.sunny = sunny
             c.closed = closed
@@ -260,6 +264,29 @@ struct ZoomableImage: UIViewRepresentable {
         private var friendViews: [String: UIView] = [:]
         var handledCenterRequest = 0
         private var laidOutSize: CGSize = .zero
+        private var fillsScreen = false
+
+        /// Im Vollbild lässt sich der Plan nicht kleiner zoomen und nicht über seinen Rand ziehen, sonst wären leere Streifen zu sehen.
+        func setFillsScreen(_ fills: Bool, in scroll: UIScrollView) {
+            guard fills != fillsScreen else { return }
+            fillsScreen = fills
+            scroll.contentInsetAdjustmentBehavior = fills ? .never : .automatic
+            scroll.bounces = !fills
+            scroll.bouncesZoom = !fills
+            applyZoomLimits(to: scroll)
+            guard fills, laidOutSize != .zero else { return }
+            if scroll.zoomScale < scroll.minimumZoomScale { scroll.zoomScale = scroll.minimumZoomScale }
+            let size = scroll.contentSize, offset = scroll.contentOffset
+            scroll.contentOffset = CGPoint(x: min(max(0, offset.x), max(0, size.width - scroll.bounds.width)),
+                                           y: min(max(0, offset.y), max(0, size.height - scroll.bounds.height)))
+        }
+
+        private func applyZoomLimits(to scroll: UIScrollView) {
+            guard let image = imageView?.image, scroll.bounds.height > 0 else { return }
+            let width = scroll.bounds.width / image.size.width, height = scroll.bounds.height / image.size.height
+            scroll.minimumZoomScale = fillsScreen ? max(width, height) : min(width, height)
+            scroll.maximumZoomScale = 1.5
+        }
 
         func layout(_ scroll: UIScrollView) {
             guard let imageView, let image = imageView.image else { return }
@@ -269,8 +296,7 @@ struct ZoomableImage: UIViewRepresentable {
             laidOutSize = bounds
             // Anfangs ganze Höhe zeigen (der Plan ist breiter als hoch)
             let fit = bounds.height / image.size.height
-            scroll.minimumZoomScale = min(bounds.width / image.size.width, fit)
-            scroll.maximumZoomScale = 1.5
+            applyZoomLimits(to: scroll)
             if isFirst {
                 imageView.frame = CGRect(origin: .zero, size: image.size)
                 scroll.contentSize = image.size

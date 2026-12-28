@@ -152,6 +152,7 @@ struct ResortMapView: UIViewRepresentable {
     /// Karte in einer Liste: mit zwei Fingern verschieben, zoomen und drehen, ein Finger scrollt die
     /// Liste. Sonst (große Karte) alles mit einem Finger. Karten sind immer beweglich (7.12.2026).
     var embedded = false
+    var showsOrnaments = true
     /// Eigener Standort (Punkt mit Blickrichtung) und Folgen-Modus; nil = kein Standort.
     var follow: Binding<UserFollowMode>?
     /// Route (Navigation) und Freunde.
@@ -202,6 +203,9 @@ struct ResortMapView: UIViewRepresentable {
 
     func updateUIView(_ map: MLNMapView, context: Context) {
         context.coordinator.parent = self
+        let compass: MLNOrnamentVisibility = showsOrnaments ? .adaptive : .hidden
+        if map.compassView.compassVisibility != compass { map.compassView.compassVisibility = compass }
+        map.attributionButton.isHidden = !showsOrnaments
         if map.styleURL != styleURL { map.styleURL = styleURL }   // z. B. Online-Karte umgeschaltet
         context.coordinator.applyFollow(on: map)
         context.coordinator.updateTrack(on: map)

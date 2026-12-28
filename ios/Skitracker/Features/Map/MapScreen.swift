@@ -15,6 +15,8 @@ struct ResortMap: View {
     var markerLabel: String?
     /// In einer Liste: Karte mit zwei Fingern bewegen, ein Finger scrollt die Liste.
     var embedded = false
+    /// Eigene Zeichen von MapLibre: Kompass (sobald die Karte gedreht ist) und das „i“ mit den Quellen. Im Vollbild aus.
+    var showsOrnaments = true
     /// Eigener Standort mit Blickrichtung und Folgen-Modus (nur die große Karte).
     var follow: Binding<UserFollowMode>?
     /// Route und Freunde über der Karte.
@@ -29,7 +31,7 @@ struct ResortMap: View {
         if MetalSupport.isUsable,
            let style = try? MapStyle.prepare(resortID: resort.id, online: environment.mapSettings.onlineDetail) {
             ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, coveredBottom: coveredBottom, marker: marker, markerLabel: markerLabel,
-                          embedded: embedded, follow: follow, overlays: overlays, onTap: onTap, onPlace: onPlace, onSelect: onSelect)
+                          embedded: embedded, showsOrnaments: showsOrnaments, follow: follow, overlays: overlays, onTap: onTap, onPlace: onPlace, onSelect: onSelect)
                 .ignoresSafeArea(edges: .bottom)
         } else {
             SchematicMapView(resort: resort, track: track, fitToTrack: fitToTrack, marker: marker, markerLabel: markerLabel,

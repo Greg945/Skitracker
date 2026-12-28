@@ -850,7 +850,7 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "N18-Plan-mit-Freund")
     }
 
-    /// Vollbild: Tafel und Tab-Leiste weg, Karte und Pistenplan bleiben umschaltbar, derselbe Knopf führt zurück.
+    /// Vollbild auf Karte und Pistenplan: nur das Bild und der Knopf zum Schließen, sonst nichts.
     func testFullScreenMapAndPlan() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "YES", "-sunTime", "2026-12-22T11:00:00+01:00"]
@@ -866,24 +866,28 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertEqual(app.buttons["map.huts"].value as? String, "aus")
         app.buttons["map.huts"].tap()
         attachScreenshot(app, name: "V1b-Kartenmenue")
-        full.tap()
-        XCTAssertTrue(full.waitForNonExistence(timeout: 5))   // Vollbild schließt das Menü
-        XCTAssertTrue(start.waitForNonExistence(timeout: 5))
-        XCTAssertFalse(app.tabBars.buttons["Berg"].isHittable)
-        XCTAssertTrue(app.descendants(matching: .any)["map.attribution"].firstMatch.exists)
-        sleep(2)
-        attachScreenshot(app, name: "V2-Karte-Vollbild")
+        let close = app.buttons["map.fullScreen.close"]
+        func checkFullScreen(_ shot: String) {
+            full.tap()
+            XCTAssertTrue(close.waitForExistence(timeout: 5))
+            XCTAssertTrue(start.waitForNonExistence(timeout: 5))
+            XCTAssertFalse(app.tabBars.buttons["Berg"].isHittable)
+            for id in ["map.menu", "map.fullScreen", "open.settings", "today.mapMode", "map.sunChip"] {
+                XCTAssertFalse(app.descendants(matching: .any)[id].firstMatch.exists, id)
+            }
+            sleep(2)
+            attachScreenshot(app, name: shot)
+            close.tap()
+            XCTAssertTrue(start.waitForExistence(timeout: 5))
+        }
+        checkFullScreen("V2-Karte-Vollbild")
         app.buttons["Pistenplan"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["map.plan"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertFalse(start.exists)
         toggleSun(app)
         XCTAssertTrue(app.descendants(matching: .any)["map.sunChip"].firstMatch.waitForNonExistence(timeout: 5))
         toggleSun(app)
-        sleep(1)
-        attachScreenshot(app, name: "V3-Plan-Vollbild")
         openMapMenu(app)
-        full.tap()
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        checkFullScreen("V3-Plan-Vollbild")
         XCTAssertTrue(app.tabBars.buttons["Berg"].waitForExistence(timeout: 5))
         attachScreenshot(app, name: "V4-Plan-normal")
     }

@@ -11,8 +11,8 @@ struct TodayView: View {
 
     @State private var confirmStop = false
     @State private var boardSize: TodayBoard.Size = .normal
-    /// Nur Karte bzw. Pistenplan mit ihren Knöpfen, ohne Tafel und Tab-Leiste.
-    @State private var fullScreen = false
+    /// Nur Karte bzw. Pistenplan bis an alle Ränder und ein Knopf zum Schließen (Test: `-mapFullScreen YES`).
+    @State private var fullScreen = UserDefaults.standard.bool(forKey: "mapFullScreen")
     // Karte
     @State private var follow: UserFollowMode = .off
     @State private var planCenter = 0
@@ -48,29 +48,27 @@ struct TodayView: View {
                 ZStack(alignment: .bottom) {
                     mapLayer
                         .ignoresSafeArea()
-                    statusBarFade
-                    // Oben und unten getrennt: Eine hohe Tafel (große Schrift, kleines iPhone) legt sich über die Kartenknöpfe,
-                    // statt mit „Skitag starten“ unter die Tab-Leiste zu rutschen.
-                    VStack(spacing: 0) {
-                        topBar(mode: $router.mapMode)
-                        if environment.navigation.isActive {
-                            NavigationBanner()
-                                .padding(.horizontal, Spacing.m)
-                                .padding(.top, Spacing.s)
-                                .transition(.move(edge: .top).combined(with: .opacity))
+                    if fullScreen { closeFullScreen } else {
+                        statusBarFade
+                        // Oben und unten getrennt: Eine hohe Tafel (große Schrift, kleines iPhone) legt sich über die Kartenknöpfe,
+                        // statt mit „Skitag starten“ unter die Tab-Leiste zu rutschen.
+                        VStack(spacing: 0) {
+                            topBar(mode: $router.mapMode)
+                            if environment.navigation.isActive {
+                                NavigationBanner()
+                                    .padding(.horizontal, Spacing.m)
+                                    .padding(.top, Spacing.s)
+                                    .transition(.move(edge: .top).combined(with: .opacity))
+                            }
+                            Spacer(minLength: 0)
                         }
-                        Spacer(minLength: 0)
-                    }
-                    .zIndex(menuOpen ? 1 : 0)
-                    VStack(spacing: 0) {
-                        Spacer(minLength: Self.topBarHeight)
-                        SunTimePanel()
-                            .padding(.horizontal, Spacing.m)
-                            .padding(.bottom, Spacing.s)
-                            .hidden(behindSheet: isSheetOpen || menuOpen)
-                        if fullScreen {
-                            if let attribution { MapAttribution(text: attribution).padding(.horizontal, Spacing.m) }
-                        } else {
+                        .zIndex(menuOpen ? 1 : 0)
+                        VStack(spacing: 0) {
+                            Spacer(minLength: Self.topBarHeight)
+                            SunTimePanel()
+                                .padding(.horizontal, Spacing.m)
+                                .padding(.bottom, Spacing.s)
+                                .hidden(behindSheet: isSheetOpen || menuOpen)
                             TodayBoard(size: shownBoardSize, maxHeight: min(geo.size.height * 0.62, geo.size.height - Self.topBarHeight - TodayBoard.fixedHeight), attribution: attribution) {
                                 confirmStop = true
                             } onOpenRuns: {
@@ -78,14 +76,16 @@ struct TodayView: View {
                             }
                             .padding(.horizontal, Spacing.m)
                             .padding(.bottom, Spacing.s)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
                             .hidden(behindSheet: isSheetOpen)
                         }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
             .toolbar(fullScreen ? .hidden : .automatic, for: .tabBar)
+            .statusBarHidden(fullScreen)
+            .persistentSystemOverlays(fullScreen ? .hidden : .automatic)
             .sensoryFeedback(.selection, trigger: fullScreen)
             .navigationDestination(isPresented: $openRuns) { LiveDayView() }
             .animation(Motion.enter, value: environment.navigation.isActive)
@@ -176,7 +176,7 @@ struct TodayView: View {
                 openElement(target)
                 environment.router.mapTarget = nil
             }
-            .onChange(of: isInterrupted) { _, interrupted in if interrupted { selection = nil; place = nil; closeMenu() } }
+            .onChange(of: isInterrupted) { _, interrupted in if interrupted { selection = nil; place = nil; fullScreen = false; closeMenu() } }
         } else {
             AlpineScene(showRun: true, fadeToPage: false)
         }
@@ -185,9 +185,9 @@ struct TodayView: View {
     @ViewBuilder
     private func mapOrPlan(_ resort: Resort) -> some View {
         if environment.router.mapMode == .plan {
-            PistePlanView(resortID: resort.id, centerRequest: planCenter, selected: highlight?.id, isLocated: $isOnPlan, onSelect: openElement)
+            PistePlanView(resortID: resort.id, centerRequest: planCenter, fillsScreen: fullScreen, selected: highlight?.id, isLocated: $isOnPlan, onSelect: openElement)
         } else {
-            ResortMap(resort: resort, track: currentTrack, coveredBottom: 0.42, marker: profileMarker, follow: $follow, overlays: overlays(resort),
+            ResortMap(resort: resort, track: currentTrack, coveredBottom: 0.42, marker: profileMarker, showsOrnaments: !fullScreen, follow: $follow, overlays: overlays(resort),
                       onPlace: openPlace, onSelect: openElement)
                 .sunUpdates()
         }
@@ -227,7 +227,7 @@ struct TodayView: View {
                         .accessibilityIdentifier("today.mapMode")
                 }
                 Spacer(minLength: 0)
-                if !fullScreen, !isSheetOpen { SettingsButton(floating: true) }
+                if !isSheetOpen { SettingsButton(floating: true) }
             }
             if environment.defaultResort != nil {
                 HStack(alignment: .top, spacing: Spacing.s) {
@@ -275,11 +275,23 @@ struct TodayView: View {
     }
 
     private var fullScreenButton: some View {
-        Button { withAnimation(Motion.enter) { fullScreen.toggle(); menuOpen = false } } label: {
-            Image(systemName: fullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+        Button { withAnimation(Motion.enter) { fullScreen = true; menuOpen = false } } label: {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
         }
-        .accessibilityLabel(fullScreen ? "Vollbild beenden" : "Vollbild")
+        .accessibilityLabel("Vollbild")
         .accessibilityIdentifier("map.fullScreen")
+    }
+
+    /// Das Einzige, was im Vollbild über der Karte liegt.
+    private var closeFullScreen: some View {
+        Button { withAnimation(Motion.enter) { fullScreen = false } } label: { Image(systemName: "xmark") }
+            .buttonStyle(RoundIconButtonStyle())
+            .accessibilityLabel("Vollbild schließen")
+            .accessibilityIdentifier("map.fullScreen.close")
+            .padding(.horizontal, Spacing.l)
+            .padding(.top, Spacing.s)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .transition(.opacity)
     }
 
     /// Welcher Skitag auf der Karte liegt.

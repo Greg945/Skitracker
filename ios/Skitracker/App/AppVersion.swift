@@ -17,11 +17,12 @@ enum AppVersion {
         return out
     }
 
-    static let number = "4.93"
-    static let build = 142
+    static let number = "4.94"
+    static let build = 143
     static let date = "28.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.94: Vollbild ist wirklich nur noch die Karte und ein Kreuz zum Schließen, auch beim Pistenplan",
         "4.93: Neu unter Berg → Übersicht: Restaurants mit Speisekarten, Öffnungszeiten, Après-Ski und Schnitzelindex, auch ohne Netz",
         "4.93: Neu unter Berg → Übersicht: Snowboard lernen, 22 Übungen mit eigener Animation",
         "4.93: Das offene Kartenmenü verdeckt die Tafel nicht mehr, und Uhrzeit und Empfang bleiben auf der Karte lesbar",

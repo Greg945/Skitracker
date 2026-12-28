@@ -629,6 +629,9 @@ Harte Regeln:
   Statusleiste, „Kein Weg zu …“. `Core/Learn` (Texte, Abläufe, Körper), `Features/Learn` (alles in `Canvas`; die Zeit steht in `DrillClock`, nur wer sie im `body`
   liest, zeichnet sich in jedem Bild neu), `LearnStore`; `ResortRestaurant`/`RestaurantList` (Core), `Features/Restaurants`. Alle Unit-Tests am iPhone grün, damit sind auch
   4.90 bis 4.92 am Mac gebaut und am iPhone getestet. Neue Seiten am iPhone gezeichnet, Animation dort mit 60 Bildern je Sekunde. Antippen und UI-Tests nicht geprüft.
+- 28.12.2026: **4.94 (Build 143): Vollbild zeigt nur noch Karte oder Pistenplan und ein Kreuz** (Gregs Wunsch). Neues über der Karte gehört in den
+  `else`-Zweig von `TodayView.body`, nicht ins Vollbild. `ResortMap.showsOrnaments` blendet die Zeichen von MapLibre aus, `PistePlanView.fillsScreen` lässt den Plan
+  immer die Fläche füllen. Startargument `-mapFullScreen YES`. Unit-Tests am iPhone grün, Vollbild dort gezeichnet, UI-Test nur kompiliert.
 
 ## Offene Fragen
 

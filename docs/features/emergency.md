@@ -6,7 +6,7 @@
 Zeigt sofort, was man am Telefon durchgeben muss: wo man ist, in Worten und Koordinaten, und wen man anruft.
 
 ## Verhalten
-- Öffnen: rotes Kreuz auf „Heute“ (auch ohne Aufnahme und im Vollbild) oder Siri/Kurzbefehl „Notfall“. Im [Sturz-Hinweis](fall-detection.md)
+- Öffnen: rotes Kreuz auf „Heute“ (auch ohne Aufnahme; im Vollbild erst nach dem Schließen, seit 4.94) oder Siri/Kurzbefehl „Notfall“. Im [Sturz-Hinweis](fall-detection.md)
   stehen dieselben Angaben für den Ort des Sturzes.
 - **Ort in Worten**, ohne Netz berechnet: „Auf Piste 12“ bis 40 m von der Mittellinie, bis 300 m „80 m neben Piste 12“ (nur Pisten mit
   Nummer oder Namen). Dazu Abstand und Richtung zur nächsten Liftstation bis 3 km.
