@@ -31,13 +31,13 @@ class BandAnalysisTest {
     private val start = 1_798_000_000.0
 
     /** Bewegung: 15 s Stand, danach Stöße zu unregelmäßigen Zeiten, Kippen ± 20° (vor, zurück) und Drehen um die Senkrechte. */
-    private class Motion(val duration: Double, val lead: Double = 0.0, still: Boolean = false) {
+    private class Motion(val duration: Double, val lead: Double = 0.0, still: Boolean = false, val stands: ((Double) -> Double)? = null) {
         private val hits = Random(7).let { r -> generateSequence(16.0) { it + 0.4 + r.nextDouble() * 1.2 }.takeWhile { it < duration }.toList() }.let { if (still) emptyList() else it }
         private fun hit(t: Double) = hits.sumOf { h -> val d = t - h; if (d in 0.0..0.6) 1.5 * exp(-d / 0.06) else 0.0 }
         fun g(t: Double) = 1 + hit(t)
-        fun lean(t: Double) = if (t < 15) 0.0 else 20.0 * sin(2 * PI * (t - 15) / 8) * PI / 180
+        fun lean(t: Double) = if (stands != null) stands.invoke(t) * PI / 180 else if (t < 15) 0.0 else 20.0 * sin(2 * PI * (t - 15) / 8) * PI / 180
         fun leanRate(t: Double) = (lean(t + 0.005) - lean(t - 0.005)) / 0.01
-        private fun turnRate(t: Double) = if (t < 15) 0.0 else 0.8 * sin(2 * PI * (t - 15) / 7.3) + 0.4 * sin(2 * PI * (t - 15) / 3.1)
+        private fun turnRate(t: Double) = if (t < 15 || stands != null) 0.0 else 0.8 * sin(2 * PI * (t - 15) / 7.3) + 0.4 * sin(2 * PI * (t - 15) / 3.1)
         fun legTurn(t: Double) = turnRate(t)
         fun chestTurn(t: Double) = turnRate(t + lead)
     }
@@ -172,6 +172,16 @@ class BandAnalysisTest {
             for (t in 20 until 110) worst = maxOf(worst, abs(s.lean[((start + t - s.start) * s.rate).toInt()] - m.lean(t.toDouble()) * 180 / PI))
             assertTrue(worst < 4, "$mount: $worst")
         }
+    }
+
+    @Test
+    fun everyQuietStandCountsTheSame() {
+        // 20 s bei 0°, danach zwei kurze Stände bei 10° und 5°
+        fun ramp(t: Double, from: Double, a: Double, b: Double) = a + (b - a) * ((t - from) / 0.5).coerceIn(0.0, 1.0)
+        val r = run(Motion(40.0, still = true, stands = { t -> if (t < 20) 0.0 else if (t < 28) ramp(t, 20.0, 0.0, 10.0) else ramp(t, 28.0, 10.0, 5.0) }), Setup())
+        assertTrue(abs(assertNotNull(r.report.neutralSpread) - 10) < 1.5, "${r.report.neutralSpread}")
+        assertTrue(r.report.neutralUnsure)
+        assertTrue(abs(r.signals.lean[1000] + 5) < 1.5, "${r.signals.lean[1000]}")
     }
 
     @Test

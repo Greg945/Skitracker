@@ -165,7 +165,7 @@ private fun MainPage(open: (Page) -> Unit) {
 
     Group("Skitag") {
         NavRow("Startklar?", Icons.Filled.Checklist, AppColors.success) { nav.push(Screen.Readiness) }
-        NavRow("Akku & GPS", Icons.Filled.BatteryStd, AppColors.success, power.activeProfile().title) { open(Page.POWER) }
+        NavRow("Akku & GPS", Icons.Filled.BatteryStd, AppColors.success, c.recordingPower(power).activeProfile().title) { open(Page.POWER) }
         NavRow(Page.AUTOMATION.title, Icons.Filled.AutoAwesome, AppColors.accent, automationSummary(automation)) { open(Page.AUTOMATION) }
     }
 

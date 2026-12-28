@@ -134,7 +134,7 @@ class AppContainer(val context: Context) {
     val usesBand: Boolean get() = settings.source.value.let { it.bandTest && it.replayFileName == null }
 
     /** Akku-Profil der Aufzeichnung. Der Band-Test braucht 100 Hz ohne Pause im Lift, sonst fehlt der Vergleich. */
-    private fun recordingPower(): com.greg.skitracker.core.power.PowerSettings = settings.power.value.let {
+    fun recordingPower(chosen: com.greg.skitracker.core.power.PowerSettings = settings.power.value): com.greg.skitracker.core.power.PowerSettings = chosen.let {
         if (usesBand) it.copy(profile = PowerProfile.PRECISE, autoSave = com.greg.skitracker.core.power.PowerSettings.AutoSave()) else it
     }
 

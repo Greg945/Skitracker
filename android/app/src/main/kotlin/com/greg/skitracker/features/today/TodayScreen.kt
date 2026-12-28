@@ -390,7 +390,7 @@ fun TodayScreen() {
                                             if (expanded) ExpandedContent(live)
                                         }
                                         BoardPage.RUNS -> RunsContent(live, c.defaultResort, selectedRun, { selectedRun = it })
-                                        BoardPage.TECHNIQUE -> TechniqueContent(live, power.usesMotionSensors)
+                                        BoardPage.TECHNIQUE -> TechniqueContent(live, c.recordingPower(power).usesMotionSensors)
                                     }
                                 }
                                 else -> IdleContent(source.replayFileName, c.defaultResort?.manifest?.name, c.weather.isAvailable)
@@ -515,7 +515,7 @@ private fun urgentNotes(live: TrackingSession.Live, resortError: String?, wayHom
         if (wayHome.isStranded || (left != null && left <= wayHomeWithin)) notes += { com.greg.skitracker.features.mountain.WayHomeRow() }
     }
     live.batteryOutlook?.takeIf { live.isRecording && it.isTooShort }?.let { b ->
-        val saving = c.settings.power.value.activeProfile() == com.greg.skitracker.core.power.PowerProfile.BATTERY_SAVER || live.savingReason != null
+        val saving = c.recordingPower().activeProfile() == com.greg.skitracker.core.power.PowerProfile.BATTERY_SAVER || live.savingReason != null
         notes += {
             Banner("Der Akku reicht nur bis etwa ${Format.time(b.lastsUntil)}." + if (saving) "" else " Der Akku-Sparer in den Einstellungen hilft.",
                 AppColors.warning, Icons.Filled.BatteryAlert)
@@ -590,7 +590,9 @@ private fun IdleContent(replay: String?, resortName: String?, weatherAvailable: 
 fun MaximumTodayToggle() {
     val c = LocalContext.current.container
     val power by c.settings.power.collectAsState()
-    val on = power.isMaximumForToday()
+    val source by c.settings.source.collectAsState()
+    val band = source.bandTest && c.usesBand   // der Band-Test zeichnet immer mit „Maximal“ auf
+    val on = band || power.isMaximumForToday()
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).background(if (on) AppColors.markerSoft else AppColors.surface).padding(horizontal = Spacing.m, vertical = Spacing.s),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s),
@@ -598,12 +600,12 @@ fun MaximumTodayToggle() {
         Icon(Icons.Filled.GpsFixed, null, tint = AppColors.ink, modifier = Modifier.size(18.dp))
         Column(Modifier.weight(1f)) {
             Text("Maximal für heute", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-            Text(if (on) "Höchste Genauigkeit bis zum Ende des Skitags" else "Profil „${power.profile.title}“", fontSize = 12.sp, color = AppColors.textSecondary)
+            Text(if (band) "Fest an, solange der Band-Test an ist" else if (on) "Höchste Genauigkeit bis zum Ende des Skitags" else "Profil „${power.profile.title}“", fontSize = 12.sp, color = AppColors.textSecondary)
         }
         Switch(on, { v ->
             c.settings.updatePower { it.copy(maximumForDay = if (v) PowerSettings.nowSeconds() else null) }
             c.tracking.settingsChanged()
-        }, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
+        }, enabled = !band, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
     }
 }
 

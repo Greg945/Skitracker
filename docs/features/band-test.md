@@ -20,6 +20,9 @@ sind und was sich mit beiden Geräten zusammen messen lässt. Die normale Auswer
   Stöße und Rütteln; für die ganze Aufnahme oder eine Abfahrt, dazu Kurven mit 10 s bis 5 min.
 - **Sitz am Bein:** Ein Unterschenkel kippt fast nur nach vorne und hinten (mindestens 70 % der Bewegung um eine Achse). Daraus bestimmt die
   App, wo vorne ist, und rechnet ein zur Seite gedrehtes Band heraus.
+- **Nullpunkt der Neigung:** Mitte aller ruhigen Stände der ersten drei Minuten, jeder zählt gleich viel. Liegen sie 8° oder mehr
+  auseinander, sind Zehen, Fersen und Kantenwechsel als „unsicher“ markiert.
+- „Heute“ und „Akku & GPS“ zeigen „Maximal“, solange der Band-Test an ist; „Maximal für heute“ ist dann fest an.
 - **Genauigkeit des Abgleichs:** höchstens ± 50 ms, weil Stöße am Bein früher ankommen als an der Brust.
 - Trageort: vorderes Schienbein, Display nach vorne. Zeigt es eher nach hinten, „Zehen und Fersen vertauschen“.
 - Teilen als ZIP (Bericht, `.skiband`, `.skimotion`, `.skireplay`). Löschen entfernt nur die Banddaten.

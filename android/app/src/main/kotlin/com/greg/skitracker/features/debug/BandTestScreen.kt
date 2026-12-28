@@ -287,10 +287,11 @@ private fun QualityCard(r: BandReport) {
         }, r.syncGrade)
         val sync = r.sync
         if (sync != null && sync.reliable) {
-            ValueRow("Verzögerung", "etwa ${millis(sync.delayMedian.coerceAtLeast(0.0))} · 95 % unter ${millis(sync.delayP95.coerceAtLeast(0.0))}")
+            ValueRow("Verzögerung", "etwa ${millis(sync.delayMedian.coerceAtLeast(0.0))}")
+            ValueRow("95 % der Pakete", "unter ${millis(sync.delayP95.coerceAtLeast(0.0))}")
             Note("Auf etwa ${millis(BandTuning().syncFloor)} genau, weil Stöße am Bein früher ankommen als an der Brust.")
         } else {
-            ValueRow("Schwankung der Übertragung", "95 % unter ${millis(r.jitterP95)}")
+            ValueRow("Schwankung (95 %)", "unter ${millis(r.jitterP95)}")
             Note("Die Verzögerung selbst lässt sich nur mit klarem Zeitabgleich messen: am Anfang und Ende ein paarmal kräftig hüpfen.")
         }
         ValueRow("Verlorene Pakete", r.lostPackets?.let { "$it von ${r.packets + it}" } ?: "nicht messbar")
@@ -349,9 +350,10 @@ private fun Comparison(result: BandResult, runs: List<Pair<Double, Double>>, fli
     val sync = r.syncGrade != BandReport.Grade.POOR
     section?.let { x ->
         AppCard {
-            ValueRow("Auf den Zehen", percent(x.forwardShare))
-            ValueRow("Auf den Fersen", percent(x.backwardShare))
-            ValueRow("Kantenwechsel", "${x.leanChanges}")
+            val unsure = if (r.neutralUnsure) " (unsicher)" else ""
+            ValueRow("Auf den Zehen", percent(x.forwardShare) + unsure)
+            ValueRow("Auf den Fersen", percent(x.backwardShare) + unsure)
+            ValueRow("Kantenwechsel", "${x.leanChanges}" + unsure)
             ValueRow("Oberkörper verdreht", if (sync && x.twistP95 != null) "meist unter ${Format.integer(x.twistP95!!)}°" else "–")
             val lead = x.upperBodyLead
             ValueRow("Dreht zuerst", when {
@@ -362,6 +364,7 @@ private fun Comparison(result: BandResult, runs: List<Pair<Double, Double>>, fli
             })
             ValueRow("Stöße Brust · Bein", listOf(x.phonePeakG, x.bandPeakG).joinToString(" · ") { v -> v?.let { Format.decimal(it, 1) + " g" } ?: "–" })
             x.shakeRatio?.let { ValueRow("Rütteln am Bein", Format.decimal(it, 1) + "-mal so stark") }
+            r.neutralSpread?.takeIf { r.neutralUnsure }?.let { Note("Deine ruhigen Stände lagen ${Format.integer(it)}° auseinander. So genau ist auch die Trennung von Zehen und Fersen.") }
             if (!r.hasNeutral) Note("Kein ruhiger Stand am Anfang gefunden. Null Grad ist hier nur die mittlere Haltung.")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Zehen und Fersen vertauschen", Modifier.weight(1f), color = AppColors.textSecondary)
@@ -526,7 +529,7 @@ private fun reportText(name: String, r: BandReport?): String = if (r == null) "$
     appendLine("Schwankung Median ${millis(r.jitterMedian)}, 95 % ${millis(r.jitterP95)}")
     appendLine("Abgleich " + (r.sync?.let { "Ähnlichkeit ${Format.decimal(it.correlation, 2)}, Streuung ${millis(it.spread)}, ${if (it.reliable) "eindeutig" else "nicht eindeutig"}, Verzögerung Median ${millis(it.delayMedian)}, 95 % ${millis(it.delayP95)}, ${it.windows} Fenster" } ?: "nicht möglich"))
     appendLine("Uhrendrift ${r.clockDrift?.let { millis(it) + " je Stunde" } ?: "unbekannt"}, Uhrensprünge ${r.clockJumps}")
-    appendLine("Ruhe ${r.restG?.let { Format.decimal(it, 4) } ?: "–"} g, Achsen ${r.axisAgreement?.let { Format.decimal(it, 2) } ?: "–"}, Nullpunkt ${if (r.hasNeutral) "ja" else "nein"}, Sitz ${r.mountAngle?.let { Format.integer(it) + "°" } ?: "unbekannt"}")
+    appendLine("Ruhe ${r.restG?.let { Format.decimal(it, 4) } ?: "–"} g, Achsen ${r.axisAgreement?.let { Format.decimal(it, 2) } ?: "–"}, Nullpunkt ${if (r.hasNeutral) "ja" else "nein"} (Stände ${r.neutralSpread?.let { Format.integer(it) + "° auseinander" } ?: "nicht vergleichbar"}), Sitz ${r.mountAngle?.let { Format.integer(it) + "°" } ?: "unbekannt"}")
 }
 
 private suspend fun share(context: Context, name: String, files: List<File>, report: BandReport?) {

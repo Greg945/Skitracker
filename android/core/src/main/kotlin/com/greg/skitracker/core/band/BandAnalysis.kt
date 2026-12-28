@@ -93,6 +93,8 @@ data class BandReport(
     val restG: Double?,
     /** Es gab einen ruhigen Stand als Nullpunkt der Neigung. */
     val hasNeutral: Boolean,
+    /** So weit liegen die ruhigen Stände (erste drei Minuten) auseinander, Grad; null = weniger als zwei. */
+    val neutralSpread: Double?,
     /** Wie gut Gyroskop und Beschleunigung des Bands zusammenpassen, −1…1; null = zu wenig gekippt. Negativ = Drehsinn war umgekehrt und wurde gedreht. */
     val axisAgreement: Double?,
     /** So weit ist das Display aus der Fahrtrichtung des Knies zur Seite gedreht, Grad (−90…90); null = zu wenig gekippt, dann gilt 0. */
@@ -100,6 +102,9 @@ data class BandReport(
 ) {
     /** Die Drehachsen des Bands stimmen nicht mit der Beschleunigung überein: Neigung und Drehung sind dann unbrauchbar. */
     val axesDisagree: Boolean get() = axisAgreement?.let { abs(it) < 0.4 } ?: false
+
+    /** Der Nullpunkt schwankt so stark wie die Neigung, ab der Zehen oder Fersen zählen. */
+    val neutralUnsure: Boolean get() = !hasNeutral || (neutralSpread ?: 0.0) >= BandTuning().leanAngle
 
     data class Gap(/** Sekunden seit 1970 (Handy). */ val time: Double, val length: Double)
 
@@ -239,7 +244,7 @@ class BandAnalyzer(private val tuning: BandTuning = BandTuning()) {
                 lostPackets = lost(acc), packets = acc.packets + gyro.packets, reconnects = reconnects,
                 jitterMedian = percentile(excess, 0.5, sorted = true), jitterP95 = percentile(excess, 0.95, sorted = true),
                 clockDrift = clock.slope?.times(3600), clockJumps = acc.jumps, sync = sync, hasPhone = phone != null,
-                restG = signals.restG, hasNeutral = signals.hasNeutral, axisAgreement = signals.agreement, mountAngle = signals.mount?.let { it * 180 / PI },
+                restG = signals.restG, hasNeutral = signals.hasNeutral, neutralSpread = signals.neutralSpread, axisAgreement = signals.agreement, mountAngle = signals.mount?.let { it * 180 / PI },
             ),
             signals.curves,
         )
@@ -419,7 +424,7 @@ class BandAnalyzer(private val tuning: BandTuning = BandTuning()) {
 
     // Gemeinsame Kurven
 
-    private class Curves(val curves: BandSignals, val restG: Double?, val hasNeutral: Boolean, val agreement: Double?, val mount: Double?)
+    private class Curves(val curves: BandSignals, val restG: Double?, val hasNeutral: Boolean, val neutralSpread: Double?, val agreement: Double?, val mount: Double?)
 
     private fun signals(acc: Track, gyro: Track, phone: Phone?, from: Double, n: Int, time: (Long) -> Double): Curves {
         fun empty() = FloatArray(n) { Float.NaN }
@@ -463,9 +468,16 @@ class BandAnalyzer(private val tuning: BandTuning = BandTuning()) {
         val mount = mount(uy, uz)
         val fy = sin(mount ?: 0.0); val fz = cos(mount ?: 0.0)   // vorne, in den Achsen des Bands
         for (i in 0 until n) if (!uy[i].isNaN()) lean[i] = (-asin((uy[i] * fy + uz[i] * fz).coerceIn(-1.0, 1.0)) * 180 / PI).toFloat()
-        val standing = still.map { lean[it].toDouble() }
-        val hasNeutral = standing.size >= 2 * tuning.rate
-        val neutral = if (hasNeutral) percentile(standing, 0.5) else percentile(lean.filter { !it.isNaN() }.map { it.toDouble() }, 0.5)
+        // Jeder Stand zählt gleich viel: Ein langer, durchgestreckter am Anfang würde sonst alles Weitere zu „Zehen“ machen.
+        val stands = ArrayList<ArrayList<Double>>()
+        for ((k, i) in still.withIndex()) {
+            if (k == 0 || still[k - 1] != i - 1) stands += ArrayList<Double>()
+            stands.last() += lean[i].toDouble()
+        }
+        val middles = stands.filter { it.size >= tuning.rate / 4 }.map { percentile(it, 0.5) }
+        val hasNeutral = middles.isNotEmpty() && still.size >= 2 * tuning.rate
+        val neutralSpread = if (hasNeutral && middles.size >= 2) middles.max() - middles.min() else null
+        val neutral = if (hasNeutral) percentile(middles, 0.5) else percentile(lean.filter { !it.isNaN() }.map { it.toDouble() }, 0.5)
         for (i in 0 until n) lean[i] -= neutral.toFloat()
         val pg = phone?.g ?: empty(); val pt = phone?.turn ?: empty()
         var angle = 0.0
@@ -474,7 +486,7 @@ class BandAnalyzer(private val tuning: BandTuning = BandTuning()) {
             angle += (pt[i] - turn[i]) * dt - angle * dt / tuning.twistMemory
             twist[i] = angle.toFloat()
         }
-        return Curves(BandSignals(from, tuning.rate, pg.copyOf(n), g, pt.copyOf(n), turn, lean, twist), if (rest.isEmpty()) null else percentile(rest, 0.5), hasNeutral, agreement, mount)
+        return Curves(BandSignals(from, tuning.rate, pg.copyOf(n), g, pt.copyOf(n), turn, lean, twist), if (rest.isEmpty()) null else percentile(rest, 0.5), hasNeutral, neutralSpread, agreement, mount)
     }
 
     /**
