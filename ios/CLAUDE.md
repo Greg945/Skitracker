@@ -633,6 +633,11 @@ Harte Regeln:
   `else`-Zweig von `TodayView.body`, nicht ins Vollbild. `ResortMap.showsOrnaments` blendet die Zeichen von MapLibre aus, `PistePlanView.fillsScreen` lässt den Plan
   immer die Fläche füllen. Startargument `-mapFullScreen YES`. Unit-Tests am iPhone grün, Vollbild dort gezeichnet, UI-Test nur kompiliert.
 
+- 28.12.2026: **4.95 (Build 144): Skitag zu Strava** (`../docs/features/strava-export.md`). `Core/Analysis/FITActivity` schreibt den Tag als FIT-Datei (Garmins Format, nur dort
+  steht die Sportart für Strava lesbar), `Features/Share/StravaExportView` legt sie in „Dateien → Skitracker → Strava“ ab und öffnet Stravas Upload-Seite. Kein direktes
+  Hochladen: Stravas Schnittstelle braucht ein bezahltes Abo, Greg will dafür nichts ausgeben. 525 Unit-Tests am iPhone grün, Seiten dort gezeichnet, Datei mit Garmins
+  `garmin-fit-sdk` geprüft. Offen: Hochladen mit echtem Konto, Schritt in `testShareReplayAndSignatureWarning` nur kompiliert.
+
 ## Offene Fragen
 
 Derzeit keine. Gregs Antworten vom 5.12.2026 stehen in `Docs/PLAN.md` Abschnitt 11.

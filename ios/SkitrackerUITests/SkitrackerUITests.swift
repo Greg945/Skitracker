@@ -707,6 +707,10 @@ final class SkitrackerUITests: XCTestCase {
         XCTAssertTrue(app.images["share.preview"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["share.button"].firstMatch.exists)
         attachScreenshot(app, name: "21-Teilen")
+        app.buttons["share.strava"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["strava.open"].firstMatch.waitForExistence(timeout: 10))
+        attachScreenshot(app, name: "21b-Strava")
+        app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Fertig"].tap()
 
         let replay = app.buttons["detail.replay"]

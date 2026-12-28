@@ -24,6 +24,11 @@ struct ShareDayView: View {
                     }
                     .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("share.button")
+                    if day.mode == .ski {
+                        NavigationLink { StravaExportView(day: day) } label: { Label("Zu Strava", systemImage: "figure.skiing.downhill") }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .accessibilityIdentifier("share.strava")
+                    }
                 } else {
                     ProgressView("Bild wird erstellt …")
                 }

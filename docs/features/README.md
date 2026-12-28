@@ -27,6 +27,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Backup](backup.md) | ✅ | ✅ |
 | [Skitage aus anderer App (GPX)](gpx-import.md) | ✅ | ✅ |
 | [Teilen-Bild](share-image.md) | ✅ | ✅ |
+| [Skitag zu Strava](strava-export.md) | ✅ | ⏳ |
 | [Tag abspielen](day-replay.md) | ✅ | ✅ |
 | [Sprach- und Kurzbefehle](voice-shortcuts.md) | ✅ | ✅ |
 | [Signatur-Ablauf](signature-expiry.md) | ✅ | ➖ |
