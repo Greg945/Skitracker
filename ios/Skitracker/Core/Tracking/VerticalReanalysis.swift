@@ -128,6 +128,49 @@ nonisolated enum VerticalReanalysis {
         }
     }
 
+    /// Längster Ausflug der GPS-Höhe, der noch als Messfehler herausgerechnet wird, s.
+    static let maxJumpDuration = 300.0
+
+    /// GPS-Höhe je Punkt ohne unmögliche Sprünge (`withoutJumps`), aus allen brauchbaren Fixes; andere Punkte fehlen.
+    private static func plausibleHeights(_ points: [TrackPoint], tuning: VerticalTuning) -> [Int: Double] {
+        let usable = points.indices.filter {
+            points[$0].gpsAltitude != nil && tuning.usableAccuracy(verticalAccuracy: points[$0].gpsVerticalAccuracy) != nil
+        }
+        let heights = withoutJumps(usable.map { points[$0].gpsAltitude! },
+                                   times: usable.map { points[$0].timestamp.timeIntervalSinceReferenceDate },
+                                   accuracies: usable.map { points[$0].gpsVerticalAccuracy }, tuning: tuning)
+        return Dictionary(uniqueKeysWithValues: zip(usable, heights))
+    }
+
+    /// Springt die GPS-Höhe unmöglich schnell weg und später ebenso wieder zurück, war sie dazwischen verschoben: Der Versatz wird
+    /// abgezogen, der Verlauf bleibt. Ein Sprung ohne Rückweg bleibt stehen, dort weiß man nicht, welche Seite stimmt.
+    static func withoutJumps(_ values: [Double], times: [Double], accuracies: [Double?], tuning: VerticalTuning) -> [Double] {
+        guard values.count > 1 else { return values }
+        var jumps: [(index: Int, height: Double, allowed: Double)] = []
+        for k in 1..<values.count {
+            let allowed = tuning.allowedChange(duration: times[k] - times[k - 1],
+                                               accuracyBefore: accuracies[k - 1] ?? tuning.unknownVerticalAccuracy,
+                                               accuracyAfter: accuracies[k] ?? tuning.unknownVerticalAccuracy)
+            let height = values[k] - values[k - 1]
+            if abs(height) > allowed { jumps.append((k, height, allowed)) }
+        }
+        guard jumps.count > 1 else { return values }
+        var out = values
+        var i = 0
+        while i < jumps.count {
+            let a = jumps[i]
+            guard let j = jumps.indices.first(where: {
+                $0 > i && times[jumps[$0].index] - times[a.index] <= maxJumpDuration
+                    && abs(a.height + jumps[$0].height) <= max(a.allowed, jumps[$0].allowed)
+            }) else { i += 1; continue }
+            let b = jumps[j]
+            let span = max(times[b.index] - times[a.index], 1e-6)
+            for k in a.index..<b.index { out[k] -= a.height + (-b.height - a.height) * (times[k] - times[a.index]) / span }
+            i = j + 1
+        }
+        return out
+    }
+
     /// `terrain`: Geländemodell, stützt die GPS-Höhe (`terrainOffset`). `checksBarometer` false: nur Strecken glätten, die live schon aus dem GPS kamen (schnell, für die Live-Anzeige).
     static func analyze(_ input: [TrackPoint], tuning: VerticalTuning = .standard, checksBarometer: Bool = true,
                         terrain: (any ElevationModel)? = nil) -> Result {
@@ -145,7 +188,8 @@ nonisolated enum VerticalReanalysis {
             return Result(points: points, spans: spans(points, slopes: [:], tuning: tuning), corrected: false)
         }
         let times = fixes.map { points[$0].timestamp.timeIntervalSinceReferenceDate }
-        let (reference, counts) = medianReference(fixes.map { points[$0].gpsAltitude! }, times: times, tuning: tuning)
+        let heights = plausibleHeights(points, tuning: tuning)
+        let (reference, counts) = medianReference(fixes.map { heights[$0] ?? points[$0].gpsAltitude! }, times: times, tuning: tuning)
         var smooth = movingAverage(reference, times: times, half: smoothingHalfWidth)
         // Immer aus den rohen GPS-Höhen gerechnet, deshalb kommt beim zweiten Mal dasselbe heraus
         if let terrain, let offset = terrainOffset(points, fixes: fixes, times: times, heights: smooth, terrain: terrain) {

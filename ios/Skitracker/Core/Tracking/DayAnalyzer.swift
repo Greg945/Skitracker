@@ -12,7 +12,8 @@ nonisolated struct DayAnalyzer: Sendable {
     /// 8: Höhe aus dem GPS vom Geländemodell gestützt, Höhenmeter des Tages aus der geprüften Höhe.
     /// 9: Strecke in GPS-Löchern durch die Luftlinie begrenzt (`GapDistance`).
     /// 16: Höchsttempo des Tages ist das der schnellsten Abfahrt.
-    static let version = 16
+    /// 17: Unmögliche Sprünge der GPS-Höhe herausgerechnet (`VerticalReanalysis.withoutJumps`).
+    static let version = 17
 
     var tuning: SegmentTuning = .standard
     /// Liefert das Skigebiet zu den Punkten (oder nil, dann ohne Zuordnung).

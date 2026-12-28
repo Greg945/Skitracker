@@ -57,6 +57,8 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     private var distanceCheck: DistanceCheck?
     /// Verwirft unmögliche Tempo-Sprünge. Optional, damit ältere gespeicherte Zustände lesbar bleiben.
     private var speedGate: SpeedGate?
+    /// Verwirft Tempo, das nicht zum Weg zwischen den Orten passt. Optional wie `speedGate`.
+    private var dopplerCheck: DopplerCheck?
     /// Positionen der letzten `positionSpeedWindow` Sekunden, für das Tempo ohne Doppler. Optional wie die folgenden
     /// Felder, damit ältere gespeicherte Zustände lesbar bleiben.
     private var recentPositions: [TimedPosition]?
@@ -305,6 +307,11 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
 
     private mutating func checkedDopplerSpeed(_ r: LocationReading) -> Double? {
         guard let v = dopplerSpeed(r) else { return nil }
+        var check = dopplerCheck ?? DopplerCheck()
+        if filter.movedAfterJump == true { check.reset() }
+        let fits = check.accepts(.init(time: r.timestamp, coordinate: r.coordinate, accuracy: r.horizontalAccuracy, speed: v), tuning: tuning)
+        dopplerCheck = check
+        guard fits else { return nil }
         var gate = speedGate ?? SpeedGate()
         defer { speedGate = gate }
         return gate.accepts(.init(time: r.timestamp, speed: v, accuracy: r.speedAccuracy ?? 0), tuning: tuning) ? v : nil
@@ -320,7 +327,7 @@ nonisolated struct TrackingEngine: Codable, Hashable, Sendable {
     }
 
     /// Wie viele unmögliche Tempo-Sprünge nicht gezählt wurden.
-    var rejectedSpeedCount: Int { speedGate?.rejectedCount ?? 0 }
+    var rejectedSpeedCount: Int { (speedGate?.rejectedCount ?? 0) + (dopplerCheck?.rejectedCount ?? 0) }
 
     /// Aktueller Stand der Höhenschätzung (für Diagnose und Tests).
     var verticalEstimator: VerticalEstimator { vertical ?? VerticalEstimator() }

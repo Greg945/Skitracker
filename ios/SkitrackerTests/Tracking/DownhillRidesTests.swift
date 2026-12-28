@@ -235,10 +235,13 @@ struct DownhillRidesTests {
 
     // MARK: Tempo
 
-    private func engine(speeds: [Double], accuracy: Double = 0.5) -> TrackingEngine {
+    /// `step`: Weg je Sekunde, nil = passend zum Tempo.
+    private func engine(speeds: [Double], accuracy: Double = 0.5, step: Double? = 15) -> TrackingEngine {
         var engine = TrackingEngine()
+        var way = 0.0
         for (i, v) in speeds.enumerated() {
-            let p = GeoPoint(latitude: 46.98 + Double(i) * 15 / 111_195, longitude: 10.31)
+            if i > 0 { way += step ?? (speeds[i - 1] + v) / 2 }
+            let p = GeoPoint(latitude: 46.98 + way / 111_195, longitude: 10.31)
             engine.process(.location(LocationReading(timestamp: t0 + Double(i), coordinate: p, altitude: 2000, horizontalAccuracy: 5,
                                                      verticalAccuracy: 5, speed: v, speedAccuracy: accuracy)))
         }
@@ -257,7 +260,7 @@ struct DownhillRidesTests {
     @Test func fastSkiersKeepTheirTopSpeed() {
         // 0 → 30 m/s mit 4 m/s², dann 5 s halten
         let speeds = (0...7).map { Double($0) * 4 } + [Double](repeating: 30, count: 5)
-        #expect(engine(speeds: speeds).metrics.maxSpeed > 29.9)
+        #expect(engine(speeds: speeds, step: nil).metrics.maxSpeed > 29.9)
     }
 
     @Test func gateFollowsALastingChange() {

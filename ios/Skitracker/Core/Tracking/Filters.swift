@@ -14,14 +14,40 @@ nonisolated struct LocationFilter: Codable, Hashable, Sendable {
     private var jumpCount: Int?
     /// Der zuletzt angenommene Punkt liegt nach einem bestätigten Sprung woanders: Die Strecke dorthin ist keine Fahrt.
     private(set) var movedAfterJump: Bool?
+    private var jumpSince: Date?
+    /// Angenommene Punkte seit dem letzten Sprung: Je mehr, desto sicherer ist der Ort.
+    private var steadyFixes: Int?
+    /// Letzter gut belegter Ort vor einem bestätigten Sprung.
+    private var beforeJump: LocationReading?
+    /// Kleine Ortssprünge in Folge (`isHop`).
+    private var hops: Int?
 
     mutating func accept(_ r: LocationReading, tuning: TrackingTuning) -> Rejection? {
-        let rejection = check(r, tuning: tuning)
-        guard let rejection else { return take(r, afterJump: false) }
+        guard let rejection = check(r, tuning: tuning) else {
+            if let last = lastAccepted, (hops ?? 0) < tuning.maxHops, Self.isHop(from: last, to: r, tuning: tuning) {
+                hops = (hops ?? 0) + 1
+                rejectedCount += 1
+                return .jump
+            }
+            // War der neue Ort eben noch ein Sprung und liegt nur durch das Warten im Möglichen, ist es trotzdem keine Fahrt
+            let waited = jumpCandidate.map { r.timestamp > $0.timestamp && !Self.isJump(from: $0, to: r, tuning: tuning) } ?? false
+            return take(r, afterJump: waited)
+        }
         if rejection == .jump {
             let fits = jumpCandidate.map { r.timestamp > $0.timestamp && !Self.isJump(from: $0, to: r, tuning: tuning) } ?? false
             let count = fits ? (jumpCount ?? 0) + 1 : 1
-            if count >= tuning.jumpConfirmations { return take(r, afterJump: true) }
+            let since = fits ? jumpSince ?? r.timestamp : r.timestamp
+            if let old = beforeJump, r.timestamp.timeIntervalSince(old.timestamp) <= tuning.jumpReturnTime,
+               !Self.isJump(from: old, to: r, tuning: tuning) {
+                beforeJump = nil
+                return take(r, afterJump: true)
+            }
+            let established = (steadyFixes ?? 0) >= tuning.establishedFixes
+            if count >= tuning.jumpConfirmations, !established || r.timestamp.timeIntervalSince(since) >= tuning.jumpConfirmTime {
+                beforeJump = established ? lastAccepted : nil
+                return take(r, afterJump: true)
+            }
+            jumpSince = since
             jumpCandidate = r
             jumpCount = count
         }
@@ -33,6 +59,9 @@ nonisolated struct LocationFilter: Codable, Hashable, Sendable {
         lastAccepted = r
         jumpCandidate = nil
         jumpCount = nil
+        jumpSince = nil
+        hops = nil
+        steadyFixes = afterJump ? 1 : (steadyFixes ?? 0) + 1
         movedAfterJump = afterJump
         return nil
     }
@@ -41,6 +70,19 @@ nonisolated struct LocationFilter: Codable, Hashable, Sendable {
     private static func isJump(from a: LocationReading, to b: LocationReading, tuning: TrackingTuning) -> Bool {
         let d = GeoMath.distance(a.coordinate, b.coordinate) - a.horizontalAccuracy - b.horizontalAccuracy
         return max(0, d) / b.timestamp.timeIntervalSince(a.timestamp) > tuning.maxPlausibleSpeed
+    }
+
+    /// Der Ort springt viel weiter, als das Tempo an beiden Enden hergibt (einzelner Zacken, noch unter `maxPlausibleSpeed`).
+    private static func isHop(from a: LocationReading, to b: LocationReading, tuning: TrackingTuning) -> Bool {
+        let dt = b.timestamp.timeIntervalSince(a.timestamp)
+        guard dt <= tuning.hopMaxStep, let v0 = reliableSpeed(a, tuning: tuning), let v1 = reliableSpeed(b, tuning: tuning) else { return false }
+        let d = GeoMath.distance(a.coordinate, b.coordinate) - a.horizontalAccuracy - b.horizontalAccuracy
+        return d > tuning.hopSpeedFactor * max(v0, v1) * dt + tuning.hopMargin
+    }
+
+    private static func reliableSpeed(_ r: LocationReading, tuning: TrackingTuning) -> Double? {
+        guard let v = r.speed, v >= 0, let accuracy = r.speedAccuracy, accuracy >= 0, accuracy <= tuning.maxSpeedAccuracy else { return nil }
+        return v
     }
 
     private func check(_ r: LocationReading, tuning: TrackingTuning) -> Rejection? {

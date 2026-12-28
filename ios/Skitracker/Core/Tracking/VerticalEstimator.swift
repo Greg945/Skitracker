@@ -80,6 +80,24 @@ nonisolated struct VerticalTuning: Codable, Hashable, Sendable {
     /// Schalter „Barometer benutzen“: aus = Höhe nur aus dem GPS, wie auf einem Handy ohne Barometer.
     var usesBarometer = true
 
+    /// So schnell (m/s) kann sich die Höhe höchstens ändern (steile Schussfahrt, Gondel ins Tal: unter 15). Springt sie von einem
+    /// Wert zum nächsten weiter (plus Messfehler), ist es ein Messfehler und zählt keine Höhenmeter.
+    var maxVerticalSpeed = 15.0
+    /// Spielraum für Druckstöße am Barometer (Tunnel, Gondeltür), m, und Lücke (s), ab der ein Sprung nicht mehr zu beurteilen ist.
+    var barometerJumpMargin = 10.0
+    var maxBarometerJumpGap: TimeInterval = 10
+    /// So lange (s) nach einem Sprung der GPS-Höhe setzt sie weder höchsten/tiefsten Punkt noch den Versatz des Barometers.
+    var altitudeJumpDistrust: TimeInterval = 120
+
+    /// Ob sich die GPS-Höhe zwischen zwei Werten schneller ändert, als es geht (mit ihren gemeldeten Genauigkeiten).
+    func isJump(_ change: Double, duration: Double, accuracyBefore: Double, accuracyAfter: Double) -> Bool {
+        abs(change) > allowedChange(duration: duration, accuracyBefore: accuracyBefore, accuracyAfter: accuracyAfter)
+    }
+
+    func allowedChange(duration: Double, accuracyBefore: Double, accuracyAfter: Double) -> Double {
+        maxVerticalSpeed * max(0, duration) + 2 * (max(accuracyBefore, minGPSSigma) + max(accuracyAfter, minGPSSigma))
+    }
+
     static let standard = VerticalTuning()
 
     init() {}
@@ -123,6 +141,10 @@ nonisolated struct VerticalTuning: Codable, Hashable, Sendable {
         t.gpsHysteresisPerAccuracy = value(.gpsHysteresisPerAccuracy, t.gpsHysteresisPerAccuracy)
         t.barometerSuspect = value(.barometerSuspect, t.barometerSuspect)
         t.usesBarometer = value(.usesBarometer, t.usesBarometer)
+        t.maxVerticalSpeed = value(.maxVerticalSpeed, t.maxVerticalSpeed)
+        t.barometerJumpMargin = value(.barometerJumpMargin, t.barometerJumpMargin)
+        t.maxBarometerJumpGap = value(.maxBarometerJumpGap, t.maxBarometerJumpGap)
+        t.altitudeJumpDistrust = value(.altitudeJumpDistrust, t.altitudeJumpDistrust)
         self = t
     }
 
@@ -256,6 +278,14 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
     /// Übernommene Höhen seit dem (Neu-)Start des Filters.
     private var acceptedFixes: Int?
     private var lastFixMoving: Bool?
+    /// Letzter Wert für den GPS-Filter und ob die laufende Reihe von Ausreißern einen unmöglichen Sprung enthält.
+    private var lastFix: Fix?
+    private var outlierJump: Bool?
+    /// Bis dahin ist die GPS-Höhe nach einem Sprung unsicher (`VerticalTuning.altitudeJumpDistrust`).
+    private var distrustUntil: Double?
+    /// Summe der herausgerechneten Barometer-Sprünge und Zeit des letzten Werts.
+    private var barometerShift: Double?
+    private var lastBarometer: Double?
 
     // Barometer
     private(set) var hasBarometer = false
@@ -299,10 +329,12 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
     var isSettled: Bool {
         switch mode {
         case .barometer?: offsetFinal
-        case .gps?: (acceptedFixes ?? 0) >= Self.settledFixes
+        case .gps?: (acceptedFixes ?? 0) >= Self.settledFixes && !isDistrusted
         case nil: false
         }
     }
+
+    private var isDistrusted: Bool { (lastTime ?? 0) < (distrustUntil ?? -.infinity) }
 
     /// Höhe für Steigraten (PowerPolicy): im Barometer-Modus das Barometer selbst (ohne Versatzsprünge),
     /// sonst die GPS-Höhe des Filters, auf `time` fortgeschrieben. Nur innerhalb eines Modus vergleichbar.
@@ -343,10 +375,11 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
 
     // MARK: Eingaben
 
-    mutating func addBarometer(_ relative: Double, at date: Date, tuning: VerticalTuning) {
+    mutating func addBarometer(_ raw: Double, at date: Date, tuning: VerticalTuning) {
         let t = date.timeIntervalSinceReferenceDate
         tick(t)
         guard tuning.usesBarometer else { return dropBarometer(at: t, tuning: tuning) }
+        let relative = withoutJump(raw, at: t, tuning: tuning)
         if !hasBarometer {
             hasBarometer = true
             // Erstes Barometer: Modus Barometer (Startzustand plausibel, außer es fiel zuletzt aus). Versatz so, dass es stetig weitergeht;
@@ -363,6 +396,18 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         if let first = baroHistory.first, t - first.t > keep + 30 {
             baroHistory.removeAll { t - $0.t > keep }
         }
+    }
+
+    /// Rechnet unmögliche Sprünge des Barometers heraus; danach geht es auf der alten Höhe weiter.
+    private mutating func withoutJump(_ raw: Double, at t: Double, tuning: VerticalTuning) -> Double {
+        let shift = barometerShift ?? 0
+        let dt = t - (lastBarometer ?? -.infinity)
+        lastBarometer = t
+        if let last = rel, dt >= 0, dt <= tuning.maxBarometerJumpGap,
+           abs(raw + shift - last) > tuning.maxVerticalSpeed * dt + tuning.barometerJumpMargin {
+            barometerShift = last - raw
+        }
+        return raw + (barometerShift ?? 0)
     }
 
     mutating func addAbsolute(altitude: Double, accuracy: Double, at date: Date, maxAccuracy: Double) {
@@ -390,7 +435,7 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         }
         lastReliable = t
         lastFixMoving = tuning.isMoving(speed: speed)
-        filterGPS(z, variance: tuning.gpsVariance(verticalAccuracy: vAcc), at: t, tuning: tuning)
+        let accepted = filterGPS(z, accuracy: vAcc, at: t, tuning: tuning)
 
         // Startversatz aus dem Median der ersten Fixes, nicht aus einem einzelnen
         if hasBarometer, !offsetFinal, let rel {
@@ -400,7 +445,7 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         }
 
         // Versatz folgt langsam der GPS-Höhe (Drift, Wetter)
-        if mode == .barometer, offsetFinal, let rel, let h = kfH, let current = offset {
+        if mode == .barometer, offsetFinal, let rel, let h = kfH, let current = offset, !isDistrusted {
             let dt = min(max(t - (lastOffsetUpdate ?? t), 0), 10)
             let gain = min(1, tuning.offsetGainPerSecond * max(dt, 1))
             offset = current + gain * ((h - rel) - current)
@@ -408,6 +453,7 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         }
 
         // Prüfung des Barometers
+        guard accepted else { return }
         recentFixes.append(Fix(t: t, h: z, accuracy: vAcc, moving: tuning.isMoving(speed: speed)))
         if recentFixes.count > tuning.referenceFixes { recentFixes.removeFirst(recentFixes.count - tuning.referenceFixes) }
         guard hasBarometer else { return }
@@ -439,7 +485,7 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
                                      tuning: VerticalTuning) {
         guard mode == .gps, let accuracy = tuning.usableAccuracy(verticalAccuracy: verticalAccuracy),
               t - (lastReliable ?? -.infinity) >= tuning.poorFixDelay else { return }
-        filterGPS(z, variance: tuning.gpsVariance(verticalAccuracy: accuracy), at: t, tuning: tuning)
+        _ = filterGPS(z, accuracy: accuracy, at: t, tuning: tuning)
         lastFixMoving = tuning.isMoving(speed: speed)
     }
 
@@ -454,6 +500,8 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
 
     private mutating func forgetBarometer() {
         rel = nil
+        barometerShift = nil
+        lastBarometer = nil
         offset = nil
         offsetFinal = false
         lastOffsetUpdate = nil
@@ -468,10 +516,14 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         lastTime = max(lastTime ?? t, t)
     }
 
-    private mutating func filterGPS(_ z: Double, variance r: Double, at t: Double, tuning: VerticalTuning) {
+    /// false: Der Wert ist ein Ausreißer und zählt nicht.
+    private mutating func filterGPS(_ z: Double, accuracy: Double, at t: Double, tuning: VerticalTuning) -> Bool {
+        let r = tuning.gpsVariance(verticalAccuracy: accuracy)
+        let jumped = lastFix.map { tuning.isJump(z - $0.h, duration: t - $0.t, accuracyBefore: $0.accuracy, accuracyAfter: accuracy) } ?? false
+        lastFix = Fix(t: t, h: z, accuracy: accuracy, moving: true)
         guard let h = kfH, let t0 = kfTime else {
             kfH = z; kfV = 0; p00 = r; p01 = 0; p11 = 1; kfTime = t; acceptedFixes = 1
-            return
+            return true
         }
         // Vorhersage
         let dt = max(0, t - t0)
@@ -482,14 +534,16 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         kfTime = t
         let y = z - hp, s = a00 + r
         if y * y / s > tuning.outlierChi2, outliers < tuning.maxConsecutiveOutliers {
+            outlierJump = jumped || outliers > 0 && outlierJump == true
             outliers += 1
             kfH = hp; p00 = a00; p01 = a01; p11 = a11
-            return
+            return false
         }
         if outliers >= tuning.maxConsecutiveOutliers {
             // GPS liegt dauerhaft woanders: neu einrasten
-            kfH = z; kfV = 0; p00 = r; p01 = 0; p11 = 1; outliers = 0; acceptedFixes = 1
-            return
+            if outlierJump == true { startAfterJump(at: t, tuning: tuning) } else { kfV = 0 }
+            kfH = z; p00 = r; p01 = 0; p11 = 1; outliers = 0; acceptedFixes = 1
+            return true
         }
         outliers = 0
         acceptedFixes = (acceptedFixes ?? 0) + 1
@@ -499,6 +553,17 @@ nonisolated struct VerticalEstimator: Codable, Hashable, Sendable {
         p00 = (1 - k0) * a00
         p01 = (1 - k0) * a01
         p11 = a11 - k1 * a01
+        return true
+    }
+
+    /// Die GPS-Höhe geht nach einem unmöglichen Sprung woanders weiter: Der Sprung zählt keine Höhenmeter und belegt keinen
+    /// Fehler des Barometers.
+    private mutating func startAfterJump(at t: Double, tuning: VerticalTuning) {
+        distrustUntil = t + tuning.altitudeJumpDistrust
+        recentFixes = []
+        pairs = []
+        pendingSince = nil
+        if mode == .gps { modeChanges += 1 }   // neuer Höhenverlauf für Höhenmeter und Steigrate
     }
 
     private func baroValue(at t: Double) -> Double? {

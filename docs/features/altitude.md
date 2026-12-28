@@ -18,7 +18,7 @@ ganzen Tag geprüft und, wo nötig, nachträglich ersetzt.
   ≤ 8 m, zählen auch Fixes bis 40 m, über ihr größeres σ entsprechend schwächer. Meldet das Handy keine Genauigkeit, gelten
   15 m. Für Versatz und Prüfung des Barometers zählen weiter nur Fixes ≤ 8 m. Vorher blieb die Höhe eines Handys ohne
   Barometer dann stehen und es zählten keine Höhenmeter.
-- **Unmögliche Höhensprünge** (Android seit 4.94 Build 143.1): Ändert sich die GPS-Höhe von einem Wert zum nächsten schneller als 15 m/s (plus 2 × beide
+- **Unmögliche Höhensprünge** (iOS seit 4.96, Android seit 4.94 Build 143.1): Ändert sich die GPS-Höhe von einem Wert zum nächsten schneller als 15 m/s (plus 2 × beide
   Genauigkeiten), zählt der Sprung keine Höhenmeter, der Verlauf danach schon. 120 s lang setzt sie dann weder höchsten/tiefsten Punkt noch Versatz des
   Barometers. Nach dem Tag wird ein Ausflug bis 300 s ganz herausgerechnet, wenn die Höhe ebenso zurückspringt (`VerticalReanalysis.withoutJumps`);
   ohne Rückweg bleibt sie, wie sie ist. Barometer-Sprünge über 15 m/s + 10 m werden sofort herausgerechnet, außer nach einer Lücke über 10 s.

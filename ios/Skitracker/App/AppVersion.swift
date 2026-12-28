@@ -17,11 +17,12 @@ enum AppVersion {
         return out
     }
 
-    static let number = "4.95"
-    static let build = 144
+    static let number = "4.96"
+    static let build = 145
     static let date = "28.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.96: Unmögliche GPS-Werte zählen nicht mehr: Ortssprünge, falsches Tempo über mehrere Sekunden und Sprünge in der Höhe",
         "4.95: Skitag zu Strava: Unter „Teilen“ entsteht eine Datei mit Weg, Höhe und Tempo, die du bei Strava hochlädst, kostenlos und ohne Konto in der App",
         "4.94: Vollbild ist wirklich nur noch die Karte und ein Kreuz zum Schließen, auch beim Pistenplan",
         "4.93: Neu unter Berg → Übersicht: Restaurants mit Speisekarten, Öffnungszeiten, Après-Ski und Schnitzelindex, auch ohne Netz",

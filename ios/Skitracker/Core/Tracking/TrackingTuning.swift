@@ -44,6 +44,23 @@ nonisolated struct TrackingTuning: Codable, Hashable, Sendable {
     /// Ein Ort nach einem „unmöglichen“ Sprung gilt, wenn so viele Punkte hintereinander zueinander passen: Dann war der
     /// alte Ort falsch.
     var jumpConfirmations: Int = 3
+    /// War der alte Ort gut belegt (so viele Punkte seit dem letzten Sprung), muss der neue zusätzlich so lange (s) halten:
+    /// Eine Reflexion dauert oft nur Sekunden und machte sonst Zacken quer über die Karte.
+    var establishedFixes: Int = 60
+    var jumpConfirmTime: TimeInterval = 10
+    /// Nach einem Sprung gilt der Weg zurück zum alten Ort sofort, höchstens so lange (s) danach.
+    var jumpReturnTime: TimeInterval = 300
+    /// Kleiner Ortssprung: Der Ort bewegt sich in höchstens `hopMaxStep` s weiter als `hopSpeedFactor` × Doppler-Tempo + `hopMargin` m
+    /// (plus beide Ungenauigkeiten). Höchstens `maxHops` Punkte in Folge fallen weg: Bleibt der neue Ort, gilt er.
+    var hopMaxStep: TimeInterval = 3
+    var hopSpeedFactor: Double = 1.5
+    var hopMargin: Double = 10
+    var maxHops: Int = 1
+    /// Doppler-Tempo gegen den Weg der letzten Sekunden (`DopplerCheck`): Fenster (s), größter Abstand zweier Punkte (s) und
+    /// erlaubter Unterschied (m/s). In den Replays liegen beide höchstens 1,3 m/s auseinander.
+    var dopplerCheckWindow: TimeInterval = 4
+    var dopplerCheckMaxStep: TimeInterval = 2.5
+    var dopplerCheckTolerance: Double = 6
     /// Höhenmeter erst zählen, wenn sich die Höhe so weit (m) in eine Richtung bewegt hat
     /// (Barometer-Modus; im GPS-Modus gilt `vertical.gpsHysteresis`).
     var altitudeHysteresis: Double = 2.0
@@ -91,6 +108,16 @@ nonisolated struct TrackingTuning: Codable, Hashable, Sendable {
         speedProcessNoise = value(.speedProcessNoise, d.speedProcessNoise)
         positionSpeedAccuracy = value(.positionSpeedAccuracy, d.positionSpeedAccuracy)
         jumpConfirmations = value(.jumpConfirmations, d.jumpConfirmations)
+        establishedFixes = value(.establishedFixes, d.establishedFixes)
+        jumpConfirmTime = value(.jumpConfirmTime, d.jumpConfirmTime)
+        jumpReturnTime = value(.jumpReturnTime, d.jumpReturnTime)
+        hopMaxStep = value(.hopMaxStep, d.hopMaxStep)
+        hopSpeedFactor = value(.hopSpeedFactor, d.hopSpeedFactor)
+        hopMargin = value(.hopMargin, d.hopMargin)
+        maxHops = value(.maxHops, d.maxHops)
+        dopplerCheckWindow = value(.dopplerCheckWindow, d.dopplerCheckWindow)
+        dopplerCheckMaxStep = value(.dopplerCheckMaxStep, d.dopplerCheckMaxStep)
+        dopplerCheckTolerance = value(.dopplerCheckTolerance, d.dopplerCheckTolerance)
         altitudeHysteresis = value(.altitudeHysteresis, d.altitudeHysteresis)
         maxGapForDistance = value(.maxGapForDistance, d.maxGapForDistance)
         maxAbsoluteAltitudeAccuracy = value(.maxAbsoluteAltitudeAccuracy, d.maxAbsoluteAltitudeAccuracy)
