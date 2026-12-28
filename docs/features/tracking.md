@@ -46,6 +46,8 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
   langsames Tempo zu niedrig. Alle 30 s wird die Strecke aus dem Tempo mit der Luftlinie verglichen. Was über die Ungenauigkeit
   der beiden Orte hinaus fehlt (0,75 × beide Genauigkeiten zusammen), kommt dazu, höchstens 50 % der gefahrenen Strecke, im Stand also
   nichts. Nach Funkloch oder Ortssprung beginnt der Vergleich neu. Gilt für Tag, Abfahrten und Lifte; das Höchsttempo ändert sich nicht.
+  Gespeicherte Tage bekommen das erst mit der Neuauswertung (Version 17, iOS 4.96, Android 4.94 Build 143.1), und nur in den Abschnitten; die Tagesstrecke
+  bleibt wie aufgezeichnet. An 12 echten und Test-Tagen wurden 17 von 78 Abschnitten länger, meist unter 1 %, kurze Gehabschnitte bis 25 % (50 auf 62 m bei 76 m Luftlinie).
   Skateboard-Test am Redmi (rund 1250 m): 1240 m statt 1149 m. Ischgl-Replays: Fehler 1,4 / 1,6 / 0,5 % statt 1,7 / 2,0 / 1,3 %.
 - **Strecke in GPS-Löchern** (seit iOS 4.44 und Android 4.44, `GapDistance`): Über 10 s ohne Punkt zählt Tempo × Zeit nur zwischen Luftlinie und
   dem 1,5-fachen davon; über 120 s die Luftlinie ab 100 m (vorher am Tag gar nichts). Nie bei mehr als 40 m/s. Die Bewegungszeit wächst so mit, dass
