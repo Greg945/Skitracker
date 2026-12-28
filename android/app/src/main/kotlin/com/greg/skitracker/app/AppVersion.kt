@@ -11,7 +11,7 @@ object AppVersion {
     const val NUMBER = "4.94"
     const val BUILD = 143
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 0
+    const val PATCH = 1
     const val DATE = "28.12.2026"
 
     /** Neuerungen einer Version. */
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.94: Unmögliche GPS-Werte zählen nicht mehr: Ortssprünge, falsches Tempo über mehrere Sekunden und Sprünge in der Höhe",
         "4.94: Vollbild ist wirklich nur noch die Karte und ein Kreuz zum Schließen, auch beim Pistenplan",
         "4.93: Navi: Startort lässt sich auf der Karte antippen",
         "4.93: Pistenplan: Knopf im Kartenmenü springt zu deinem Standort",

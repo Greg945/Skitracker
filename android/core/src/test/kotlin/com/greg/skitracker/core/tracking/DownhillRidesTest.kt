@@ -241,10 +241,13 @@ class DownhillRidesTest {
 
     // MARK: Tempo
 
-    private fun engine(speeds: List<Double>, accuracy: Double = 0.5): TrackingEngine {
+    /** [step]: Weg je Sekunde, null = passend zum Tempo. */
+    private fun engine(speeds: List<Double>, accuracy: Double = 0.5, step: Double? = 15.0): TrackingEngine {
         val engine = TrackingEngine()
+        var way = 0.0
         speeds.forEachIndexed { i, v ->
-            val p = GeoPoint(46.98 + i * 15 / 111_195.0, 10.31)
+            if (i > 0) way += step ?: ((speeds[i - 1] + v) / 2)
+            val p = GeoPoint(46.98 + way / 111_195.0, 10.31)
             engine.process(SensorEvent.Location(LocationReading(t0 + i, p, 2000.0, 5.0, 5.0, v, accuracy)))
         }
         return engine
@@ -261,7 +264,7 @@ class DownhillRidesTest {
 
     @Test fun fastSkiersKeepTheirTopSpeed() {
         val speeds = (0..7).map { it * 4.0 } + List(5) { 30.0 }
-        assertTrue(engine(speeds).metrics.maxSpeed > 29.9)
+        assertTrue(engine(speeds, step = null).metrics.maxSpeed > 29.9)
     }
 
     @Test fun gateFollowsALastingChange() {

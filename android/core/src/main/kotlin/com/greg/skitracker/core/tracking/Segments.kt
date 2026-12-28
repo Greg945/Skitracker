@@ -441,8 +441,9 @@ class DayAnalyzer(
          *  7: Bleibt ein Lift unterwegs stehen, ist es eine Liftfahrt ([LiftStops]).
          *  8: Höhe aus dem GPS vom Geländemodell gestützt, Höhenmeter des Tages aus der geprüften Höhe.
          *  9: Strecke in GPS-Löchern durch die Luftlinie begrenzt ([GapDistance]).
-         *  16: Höchsttempo des Tages ist das der schnellsten Abfahrt. */
-        const val VERSION = 16
+         *  16: Höchsttempo des Tages ist das der schnellsten Abfahrt.
+         *  17: Unmögliche Sprünge der GPS-Höhe herausgerechnet ([VerticalReanalysis.withoutJumps]). */
+        const val VERSION = 17
 
         /** Höhenmeter (bergauf, bergab) aus den Punkten, mit der Hysterese der jeweiligen Höhenquelle. */
         fun elevation(points: List<TrackPoint>, tuning: SegmentTuning, vertical: VerticalTuning = VerticalTuning.standard): Pair<Double, Double> {

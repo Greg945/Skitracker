@@ -57,7 +57,9 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
     /** Verwirft unmögliche Tempo-Sprünge. */
     private val speedGate = SpeedGate()
     /** Wie viele unmögliche Tempo-Sprünge nicht gezählt wurden. */
-    val rejectedSpeedCount: Int get() = speedGate.rejectedCount
+    val rejectedSpeedCount: Int get() = speedGate.rejectedCount + dopplerCheck.rejectedCount
+    /** Verwirft Tempo, das nicht zum Weg zwischen den Orten passt. */
+    private val dopplerCheck = DopplerCheck()
 
     private val filter = LocationFilter()
     /** Höhe ([VerticalEstimator]). */
@@ -261,6 +263,8 @@ class TrackingEngine(var tuning: TrackingTuning = TrackingTuning.standard) {
 
     private fun checkedDopplerSpeed(r: LocationReading): Double? {
         val v = dopplerSpeed(r) ?: return null
+        if (filter.movedAfterJump) dopplerCheck.reset()
+        if (!dopplerCheck.accepts(DopplerCheck.Sample(r.timestamp, r.coordinate, r.horizontalAccuracy, v), tuning)) return null
         return if (speedGate.accepts(SpeedGate.Sample(r.timestamp, v, r.speedAccuracy ?: 0.0), tuning)) v else null
     }
 

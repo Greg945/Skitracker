@@ -23,13 +23,42 @@ class LocationFilter {
     var movedAfterJump = false
         private set
 
+    private var jumpSince: Time? = null
+    /** Angenommene Punkte seit dem letzten Sprung: Je mehr, desto sicherer ist der Ort. */
+    private var steadyFixes = 0
+    /** Letzter gut belegter Ort vor einem bestätigten Sprung. */
+    private var beforeJump: LocationReading? = null
+    /** Kleine Ortssprünge in Folge ([isHop]). */
+    private var hops = 0
+
     fun accept(r: LocationReading, tuning: TrackingTuning): Rejection? {
-        val rejection = check(r, tuning) ?: return take(r, afterJump = false)
+        val rejection = check(r, tuning)
+        if (rejection == null) {
+            val last = lastAccepted
+            if (last != null && hops < tuning.maxHops && isHop(last, r, tuning)) {
+                hops += 1
+                rejectedCount += 1
+                return Rejection.JUMP
+            }
+            // War der neue Ort eben noch ein Sprung und liegt nur durch das Warten im Möglichen, ist es trotzdem keine Fahrt
+            val candidate = jumpCandidate
+            return take(r, afterJump = candidate != null && r.timestamp > candidate.timestamp && !isJump(candidate, r, tuning))
+        }
         if (rejection == Rejection.JUMP) {
             val candidate = jumpCandidate
             val fits = candidate != null && r.timestamp > candidate.timestamp && !isJump(candidate, r, tuning)
             val count = if (fits) jumpCount + 1 else 1
-            if (count >= tuning.jumpConfirmations) return take(r, afterJump = true)
+            val since = jumpSince?.takeIf { fits } ?: r.timestamp
+            val old = beforeJump
+            if (old != null && r.timestamp - old.timestamp <= tuning.jumpReturnTime && !isJump(old, r, tuning)) {
+                return take(r, afterJump = true).also { beforeJump = null }
+            }
+            val established = steadyFixes >= tuning.establishedFixes
+            if (count >= tuning.jumpConfirmations && (!established || r.timestamp - since >= tuning.jumpConfirmTime)) {
+                val left = lastAccepted
+                return take(r, afterJump = true).also { beforeJump = if (established) left else null }
+            }
+            jumpSince = since
             jumpCandidate = r
             jumpCount = count
         }
@@ -41,6 +70,9 @@ class LocationFilter {
         lastAccepted = r
         jumpCandidate = null
         jumpCount = 0
+        jumpSince = null
+        hops = 0
+        steadyFixes = if (afterJump) 1 else steadyFixes + 1
         movedAfterJump = afterJump
         return null
     }
@@ -49,6 +81,20 @@ class LocationFilter {
     private fun isJump(a: LocationReading, b: LocationReading, tuning: TrackingTuning): Boolean {
         val d = GeoMath.distance(a.coordinate, b.coordinate) - a.horizontalAccuracy - b.horizontalAccuracy
         return max(0.0, d) / (b.timestamp - a.timestamp) > tuning.maxPlausibleSpeed
+    }
+
+    /** Der Ort springt viel weiter, als das Tempo an beiden Enden hergibt (einzelner Zacken, noch unter [TrackingTuning.maxPlausibleSpeed]). */
+    private fun isHop(a: LocationReading, b: LocationReading, tuning: TrackingTuning): Boolean {
+        val dt = b.timestamp - a.timestamp
+        if (dt > tuning.hopMaxStep) return false
+        val speed = max(reliableSpeed(a, tuning) ?: return false, reliableSpeed(b, tuning) ?: return false)
+        val d = GeoMath.distance(a.coordinate, b.coordinate) - a.horizontalAccuracy - b.horizontalAccuracy
+        return d > tuning.hopSpeedFactor * speed * dt + tuning.hopMargin
+    }
+
+    private fun reliableSpeed(r: LocationReading, tuning: TrackingTuning): Double? {
+        val accuracy = r.speedAccuracy ?: return null
+        return r.speed?.takeIf { it >= 0 && accuracy >= 0 && accuracy <= tuning.maxSpeedAccuracy }
     }
 
     /** Grob, aber besser als nichts. Orte aus WLAN und Mobilfunk haben kein Tempo: Sie sprängen in der Hütte hin und her. */

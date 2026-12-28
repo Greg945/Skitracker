@@ -23,11 +23,20 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
   Doppler-Tempo gab; mit dem ersten beginnt das Höchsttempo neu. Vorher machte GPS-Zittern daraus Tempospitzen und zu viel Strecke.
 - **Unmögliche Tempo-Sprünge** (seit iOS 4.7, `SpeedGate`): Ein Doppler-Wert, der mehr als 8 m/s² Beschleunigung oder 25 m/s² Bremsen
   (plus 3 × Messfehler) bräuchte, zählt nicht. Passen 3 Messungen hintereinander zueinander, gilt der neue Wert.
+- **Falsches Tempo über mehrere Sekunden** (Android seit 4.94 Build 143.1, `DopplerCheck`): Das Doppler-Tempo wird mit dem Weg zwischen den Orten der
+  letzten 4 s verglichen. Liegen der neue Wert und der Mittelwert beide mehr als 6 m/s darüber (bei ungenauem GPS mehr: 2 × Genauigkeit / Dauer), zählt
+  der Wert nicht, das Tempo kommt dann aus den Orten. Über 45 m/s zählt nie. Ohne genügend Orte (Lücke über 2,5 s, gedrosseltes oder stehendes GPS) gilt der Wert.
+  Vorher machten 8 s mit falschen 252 km/h daraus den Tagesrekord.
 - **Tempo-Glättung nach Genauigkeit** (seit iOS 4.11, Android 4.11, `SpeedEstimator`, vorher fest 50 %): Kalman-Filter mit einer Größe, Messfehler =
   gemeldete Tempo-Genauigkeit (mindestens 0,3 m/s, ohne Doppler 1,5 m/s), Prozessrauschen 1,5 m/s je √s. Abweichung vom wahren
   Tempo in den Fusions-Replays: 0,15 statt 0,6–0,7 m/s; mit zusätzlichem Rauschen von 1,5 m/s etwa gleich (1,1–1,2).
 - **Rückweg nach einem falschen Ort** (seit iOS 4.11, Android 4.11, `LocationFilter`): Passen 3 als Sprung verworfene Punkte zueinander, gilt der neue
   Ort. Die Strecke dorthin zählt nicht.
+- **Ortssprünge** (Android seit 4.94 Build 143.1): War der alte Ort gut belegt (60 Punkte), muss ein unmöglich weit entfernter neuer zusätzlich 10 s halten;
+  zurück zum alten geht es bis 5 min danach sofort. Ein einzelner Zacken unter 45 m/s fällt weg, wenn der Ort in höchstens 3 s weiter springt als
+  1,5 × Doppler-Tempo + 10 m + beide Ungenauigkeiten. Schon der nächste Punkt gilt wieder, damit bei falschem Tempo keine Orte verloren gehen.
+- **Normale Daten bleiben:** Abfahrten mit 130 km/h, 14 m/s Sinken und Notbremsungen verlieren im Test keinen Punkt, die Ischgl-Replays mit schlechtem Empfang
+  höchstens 2 von rund 2800, die echte Aufnahme vom 26.12.2026 keinen (alle Werte unverändert).
 - **Tacho ohne neue Punkte** (seit iOS 4.7): Kommt 4 s lang kein GPS-Punkt, sinkt das angezeigte Tempo auf höchstens
   (20 m + 1,5 × Mindestabstand) / Alter, unter 1 m/s auf 0. Vorher blieb der letzte Wert stehen.
 - **Höchsttempo des Tages** gehört zu einer Abfahrt: War man außerhalb der Abfahrten schneller (Auto, Skibus), gilt das der
@@ -93,5 +102,6 @@ Zeichnet einen Skitag im Hintergrund auf: Strecke, Höhenmeter, Höchsttempo, Ze
 - Speicher: Dateien je Tag (`day.json`, Trackpunkt-Blöcke im selben Binärformat) statt SwiftData.
 
 ## Tests
-Golden-Test mit den drei Ischgl-Replays: Distanz, Höhe, Höchsttempo im Toleranzbereich. Tempo-Sprünge und Tacho: `DownhillRidesTests`.
+Golden-Test mit den drei Ischgl-Replays: Distanz, Höhe, Höchsttempo im Toleranzbereich. Tempo-Sprünge und Tacho: `DownhillRidesTests`. Künstliche Ausreißer in Ort,
+Tempo und Höhe: `ImplausibleGpsTest`.
 Offen am Gerät: Neustart im Hintergrund durch iOS, keine Fehlmeldung in langen Pausen.

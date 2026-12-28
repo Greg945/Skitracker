@@ -52,6 +52,27 @@ data class TrackingTuning(
     val positionSpeedAccuracy: Double = 1.5,
     /** Ein Ort nach einem „unmöglichen“ Sprung gilt, wenn so viele Punkte hintereinander zueinander passen. */
     val jumpConfirmations: Int = 3,
+    /**
+     * War der alte Ort gut belegt (so viele Punkte seit dem letzten Sprung), muss der neue zusätzlich so lange (s) halten:
+     * Eine Reflexion dauert oft nur Sekunden und machte sonst Zacken quer über die Karte.
+     */
+    val establishedFixes: Int = 60,
+    val jumpConfirmTime: Double = 10.0,
+    /** Nach einem Sprung gilt der Weg zurück zum alten Ort sofort, höchstens so lange (s) danach. */
+    val jumpReturnTime: Double = 300.0,
+    /**
+     * Kleiner Ortssprung: Der Ort bewegt sich in höchstens [hopMaxStep] s weiter als [hopSpeedFactor] × Doppler-Tempo + [hopMargin] m
+     * (plus beide Ungenauigkeiten). Höchstens [maxHops] Punkte in Folge fallen weg: Bleibt der neue Ort, gilt er.
+     */
+    val hopMaxStep: Double = 3.0,
+    val hopSpeedFactor: Double = 1.5,
+    val hopMargin: Double = 10.0,
+    val maxHops: Int = 1,
+    /** Doppler-Tempo gegen den Weg der letzten Sekunden ([DopplerCheck]): Fenster (s), größter Abstand zweier Punkte (s) und
+     *  erlaubter Unterschied (m/s). In den Replays liegen beide höchstens 1,3 m/s auseinander. */
+    val dopplerCheckWindow: Double = 4.0,
+    val dopplerCheckMaxStep: Double = 2.5,
+    val dopplerCheckTolerance: Double = 6.0,
     /** Höhenmeter erst zählen, wenn sich die Höhe so weit (m) bewegt hat (Barometer-Modus; GPS-Modus: `vertical.gpsHysteresis`). */
     val altitudeHysteresis: Double = 2.0,
     /** Lücke (s), ab der zwei Punkte nicht mehr verbunden werden. */

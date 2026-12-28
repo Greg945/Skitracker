@@ -151,7 +151,8 @@ object VerticalReanalysis {
         }
         if (fixes.size < tuning.referenceFixes) return Result(points, spans(points, emptyMap(), tuning), false)
         val times = fixes.map { points[it].timestamp }
-        val (reference, counts) = medianReference(fixes.map { points[it].gpsAltitude!! }, times, tuning)
+        val heights = plausibleHeights(points, tuning)
+        val (reference, counts) = medianReference(fixes.map { heights[it] ?: points[it].gpsAltitude!! }, times, tuning)
         var smooth = movingAverage(reference, times, SMOOTHING_HALF_WIDTH)
         if (terrain != null) smooth = groundedHeights(smooth, points, fixes, times, terrain)
         // Immer aus den rohen GPS-Höhen gerechnet, deshalb kommt beim zweiten Mal dasselbe heraus
@@ -219,6 +220,49 @@ object VerticalReanalysis {
             i = j + 1
         }
         return Result(points, spans(points, slopes, tuning), corrected)
+    }
+
+    /** Längster Ausflug der GPS-Höhe, der noch als Messfehler herausgerechnet wird, s. */
+    const val MAX_JUMP_DURATION = 300.0
+
+    /** GPS-Höhe je Punkt ohne unmögliche Sprünge ([withoutJumps]), aus allen brauchbaren Fixes; andere Punkte fehlen. */
+    private fun plausibleHeights(points: List<TrackPoint>, tuning: VerticalTuning): Map<Int, Double> {
+        val usable = points.indices.filter { points[it].gpsAltitude != null && tuning.usableAccuracy(points[it].gpsVerticalAccuracy) != null }
+        val heights = withoutJumps(
+            usable.map { points[it].gpsAltitude!! }, usable.map { points[it].timestamp }, usable.map { points[it].gpsVerticalAccuracy }, tuning,
+        )
+        return usable.zip(heights).toMap()
+    }
+
+    /**
+     * Springt die GPS-Höhe unmöglich schnell weg und später ebenso wieder zurück, war sie dazwischen verschoben: Der Versatz wird
+     * abgezogen, der Verlauf bleibt. Ein Sprung ohne Rückweg bleibt stehen, dort weiß man nicht, welche Seite stimmt.
+     */
+    fun withoutJumps(values: List<Double>, times: List<Double>, accuracies: List<Double?>, tuning: VerticalTuning): List<Double> {
+        fun accuracy(k: Int) = accuracies[k] ?: tuning.unknownVerticalAccuracy
+        class Jump(val index: Int, val height: Double, val allowed: Double)
+        val jumps = (1 until values.size).mapNotNull { k ->
+            val dt = times[k] - times[k - 1]
+            val allowed = tuning.allowedChange(dt, accuracy(k - 1), accuracy(k))
+            val height = values[k] - values[k - 1]
+            if (abs(height) > allowed) Jump(k, height, allowed) else null
+        }
+        if (jumps.size < 2) return values
+        val out = values.toMutableList()
+        var i = 0
+        while (i < jumps.size) {
+            val a = jumps[i]
+            val j = (i + 1 until jumps.size).firstOrNull {
+                val b = jumps[it]
+                times[b.index] - times[a.index] <= MAX_JUMP_DURATION && abs(a.height + b.height) <= max(a.allowed, b.allowed)
+            }
+            if (j == null) { i++; continue }
+            val b = jumps[j]
+            val span = max(times[b.index] - times[a.index], 1e-6)
+            for (k in a.index until b.index) out[k] -= a.height + (-b.height - a.height) * (times[k] - times[a.index]) / span
+            i = j + 1
+        }
+        return out
     }
 
     /** Zentrierter Median über bis zu `referenceFixes` Werte innerhalb ±`maxReferenceSpan`/2; dazu die Anzahl je Wert. */

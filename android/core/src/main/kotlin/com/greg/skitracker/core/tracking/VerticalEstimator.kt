@@ -3,6 +3,7 @@ package com.greg.skitracker.core.tracking
 import com.greg.skitracker.core.domain.Time
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
@@ -66,6 +67,16 @@ data class VerticalTuning(
      * jedes Mal neu zu suchen. Misst es wieder richtig, wechselt die laufende Prüfung zurück.
      */
     val barometerSuspect: Boolean = false,
+    /**
+     * So schnell (m/s) kann sich die Höhe höchstens ändern (steile Schussfahrt, Gondel ins Tal: unter 15). Springt sie von einem
+     * Wert zum nächsten weiter (plus Messfehler), ist es ein Messfehler und zählt keine Höhenmeter.
+     */
+    val maxVerticalSpeed: Double = 15.0,
+    /** Spielraum für Druckstöße am Barometer (Tunnel, Gondeltür), m, und Lücke (s), ab der ein Sprung nicht mehr zu beurteilen ist. */
+    val barometerJumpMargin: Double = 10.0,
+    val maxBarometerJumpGap: Double = 10.0,
+    /** So lange (s) nach einem Sprung der GPS-Höhe setzt sie weder höchsten/tiefsten Punkt noch den Versatz des Barometers. */
+    val altitudeJumpDistrust: Double = 120.0,
     /** Schalter „Barometer benutzen“: aus = Höhe nur aus dem GPS, wie auf einem Handy ohne Barometer. */
     val usesBarometer: Boolean = true,
 ) {
@@ -92,6 +103,13 @@ data class VerticalTuning(
         val typical = VerticalEstimator.median(verticalAccuracies.map { max(it, minGPSSigma) })
         return 1.25 * typical / sqrt(max(count ?: referenceFixes, 1).toDouble())
     }
+
+    /** Ob sich die GPS-Höhe zwischen zwei Werten schneller ändert, als es geht (mit ihren gemeldeten Genauigkeiten). */
+    fun isJump(change: Double, duration: Double, accuracyBefore: Double, accuracyAfter: Double): Boolean =
+        abs(change) > allowedChange(duration, accuracyBefore, accuracyAfter)
+
+    fun allowedChange(duration: Double, accuracyBefore: Double, accuracyAfter: Double): Double =
+        maxVerticalSpeed * max(0.0, duration) + 2 * (max(accuracyBefore, minGPSSigma) + max(accuracyAfter, minGPSSigma))
 
     companion object {
         val standard = VerticalTuning()
@@ -172,6 +190,14 @@ class VerticalEstimator {
     private var lastRawGPS: Double? = null
     /** Zeit des letzten genauen Fixes ([VerticalTuning.isReliable]). */
     private var lastReliable: Double? = null
+    /** Letzter Wert für den GPS-Filter und ob die laufende Reihe von Ausreißern einen unmöglichen Sprung enthält. */
+    private var lastFix: Fix? = null
+    private var outlierJump = false
+    /** Bis dahin ist die GPS-Höhe nach einem Sprung unsicher ([VerticalTuning.altitudeJumpDistrust]). */
+    private var distrustUntil: Double? = null
+    /** Summe der herausgerechneten Barometer-Sprünge und Zeit des letzten Werts. */
+    private var barometerShift = 0.0
+    private var lastBarometer: Double? = null
     /** Übernommene Höhen seit dem (Neu-)Start des Filters. */
     private var acceptedFixes = 0
     private var lastFixMoving: Boolean? = null
@@ -199,6 +225,7 @@ class VerticalEstimator {
         c.mode = mode; c.lastCheck = lastCheck; c.modeChanges = modeChanges; c.lastTime = lastTime
         c.kfH = kfH; c.kfV = kfV; c.p00 = p00; c.p01 = p01; c.p11 = p11; c.kfTime = kfTime; c.outliers = outliers
         c.lastRawGPS = lastRawGPS; c.lastReliable = lastReliable; c.acceptedFixes = acceptedFixes
+        c.lastFix = lastFix; c.outlierJump = outlierJump; c.distrustUntil = distrustUntil; c.barometerShift = barometerShift; c.lastBarometer = lastBarometer
         c.lastFixMoving = lastFixMoving; c.hasBarometer = hasBarometer; c.rel = rel; c.offset = offset
         c.offsetFinal = offsetFinal; c.lastOffsetUpdate = lastOffsetUpdate; c.startFixes = startFixes.toMutableList()
         c.absoluteStart = absoluteStart; c.recentFixes = recentFixes.toMutableList()
@@ -239,9 +266,11 @@ class VerticalEstimator {
     val isSettled: Boolean
         get() = when (mode) {
             AltitudeSource.BAROMETER -> offsetFinal
-            AltitudeSource.GPS -> acceptedFixes >= SETTLED_FIXES
+            AltitudeSource.GPS -> acceptedFixes >= SETTLED_FIXES && !isDistrusted
             null -> false
         }
+
+    private val isDistrusted: Boolean get() = (lastTime ?: 0.0) < (distrustUntil ?: Double.NEGATIVE_INFINITY)
 
     /** Höhe für Steigraten: im Barometer-Modus das Barometer selbst, sonst die GPS-Höhe des Filters. */
     fun trendHeight(time: Double): Double? = when (mode) {
@@ -266,10 +295,11 @@ class VerticalEstimator {
             return transitionOffset * exp(-max(0.0, now - start) / max(transitionTau, 1.0))
         }
 
-    fun addBarometer(relative: Double, at: Time, tuning: VerticalTuning) {
+    fun addBarometer(raw: Double, at: Time, tuning: VerticalTuning) {
         val t = at
         tick(t)
         if (!tuning.usesBarometer) return dropBarometer(t, tuning)
+        val relative = withoutJump(raw, t, tuning)
         if (!hasBarometer) {
             hasBarometer = true
             altitude?.let { offset = it - relative }
@@ -284,6 +314,17 @@ class VerticalEstimator {
         val keep = tuning.checkWindow + 240
         val first = baroHistory.firstOrNull()
         if (first != null && t - first.t > keep + 30) baroHistory.removeAll { t - it.t > keep }
+    }
+
+    /** Rechnet unmögliche Sprünge des Barometers heraus; danach geht es auf der alten Höhe weiter. */
+    private fun withoutJump(raw: Double, t: Double, tuning: VerticalTuning): Double {
+        val last = rel
+        val dt = t - (lastBarometer ?: Double.NEGATIVE_INFINITY)
+        lastBarometer = t
+        if (last != null && dt >= 0 && dt <= tuning.maxBarometerJumpGap &&
+            abs(raw + barometerShift - last) > tuning.maxVerticalSpeed * dt + tuning.barometerJumpMargin
+        ) barometerShift = last - raw
+        return raw + barometerShift
     }
 
     fun addAbsolute(altitude: Double, accuracy: Double, at: Time, maxAccuracy: Double) {
@@ -310,7 +351,7 @@ class VerticalEstimator {
         val vAcc = verticalAccuracy
         lastReliable = t
         lastFixMoving = tuning.isMoving(speed)
-        filterGPS(z, tuning.gpsVariance(vAcc), t, tuning)
+        val accepted = filterGPS(z, vAcc, t, tuning)
 
         val r = rel
         if (hasBarometer && !offsetFinal && r != null) {
@@ -321,13 +362,14 @@ class VerticalEstimator {
 
         val h = kfH
         val current = offset
-        if (mode == AltitudeSource.BAROMETER && offsetFinal && r != null && h != null && current != null) {
+        if (mode == AltitudeSource.BAROMETER && offsetFinal && r != null && h != null && current != null && !isDistrusted) {
             val dt = min(max(t - (lastOffsetUpdate ?: t), 0.0), 10.0)
             val gain = min(1.0, tuning.offsetGainPerSecond * max(dt, 1.0))
             offset = current + gain * ((h - r) - current)
             lastOffsetUpdate = t
         }
 
+        if (!accepted) return
         recentFixes.add(Fix(t, z, vAcc, tuning.isMoving(speed)))
         if (recentFixes.size > tuning.referenceFixes) repeat(recentFixes.size - tuning.referenceFixes) { recentFixes.removeAt(0) }
         if (!hasBarometer) return
@@ -351,7 +393,7 @@ class VerticalEstimator {
         if (mode != AltitudeSource.GPS) return
         val accuracy = tuning.usableAccuracy(verticalAccuracy) ?: return
         if (t - (lastReliable ?: Double.NEGATIVE_INFINITY) < tuning.poorFixDelay) return
-        filterGPS(z, tuning.gpsVariance(accuracy), t, tuning)
+        filterGPS(z, accuracy, t, tuning)
         lastFixMoving = tuning.isMoving(speed)
     }
 
@@ -378,6 +420,8 @@ class VerticalEstimator {
 
     private fun forgetBarometer() {
         rel = null
+        barometerShift = 0.0
+        lastBarometer = null
         offset = null
         offsetFinal = false
         lastOffsetUpdate = null
@@ -392,12 +436,16 @@ class VerticalEstimator {
         lastTime = max(lastTime ?: t, t)
     }
 
-    private fun filterGPS(z: Double, r: Double, t: Double, tuning: VerticalTuning) {
+    /** false: Der Wert ist ein Ausreißer und zählt nicht. */
+    private fun filterGPS(z: Double, accuracy: Double, t: Double, tuning: VerticalTuning): Boolean {
+        val r = tuning.gpsVariance(accuracy)
+        val jumped = lastFix?.let { tuning.isJump(z - it.h, t - it.t, it.accuracy, accuracy) } ?: false
+        lastFix = Fix(t, z, accuracy, true)
         val h = kfH
         val t0 = kfTime
         if (h == null || t0 == null) {
             kfH = z; kfV = 0.0; p00 = r; p01 = 0.0; p11 = 1.0; kfTime = t; acceptedFixes = 1
-            return
+            return true
         }
         val dt = max(0.0, t - t0)
         val hp = h + kfV * dt
@@ -408,13 +456,15 @@ class VerticalEstimator {
         val y = z - hp
         val s = a00 + r
         if (y * y / s > tuning.outlierChi2 && outliers < tuning.maxConsecutiveOutliers) {
+            outlierJump = jumped || outliers > 0 && outlierJump
             outliers += 1
             kfH = hp; p00 = a00; p01 = a01; p11 = a11
-            return
+            return false
         }
         if (outliers >= tuning.maxConsecutiveOutliers) {
-            kfH = z; kfV = 0.0; p00 = r; p01 = 0.0; p11 = 1.0; outliers = 0; acceptedFixes = 1
-            return
+            if (outlierJump) startAfterJump(t, tuning) else kfV = 0.0
+            kfH = z; p00 = r; p01 = 0.0; p11 = 1.0; outliers = 0; acceptedFixes = 1
+            return true
         }
         outliers = 0
         acceptedFixes += 1
@@ -425,6 +475,16 @@ class VerticalEstimator {
         p00 = (1 - k0) * a00
         p01 = (1 - k0) * a01
         p11 = a11 - k1 * a01
+        return true
+    }
+
+    /** Die GPS-Höhe geht nach einem unmöglichen Sprung woanders weiter: Der Sprung zählt keine Höhenmeter und belegt keinen Fehler des Barometers. */
+    private fun startAfterJump(t: Double, tuning: VerticalTuning) {
+        distrustUntil = t + tuning.altitudeJumpDistrust
+        recentFixes.clear()
+        pairs.clear()
+        pendingSince = null
+        if (mode == AltitudeSource.GPS) modeChanges += 1   // neuer Höhenverlauf für Höhenmeter und Steigrate
     }
 
     private fun baroValue(t: Double): Double? {
