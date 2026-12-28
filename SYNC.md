@@ -22,12 +22,12 @@ Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stän
 
 | Richtung | Sync-Punkt | Stand Quelle | Stand Ziel | Bemerkung |
 |---|---|---|---|---|
-| iOS → Android | `80473e3` | iOS 4.93 (Build 142) | Android 4.93 (Build 142) | Alles übernommen oder bewusst ausgelassen. |
-| Android → iOS | `75a9ade` | Android 4.93 (Build 142) | iOS 4.93 (Build 142) | Alles übernommen, auch Restaurants und Snowboard-Kurs. |
+| iOS → Android | `406128b` | iOS 4.94 (Build 143) | Android 4.94 (Build 143) | Alles übernommen oder bewusst ausgelassen. |
+| Android → iOS | `f8eb1f2` | Android 4.94 (Build 143) | iOS 4.94 (Build 143) | Alles übernommen, auch Restaurants und Snowboard-Kurs. |
 
 <!-- Maschinenlesbar für scripts/sync-status.sh. Beim Sync hier den vollen Commit eintragen. -->
-<!-- sync-point ios->android: 80473e37dff793c0614b374ea9a49cd4b0a224fb -->
-<!-- sync-point android->ios: 75a9adef78e10528f8465ef0c4862952943b0e94 -->
+<!-- sync-point ios->android: 406128b655899d47db133fece63bbb91d39b50d7 -->
+<!-- sync-point android->ios: f8eb1f20b24be0c27b20a407db10f3941678acd6 -->
 
 ## Offen (bei einem Teil-Sync bekannt, aber noch nicht übernommen)
 
@@ -85,3 +85,4 @@ Nichts (Stand 28.12.2026).
 | 26.12.2026 | iOS → Android | `47f86d3` | iOS 4.91 (140), Android 4.91 (140) | Auf beiden gleichzeitig gebaut: Bestzeit und Durchschnitte einer Piste nur aus Fahrten über mindestens 80 % ihrer längsten durchgehenden Abfahrt. |
 | 26.12.2026 | iOS → Android | `25d50e9` | iOS 4.92 (141), Android 4.92 (141) | Auf beiden gleichzeitig gebaut: Länge, Höhe, Gefälle und Fahrzeit einer Piste von der längsten durchgehenden Abfahrt. Nur Android: „Pisten & Lifte“ merkt sich die Stelle (iOS braucht das nicht, das Blatt liegt über der Liste). |
 | 28.12.2026 | beide | `80473e3` / `75a9ade` | iOS 4.93 (142), Android 4.93 (142) | Zwölfter Sync, in beide Richtungen, damit beide Apps alles können (Gregs Wunsch). iOS: Restaurants mit Speisekarten, Snowboard-Kurs, kleine Tafel bei offenem Kartenmenü, Verlauf unter der Statusleiste, „Kein Weg zu …“. Android: Navi-Start per Tipp auf die Karte, Standort-Knopf im Pistenplan, leisere Musik bei Ansagen, Sensor-Labor, Replay-Diagnose. iOS: alle Unit-Tests am iPhone grün, neue Seiten dort gezeichnet. Android: `:core`-Tests (370, 1 übersprungen) und Build am Mac, neue Ansichten noch nicht am Gerät. |
+| 28.12.2026 | beide | `406128b` / `f8eb1f2` | iOS 4.94 (143), Android 4.94 (143) | Auf beiden gleichzeitig gebaut: Vollbild zeigt nur Karte oder Pistenplan und ein Kreuz zum Schließen. |
