@@ -89,12 +89,13 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                 }
             }
         } else {
+            val full = router.fullscreen && router.tab == AppTab.Today
             Scaffold(
                 containerColor = AppColors.page,
                 // Oben reichen Karte und Köpfe bis unter die Statusleiste, den Abstand halten sie selbst (`statusBarsPadding`).
                 contentWindowInsets = WindowInsets.navigationBars,
                 bottomBar = {
-                    if (!(router.fullscreen && router.tab == AppTab.Today)) NavigationBar(containerColor = AppColors.surfaceRaised) {
+                    if (!full) NavigationBar(containerColor = AppColors.surfaceRaised) {
                         AppTab.entries.forEach { tab ->
                             NavigationBarItem(
                                 selected = tab == router.tab,
@@ -110,7 +111,7 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     }
                 },
             ) { padding ->
-                Box(Modifier.fillMaxSize().padding(padding)) {
+                Box(if (full) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(padding)) {
                     router.tab.Content()
                 }
             }

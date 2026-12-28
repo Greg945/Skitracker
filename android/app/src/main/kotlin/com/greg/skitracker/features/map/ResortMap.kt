@@ -82,6 +82,8 @@ fun ResortMap(
     onPlace: (ResortPlace) -> Unit = {},
     /** Gesetzt: Jeder Tipp meldet nur den Punkt auf der Karte, nichts wird ausgewählt. */
     onTap: ((GeoPoint) -> Unit)? = null,
+    /** Kompass oben rechts, sobald die Karte gedreht ist. */
+    showsCompass: Boolean = true,
 ) {
     val context = LocalContext.current
     val c = context.container
@@ -153,6 +155,7 @@ fun ResortMap(
                 holder.marker = marker
                 holder.markerLabel = markerLabel
                 holder.overlays = overlays
+                holder.showsCompass = showsCompass
                 holder.setStyle(styleJson)
                 holder.refresh()
             },
@@ -181,6 +184,8 @@ private class MapHolder(val resort: Resort) {
     var onSelect: (MapSelection) -> Unit = {}
     var onPlace: (ResortPlace) -> Unit = {}
     var onTap: ((GeoPoint) -> Unit)? = null
+    var showsCompass = true
+        set(value) { field = value; map?.uiSettings?.isCompassEnabled = value }
     private var pins = PlacePins.NONE
     private var shownPlace: String? = null
     var onFollowChange: (FollowMode) -> Unit = {}
@@ -196,7 +201,7 @@ private class MapHolder(val resort: Resort) {
         map = m
         m.uiSettings.isLogoEnabled = false
         m.uiSettings.isAttributionEnabled = false
-        m.uiSettings.isCompassEnabled = true
+        m.uiSettings.isCompassEnabled = showsCompass
         m.setMinZoomPreference(1.0)
         m.setMaxZoomPreference(17.5)
         m.cameraPosition = CameraPosition.Builder()

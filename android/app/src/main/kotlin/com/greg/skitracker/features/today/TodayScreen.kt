@@ -50,7 +50,14 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.LocationSearching
 import androidx.compose.material.icons.filled.Route
-import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.activity.compose.LocalActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Public
@@ -235,10 +242,11 @@ fun TodayScreen() {
         // Griff, Knopf, Quellenangabe und obere Leiste: So viel braucht die Tafel außer ihrem Inhalt.
         val contentMax = (maxHeight - 250.dp).coerceAtLeast(120.dp)
         val resort = c.defaultResort
+        val full = c.router.fullscreen
         val plan = c.router.mapMode == com.greg.skitracker.app.AppRouter.MapMode.PLAN
         if (resort != null && plan) {
             com.greg.skitracker.features.mountain.PistePlanScreen(
-                embedded = true, bare = true, selected = element, centerRequest = planCenter, onLocated = { isOnPlan = it },
+                embedded = true, bare = true, selected = element, centerRequest = planCenter, fillsScreen = full, onLocated = { isOnPlan = it },
             ) { element = it }
         } else if (resort != null) {
             ResortMap(
@@ -248,9 +256,21 @@ fun TodayScreen() {
                 overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins, sun = sunOverlay, faded = faded, places = places, highlight = highlight),
                 onSelect = { sel -> element = selectionKey(sel) },
                 onPlace = { element = it.key },
+                showsCompass = !full,
             )
         } else {
             Box(Modifier.fillMaxSize().background(AppColors.skyLow))
+        }
+
+        // Start und Ende eines Skitags, Sturz-Hinweis und Notfall beenden das Vollbild, ebenso die Zurück-Taste.
+        LaunchedEffect(live.isRecording, live.fallAlert != null) { c.router.fullscreen = false }
+        BackHandler(full) { c.router.fullscreen = false }
+        if (full) {
+            HideSystemBars()
+            Box(Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = Spacing.l, vertical = Spacing.s)) {
+                RoundIconButton(Icons.Filled.Close, "Vollbild schließen", { c.router.fullscreen = false })
+            }
+            return@BoxWithConstraints
         }
 
         // Heller Verlauf unter der Statusleiste, sonst stehen Ortsnamen der Karte hinter Uhrzeit und Empfang.
@@ -260,14 +280,13 @@ fun TodayScreen() {
 
         // Obere Leiste, darunter die Führung der Navigation. Das ausgefahrene Kartenmenü liegt darüber.
         Column(Modifier.fillMaxWidth().zIndex(if (menuOpen) 1f else 0f).statusBarsPadding()) {
-        val full = c.router.fullscreen
-        // Feste Höhe: Ohne Zahnrad (Blatt offen, Vollbild) rutscht darunter nichts hoch.
+        // Feste Höhe: Ohne Zahnrad (Blatt offen) rutscht darunter nichts hoch.
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.l).padding(top = Spacing.s).heightIn(min = 44.dp + Sticker.offset), verticalAlignment = Alignment.CenterVertically) {
             if (resort != null) Box(Modifier.width(250.dp).background(AppColors.surface, CircleShape).border(Sticker.border, AppColors.outline, CircleShape)) {
                 GroupPicker(c.router.mapMode, listOf(AppRouter.MapMode.MAP to "Karte", AppRouter.MapMode.PLAN to "Pistenplan"), { c.router.mapMode = it })
             }
             Spacer(Modifier.weight(1f))
-            if (!full && element == null) RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) })
+            if (element == null) RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) })
         }
         Row(Modifier.fillMaxWidth().zIndex(1f).padding(horizontal = Spacing.l, vertical = Spacing.s), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             RoundIconButton(Icons.Filled.LocalHospital, "Notfall", { nav.push(Screen.Emergency) }, tint = AppColors.danger)
@@ -303,8 +322,8 @@ fun TodayScreen() {
                     add { SunButton(inMenu = true) }
                     if (!plan && (live.isRecording || finished.isNotEmpty())) add { MapControlButton(Icons.Filled.Route, "Skitag wählen") { trackMenu = true } }
                     add {
-                        MapControlButton(if (full) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, if (full) "Vollbild beenden" else "Vollbild") {
-                            c.router.fullscreen = !full; menuOpen = false
+                        MapControlButton(Icons.Filled.Fullscreen, "Vollbild") {
+                            c.router.fullscreen = true; menuOpen = false
                         }
                     }
                 })
@@ -323,10 +342,8 @@ fun TodayScreen() {
         if (navState.isActive) NavigationBanner(Modifier.padding(horizontal = Spacing.m))
         }
 
-        // Start und Ende eines Skitags beenden das Vollbild.
-        LaunchedEffect(live.isRecording) { c.router.fullscreen = false }
         // Zeitregler der Sonne und Tafel
-        if (!c.router.fullscreen && element == null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        if (element == null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
         // Offenes Kartenmenü: Tafel klein und Zeitregler weg, damit das Menü nichts verdeckt. Danach ist beides wieder wie vorher.
         val small = minimized || menuOpen
         if (!menuOpen) SunTimePanel(Modifier.fillMaxWidth().padding(horizontal = Spacing.m))
@@ -414,6 +431,18 @@ fun TodayScreen() {
             },
             dismissButton = { TextButton(onClick = { confirmStop = false }) { Text("Abbrechen") } },
         )
+    }
+}
+
+/** Blendet Status- und Navigationsleiste aus, solange das hier angezeigt wird; ein Wisch vom Rand zeigt sie kurz. */
+@Composable
+private fun HideSystemBars() {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose { bars.show(WindowInsetsCompat.Type.systemBars()) }
     }
 }
 

@@ -8,8 +8,8 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `date` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "4.93"
-    const val BUILD = 142
+    const val NUMBER = "4.94"
+    const val BUILD = 143
     /** Reine Android-Änderungen seit dem letzten Sync. */
     const val PATCH = 0
     const val DATE = "28.12.2026"
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.94: Vollbild ist wirklich nur noch die Karte und ein Kreuz zum Schließen, auch beim Pistenplan",
         "4.93: Navi: Startort lässt sich auf der Karte antippen",
         "4.93: Pistenplan: Knopf im Kartenmenü springt zu deinem Standort",
         "4.93: Musik wird leiser, solange die Navi spricht",

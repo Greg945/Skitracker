@@ -1107,6 +1107,8 @@ fun PistePlanScreen(
     selected: String? = null,
     /** Wird die Zahl größer, rückt der eigene Standort groß in die Mitte. */
     centerRequest: Int = 0,
+    /** Vollbild: Der Plan füllt immer die ganze Fläche, ohne schwarze Streifen. */
+    fillsScreen: Boolean = false,
     /** Ob der eigene Standort auf dem Plan liegt. */
     onLocated: (Boolean) -> Unit = {},
     /** null: das Blatt erscheint über dem Plan selbst. */
@@ -1137,6 +1139,26 @@ fun PistePlanScreen(
     val here = image?.second?.let { plan -> me?.takeIf(plan::covers)?.let(plan::imagePoint) }
     LaunchedEffect(here != null) { onLocated(here != null) }
     DisposableEffect(Unit) { onDispose { onLocated(false) } }
+    val fills by androidx.compose.runtime.rememberUpdatedState(fillsScreen)
+    // Größe des eingepassten Bilds bei Zoom 1
+    fun fitted(): Offset? {
+        val bmp = image?.first ?: return null
+        if (boxSize.width == 0 || boxSize.height == 0) return null
+        val s = minOf(boxSize.width / bmp.width.toFloat(), boxSize.height / bmp.height.toFloat())
+        return Offset(bmp.width * s, bmp.height * s)
+    }
+    /** Im Vollbild nie kleiner als die Fläche und nie über den Rand hinaus. */
+    fun place(newScale: Float, newOffset: Offset) {
+        val size = fitted()
+        if (!fills || size == null) { scale = newScale.coerceIn(1f, 8f); offset = newOffset; return }
+        val cover = maxOf(boxSize.width / size.x, boxSize.height / size.y)
+        scale = newScale.coerceIn(cover, maxOf(8f, cover))
+        val x = maxOf(0f, (size.x * scale - boxSize.width) / 2)
+        val y = maxOf(0f, (size.y * scale - boxSize.height) / 2)
+        offset = Offset(newOffset.x.coerceIn(-x, x), newOffset.y.coerceIn(-y, y))
+    }
+    // Beim Öffnen des Vollbilds, wenn sich die Fläche ändert, und wenn das Blatt einer Piste wieder zu ist.
+    LaunchedEffect(fillsScreen, boxSize, image != null, ringed == null) { if (fillsScreen && ringed == null) place(scale, offset) }
     // Nur auf einen neuen Tipp hin, nicht wenn der Plan später wieder erscheint.
     var handledRequest by remember { mutableStateOf(centerRequest) }
     LaunchedEffect(centerRequest) {
@@ -1180,8 +1202,7 @@ fun PistePlanScreen(
             Modifier.fillMaxSize().background(Color.Black).onSizeChanged { boxSize = it }
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
-                        scale = (scale * zoom).coerceIn(1f, 8f)
-                        offset += pan
+                        place(scale * zoom, offset + pan)
                     }
                 }
                 .pointerInput(projection) {

@@ -46,6 +46,8 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   Ansagen, Sensor-Labor (`features/sensorlab/`, `infrastructure/LabSensorReader.kt`), Replay-Diagnose. Restaurants und Snowboard-Kurs gibt es jetzt auch auf iOS;
   die Restaurant-Daten liegen seither bei den anderen Paketdaten unter `ios/`. `:core`-Tests (370, 1 übersprungen) und Build auf Gregs Mac, APK in
   `build/Skitracker-4.93.apk`. Die neuen Ansichten sind noch auf keinem Handy angesehen.
+- 28.12.2026: **4.94 (Build 143)**, gleichzeitig mit iOS: Vollbild zeigt nur Karte oder Pistenplan und ein Kreuz, ohne Systemleisten (`HideSystemBars`).
+  Gebaut und `:core`-Tests grün, noch auf keinem Handy angesehen. APK in `build/Skitracker-4.94.apk`.
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 
