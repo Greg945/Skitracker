@@ -640,7 +640,7 @@ Harte Regeln:
 - 28.12.2026: **4.96 (Build 145): Unmögliche GPS-Werte zählen nicht** (`../docs/features/tracking.md`, `altitude.md`, gleichzeitig mit Android 4.94 Build 143.1). `LocationFilter`
   (Ortssprünge), `DopplerCheck` (Tempo gegen den Weg der letzten 4 s), `VerticalEstimator` und `VerticalReanalysis.withoutJumps` (Höhe), Tage werden einmal neu ausgewertet.
   **In der Cloud geschrieben:** `Core/` dort mit Swift 6.2 unter Linux gebaut, `SkitrackerTests/Tracking` grün (98 Tests, ohne `WalkingTestModeTests` und die Fusion).
-  Die App selbst ist noch nicht gebaut. Am Mac nachholen: bauen, alle Tests am iPhone, IPA und Release.
+  Am Mac nachgeholt: gebaut, alle 530 Unit-Tests am iPhone grün, UI-Tests nur kompiliert (kein Platz für den Runner). DEVICE-VERIFY: echter Skitag mit GPS-Störungen.
 
 ## Offene Fragen
 
