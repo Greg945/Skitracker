@@ -72,6 +72,7 @@ import com.greg.skitracker.core.band.BandLink
 import com.greg.skitracker.core.band.BandReport
 import com.greg.skitracker.core.band.BandResult
 import com.greg.skitracker.core.band.BandSection
+import com.greg.skitracker.core.band.BandTuning
 import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.replay.RawSensorRecorder
 import com.greg.skitracker.core.sensors.ImuFileCodec
@@ -281,12 +282,13 @@ private fun QualityCard(r: BandReport) {
         Graded("Zeitabgleich", when {
             !r.hasPhone -> "Handydaten fehlen"
             r.sync == null -> "keine Stöße gefunden"
-            r.sync!!.reliable -> "auf ± ${millis(r.sync!!.spread.coerceAtLeast(0.005))} genau"
+            r.sync!!.reliable -> "auf ± ${millis(r.sync!!.spread.coerceAtLeast(BandTuning().syncFloor))} genau"
             else -> "nicht eindeutig"
         }, r.syncGrade)
         val sync = r.sync
         if (sync != null && sync.reliable) {
-            ValueRow("Verzögerung", "${millis(sync.delayMedian)} · 95 % unter ${millis(sync.delayP95)}")
+            ValueRow("Verzögerung", "etwa ${millis(sync.delayMedian.coerceAtLeast(0.0))} · 95 % unter ${millis(sync.delayP95.coerceAtLeast(0.0))}")
+            Note("Auf etwa ${millis(BandTuning().syncFloor)} genau, weil Stöße am Bein früher ankommen als an der Brust.")
         } else {
             ValueRow("Schwankung der Übertragung", "95 % unter ${millis(r.jitterP95)}")
             Note("Die Verzögerung selbst lässt sich nur mit klarem Zeitabgleich messen: am Anfang und Ende ein paarmal kräftig hüpfen.")
@@ -295,6 +297,7 @@ private fun QualityCard(r: BandReport) {
         ValueRow("Neu verbunden", "${r.reconnects}-mal")
         r.clockDrift?.let { ValueRow("Uhren laufen auseinander", "${millis(abs(it))} pro Stunde") }
         r.restG?.let { ValueRow("Band in Ruhe", Format.decimal(it, 3) + " g (soll 1)") }
+        r.mountAngle?.let { a -> if (abs(a) >= 20) Note("Das Display zeigt etwa ${Format.integer(abs(a))}° zur Seite statt nach vorne. Das ist herausgerechnet.") }
         if (r.clockJumps > 0) Banner("Die Uhr des Bands ist ${r.clockJumps}-mal gesprungen. Der Vergleich stimmt nur für einen Teil der Aufnahme.")
         if (r.axesDisagree) Banner("Gyroskop und Beschleunigung des Bands passen nicht zusammen. Neigung und Drehung sind damit unbrauchbar.")
     }
@@ -523,7 +526,7 @@ private fun reportText(name: String, r: BandReport?): String = if (r == null) "$
     appendLine("Schwankung Median ${millis(r.jitterMedian)}, 95 % ${millis(r.jitterP95)}")
     appendLine("Abgleich " + (r.sync?.let { "Ähnlichkeit ${Format.decimal(it.correlation, 2)}, Streuung ${millis(it.spread)}, ${if (it.reliable) "eindeutig" else "nicht eindeutig"}, Verzögerung Median ${millis(it.delayMedian)}, 95 % ${millis(it.delayP95)}, ${it.windows} Fenster" } ?: "nicht möglich"))
     appendLine("Uhrendrift ${r.clockDrift?.let { millis(it) + " je Stunde" } ?: "unbekannt"}, Uhrensprünge ${r.clockJumps}")
-    appendLine("Ruhe ${r.restG?.let { Format.decimal(it, 4) } ?: "–"} g, Achsen ${r.axisAgreement?.let { Format.decimal(it, 2) } ?: "–"}, Nullpunkt ${if (r.hasNeutral) "ja" else "nein"}")
+    appendLine("Ruhe ${r.restG?.let { Format.decimal(it, 4) } ?: "–"} g, Achsen ${r.axisAgreement?.let { Format.decimal(it, 2) } ?: "–"}, Nullpunkt ${if (r.hasNeutral) "ja" else "nein"}, Sitz ${r.mountAngle?.let { Format.integer(it) + "°" } ?: "unbekannt"}")
 }
 
 private suspend fun share(context: Context, name: String, files: List<File>, report: BandReport?) {

@@ -44,7 +44,7 @@ class BandAnalysisTest {
 
     private class Setup(
         val latency: Double = 0.18, val drift: Double = 40e-6, val offset: Double = -3600.0, val jitter: Double = 0.04,
-        val hole: ClosedFloatingPointRange<Double>? = null, val withCounter: Boolean = true, val gyroSign: Double = 1.0,
+        val hole: ClosedFloatingPointRange<Double>? = null, val withCounter: Boolean = true, val gyroSign: Double = 1.0, val mount: Double = 0.0,
     )
 
     private fun write(m: Motion, s: Setup): Pair<File, File> {
@@ -79,8 +79,9 @@ class BandAnalysisTest {
                     val l = m.lean(at)
                     // Display nach vorne: Beim Neigen nach vorne zeigt z nach unten.
                     val up = Vector3(cos(l), 0.0, -sin(l))
-                    val x = if (sensor == BandSensor.ACCELERATION) up * (m.g(at) / BandSensor.ACCELERATION_G)
-                    else (up * m.legTurn(at) + Vector3(0.0, -m.leanRate(at), 0.0) + Vector3(0.01, -0.01, 0.005)) * (s.gyroSign / BandSensor.GYROSCOPE_RAD)
+                    val x = (if (sensor == BandSensor.ACCELERATION) up * (m.g(at) / BandSensor.ACCELERATION_G)
+                    else (up * m.legTurn(at) + Vector3(0.0, -m.leanRate(at), 0.0) + Vector3(0.01, -0.01, 0.005)) * (s.gyroSign / BandSensor.GYROSCOPE_RAD))
+                        .let { val a = s.mount * PI / 180; Vector3(it.x, it.y * cos(a) + it.z * sin(a), it.z * cos(a) - it.y * sin(a)) }
                     v[k * 3] = x.x.roundToInt().toShort(); v[k * 3 + 1] = x.y.roundToInt().toShort(); v[k * 3 + 2] = x.z.roundToInt().toShort()
                 }
                 w.packet(BandPacket(sensor, Math.round(clock * 1000), Math.round(phone * 1000), Math.round(phone * 1000) + 2, if (s.withCounter) counter else null, v))
@@ -158,6 +159,19 @@ class BandAnalysisTest {
         val flipped = BandAnalyzer().section(s, start + 25, start + 27, flipped = true)
         val normal = BandAnalyzer().section(s, start + 25, start + 27)
         assertEquals(normal.forwardShare, flipped.backwardShare)
+    }
+
+    @Test
+    fun findsTheFrontOfTheLegWhenTheBandSitsSideways() {
+        for (mount in listOf(-65.0, 0.0, 65.0)) {
+            val m = Motion(120.0)
+            val r = run(m, Setup(mount = mount))
+            assertTrue(abs(assertNotNull(r.report.mountAngle) - mount) < 8, "$mount: ${r.report.mountAngle}")
+            val s = r.signals
+            var worst = 0.0
+            for (t in 20 until 110) worst = maxOf(worst, abs(s.lean[((start + t - s.start) * s.rate).toInt()] - m.lean(t.toDouble()) * 180 / PI))
+            assertTrue(worst < 4, "$mount: $worst")
+        }
     }
 
     @Test

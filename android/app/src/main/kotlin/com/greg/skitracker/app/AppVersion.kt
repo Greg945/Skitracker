@@ -11,7 +11,7 @@ object AppVersion {
     const val NUMBER = "4.94"
     const val BUILD = 143
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 2
+    const val PATCH = 3
     const val DATE = "28.12.2026"
 
     /** Neuerungen einer Version. */
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.94: Band-Test erkennt selbst, wie das Band am Bein sitzt, und nennt die Verzögerung ehrlicher",
         "4.94: Einstellungen → Entwickler → Band-Test: Handy und Huawei Band gleichzeitig aufzeichnen und vergleichen (zum Ausprobieren)",
         "4.94: Unmögliche GPS-Werte zählen nicht mehr: Ortssprünge, falsches Tempo über mehrere Sekunden und Sprünge in der Höhe",
         "4.94: Vollbild ist wirklich nur noch die Karte und ein Kreuz zum Schließen, auch beim Pistenplan",

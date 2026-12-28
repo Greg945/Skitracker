@@ -11,8 +11,11 @@ import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Schwellwerte des Band-Tests. */
@@ -35,6 +38,12 @@ data class BandTuning(
     val leanAngle: Double = 8.0,
     /** Oberkörper gegen Bein: So schnell vergisst die Verdrehung alte Drehung (gegen das Weglaufen der Gyroskope), s. */
     val twistMemory: Double = 5.0,
+    /** So viel der Kippbewegung muss um eine einzige Achse gehen, um daran zu erkennen, wo am Bein vorne ist. */
+    val mountShare: Double = 0.7,
+    /** So stark muss das Bein dafür insgesamt kippen, °/s (quadratisches Mittel). */
+    val mountMotion: Double = 5.0,
+    /** Genauer wird der Zeitabgleich nicht: Ein Stoß kommt am Bein früher an als an der Brust, s. */
+    val syncFloor: Double = 0.05,
     /** Mindest-Ähnlichkeit der Drehungen, um zu sagen, wer zuerst dreht. */
     val leadCorrelation: Double = 0.4,
 )
@@ -50,7 +59,7 @@ class BandSignals(
     /** Drehung um die Senkrechte, °/s, positiv = nach links. */
     val phoneTurn: FloatArray,
     val bandTurn: FloatArray,
-    /** Neigung des Bands nach vorne, Grad gegen den Stand (Display zeigt nach vorne: positiv = Richtung Zehen). */
+    /** Neigung des Beins nach vorne, Grad gegen den Stand (positiv = Richtung Zehen, wenn das Display eher nach vorne als nach hinten zeigt). */
     val lean: FloatArray,
     /** Oberkörper gegen Bein verdreht, Grad, positiv = Oberkörper weiter links. */
     val twist: FloatArray,
@@ -86,6 +95,8 @@ data class BandReport(
     val hasNeutral: Boolean,
     /** Wie gut Gyroskop und Beschleunigung des Bands zusammenpassen, −1…1; null = zu wenig gekippt. Negativ = Drehsinn war umgekehrt und wurde gedreht. */
     val axisAgreement: Double?,
+    /** So weit ist das Display aus der Fahrtrichtung des Knies zur Seite gedreht, Grad (−90…90); null = zu wenig gekippt, dann gilt 0. */
+    val mountAngle: Double?,
 ) {
     /** Die Drehachsen des Bands stimmen nicht mit der Beschleunigung überein: Neigung und Drehung sind dann unbrauchbar. */
     val axesDisagree: Boolean get() = axisAgreement?.let { abs(it) < 0.4 } ?: false
@@ -228,7 +239,7 @@ class BandAnalyzer(private val tuning: BandTuning = BandTuning()) {
                 lostPackets = lost(acc), packets = acc.packets + gyro.packets, reconnects = reconnects,
                 jitterMedian = percentile(excess, 0.5, sorted = true), jitterP95 = percentile(excess, 0.95, sorted = true),
                 clockDrift = clock.slope?.times(3600), clockJumps = acc.jumps, sync = sync, hasPhone = phone != null,
-                restG = signals.restG, hasNeutral = signals.hasNeutral, axisAgreement = signals.agreement,
+                restG = signals.restG, hasNeutral = signals.hasNeutral, axisAgreement = signals.agreement, mountAngle = signals.mount?.let { it * 180 / PI },
             ),
             signals.curves,
         )
@@ -408,7 +419,7 @@ class BandAnalyzer(private val tuning: BandTuning = BandTuning()) {
 
     // Gemeinsame Kurven
 
-    private class Curves(val curves: BandSignals, val restG: Double?, val hasNeutral: Boolean, val agreement: Double?)
+    private class Curves(val curves: BandSignals, val restG: Double?, val hasNeutral: Boolean, val agreement: Double?, val mount: Double?)
 
     private fun signals(acc: Track, gyro: Track, phone: Phone?, from: Double, n: Int, time: (Long) -> Double): Curves {
         fun empty() = FloatArray(n) { Float.NaN }
@@ -417,12 +428,13 @@ class BandAnalyzer(private val tuning: BandTuning = BandTuning()) {
         resample(gyro, from, n, BandSensor.GYROSCOPE_RAD, time) { i, x, y, z -> wx[i] = x.toFloat(); wy[i] = y.toFloat(); wz[i] = z.toFloat() }
         val agreement = axisAgreement(ax, ay, az, wx, wy, wz)
         if (agreement != null && agreement < -0.4) for (i in 0 until n) { wx[i] = -wx[i]; wy[i] = -wy[i]; wz[i] = -wz[i] }
+        val uy = empty(); val uz = empty()   // Senkrechte in den Achsen des Bands
         val g = empty(); val turn = empty(); val lean = empty(); val twist = empty()
         val dt = 1 / tuning.rate
         var up: Vector3? = null
         var bias = Vector3.ZERO
         var quiet = 0
-        val rest = ArrayList<Double>(); val standing = ArrayList<Double>()
+        val rest = ArrayList<Double>(); val still = ArrayList<Int>()
         for (i in 0 until n) {
             if (ax[i].isNaN()) { up = null; quiet = 0; continue }
             val a = Vector3(ax[i].toDouble(), ay[i].toDouble(), az[i].toDouble())
@@ -444,10 +456,14 @@ class BandAnalyzer(private val tuning: BandTuning = BandTuning()) {
             u *= 1 / u.length
             up = u
             turn[i] = (w.dot(u) * 180 / PI).toFloat()
-            lean[i] = (-asin(u.z.coerceIn(-1.0, 1.0)) * 180 / PI).toFloat()
+            uy[i] = u.y.toFloat(); uz[i] = u.z.toFloat()
             // Nullpunkt: ruhiger Stand mit dem Unterschenkel senkrecht (x = Längsachse), in den ersten drei Minuten
-            if (quiet > tuning.rate && abs(u.x) > 0.8 && standing.size < 180 * tuning.rate && i < 180 * tuning.rate) standing += lean[i].toDouble()
+            if (quiet > tuning.rate && abs(u.x) > 0.8 && i < 180 * tuning.rate) still += i
         }
+        val mount = mount(uy, uz)
+        val fy = sin(mount ?: 0.0); val fz = cos(mount ?: 0.0)   // vorne, in den Achsen des Bands
+        for (i in 0 until n) if (!uy[i].isNaN()) lean[i] = (-asin((uy[i] * fy + uz[i] * fz).coerceIn(-1.0, 1.0)) * 180 / PI).toFloat()
+        val standing = still.map { lean[it].toDouble() }
         val hasNeutral = standing.size >= 2 * tuning.rate
         val neutral = if (hasNeutral) percentile(standing, 0.5) else percentile(lean.filter { !it.isNaN() }.map { it.toDouble() }, 0.5)
         for (i in 0 until n) lean[i] -= neutral.toFloat()
@@ -458,7 +474,26 @@ class BandAnalyzer(private val tuning: BandTuning = BandTuning()) {
             angle += (pt[i] - turn[i]) * dt - angle * dt / tuning.twistMemory
             twist[i] = angle.toFloat()
         }
-        return Curves(BandSignals(from, tuning.rate, pg.copyOf(n), g, pt.copyOf(n), turn, lean, twist), if (rest.isEmpty()) null else percentile(rest, 0.5), hasNeutral, agreement)
+        return Curves(BandSignals(from, tuning.rate, pg.copyOf(n), g, pt.copyOf(n), turn, lean, twist), if (rest.isEmpty()) null else percentile(rest, 0.5), hasNeutral, agreement, mount)
+    }
+
+    /**
+     * Ein Unterschenkel kippt fast nur nach vorne und hinten. Aus der Richtung, in die die Senkrechte im Band dabei wandert, folgt, wo
+     * vorne ist, egal wie weit das Band zur Seite gedreht sitzt. Ob das Display eher nach vorne oder nach hinten zeigt, bleibt offen;
+     * angenommen wird vorne.
+     */
+    private fun mount(uy: FloatArray, uz: FloatArray): Double? {
+        val each = (tuning.rate / 10).toInt().coerceAtLeast(1)
+        var n = 0; var yy = 0.0; var zz = 0.0; var yz = 0.0
+        for (i in each until uy.size step each) {
+            val y = (uy[i] - uy[i - each]).toDouble(); val z = (uz[i] - uz[i - each]).toDouble()
+            if (y.isNaN() || z.isNaN()) continue
+            n++; yy += y * y; zz += z * z; yz += y * z
+        }
+        if (n < 100 || sqrt((yy + zz) / n) * tuning.rate / each * 180 / PI < tuning.mountMotion) return null
+        val apart = sqrt((yy - zz) * (yy - zz) + 4 * yz * yz)
+        if ((1 + apart / (yy + zz)) / 2 < tuning.mountShare) return null
+        return atan2(2 * yz, zz - yy) / 2   // von der Displaynormalen aus, −90…90°
     }
 
     /**
