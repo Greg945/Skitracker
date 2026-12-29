@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   ipa:
-    runs-on: macos-26
+    runs-on: macos-26-intel   # free like macos-26, whose arm64 machines were unavailable for hours on 2026-12-29
     timeout-minutes: 60
     outputs:
       file: ${{ steps.ipa.outputs.file }}
