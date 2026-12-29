@@ -45,6 +45,12 @@ final class AppEnvironment {
     let places: [ResortPlace]
     /// Speisekarten und Infos zu den Hütten, nach `ResortPlace.id`.
     let restaurants: [String: ResortRestaurant]
+    /// Testfeature KI-Technikanalyse (Entwickler).
+    let coach: CoachService
+    /// Clip, der gerade aus einer anderen App geöffnet wurde.
+    var openedClip: CoachEntry?
+    /// Warum sich ein Clip nicht öffnen ließ.
+    var clipError: String?
     /// Fortschritt im Snowboard-Kurs.
     let learn: LearnStore
     /// Beschreibt den Standort für den Notruf.
@@ -123,6 +129,8 @@ final class AppEnvironment {
         wayHome = WayHomeService(defaults: settingsStore)
         updates = UpdateService(defaults: settingsStore, isEnabled: !inMemory)
         fusion = FusionService(repository: repository, directory: inMemory ? nil : replayCatalog.documentsDirectory)
+        coach = CoachService(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appending(path: "Coach"),
+                             defaults: settingsStore, repository: repository, fusion: fusion)
         signature = SignatureService()
         weather = WeatherService(points: loaded.first.flatMap(WeatherPoints.init(resort:)))
         settings = TrackingSourceSettings(defaults: defaults, isolated: inMemory)
@@ -191,6 +199,9 @@ final class AppEnvironment {
         fusion.onFused = { [weak tracking] dayID, run in
             if let ratio = run.quality.bodyTurnRatio { tracking?.addBodyTurnRatio(ratio, dayID: dayID) }
         }
+        coach.flush = { [weak tracking] in tracking?.flush() }
+        coach.resortFor = { [weak self] id in self?.resort(id: id) ?? self?.defaultResort }
+        coach.myName = { [crew] in crew.needsName ? nil : crew.myName }
         tracking.deviceState = {
             UIDevice.current.isBatteryMonitoringEnabled = true
             let level = Double(UIDevice.current.batteryLevel)
@@ -391,11 +402,22 @@ final class AppEnvironment {
         return CrewPosition(time: updated, point: p, speed: speed, activity: speed >= 1.5 ? .run : .idle)
     }
 
-    /// Einladungslink aus dem Browser (`skitracker://join#…`).
+    /// Einladungslink aus dem Browser (`skitracker://join#…`) oder ein Clip für die KI-Technikanalyse (`.skiclip`).
     func open(_ url: URL) {
+        if url.isFileURL {
+            guard url.pathExtension.lowercased() == ClipFile.fileExtension else { return }
+            Task {
+                do { openedClip = try await coach.open(url) } catch { clipError = Self.clipProblem(error) }
+            }
+            return
+        }
         guard url.scheme == "skitracker", crewLive.open(url.absoluteString) else { return }
         router.tab = .profile
         router.profilePage = .crew
+    }
+
+    static func clipProblem(_ error: any Error) -> String {
+        (error as? ClipFile.Broken)?.message ?? String(localized: "Die Datei lässt sich nicht öffnen.")
     }
 
     /// Im Test (UI-Tests, Vorschau) eigene, leere Einstellungen, damit nichts vom Gerät hineinspielt.

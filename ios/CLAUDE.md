@@ -641,6 +641,10 @@ Harte Regeln:
   (Ortssprünge), `DopplerCheck` (Tempo gegen den Weg der letzten 4 s), `VerticalEstimator` und `VerticalReanalysis.withoutJumps` (Höhe), Tage werden einmal neu ausgewertet.
   **In der Cloud geschrieben:** `Core/` dort mit Swift 6.2 unter Linux gebaut, `SkitrackerTests/Tracking` grün (98 Tests, ohne `WalkingTestModeTests` und die Fusion).
   Am Mac nachgeholt: gebaut, alle 530 Unit-Tests am iPhone grün, UI-Tests nur kompiliert (kein Platz für den Runner). DEVICE-VERIFY: echter Skitag mit GPS-Störungen.
+- 29.12.2026: **4.97 (Build 146): KI-Technikanalyse als Testfeature** (`../docs/features/ai-technique.md`, gleichzeitig mit Android 4.94 Build 143.5, Gregs Wunsch).
+  `Core/Coach/`, `Infrastructure/Coach/`, `CoachService`, `Features/Coach/`. Neu in den Info.plist-Einträgen: Kamera und Dateityp `.skiclip`.
+  **In der Cloud geschrieben:** `Core/Coach` (13 Tests), `ClockProbe` und `HeliumClient` (gegen einen Testserver) unter Linux mit Swift 6.2 geprüft. Kamera, Videoexport,
+  `CoachService` und die Ansichten sind noch nicht gebaut. Am Mac nachholen: bauen, alle Tests, IPA und Release.
 
 ## Offene Fragen
 

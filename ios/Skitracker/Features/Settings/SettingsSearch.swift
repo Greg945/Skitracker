@@ -5,7 +5,7 @@ import Foundation
 nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
     // Hauptseite
     case update, readiness, power, automation, ratingReminder, lockScreen, barometer, homeBase, homeReminder, navigationVoice, runVoice, backup, mapOnline
-    case sensorLab, sensorsLive, recordingLog, replayCheck, detectionLab, replayDiagnostics, fusionCompare, testMode, signature, version, whatsNew, sources
+    case sensorLab, sensorsLive, recordingLog, replayCheck, detectionLab, replayDiagnostics, fusionCompare, testMode, coach, signature, version, whatsNew, sources
     // Unterseiten
     case maximumToday, profiles, powerAdvanced, customPlan, motionAnalysis, throttleInLift, autoPause, autoSave, rawStorage
     case autoStart, autoStop, fallHint, resumeAfterCrash, walkingTest, replaySource, recordRaw
@@ -48,6 +48,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .replayDiagnostics: "Replay-Diagnose"
         case .fusionCompare: "Fusion A/B"
         case .testMode: "Testmodus"
+        case .coach: "KI-Technikanalyse"
         case .signature: "Signatur gültig bis"
         case .version: "Version"
         case .whatsNew: "Was ist neu"
@@ -95,6 +96,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .replayDiagnostics: "entwickler abspielen test"
         case .fusionCompare: "entwickler vergleich gyroskop"
         case .testMode: "entwickler gehen replay spaziergang"
+        case .coach: "entwickler video filmen gemini helium schwung lehrer fehler tipps"
         case .signature: "ablauf läuft ab sidestore erneuern 7 tage"
         case .version: "build nummer info"
         case .whatsNew: "neuerungen änderungen"

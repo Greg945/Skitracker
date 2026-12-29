@@ -1,0 +1,197 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Entwickler → KI-Technikanalyse: Einer filmt, einer fährt, Gemini vergleicht Video und Messwerte.
+struct CoachView: View {
+    @Environment(AppEnvironment.self) private var environment
+    @State private var checksClock = false
+    @State private var films = false
+    @State private var picksFile = false
+    @State private var editsKey = false
+    @State private var opened: String?
+    @State private var problem: String?
+
+    var body: some View {
+        let coach = environment.coach
+        PageScroll(spacing: Spacing.m) {
+            CoachNote("Zum Ausprobieren: Einer filmt, der andere fährt mit laufendem Skitag. Gemini vergleicht das Video mit den Messwerten und sagt, was schon gut ist und was du verbessern kannst.")
+            Button { films = true } label: { Label("Jemanden filmen", systemImage: "video.fill") }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("coach.film")
+            Button { picksFile = true } label: { Label("Clip von mir öffnen", systemImage: "folder") }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityIdentifier("coach.open")
+            clockCard
+            keyCard
+            SectionTitle(title: "Clips", systemImage: "film")
+            if coach.entries.isEmpty {
+                CoachNote("Noch kein Clip.")
+            } else {
+                VStack(spacing: Spacing.m) { ForEach(coach.entries) { row($0) } }.card()
+            }
+            steps
+        }
+        .appScreen()
+        .navigationTitle("KI-Technikanalyse")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .accessibilityIdentifier("coach.screen")
+        .task { await checkClock(olderThan: 300) }
+        .navigationDestination(item: $opened) { CoachClipView(id: $0) }
+        .fullScreenCover(isPresented: $films) { CoachFilmView { opened = $0 } }
+        .sheet(isPresented: $editsKey) { CoachKeySheet() }
+        .fileImporter(isPresented: $picksFile, allowedContentTypes: [.item]) { result in
+            guard case .success(let url) = result else { return }
+            Task {
+                do { opened = try await coach.open(url).id } catch { problem = AppEnvironment.clipProblem(error) }
+            }
+        }
+        .alert("Clip nicht geöffnet", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK") {}
+        } message: { Text(problem ?? "") }
+    }
+
+    private func checkClock(olderThan seconds: Double) async {
+        checksClock = true
+        await environment.coach.syncClock(olderThan: seconds)
+        checksClock = false
+    }
+
+    private var clockCard: some View {
+        let clock = environment.coach.clock.flatMap { Date.now.timeIntervalSince1970 - $0.measuredAt < 86_400 ? $0 : nil }
+        return HStack(spacing: Spacing.s) {
+            Image(systemName: clock == nil ? "clock.badge.exclamationmark" : "checkmark.circle.fill")
+                .foregroundStyle(clock == nil ? Theme.warning : Theme.success)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(checksClock ? "Uhr wird verglichen …" : clock == nil ? "Uhr noch nicht abgeglichen" : "Uhr ist abgeglichen").fontWeight(.semibold)
+                if let clock {
+                    CoachNote("Auf etwa \(max(1, Int((clock.uncertainty * 1000).rounded()))) ms genau, geprüft um \(Date(timeIntervalSince1970: clock.measuredAt).formatted(date: .omitted, time: .shortened))")
+                } else {
+                    CoachNote("Braucht kurz Internet. Ohne Abgleich können Video und Messwerte verrutschen.")
+                }
+            }
+            Spacer(minLength: 0)
+            if !checksClock { Button("Prüfen") { Task { await checkClock(olderThan: 0) } }.foregroundStyle(Theme.accentText) }
+        }
+        .foregroundStyle(Theme.textPrimary)
+        .card()
+    }
+
+    private var keyCard: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Gemini-Schlüssel").fontWeight(.semibold)
+                CoachNote(environment.coach.hasKey ? "Eingetragen, liegt nur auf diesem iPhone" : "Fehlt noch. Den braucht nur, wer die Auswertung macht.")
+            }
+            Spacer(minLength: 0)
+            Button(environment.coach.hasKey ? "Ändern" : "Eintragen") { editsKey = true }
+                .foregroundStyle(Theme.accentText)
+                .accessibilityIdentifier("coach.key")
+        }
+        .foregroundStyle(Theme.textPrimary)
+        .card()
+    }
+
+    private func row(_ entry: CoachEntry) -> some View {
+        Button { opened = entry.id } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.title).fontWeight(.semibold).foregroundStyle(Theme.textPrimary)
+                    CoachNote("\(Int(entry.header.duration.rounded())) s · \(entry.received ? "von \(entry.header.filmer ?? "jemand anderem")" : "selbst gefilmt")\(entry.report == nil ? "" : " · ausgewertet")")
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").foregroundStyle(Theme.textTertiary)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var steps: some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            SectionTitle(title: "So geht’s", systemImage: "list.number")
+            step(1, "Wer fährt: im Akku-Profil „Technik“ oder „Maximal“ wählen und den Skitag starten. Sonst fehlen die Schwungdaten.")
+            step(2, "Beide öffnen einmal diese Seite mit Internet. Dabei vergleichen die Handys ihre Uhren.")
+            step(3, "Wer filmt: hier „Jemanden filmen“. Am besten von unten oder von der Seite, 10 bis 30 Sekunden, den Fahrer groß im Bild.")
+            step(4, "Den Clip schicken, zum Beispiel mit WhatsApp als Dokument. Nicht als normales Video, sonst geht die Uhrzeit verloren.")
+            step(5, "Wer gefahren ist: Clip mit Skitracker öffnen und „Auswerten“ antippen.")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private func step(_ number: Int, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+            Text("\(number).").fontWeight(.bold).foregroundStyle(Theme.accentText)
+            Text(text).font(.subheadline).foregroundStyle(Theme.textPrimary)
+        }
+    }
+}
+
+/// Eigener Schlüssel für Gemini, liegt nur im Schlüsselbund.
+struct CoachKeySheet: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+    @State private var key = ""
+
+    var body: some View {
+        let empty = key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        NavigationStack {
+            Form {
+                Section {
+                    SecureField("Schlüssel", text: $key)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("coach.key.field")
+                    if let page = URL(string: "https://aistudio.google.com/apikey") { Link("Google AI Studio öffnen", destination: page) }
+                } footer: {
+                    Text("Den Schlüssel erstellst du in Google AI Studio mit deinem Google-Konto. Google erlaubt das erst ab 18. Er bleibt im Schlüsselbund dieses iPhones.")
+                }
+                if environment.coach.hasKey {
+                    Button("Schlüssel löschen", role: .destructive) {
+                        environment.coach.setKey(nil)
+                        dismiss()
+                    }
+                }
+            }
+            .appScreen()
+            .navigationTitle("Gemini-Schlüssel")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Sichern") {
+                        environment.coach.setKey(key)
+                        dismiss()
+                    }
+                    .disabled(empty)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// Kleiner grauer Hinweis.
+struct CoachNote: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text).font(.subheadline).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+extension CoachEntry {
+    /// „29. Dezember, 10:42 Uhr“
+    var title: String {
+        let date = Date(timeIntervalSince1970: header.start), german = Locale(identifier: "de_AT")
+        return date.formatted(.dateTime.day().month(.wide).locale(german)) + ", " + date.formatted(.dateTime.hour().minute().locale(german)) + " Uhr"
+    }
+}
+
+#Preview {
+    NavigationStack { CoachView() }
+        .environment(AppEnvironment.preview)
+}

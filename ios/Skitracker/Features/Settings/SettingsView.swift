@@ -116,6 +116,7 @@ struct SettingsView: View {
                 row(.fusionCompare)
             }
             Section("Testen und Fehler suchen") {
+                row(.coach)
                 row(.testMode)
                 row(.replayDiagnostics)
                 row(.recordingLog)
@@ -211,6 +212,11 @@ struct SettingsView: View {
                 SettingsToggleLabel(title: "Weltkarte online", systemImage: "globe.europe.africa", tint: Theme.accent)
             }
             .accessibilityIdentifier("settings.mapOnline")
+        case .coach:
+            NavigationLink { CoachView() } label: {
+                SettingsRow(title: "KI-Technikanalyse", systemImage: "sparkles", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.coach")
         case .sensorLab:
             NavigationLink { SensorLabView() } label: {
                 SettingsRow(title: "Sensor-Labor", systemImage: "chart.xyaxis.line", tint: Theme.accent)

@@ -16,6 +16,15 @@ struct RootView: View {
         .preferredColorScheme(.light)
         .sensoryFeedback(.selection, trigger: router.tab)
         .sheet(item: Bindable(environment.crewLive).pendingInvite) { CrewJoinSheet(invite: $0) }
+        .sheet(item: Bindable(environment).openedClip) { clip in
+            NavigationStack {
+                CoachClipView(id: clip.id)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fertig") { environment.openedClip = nil } } }
+            }
+        }
+        .alert("Clip nicht geöffnet", isPresented: Binding(get: { environment.clipError != nil }, set: { if !$0 { environment.clipError = nil } })) {
+            Button("OK") {}
+        } message: { Text(environment.clipError ?? "") }
     }
 }
 

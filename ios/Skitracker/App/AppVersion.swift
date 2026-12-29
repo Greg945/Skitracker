@@ -17,11 +17,12 @@ enum AppVersion {
         return out
     }
 
-    static let number = "4.96"
-    static let build = 145
-    static let date = "28.12.2026"
+    static let number = "4.97"
+    static let build = 146
+    static let date = "29.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.97: KI-Technikanalyse zum Ausprobieren (Einstellungen → Entwickler): Einer filmt, einer fährt, Gemini vergleicht Video und Messwerte",
         "4.96: Unmögliche GPS-Werte zählen nicht mehr: Ortssprünge, falsches Tempo über mehrere Sekunden und Sprünge in der Höhe",
         "4.95: Skitag zu Strava: Unter „Teilen“ entsteht eine Datei mit Weg, Höhe und Tempo, die du bei Strava hochlädst, kostenlos und ohne Konto in der App",
         "4.94: Vollbild ist wirklich nur noch die Karte und ein Kreuz zum Schließen, auch beim Pistenplan",
