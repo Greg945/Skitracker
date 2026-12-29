@@ -1,4 +1,4 @@
-import type { Crew, Failure, SyncInput } from "./crew";
+import { MAX_PART, MAX_PARTS, type Crew, type Failure, type SyncInput } from "./crew";
 import { invitePage } from "./page";
 
 export { Crew } from "./crew";
@@ -34,6 +34,24 @@ async function readBody(request: Request, limit = MAX_BODY): Promise<Record<stri
   }
 }
 
+/** Stücke eines Clips sind Binärdaten, alles andere ist JSON. */
+async function clipPart(request: Request, crew: DurableObjectStub<Crew>, member: string, secret: string, clip: string, part: string): Promise<Response> {
+  const n = Number(part);
+  if (!ID.test(clip) || !/^\d{1,2}$/.test(part) || n >= MAX_PARTS) return error(400, "bad_request");
+  if (request.method === "GET") {
+    const result = await crew.clipPart(member, secret, clip, n);
+    if (!result.ok) return reply(result);
+    return new Response(result.data, { headers: { ...headers, "content-type": "application/octet-stream" } });
+  }
+  if (request.method !== "PUT") return error(404, "not_found");
+  // Ohne ehrliche Länge gar nicht erst einlesen
+  const length = Number(request.headers.get("content-length") ?? NaN);
+  if (!(length > 28 && length <= MAX_PART)) return error(400, "bad_request");
+  const data = await request.arrayBuffer();
+  if (data.byteLength !== length) return error(400, "bad_request");
+  return reply(await crew.putClipPart(member, secret, clip, n, data));
+}
+
 const isBlob = (v: unknown): v is string => typeof v === "string" && BLOB.test(v);
 
 /** Die Crew liegt in der EU; nur lokal (`JURISDICTION` = none) gibt es diese Bindung nicht. */
@@ -43,8 +61,8 @@ function crewStub(env: Env, id: string): DurableObjectStub<Crew> {
 }
 
 async function api(request: Request, env: Env, parts: string[]): Promise<Response> {
-  const [crewID = "", action = "", target = ""] = parts;
-  if (!ID.test(crewID) || parts.length > 3) return error(404, "not_found");
+  const [crewID = "", action = "", target = "", part] = parts;
+  if (!ID.test(crewID) || parts.length > (action === "clips" ? 4 : 3)) return error(404, "not_found");
 
   // „Authorization: Bearer <Mitglied>.<Geheimnis>“
   const [member = "", secret = "", ...rest] = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "").split(".");
@@ -53,7 +71,8 @@ async function api(request: Request, env: Env, parts: string[]): Promise<Respons
   const route = `${request.method} ${action}`;
   const ip = request.headers.get("cf-connecting-ip") ?? "local";
   const entering = route === "PUT " || route === "POST join";
-  const { success } = entering ? await env.JOIN_LIMIT.limit({ key: ip }) : await env.SYNC_LIMIT.limit({ key: `${ip}.${member}` });
+  const { success } = entering ? await env.JOIN_LIMIT.limit({ key: ip })
+    : action === "clips" ? await env.CLIP_LIMIT.limit({ key: `${ip}.${member}` }) : await env.SYNC_LIMIT.limit({ key: `${ip}.${member}` });
   if (!success) return error(429, "slow_down");
 
   const crew = crewStub(env, crewID);
@@ -61,6 +80,11 @@ async function api(request: Request, env: Env, parts: string[]): Promise<Respons
   if (route === "DELETE members") {
     return ID.test(target) ? reply(await crew.remove(member, secret, target)) : error(400, "bad_request");
   }
+  if (action === "clips" && part !== undefined) return clipPart(request, crew, member, secret, target, part);
+  if (route === "DELETE clips") {
+    return ID.test(target) ? reply(await crew.removeClip(member, secret, target)) : error(400, "bad_request");
+  }
+  if (route === "GET clips" && target === "") return reply(await crew.clips(member, secret));
   if (target !== "") return error(404, "not_found");
   const body = await readBody(request, route === "POST ratings" ? MAX_RATINGS_BODY : MAX_BODY);
   if (!body) return error(400, "bad_request");
@@ -87,6 +111,12 @@ async function api(request: Request, env: Env, parts: string[]): Promise<Respons
       const { ratings } = body;
       if (ratings !== undefined && ratings !== null && !(typeof ratings === "string" && RATINGS_BLOB.test(ratings))) return error(400, "bad_request");
       return reply(await crew.ratings(member, secret, ratings));
+    }
+    case "POST clips": {
+      const { id, to, parts: count, info } = body;
+      if (typeof id !== "string" || !ID.test(id) || typeof to !== "string" || !ID.test(to) || !isBlob(info)) return error(400, "bad_request");
+      if (typeof count !== "number" || !Number.isInteger(count) || count < 1 || count > MAX_PARTS) return error(400, "bad_request");
+      return reply(await crew.announceClip(member, secret, { id, to, parts: count, info }), 201);
     }
     default:
       return error(404, "not_found");

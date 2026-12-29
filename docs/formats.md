@@ -244,6 +244,11 @@ Die App findet sie auch mitten in einer Nachricht.
   `powder`, `icy`, `slushy`, `moguls`, `stones`, `crowded`; gilt nur am Kalendertag von `t`. Unbekanntes wird übersprungen, ohne den Rest zu verwerfen.
   Verschlüsselt höchstens 32.000 Zeichen; der Absender lässt sonst zuerst die ältesten Kommentare weg, dann die ältesten Bewertungen.
 
+**Clips** (KI-Technikanalyse, `features/ai-technique.md`): Kennung = die 16 Byte der UUID aus dem Clip-Kopf in Base64url. Das MP4 geht in Stücken von
+1 MiB (1.048.576 Byte), höchstens 64, jedes für sich verschlüsselt: `Nonce 12 | Bytes | Prüfsumme 16`, hier ohne Base64. Mitgeprüft wird
+`skitracker-crew-1|<crew>|<absender>|clip.<clip>.<n>`. `info` ist wie ein Profil verschlüsselt, Art `clip.<clip>`, Inhalt
+`{"header":{…},"size":12345678}`: `header` wie bei `.skiclip`, `size` = Länge des MP4 in Byte. Der Server löscht nach 7 Tagen, höchstens 300 Stücke je Crew.
+
 **Prüf-Datensatz** (in den Tests beider Apps, ergibt genau die zwei Beispiele oben): Crew `AQEBAQEBAQEBAQEBAQEBAQ`, Mitglied
 `AgICAgICAgICAgICAgICAg`, Schlüssel `AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`
 
@@ -259,11 +264,16 @@ position ZGVmZ2hpamtsbW5vMzmqREPYYacJW2vY4lVa0WCuZ36pVsdEieiUecmQiWr4hi7idiOrKs7
 | `PUT /v1/crews/<crew>` | `{profile}` | 201, gründet die Crew |
 | `POST /v1/crews/<crew>/invites` | – | 201 `{code, expiresIn}` |
 | `POST /v1/crews/<crew>/join` | `{code, profile}` | 200 |
-| `POST /v1/crews/<crew>/sync` | `{watching, position?, profile?}` (`position: null` löscht sie) | `{watched, members: [{id, owner, profile, position, age, ratings}]}`, `age` in s, `ratings` = Stand der Bewertungen oder null |
+| `POST /v1/crews/<crew>/sync` | `{watching, position?, profile?}` (`position: null` löscht sie) | `{watched, members: [{id, owner, profile, position, age, ratings}], clips}`, `clips` = Anzahl wartender Clips (fehlt beim alten Server), `age` in s, `ratings` = Stand der Bewertungen oder null |
 | `POST /v1/crews/<crew>/ratings` | `{ratings?}` (`null` löscht die eigenen, fehlt = nur abrufen) | `{members: [{id, ratings, version}]}`, nur wer welche hat |
+| `POST /v1/crews/<crew>/clips` | `{id, to, parts, info}` | 201 `{have: [n, …]}`, die Stücke, die schon da sind. Wiederholen ist erlaubt |
+| `PUT /v1/crews/<crew>/clips/<clip>/<n>` | Stück `n` ab 0, Binärdaten, höchstens 1 MiB + 28 Byte | 200 |
+| `GET /v1/crews/<crew>/clips` | – | `{clips: [{id, from, parts, info}]}`, nur vollständige an mich |
+| `GET /v1/crews/<crew>/clips/<clip>/<n>` | – | Binärdaten, nur für den Empfänger |
+| `DELETE /v1/crews/<crew>/clips/<clip>` | – | 200, Empfänger oder Absender |
 | `DELETE /v1/crews/<crew>/members/<mitglied>` | – | 200, sich selbst oder als Gründer andere |
 | `GET /j` | – | Webseite zur Einladung |
 
 Fehler `{"error": …}`: `bad_request` 400, `bad_credentials`/`bad_secret` 401, `not_a_member`/`not_owner` 403,
-`crew_not_found`/`not_found` 404, `crew_full`/`crew_exists`/`member_exists` 409, `invite_expired` 410, `slow_down` 429,
+`crew_not_found`/`no_recipient`/`no_clip`/`not_found` 404, `crew_full`/`crew_exists`/`member_exists`/`clip_exists`/`clips_full` 409, `invite_expired` 410, `slow_down` 429,
 `server_error` 500.

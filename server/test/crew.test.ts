@@ -1,7 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { INVITE_TTL, MAX_MEMBERS, POSITION_TTL } from "../src/crew";
+import { CLIP_TTL, INVITE_TTL, MAX_CREW_PARTS, MAX_MEMBERS, MAX_PART, MAX_PARTS, POSITION_TTL } from "../src/crew";
 
 const random = (bytes: number) => crypto.getRandomValues(new Uint8Array(bytes)).toBase64({ alphabet: "base64url", omitPadding: true });
 const blob = (text: string) => new TextEncoder().encode(text.padEnd(40, "_")).toBase64({ alphabet: "base64url", omitPadding: true });
@@ -25,6 +25,14 @@ class Phone {
   join(code: string) { return this.call("POST", "/join", { code, profile: blob(this.name) }); }
   sync(body: object = {}) { return this.call("POST", "/sync", body); }
   ratings(ratings?: string | null) { return this.call("POST", "/ratings", ratings === undefined ? {} : { ratings }); }
+  announce(id: string, to: string, parts: number) { return this.call("POST", "/clips", { id, to, parts, info: blob("info") }); }
+  async part(method: string, clip: string, n: number, data?: Uint8Array) {
+    const response = await exports.default.fetch(`https://crew.test/v1/crews/${this.crew}/clips/${clip}/${n}`, {
+      method, headers: { authorization: `Bearer ${this.id}.${this.secret}`, "cf-connecting-ip": this.ip, ...(data ? { "content-length": String(data.byteLength) } : {}) },
+      ...(data ? { body: data } : {}),
+    });
+    return { status: response.status, data: new Uint8Array(await response.arrayBuffer()) };
+  }
   remove(id: string) { return this.call("DELETE", `/members/${id}`); }
 }
 
@@ -209,6 +217,69 @@ describe("access", () => {
     const codes = [];
     for (let i = 0; i < 70; i++) codes.push((await greg.sync()).status);
     expect(codes).toContain(429);
+  });
+});
+
+describe("clips", () => {
+  const bytes = (size: number, value: number) => new Uint8Array(size).fill(value);
+
+  it("delivers a clip in pieces, only to the recipient", async () => {
+    const [greg, anna, eve] = await crewOf("Greg", "Anna", "Eve") as [Phone, Phone, Phone];
+    const id = random(16);
+    expect((await greg.announce(id, anna.id, 2)).body).toEqual({ have: [] });
+    expect((await greg.part("PUT", id, 0, bytes(MAX_PART, 1))).status).toBe(200);
+    // Noch unvollständig: Anna sieht nichts, Greg erfährt beim zweiten Anlauf, was schon da ist
+    expect((await anna.sync()).body.clips).toBe(0);
+    expect((await greg.announce(id, anna.id, 2)).body).toEqual({ have: [0] });
+    expect((await greg.part("PUT", id, 1, bytes(100, 2))).status).toBe(200);
+    expect((await anna.sync()).body.clips).toBe(1);
+    expect((await eve.sync()).body.clips).toBe(0);
+    expect((await anna.call("GET", "/clips")).body).toEqual({ clips: [{ id, from: greg.id, parts: 2, info: blob("info") }] });
+    expect((await anna.part("GET", id, 0)).data).toEqual(bytes(MAX_PART, 1));
+    expect((await anna.part("GET", id, 1)).data).toEqual(bytes(100, 2));
+    expect((await eve.part("GET", id, 0)).status).toBe(404);
+    expect((await eve.part("PUT", id, 0, bytes(100, 9))).status).toBe(404);
+    await eve.call("DELETE", `/clips/${id}`);
+    expect((await anna.sync()).body.clips).toBe(1);
+    expect((await anna.call("DELETE", `/clips/${id}`)).status).toBe(200);
+    expect((await anna.sync()).body.clips).toBe(0);
+    await runInDurableObject(stubFor(greg.crew), (_, state) => {
+      expect(state.storage.sql.exec("SELECT COUNT(*) AS n FROM clip_parts").one().n).toBe(0);
+    });
+  });
+
+  it("rejects bad pieces, strangers and too much", async () => {
+    const [greg, anna] = await crewOf("Greg", "Anna") as [Phone, Phone];
+    const id = random(16);
+    expect((await greg.announce(id, random(16), 1)).body.error).toBe("no_recipient");
+    expect((await greg.announce(id, greg.id, 1)).body.error).toBe("no_recipient");
+    expect((await greg.announce(id, anna.id, MAX_PARTS + 1)).status).toBe(400);
+    expect((await greg.part("PUT", id, 0, bytes(100, 1))).status).toBe(404);
+    expect((await greg.announce(id, anna.id, 1)).status).toBe(201);
+    expect((await anna.announce(id, greg.id, 1)).body.error).toBe("clip_exists");
+    expect((await greg.part("PUT", id, 0, bytes(MAX_PART + 1, 1))).status).toBe(400);
+    expect((await greg.part("PUT", id, 1, bytes(100, 1))).status).toBe(404);
+    for (let n = 1; n + MAX_PARTS <= MAX_CREW_PARTS; n += MAX_PARTS) expect((await greg.announce(random(16), anna.id, MAX_PARTS)).status).toBe(201);
+    expect((await greg.announce(random(16), anna.id, MAX_PARTS)).body.error).toBe("clips_full");
+  });
+
+  it("forgets clips after a week and when someone leaves", async () => {
+    const [greg, anna, eve] = await crewOf("Greg", "Anna", "Eve") as [Phone, Phone, Phone];
+    const old = random(16), left = random(16);
+    for (const [id, to] of [[old, anna.id], [left, eve.id]] as const) {
+      await greg.announce(id, to, 1);
+      await greg.part("PUT", id, 0, bytes(100, 1));
+    }
+    await eve.remove(eve.id);
+    const count = () => runInDurableObject(stubFor(greg.crew), (_, state) => state.storage.sql.exec("SELECT COUNT(*) AS n FROM clip_parts").one().n);
+    expect(await count()).toBe(1);
+    await runInDurableObject(stubFor(greg.crew), async (_, state) => {
+      state.storage.sql.exec("UPDATE clips SET at = at - ?", CLIP_TTL);
+      await state.storage.setAlarm(Date.now() + 1000);
+    });
+    expect((await anna.sync()).body.clips).toBe(0);
+    await runDurableObjectAlarm(stubFor(greg.crew));
+    expect(await count()).toBe(0);
   });
 });
 

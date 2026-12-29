@@ -19,6 +19,8 @@
     // Neue Crews und Beitritte je IP
     { "name": "JOIN_LIMIT", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } },
     // Alles andere je Mitglied bzw. IP
-    { "name": "SYNC_LIMIT", "namespace_id": "4102", "simple": { "limit": 60, "period": 60 } }
+    { "name": "SYNC_LIMIT", "namespace_id": "4102", "simple": { "limit": 60, "period": 60 } },
+    // Stücke der Clips je Mitglied
+    { "name": "CLIP_LIMIT", "namespace_id": "4103", "simple": { "limit": 120, "period": 60 } }
   ]
 }

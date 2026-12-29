@@ -7,7 +7,7 @@ ist ein eigenes Durable Object mit SQLite. Er sieht nur verschlüsselte Daten; S
 | Datei | Inhalt |
 |---|---|
 | `src/index.ts` | Wege, Anmeldung, Begrenzung der Anfragen |
-| `src/crew.ts` | Eine Crew: Mitglieder, Einladungen, letzte Position, Pisten-Bewertungen, Aufräumen |
+| `src/crew.ts` | Eine Crew: Mitglieder, Einladungen, letzte Position, Pisten-Bewertungen, Clips, Aufräumen |
 | `src/page.ts` | Webseite hinter dem Einladungslink |
 | `test/crew.test.ts` | Tests |
 
@@ -36,4 +36,5 @@ Die Adresse gehört in `CrewServer.url` (`../ios/Skitracker/Core/Crew/LiveCrew.s
 - Keine Anfrage-Protokolle, keine Analyse, keine fremden Inhalte auf der Webseite.
 - Keine Geheimnisse ins Repo. Der Server braucht keine.
 - Alte App-Versionen müssen weiter funktionieren: Felder nur ergänzen, nie umbenennen.
+- Clips (KI-Technikanalyse) warten verschlüsselt höchstens 7 Tage, je Crew höchstens 300 MiB. Gratis sind 5 GB für alle Crews zusammen.
 - Gratis-Limit: 100.000 Anfragen am Tag. 4 Leute, 7 Stunden, alle 15 s sind höchstens 6.720.

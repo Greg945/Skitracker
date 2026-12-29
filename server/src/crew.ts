@@ -11,6 +11,13 @@ export const POSITION_TTL = 24 * 3600_000;
 export const WATCH_WINDOW = 90_000;
 /** Crews, in denen sich ein Jahr niemand meldet, werden gelöscht. */
 export const CREW_TTL = 365 * 24 * 3600_000;
+/** Clips für die KI-Technikanalyse warten höchstens so lange auf den Empfänger. */
+export const CLIP_TTL = 7 * 24 * 3600_000;
+/** Ein verschlüsseltes Stück: 1 MiB Video, Nonce 12, Prüfsumme 16. Eine SQLite-Zeile fasst 2 MB. */
+export const MAX_PART = 1024 * 1024 + 28;
+export const MAX_PARTS = 64;
+/** So viele Stücke dürfen in einer Crew zusammen warten (Gratis-Tarif: 5 GB für alle Crews). */
+export const MAX_CREW_PARTS = 300;
 /** `seen` höchstens so oft schreiben (spart Schreibvorgänge). */
 const SEEN_STEP = 6 * 3600_000;
 
@@ -43,6 +50,14 @@ export interface SyncInput {
   profile?: string;
   /** Karte oder Crew-Seite ist offen. */
   watching: boolean;
+}
+
+export interface ClipView {
+  id: string;
+  from: string;
+  parts: number;
+  /** Verschlüsselt: Angaben zum Clip. */
+  info: string;
 }
 
 type MemberRow = {
@@ -80,6 +95,26 @@ export class Crew extends DurableObject<Env> {
   /** Die Bewertungen kamen später dazu; ältere Crews bekommen die Tabelle erst mit der ersten Bewertung. */
   private hasRatings(): boolean {
     return this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ratings'").toArray().length > 0;
+  }
+
+  private hasClips(): boolean {
+    return this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'clips'").toArray().length > 0;
+  }
+
+  /** Vollständige Clips, die auf dieses Mitglied warten. */
+  private waitingClips(id: string): ClipView[] {
+    if (!this.hasClips()) return [];
+    return this.sql.exec<{ id: string; from: string; parts: number; info: string }>(
+      `SELECT id, sender AS "from", parts, info FROM clips WHERE recipient = ? AND at > ?
+        AND parts = (SELECT COUNT(*) FROM clip_parts WHERE clip = clips.id) ORDER BY at, rowid`, id, Date.now() - CLIP_TTL).toArray();
+  }
+
+  private dropClips(where: string, ...values: (string | number)[]) {
+    if (!this.hasClips()) return;
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec(`DELETE FROM clip_parts WHERE clip IN (SELECT id FROM clips WHERE ${where})`, ...values);
+      this.sql.exec(`DELETE FROM clips WHERE ${where}`, ...values);
+    });
   }
 
   private allRatings(): RatingsView[] {
@@ -166,7 +201,7 @@ export class Crew extends DurableObject<Env> {
     return { ok: true };
   }
 
-  async sync(id: string, secret: string, input: SyncInput): Promise<Result<{ watched: boolean; members: MemberView[] }>> {
+  async sync(id: string, secret: string, input: SyncInput): Promise<Result<{ watched: boolean; members: MemberView[]; clips: number }>> {
     const hash = await sha256(secret);
     const row = this.authorize(id, hash);
     if ("ok" in row) return row;
@@ -197,7 +232,7 @@ export class Crew extends DurableObject<Env> {
       };
     });
     const watched = [...this.watchers].some(([w, at]) => w !== id && now - at < WATCH_WINDOW);
-    return { ok: true, watched, members };
+    return { ok: true, watched, members, clips: this.waitingClips(id).length };
   }
 
   /** Bewertungen aller Mitglieder; `mine`: string = ersetzen, null = löschen, fehlt = nur abrufen. */
@@ -216,6 +251,64 @@ export class Crew extends DurableObject<Env> {
     return { ok: true, members: this.allRatings() };
   }
 
+  /** Clip ankündigen. Wiederholt nennt die Antwort die Stücke, die schon da sind. */
+  async announceClip(id: string, secret: string, clip: { id: string; to: string; parts: number; info: string }): Promise<Result<{ have: number[] }>> {
+    const hash = await sha256(secret);
+    const row = this.authorize(id, hash);
+    if ("ok" in row) return row;
+    if (clip.to === id || !this.member(clip.to)) return fail(404, "no_recipient");
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS clips (id TEXT PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL,
+      parts INTEGER NOT NULL, info TEXT NOT NULL, at INTEGER NOT NULL)`);
+    this.sql.exec("CREATE TABLE IF NOT EXISTS clip_parts (clip TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (clip, n))");
+    const known = this.sql.exec<{ sender: string; recipient: string; parts: number }>("SELECT sender, recipient, parts FROM clips WHERE id = ?", clip.id).toArray()[0];
+    if (known) {
+      if (known.sender !== id || known.recipient !== clip.to || known.parts !== clip.parts) return fail(409, "clip_exists");
+      const have = this.sql.exec<{ n: number }>("SELECT n FROM clip_parts WHERE clip = ? ORDER BY n", clip.id).toArray().map((x) => x.n);
+      return { ok: true, have };
+    }
+    const waiting = this.sql.exec<{ n: number }>("SELECT COALESCE(SUM(parts), 0) AS n FROM clips").one().n;
+    if (waiting + clip.parts > MAX_CREW_PARTS) return fail(409, "clips_full");
+    const now = Date.now();
+    this.sql.exec("INSERT INTO clips (id, sender, recipient, parts, info, at) VALUES (?, ?, ?, ?, ?, ?)", clip.id, id, clip.to, clip.parts, clip.info, now);
+    await this.schedule(now + CLIP_TTL);
+    return { ok: true, have: [] };
+  }
+
+  async putClipPart(id: string, secret: string, clip: string, n: number, data: ArrayBuffer): Promise<Result<{}>> {
+    const hash = await sha256(secret);
+    const row = this.authorize(id, hash);
+    if ("ok" in row) return row;
+    const known = this.hasClips() ? this.sql.exec<{ parts: number }>("SELECT parts FROM clips WHERE id = ? AND sender = ?", clip, id).toArray()[0] : undefined;
+    if (!known || n >= known.parts) return fail(404, "no_clip");
+    this.sql.exec("INSERT OR REPLACE INTO clip_parts (clip, n, data) VALUES (?, ?, ?)", clip, n, data);
+    return { ok: true };
+  }
+
+  async clips(id: string, secret: string): Promise<Result<{ clips: ClipView[] }>> {
+    const hash = await sha256(secret);
+    const row = this.authorize(id, hash);
+    return "ok" in row ? row : { ok: true, clips: this.waitingClips(id) };
+  }
+
+  /** Nur der Empfänger bekommt die Stücke. */
+  async clipPart(id: string, secret: string, clip: string, n: number): Promise<Result<{ data: ArrayBuffer }>> {
+    const hash = await sha256(secret);
+    const row = this.authorize(id, hash);
+    if ("ok" in row) return row;
+    const part = this.hasClips() ? this.sql.exec<{ data: ArrayBuffer }>(
+      "SELECT data FROM clip_parts WHERE clip = ? AND n = ? AND EXISTS (SELECT 1 FROM clips WHERE id = clip AND recipient = ?)", clip, n, id).toArray()[0] : undefined;
+    return part ? { ok: true, data: part.data } : fail(404, "no_clip");
+  }
+
+  /** Angekommen (Empfänger) oder zurückgezogen (Absender). */
+  async removeClip(id: string, secret: string, clip: string): Promise<Result<{}>> {
+    const hash = await sha256(secret);
+    const row = this.authorize(id, hash);
+    if ("ok" in row) return row;
+    this.dropClips("id = ? AND (sender = ? OR recipient = ?)", clip, id, id);
+    return { ok: true };
+  }
+
   /** Sich selbst austragen; wer die Crew gegründet hat, darf auch andere entfernen. */
   async remove(id: string, secret: string, target: string): Promise<Result<{}>> {
     const hash = await sha256(secret);
@@ -224,6 +317,7 @@ export class Crew extends DurableObject<Env> {
     if (target !== id && this.ownerID() !== id) return fail(403, "not_owner");
     this.sql.exec("DELETE FROM members WHERE id = ?", target);
     if (this.hasRatings()) this.sql.exec("DELETE FROM ratings WHERE id = ?", target);
+    this.dropClips("sender = ? OR recipient = ?", target, target);
     this.watchers.delete(target);
     if (this.ownerID() === undefined) await this.wipe();
     return { ok: true };
@@ -234,12 +328,14 @@ export class Crew extends DurableObject<Env> {
     await this.ctx.storage.deleteAll();
   }
 
-  /** Räumt abgelaufene Positionen und Einladungen auf und plant den nächsten Termin. */
+  /** Räumt abgelaufene Positionen, Einladungen und Clips auf und plant den nächsten Termin. */
   async alarm() {
     if (!this.exists()) return;
     const now = Date.now();
     this.sql.exec("UPDATE members SET position = NULL, position_at = NULL WHERE position_at <= ?", now - POSITION_TTL);
     this.sql.exec("DELETE FROM invites WHERE expires <= ?", now);
+    this.dropClips("at <= ?", now - CLIP_TTL);
+    const clip = this.hasClips() ? this.sql.exec<{ at: number | null }>("SELECT MIN(at) AS at FROM clips").one().at : null;
     const t = this.sql.exec<{ seen: number | null; position: number | null; invite: number | null }>(
       `SELECT (SELECT MAX(seen_at) FROM members) AS seen, (SELECT MIN(position_at) FROM members) AS position,
               (SELECT MIN(expires) FROM invites) AS invite`).one();
@@ -248,6 +344,7 @@ export class Crew extends DurableObject<Env> {
       t.seen + CREW_TTL,
       t.position === null ? Infinity : t.position + POSITION_TTL,
       t.invite ?? Infinity,
+      clip === null ? Infinity : clip + CLIP_TTL,
     ));
   }
 }
