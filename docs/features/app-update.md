@@ -20,18 +20,19 @@ Sucht auf GitHub nach einer neueren Version und führt zur Installation.
 Jeder Push auf `main`, der eine App ändert, baut sie auf GitHub: [Android APK](https://github.com/Greg945/Skitracker/actions/workflows/android.yml),
 [iPhone IPA](https://github.com/Greg945/Skitracker/actions/workflows/ios.yml). Von Hand: „Run workflow“. Die Datei
 (`Skitracker-4.94-143.6.apk`, `Skitracker-4.97-146.ipa`) steht unten auf der Seite des Laufs unter „Artifacts“, 30 Tage lang,
-Laden nur mit GitHub-Anmeldung. Der Update-Knopf der Apps sieht sie nicht, er kennt nur Releases (nächster Abschnitt).
+Laden nur mit GitHub-Anmeldung. Der Update-Knopf der Apps sieht nur die Releases (nächster Abschnitt).
 
 Die APK trägt den Schlüssel der installierten App (Secret `ANDROID_DEBUG_KEYSTORE_BASE64`, Debug-Schlüssel vom Windows-Laptop).
 Der Lauf bricht ab, wenn der Fingerabdruck nicht mit `243ac472` beginnt. Fehlt das Secret, heißt die Datei `…-anderer-schluessel.apk`
-und lässt sich nicht als Update installieren.
+lässt sich nicht als Update installieren und wird nicht veröffentlicht.
 
 ## Neue Version veröffentlichen
-**Immer, sofort nach dem Push eines neuen iOS-Builds** (Gregs Wunsch vom 23.12.2026: „der Update-Knopf soll immer das neueste
-aktualisieren“): `ios/Tools/publish_release.py`. Das Skript baut das IPA aus dem hochgeladenen Stand von `main` in einer
-sauberen Kopie, prüft Version und Bundle-ID, lädt es hoch und kontrolliert danach, was die App sieht. Neuerungen kommen aus
-`AppVersion.changes` (Zeilen der aktuellen Versionsnummer). Anmeldung: der auf dem Mac gespeicherte Git-Zugang, er wird nie
-ausgegeben oder gespeichert. Von Hand gilt:
+**Geht von selbst** (Gregs Wunsch vom 29.12.2026): Nach dem Bau auf GitHub veröffentlicht `scripts/ci_release.py` jede Build-Nummer, die es
+noch nicht als Release gibt. Dafür reicht es, die Versionsnummer zu erhöhen und auf `main` zu pushen. **Die Releases sind öffentlich.**
+Neuerungen sind die Zeilen aus `AppVersion.changes`, die es im letzten Release noch nicht gab, ohne neue Zeile bricht der Lauf ab.
+Gleiche oder ältere Nummer: nichts passiert. Nach dem Push am Lauf nachsehen, ob beides geklappt hat.
+
+Fällt GitHub aus, geht es für iOS am Mac mit `ios/Tools/publish_release.py`. Von Hand gilt:
 
 Etikett `ios-<build>` (z. B. `ios-30`), Titel mit Versionsnummer („Skitracker 4.0 (Build 30)“), Beschreibung mit einer
 Zeile je Neuerung („- …“), Datei `Skitracker.ipa` aus `ios/Tools/build_ipa.sh`. Entwürfe und Vorabversionen zählen nicht.
@@ -45,7 +46,7 @@ Android: eigenes Etikett `android-<build>.<patch>`, immer mit Patch (`android-14
 „Neue Version laden“ lädt das APK im Browser, antippen installiert es. Versionen bis 143.5 verglichen den Patch nicht. Sie überspringen
 Etiketten mit Punkt; mit `android-14306` würden sie dauernd ein Update anzeigen. Von dort einmal von Hand aktualisieren.
 
-**Android veröffentlichen** (Gregs Wunsch vom 29.12.2026, auch für künftige Versionen): die APK aus GitHub Actions oder vom
+**Android von Hand veröffentlichen** (nur wenn der Lauf nicht geht): die APK aus GitHub Actions oder vom
 Windows-Laptop nehmen. Nur dort liegt der Schlüssel der installierten App (SHA-256 beginnt mit `243ac472`), eine APK vom Mac ließe sich nicht
 als Update installieren.
 1. APK des Laufs zum Commit laden oder am Laptop `main` holen, `:core:test` und `:app:assembleDebug`. Das APK mit `apksigner verify --print-certs` prüfen, am Redmi als Update installieren.
