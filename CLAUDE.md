@@ -99,6 +99,7 @@ Der Sync-Punkt ist immer ein Commit auf `main`. Weil beide Apps im selben Repo l
 - **GitHub Actions** baut bei jedem Push auf `main` mit Änderungen an der App (oder von Hand, „Run workflow“): `.github/workflows/android.yml`
   (`:core`-Tests und APK mit Gregs Schlüssel) und `ios.yml` (unsigniertes IPA, Xcode 26.6). Jede neue Build-Nummer
   wird dort auch gleich als Release veröffentlicht (Gregs Wunsch vom 29.12.2026), siehe `docs/features/app-update.md`.
+- **Crew-Server**: GitHub Actions (`server.yml`) testet und veröffentlicht ihn bei jeder Änderung in `server/`, siehe `server/README.md`.
 - **iOS** testen nur auf Gregs Mac (Xcode, iPhone per Kabel/WLAN), bauen dort oder über GitHub Actions. Details in `ios/CLAUDE.md`.
 - **Android**: `:core`-Tests laufen überall mit JDK 17+ (`cd android && ./gradlew :core:test`). Die App selbst
   braucht das Android-SDK (Android Studio). Details in `android/CLAUDE.md`.

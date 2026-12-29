@@ -1,0 +1,82 @@
+# Tests the crew server and publishes it to Cloudflare, see server/README.md.
+name: Crew-Server
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - '.github/workflows/server.yml'
+      - '!**/*.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: false   # never stop in the middle of a deploy
+
+jobs:
+  deploy:
+    # The Cloudflare token is only for main (public repo).
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
+
+      - name: Check Cloudflare access
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          stop() { echo "::error::Nichts veröffentlicht. $1"; exit 1; }
+          missing=()
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || missing+=(CLOUDFLARE_API_TOKEN)
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || missing+=(CLOUDFLARE_ACCOUNT_ID)
+          [ ${#missing[@]} -eq 0 ] || stop "Bei GitHub fehlt: ${missing[*]} (Settings → Secrets and variables → Actions)."
+
+          get() {   # token via stdin, never on a command line
+            printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN" |
+              curl -sS --max-time 30 --config - "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/$1"
+          }
+          ok() { jq -e '.success == true' <<< "$1" > /dev/null 2>&1; }
+
+          # The apps know one fixed address. A deploy to another account would create a second, empty server.
+          subdomain=$(get subdomain) && ok "$subdomain" ||
+            stop "Cloudflare lehnt den Zugang ab. Stimmen CLOUDFLARE_API_TOKEN (Vorlage „Edit Cloudflare Workers“) und CLOUDFLARE_ACCOUNT_ID?"
+          [ "$(jq -r .result.subdomain <<< "$subdomain")" = skitracker-crew-server ] ||
+            stop "Das ist nicht das Cloudflare-Konto mit der Adresse skitracker-crew-server.workers.dev."
+          scripts=$(get scripts) && ok "$scripts" || stop "Die Liste der Worker ließ sich nicht abrufen."
+          jq -e 'any(.result[]; .id == "skitracker-crew")' <<< "$scripts" > /dev/null ||
+            stop "In diesem Konto gibt es keinen Worker „skitracker-crew“."
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm run deploy
+
+      - name: Check that the server answers
+        run: |
+          url=https://skitracker-crew.skitracker-crew-server.workers.dev
+          curl -sS --fail --max-time 20 --retry 6 --retry-delay 5 --retry-all-errors -o /dev/null "$url/j"
+          code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$url/v1/crews/x/sync")
+          [ "$code" = 404 ] || { echo "::error::Der Server antwortet unerwartet mit $code."; exit 1; }
+          echo "### Crew-Server veröffentlicht und erreichbar (${GITHUB_SHA:0:7})" >> "$GITHUB_STEP_SUMMARY"

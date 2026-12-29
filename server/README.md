@@ -20,7 +20,7 @@ npm install
 npm test          # Tests, laufen lokal ohne Cloudflare-Konto
 npm run check     # Typen prüfen
 npm run dev       # Server auf http://localhost:8787
-npm run deploy    # veröffentlichen (vorher einmal: npx wrangler login)
+npm run deploy    # von Hand veröffentlichen (vorher einmal: npx wrangler login)
 npx wrangler tail # Fehler live ansehen
 ```
 
@@ -31,10 +31,19 @@ Die Adresse gehört in `CrewServer.url` (`../ios/Skitracker/Core/Crew/LiveCrew.s
 `CrewServer.URL` (`../android/core/src/main/kotlin/com/greg/skitracker/core/crew/LiveCrew.kt`). Sie danach nicht mehr
 ändern, sonst finden ältere App-Versionen den Server nicht.
 
+## Veröffentlichen
+
+Geht von selbst (Gregs Wunsch vom 29.12.2026): Jeder Push auf `main` mit Änderungen in `server/` startet
+[Crew-Server](https://github.com/Greg945/Skitracker/actions/workflows/server.yml) auf GitHub, von Hand über „Run workflow“.
+Der Lauf testet, prüft, dass es im Konto den Worker `skitracker-crew` unter der bekannten Adresse schon gibt, veröffentlicht und
+sieht nach, ob der Server antwortet. Schlägt etwas davon vor dem Veröffentlichen fehl, bleibt der alte Server unverändert online.
+
+Dafür liegen bei GitHub zwei Secrets: `CLOUDFLARE_API_TOKEN` (Vorlage „Edit Cloudflare Workers“) und `CLOUDFLARE_ACCOUNT_ID`.
+
 ## Regeln
 
 - Keine Anfrage-Protokolle, keine Analyse, keine fremden Inhalte auf der Webseite.
-- Keine Geheimnisse ins Repo. Der Server braucht keine.
+- Keine Geheimnisse ins Repo. Der Server braucht keine, der Zugang zum Veröffentlichen liegt nur in den GitHub-Secrets.
 - Alte App-Versionen müssen weiter funktionieren: Felder nur ergänzen, nie umbenennen.
 - Clips (KI-Technikanalyse) warten verschlüsselt höchstens 7 Tage, je Crew höchstens 300 MiB. Gratis sind 5 GB für alle Crews zusammen.
 - Gratis-Limit: 100.000 Anfragen am Tag. 4 Leute, 7 Stunden, alle 15 s sind höchstens 6.720.
