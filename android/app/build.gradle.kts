@@ -18,7 +18,7 @@ android {
         minSdk = 29
         targetSdk = 36
         // Version steht in AppVersion.kt (eine Quelle für Anzeige und Paket), siehe android/CLAUDE.md.
-        versionCode = 14304
+        versionCode = 14305
         versionName = "4.94"
         // Nur 64-Bit-Handys und der Emulator (MapLibre bringt sonst ~50 MB Bibliotheken mit).
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
@@ -62,6 +62,16 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+
+    // KI-Technikanalyse: filmen, Datenleiste ins Video rechnen, abspielen
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.video)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.androidx.media3.transformer)
+    implementation(libs.androidx.media3.effect)
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.ui)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

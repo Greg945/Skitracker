@@ -138,6 +138,9 @@ class AppContainer(val context: Context) {
         if (usesBand) it.copy(profile = PowerProfile.PRECISE, autoSave = com.greg.skitracker.core.power.PowerSettings.AutoSave()) else it
     }
 
+    /** Testfeature: KI-Technikanalyse mit Video (Entwickler). */
+    val coach by lazy { com.greg.skitracker.infrastructure.CoachService(this) }
+
     /** Tab und Unter-Seiten (Bildschirme öffnen einander, z. B. „Route starten“ springt zu Heute). */
     val router = AppRouter()
 

@@ -32,6 +32,9 @@ sealed interface Screen {
     data object Inclinometer : Screen
     data object BandTest : Screen
     data class BandRecording(val name: String) : Screen
+    data object Coach : Screen
+    data object CoachFilm : Screen
+    data class CoachClip(val id: String) : Screen
     data object ReplayDiagnostics : Screen
     data object Emergency : Screen
     data object RecordingLogs : Screen

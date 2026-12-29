@@ -42,6 +42,8 @@ enum class AppTab(@StringRes val title: Int, val icon: ImageVector) {
 class AppRouter {
     /** Notfall-Seite öffnen (Kurzbefehl). */
     var showsEmergency by androidx.compose.runtime.mutableStateOf(false)
+    /** Gerade geöffneter Clip der KI-Technikanalyse (aus WhatsApp, Dateien …). */
+    var openedClip by mutableStateOf<String?>(null)
     var tab by mutableStateOf(AppTab.Today)
     var mountainPage by mutableStateOf(MountainPage.OVERVIEW)
     var historyPage by mutableStateOf(HistoryPage.DAYS)

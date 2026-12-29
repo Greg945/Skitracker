@@ -1,0 +1,45 @@
+# KI-Technikanalyse (Testfeature)
+
+**Stand:** iOS 🟡 seit 4.97 (Build 146), geschrieben, noch nicht am Mac gebaut · Android 🟡 seit 4.94 (Build 143.5), gebaut · beide noch
+nicht am Berg und noch nie mit echtem Gemini-Schlüssel ausprobiert. Am 29.12.2026 gleichzeitig gebaut (Gregs Wunsch: Man braucht zwei Handys).
+
+## Was es tut
+Einer filmt, der andere fährt mit laufendem Skitag. Die App legt Video und Messwerte zeitlich übereinander, schickt beides an Gemini Helium
+und zeigt, was schon klappt, was man verbessern kann und welche Übung dazu passt. iPhone und Android lassen sich mischen.
+
+## Verhalten
+- **Ort:** Einstellungen → Entwickler → „KI-Technikanalyse“ (auch über die Suche der Einstellungen).
+- **Uhren:** Beim Öffnen der Seite vergleicht jedes Handy seine Uhr mit `time.google.com` (SNTP, 6 Messungen, die mit dem kürzesten Weg zählt).
+  Neu nach 5 min, gültig 24 h. Ohne Abgleich geht alles weiter, mit Hinweis.
+- **Filmen:** Kamera hinten, 1080p, 8 Mbit/s, **ohne Ton**, höchstens 60 s, mindestens 1 s, Zoom mit zwei Fingern (iOS höchstens 10-fach).
+  Beginn = kleinster Wert von „jetzt minus schon aufgenommene Zeit“ (`StartEstimator`). Der Standort der Kamera kommt nur dazu, wenn er auf 30 m stimmt.
+- **Clip weitergeben:** Teilen-Menü als Datei `.skiclip` (`../formats.md`). Als normales Video verschickt, geht die Startzeit verloren.
+  Kein Weg über den Crew-Server in dieser Testversion.
+- **Passende Abfahrt:** die mit der größten Überlappung, mindestens 2 s (bei kurzen Clips die halbe Länge). Fehlt die Fusion, wird sie gerechnet
+  (nicht am laufenden Tag). Ohne Schwungdaten (Akku-Profil unter „Technik“) bleibt das Tempo, ohne Abfahrt nur das Video.
+- **Verschieben:** Regler ±3 s in 0,1-s-Schritten, falls Video und Messwerte nicht passen. Die Zeile unter dem Video zeigt die Werte zum Bild.
+- **Angaben:** Snowboard oder Ski, vorderer Fuß, Können, Schnee, freie Notiz (höchstens 500 Zeichen). Piste, Schwierigkeit und Neigung füllt die App.
+- **Was Gemini bekommt:** Video (720 Punkte kurze Seite) mit eingerechneter Datenleiste (Zeit, Schwung, Tempo, Kurvenlage), Diagramm von Tempo und
+  Kurvenlage, Tabelle je Schwung, Kamerastandort relativ zum Fahrer, Angaben. Keine Rohdaten, keine Koordinaten, kein Name.
+  Modell `gemini-helium`, 10 Bilder/s, Denkstufe hoch, `store: false`, Antwort nach festem Schema.
+- **Zehen oder Fersen** folgt aus Kurvenrichtung und vorderem Fuß und stimmt nur, wenn man nicht switch fährt. Das steht auch in der Anfrage.
+- **Technikseite:** Fazit, „Daran arbeiten“ und „Das klappt schon“ mit Sprung zur Stelle im Video, Tipp, Quelle (Video, Messung), Sicherheit, passende Übung
+  aus dem Snowboard-Kurs, „Stimmt das?“. Eigene Messwerte stehen getrennt darunter.
+- **Schlüssel:** Jeder trägt seinen eigenen Gemini-Schlüssel ein (Google erlaubt ihn erst ab 18). Er liegt nur im Schlüsselbund bzw. Android Keystore,
+  nie in Clip, Backup, Protokoll oder Repo.
+- **Netz:** nur auf Antippen bzw. beim Öffnen dieser Seiten (Uhr). Das Video wird bei Google gleich nach der Auswertung gelöscht, auch nach
+  „Abbrechen“; klappt das nicht, löscht Google es nach 48 h.
+- **Speicher:** Clips liegen im privaten Ordner der App, nicht im Backup der Skitage.
+
+## Referenz-Code
+- iOS: `ios/Skitracker/Core/Coach/`, `Infrastructure/Coach/`, `Services/CoachService.swift`, `Features/Coach/`
+- Android: `android/core/…/core/coach/`, `android/app/…/infrastructure/Coach*.kt`, `features/coach/`
+
+## Plattform-Unterschiede
+- Beindaten der Huawei Band (Verdrehung je Schwung) gibt es nur auf Android, und nur bei verlässlichem Abgleich mit dem Band.
+- iOS filmt mit `AVCaptureSession` und rechnet mit AVFoundation und Core Image, Android mit CameraX und Media3.
+
+## Tests
+`SkitrackerTests/Coach/CoachTests.swift` und `core/src/test/…/coach/CoachTest.kt`: Uhr, Startzeit, Clip-Datei (auch ein Clip der anderen Plattform),
+Zuordnung, Anfrage, Antwort, Fehlertexte; Android dazu der ganze Ablauf gegen einen Testserver.
+Am Gerät offen: Genauigkeit der Startzeit (beide Handys filmen eine Stoppuhr), Lage der Datenleiste hochkant und quer, echte Auswertung, WhatsApp-Weg.

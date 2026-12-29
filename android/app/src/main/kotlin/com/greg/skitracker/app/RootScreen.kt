@@ -49,6 +49,9 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
         androidx.compose.runtime.LaunchedEffect(router.showsEmergency) {
             if (router.showsEmergency) { router.showsEmergency = false; if (top != Screen.Emergency) navigator.push(Screen.Emergency) }
         }
+        androidx.compose.runtime.LaunchedEffect(router.openedClip) {
+            router.openedClip?.let { id -> router.openedClip = null; navigator.push(Screen.CoachClip(id)) }
+        }
         BackHandler(enabled = top != null) { navigator.pop() }
         if (top != null) {
             Box(Modifier.fillMaxSize().background(AppColors.background).systemBarsPadding()) {
@@ -78,6 +81,9 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     Screen.Inclinometer -> com.greg.skitracker.features.sensorlab.InclinometerScreen()
                     Screen.BandTest -> com.greg.skitracker.features.debug.BandTestScreen()
                     is Screen.BandRecording -> com.greg.skitracker.features.debug.BandRecordingScreen(top.name)
+                    Screen.Coach -> com.greg.skitracker.features.coach.CoachScreen()
+                    Screen.CoachFilm -> com.greg.skitracker.features.coach.CoachFilmScreen()
+                    is Screen.CoachClip -> com.greg.skitracker.features.coach.CoachClipScreen(top.id)
                     Screen.ReplayDiagnostics -> com.greg.skitracker.features.debug.ReplayDiagnosticsScreen()
                     is Screen.Trip -> com.greg.skitracker.features.history.TripScreen(top.tripID)
                     Screen.Emergency -> com.greg.skitracker.features.safety.EmergencyScreen()

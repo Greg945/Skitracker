@@ -58,6 +58,22 @@ wie `.skireplay` und `.skimotion`. Text, eine Zeile je Paket, erste Zeile `skiba
 - Werte sind Rohwerte: Beschleunigung × 0,0023928226 = m/s², Gyroskop × 0,07085 = °/s. −32768 auf mindestens zwei Achsen = ungültig.
 - Ereignis: `#,Appzeit,Text` (`verbunden`, `getrennt` …).
 
+## Clip `.skiclip` (Version 1, seit iOS 4.97 und Android 4.94 Build 143.5)
+
+Referenz: `ios/Skitracker/Core/Coach/CoachClip.swift`, `android/core/src/main/kotlin/com/greg/skitracker/core/coach/CoachClip.kt`.
+Ein Video für die KI-Technikanalyse mit seiner Startzeit. Nacheinander: 8 Byte `SKCLIP1\n`, UInt32 little endian = Länge des Kopfs,
+Kopf als JSON (UTF-8), danach die MP4-Datei (höchstens 500 MB).
+
+| Feld | Bedeutung |
+|---|---|
+| `id` | 8 bis 64 Zeichen aus `A–Z a–z 0–9 -` |
+| `start` | Beginn des Videos, Sekunden seit 1970. Wahre Zeit, wenn `uncertainty` da ist, sonst die Uhr des filmenden Handys |
+| `duration` | Länge in s |
+| `uncertainty` | optional, Ungenauigkeit des Uhrenvergleichs in s |
+| `lat`, `lon` | optional, Standort der Kamera |
+| `filmer` | optional, Name aus dem Profil |
+| `v` | 1 |
+
 ## Trackpunkte (binär, in Speicher und Backup)
 
 Referenz: `ios/Skitracker/Core/Tracking/TrackPoint.swift` (`TrackPointCodec`).

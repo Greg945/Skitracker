@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Download
@@ -396,6 +397,7 @@ private fun DeveloperPage(open: (Page) -> Unit) {
             when { source.replayFileName != null -> "Replay"; source.walkingTest -> "Gehen"; else -> "Aus" },
         ) { open(Page.TEST) }
         NavRow("Band-Test (Huawei)", Icons.Filled.Watch, AppColors.warning, if (source.bandTest) "An" else "Aus") { nav.push(Screen.BandTest) }
+        NavRow("KI-Technikanalyse", Icons.Filled.Videocam, AppColors.warning) { nav.push(Screen.Coach) }
         NavRow("Protokolle", Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.RecordingLogs) }
     }
 }
@@ -734,6 +736,7 @@ private fun SearchResults(query: String, open: (Page) -> Unit) {
             SettingsItem.SENSOR_LAB -> NavRow(item.title, Icons.Filled.Science, AppColors.accent) { nav.push(Screen.SensorLab) }
             SettingsItem.REPLAY_DIAGNOSTICS -> NavRow(item.title, Icons.Filled.PlayArrow, AppColors.accent) { nav.push(Screen.ReplayDiagnostics) }
             SettingsItem.BAND_TEST -> NavRow(item.title, Icons.Filled.Watch, AppColors.warning) { nav.push(Screen.BandTest) }
+            SettingsItem.COACH -> NavRow(item.title, Icons.Filled.Videocam, AppColors.warning) { nav.push(Screen.Coach) }
             SettingsItem.SENSORS_LIVE -> NavRow(item.title, Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.SensorDebug) }
             SettingsItem.FUSION_COMPARE -> NavRow(item.title, Icons.Filled.CompareArrows, AppColors.accent) { nav.push(Screen.FusionCompare) }
             SettingsItem.TEST_MODE -> NavRow(item.title, Icons.Filled.Science, AppColors.warning) { open(Page.TEST) }

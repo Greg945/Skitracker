@@ -13,6 +13,9 @@
     <!-- Nur für Wetter, (abschaltbar) Online-Kartendetails und die Live-Crew. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Nur für die KI-Technikanalyse: jemanden beim Fahren filmen. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
@@ -37,6 +40,17 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="skitracker" android:host="join" />
+            </intent-filter>
+            <!-- Clip der KI-Technikanalyse (.skiclip) aus Messenger oder Dateien. Android kennt die Endung nicht, daher der allgemeine Typ. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/octet-stream" />
             </intent-filter>
             <meta-data
                 android:name="android.app.shortcuts"

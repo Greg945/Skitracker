@@ -24,6 +24,7 @@ enum class SettingsItem(val title: String, private val keywords: String, val pag
     BAROMETER("Barometer benutzen", "entwickler höhe höhenmeter luftdruck gps sensor", developer = true),
     SENSOR_LAB("Sensor-Labor", "entwickler phyphox kurven csv gyroskop beschleunigung hangneigung", developer = true),
     BAND_TEST("Band-Test (Huawei)", "entwickler armband uhr gadgetbridge schienbein zweiter sensor bewegung", developer = true),
+    COACH("KI-Technikanalyse", "entwickler video filmen gemini helium schwung lehrer fehler tipps", developer = true),
     SENSORS_LIVE("Sensoren live", "entwickler rohwerte messwerte gps barometer", developer = true),
     REPLAY_DIAGNOSTICS("Replay-Diagnose", "entwickler abspielen test", developer = true),
     FUSION_COMPARE("Fusion A/B", "entwickler vergleich gyroskop", developer = true),

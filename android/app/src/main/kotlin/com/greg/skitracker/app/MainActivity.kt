@@ -13,8 +13,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.greg.skitracker.designsystem.Format
 import com.greg.skitracker.designsystem.SkitrackerTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -60,8 +62,13 @@ class MainActivity : ComponentActivity() {
     /** Kurzbefehle (lange auf das App-Symbol drücken) und Mitteilungen. */
     private fun handle(intent: Intent?) {
         when (intent?.action) {
+            Intent.ACTION_SEND -> if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+                androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java)?.let { openClip(it) }
+            }
             // Einladungslink aus dem Browser (skitracker://join#…). Aus der App-Übersicht kommt der alte Link nochmal: überspringen.
-            Intent.ACTION_VIEW -> if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 && container.crewLive.open(intent.dataString ?: "")) {
+            Intent.ACTION_VIEW -> if (intent.data?.scheme == "content") {
+                if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) intent.data?.let { openClip(it) }
+            } else if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 && container.crewLive.open(intent.dataString ?: "")) {
                 container.router.tab = AppTab.Profile
                 container.router.profilePage = ProfilePage.CREW
             }
@@ -89,6 +96,20 @@ class MainActivity : ComponentActivity() {
             }
         }
         intent?.action = null
+    }
+
+    /** Clip der KI-Technikanalyse aus einer anderen App. */
+    private fun openClip(uri: android.net.Uri) {
+        lifecycleScope.launch {
+            try {
+                container.router.openedClip = container.coach.open(uri).id
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val text = (e as? com.greg.skitracker.core.coach.ClipFile.Broken)?.message ?: "Die Datei lässt sich nicht öffnen."
+                Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED

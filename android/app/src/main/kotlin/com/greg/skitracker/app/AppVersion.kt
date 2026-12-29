@@ -11,8 +11,8 @@ object AppVersion {
     const val NUMBER = "4.94"
     const val BUILD = 143
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 4
-    const val DATE = "28.12.2026"
+    const val PATCH = 5
+    const val DATE = "29.12.2026"
 
     /** Neuerungen einer Version. */
     data class Release(val version: String, val changes: List<String>)
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.94: KI-Technikanalyse zum Ausprobieren (Einstellungen → Entwickler): Einer filmt, einer fährt, Gemini vergleicht Video und Messwerte",
         "4.94: Band-Test: ruhiger Stand wird besser gemittelt, „Heute“ zeigt das Profil „Maximal“ an, solange der Test an ist",
         "4.94: Band-Test erkennt selbst, wie das Band am Bein sitzt, und nennt die Verzögerung ehrlicher",
         "4.94: Einstellungen → Entwickler → Band-Test: Handy und Huawei Band gleichzeitig aufzeichnen und vergleichen (zum Ausprobieren)",
