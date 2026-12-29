@@ -19,7 +19,7 @@ Sucht auf GitHub nach einer neueren Version und führt zur Installation.
 ## Fertige Dateien aus GitHub Actions
 Jeder Push auf `main`, der eine App ändert, baut sie auf GitHub: [Android APK](https://github.com/Greg945/Skitracker/actions/workflows/android.yml),
 [iPhone IPA](https://github.com/Greg945/Skitracker/actions/workflows/ios.yml). Von Hand: „Run workflow“. Die Datei
-(`Skitracker-4.94-143.6.apk`, `Skitracker-4.97-146.ipa`) steht unten auf der Seite des Laufs unter „Artifacts“, 30 Tage lang,
+(`Skitracker-4.94-143.6.apk`, `Skitracker-4.97-146.ipa`) steht unten auf der Seite des Laufs unter „Artifacts“, 3 Tage lang,
 Laden nur mit GitHub-Anmeldung. Der Update-Knopf der Apps sieht nur die Releases (nächster Abschnitt).
 
 Die APK trägt den Schlüssel der installierten App (Secret `ANDROID_DEBUG_KEYSTORE_BASE64`, Debug-Schlüssel vom Windows-Laptop).

@@ -56,7 +56,7 @@ jobs:
           path: ${{ steps.ipa.outputs.path }}
           archive: false   # plain .ipa instead of a zip
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3   # released builds stay in the releases
 
   # Every new build number becomes a public release, so the update button in the app finds it.
   release:
