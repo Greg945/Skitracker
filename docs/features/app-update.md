@@ -16,6 +16,16 @@ Sucht auf GitHub nach einer neueren Version und führt zur Installation.
 - Verglichen wird nur die Build-Nummer, auf Android seit 143.6 mit Patch (143.6 ist neuer als 143.5). Es zählen nur Dateien aus dem eigenen Repo auf github.com.
 - Es geht nichts über den Nutzer hinaus. Kein Zugangsschlüssel in der App, das Repo ist öffentlich.
 
+## Fertige Dateien aus GitHub Actions
+Jeder Push auf `main`, der eine App ändert, baut sie auf GitHub: [Android APK](https://github.com/Greg945/Skitracker/actions/workflows/android.yml),
+[iPhone IPA](https://github.com/Greg945/Skitracker/actions/workflows/ios.yml). Von Hand: „Run workflow“. Die Datei
+(`Skitracker-4.94-143.6.apk`, `Skitracker-4.97-146.ipa`) steht unten auf der Seite des Laufs unter „Artifacts“, 30 Tage lang,
+Laden nur mit GitHub-Anmeldung. Der Update-Knopf der Apps sieht sie nicht, er kennt nur Releases (nächster Abschnitt).
+
+Die APK trägt den Schlüssel der installierten App (Secret `ANDROID_DEBUG_KEYSTORE_BASE64`, Debug-Schlüssel vom Windows-Laptop).
+Der Lauf bricht ab, wenn der Fingerabdruck nicht mit `243ac472` beginnt. Fehlt das Secret, heißt die Datei `…-anderer-schluessel.apk`
+und lässt sich nicht als Update installieren.
+
 ## Neue Version veröffentlichen
 **Immer, sofort nach dem Push eines neuen iOS-Builds** (Gregs Wunsch vom 23.12.2026: „der Update-Knopf soll immer das neueste
 aktualisieren“): `ios/Tools/publish_release.py`. Das Skript baut das IPA aus dem hochgeladenen Stand von `main` in einer
@@ -35,9 +45,10 @@ Android: eigenes Etikett `android-<build>.<patch>`, immer mit Patch (`android-14
 „Neue Version laden“ lädt das APK im Browser, antippen installiert es. Versionen bis 143.5 verglichen den Patch nicht. Sie überspringen
 Etiketten mit Punkt; mit `android-14306` würden sie dauernd ein Update anzeigen. Von dort einmal von Hand aktualisieren.
 
-**Android veröffentlichen** (Gregs Wunsch vom 29.12.2026, auch für künftige Versionen): nur vom Windows-Laptop, denn nur dort liegt der
-Schlüssel der installierten App (SHA-256 beginnt mit `243ac472`). Ein APK aus der Cloud oder vom Mac ließe sich nicht als Update installieren.
-1. `main` holen, `:core:test` und `:app:assembleDebug`, das APK mit `apksigner verify --print-certs` prüfen, am Redmi als Update installieren.
+**Android veröffentlichen** (Gregs Wunsch vom 29.12.2026, auch für künftige Versionen): die APK aus GitHub Actions oder vom
+Windows-Laptop nehmen. Nur dort liegt der Schlüssel der installierten App (SHA-256 beginnt mit `243ac472`), eine APK vom Mac ließe sich nicht
+als Update installieren.
+1. APK des Laufs zum Commit laden oder am Laptop `main` holen, `:core:test` und `:app:assembleDebug`. Das APK mit `apksigner verify --print-certs` prüfen, am Redmi als Update installieren.
 2. Als `Skitracker.apk` hochladen: `gh release create android-<build>.<patch> Skitracker.apk --draft --latest=false --target <commit>
    --title "Skitracker 4.94 für Android (Build 143.6)" --notes-file …`, eine Zeile je Neuerung („- …“).
 3. Größe und SHA-256 am Entwurf vergleichen, dann `gh release edit <etikett> --draft=false --latest=false`.

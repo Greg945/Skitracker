@@ -94,7 +94,11 @@ Der Sync-Punkt ist immer ein Commit auf `main`. Weil beide Apps im selben Repo l
 
 ## Auf welchem Rechner was geht
 
-- **iOS** bauen und testen nur auf Gregs Mac (Xcode, iPhone per Kabel/WLAN). Details in `ios/CLAUDE.md`.
+- **GitHub Actions** baut bei jedem Push auf `main` mit Änderungen an der App (oder von Hand, „Run workflow“): `.github/workflows/android.yml`
+  (`:core`-Tests und APK mit Gregs Schlüssel) und `ios.yml` (unsigniertes IPA, Xcode 26.6). Die Dateien hängen 30 Tage am Lauf.
+  Veröffentlicht wird dort nichts, siehe `docs/features/app-update.md`.
+- **iOS** testen nur auf Gregs Mac (Xcode, iPhone per Kabel/WLAN), bauen dort oder über GitHub Actions. Details in `ios/CLAUDE.md`.
 - **Android**: `:core`-Tests laufen überall mit JDK 17+ (`cd android && ./gradlew :core:test`). Die App selbst
   braucht das Android-SDK (Android Studio). Details in `android/CLAUDE.md`.
-- Ein Agent in der Cloud kann Doku, Kotlin-Logik und Sync-Vorbereitung machen; Xcode-Builds brauchen den Mac.
+- Ein Agent in der Cloud kann Doku, Kotlin-Logik und Sync-Vorbereitung machen und nach dem Push am GitHub-Lauf sehen, ob die
+  iOS-App kompiliert. Tests am iPhone brauchen den Mac.
