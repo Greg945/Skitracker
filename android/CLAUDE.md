@@ -52,6 +52,8 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   echten Band zu Hause geprüft (143.2, 83 s, keine Lücken); 143.3 erkennt den Sitz am Bein selbst. Auf der Piste noch offen.
 - 29.12.2026: **KI-Technikanalyse** als Testfeature (4.94, Patch 5, `docs/features/ai-technique.md`), gleichzeitig mit iOS 4.97. Neu: CameraX und Media3 (beide AndroidX).
   Build und `:core`-Tests in der Cloud grün, noch auf keinem Handy und noch nie mit echtem Gemini-Schlüssel ausprobiert.
+- 29.12.2026: **Huawei Band als Anzeige** (4.94, Patch 9, `docs/features/band-display.md`): zweiter Modus neben dem Band-Test, Live-Werte per
+  Broadcast an „Gadgetbridge IMU“, Tasten blättern. Am echten Band noch nicht geprüft.
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 

@@ -23,6 +23,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -33,6 +36,7 @@ import kotlinx.coroutines.launch
 class TrackingForegroundService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var updater: Job? = null
+    private var band: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -77,6 +81,10 @@ class TrackingForegroundService : Service() {
                     }
                 }
             }
+        }
+        // Huawei Band als Anzeige: der Schalter wirkt auch mitten im Skitag
+        if (band == null) band = scope.launch(Dispatchers.Default) {
+            container.settings.source.map { it.bandDisplay }.distinctUntilChanged().collectLatest { on -> if (on) container.bandDisplay.run() }
         }
         return START_STICKY
     }

@@ -136,6 +136,40 @@ class DayStoreTest {
         assertEquals(log.header.expected!!.lifts, summary.lifts.size)
         assertEquals(TrackingSession.State.IDLE, session.live.value.state)
     }
+
+    /** Das Band am Handgelenk braucht frische Werte, obwohl die App im Hintergrund nichts veröffentlicht. */
+    @Test
+    fun bandValuesAreFreshInTheBackground() = runBlocking<Unit> {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val log = Fixtures.replay("ischgl_hard_day.skireplay")
+        val fed = CompletableDeferred<Unit>()
+        val source = object : com.greg.skitracker.core.sensors.SensorSource {
+            override val name = "Test"
+            override val isAvailable = true
+            override fun events() = kotlinx.coroutines.flow.flow {
+                for (e in log.entries) emit(e.event)
+                fed.complete(Unit)
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        var clock = log.header.startDate + log.duration
+        val session = TrackingSession(DayStore(tempDir()), scope, { listOf(source) }, now = { clock })
+        session.isUIVisible = false
+        assertNull(session.bandValues())
+        session.start()
+        withTimeout(60_000) {
+            fed.await()
+            // Zwischen Quelle und Sitzung liegt ein Puffer
+            while (session.latestLocation()?.first?.timestamp != log.entries.last { it.event is com.greg.skitracker.core.sensors.SensorEvent.Location }.event.timestamp) kotlinx.coroutines.delay(10)
+        }
+        clock += TrackingSession.BAND_DETECTION_INTERVAL
+        val v = assertNotNull(session.bandValues(live = false))
+        scope.cancel()
+        assertEquals(log.header.expected!!.runs, v.runs)
+        assertTrue(v.topSpeed > 5 && v.distance > 1_000 && v.descent > 100)
+        assertNotNull(v.run)
+    }
+
     /** Gondel ins Tal und Heimfahrt im Auto sind kein Skifahren; zweimal speichern ändert nichts mehr (wie iOS 4.16). */
     @Test
     fun dayTotalsCountOnlySkiing() {

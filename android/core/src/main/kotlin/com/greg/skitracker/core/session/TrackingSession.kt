@@ -319,6 +319,34 @@ class TrackingSession(
         com.greg.skitracker.core.tracking.LockScreenPace.Value(speed, (m.maxSpeed * 3.6).roundToInt(), activity == "run", activity) to latestLocation?.timestamp
     }
 
+    /** Werte für den Anzeigemodus des Huawei Bands, auch im Hintergrund frisch; null ohne Aufzeichnung. [live]: echte Sensoren (die Zeiten
+     *  eines Replays sagen nichts über das Alter). `place` ist hier der `groupKey`, den Titel kennt die App. */
+    fun bandValues(live: Boolean = true): com.greg.skitracker.core.band.BandValues? = synchronized(lock) {
+        if (state != State.RECORDING) return null
+        val t = now()
+        // Mit offener App hält publish() die Abschnitte aktuell
+        if (t - lastDetection >= BAND_DETECTION_INTERVAL) refreshDetection(t)
+        val m = engine.metrics
+        val summary = DaySummary(segments)
+        val isSki = mode == TrackingMode.SKI
+        val lift = liftStatus
+        val age = latestLocation?.let { t - it.timestamp }
+        val activity = when {
+            lift != null || policy.state == PowerPolicy.State.LIFT -> com.greg.skitracker.core.band.BandValues.Activity.LIFT
+            age == null || live && policy.state == PowerPolicy.State.MOVING && age > com.greg.skitracker.core.band.BandValues.NO_GPS_AFTER ->
+                com.greg.skitracker.core.band.BandValues.Activity.NO_GPS
+            policy.state == PowerPolicy.State.STATIONARY || m.currentSpeed * 3.6 < 3 -> com.greg.skitracker.core.band.BandValues.Activity.PAUSE
+            else -> com.greg.skitracker.core.band.BandValues.Activity.RUN
+        }
+        com.greg.skitracker.core.band.BandValues(
+            activity, m.currentSpeed, summary.runs.maxOfOrNull { it.maxSpeed } ?: m.maxSpeed,
+            distance = if (isSki) summary.runDistance else m.distance,
+            descent = if (isSki) summary.runs.sumOf { it.descent } else m.descent,
+            runs = summary.runs.size, run = summary.runs.lastOrNull(), altitude = m.currentAltitude,
+            place = lift?.key ?: currentPiste, liftFraction = lift?.fraction, liftRemaining = lift?.remaining,
+        )
+    }
+
     /** Pisten der fertigen Abfahrten während der Aufnahme; die laufende bleibt offen (wie iOS). */
     suspend fun matchFinishedRuns(known: Map<Double, DayAnalyzer.FinishedRun>, resort: Resort): Map<Double, DayAnalyzer.FinishedRun> {
         val (points, segments) = synchronized(lock) {
@@ -806,16 +834,19 @@ class TrackingSession(
         return true
     }
 
+    /** Abschnitte, Lift und Piste bis jetzt neu bestimmen. */
+    private fun refreshDetection(t: Time) {
+        segments = detectSegments()
+        liftStatus = if (mode == TrackingMode.SKI) liftProgress?.status(dayPoints, segments) else null
+        currentPiste = if (mode == TrackingMode.SKI && liftStatus == null) pisteMatcher?.currentPiste(dayPoints, segments) else null
+        lastDetection = t
+        trackRevision++
+    }
+
     private fun publish() {
         val t = now()
         lastPublish = t
-        if (state == State.RECORDING && t - lastDetection >= DETECTION_INTERVAL) {
-            segments = detectSegments()
-            liftStatus = if (mode == TrackingMode.SKI) liftProgress?.status(dayPoints, segments) else null
-            currentPiste = if (mode == TrackingMode.SKI && liftStatus == null) pisteMatcher?.currentPiste(dayPoints, segments) else null
-            lastDetection = t
-            trackRevision++
-        }
+        if (state == State.RECORDING && t - lastDetection >= DETECTION_INTERVAL) refreshDetection(t)
         if (state != State.RECORDING) liftStatus = null
         _live.value = Live(
             state = state, metrics = engine.metrics.copy(), lastAccuracy = latestAccuracy,
@@ -857,6 +888,8 @@ class TrackingSession(
         const val FALL_ANSWER_TIME = 90.0
         /** Live-Erkennung höchstens so oft, s. */
         const val DETECTION_INTERVAL = 3.0
+        /** Dasselbe für das Band am Handgelenk, solange die App im Hintergrund ist, s (spart Akku). */
+        const val BAND_DETECTION_INTERVAL = 10.0
         /** Nach dem Anhalten so oft (s) nachsehen, ob die Abfahrt zu Ende ist, und wie oft höchstens. */
         const val FINISH_DELAY = 20.0
         const val FINISH_TRIES = 12

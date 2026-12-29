@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -92,6 +93,7 @@ import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.ValueRow
 import com.greg.skitracker.designsystem.pressable
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -107,8 +109,8 @@ private val chestColor = Color(0xFF2A6FDB)
 private val legColor = Color(0xFFE35D00)
 
 /**
- * Entwickler → Band-Test: Handy (Brust) und Huawei Band (Bein) gleichzeitig aufzeichnen und prüfen, was die Daten taugen.
- * Nur zum Ausprobieren, die normale Auswertung der Skitage nutzt nichts davon.
+ * Entwickler → Huawei Band, mit zwei Modi. Anzeige: Das Band am Handgelenk zeigt die Live-Werte. Sensor (Band-Test): Handy (Brust)
+ * und Band (Bein) gleichzeitig aufzeichnen und prüfen, was die Daten taugen. Nur zum Ausprobieren, die normale Auswertung der Skitage nutzt nichts davon.
  */
 @Composable
 fun BandTestScreen() {
@@ -134,15 +136,22 @@ fun BandTestScreen() {
         }
     }
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Band-Test", onBack = { nav.pop() })
+        ScreenHeader("Huawei Band", onBack = { nav.pop() })
         PageScroll(spacing = Spacing.m) {
-            AppCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Band mit aufzeichnen", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
-                    Switch(source.bandTest, { on -> c.settings.updateSource { it.copy(bandTest = on) } }, enabled = !live.isRecording)
-                }
-                Note("Solange das an ist, speichert jeder Skitag auch das Band. Dabei gilt immer das Profil „Maximal“, der Akku von Handy und Band hält also kürzer.")
-            }
+            val mode = if (source.bandTest) BandMode.SENSOR else if (source.bandDisplay) BandMode.DISPLAY else BandMode.OFF
+            // Der Sensor-Modus lässt sich nicht mitten in einer Aufnahme an- oder ausschalten, die Anzeige schon
+            val locked = live.isRecording && source.bandTest
+            GroupPicker(mode, BandMode.entries.map { it to it.title }, { new ->
+                if (new != mode && !locked && !(live.isRecording && new == BandMode.SENSOR))
+                    c.settings.updateSource { it.copy(bandTest = new == BandMode.SENSOR, bandDisplay = new == BandMode.DISPLAY) }
+            })
+            Note(when (mode) {
+                BandMode.OFF -> "Sensor: Band am Schienbein, seine Bewegungsdaten werden mit aufgezeichnet. Anzeige: Band am Handgelenk, es zeigt die Werte vom Handy."
+                BandMode.SENSOR -> "Solange das an ist, speichert jeder Skitag auch das Band. Dabei gilt immer das Profil „Maximal“, der Akku von Handy und Band hält also kürzer."
+                BandMode.DISPLAY -> "Das Band zeigt während des Skitags Tempo, Höchsttempo, Strecke und Status. Es misst nichts, dein Akku-Profil bleibt, wie es ist."
+            })
+            if (live.isRecording && mode != BandMode.DISPLAY) Note("Der Sensor-Modus lässt sich erst nach dem Skitag umschalten.")
+            if (mode == BandMode.DISPLAY) DisplayMode(live.isRecording)
             if (source.bandTest) {
                 if (source.replayFileName != null) Banner("Im Testmodus ist ein Replay als Datenquelle gewählt. Dann wird kein Band aufgezeichnet.")
                 StatusCard(status, live.isRecording)
@@ -159,8 +168,8 @@ fun BandTestScreen() {
                     Step(6, "Zum Schluss noch einmal hüpfen und beenden.")
                 }
             }
-            SectionTitle("Aufnahmen")
-            if (files.isEmpty()) Note("Noch keine Aufnahme mit Band.")
+            if (source.bandTest || files.isNotEmpty()) SectionTitle("Aufnahmen")
+            if (files.isEmpty()) { if (source.bandTest) Note("Noch keine Aufnahme mit Band.") }
             else AppCard(padding = Spacing.m) {
                 for (f in files) Row(
                     Modifier.fillMaxWidth().pressable { nav.push(Screen.BandRecording(f.nameWithoutExtension)) }.padding(vertical = Spacing.s),
@@ -172,6 +181,57 @@ fun BandTestScreen() {
                 }
             }
         }
+    }
+}
+
+private enum class BandMode(val title: String) { OFF("Aus"), SENSOR("Sensor"), DISPLAY("Anzeige") }
+
+/** Band am Handgelenk: Stand, Testwerte für zu Hause, Belegung von Zifferblatt und Tasten. */
+@Composable
+private fun DisplayMode(recording: Boolean) {
+    val c = LocalContext.current.container
+    val status by c.bandDisplay.status.collectAsState()
+    val scope = rememberCoroutineScope()
+    var test by remember { mutableStateOf<Job?>(null) }
+    val installed = remember { c.bandDisplay.isInstalled }
+    if (!installed) Banner("„Gadgetbridge IMU“ ist auf diesem Handy nicht installiert. Ohne sie kommt am Band nichts an.")
+    AppCard {
+        Text(
+            when { status.testing -> "Schickt Testwerte …"; status.sending -> "Schickt Live-Werte"; else -> "Startet mit dem Skitag" },
+            fontWeight = FontWeight.Bold, color = AppColors.textPrimary,
+        )
+        ValueRow("Letzte Taste vom Band", status.lastInput ?: "–")
+        Note("Ob die Werte ankommen, siehst du nur am Band selbst.")
+    }
+    if (!recording) SecondaryButton(
+        if (status.testing) "Test beenden" else "Eine Minute Testwerte schicken", Modifier.fillMaxWidth(),
+        if (status.testing) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+    ) {
+        if (status.testing) test?.cancel() else test = scope.launch(Dispatchers.Default) { c.bandDisplay.test() }
+    }
+    LaunchedEffect(recording) { if (recording) test?.cancel() }
+    AppCard {
+        SectionTitle("Das zeigt das Band")
+        ValueRow("Zahlenrad", "Tempo")
+        ValueRow("Maximum", "Höchsttempo")
+        ValueRow("Strecke", "km auf Ski")
+        ValueRow("Status", "Abfahrt, Lift, Pause")
+        ValueRow("Balken (Musik)", "Tempo, im Lift der Weg")
+        Note("Seiten in der Musik-Ansicht: Jetzt, letzte Abfahrt, Tag, Höhe und Handy-Akku. Mit laufender Navi kommt der nächste Schritt dazu.")
+    }
+    AppCard {
+        SectionTitle("Tasten in der Musik-Ansicht")
+        ValueRow("Vor / Zurück", "Seite wechseln")
+        ValueRow("Play/Pause", "Erste Seite")
+        ValueRow("Lauter / Leiser", "Noch frei")
+        Note("Solange Skitracker dort Text zeigt, steuern die Tasten nicht deine Musik.")
+    }
+    AppCard {
+        SectionTitle("So richtest du es ein")
+        Step(1, "In „Gadgetbridge IMU“ das Band verbinden. Huawei Health darf nicht verbunden sein.")
+        Step(2, "Am Band das Zifferblatt „ski-rad“ wählen.")
+        Step(3, "Beide Apps in den Android-Einstellungen vom Akkusparen ausnehmen.")
+        Note("Das Zahlenrad bewegt sich erst ab 200 Schritten am Tag.")
     }
 }
 

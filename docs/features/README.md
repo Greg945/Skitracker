@@ -40,6 +40,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Entwickler-Werkzeuge](developer-tools.md) | ✅ | ✅ |
 | [KI-Technikanalyse mit Video](ai-technique.md), zum Testen | 🟡 | 🟡 |
 | [Band-Test (Huawei Band)](band-test.md), nur zum Testen | ➖ | ✅ |
+| [Huawei Band als Anzeige](band-display.md) | ➖ | ✅ |
 | [Einstellungen durchsuchen](settings-search.md) | ✅ | ✅ |
 | [Design „Kobalt & Violett“](design-kobalt-violett.md), iOS seit 4.86 in den Farben „Plakat 1936“ (kräftiger seit 4.87, leichte Verläufe seit 4.88) | ✅ | ✅ |
 | [Navigation auf der Piste](navigation.md) | ✅ | ✅ |

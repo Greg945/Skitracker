@@ -396,7 +396,7 @@ private fun DeveloperPage(open: (Page) -> Unit) {
             "Testmodus", Icons.Filled.Science, AppColors.warning,
             when { source.replayFileName != null -> "Replay"; source.walkingTest -> "Gehen"; else -> "Aus" },
         ) { open(Page.TEST) }
-        NavRow("Band-Test (Huawei)", Icons.Filled.Watch, AppColors.warning, if (source.bandTest) "An" else "Aus") { nav.push(Screen.BandTest) }
+        NavRow("Huawei Band", Icons.Filled.Watch, AppColors.warning, if (source.bandTest) "Sensor" else if (source.bandDisplay) "Anzeige" else "Aus") { nav.push(Screen.BandTest) }
         NavRow("KI-Technikanalyse", Icons.Filled.Videocam, AppColors.warning) { nav.push(Screen.Coach) }
         NavRow("Protokolle", Icons.Filled.Sensors, AppColors.accent) { nav.push(Screen.RecordingLogs) }
     }

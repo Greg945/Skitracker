@@ -130,6 +130,9 @@ class AppContainer(val context: Context) {
     /** Band-Test (Entwickler): Bewegungsdaten eines Huawei Band aus „Gadgetbridge IMU“ auf diesem Handy. */
     val band = com.greg.skitracker.core.band.BandLink(scope, log = { recordingLog.add("BAND", it) })
 
+    /** Huawei Band am Handgelenk: zeigt die Live-Werte und schickt Tasten zurück. */
+    val bandDisplay by lazy { com.greg.skitracker.infrastructure.BandDisplayService(context, this) }
+
     /** Band-Test an und echte Sensoren (ein Replay hat kein Band). */
     val usesBand: Boolean get() = settings.source.value.let { it.bandTest && it.replayFileName == null }
 

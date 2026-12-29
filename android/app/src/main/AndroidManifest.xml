@@ -18,6 +18,11 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Huawei Band als Anzeige: Live-Werte per Broadcast an diese App. -->
+    <queries>
+        <package android:name="nodomain.freeyourgadget.gadgetbridge.imu" />
+    </queries>
+
     <application
         android:name=".app.SkitrackerApp"
         android:allowBackup="false"

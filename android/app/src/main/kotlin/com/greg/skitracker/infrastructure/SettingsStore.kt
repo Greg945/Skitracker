@@ -24,6 +24,8 @@ data class SourceSettings(
     val walkingTest: Boolean = false,
     /** Band-Test: ein Huawei Band am Bein mit aufzeichnen (über „Gadgetbridge IMU“); gilt mit dem Profil „Maximal“. */
     val bandTest: Boolean = false,
+    /** Huawei Band am Handgelenk als Anzeige der Live-Werte. Schließt [bandTest] aus: Am Arm sagen die Sensordaten wenig. */
+    val bandDisplay: Boolean = false,
     /** Band-Test: Das Display zeigt nach hinten, vorne und hinten sind vertauscht. */
     val bandFlipped: Boolean = false,
     /** Karte: Online-Details außerhalb der Offline-Daten. */

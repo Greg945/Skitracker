@@ -600,7 +600,7 @@ fun MaximumTodayToggle() {
         Icon(Icons.Filled.GpsFixed, null, tint = AppColors.ink, modifier = Modifier.size(18.dp))
         Column(Modifier.weight(1f)) {
             Text("Maximal für heute", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-            Text(if (band) "Fest an, solange der Band-Test an ist" else if (on) "Höchste Genauigkeit bis zum Ende des Skitags" else "Profil „${power.profile.title}“", fontSize = 12.sp, color = AppColors.textSecondary)
+            Text(if (band) "Fest an, solange das Huawei Band als Sensor läuft" else if (on) "Höchste Genauigkeit bis zum Ende des Skitags" else "Profil „${power.profile.title}“", fontSize = 12.sp, color = AppColors.textSecondary)
         }
         Switch(on, { v ->
             c.settings.updatePower { it.copy(maximumForDay = if (v) PowerSettings.nowSeconds() else null) }
