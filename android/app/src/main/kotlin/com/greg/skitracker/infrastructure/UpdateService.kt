@@ -31,7 +31,7 @@ class UpdateService(context: Context) {
         val text = withContext(Dispatchers.IO) { httpGet(AppRelease.FEED) }
         val latest = text?.let { runCatching { AppRelease.latest(it) }.getOrNull() }
         prefs.edit().putLong("checked", now.toLong()).apply()
-        val newer = if (text == null) s.newer else latest?.takeIf { it.build > AppVersion.BUILD }
+        val newer = if (text == null) s.newer else latest?.takeIf { it.code > AppRelease.code(AppVersion.BUILD, AppVersion.PATCH) }
         _state.value = State(newer = newer, checking = false, checked = now, failed = text == null)
     }
 

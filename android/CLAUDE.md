@@ -134,5 +134,6 @@ app/    com.greg.skitracker.app            Einstieg (SkitrackerApp/AppContainer)
 
 ## Offene Fragen an Greg
 
-- Signaturschlüssel: Wo wird die APK für den Alltag gebaut (Android Studio auf Windows oder Mac)? Dort einen
-  Release-Schlüssel anlegen und sicher aufbewahren; ein Debug-Build reicht zum Ausprobieren.
+- Signaturschlüssel: Die Alltags-APK kommt seit 29.12.2026 vom Windows-Laptop und liegt in den GitHub-Releases
+  (`../docs/features/app-update.md`). Sie ist ein Debug-Build mit dem Debug-Schlüssel dieses Laptops. Ein eigener Release-Schlüssel
+  ginge nur mit Deinstallieren (vorher Backup).

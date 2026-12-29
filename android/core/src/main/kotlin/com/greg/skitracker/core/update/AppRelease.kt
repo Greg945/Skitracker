@@ -12,10 +12,12 @@ import java.time.Instant
 
 /**
  * Eine veröffentlichte Version auf GitHub (Repo der App, „Releases“), wie `AppRelease.swift`. Das Etikett heißt
- * `android-<build>`, z. B. `android-28`; die Datei ist das APK.
+ * `android-<build>.<patch>`, z. B. `android-143.6`; die Datei ist das APK. Der Punkt steht immer dabei: Versionen bis
+ * 143.5 verglichen den Patch nicht und überspringen solche Etiketten, statt dauernd ein Update anzuzeigen.
  */
 data class AppRelease(
     val build: Int,
+    val patch: Int,
     /** „0.9“ */
     val number: String,
     val notes: List<String>,
@@ -25,14 +27,20 @@ data class AppRelease(
     /** Größe in Byte. */
     val size: Long?,
 ) {
+    /** Wie `versionCode`: Build × 100 + Patch. */
+    val code: Int get() = code(build, patch)
+
     companion object {
         const val TAG_PREFIX = "android-"
-        const val FEED = "https://api.github.com/repos/Greg945/Skitracker/releases?per_page=20"
+        const val FEED = "https://api.github.com/repos/Greg945/Skitracker/releases?per_page=100"
+        private val tagPattern = Regex(Regex.escape(TAG_PREFIX) + "(\\d{1,6})\\.(\\d{1,2})")
         private val numberPattern = Regex("\\d+(\\.\\d+)+")
+
+        fun code(build: Int, patch: Int) = build * 100 + patch
 
         /** Neueste Android-Version aus der Antwort von GitHub; null, wenn es noch keine gibt. */
         fun latest(text: String): AppRelease? =
-            (Json.parseToJsonElement(text) as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let(::of) }?.maxByOrNull { it.build }
+            (Json.parseToJsonElement(text) as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let(::of) }?.maxByOrNull { it.code }
 
         private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
@@ -40,8 +48,7 @@ data class AppRelease(
             if ((raw["draft"] as? JsonPrimitive)?.booleanOrNull == true) return null
             if ((raw["prerelease"] as? JsonPrimitive)?.booleanOrNull == true) return null
             val tag = raw.str("tag_name") ?: return null
-            if (!tag.startsWith(TAG_PREFIX)) return null
-            val build = tag.removePrefix(TAG_PREFIX).toIntOrNull() ?: return null
+            val (build, patch) = tagPattern.matchEntire(tag)?.destructured?.let { (b, p) -> b.toInt() to p.toInt() } ?: return null
             // Nur Dateien aus dem eigenen Repo
             val asset = (raw["assets"] as? JsonArray)?.mapNotNull { it as? JsonObject }?.firstOrNull { a ->
                 val url = a.str("browser_download_url") ?: return@firstOrNull false
@@ -53,6 +60,7 @@ data class AppRelease(
             }
             return AppRelease(
                 build = build,
+                patch = patch,
                 number = raw.str("name")?.let { numberPattern.find(it)?.value } ?: "Build $build",
                 notes = notes,
                 published = raw.str("published_at")?.let { runCatching { Instant.parse(it).epochSecond.toDouble() }.getOrNull() },

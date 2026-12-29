@@ -203,7 +203,7 @@ private fun UpdateRows() {
     val update by c.updates.state.collectAsState()
     val u = update.newer
     if (u != null) {
-        Text("Neu: ${u.number} (Build ${u.build})" + (u.size?.let { " · ${com.greg.skitracker.designsystem.Format.bytes(it)}" } ?: ""),
+        Text("Neu: ${u.number} (Build ${u.build}${if (u.patch > 0) ".${u.patch}" else ""})" + (u.size?.let { " · ${com.greg.skitracker.designsystem.Format.bytes(it)}" } ?: ""),
             style = MaterialTheme.typography.bodyMedium, color = AppColors.textPrimary)
         for (n in u.notes.take(6)) Text("• $n", style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
         ActionRow("Neue Version laden", Icons.Filled.Download) {

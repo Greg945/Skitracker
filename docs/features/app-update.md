@@ -1,6 +1,6 @@
 # App aktualisieren
 
-**Stand:** iOS ✅ seit 4.0 · Android ✅ seit 0.9 (Build 28), noch keine Android-Version veröffentlicht
+**Stand:** iOS ✅ seit 4.0 · Android ✅ seit 0.9 (Build 28), veröffentlicht seit 4.94 (Build 143.6)
 
 ## Was es tut
 Sucht auf GitHub nach einer neueren Version und führt zur Installation.
@@ -13,7 +13,7 @@ Sucht auf GitHub nach einer neueren Version und führt zur Installation.
   - **SideStore auf dem iPhone:** „Installieren“ öffnet SideStore mit der Datei. Ohne Computer.
   - **Sonst:** „Neue Version laden“ öffnet den Download für Sideloadly am PC.
 - Eine iPhone-App kann sich nicht selbst installieren; das lässt iOS nicht zu.
-- Verglichen wird nur die Build-Nummer. Es zählen nur Dateien aus dem eigenen Repo auf github.com.
+- Verglichen wird nur die Build-Nummer, auf Android seit 143.6 mit Patch (143.6 ist neuer als 143.5). Es zählen nur Dateien aus dem eigenen Repo auf github.com.
 - Es geht nichts über den Nutzer hinaus. Kein Zugangsschlüssel in der App, das Repo ist öffentlich.
 
 ## Neue Version veröffentlichen
@@ -31,9 +31,16 @@ Zeile je Neuerung („- …“), Datei `Skitracker.ipa` aus `ios/Tools/build_ipa
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/update/AppRelease.kt`, `app/.../infrastructure/UpdateService.kt`, Gruppe „App“ in `app/.../features/settings/SettingsScreen.kt`
 
 ## Plattform-Unterschiede
-Android: eigenes Etikett `android-<build>`, Datei `Skitracker.apk`. „Neue Version laden“ lädt das APK im Browser, antippen
-installiert es. Das klappt nur mit demselben Signaturschlüssel wie die installierte App; deshalb wird erst veröffentlicht,
-wenn feststeht, wo die Alltags-APK gebaut wird (`android/CLAUDE.md`).
+Android: eigenes Etikett `android-<build>.<patch>`, immer mit Patch (`android-143.6`, `android-144.0`), Datei `Skitracker.apk`.
+„Neue Version laden“ lädt das APK im Browser, antippen installiert es. Versionen bis 143.5 verglichen den Patch nicht. Sie überspringen
+Etiketten mit Punkt; mit `android-14306` würden sie dauernd ein Update anzeigen. Von dort einmal von Hand aktualisieren.
+
+**Android veröffentlichen** (Gregs Wunsch vom 29.12.2026, auch für künftige Versionen): nur vom Windows-Laptop, denn nur dort liegt der
+Schlüssel der installierten App (SHA-256 beginnt mit `243ac472`). Ein APK aus der Cloud oder vom Mac ließe sich nicht als Update installieren.
+1. `main` holen, `:core:test` und `:app:assembleDebug`, das APK mit `apksigner verify --print-certs` prüfen, am Redmi als Update installieren.
+2. Als `Skitracker.apk` hochladen: `gh release create android-<build>.<patch> Skitracker.apk --draft --latest=false --target <commit>
+   --title "Skitracker 4.94 für Android (Build 143.6)" --notes-file …`, eine Zeile je Neuerung („- …“).
+3. Größe und SHA-256 am Entwurf vergleichen, dann `gh release edit <etikett> --draft=false --latest=false`.
 
 ## Tests
-`StatusTests`/`NightFeatureTests`: neueste Version, fremde Etiketten, Entwürfe, fremde Adressen.
+`StatusTests`/`NightFeatureTests`: neueste Version, fremde Etiketten, Entwürfe, fremde Adressen. Android: `AppReleaseTest`, dazu Patch und Etikett.
