@@ -40,6 +40,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -101,6 +102,19 @@ class CoachService(private val c: AppContainer) {
         return store.add(ClipHeader(id, startHere + (o?.offset ?: 0.0), duration, o?.uncertainty, place?.latitude, place?.longitude, name), file)
     }
 
+    /** Normales Video aus der Galerie. Ohne verlässliche Startzeit gibt es dazu keine Messwerte. */
+    suspend fun addVideo(uri: Uri): CoachEntry {
+        val id = UUID.randomUUID().toString()
+        val file = File(c.context.cacheDir, "import-$id.mp4")
+        try {
+            val length = CoachVideo.import(c.context, uri, file, MAX_SECONDS)
+            if (length < 1) throw HeliumException("Das Video ist zu kurz.")
+            return withContext(Dispatchers.IO) { store.add(ClipHeader(id, System.currentTimeMillis() / 1000.0, length), file, plainVideo = true) }
+        } finally {
+            file.delete()
+        }
+    }
+
     suspend fun open(uri: Uri): CoachEntry = withContext(Dispatchers.IO) {
         val input = c.context.contentResolver.openInputStream(uri) ?: throw ClipFile.Broken("Die Datei lässt sich nicht öffnen.")
         input.use { store.receive(it) }
@@ -140,6 +154,7 @@ class CoachService(private val c: AppContainer) {
 
     /** Sucht die Abfahrt zum Clip; null = keine aufgezeichnet. */
     suspend fun ride(entry: CoachEntry): Ride? = withContext(Dispatchers.Default) {
+        if (entry.plainVideo) return@withContext null
         val start = startHere(entry); val end = start + entry.header.duration
         c.tracking.flush()
         val now = System.currentTimeMillis() / 1000.0
@@ -196,7 +211,7 @@ class CoachService(private val c: AppContainer) {
             fun say(text: String) = _states.update { it + (id to State.Running(text)) }
             val prepared = File(c.context.cacheDir, "coach-$id.mp4")
             try {
-                say("Messwerte werden ins Video gerechnet …")
+                say(if (entry.plainVideo) "Video wird vorbereitet …" else "Messwerte werden ins Video gerechnet …")
                 val duration = entry.header.duration
                 val full = context.copy(piste = ride?.piste)
                 val data = ride?.data(startHere(entry), entry.header) ?: RideData()
@@ -233,4 +248,9 @@ class CoachService(private val c: AppContainer) {
     }
 
     fun delete(id: String) { cancel(id); _states.update { it - id }; store.delete(id) }
+
+    companion object {
+        /** Längster Clip, s. */
+        const val MAX_SECONDS = 60.0
+    }
 }

@@ -127,7 +127,7 @@ fun CoachClipScreen(id: String) {
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(entry?.let { clipTitle(it) } ?: "Clip", onBack = { nav.pop() }) {
             if (entry != null) {
-                IconButton(onClick = { scope.launch { runCatching { c.coach.share(entry) } } }) { Icon(Icons.Filled.Share, "Clip schicken", tint = AppColors.accentText) }
+                if (!entry.plainVideo) IconButton(onClick = { scope.launch { runCatching { c.coach.share(entry) } } }) { Icon(Icons.Filled.Share, "Clip schicken", tint = AppColors.accentText) }
                 IconButton(onClick = { deletes = true }) { Icon(Icons.Filled.Delete, "Clip löschen", tint = AppColors.accentText) }
             }
         }
@@ -141,10 +141,10 @@ fun CoachClipScreen(id: String) {
                 ReportView(entry, report) { t -> player.seekTo((maxOf(0.0, t - 0.5) * 1000).toLong()); player.play() }
                 entry.data?.let { MeasuredCard(it, entry.header.duration) }
             }
-            RideCard(entry, ride, searching)
+            if (!entry.plainVideo) RideCard(entry, ride, searching)
             if (ride != null && data != null) SyncCard(entry, shift, { shift = it }) { c.coach.store.update(id) { it.copy(shift = shift.toDouble()) } }
             AnalyzeCard(entry, states[id], hasKey, onKey = { editsKey = true }, onCancel = { c.coach.cancel(id) }) { chosen -> c.coach.analyze(id, chosen, ride) }
-            if (ride == null && !searching) SecondaryButton("Clip schicken", Modifier.fillMaxWidth(), Icons.Filled.Share) { scope.launch { runCatching { c.coach.share(entry) } } }
+            if (ride == null && !searching && !entry.plainVideo) SecondaryButton("Clip schicken", Modifier.fillMaxWidth(), Icons.Filled.Share) { scope.launch { runCatching { c.coach.share(entry) } } }
         }
     }
     if (editsKey) KeyDialog { editsKey = false }
@@ -213,7 +213,7 @@ private fun AnalyzeCard(entry: CoachEntry, state: CoachService.State?, hasKey: B
     }
     if (hasKey) PrimaryButton("Auswerten", Modifier.fillMaxWidth(), Icons.Filled.AutoAwesome) { onStart(CoachContext(snowboard, regular, level, snow, note.trim())) }
     else PrimaryButton("Gemini-Schlüssel eintragen", Modifier.fillMaxWidth(), Icons.Filled.AutoAwesome) { onKey() }
-    Note("Video, Schwungdaten, Piste und Notiz gehen dafür an Google, dein genauer Standort nicht. Skitracker löscht das Video dort gleich nach der Auswertung.")
+    Note((if (entry.plainVideo) "Das Video (ohne Ton) und deine Angaben gehen dafür an Google. Es gibt keine Messwerte dazu, Gemini urteilt nur nach dem Bild." else "Video, Schwungdaten, Piste und Notiz gehen dafür an Google, dein genauer Standort nicht.") + " Skitracker löscht das Video dort gleich nach der Auswertung.")
 }
 
 @Composable

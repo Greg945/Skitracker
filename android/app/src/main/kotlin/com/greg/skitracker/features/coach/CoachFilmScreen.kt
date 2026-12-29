@@ -71,13 +71,14 @@ import com.greg.skitracker.designsystem.Banner
 import com.greg.skitracker.designsystem.PrimaryButton
 import com.greg.skitracker.designsystem.ScreenHeader
 import com.greg.skitracker.designsystem.Spacing
+import com.greg.skitracker.infrastructure.CoachService
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executor
 import kotlin.math.roundToInt
 
-private const val MAX_SECONDS = 60.0
+private const val MAX_SECONDS = CoachService.MAX_SECONDS
 
 /** Kamera für den Clip. Ohne Ton: Der hilft bei der Technik nicht, und Umstehende bleiben ungehört. */
 @Composable

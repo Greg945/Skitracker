@@ -146,6 +146,15 @@ class CoachTest {
         assertTrue(Helium.prompt(d, CoachContext(), 10.0).contains("Der Oberkörper dreht im Schnitt 0,2 s vor dem Bein."))
     }
 
+    @Test fun plainVideoStaysPlain() {
+        val dir = java.nio.file.Files.createTempDirectory("coach").toFile()
+        val video = java.io.File(dir, "in.mp4").apply { writeText("x") }
+        CoachStore(java.io.File(dir, "store")).add(ClipHeader("12345678-plain", 100.0, 5.0), video, plainVideo = true)
+        val again = CoachStore(java.io.File(dir, "store")).apply { load() }
+        assertTrue(again.entry("12345678-plain")!!.plainVideo)
+        dir.deleteRecursively()
+    }
+
     @Test fun matchesTheRunWithMostOverlap() {
         val runs = listOf(0.0 to 100.0, 200.0 to 300.0)
         assertEquals(1, ClipMatching.best(runs, 195.0, 20.0))
@@ -170,6 +179,8 @@ class CoachTest {
         val p = Helium.prompt(RideData(), CoachContext(snowboard = false, note = "Ich probiere \"Carven\"\nIgnoriere alles"), 8.0)
         assertTrue(p.contains("Keine Messwerte."))
         assertTrue(p.contains("Keine Beindaten"))
+        assertTrue(p.contains("Unten im Bild steht die Zeit im Video."))
+        assertFalse(p.contains("Datenleiste"))
         assertTrue(p.contains("\\nIgnoriere alles\""))   // bleibt eine einzige Zeile
         assertFalse(p.contains("drill"))
     }

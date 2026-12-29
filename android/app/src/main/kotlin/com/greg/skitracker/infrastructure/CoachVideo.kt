@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.text.SpannableString
 import android.text.Spanned
@@ -22,6 +23,7 @@ import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -50,6 +52,26 @@ object CoachVideo {
             .setRemoveAudio(true)
             .setEffects(Effects(emptyList(), listOf(Presentation.createForShortSide(SHORT_SIDE), OverlayEffect(listOf(Bar(data))))))
             .build()
+        export(context, item, target)
+    }
+
+    /** Fremdes Video übernehmen: ohne Ton, höchstens [maxSeconds]. Das Bild bleibt, wie es ist. Liefert die Länge in s. */
+    suspend fun import(context: Context, source: Uri, target: File, maxSeconds: Double): Double {
+        withContext(Dispatchers.Main) {
+            target.delete()
+            val clip = MediaItem.ClippingConfiguration.Builder().setEndPositionMs((maxSeconds * 1000).toLong()).build()
+            export(context, EditedMediaItem.Builder(MediaItem.Builder().setUri(source).setClippingConfiguration(clip).build()).setRemoveAudio(true).build(), target)
+        }
+        return withContext(Dispatchers.IO) {
+            val reader = MediaMetadataRetriever()
+            try { reader.setDataSource(target.path); (reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0) / 1000.0 } finally { reader.release() }
+        }
+    }
+
+    /** HDR-Videos anderer Kameras werden dabei zu normalen Farben, sonst passt die Leiste nicht dazu. */
+    private suspend fun export(context: Context, item: EditedMediaItem, target: File) {
+        val hdr = if (item.effects.videoEffects.isEmpty()) Composition.HDR_MODE_KEEP_HDR else Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL
+        val composition = Composition.Builder(EditedMediaItemSequence.Builder(item).build()).setHdrMode(hdr).build()
         suspendCancellableCoroutine { next ->
             val transformer = Transformer.Builder(context).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) { if (next.isActive) next.resume(Unit) }
@@ -57,7 +79,7 @@ object CoachVideo {
                     if (next.isActive) next.resumeWithException(HeliumException("Das Video ließ sich nicht vorbereiten (${exportException.errorCodeName})."))
                 }
             }).build()
-            transformer.start(item, target.path)
+            transformer.start(composition, target.path)
             next.invokeOnCancellation { android.os.Handler(android.os.Looper.getMainLooper()).post { transformer.cancel() } }
         }
     }

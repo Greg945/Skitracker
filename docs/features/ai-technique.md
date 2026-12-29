@@ -1,6 +1,6 @@
 # KI-Technikanalyse (Testfeature)
 
-**Stand:** iOS 🟡 seit 4.97 (Build 146), geschrieben, noch nicht am Mac gebaut · Android 🟡 seit 4.94 (Build 143.5), gebaut · beide noch
+**Stand:** iOS 🟡 seit 4.97 (Build 146), auf GitHub gebaut · Android 🟡 seit 4.94 (Build 143.5), gebaut · beide noch
 nicht am Berg und noch nie mit echtem Gemini-Schlüssel ausprobiert. Am 29.12.2026 gleichzeitig gebaut (Gregs Wunsch: Man braucht zwei Handys).
 
 ## Was es tut
@@ -15,6 +15,10 @@ und zeigt, was schon klappt, was man verbessern kann und welche Übung dazu pass
   Beginn = kleinster Wert von „jetzt minus schon aufgenommene Zeit“ (`StartEstimator`). Der Standort der Kamera kommt nur dazu, wenn er auf 30 m stimmt.
 - **Clip weitergeben:** Teilen-Menü als Datei `.skiclip` (`../formats.md`). Als normales Video verschickt, geht die Startzeit verloren.
   Kein Weg über den Crew-Server in dieser Testversion.
+- **Normales Video** (iOS seit 4.98, Android seit 143.7, Gregs Wunsch): „Normales Video auswählen“ nimmt ein beliebiges Video aus der Mediathek bzw. Galerie,
+  ohne zweites Handy und ohne Skitag. Der Ton wird entfernt, von längeren Videos zählt die erste Minute, unter 1 s geht nicht. Es gibt keine Suche nach einer
+  Abfahrt, kein Verschieben, keine Messwerte und kein „Clip schicken“ (die Startzeit fehlt). Gemini bekommt das Video mit eingerechneter Zeit und die Angaben
+  und urteilt nur nach dem Bild. Datum in der Liste = wann es ausgewählt wurde. HDR wird zu normalen Farben. Angaben, Auswertung und Technikseite sind gleich.
 - **Passende Abfahrt:** die mit der größten Überlappung, mindestens 2 s (bei kurzen Clips die halbe Länge). Fehlt die Fusion, wird sie gerechnet
   (nicht am laufenden Tag). Ohne Schwungdaten (Akku-Profil unter „Technik“) bleibt das Tempo, ohne Abfahrt nur das Video.
 - **Verschieben:** Regler ±3 s in 0,1-s-Schritten, falls Video und Messwerte nicht passen. Die Zeile unter dem Video zeigt die Werte zum Bild.

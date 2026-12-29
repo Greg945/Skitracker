@@ -87,7 +87,7 @@ object Helium {
         appendLine("Du bist ein erfahrener, freundlicher $sport-Lehrer. Analysiere die Technik der Person, die im Video fährt. Sie liest deine Antwort auf dem Handy. Antworte auf Deutsch, duze sie, schreibe kurz und ohne Fachwörter, die du nicht erklärst.")
         appendLine()
         appendLine("WAS DU BEKOMMST")
-        appendLine("1. Das Video, ${seconds(duration)} lang. Unten im Bild steht eine Datenleiste: Zeit im Video, Nummer und Seite des Schwungs, Tempo und Kurvenlage. Wenn mehrere Leute zu sehen sind, ist die Person gemeint, der die Kamera folgt.")
+        appendLine("1. Das Video, ${seconds(duration)} lang. ${if (data.points.isEmpty()) "Unten im Bild steht die Zeit im Video." else "Unten im Bild steht eine Datenleiste: Zeit im Video, Nummer und Seite des Schwungs, Tempo und Kurvenlage."} Wenn mehrere Leute zu sehen sind, ist die Person gemeint, der die Kamera folgt.")
         if (data.points.isNotEmpty()) appendLine("2. Ein Diagramm mit Tempo und Kurvenlage auf derselben Zeitachse. Die Schwünge sind gleich nummeriert.")
         if (data.hasTurns && data.turns.isNotEmpty()) appendLine("3. Eine Tabelle mit den Messwerten je Schwung.")
         appendLine()
@@ -109,7 +109,7 @@ object Helium {
             }
             data.hasTurns -> appendLine("Im Video wurde kein Schwung gemessen.")
             data.points.isNotEmpty() -> appendLine("Nur Tempo aus dem GPS, keine Schwungdaten.")
-            else -> appendLine("Keine Messwerte. Urteile nur nach dem Video.")
+            else -> appendLine("Keine Messwerte. Urteile nur nach dem Video, evidence ist immer video.")
         }
         if (data.hasBand) {
             appendLine("Oberkoerper_gegen_Bein_Grad kommt von einem zweiten Sensor am vorderen Schienbein.")

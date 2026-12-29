@@ -22,6 +22,8 @@ data class CoachEntry(
     val analyzedAt: Double? = null,
     /** „Stimmt das?“ je Punkt (Titel). */
     val feedback: Map<String, Boolean> = emptyMap(),
+    /** Normales Video aus der Galerie: keine Startzeit, also keine Messwerte. */
+    val plainVideo: Boolean = false,
 ) {
     val id: String get() = header.id
 
@@ -46,11 +48,11 @@ class CoachStore(val directory: File) {
     fun video(id: String) = File(File(directory, id), VIDEO)
 
     /** Selbst gefilmt: verschiebt [recording] in den Speicher. */
-    @Synchronized fun add(header: ClipHeader, recording: File): CoachEntry {
+    @Synchronized fun add(header: ClipHeader, recording: File, plainVideo: Boolean = false): CoachEntry {
         val target = video(header.id)
         target.parentFile?.mkdirs()
         if (!recording.renameTo(target)) { recording.copyTo(target, overwrite = true); recording.delete() }
-        return CoachEntry(header).also { save(it) }
+        return CoachEntry(header, plainVideo = plainVideo).also { save(it) }
     }
 
     /** Clip von jemand anderem öffnen. Ein zweites Mal geöffnet, bleibt die Auswertung erhalten. */

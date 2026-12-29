@@ -2,6 +2,7 @@ package com.greg.skitracker.features.coach
 
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -40,6 +42,7 @@ import com.greg.skitracker.app.navigator
 import com.greg.skitracker.core.coach.ClipFile
 import com.greg.skitracker.core.coach.ClockOffset
 import com.greg.skitracker.core.coach.CoachEntry
+import com.greg.skitracker.core.coach.HeliumException
 import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.PageScroll
@@ -77,12 +80,25 @@ fun CoachScreen() {
             }
         }
     }
+    var importing by remember { mutableStateOf(false) }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            importing = true
+            try { nav.push(Screen.CoachClip(c.coach.addVideo(uri).id)) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                problem = (e as? HeliumException)?.message ?: "Das Video lässt sich nicht öffnen."
+            } finally { importing = false }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("KI-Technikanalyse", onBack = { nav.pop() })
         PageScroll(spacing = Spacing.m) {
             Note("Zum Ausprobieren: Einer filmt, der andere fährt mit laufendem Skitag. Gemini vergleicht das Video mit den Messwerten und sagt, was schon gut ist und was du verbessern kannst.")
             PrimaryButton("Jemanden filmen", Modifier.fillMaxWidth(), Icons.Filled.Videocam) { nav.push(Screen.CoachFilm) }
             SecondaryButton("Clip von mir öffnen", Modifier.fillMaxWidth(), Icons.Filled.FolderOpen) { opener.launch(arrayOf("*/*")) }
+            SecondaryButton(if (importing) "Video wird geladen …" else "Normales Video auswählen", Modifier.fillMaxWidth(), Icons.Filled.VideoLibrary) {
+                if (!importing) videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+            }
+            Note("Ein normales Video wird ohne Messwerte ausgewertet, nur nach dem Bild. Von längeren Videos zählt die erste Minute.")
             ClockCard(clock, checking) { checking = true; scope.launch { c.coach.syncClock(olderThan = 0.0); checking = false } }
             AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -107,7 +123,7 @@ fun CoachScreen() {
         }
     }
     problem?.let { text ->
-        AlertDialog({ problem = null }, { TextButton({ problem = null }) { Text("OK") } }, title = { Text("Clip nicht geöffnet") }, text = { Text(text) })
+        AlertDialog({ problem = null }, { TextButton({ problem = null }) { Text("OK") } }, title = { Text("Das hat nicht geklappt") }, text = { Text(text) })
     }
     if (editsKey) KeyDialog { editsKey = false }
 }
@@ -162,7 +178,7 @@ private fun ClipRow(e: CoachEntry, onClick: () -> Unit) {
             Text(clipTitle(e), fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
             Note(
                 listOfNotNull(
-                    "${e.header.duration.roundToInt()} s", if (e.received) "von ${e.header.filmer ?: "jemand anderem"}" else "selbst gefilmt", if (e.report != null) "ausgewertet" else null,
+                    "${e.header.duration.roundToInt()} s", if (e.plainVideo) "normales Video" else if (e.received) "von ${e.header.filmer ?: "jemand anderem"}" else "selbst gefilmt", if (e.report != null) "ausgewertet" else null,
                 ).joinToString(" · "),
             )
         }
