@@ -93,7 +93,11 @@ class CrewLive(
     )
 
     @Serializable
-    private data class SyncReply(val watched: Boolean, val members: List<Member>) {
+    private data class SyncReply(
+        val watched: Boolean, val members: List<Member>,
+        /** So viele Clips warten auf dieses Handy; fehlt beim alten Server. */
+        val clips: Int = 0,
+    ) {
         @Serializable
         data class Member(
             val id: String, val owner: Boolean, val profile: String, val position: String? = null, val age: Double? = null,
@@ -224,6 +228,8 @@ class CrewLive(
     /** Name oder Farbe geändert. */
     /** Ein Freund antwortet nicht auf seinen Sturz-Hinweis (Freund, Zeitpunkt). */
     @Volatile var onFriendFall: ((CrewMember, Double) -> Unit)? = null
+    /** Nach jedem gelungenen Abgleich, mit der Zahl der wartenden Clips. */
+    @Volatile var onSynced: ((Int) -> Unit)? = null
     private val knownFalls = HashSet<String>()
 
     fun setMeetingPoint(point: GeoPoint, title: String, at: Double?) {
@@ -303,6 +309,7 @@ class CrewLive(
             _state.update { it.copy(members = members, isOffline = false) }
             if (members != old) save()
             reportFalls()
+            onSynced?.invoke(reply.clips)
             // Bewertungen nur holen, wenn sich etwas geändert hat und jemand hinschaut; eigene gehen auch aus der Tasche weg.
             val versions = reply.members.mapNotNull { r -> r.ratings?.let { r.id to it } }.toMap()
             if (((isWatching && versions != ratingState.versions) || ownRatings() != ratingState.sent) && now() >= retryRatingsAt) {

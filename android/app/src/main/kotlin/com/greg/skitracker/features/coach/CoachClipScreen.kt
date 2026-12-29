@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
@@ -24,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -58,11 +60,14 @@ import androidx.media3.ui.PlayerView
 import com.greg.skitracker.app.Screen
 import com.greg.skitracker.app.container
 import com.greg.skitracker.app.navigator
+import com.greg.skitracker.core.coach.ClipExchange
+import com.greg.skitracker.core.coach.ClipPost
 import com.greg.skitracker.core.coach.CoachContext
 import com.greg.skitracker.core.coach.CoachEntry
 import com.greg.skitracker.core.coach.CoachPoint
 import com.greg.skitracker.core.coach.CoachReport
 import com.greg.skitracker.core.coach.RideData
+import com.greg.skitracker.core.crew.CrewMember
 import com.greg.skitracker.core.learn.SnowboardCourse
 import com.greg.skitracker.designsystem.AppCard
 import com.greg.skitracker.designsystem.AppColors
@@ -123,6 +128,9 @@ fun CoachClipScreen(id: String) {
     LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
     var deletes by remember { mutableStateOf(false) }
     var editsKey by remember { mutableStateOf(false) }
+    var choosesFriend by remember { mutableStateOf(false) }
+    val live by c.crewLive.state.collectAsState()
+    val exchange by c.coach.exchangeState.collectAsState()
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(entry?.let { clipTitle(it) } ?: "Clip", onBack = { nav.pop() }) {
@@ -136,6 +144,7 @@ fun CoachClipScreen(id: String) {
             AndroidView({ PlayerView(it).apply { this.player = player; setShowNextButton(false); setShowPreviousButton(false) } }, Modifier.fillMaxWidth().height(300.dp))
             GroupPicker(speed, listOf(0.25f to "¼ Tempo", 0.5f to "½ Tempo", 1f to "Normal"), { speed = it })
             data?.takeIf { it.points.isNotEmpty() }?.let { Text(it.bar(time), fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary) }
+            if (!entry.received && !entry.plainVideo) DeliveryCard(entry, exchange, live.friends, onSend = { choosesFriend = true }) { c.coach.exchangeClips(force = true) }
             val report = entry.report
             if (report != null) {
                 ReportView(entry, report) { t -> player.seekTo((maxOf(0.0, t - 0.5) * 1000).toLong()); player.play() }
@@ -144,10 +153,15 @@ fun CoachClipScreen(id: String) {
             if (!entry.plainVideo) RideCard(entry, ride, searching)
             if (ride != null && data != null) SyncCard(entry, shift, { shift = it }) { c.coach.store.update(id) { it.copy(shift = shift.toDouble()) } }
             AnalyzeCard(entry, states[id], hasKey, onKey = { editsKey = true }, onCancel = { c.coach.cancel(id) }) { chosen -> c.coach.analyze(id, chosen, ride) }
-            if (ride == null && !searching && !entry.plainVideo) SecondaryButton("Clip schicken", Modifier.fillMaxWidth(), Icons.Filled.Share) { scope.launch { runCatching { c.coach.share(entry) } } }
+            if (ride == null && !searching && !entry.plainVideo && entry.delivery?.sent != true) SecondaryButton("Clip schicken", Modifier.fillMaxWidth(), Icons.Filled.Share) { scope.launch { runCatching { c.coach.share(entry) } } }
         }
     }
     if (editsKey) KeyDialog { editsKey = false }
+    if (choosesFriend) AlertDialog(
+        { choosesFriend = false }, { TextButton({ choosesFriend = false }) { Text("Abbrechen") } },
+        title = { Text("Wer fährt im Clip?") },
+        text = { Column { for (f in live.friends) FriendChoice(f, Icons.AutoMirrored.Filled.Send) { choosesFriend = false; c.coach.send(id, f.id) } } },
+    )
     if (deletes) AlertDialog(
         { deletes = false }, { TextButton({ deletes = false; nav.pop(); c.coach.delete(id) }) { Text("Löschen", color = AppColors.danger) } },
         dismissButton = { TextButton({ deletes = false }) { Text("Abbrechen") } },
@@ -155,12 +169,55 @@ fun CoachClipScreen(id: String) {
     )
 }
 
+/** Clip geht von selbst über die Crew: Stand, oder nachträglich jemanden wählen. */
+@Composable
+private fun DeliveryCard(entry: CoachEntry, exchange: ClipExchange.State, friends: List<CrewMember>, onSend: () -> Unit, onRetry: () -> Unit) {
+    val d = entry.delivery
+    if (d == null) {
+        if (friends.isNotEmpty()) PrimaryButton("An einen Freund schicken", Modifier.fillMaxWidth(), Icons.AutoMirrored.Filled.Send, onClick = onSend)
+        return
+    }
+    val part = exchange.sending[entry.id]
+    AppCard {
+        Text(
+            when {
+                d.sent -> "An ${d.name} geschickt"
+                d.problem != null -> "Nicht verschickt"
+                part != null -> "Geht gerade an ${d.name}"
+                else -> "Wartet noch, für ${d.name}"
+            },
+            fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary,
+        )
+        when {
+            d.sent -> Note("Der Clip kommt von selbst an, sobald ${d.name} Skitracker offen hat oder einen Skitag aufzeichnet und Netz hat.")
+            d.problem != null -> Note(d.problem!!)
+            part != null -> {
+                LinearProgressIndicator({ part.toFloat() }, Modifier.fillMaxWidth().padding(vertical = Spacing.xs))
+                Note(if (part > 0) "${(part * 100).roundToInt()} %" else "Das Video wird verkleinert …")
+            }
+            else -> Note(
+                when (exchange.waitingFor) {
+                    ClipPost.Problem.OFFLINE -> "Gerade kein Netz. Es geht von selbst weiter."
+                    ClipPost.Problem.UNSUPPORTED -> "Der Crew-Server kann noch keine Clips. Es geht von selbst weiter, sobald er aktualisiert ist. Bis dahin kannst du den Clip oben teilen."
+                    ClipPost.Problem.FULL -> "Auf dem Crew-Server warten zu viele Clips. Es geht weiter, sobald deine Freunde ihre abgeholt haben."
+                    null -> "Gleich geht es los."
+                    else -> "Der Crew-Server antwortet gerade nicht richtig. Es wird von selbst weiter versucht."
+                },
+            )
+        }
+        if (part == null) Row {
+            if (d.isWaiting && exchange.waitingFor != null) TextButton(onClick = onRetry) { Text("Jetzt versuchen", color = AppColors.accentText) }
+            if (friends.isNotEmpty()) TextButton(onClick = onSend) { Text("Jemand anderem schicken", color = AppColors.accentText) }
+        }
+    }
+}
+
 @Composable
 private fun RideCard(entry: CoachEntry, ride: CoachService.Ride?, searching: Boolean) = AppCard {
     Text(if (searching) "Passende Abfahrt wird gesucht …" else ride?.title ?: "Keine passende Abfahrt auf diesem Handy", fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
     when {
         searching -> {}
-        ride == null -> Note("Schick den Clip dem, der gefahren ist. Auswerten geht auch hier, dann aber nur mit dem Video und ohne Messwerte.")
+        ride == null -> Note((if (entry.delivery != null) "Die Messwerte hat ${entry.delivery?.name}." else "Schick den Clip dem, der gefahren ist.") + " Auswerten geht auch hier, dann aber nur mit dem Video und ohne Messwerte.")
         !ride.hasTurns -> Note("Nur das Tempo ist da, keine Schwungdaten. Dafür braucht es beim Fahren das Akku-Profil „Technik“ oder „Maximal“. Läuft der Skitag noch, kommen die Schwünge meist erst im Lift dazu.")
         else -> ride.piste?.let { Note(it) }
     }

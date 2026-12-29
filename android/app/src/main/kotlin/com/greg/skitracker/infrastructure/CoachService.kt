@@ -10,9 +10,12 @@ import com.greg.skitracker.core.analysis.TurnSegmentation
 import com.greg.skitracker.core.band.BandAnalyzer
 import com.greg.skitracker.core.band.BandFile
 import com.greg.skitracker.core.band.BandSignals
+import com.greg.skitracker.core.coach.ClipDelivery
+import com.greg.skitracker.core.coach.ClipExchange
 import com.greg.skitracker.core.coach.ClipFile
 import com.greg.skitracker.core.coach.ClipHeader
 import com.greg.skitracker.core.coach.ClipMatching
+import com.greg.skitracker.core.coach.ClipPost
 import com.greg.skitracker.core.coach.ClockOffset
 import com.greg.skitracker.core.coach.ClockSync
 import com.greg.skitracker.core.coach.CoachContext
@@ -28,9 +31,11 @@ import com.greg.skitracker.core.session.FusionService
 import com.greg.skitracker.core.store.DayRecord
 import com.greg.skitracker.core.tracking.Segment
 import com.greg.skitracker.core.tracking.TrackPoint
+import com.greg.skitracker.services.Notifications
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -73,7 +78,7 @@ class CoachService(private val c: AppContainer) {
         get() = CoachContext(prefs.getBoolean("snowboard", true), prefs.getBoolean("regular", true), prefs.getString("level", null) ?: CoachContext.LEVELS[0])
         private set(v) { prefs.edit().putBoolean("snowboard", v.snowboard).putBoolean("regular", v.regular).putString("level", v.level).apply() }
 
-    init { c.scope.launch(Dispatchers.IO) { store.load() } }
+    private val loaded = c.scope.launch(Dispatchers.IO) { store.load() }
 
     fun setKey(key: String?) { keys.write(key); _hasKey.value = keys.read() != null }
 
@@ -96,10 +101,59 @@ class CoachService(private val c: AppContainer) {
     // Clips
 
     /** [startHere] auf der Uhr dieses Handys. */
-    fun addRecording(id: String, file: File, startHere: Double, duration: Double, place: GeoPoint?): CoachEntry {
+    fun addRecording(id: String, file: File, startHere: Double, duration: Double, place: GeoPoint?, friendID: String? = null): CoachEntry {
         val o = freshClock(startHere)
         val name = c.crew.state.value.myName.takeIf { it != "Ich" && it.isNotBlank() }
-        return store.add(ClipHeader(id, startHere + (o?.offset ?: 0.0), duration, o?.uncertainty, place?.latitude, place?.longitude, name), file)
+        val entry = store.add(ClipHeader(id, startHere + (o?.offset ?: 0.0), duration, o?.uncertainty, place?.latitude, place?.longitude, name), file, delivery = friendID?.let { delivery(it) })
+        if (entry.delivery != null) exchangeClips(force = true)
+        return entry
+    }
+
+    // Clips über die Crew
+
+    private val exchange = ClipExchange(
+        store, ClipPost(), { c.crewLive.state.value.membership },
+        shrink = { from, to -> CoachVideo.shrink(c.context, from, to) },
+        onReceived = { entry, from ->
+            // Gleich die Uhr vergleichen: Das Netz ist gerade da, und beim Fahren hat das niemand getan.
+            syncClock()
+            Notifications.clip(c.context, entry.id, friendName(from) ?: entry.header.filmer)
+        },
+    )
+    val exchangeState: StateFlow<ClipExchange.State> = exchange.state
+    private var retry: Job? = null
+
+    private fun friendName(id: String) = c.crewLive.state.value.friends.firstOrNull { it.id == id }?.name
+
+    private fun delivery(friendID: String): ClipDelivery? {
+        val m = c.crewLive.state.value.membership ?: return null
+        return ClipDelivery(m.crewID, friendID, friendName(friendID) ?: return null)
+    }
+
+    /** Wartende Clips schicken und Angekommenes holen. [force]: jemand schaut gerade zu. */
+    fun exchangeClips(force: Boolean = false, inbox: Boolean = true) {
+        c.scope.launch(Dispatchers.IO) {
+            loaded.join()
+            if (c.crewLive.state.value.membership == null && !exchange.hasOutgoing) return@launch
+            exchange.run(force, inbox)
+            val wait = exchange.retryIn ?: return@launch
+            synchronized(this@CoachService) {
+                retry?.cancel()
+                retry = c.scope.launch { delay((wait * 1000).toLong()); exchangeClips() }
+            }
+        }
+    }
+
+    /** Nach jedem Abgleich der Crew, also auch mit dem Handy in der Tasche. */
+    fun crewSynced(waiting: Int) { if (waiting > 0) exchangeClips() }
+
+    /** Nachträglich oder an jemand anderen schicken. */
+    fun send(id: String, friendID: String) {
+        val d = delivery(friendID) ?: return
+        c.scope.launch(Dispatchers.IO) {
+            store.update(id) { it.copy(delivery = d) }
+            exchangeClips(force = true)
+        }
     }
 
     /** Normales Video aus der Galerie. Ohne verlässliche Startzeit gibt es dazu keine Messwerte. */

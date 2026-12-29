@@ -42,6 +42,8 @@ relativ zum jeweiligen Ordner (z. B. `Tools/build_ipa.sh` heißt vom Hauptordner
    Name, Position und (seit 23.12.2026, Gregs Wunsch, abschaltbar) Winterwerte verschlüsselt an den eigenen Server, auch im Hintergrund während eines Skitags, aber nur, wenn man in
    einer Crew ist und das Teilen an ist. Zweite Ausnahme (Testfeature, Gregs Wunsch vom 29.12.2026): Die KI-Technikanalyse vergleicht
    beim Öffnen ihrer Seite die Uhr und schickt auf Antippen Video und Messwerte an Gemini (`docs/features/ai-technique.md`).
+   Gefilmte Clips gehen verschlüsselt über den Crew-Server an den gewählten Freund. Nur mit Crew sieht die App auch beim Öffnen nach, ob ein Clip wartet
+   (Gregs Wunsch vom 29.12.2026).
    Alles andere muss weiter ganz ohne Netz funktionieren.
 
 ## Antworten an Greg und selbstständiges Arbeiten (Gregs Wunsch vom 23.12.2026)

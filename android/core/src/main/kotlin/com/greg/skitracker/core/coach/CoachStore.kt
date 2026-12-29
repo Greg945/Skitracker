@@ -8,6 +8,20 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.InputStream
 
+/** Clip geht über die Crew an die Person, die gefilmt wurde. */
+@Serializable
+data class ClipDelivery(
+    val crewID: String,
+    /** Mitglied, das den Clip bekommt. */
+    val to: String,
+    val name: String,
+    val sent: Boolean = false,
+    /** Warum es endgültig nicht geht; null = unterwegs oder gesendet. */
+    val problem: String? = null,
+) {
+    val isWaiting: Boolean get() = !sent && problem == null
+}
+
 /** Ein Clip auf diesem Handy, mit allem, was dazu gespeichert ist. */
 @Serializable
 data class CoachEntry(
@@ -24,6 +38,8 @@ data class CoachEntry(
     val feedback: Map<String, Boolean> = emptyMap(),
     /** Normales Video aus der Galerie: keine Startzeit, also keine Messwerte. */
     val plainVideo: Boolean = false,
+    /** An wen der Clip von selbst geschickt wird; null = niemand gewählt. */
+    val delivery: ClipDelivery? = null,
 ) {
     val id: String get() = header.id
 
@@ -46,13 +62,15 @@ class CoachStore(val directory: File) {
 
     fun entry(id: String): CoachEntry? = _entries.value.firstOrNull { it.id == id }
     fun video(id: String) = File(File(directory, id), VIDEO)
+    /** Verkleinerte Fassung, solange der Clip unterwegs ist. */
+    fun outgoing(id: String) = File(File(directory, id), OUTGOING)
 
     /** Selbst gefilmt: verschiebt [recording] in den Speicher. */
-    @Synchronized fun add(header: ClipHeader, recording: File, plainVideo: Boolean = false): CoachEntry {
+    @Synchronized fun add(header: ClipHeader, recording: File, plainVideo: Boolean = false, delivery: ClipDelivery? = null): CoachEntry {
         val target = video(header.id)
         target.parentFile?.mkdirs()
         if (!recording.renameTo(target)) { recording.copyTo(target, overwrite = true); recording.delete() }
-        return CoachEntry(header, plainVideo = plainVideo).also { save(it) }
+        return CoachEntry(header, plainVideo = plainVideo, delivery = delivery).also { save(it) }
     }
 
     /** Clip von jemand anderem öffnen. Ein zweites Mal geöffnet, bleibt die Auswertung erhalten. */
@@ -69,6 +87,15 @@ class CoachStore(val directory: File) {
         } finally {
             temporary.delete()
         }
+    }
+
+    /** Über die Crew angekommen: verschiebt [video] in den Speicher. */
+    @Synchronized fun accept(header: ClipHeader, video: File): CoachEntry {
+        entry(header.id)?.let { video.delete(); return it }
+        val target = video(header.id)
+        target.parentFile?.mkdirs()
+        if (!video.renameTo(target)) { video.copyTo(target, overwrite = true); video.delete() }
+        return CoachEntry(header, received = true).also { save(it) }
     }
 
     @Synchronized fun save(entry: CoachEntry) {
@@ -89,6 +116,7 @@ class CoachStore(val directory: File) {
 
     companion object {
         const val VIDEO = "video.mp4"
+        const val OUTGOING = "outgoing.mp4"
         const val META = "clip.json"
     }
 }

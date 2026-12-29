@@ -31,6 +31,8 @@ object Notifications {
     private const val AUTOSTOP_ID = 7
     private const val STILL_RUNNING_ID = 8
     private const val RATE_ID = 9
+    private const val CLIP_ID = 10
+    const val EXTRA_CLIP = "clip"
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -85,6 +87,25 @@ object Notifications {
             .setContentIntent(openApp(context))
             .build()
         NotificationManagerCompat.from(context).notify(FRIEND_FALL_ID + name.hashCode() % 1000, n)
+    }
+
+    /** Ein Freund hat dich gefilmt, der Clip ist über die Crew angekommen. */
+    @SuppressLint("MissingPermission")
+    fun clip(context: Context, id: String, name: String?) {
+        if (!allowed(context)) return
+        val open = PendingIntent.getActivity(
+            context, id.hashCode(),
+            Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_CLIP).putExtra(EXTRA_CLIP, id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("${name ?: "Jemand"} hat dich gefilmt")
+            .setContentText("Tippe hier, um den Clip anzusehen und auszuwerten.")
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        NotificationManagerCompat.from(context).notify(id, CLIP_ID, n)
     }
 
     /** „Zeit für den Heimweg“ (wie iOS, einmal am Tag während der Aufzeichnung). */

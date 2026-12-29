@@ -15,6 +15,7 @@ import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.OverlaySettings
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.OverlayEffect
@@ -22,12 +23,14 @@ import androidx.media3.effect.Presentation
 import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.effect.TextOverlay
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import com.greg.skitracker.core.coach.HeliumException
 import com.greg.skitracker.core.coach.RideData
 import kotlinx.coroutines.Dispatchers
@@ -68,12 +71,23 @@ object CoachVideo {
         }
     }
 
+    /** Kleinere Fassung fürs Verschicken: 720p, H.264, 5 Mbit/s. Eine Minute hat dann etwa 37 MB. */
+    suspend fun shrink(context: Context, video: File, target: File) = withContext(Dispatchers.Main) {
+        target.delete()
+        val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(video)))
+            .setRemoveAudio(true)
+            .setEffects(Effects(emptyList(), listOf(Presentation.createForShortSide(SHORT_SIDE))))
+            .build()
+        val encoder = DefaultEncoderFactory.Builder(context).setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(5_000_000).build()).build()
+        export(context, item, target) { setVideoMimeType(MimeTypes.VIDEO_H264).setEncoderFactory(encoder) }
+    }
+
     /** HDR-Videos anderer Kameras werden dabei zu normalen Farben, sonst passt die Leiste nicht dazu. */
-    private suspend fun export(context: Context, item: EditedMediaItem, target: File) {
+    private suspend fun export(context: Context, item: EditedMediaItem, target: File, setup: Transformer.Builder.() -> Unit = {}) {
         val hdr = if (item.effects.videoEffects.isEmpty()) Composition.HDR_MODE_KEEP_HDR else Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL
         val composition = Composition.Builder(EditedMediaItemSequence.Builder(item).build()).setHdrMode(hdr).build()
         suspendCancellableCoroutine { next ->
-            val transformer = Transformer.Builder(context).addListener(object : Transformer.Listener {
+            val transformer = Transformer.Builder(context).apply(setup).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) { if (next.isActive) next.resume(Unit) }
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
                     if (next.isActive) next.resumeWithException(HeliumException("Das Video ließ sich nicht vorbereiten (${exportException.errorCodeName})."))

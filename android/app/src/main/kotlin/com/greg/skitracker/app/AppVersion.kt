@@ -11,7 +11,7 @@ object AppVersion {
     const val NUMBER = "4.94"
     const val BUILD = 143
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 7
+    const val PATCH = 8
     const val DATE = "29.12.2026"
 
     /** Neuerungen einer Version. */
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.94: KI-Technikanalyse: Freund aus der Crew antippen und filmen, der Clip geht danach von selbst an sein Handy",
         "4.94: „Nach Update suchen“ findet jetzt auch Android-Versionen auf GitHub, auch reine Korrekturen",
         "4.94: KI-Technikanalyse: Auch ein normales Video aus der Galerie auswerten, dann ohne Messwerte",
         "4.94: KI-Technikanalyse zum Ausprobieren (Einstellungen → Entwickler): Einer filmt, einer fährt, Gemini vergleicht Video und Messwerte",

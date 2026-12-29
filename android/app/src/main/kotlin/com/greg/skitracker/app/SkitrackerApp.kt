@@ -291,6 +291,7 @@ class AppContainer(val context: Context) {
         tracking.onForgottenStop = { if (settings.source.value.replayFileName == null) Notifications.stillRunning(context) }
         tracking.onAutoStop = { reason -> if (settings.source.value.replayFileName == null) Notifications.autoStop(context, reason) }
         navigation.closedGroups = { resortStatus.closedGroups }
+        crewLive.onSynced = { waiting -> coach.crewSynced(waiting) }
         crewLive.onFriendFall = { friend, time -> Notifications.friendFall(context, friend.name, time) }
         navigation.speak = { text -> voice.say(text) }
         navigation.speakAfter = { text -> voice.say(text, interrupts = false) }
@@ -517,6 +518,8 @@ class AppContainer(val context: Context) {
 
 /** App kommt in den Vordergrund: bei „Fusion nur beim Laden“ fehlende Abfahrten nachrechnen. */
 fun AppContainer.appBecameActive() {
+    // Hat jemand einen Clip geschickt oder wartet noch einer? Nur mit Crew, sonst geht nichts ins Netz.
+    if (crewLive.state.value.isMember) coach.exchangeClips()
     // „Heute“ bleibt offen liegen: Ohne das bliebe der Stand der Lifte der vom ersten Öffnen (höchstens alle 15 min).
     if (router.tab == AppTab.Today || navigation.state.value.isActive) scope.launch { resortStatus.refresh() }
     val plan = settings.power.value.plan()

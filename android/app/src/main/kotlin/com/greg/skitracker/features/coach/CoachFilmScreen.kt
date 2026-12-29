@@ -82,11 +82,12 @@ private const val MAX_SECONDS = CoachService.MAX_SECONDS
 
 /** Kamera für den Clip. Ohne Ton: Der hilft bei der Technik nicht, und Umstehende bleiben ungehört. */
 @Composable
-fun CoachFilmScreen() {
+fun CoachFilmScreen(friendID: String?) {
     val context = LocalContext.current
     val c = context.container
     val nav = navigator
     val owner = LocalLifecycleOwner.current
+    val friend = remember(friendID) { c.crewLive.state.value.friends.firstOrNull { it.id == friendID } }
     var granted by remember { mutableStateOf(allowed(context, Manifest.permission.CAMERA)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA); launch { c.coach.syncClock() } }
@@ -160,10 +161,10 @@ fun CoachFilmScreen() {
                         if (failed || start == null || length < 1) { file.delete(); problem = if (failed) "Die Aufnahme ist fehlgeschlagen." else "Der Clip war zu kurz."; return@execute }
                         val at = place
                         c.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                            val saved = runCatching { c.coach.addRecording(id, file, start, length, at) }.isSuccess
+                            val saved = runCatching { c.coach.addRecording(id, file, start, length, at, friend?.id) }.isSuccess
                             main.execute {
                                 if (!saved) problem = "Der Clip ließ sich nicht speichern. Ist genug Speicher frei?"
-                                else if (nav.stack.lastOrNull() == Screen.CoachFilm) { nav.pop(); nav.push(Screen.CoachClip(id)) }
+                                else if (nav.stack.lastOrNull() is Screen.CoachFilm) { nav.pop(); nav.push(Screen.CoachClip(id)) }
                             }
                         }
                     }
@@ -172,7 +173,7 @@ fun CoachFilmScreen() {
     }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("Jemanden filmen", onBack = { nav.pop() })
+        ScreenHeader(friend?.let { "${it.name} filmen" } ?: "Jemanden filmen", onBack = { nav.pop() })
         if (!granted) {
             Column(Modifier.padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 Note("Skitracker braucht die Kamera, um jemanden beim Fahren zu filmen. Wenn Android nicht mehr fragt, erlaube sie in den App-Einstellungen.")

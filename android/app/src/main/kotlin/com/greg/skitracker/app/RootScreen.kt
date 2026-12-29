@@ -82,7 +82,7 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     Screen.BandTest -> com.greg.skitracker.features.debug.BandTestScreen()
                     is Screen.BandRecording -> com.greg.skitracker.features.debug.BandRecordingScreen(top.name)
                     Screen.Coach -> com.greg.skitracker.features.coach.CoachScreen()
-                    Screen.CoachFilm -> com.greg.skitracker.features.coach.CoachFilmScreen()
+                    is Screen.CoachFilm -> com.greg.skitracker.features.coach.CoachFilmScreen(top.friendID)
                     is Screen.CoachClip -> com.greg.skitracker.features.coach.CoachClipScreen(top.id)
                     Screen.ReplayDiagnostics -> com.greg.skitracker.features.debug.ReplayDiagnosticsScreen()
                     is Screen.Trip -> com.greg.skitracker.features.history.TripScreen(top.tripID)

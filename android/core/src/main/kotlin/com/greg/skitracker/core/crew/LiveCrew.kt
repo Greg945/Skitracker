@@ -172,15 +172,20 @@ class CrewSeal(membership: CrewMembership) {
         updateAAD("skitracker-crew-1|$crewID|$member|$kind".toByteArray())
     }
 
-    private fun <T> seal(value: T, serializer: KSerializer<T>, kind: String, member: String): String {
+    /** Nonce, verschlüsselte Bytes, Prüfsumme. */
+    fun sealBytes(data: ByteArray, kind: String, member: String): ByteArray {
         val nonce = ByteArray(12).also { random.nextBytes(it) }
-        return Base64Url.encode(nonce + cipher(Cipher.ENCRYPT_MODE, nonce, kind, member).doFinal(json.encodeToString(serializer, value).toByteArray()))
+        return nonce + cipher(Cipher.ENCRYPT_MODE, nonce, kind, member).doFinal(data)
     }
 
-    private fun <T> open(blob: String, serializer: KSerializer<T>, kind: String, member: String): T? = runCatching {
-        val data = Base64Url.decode(blob)!!
-        val plain = cipher(Cipher.DECRYPT_MODE, data.copyOf(12), kind, member).doFinal(data, 12, data.size - 12)
-        json.decodeFromString(serializer, plain.decodeToString())
+    fun openBytes(data: ByteArray, kind: String, member: String): ByteArray? =
+        runCatching { cipher(Cipher.DECRYPT_MODE, data.copyOf(12), kind, member).doFinal(data, 12, data.size - 12) }.getOrNull()
+
+    internal fun <T> seal(value: T, serializer: KSerializer<T>, kind: String, member: String): String =
+        Base64Url.encode(sealBytes(json.encodeToString(serializer, value).toByteArray(), kind, member))
+
+    internal fun <T> open(blob: String, serializer: KSerializer<T>, kind: String, member: String): T? = runCatching {
+        json.decodeFromString(serializer, openBytes(Base64Url.decode(blob)!!, kind, member)!!.decodeToString())
     }.getOrNull()
 
     fun sealProfile(p: CrewProfile, member: String) = seal(p, CrewProfile.serializer(), "profile", member)

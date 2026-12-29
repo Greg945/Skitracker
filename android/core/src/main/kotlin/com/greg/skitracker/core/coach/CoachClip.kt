@@ -53,9 +53,7 @@ object ClipFile {
         if (length !in 2..MAX_HEADER) throw Broken("Der Clip ist beschädigt.")
         val header = runCatching { json.decodeFromString(ClipHeader.serializer(), read(input, length).decodeToString()) }
             .getOrElse { throw Broken("Der Clip ist beschädigt.") }
-        if (header.v != 1) throw Broken("Der Clip kommt aus einer neueren Version. Bitte Skitracker aktualisieren.")
-        // Die Kennung wird zum Ordnernamen
-        if (!Regex("[A-Za-z0-9-]{8,64}").matches(header.id) || !(header.duration > 0 && header.duration < 3600) || !header.start.isFinite()) throw Broken("Der Clip ist beschädigt.")
+        check(header)
         var size = 0L
         video.outputStream().use { out ->
             val buffer = ByteArray(1 shl 16)
@@ -69,6 +67,13 @@ object ClipFile {
         }
         if (size == 0L) throw Broken("Im Clip fehlt das Video.")
         return header
+    }
+
+    /** Prüft einen Kopf von einem anderen Handy. */
+    fun check(header: ClipHeader) {
+        if (header.v != 1) throw Broken("Der Clip kommt aus einer neueren Version. Bitte Skitracker aktualisieren.")
+        // Die Kennung wird zum Ordnernamen
+        if (!Regex("[A-Za-z0-9-]{8,64}").matches(header.id) || !(header.duration > 0 && header.duration < 3600) || !header.start.isFinite()) throw Broken("Der Clip ist beschädigt.")
     }
 
     private fun read(input: InputStream, count: Int): ByteArray {
