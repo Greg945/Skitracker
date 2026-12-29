@@ -10,6 +10,8 @@ struct CoachFilmView: View {
     @Environment(\.scenePhase) private var phase
     @State private var camera = CoachCamera()
     @State private var zoomBefore: CGFloat?
+    /// Freund aus der Crew, der den Clip bekommt.
+    let friend: CrewMember?
     /// Fertiger Clip.
     let onSaved: (String) -> Void
 
@@ -42,7 +44,7 @@ struct CoachFilmView: View {
                     Spacer()
                 }
                 if camera.access == .ready {
-                    hint(camera.isRecording ? "\(Int(camera.seconds)) von \(Int(CoachCamera.maxSeconds)) s" : "Vorher fragen. Zum Zoomen zwei Finger, Fahrer groß ins Bild.")
+                    hint(camera.isRecording ? "\(Int(camera.seconds)) von \(Int(CoachCamera.maxSeconds)) s" : friend.map { "\($0.name) groß ins Bild. Zum Zoomen zwei Finger." } ?? "Vorher fragen. Zum Zoomen zwei Finger, Fahrer groß ins Bild.")
                 }
                 if let problem = camera.problem { Banner(text: problem, systemImage: "exclamationmark.triangle.fill") }
                 Spacer()
@@ -115,7 +117,7 @@ struct CoachFilmView: View {
 
     private func save(_ file: URL, start: Double, length: Double) {
         do {
-            let entry = try environment.coach.addRecording(file, startHere: start, duration: length, place: place)
+            let entry = try environment.coach.addRecording(file, startHere: start, duration: length, place: place, friendID: friend?.id)
             dismiss()
             onSaved(entry.id)
         } catch {
@@ -143,6 +145,6 @@ private struct CameraPreview: UIViewRepresentable {
 }
 
 #Preview {
-    CoachFilmView { _ in }
+    CoachFilmView(friend: nil) { _ in }
         .environment(AppEnvironment.preview)
 }

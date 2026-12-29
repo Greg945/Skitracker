@@ -17,11 +17,12 @@ enum AppVersion {
         return out
     }
 
-    static let number = "4.98"
-    static let build = 147
+    static let number = "4.99"
+    static let build = 148
     static let date = "29.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "4.99: KI-Technikanalyse: Freund aus der Crew antippen und filmen, der Clip geht danach von selbst an sein Handy",
         "4.98: KI-Technikanalyse: Auch ein normales Video aus der Mediathek auswerten, dann ohne Messwerte",
         "4.97: KI-Technikanalyse zum Ausprobieren (Einstellungen → Entwickler): Einer filmt, einer fährt, Gemini vergleicht Video und Messwerte",
         "4.96: Unmögliche GPS-Werte zählen nicht mehr: Ortssprünge, falsches Tempo über mehrere Sekunden und Sprünge in der Höhe",

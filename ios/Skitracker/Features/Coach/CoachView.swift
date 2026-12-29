@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 struct CoachView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var checksClock = false
-    @State private var films = false
+    @State private var film: FilmTarget?
     @State private var picksFile = false
     @State private var editsKey = false
     @State private var opened: String?
@@ -15,13 +15,17 @@ struct CoachView: View {
     @State private var picked: PhotosPickerItem?
     @State private var imports = false
 
+    private struct FilmTarget: Identifiable {
+        var friend: CrewMember?
+        var id: String { friend?.id ?? "" }
+    }
+
     var body: some View {
         let coach = environment.coach
         PageScroll(spacing: Spacing.m) {
             CoachNote("Zum Ausprobieren: Einer filmt, der andere fährt mit laufendem Skitag. Gemini vergleicht das Video mit den Messwerten und sagt, was schon gut ist und was du verbessern kannst.")
-            Button { films = true } label: { Label("Jemanden filmen", systemImage: "video.fill") }
-                .buttonStyle(PrimaryButtonStyle())
-                .accessibilityIdentifier("coach.film")
+            whom
+            if let part = coach.exchange.receiving { CoachNote("Ein Clip kommt gerade an, \(Int((part * 100).rounded())) % …") }
             Button { picksFile = true } label: { Label("Clip von mir öffnen", systemImage: "folder") }
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityIdentifier("coach.open")
@@ -47,9 +51,12 @@ struct CoachView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .accessibilityIdentifier("coach.screen")
-        .task { await checkClock(olderThan: 300) }
+        .task {
+            coach.exchangeClips(force: true)
+            await checkClock(olderThan: 300)
+        }
         .navigationDestination(item: $opened) { CoachClipView(id: $0) }
-        .fullScreenCover(isPresented: $films) { CoachFilmView { opened = $0 } }
+        .fullScreenCover(item: $film) { target in CoachFilmView(friend: target.friend) { opened = $0 } }
         .sheet(isPresented: $editsKey) { CoachKeySheet() }
         .fileImporter(isPresented: $picksFile, allowedContentTypes: [.item]) { result in
             guard case .success(let url) = result else { return }
@@ -61,6 +68,27 @@ struct CoachView: View {
         .alert("Das hat nicht geklappt", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK") {}
         } message: { Text(problem ?? "") }
+    }
+
+    /// Freund antippen und filmen. Ohne Crew bleibt der Knopf wie bisher.
+    @ViewBuilder private var whom: some View {
+        let friends = environment.crewLive.friends
+        if friends.isEmpty {
+            Button { film = FilmTarget() } label: { Label("Jemanden filmen", systemImage: "video.fill") }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("coach.film")
+            CoachNote("Seid ihr zusammen in einer Crew (Profil → Crew), geht der Clip nach dem Filmen von selbst an deinen Freund.")
+        } else {
+            SectionTitle(title: "Wen filmst du?", systemImage: "video.fill")
+            VStack(spacing: Spacing.m) {
+                ForEach(friends) { friend in FriendChoice(friend: friend, systemImage: "video.fill") { film = FilmTarget(friend: friend) } }
+            }
+            .card()
+            CoachNote("Der Clip geht nach dem Filmen von selbst an deinen Freund, verschlüsselt über den Crew-Server.")
+            Button { film = FilmTarget() } label: { Label("Jemand anderen filmen", systemImage: "video") }
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityIdentifier("coach.film")
+        }
     }
 
     private func importPicked() {
@@ -125,7 +153,7 @@ struct CoachView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.title).fontWeight(.semibold).foregroundStyle(Theme.textPrimary)
-                    CoachNote("\(Int(entry.header.duration.rounded())) s · \(entry.isPlainVideo ? "normales Video" : entry.received ? "von \(entry.header.filmer ?? "jemand anderem")" : "selbst gefilmt")\(entry.report == nil ? "" : " · ausgewertet")")
+                    CoachNote("\(Int(entry.header.duration.rounded())) s · \(entry.isPlainVideo ? "normales Video" : entry.received ? "von \(entry.header.filmer ?? "jemand anderem")" : "selbst gefilmt")\(entry.report == nil ? "" : " · ausgewertet")\(entry.deliveryText(environment.coach.exchange).map { " · " + $0 } ?? "")")
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").foregroundStyle(Theme.textTertiary)
@@ -139,10 +167,10 @@ struct CoachView: View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             SectionTitle(title: "So geht’s", systemImage: "list.number")
             step(1, "Wer fährt: im Akku-Profil „Technik“ oder „Maximal“ wählen und den Skitag starten. Sonst fehlen die Schwungdaten.")
-            step(2, "Beide öffnen einmal diese Seite mit Internet. Dabei vergleichen die Handys ihre Uhren.")
-            step(3, "Wer filmt: hier „Jemanden filmen“. Am besten von unten oder von der Seite, 10 bis 30 Sekunden, den Fahrer groß im Bild.")
-            step(4, "Den Clip schicken, zum Beispiel mit WhatsApp als Dokument. Nicht als normales Video, sonst geht die Uhrzeit verloren.")
-            step(5, "Wer gefahren ist: Clip mit Skitracker öffnen und „Auswerten“ antippen.")
+            step(2, "Wer filmt: hier den Freund antippen und filmen. Am besten von unten oder von der Seite, 10 bis 30 Sekunden, den Fahrer groß im Bild.")
+            step(3, "Der Clip geht von selbst an den Freund, sobald beide Netz haben. Er bekommt eine Mitteilung.")
+            step(4, "Wer gefahren ist: Clip öffnen und „Auswerten“ antippen.")
+            CoachNote("Ohne gemeinsame Crew: den Clip mit „Clip schicken“ teilen, in WhatsApp als Dokument. Als normales Video ginge die Uhrzeit verloren.")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
@@ -213,6 +241,27 @@ struct CoachKeySheet: View {
     }
 }
 
+/// Freund zum Antippen: Kreis, Name, Symbol.
+struct FriendChoice: View {
+    let friend: CrewMember
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Spacing.m) {
+                AvatarSticker(initial: friend.initial, color: friend.color, size: 36)
+                Text(friend.name).fontWeight(.semibold).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: systemImage).foregroundStyle(Theme.accentText)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("coach.friend.\(friend.name)")
+    }
+}
+
 /// Kleiner grauer Hinweis.
 struct CoachNote: View {
     let text: String
@@ -225,6 +274,15 @@ struct CoachNote: View {
 }
 
 extension CoachEntry {
+    /// Wo der Clip gerade steckt; nil = geht an niemanden.
+    func deliveryText(_ exchange: ClipExchange) -> String? {
+        guard let d = delivery else { return nil }
+        if d.sent { return "an \(d.name) geschickt" }
+        if d.problem != nil { return "nicht verschickt" }
+        guard let part = exchange.sending[id] else { return "wartet, für \(d.name)" }
+        return part > 0 ? "geht an \(d.name), \(Int((part * 100).rounded())) %" : "geht an \(d.name) …"
+    }
+
     /// „29. Dezember, 10:42 Uhr“
     var title: String {
         let date = Date(timeIntervalSince1970: header.start), german = Locale(identifier: "de_AT")

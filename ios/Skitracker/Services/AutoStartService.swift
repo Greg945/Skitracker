@@ -29,6 +29,8 @@ final class AutoStartService: NSObject {
 
     /// Antwort auf „Wie war die Piste?“: Sterne, oder nil, wenn die Mitteilung nur angetippt wurde.
     @ObservationIgnored var onRate: ((String, Int?) -> Void)?
+    /// Mitteilung zu einem angekommenen Clip angetippt.
+    @ObservationIgnored var onOpenClip: ((String) -> Void)?
 
     static let monitorName = "SkitrackerResorts"
     static let categoryID = "skiday.start"
@@ -141,6 +143,10 @@ extension AutoStartService: UNUserNotificationCenterDelegate {
             guard action != UNNotificationDismissActionIdentifier else { return }
             let stars = RatingPromptService.stars(from: action)
             await MainActor.run { _ = self.onRate?(piste, stars) }
+            return
+        }
+        if category == ClipNotifier.categoryID, let clip = content.userInfo[ClipNotifier.clipKey] as? String {
+            await MainActor.run { _ = self.onOpenClip?(clip) }
             return
         }
         guard category == Self.categoryID else { return }

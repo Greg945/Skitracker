@@ -43,6 +43,19 @@ nonisolated enum CoachVideo {
         }
     }
 
+    /// Kleinere Fassung fürs Verschicken: 720p, H.264. Der Clip hat schon keinen Ton.
+    /// DEVICE-VERIFY: Größe je Minute, Hochkant bleibt hochkant.
+    static func shrink(_ video: URL, to target: URL) async throws {
+        try? FileManager.default.removeItem(at: target)
+        guard let export = AVAssetExportSession(asset: AVURLAsset(url: video), presetName: AVAssetExportPreset1280x720) else { throw HeliumError("Das Video ließ sich nicht vorbereiten.") }
+        try await export.export(to: target, as: .mp4)
+        let sizes = [video, target].map { (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0 }
+        if sizes[1] >= sizes[0] {   // lohnt sich nicht
+            try FileManager.default.removeItem(at: target)
+            try FileManager.default.copyItem(at: video, to: target)
+        }
+    }
+
     /// Fremdes Video übernehmen: ohne Ton, höchstens `maxSeconds`. Das Bild bleibt, wie es ist. Liefert die Länge in s.
     static func importVideo(_ source: URL, to target: URL, maxSeconds: Double) async throws -> Double {
         let failure = HeliumError("Das Video lässt sich nicht öffnen.")

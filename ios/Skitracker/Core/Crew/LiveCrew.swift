@@ -196,18 +196,26 @@ nonisolated struct CrewSeal: Sendable {
         crewID = membership.crewID
     }
 
-    private func context(_ kind: Kind, _ member: String) -> Data {
-        Data("skitracker-crew-1|\(crewID)|\(member)|\(kind.rawValue)".utf8)
+    private func context(_ kind: String, _ member: String) -> Data {
+        Data("skitracker-crew-1|\(crewID)|\(member)|\(kind)".utf8)
+    }
+
+    /// Nonce, verschlüsselte Bytes, Prüfsumme.
+    func sealData(_ data: Data, kind: String, member: String) throws -> Data {
+        try AES.GCM.seal(data, using: key, authenticating: context(kind, member)).combined!   // mit Standard-Nonce immer vorhanden
+    }
+
+    func openData(_ data: Data, kind: String, member: String) -> Data? {
+        guard let box = try? AES.GCM.SealedBox(combined: data) else { return nil }
+        return try? AES.GCM.open(box, using: key, authenticating: context(kind, member))
     }
 
     func seal<T: Encodable>(_ value: T, kind: Kind, member: String) throws -> String {
-        let box = try AES.GCM.seal(JSONEncoder().encode(value), using: key, authenticating: context(kind, member))
-        return Base64URL.encode(box.combined!)   // mit Standard-Nonce immer vorhanden
+        Base64URL.encode(try sealData(JSONEncoder().encode(value), kind: kind.rawValue, member: member))
     }
 
     func open<T: Decodable>(_ type: T.Type, _ blob: String, kind: Kind, member: String) -> T? {
-        guard let data = Base64URL.decode(blob), let box = try? AES.GCM.SealedBox(combined: data),
-              let plain = try? AES.GCM.open(box, using: key, authenticating: context(kind, member)) else { return nil }
+        guard let data = Base64URL.decode(blob), let plain = openData(data, kind: kind.rawValue, member: member) else { return nil }
         return try? JSONDecoder().decode(type, from: plain)
     }
 }

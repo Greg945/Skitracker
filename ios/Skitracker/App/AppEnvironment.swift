@@ -257,6 +257,7 @@ final class AppEnvironment {
         }
         autoStart = AutoStartService(tracking: tracking, settings: power, zones: loaded.first.map(AutoStartRule.zones(for:)) ?? [])
         autoStart.lastDayStart = { [repository] in ((try? repository.allDays()) ?? []).first { $0.mode == .ski }?.startDate }
+        autoStart.onOpenClip = { [weak self] id in self?.openedClip = self?.coach.entry(id) }
         autoStart.onRate = { [weak self] key, stars in
             if let stars { self?.ratings.rate(key, stars: stars) } else { self?.router.tab = .today }
         }
@@ -317,6 +318,9 @@ final class AppEnvironment {
             self?.ratingPrompt.ratingsChanged()
             self?.updateLockScreen()
         }
+        // Mit dem Beispiel-Server geht nichts ins Netz
+        if !ProcessInfo.processInfo.arguments.contains("-crewSample") { coach.connect(live) }
+        live.onSynced = { [coach] waiting in if waiting > 0 { coach.exchangeClips() } }
         crew.hasLiveCrew = { live.isMember }
         tracking.onHeartbeat = { [weak self] in
             live.tick()
@@ -459,6 +463,7 @@ final class AppEnvironment {
         storageWarning = StorageSpace.warning(available: StorageSpace.available())
         // „Heute“ bleibt offen liegen: Ohne das bliebe der Stand der Lifte der vom ersten Öffnen (höchstens alle 15 min).
         if router.tab == .today || navigation.isActive { Task { await status.refresh() } }
+        coach.exchangeClips()   // hat jemand einen Clip geschickt oder wartet noch einer? Nur mit Crew
         if !tracking.isRecording { Task { await updates.checkIfDue() } }   // am Berg kein Netz für so etwas
         guard power.power.plan().fusionEnabled, power.power.plan().fusion == .whileCharging else { return }
         UIDevice.current.isBatteryMonitoringEnabled = true

@@ -34,6 +34,8 @@ final class CrewLiveService {
     private(set) var myMeet: CrewMeetingPoint?
     /// Ein Freund hat auf den Sturz-Hinweis nicht geantwortet (einmal je Sturz).
     @ObservationIgnored var onFriendFall: ((CrewMember, Date) -> Void)?
+    /// Nach jedem gelungenen Abgleich, mit der Zahl der wartenden Clips.
+    @ObservationIgnored var onSynced: ((Int) -> Void)?
     @ObservationIgnored private var knownFalls: Set<String> = []
     /// Hinweis, der stehen bleibt (z. B. aus der Crew entfernt).
     var notice: String?
@@ -289,6 +291,7 @@ final class CrewLiveService {
             let updated = reply.members.map { $0.member(seal: seal, now: now(), old: members) }
             if updated != members { members = updated; save() }
             reportFalls()
+            onSynced?(reply.clips ?? 0)
             // Bewertungen nur holen, wenn sich etwas geändert hat und jemand hinschaut; eigene gehen auch aus der Tasche weg.
             let versions = Dictionary(reply.members.compactMap { r in r.ratings.map { (r.id, $0) } }) { $1 }
             if (isWatching && versions != ratingState.versions) || ownRatings() != ratingState.sent, now() >= retryRatingsAt {
@@ -400,6 +403,8 @@ final class CrewLiveService {
         }
         var watched: Bool
         var members: [Member]
+        /// So viele Clips warten auf dieses iPhone; fehlt beim alten Server.
+        var clips: Int?
     }
 
     // MARK: Intern

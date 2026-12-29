@@ -647,6 +647,9 @@ Harte Regeln:
   `CoachService` und die Ansichten sind noch nicht gebaut. Am Mac nachholen: bauen, alle Tests, IPA und Release.
 - 29.12.2026: **4.98 (Build 147): Normales Video auswerten** (KI-Technikanalyse, `../docs/features/ai-technique.md`, gleichzeitig mit Android 143.7). `PhotosPicker` ohne neue
   Berechtigung. `CoachEntry` neu nur mit optionalen Feldern erweitern, sonst sind gespeicherte Clips nicht mehr lesbar. DEVICE-VERIFY: HDR- und Zeitlupen-Videos.
+- 29.12.2026: **4.99 (Build 148): Clip geht von selbst an den Freund** (KI-Technikanalyse, `../docs/features/ai-technique.md`, gleichzeitig mit Android 143.8).
+  `Core/Coach/ClipPost.swift` (Stücke, Verschlüsselung), `ClipExchange.swift` (Warteschlange), Server `../server/`. Unter Linux mit swift-crypto getestet (6 neue Tests).
+  DEVICE-VERIFY: Verkleinern auf 720p, Weiterlaufen nach dem Sperren, Mitteilung antippen.
 
 ## Offene Fragen
 

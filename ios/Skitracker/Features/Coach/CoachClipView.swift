@@ -16,6 +16,7 @@ struct CoachClipView: View {
     @State private var data: RideData?
     @State private var deletes = false
     @State private var editsKey = false
+    @State private var choosesFriend = false
     @State private var shared: SharedFile?
     let id: String
 
@@ -33,6 +34,7 @@ struct CoachClipView: View {
                     .clipShape(.rect(cornerRadius: Radius.l))
                 GroupPicker(selection: $speed, options: [(0.25, "¼ Tempo"), (0.5, "½ Tempo"), (1, "Normal")])
                 if let data, !data.points.isEmpty { BarLine(player: player, data: data) }
+                if !entry.received, !entry.isPlainVideo { DeliveryCard(entry: entry) { choosesFriend = true } }
                 if let report = entry.report {
                     CoachReportView(entry: entry, report: report, jump: jump)
                     if let measured = entry.data { MeasuredCard(data: measured, duration: entry.header.duration) }
@@ -40,7 +42,7 @@ struct CoachClipView: View {
                 if !entry.isPlainVideo { rideCard(entry) }
                 if ride != nil, data != nil { syncCard(entry) }
                 AnalyzeCard(entry: entry, ride: ride, editKey: { editsKey = true })
-                if ride == nil, !searching, !entry.isPlainVideo {
+                if ride == nil, !searching, !entry.isPlainVideo, entry.delivery?.sent != true {
                     Button { share(entry) } label: { Label("Clip schicken", systemImage: "square.and.arrow.up") }
                         .buttonStyle(SecondaryButtonStyle())
                 }
@@ -66,6 +68,9 @@ struct CoachClipView: View {
                 dismiss()
             }
         } message: { Text("Das Video und die Auswertung sind dann auf diesem iPhone weg.") }
+        .confirmationDialog("Wer fährt im Clip?", isPresented: $choosesFriend, titleVisibility: .visible) {
+            ForEach(environment.crewLive.friends) { friend in Button(friend.name) { coach.send(id, to: friend.id) } }
+        }
         .sheet(isPresented: $editsKey) { CoachKeySheet() }
         .sheet(item: $shared) { ShareSheet(url: $0.url).presentationDetents([.medium, .large]) }
         .onAppear {
@@ -123,7 +128,7 @@ struct CoachClipView: View {
                         CoachNote(piste)
                     }
                 } else {
-                    CoachNote("Schick den Clip dem, der gefahren ist. Auswerten geht auch hier, dann aber nur mit dem Video und ohne Messwerte.")
+                    CoachNote((entry.delivery.map { "Die Messwerte hat \($0.name)." } ?? "Schick den Clip dem, der gefahren ist.") + " Auswerten geht auch hier, dann aber nur mit dem Video und ohne Messwerte.")
                 }
                 if entry.header.uncertainty == nil {
                     CoachNote("Die Uhr des filmenden Handys war nicht abgeglichen. Prüf unten, ob Video und Messwerte zusammenpassen.")
@@ -151,6 +156,60 @@ struct CoachClipView: View {
         }
         .foregroundStyle(Theme.textPrimary)
         .card()
+    }
+}
+
+/// Clip geht von selbst über die Crew: Stand, oder nachträglich jemanden wählen.
+private struct DeliveryCard: View {
+    @Environment(AppEnvironment.self) private var environment
+    let entry: CoachEntry
+    let choose: () -> Void
+
+    var body: some View {
+        let exchange = environment.coach.exchange, hasFriends = !environment.crewLive.friends.isEmpty
+        if let d = entry.delivery {
+            let part = exchange.sending[entry.id]
+            VStack(alignment: .leading, spacing: Spacing.s) {
+                Text(title(d, part)).fontWeight(.semibold).foregroundStyle(Theme.textPrimary)
+                if let part, d.isWaiting {
+                    ProgressView(value: min(1, max(0, part))).tint(Theme.cobalt)
+                    CoachNote(part > 0 ? "\(Int((part * 100).rounded())) %" : "Das Video wird verkleinert …")
+                } else {
+                    CoachNote(detail(d, exchange))
+                    HStack(spacing: Spacing.l) {
+                        if d.isWaiting, exchange.waitingFor != nil { Button("Jetzt versuchen") { environment.coach.exchangeClips(force: true) } }
+                        if hasFriends { Button("Jemand anderem schicken", action: choose) }
+                    }
+                    .foregroundStyle(Theme.accentText)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+            .accessibilityIdentifier("coach.delivery")
+        } else if hasFriends {
+            Button(action: choose) { Label("An einen Freund schicken", systemImage: "paperplane.fill") }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("coach.send")
+        }
+    }
+
+    private func title(_ d: ClipDelivery, _ part: Double?) -> String {
+        if d.sent { return "An \(d.name) geschickt" }
+        if d.problem != nil { return "Nicht verschickt" }
+        return part == nil ? "Wartet noch, für \(d.name)" : "Geht gerade an \(d.name)"
+    }
+
+    private func detail(_ d: ClipDelivery, _ exchange: ClipExchange) -> String {
+        if d.sent { return "Der Clip kommt von selbst an, sobald \(d.name) Skitracker offen hat oder einen Skitag aufzeichnet und Netz hat." }
+        if let problem = d.problem { return problem }
+        switch exchange.waitingFor {
+        case .offline: return "Gerade kein Netz. Es geht von selbst weiter."
+        case .unsupported: return "Der Crew-Server kann noch keine Clips. Es geht von selbst weiter, sobald er aktualisiert ist. Bis dahin kannst du den Clip oben teilen."
+        case .full: return "Auf dem Crew-Server warten zu viele Clips. Es geht weiter, sobald deine Freunde ihre abgeholt haben."
+        case .interrupted: return "Es geht weiter, sobald Skitracker wieder offen ist."
+        case nil: return "Gleich geht es los."
+        default: return "Der Crew-Server antwortet gerade nicht richtig. Es wird von selbst weiter versucht."
+        }
     }
 }
 

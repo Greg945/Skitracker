@@ -48,6 +48,16 @@ nonisolated enum ClipFile {
         while let part = try input.read(upToCount: chunk), !part.isEmpty { try output.write(contentsOf: part) }
     }
 
+    /// Prüft einen Kopf von einem anderen Handy.
+    static func check(_ header: ClipHeader) throws {
+        guard header.v == 1 else { throw Broken(message: "Der Clip kommt aus einer neueren Version. Bitte Skitracker aktualisieren.") }
+        // Die Kennung wird zum Ordnernamen
+        let allowed = header.id.utf8.allSatisfy { (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 }
+        guard allowed, (8...64).contains(header.id.utf8.count), header.duration > 0, header.duration < 3600, header.start.isFinite else {
+            throw Broken(message: "Der Clip ist beschädigt.")
+        }
+    }
+
     /// Liest den Kopf und schreibt das Video nach `video`.
     static func read(_ source: URL, video: URL) throws -> ClipHeader {
         let input = try FileHandle(forReadingFrom: source)
@@ -60,12 +70,7 @@ nonisolated enum ClipFile {
             throw Broken(message: "Der Clip ist beschädigt.")
         }
         guard let header = try? JSONDecoder().decode(ClipHeader.self, from: head) else { throw Broken(message: "Der Clip ist beschädigt.") }
-        guard header.v == 1 else { throw Broken(message: "Der Clip kommt aus einer neueren Version. Bitte Skitracker aktualisieren.") }
-        // Die Kennung wird zum Ordnernamen
-        let allowed = header.id.utf8.allSatisfy { (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 }
-        guard allowed, (8...64).contains(header.id.utf8.count), header.duration > 0, header.duration < 3600, header.start.isFinite else {
-            throw Broken(message: "Der Clip ist beschädigt.")
-        }
+        try check(header)
         try Data().write(to: video)
         let output = try FileHandle(forWritingTo: video)
         defer { try? output.close() }
@@ -78,6 +83,19 @@ nonisolated enum ClipFile {
         guard size > 0 else { throw Broken(message: "Im Clip fehlt das Video.") }
         return header
     }
+}
+
+/// Clip geht über die Crew an die Person, die gefilmt wurde.
+nonisolated struct ClipDelivery: Codable, Hashable, Sendable {
+    var crewID: String
+    /// Mitglied, das den Clip bekommt.
+    var to: String
+    var name: String
+    var sent = false
+    /// Warum es endgültig nicht geht; nil = unterwegs oder gesendet.
+    var problem: String?
+
+    var isWaiting: Bool { !sent && problem == nil }
 }
 
 /// Ein Clip auf diesem iPhone, mit allem, was dazu gespeichert ist.
@@ -95,6 +113,8 @@ nonisolated struct CoachEntry: Codable, Hashable, Identifiable, Sendable {
     var feedback: [String: Bool] = [:]
     /// Normales Video aus der Mediathek: keine Startzeit, also keine Messwerte. Optional, damit ältere `clip.json` lesbar bleiben.
     var plainVideo: Bool?
+    /// An wen der Clip von selbst geschickt wird; nil = niemand gewählt (auch bei älteren `clip.json`).
+    var delivery: ClipDelivery?
 
     var isPlainVideo: Bool { plainVideo == true }
 

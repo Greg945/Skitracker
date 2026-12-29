@@ -4,7 +4,7 @@ import UIKit
 
 /// Testfeature KI-Technikanalyse: Clips, Zeitabgleich, passende Abfahrt, Auswertung mit Gemini. Ins Netz geht nur, was der Nutzer hier antippt.
 @Observable
-final class CoachService {
+final class CoachService: ClipStore {
     enum State: Equatable { case running(String), failed(String) }
 
     /// Neueste zuerst.
@@ -22,10 +22,17 @@ final class CoachService {
     /// Offene Punkte des laufenden Skitags sichern, bevor gesucht wird.
     @ObservationIgnored var flush: () -> Void = {}
     @ObservationIgnored var resortFor: (String?) -> Resort? = { _ in nil }
+    /// Clips, die über die Crew gehen.
+    let exchange: ClipExchange
+    @ObservationIgnored private weak var live: CrewLiveService?
+    @ObservationIgnored private var background = UIBackgroundTaskIdentifier.invalid
+    @ObservationIgnored private var retry: Task<Void, Never>?
     @ObservationIgnored var myName: () -> String? = { nil }
 
     init(directory: URL?, defaults: UserDefaults, repository: DayRepository, fusion: FusionService) {
-        self.directory = directory ?? FileManager.default.temporaryDirectory.appending(path: "coach-\(UUID().uuidString)")
+        let folder = directory ?? FileManager.default.temporaryDirectory.appending(path: "coach-\(UUID().uuidString)")
+        self.directory = folder
+        exchange = ClipExchange(post: ClipPost(transport: HTTPClipTransport()), folder: folder.appending(path: "post"))
         self.defaults = defaults
         self.repository = repository
         self.fusion = fusion
@@ -97,12 +104,77 @@ final class CoachService {
     func vote(_ title: String, _ yes: Bool, for id: String) { change(id) { $0.feedback[title] = $0.feedback[title] == yes ? nil : yes } }
 
     /// Selbst gefilmt. `startHere` auf der Uhr dieses iPhones.
-    func addRecording(_ file: URL, startHere: Double, duration: Double, place: GeoPoint?) throws -> CoachEntry {
+    func addRecording(_ file: URL, startHere: Double, duration: Double, place: GeoPoint?, friendID: String? = nil) throws -> CoachEntry {
         let offset = freshClock(at: startHere)
         let header = ClipHeader(id: UUID().uuidString.lowercased(), start: startHere + (offset?.offset ?? 0), duration: duration, uncertainty: offset?.uncertainty,
                                 lat: place?.latitude, lon: place?.longitude, filmer: myName())
-        return try add(CoachEntry(header: header), moving: file)
+        let entry = try add(CoachEntry(header: header, delivery: friendID.flatMap(delivery)), moving: file)
+        if entry.delivery != nil { exchangeClips(force: true) }
+        return entry
     }
+
+    // MARK: Clips über die Crew
+
+    func connect(_ live: CrewLiveService) {
+        self.live = live
+        exchange.store = self
+        exchange.membership = { [weak live] in live?.membership }
+        exchange.shrink = { from, to in
+            do { try await CoachVideo.shrink(from, to: to) } catch {
+                // Im Hintergrund hält iOS den Export an: später noch einmal
+                if UIApplication.shared.applicationState != .active { throw CancellationError() }
+                throw error
+            }
+        }
+        exchange.onReceived = { [weak self] entry, from in
+            // Gleich die Uhr vergleichen: Das Netz ist gerade da, und beim Fahren hat das niemand getan.
+            await self?.syncClock()
+            ClipNotifier.notify(entry.id, name: self?.friendName(from) ?? entry.header.filmer)
+        }
+    }
+
+    private func friendName(_ id: String) -> String? { live?.friends.first { $0.id == id }?.name }
+
+    private func delivery(to friendID: String) -> ClipDelivery? {
+        guard let crewID = live?.membership?.crewID, let name = friendName(friendID) else { return nil }
+        return ClipDelivery(crewID: crewID, to: friendID, name: name)
+    }
+
+    /// Wartende Clips schicken und Angekommenes holen. `force`: jemand schaut gerade zu.
+    func exchangeClips(force: Bool = false) {
+        guard let live, live.isMember || exchange.hasOutgoing else { return }
+        Task {
+            // DEVICE-VERIFY: Nach dem Sperren bleibt etwa eine halbe Minute; der Rest geht beim nächsten Öffnen oder mit laufendem Skitag weiter.
+            let first = !exchange.isRunning
+            if first { background = UIApplication.shared.beginBackgroundTask(withName: "coach-clips") { self.endBackground() } }
+            await exchange.run(force: force)
+            if first { endBackground() }
+            guard let wait = exchange.retryIn else { return }
+            retry?.cancel()
+            retry = Task {
+                try? await Task.sleep(for: .seconds(wait))
+                if !Task.isCancelled { exchangeClips() }
+            }
+        }
+    }
+
+    private func endBackground() {
+        guard background != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(background)
+        background = .invalid
+    }
+
+    /// Nachträglich oder an jemand anderen schicken.
+    func send(_ id: String, to friendID: String) {
+        guard let d = delivery(to: friendID) else { return }
+        setDelivery(d, for: id)
+        exchangeClips(force: true)
+    }
+
+    func setDelivery(_ delivery: ClipDelivery?, for id: String) { change(id) { $0.delivery = delivery } }
+
+    func accept(_ header: ClipHeader, video: URL) throws -> CoachEntry { try add(CoachEntry(header: header, received: true), moving: video) }
+
 
     /// Normales Video aus der Mediathek. Ohne verlässliche Startzeit gibt es dazu keine Messwerte.
     func addVideo(_ source: URL) async throws -> CoachEntry {

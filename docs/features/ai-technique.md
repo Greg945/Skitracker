@@ -13,7 +13,7 @@ und zeigt, was schon klappt, was man verbessern kann und welche Übung dazu pass
   Neu nach 5 min, gültig 24 h. Ohne Abgleich geht alles weiter, mit Hinweis.
 - **Filmen:** Kamera hinten, 1080p, 8 Mbit/s, **ohne Ton**, höchstens 60 s, mindestens 1 s, Zoom mit zwei Fingern (iOS höchstens 10-fach).
   Beginn = kleinster Wert von „jetzt minus schon aufgenommene Zeit“ (`StartEstimator`). Der Standort der Kamera kommt nur dazu, wenn er auf 30 m stimmt.
-- **Freund auswählen** (Android seit 143.8, iOS folgt, Gregs Wunsch vom 29.12.2026): Sind Freunde in der Crew, stehen sie auf der Seite unter „Wen filmst du?“.
+- **Freund auswählen** (iOS seit 4.99, Android seit 143.8, Gregs Wunsch vom 29.12.2026): Sind Freunde in der Crew, stehen sie auf der Seite unter „Wen filmst du?“.
   Antippen öffnet gleich die Kamera. „Jemand anderen filmen“ filmt ohne Empfänger; auf der Clip-Seite lässt sich ein Freund nachträglich oder neu wählen.
 - **Clip geht von selbst an den Freund:** Nach dem Filmen wird das Video auf 720p verkleinert und Ende-zu-Ende verschlüsselt über den Crew-Server geschickt
   (`../formats.md`, „Clips“), höchstens 64 MiB. Clip-Seite und Liste zeigen den Stand (geht gerade in %, wartet, geschickt, nicht verschickt mit Grund).
@@ -50,11 +50,13 @@ und zeigt, was schon klappt, was man verbessern kann und welche Übung dazu pass
 
 ## Plattform-Unterschiede
 - Beindaten der Huawei Band (Verdrehung je Schwung) gibt es nur auf Android, und nur bei verlässlichem Abgleich mit dem Band.
+- Clips im Hintergrund: Android sendet weiter, solange das System die App laufen lässt. iOS hält sie nach dem Sperren etwa eine halbe Minute später an, außer es
+  läuft ein Skitag; der Rest geht beim nächsten Öffnen weiter. Größe nach dem Verkleinern: Android 5 Mbit/s, iOS bestimmt sie selbst (Vorgabe 1280 × 720).
 - iOS filmt mit `AVCaptureSession` und rechnet mit AVFoundation und Core Image, Android mit CameraX und Media3.
 
 ## Tests
 `SkitrackerTests/Coach/CoachTests.swift` und `core/src/test/…/coach/CoachTest.kt`: Uhr, Startzeit, Clip-Datei (auch ein Clip der anderen Plattform),
 Zuordnung, Anfrage, Antwort, Fehlertexte; Android dazu der ganze Ablauf gegen einen Testserver.
-`ClipExchangeTest.kt`: Clip schicken und empfangen mit Server im Speicher (Abbruch, alter Server, anderer Empfänger, Löschen, beschädigte Stücke); am
-29.12.2026 auch gegen den echten Server-Code mit `wrangler dev`.
+`ClipExchangeTests.swift` und `ClipExchangeTest.kt`: Clip schicken und empfangen mit Server im Speicher (Abbruch, alter Server, anderer Empfänger, Löschen, beschädigte Stücke); am
+29.12.2026 auch gegen den echten Server-Code mit `wrangler dev`, Android an iOS und zurück.
 Am Gerät offen: Genauigkeit der Startzeit (beide Handys filmen eine Stoppuhr), Lage der Datenleiste hochkant und quer, echte Auswertung, WhatsApp-Weg.
