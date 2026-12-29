@@ -37,10 +37,10 @@ struct CoachClipView: View {
                     CoachReportView(entry: entry, report: report, jump: jump)
                     if let measured = entry.data { MeasuredCard(data: measured, duration: entry.header.duration) }
                 }
-                rideCard(entry)
+                if !entry.isPlainVideo { rideCard(entry) }
                 if ride != nil, data != nil { syncCard(entry) }
                 AnalyzeCard(entry: entry, ride: ride, editKey: { editsKey = true })
-                if ride == nil, !searching {
+                if ride == nil, !searching, !entry.isPlainVideo {
                     Button { share(entry) } label: { Label("Clip schicken", systemImage: "square.and.arrow.up") }
                         .buttonStyle(SecondaryButtonStyle())
                 }
@@ -52,8 +52,10 @@ struct CoachClipView: View {
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Clip schicken", systemImage: "square.and.arrow.up") { if let entry = coach.entry(id) { share(entry) } }
-                    .accessibilityIdentifier("coach.share")
+                if let entry = coach.entry(id), !entry.isPlainVideo {
+                    Button("Clip schicken", systemImage: "square.and.arrow.up") { share(entry) }
+                        .accessibilityIdentifier("coach.share")
+                }
                 Button("Clip löschen", systemImage: "trash") { deletes = true }
             }
         }
@@ -208,7 +210,9 @@ private struct AnalyzeCard: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("coach.analyze")
-                CoachNote("Video, Schwungdaten, Piste und Notiz gehen dafür an Google, dein genauer Standort nicht. Skitracker löscht das Video dort gleich nach der Auswertung.")
+                CoachNote((entry.isPlainVideo
+                    ? "Das Video (ohne Ton) und deine Angaben gehen dafür an Google. Es gibt keine Messwerte dazu, Gemini urteilt nur nach dem Bild."
+                    : "Video, Schwungdaten, Piste und Notiz gehen dafür an Google, dein genauer Standort nicht.") + " Skitracker löscht das Video dort gleich nach der Auswertung.")
             }
         }
         .onAppear { context = entry.context ?? coach.lastContext }

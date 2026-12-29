@@ -30,6 +30,10 @@ nonisolated enum CoachVideo {
         guard let composition = filtered?.mutableCopy() as? AVMutableVideoComposition,
               let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else { throw failure }
         composition.renderSize = scaled(composition.renderSize)
+        // HDR-Videos anderer Kameras werden zu normalen Farben, sonst überstrahlt die weiße Schrift.
+        composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+        composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+        composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
         export.videoComposition = composition
         do {
             try await export.export(to: target, as: .mp4)
@@ -37,6 +41,30 @@ nonisolated enum CoachVideo {
             if Task.isCancelled { throw CancellationError() }
             throw failure
         }
+    }
+
+    /// Fremdes Video übernehmen: ohne Ton, höchstens `maxSeconds`. Das Bild bleibt, wie es ist. Liefert die Länge in s.
+    static func importVideo(_ source: URL, to target: URL, maxSeconds: Double) async throws -> Double {
+        let failure = HeliumError("Das Video lässt sich nicht öffnen.")
+        let asset = AVURLAsset(url: source)
+        guard let track = try? await asset.loadTracks(withMediaType: .video).first,
+              let (range, transform) = try? await track.load(.timeRange, .preferredTransform) else { throw failure }
+        let length = min(range.duration.seconds, maxSeconds)
+        guard length >= 1 else { throw HeliumError("Das Video ist zu kurz.") }
+        let silent = AVMutableComposition()
+        guard let copy = silent.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw failure }
+        do {
+            try copy.insertTimeRange(CMTimeRange(start: range.start, duration: CMTime(seconds: length, preferredTimescale: 600)), of: track, at: .zero)
+        } catch { throw failure }
+        copy.preferredTransform = transform
+        // Zuerst nur umpacken. Was nicht in eine MP4-Datei passt, wird neu gerechnet.
+        for preset in [AVAssetExportPresetPassthrough, AVAssetExportPreset1920x1080] {
+            try? FileManager.default.removeItem(at: target)
+            guard let export = AVAssetExportSession(asset: silent, presetName: preset) else { continue }
+            if (try? await export.export(to: target, as: .mp4)) != nil { return length }
+            try Task.checkCancellation()
+        }
+        throw failure
     }
 
     /// Höchstens 720 Punkte auf der kurzen Seite, gerade Zahlen für den Encoder.

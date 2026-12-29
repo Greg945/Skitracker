@@ -93,6 +93,10 @@ nonisolated struct CoachEntry: Codable, Hashable, Identifiable, Sendable {
     var analyzedAt: Double?
     /// „Stimmt das?“ je Punkt (Titel).
     var feedback: [String: Bool] = [:]
+    /// Normales Video aus der Mediathek: keine Startzeit, also keine Messwerte. Optional, damit ältere `clip.json` lesbar bleiben.
+    var plainVideo: Bool?
+
+    var isPlainVideo: Bool { plainVideo == true }
 
     var id: String { header.id }
 

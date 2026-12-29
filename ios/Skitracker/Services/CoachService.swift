@@ -104,6 +104,17 @@ final class CoachService {
         return try add(CoachEntry(header: header), moving: file)
     }
 
+    /// Normales Video aus der Mediathek. Ohne verlässliche Startzeit gibt es dazu keine Messwerte.
+    func addVideo(_ source: URL) async throws -> CoachEntry {
+        let id = UUID().uuidString.lowercased()
+        let file = FileManager.default.temporaryDirectory.appending(path: "import-\(id).mp4")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let length = try await CoachVideo.importVideo(source, to: file, maxSeconds: CoachCamera.maxSeconds)
+        var entry = CoachEntry(header: ClipHeader(id: id, start: Date.now.timeIntervalSince1970, duration: length))
+        entry.plainVideo = true
+        return try add(entry, moving: file)
+    }
+
     private func add(_ entry: CoachEntry, moving file: URL) throws -> CoachEntry {
         try FileManager.default.createDirectory(at: folder(entry.id), withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: video(entry.id))
@@ -164,6 +175,7 @@ final class CoachService {
 
     /// Sucht die Abfahrt zum Clip; nil = keine aufgezeichnet.
     func ride(for entry: CoachEntry) async -> Ride? {
+        guard !entry.isPlainVideo else { return nil }
         flush()
         let start = startHere(entry), end = start + entry.header.duration
         let days = ((try? repository.allDays()) ?? []).filter { $0.startDate.timeIntervalSince1970 <= end && ($0.endDate ?? .now).timeIntervalSince1970 >= start }
@@ -204,7 +216,7 @@ final class CoachService {
     func analyze(_ id: String, context: CoachContext, ride: Ride?) {
         guard let key = CoachKeychain.read(), let entry = entry(id), tasks[id] == nil else { return }
         lastContext = context
-        states[id] = .running(String(localized: "Messwerte werden ins Video gerechnet …"))
+        states[id] = .running(entry.isPlainVideo ? String(localized: "Video wird vorbereitet …") : String(localized: "Messwerte werden ins Video gerechnet …"))
         tasks[id] = Task {
             let prepared = FileManager.default.temporaryDirectory.appending(path: "coach-\(id).mp4")
             defer {

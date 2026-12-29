@@ -109,7 +109,8 @@ nonisolated enum Helium {
         l.append("Du bist ein erfahrener, freundlicher \(sport)-Lehrer. Analysiere die Technik der Person, die im Video fährt. Sie liest deine Antwort auf dem Handy. Antworte auf Deutsch, duze sie, schreibe kurz und ohne Fachwörter, die du nicht erklärst.")
         l.append("")
         l.append("WAS DU BEKOMMST")
-        l.append("1. Das Video, \(comma(duration)) Sekunden lang. Unten im Bild steht eine Datenleiste: Zeit im Video, Nummer und Seite des Schwungs, Tempo und Kurvenlage. Wenn mehrere Leute zu sehen sind, ist die Person gemeint, der die Kamera folgt.")
+        let bar = data.points.isEmpty ? "Unten im Bild steht die Zeit im Video." : "Unten im Bild steht eine Datenleiste: Zeit im Video, Nummer und Seite des Schwungs, Tempo und Kurvenlage."
+        l.append("1. Das Video, \(comma(duration)) Sekunden lang. \(bar) Wenn mehrere Leute zu sehen sind, ist die Person gemeint, der die Kamera folgt.")
         if !data.points.isEmpty { l.append("2. Ein Diagramm mit Tempo und Kurvenlage auf derselben Zeitachse. Die Schwünge sind gleich nummeriert.") }
         if data.hasTurns, !data.turns.isEmpty { l.append("3. Eine Tabelle mit den Messwerten je Schwung.") }
         l.append("")
@@ -132,7 +133,7 @@ nonisolated enum Helium {
         } else if !data.points.isEmpty {
             l.append("Nur Tempo aus dem GPS, keine Schwungdaten.")
         } else {
-            l.append("Keine Messwerte. Urteile nur nach dem Video.")
+            l.append("Keine Messwerte. Urteile nur nach dem Video, evidence ist immer video.")
         }
         l.append("Keine Beindaten: Über Verdrehung zwischen Oberkörper und Beinen kannst du nur sagen, was du im Video siehst.")
         l.append("")

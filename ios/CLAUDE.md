@@ -645,6 +645,8 @@ Harte Regeln:
   `Core/Coach/`, `Infrastructure/Coach/`, `CoachService`, `Features/Coach/`. Neu in den Info.plist-Einträgen: Kamera und Dateityp `.skiclip`.
   **In der Cloud geschrieben:** `Core/Coach` (13 Tests), `ClockProbe` und `HeliumClient` (gegen einen Testserver) unter Linux mit Swift 6.2 geprüft. Kamera, Videoexport,
   `CoachService` und die Ansichten sind noch nicht gebaut. Am Mac nachholen: bauen, alle Tests, IPA und Release.
+- 29.12.2026: **4.98 (Build 147): Normales Video auswerten** (KI-Technikanalyse, `../docs/features/ai-technique.md`, gleichzeitig mit Android 143.7). `PhotosPicker` ohne neue
+  Berechtigung. `CoachEntry` neu nur mit optionalen Feldern erweitern, sonst sind gespeicherte Clips nicht mehr lesbar. DEVICE-VERIFY: HDR- und Zeitlupen-Videos.
 
 ## Offene Fragen
 

@@ -1,3 +1,5 @@
+import CoreTransferable
+import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -10,6 +12,8 @@ struct CoachView: View {
     @State private var editsKey = false
     @State private var opened: String?
     @State private var problem: String?
+    @State private var picked: PhotosPickerItem?
+    @State private var imports = false
 
     var body: some View {
         let coach = environment.coach
@@ -21,6 +25,13 @@ struct CoachView: View {
             Button { picksFile = true } label: { Label("Clip von mir öffnen", systemImage: "folder") }
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityIdentifier("coach.open")
+            PhotosPicker(selection: $picked, matching: .videos, preferredItemEncoding: .current) {
+                Label(imports ? "Video wird geladen …" : "Normales Video auswählen", systemImage: "photo.on.rectangle")
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(imports)
+            .accessibilityIdentifier("coach.video")
+            CoachNote("Ein normales Video wird ohne Messwerte ausgewertet, nur nach dem Bild. Von längeren Videos zählt die erste Minute.")
             clockCard
             keyCard
             SectionTitle(title: "Clips", systemImage: "film")
@@ -46,9 +57,26 @@ struct CoachView: View {
                 do { opened = try await coach.open(url).id } catch { problem = AppEnvironment.clipProblem(error) }
             }
         }
-        .alert("Clip nicht geöffnet", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+        .onChange(of: picked) { importPicked() }
+        .alert("Das hat nicht geklappt", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
             Button("OK") {}
         } message: { Text(problem ?? "") }
+    }
+
+    private func importPicked() {
+        guard let item = picked else { return }
+        picked = nil
+        imports = true
+        Task {
+            defer { imports = false }
+            do {
+                guard let movie = try await item.loadTransferable(type: PickedVideo.self) else { throw HeliumError(String(localized: "Das Video lässt sich nicht öffnen.")) }
+                defer { try? FileManager.default.removeItem(at: movie.url) }
+                opened = try await environment.coach.addVideo(movie.url).id
+            } catch {
+                problem = (error as? HeliumError)?.message ?? String(localized: "Das Video lässt sich nicht öffnen.")
+            }
+        }
     }
 
     private func checkClock(olderThan seconds: Double) async {
@@ -97,7 +125,7 @@ struct CoachView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.title).fontWeight(.semibold).foregroundStyle(Theme.textPrimary)
-                    CoachNote("\(Int(entry.header.duration.rounded())) s · \(entry.received ? "von \(entry.header.filmer ?? "jemand anderem")" : "selbst gefilmt")\(entry.report == nil ? "" : " · ausgewertet")")
+                    CoachNote("\(Int(entry.header.duration.rounded())) s · \(entry.isPlainVideo ? "normales Video" : entry.received ? "von \(entry.header.filmer ?? "jemand anderem")" : "selbst gefilmt")\(entry.report == nil ? "" : " · ausgewertet")")
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").foregroundStyle(Theme.textTertiary)
@@ -124,6 +152,19 @@ struct CoachView: View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
             Text("\(number).").fontWeight(.bold).foregroundStyle(Theme.accentText)
             Text(text).font(.subheadline).foregroundStyle(Theme.textPrimary)
+        }
+    }
+}
+
+/// Video aus der Mediathek, als eigene Kopie: Das Original gehört iOS und verschwindet nach dem Übergeben.
+nonisolated private struct PickedVideo: Transferable {
+    let url: URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .movie) { received in
+            let copy = FileManager.default.temporaryDirectory.appending(path: "picked-\(UUID().uuidString).\(received.file.pathExtension)")
+            try FileManager.default.copyItem(at: received.file, to: copy)
+            return PickedVideo(url: copy)
         }
     }
 }
