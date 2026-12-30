@@ -18,8 +18,7 @@ struct FinishedDayView: View {
             VStack(alignment: .leading, spacing: Spacing.l) {
                 Text(highlights?.isFirstDay == true ? "Dein erster Skitag!" : "Das war dein Tag")
                     .appText(.display).foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1).minimumScaleFactor(0.6)   // zweizeilig wäre der Strich breiter als das letzte Wort
-                    .markerMark()
+                    .lineLimit(1).minimumScaleFactor(0.6)
                     .accessibilityIdentifier("finished.title")
                 VStack(alignment: .leading, spacing: 0) {
                     BigNumber(formatted: Format.altitude(day.descent), style: .hero)

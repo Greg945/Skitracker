@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftData
 import SwiftUI
 
@@ -23,7 +24,7 @@ struct ProfileView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 TabHeader(title: String(localized: "Profil"), subtitle: environment.crew.needsName ? nil : environment.crew.myName,
-                          doodle: router.profilePage.doodle, page: $router.profilePage,
+                          page: $router.profilePage,
                           pages: [(.me, String(localized: "Ich"), "person.fill"),
                                   (.crew, String(localized: "Crew"), "person.3.fill")],
                           identifier: "profile.tabs") {
@@ -51,24 +52,78 @@ struct ProfileView: View {
 
 // MARK: - Avatar
 
-/// Runder Sticker mit Anfangsbuchstabe in der Farbe des Fahrers.
+/// Runder Sticker mit Anfangsbuchstabe in der Farbe des Fahrers, oder mit seinem Bild.
 struct AvatarSticker: View {
     let initial: String
     let color: String
     var size: CGFloat = 44
+    var photo: UIImage?
 
     var body: some View {
-        Text(initial)
+        Text(photo == nil ? initial : "")
             .font(.system(size: size * 0.42, weight: .heavy).width(.expanded))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background {
                 ZStack {
                     Circle().fill(Theme.hardShadow).offset(x: 2.5, y: 2.5)
-                    Circle().fill(Color(hexString: color)).overlay(Circle().strokeBorder(Theme.outline, lineWidth: Sticker.border))
+                    Circle().fill(Color(hexString: color))
+                    if let photo {
+                        Image(uiImage: photo).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle())
+                    }
+                    Circle().strokeBorder(Theme.outline, lineWidth: Sticker.border)
                 }
             }
             .accessibilityHidden(true)
+    }
+}
+
+/// Avatar eines Fahrers: bei dir selbst mit deinem Profilbild, sonst mit Anfangsbuchstabe.
+struct RiderAvatar: View {
+    @Environment(AppEnvironment.self) private var environment
+    let rider: CrewRider
+    var size: CGFloat = 44
+
+    var body: some View {
+        AvatarSticker(initial: rider.initial, color: rider.color, size: size,
+                      photo: rider.id == CrewRider.me ? environment.profilePhoto.image : nil)
+    }
+}
+
+/// Dein großer Avatar: Antippen wählt ein Bild aus der Mediathek (System-Auswahl, ohne Berechtigung).
+private struct MyPhotoAvatar: View {
+    @Environment(AppEnvironment.self) private var environment
+    @State private var picked: PhotosPickerItem?
+    @State private var failed = false
+
+    var body: some View {
+        let photo = environment.profilePhoto.image
+        PhotosPicker(selection: $picked, matching: .images) {
+            AvatarSticker(initial: environment.crewMe.initial, color: environment.crew.myColor, size: 72, photo: photo)
+                .overlay(Circle().strokeBorder(Theme.onAccent, lineWidth: 3))   // die Farbe ist wählbar, auch Gletscherblau
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "camera.fill")
+                        .font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.ink)
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(Theme.surface).overlay(Circle().strokeBorder(Theme.outline, lineWidth: Sticker.border)))
+                }
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(photo == nil ? "Profilbild wählen" : "Profilbild ändern")
+        .accessibilityIdentifier("profile.photo")
+        .onChange(of: picked) { load() }
+        .alert("Das Bild lässt sich nicht öffnen.", isPresented: $failed) { Button("OK") {} }
+    }
+
+    private func load() {
+        guard let item = picked else { return }
+        picked = nil
+        Task {
+            do {
+                guard let data = try await item.loadTransferable(type: Data.self) else { throw CocoaError(.fileReadCorruptFile) }
+                try await environment.profilePhoto.set(data)
+            } catch { failed = true }
+        }
     }
 }
 
@@ -85,8 +140,7 @@ private struct MePage: View {
         PageScroll {
             VStack(alignment: .leading, spacing: Spacing.m) {
                 HStack(spacing: Spacing.m) {
-                    AvatarSticker(initial: environment.crewMe.initial, color: crew.myColor, size: 72)
-                        .overlay(Circle().strokeBorder(Theme.onAccent, lineWidth: 3))   // die Farbe ist wählbar, auch Gletscherblau
+                    MyPhotoAvatar()
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
                         if editing {
                             TextField("Dein Name", text: $crew.myName)
@@ -125,6 +179,11 @@ private struct MePage: View {
                     }
                 }
                 .transition(.opacity) }
+                if editing && environment.profilePhoto.image != nil {
+                    Button { withAnimation(Motion.enter) { environment.profilePhoto.remove() } } label: { Label("Profilbild entfernen", systemImage: "trash") }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .accessibilityIdentifier("profile.removePhoto")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .card(fill: Theme.cobalt)
@@ -236,7 +295,7 @@ private struct LeaderboardCard: View {
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(i == 0 ? Theme.marker : i == 1 ? Theme.cobalt : Theme.field)
                     .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 1.5)))
-            AvatarSticker(initial: rider.initial, color: rider.color, size: 30)
+            RiderAvatar(rider: rider, size: 30)
             Text(isMe ? String(localized: "Du") : rider.name)
                 .font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
             if rider.isDemo { StickerChip(text: "Beispiel", fill: Theme.cobaltSoft).scaleEffect(0.85) }

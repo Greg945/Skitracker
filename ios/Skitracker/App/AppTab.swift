@@ -78,33 +78,3 @@ final class AppRouter {
     enum ProfilePage: Hashable { case me, crew }
     enum MapMode: Hashable { case map, plan }
 }
-
-// MARK: - Doodle je Unterseite (der Kopf wechselt beim Blättern sein Bild)
-
-extension AppRouter.MountainPage {
-    var doodle: DoodleKind {
-        switch self {
-        case .overview: .sun
-        case .pistes: .peakFlag
-        case .navigate: .skis
-        }
-    }
-}
-
-extension AppRouter.HistoryPage {
-    var doodle: DoodleKind {
-        switch self {
-        case .days: .squiggle
-        case .best: .star
-        }
-    }
-}
-
-extension AppRouter.ProfilePage {
-    var doodle: DoodleKind {
-        switch self {
-        case .me: .goggles
-        case .crew: .snowman
-        }
-    }
-}

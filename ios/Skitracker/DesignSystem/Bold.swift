@@ -434,43 +434,23 @@ struct StickerChip: View {
 }
 
 extension View {
-    /// Handgezogener roter Marker-Strich hinter einem Text (Überschriften, Bestwerte).
-    func markerMark() -> some View {
-        background(alignment: .bottom) {
-            MarkerStroke().fill(Theme.violet)
-                .frame(height: 13)
-                .offset(y: -3)
-                .padding(.horizontal, -6)
-                .rotationEffect(.degrees(-1.5))
-        }
-    }
-
     /// Kopfzeile eines Bereichs: große, breite Überschrift.
     func screenTitleStyle() -> some View {
         appText(.display).foregroundStyle(Theme.textPrimary)
     }
 }
 
-/// Große Überschrift eines Bildschirms mit Marker-Strich darunter und optional einem Doodle daneben.
+/// Große Überschrift eines Bildschirms, ohne Strich und ohne Symbol.
 struct ScreenTitle: View {
     let title: String
     var subtitle: String?
-    var doodle: DoodleKind?
-    var doodleBlob: Color = Theme.marker
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xxs) {
-            HStack(alignment: .center, spacing: Spacing.s) {
-                Text(title)
-                    .appText(.display)
-                    .foregroundStyle(Theme.textPrimary)
-                    .markerMark()
-                    .accessibilityAddTraits(.isHeader)
-                if let doodle {
-                    Doodle(kind: doodle, size: 40, blob: doodleBlob, tilt: 8)
-                        .offset(y: -6)
-                }
-            }
+            Text(title)
+                .appText(.display)
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 Text(subtitle)
                     .font(.subheadline.weight(.semibold))
@@ -481,12 +461,10 @@ struct ScreenTitle: View {
     }
 }
 
-/// Kopf eines Haupt-Tabs auf eisblauem Feld: große Überschrift mit Marker-Strich und eigenem Doodle, rechts Knöpfe, darunter die Unter-Tabs.
+/// Kopf eines Haupt-Tabs auf eisblauem Feld: große Überschrift, rechts Knöpfe, darunter die Unter-Tabs.
 struct TabHeader<Page: Hashable, Trailing: View>: View {
     let title: String
     var subtitle: String?
-    var doodle: DoodleKind?
-    var doodleBlob: Color = Theme.surface
     @Binding var page: Page
     let pages: [(value: Page, title: String, systemImage: String?)]
     var identifier = "tabs"
@@ -495,7 +473,7 @@ struct TabHeader<Page: Hashable, Trailing: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             HStack(alignment: .top) {
-                ScreenTitle(title: title, subtitle: subtitle, doodle: doodle, doodleBlob: doodleBlob)
+                ScreenTitle(title: title, subtitle: subtitle)
                 trailing
             }
             .padding(.horizontal, Spacing.l)

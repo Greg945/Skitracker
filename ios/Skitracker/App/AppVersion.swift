@@ -17,11 +17,13 @@ enum AppVersion {
         return out
     }
 
-    static let number = "5.00"
-    static let build = 149
+    static let number = "5.01"
+    static let build = 150
     static let date = "30.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "5.01: Eigenes Profilbild: Unter Profil → Ich den Kreis antippen und ein Bild aus der Mediathek wählen",
+        "5.01: Überschriften ohne rote Striche und ohne Symbole",
         "5.00: KI-Technikanalyse: Zu einem normalen Video lassen sich deine Messwerte dazuschalten, wenn du beim Filmen einen Skitag aufgezeichnet hast",
         "4.99: KI-Technikanalyse: Freund aus der Crew antippen und filmen, der Clip geht danach von selbst an sein Handy",
         "4.98: KI-Technikanalyse: Auch ein normales Video aus der Mediathek auswerten, dann ohne Messwerte",

@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Doodles: kleine handgezeichnete Skizzen im Stil eines Skizzenbuchs
 //
 // Tinte-Striche mit runden Enden, leicht schief, dahinter optional ein Marker-Klecks.
-// Jeder Haupt-Tab bekommt sein eigenes Motiv neben der Überschrift, leere Zustände und Anmerkungen nutzen sie auch.
+// Für leere Zustände und Anmerkungen. Neben Überschriften stehen keine (Gregs Wunsch vom 30.12.2026).
 // Alles in einem `Canvas` je Doodle, statisch, billig zu zeichnen.
 
 enum DoodleKind: CaseIterable {
@@ -141,23 +141,6 @@ struct Doodle: View {
     }
 }
 
-/// Handgezogener Marker-Strich unter einem Text (leicht schief, ungleich dick). Erkennungszeichen der App.
-struct MarkerStroke: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: rect.minX, y: rect.midY + rect.height * 0.15))
-        p.addCurve(to: CGPoint(x: rect.maxX, y: rect.midY - rect.height * 0.1),
-                   control1: CGPoint(x: rect.width * 0.35, y: rect.minY),
-                   control2: CGPoint(x: rect.width * 0.7, y: rect.maxY))
-        p.addLine(to: CGPoint(x: rect.maxX - 2, y: rect.maxY - rect.height * 0.15))
-        p.addCurve(to: CGPoint(x: rect.minX + 3, y: rect.maxY),
-                   control1: CGPoint(x: rect.width * 0.65, y: rect.maxY + rect.height * 0.2),
-                   control2: CGPoint(x: rect.width * 0.3, y: rect.midY))
-        p.closeSubpath()
-        return p
-    }
-}
-
 /// Leerer Zustand im Skizzenbuch-Stil: Doodle, kurze Überschrift, eine Zeile Erklärung, optional eine Aktion.
 struct DoodleEmptyState<Action: View>: View {
     let doodle: DoodleKind
@@ -193,7 +176,6 @@ extension DoodleEmptyState where Action == EmptyView {
             }
         }
         Text("Skizzenbuch").appText(.display)
-            .background(alignment: .bottom) { MarkerStroke().fill(Theme.marker).frame(height: 14) }
         DoodleEmptyState(doodle: .snowman, title: "Noch keine Freunde", message: "Importiere eine Crew-Karte")
     }
     .padding()

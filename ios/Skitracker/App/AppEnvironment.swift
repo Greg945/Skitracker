@@ -34,6 +34,8 @@ final class AppEnvironment {
     let crew: CrewStore
     /// Live-Positionen der Crew über den eigenen Server.
     let crewLive: CrewLiveService
+    /// Dein Profilbild, bleibt auf dem iPhone.
+    let profilePhoto: ProfilePhotoStore
     /// Deine Pisten-Bewertungen.
     let ratings: RatingStore
     /// Fragt nach jeder Abfahrt nach Sternen.
@@ -135,6 +137,7 @@ final class AppEnvironment {
         weather = WeatherService(points: loaded.first.flatMap(WeatherPoints.init(resort:)))
         settings = TrackingSourceSettings(defaults: defaults, isolated: inMemory)
         crew = CrewStore(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
+        profilePhoto = ProfilePhotoStore(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
         crewLive = ProcessInfo.processInfo.arguments.contains("-crewSample")   // UI-Test: Crew ohne Netz
             ? SampleCrewTransport.service()
             : CrewLiveService(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)

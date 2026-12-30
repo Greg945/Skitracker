@@ -8,6 +8,10 @@ Die Freunde kommen aus der [Live-Crew](live-crew.md); ein Beispielfreund „Alex
 
 ## Verhalten
 - Profil → **Ich**: Name (antippen zum Ändern, Standard „Ich“), Farbe des Avatars (6 Farben), Winterwerte, Bestwerte.
+- **Profilbild** (seit iOS 5.01 und Android 4.94 Build 143.15): Unter „Ich“ den Avatar mit dem Kamera-Zeichen antippen und ein Bild aus der Galerie
+  wählen (Auswahl des Systems, keine Berechtigung). Die Mitte wird als Quadrat mit höchstens 512 Pixeln gespeichert. Es ersetzt den
+  Buchstaben überall, wo du selbst stehst (Profil, Rangliste, Kopf an Kopf). Stift → „Profilbild entfernen“ bringt den Buchstaben zurück.
+  Das Bild bleibt auf dem Handy: Freunde sehen weiter Buchstabe und Farbe, und es ist nicht im Backup.
 - Profil → **Crew**: Freunde mit Stand. **Antippen öffnet das Profil**, ebenso in der Rangliste.
 - **Profil eines Freunds:**
   - Kopf mit Avatar, Name, Status („im Lift“, „vor 6 min“); mit bekannter Position „Zur Karte“ und „Hinführen“.
@@ -29,13 +33,13 @@ Die Freunde kommen aus der [Live-Crew](live-crew.md); ein Beispielfreund „Alex
   nur solange eine Karte ihn zeigt. Seine Werte liegen knapp vor deinen (mind. 35 % der Pisten bzw. 3 mehr als du).
 - Karte (Heute) und Pistenplan zeigen Freunde als Kreis in ihrer Farbe mit Anfangsbuchstabe, darunter Name und
   „im Lift · …“ bzw. „47 km/h · Piste 12“.
-- Name, Farbe und eigene Werte lokal in `Application Support/crew.json`.
+- Name, Farbe und eigene Werte lokal in `Application Support/crew.json`, das Profilbild daneben als `profile-photo.jpg`.
 
 ## Referenz-Code
 - iOS: `Core/Crew/Crew.swift` (`CrewStats`, `CrewRider`, `HeadToHead`, `CrewRanking`), `Core/Crew/DemoFriend.swift`,
-  `Services/CrewStore.swift`, `Features/Profile/FriendProfileView.swift` (auch das Zusammenzählen der eigenen Werte),
+  `Services/CrewStore.swift`, `Services/ProfilePhotoStore.swift`, `Features/Profile/FriendProfileView.swift` (auch das Zusammenzählen der eigenen Werte),
   `Features/Profile/ProfileView.swift`, `Features/Map/MapOverlays.swift`, Freunde auf dem Pistenplan in `Features/Map/PistePlanView.swift`
-- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/crew/` (`Crew.kt`, `CrewStore.kt`, `DemoFriend.kt`), `app/.../features/profile/ProfileScreen.kt`, `FriendProfileScreen.kt`, `app/.../features/crew/FriendPins.kt`, eigene Werte in `AppContainer.refreshCrewStats` und `CrewLocation.ownStats`
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/crew/` (`Crew.kt`, `CrewStore.kt`, `DemoFriend.kt`), `app/.../features/profile/ProfileScreen.kt`, `FriendProfileScreen.kt`, `app/.../infrastructure/ProfilePhoto.kt`, `app/.../features/crew/FriendPins.kt`, eigene Werte in `AppContainer.refreshCrewStats` und `CrewLocation.ownStats`
 
 ## Plattform-Unterschiede
 Keine im Verhalten. Android zeigt das Freundes-Profil als eigene Seite mit Zurück-Knopf; „Meine Werte zeigen“ und der Schalter für
@@ -43,4 +47,4 @@ den Beispielfreund stehen unten auf Profil → Crew. Format der Werte in `../for
 
 ## Tests
 `RoutingAndCrewTests` (Kopf an Kopf, Rangliste, Werte kompakt und begrenzt, laufender Tag, Beispielfreund fährt echte Pisten und
-Lifte), `LiveCrewTests` (Werte kommen an, abschaltbar, längstes Profil passt), UI-Tests `testFriendProfile`, `testNewTabsCrewAndNavigation`.
+Lifte), `LiveCrewTests` (Werte kommen an, abschaltbar, längstes Profil passt), `ProfilePhotoTests` (iOS: Zuschnitt, Speichern, Entfernen), UI-Tests `testFriendProfile`, `testNewTabsCrewAndNavigation`.

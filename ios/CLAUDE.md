@@ -652,6 +652,9 @@ Harte Regeln:
   DEVICE-VERIFY: Verkleinern auf 720p, Weiterlaufen nach dem Sperren, Mitteilung antippen.
 - 30.12.2026: **5.00 (Build 149): Messwerte zu importierten Videos**, Schalter auf der Clip-Seite, standardmäßig aus (KI-Technikanalyse, gleichzeitig mit Android 143.13).
   `Core/Coach/VideoTime.swift` liest die Aufnahmezeit aus MP4/MOV. DEVICE-VERIFY: echte Videos von iPhone und Android, auch in Zeitlupe.
+- 30.12.2026: **5.01 (Build 150): Überschriften ohne Strich und Symbol, eigenes Profilbild** (`../docs/features/crew.md`, gleichzeitig mit Android 143.15, Gregs Wunsch).
+  `markerMark`, `MarkerStroke` und `AppRouter.*Page.doodle` sind entfallen. `Services/ProfilePhotoStore.swift`, Avatar von dir selbst immer über `RiderAvatar`.
+  In der Cloud geschrieben, nur von GitHub gebaut. Am Mac nachholen: `ProfilePhotoTests`, Bild wählen am iPhone ansehen.
 
 ## Offene Fragen
 

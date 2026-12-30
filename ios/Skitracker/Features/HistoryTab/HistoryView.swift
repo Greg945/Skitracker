@@ -35,7 +35,7 @@ struct HistoryView: View {
         return NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 TabHeader(title: String(localized: "Verlauf"),
-                          doodle: router.historyPage.doodle, page: $router.historyPage,
+                          page: $router.historyPage,
                           pages: [(.days, String(localized: "Tage"), "calendar"),
                                   (.best, String(localized: "Bestwerte"), "trophy.fill")],
                           identifier: "history.tabs") {

@@ -118,7 +118,7 @@ struct HeadToHeadCard: View {
             Text("Kopf an Kopf").appText(.eyebrow).foregroundStyle(Theme.textSecondary)
             HStack {
                 HStack(spacing: Spacing.s) {
-                    AvatarSticker(initial: me.initial, color: me.color, size: 40)
+                    RiderAvatar(rider: me, size: 40)
                     Text("Du").font(.headline.weight(.bold))
                 }
                 Spacer()

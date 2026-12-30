@@ -35,7 +35,7 @@ Aufbau bleiben. Das ganze Plakat-Design liegt im Branch `design/plakat-1936`. An
 - Wählbare Farben des eigenen Avatars passen dazu; eine früher gewählte Farbe bleibt.
 - Weiter unten genannte Farbnamen (Kobalt, Violett, Mint) meinen die Rollen aus dieser Tabelle.
 - Farbe auf der Fläche (seit iOS 4.87, Gregs Wunsch vom 26.12.2026: „noch präsenter“):
-  - Berg, Verlauf und Profil haben einen eisblauen Kopf mit Tinte-Linie darunter; der Marker-Strich unter Überschriften ist rot.
+  - Berg, Verlauf und Profil haben einen eisblauen Kopf mit Tinte-Linie darunter.
   - Höchstens eine oder zwei kräftige Tafeln je Seite: Winter-Tafel im Verlauf rot, offene Lifte und Pisten, eigenes Profil und die drei
     Tageswerte der Aufnahme gletscherblau. Darauf nur weiße Schrift, Kacheln darin weiß.
   - Kacheln (`StatTile`) sind eisblau, Abfahrten und „Bergab“ hellrot. Die Heute-Tafel ist eisblau, ihre Innenflächen weiß.
@@ -92,11 +92,9 @@ Aufbau bleiben. Das ganze Plakat-Design liegt im Branch `design/plakat-1936`. An
   - Doodles (`Doodle`):
     - Motive: Schneeflocke, Gondel, Gipfel mit Fahne, Sonne, Stern, gekreuzte Ski, Skibrille, Schneemann, Schlangenlinie.
     - Gezeichnet mit Tinte-Strichen, leicht schief, mit farbigem Klecks dahinter.
-  - Jede Unterseite hat ihr eigenes Doodle neben dem Titel. Es wechselt beim Blättern, z. B. Berg: Sonne · Gipfel ·
-    Ski · Gondel · Flocke.
   - Leere Zustände zeigen ein Doodle mit kurzer Erklärung.
   - `SketchSkier`, `SketchCircle` und `SketchNote` dienen als Anmerkungen („dein bester Tag!“).
-  - Erkennungszeichen: handgezogener Marker-Strich unter jeder großen Überschrift.
+  - Überschriften stehen allein: kein Strich darunter, kein Doodle daneben (Gregs Wunsch vom 30.12.2026, iOS 5.01, Android 4.94 Build 143.15).
 - Landschaft (`AlpineScene`): violetter Himmel, Kobalt-Berge mit Tinte-Umriss, Mint-Sonne.
 - Rückmeldung:
   - Antippen federt (0,96) und vibriert leicht.
@@ -120,7 +118,7 @@ Aufbau bleiben. Das ganze Plakat-Design liegt im Branch `design/plakat-1936`. An
 ## Referenz-Code
 - iOS:
   - `DesignSystem/Theme.swift`, `Components.swift`, `Bold.swift`
-  - `Doodles.swift` (Doodle, MarkerStroke, DoodleEmptyState)
+  - `Doodles.swift` (Doodle, DoodleEmptyState)
   - `DayCharts.swift`, `StatGrid.swift`
   - `App/AppTab.swift` (Tabs, `AppRouter`, Doodle je Unterseite)
 - Android: `android/app/src/main/kotlin/com/greg/skitracker/designsystem/` (`Theme.kt`, `Components.kt`, `Bold.kt`,
