@@ -11,7 +11,7 @@ object AppVersion {
     const val NUMBER = "4.94"
     const val BUILD = 143
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 14
+    const val PATCH = 15
     const val DATE = "30.12.2026"
 
     /** Neuerungen einer Version. */
@@ -32,6 +32,8 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.94: Eigenes Profilbild: Unter Profil → Ich den Kreis antippen und ein Bild aus der Galerie wählen",
+        "4.94: Überschriften ohne rote Striche und ohne Symbole",
         "4.94: Schnellerer Seitenwechsel: Die Karte auf „Heute“ bleibt geladen und behält ihren Ausschnitt",
         "4.94: „Verlauf“, „Berg“ und „Profil“ merken sich ihre Werte und sind beim Öffnen sofort gefüllt",
         "4.94: Die App wird jetzt als normale statt als Entwickler-Version gebaut und läuft dadurch insgesamt flüssiger",

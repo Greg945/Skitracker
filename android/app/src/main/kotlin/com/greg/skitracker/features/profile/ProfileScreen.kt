@@ -7,9 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -51,6 +53,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.AcUnit
@@ -69,17 +72,23 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -132,6 +141,8 @@ import com.greg.skitracker.features.history.rememberSeasonTotals
 import com.greg.skitracker.features.history.rememberTechniqueTotals
 import com.greg.skitracker.features.history.shortDate
 import com.greg.skitracker.features.settings.SettingsScreen
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.cos
@@ -160,7 +171,7 @@ fun ProfileScreen() {
                 TabOption(ProfilePage.ME, "Ich", Icons.Filled.Person),
                 TabOption(ProfilePage.CREW, "Crew", Icons.Filled.Groups),
             ),
-            { router.profilePage = it }, subtitle = crew.myName, doodle = router.profilePage.doodle,
+            { router.profilePage = it }, subtitle = crew.myName,
         ) { RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) }, size = 40.dp) }
         when (router.profilePage) {
             ProfilePage.ME -> MePage(totals, technique, all.filter { !it.isActive })
@@ -169,16 +180,51 @@ fun ProfileScreen() {
     }
 }
 
-/** Runder Sticker mit Anfangsbuchstabe in der Farbe des Fahrers. */
+/** Runder Sticker mit Anfangsbuchstabe in der Farbe des Fahrers, oder mit seinem Bild. */
 @Composable
-fun AvatarSticker(initial: String, color: String, size: Dp = 44.dp, ring: Color? = null) {
+fun AvatarSticker(initial: String, color: String, size: Dp = 44.dp, ring: Color? = null, photo: ImageBitmap? = null) {
     val off = 2.5.dp
     Box(Modifier.size(size + off)) {
         Box(Modifier.offset(off, off).size(size).background(AppColors.hardShadow, CircleShape))
         Box(
             Modifier.size(size).background(hexColor(color), CircleShape).border(if (ring == null) Sticker.border else 3.dp, ring ?: AppColors.outline, CircleShape),
             contentAlignment = Alignment.Center,
-        ) { Text(initial, color = Color.White, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.ExtraBold) }
+        ) {
+            if (photo == null) Text(initial, color = Color.White, fontSize = (size.value * 0.42f).sp, fontWeight = FontWeight.ExtraBold)
+            // Innerhalb des Rands, damit er sichtbar bleibt
+            else Image(photo, null, Modifier.fillMaxSize().padding(if (ring == null) Sticker.border else 3.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+        }
+    }
+}
+
+/** Avatar eines Fahrers: bei dir selbst mit deinem Profilbild, sonst mit Anfangsbuchstabe. */
+@Composable
+internal fun RiderAvatar(rider: CrewRider, size: Dp) {
+    val photo by LocalContext.current.container.profilePhoto.image.collectAsState()
+    AvatarSticker(rider.initial, rider.color, size, photo = photo.takeIf { rider.id == CrewRider.ME })
+}
+
+/** Dein großer Avatar: Antippen wählt ein Bild aus der Galerie (System-Auswahl, ohne Berechtigung). */
+@Composable
+private fun MyPhotoAvatar(initial: String, color: String, onProblem: (String?) -> Unit) {
+    val c = LocalContext.current.container
+    val photo by c.profilePhoto.image.collectAsState()
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            onProblem(null)
+            try { c.profilePhoto.set(uri) } catch (e: CancellationException) { throw e } catch (_: Exception) { onProblem("Das Bild lässt sich nicht öffnen.") }
+        }
+    }
+    Box(
+        Modifier.semantics(mergeDescendants = true) { contentDescription = if (photo == null) "Profilbild wählen" else "Profilbild ändern" }
+            .pressable { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+    ) {
+        AvatarSticker(initial, color, 72.dp, ring = AppColors.onAccent, photo = photo)
+        Box(
+            Modifier.align(Alignment.BottomEnd).size(26.dp).background(AppColors.surface, CircleShape).border(Sticker.border, AppColors.outline, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.PhotoCamera, null, tint = AppColors.ink, modifier = Modifier.size(14.dp)) }
     }
 }
 
@@ -193,13 +239,15 @@ private fun MePage(totals: SeasonTotals?, technique: TechniqueTotals?, allDays: 
     val days = totals?.days ?: 0
     val topSpeed = totals?.records?.entry(RecordBook.Entry.Kind.TOP_SPEED)?.value ?: 0.0
     var editing by remember { mutableStateOf(false) }
+    var photoProblem by remember { mutableStateOf<String?>(null) }
+    val photo by c.profilePhoto.image.collectAsState()
     var name by remember(crew.myName) { mutableStateOf(crew.myName) }
     PageScroll {
         com.greg.skitracker.features.history.SeasonPicker(allDays)
         AppCard(fill = AppColors.cobalt) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 // Weißer Ring: Die Farbe ist wählbar, auch Gletscherblau.
-                AvatarSticker(crew.myName.firstOrNull()?.uppercase() ?: "?", crew.myColor, 72.dp, ring = AppColors.onAccent)
+                MyPhotoAvatar(crew.myName.firstOrNull()?.uppercase() ?: "?", crew.myColor) { photoProblem = it }
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                     if (editing) {
                         BasicTextField(
@@ -229,8 +277,10 @@ private fun MePage(totals: SeasonTotals?, technique: TechniqueTotals?, allDays: 
                         )
                     }
                 }
+                if (photo != null) SecondaryButton("Profilbild entfernen", Modifier.fillMaxWidth(), Icons.Filled.Delete) { c.profilePhoto.remove() }
             }
         }
+        photoProblem?.let { Banner(it, AppColors.danger, Icons.Filled.Info) }
         SectionTitle("Dein Winter")
         TileGrid(
             2,
@@ -358,7 +408,7 @@ internal fun HeadToHeadCard(me: CrewRider, mine: CrewStats, friend: CrewRider, t
     AppCard {
         Text("Kopf an Kopf", style = AppText.eyebrow, color = AppColors.textSecondary)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AvatarSticker(me.initial, me.color, 40.dp)
+            RiderAvatar(me, 40.dp)
             Text("Du", Modifier.padding(start = Spacing.s), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
             Spacer(Modifier.weight(1f))
             Text("${h2h.myScore} – ${h2h.theirScore}", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary)
@@ -406,7 +456,7 @@ private fun LeaderboardCard(entries: List<CrewRider>, meID: String, metric: Head
                         .border(1.5.dp, AppColors.outline, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) { Text("${i + 1}", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = if (i == 1) AppColors.onAccent else AppColors.ink) }
-                AvatarSticker(card.initial, card.color, 30.dp)
+                RiderAvatar(card, 30.dp)
                 Text(if (card.id == meID) "Du" else card.name, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
                 Text(metric.format(CrewRanking.value(card.stats!!, metric)), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary)
             }

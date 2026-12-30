@@ -138,7 +138,6 @@ import com.greg.skitracker.designsystem.TabOption
 import com.greg.skitracker.designsystem.TileGrid
 import com.greg.skitracker.designsystem.color
 import com.greg.skitracker.designsystem.icon
-import com.greg.skitracker.designsystem.markerMark
 import com.greg.skitracker.designsystem.pressable
 import com.greg.skitracker.designsystem.title
 import com.greg.skitracker.features.map.ResortMap
@@ -761,7 +760,7 @@ private fun JumpsPage(points: List<TrackPoint>, runs: List<Segment>, onSelect: (
     }
     val best = all.maxBy { it.second.airtime }
     AppCard(fill = AppColors.cobaltSoft) {
-        Text("Wie hoch war das?", style = AppText.title, color = AppColors.ink, modifier = Modifier.markerMark())
+        Text("Wie hoch war das?", style = AppText.title, color = AppColors.ink)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             JumpFigure("Airtime", Format.decimal(best.second.airtime, 1), "s", Modifier.weight(1f))
             JumpFigure("Höhe", Format.decimal(best.second.height, 1), "m", Modifier.weight(1f))

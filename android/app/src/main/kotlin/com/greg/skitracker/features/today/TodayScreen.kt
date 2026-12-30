@@ -19,7 +19,6 @@ import com.greg.skitracker.designsystem.Doodle
 import com.greg.skitracker.designsystem.DoodleKind
 import com.greg.skitracker.designsystem.GroupPicker
 import com.greg.skitracker.designsystem.RunsBarChart
-import com.greg.skitracker.designsystem.markerMark
 import com.greg.skitracker.designsystem.title
 import com.greg.skitracker.core.power.PowerSettings
 import androidx.compose.material.icons.filled.BatteryAlert
@@ -577,7 +576,7 @@ private fun information(live: TrackingSession.Live, walkingSetting: Boolean): Li
 @Composable
 private fun IdleContent(replay: String?, resortName: String?, weatherAvailable: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-        Text("Bereit für die Piste", style = AppText.title, color = AppColors.textPrimary, modifier = Modifier.markerMark())
+        Text("Bereit für die Piste", style = AppText.title, color = AppColors.textPrimary)
         Text(
             if (replay != null) "Testmodus: Replay „$replay“ statt echter Sensoren"
             else "${resortName ?: "Skigebiet"} · läuft im Hintergrund weiter, auch gesperrt",

@@ -167,19 +167,6 @@ private fun DrawScope.drawDoodle(kind: DoodleKind, ink: Color, blob: Color?) {
     }
 }
 
-/** Handgezogener Marker-Strich (leicht schief, ungleich dick) als Pfad in [size]. */
-fun markerStrokePath(size: Size): Path {
-    val w = size.width
-    val h = size.height
-    return Path().apply {
-        moveTo(0f, h / 2 + h * 0.15f)
-        cubicTo(w * 0.35f, 0f, w * 0.7f, h, w, h / 2 - h * 0.1f)
-        lineTo(w - 2f, h - h * 0.15f)
-        cubicTo(w * 0.65f, h + h * 0.2f, w * 0.3f, h / 2, 3f, h)
-        close()
-    }
-}
-
 /** Leerer Zustand im Skizzenbuch-Stil: Doodle, kurze Überschrift, eine Zeile Erklärung, optional eine Aktion. */
 @Composable
 fun DoodleEmptyState(

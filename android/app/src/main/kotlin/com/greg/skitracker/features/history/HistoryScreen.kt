@@ -211,7 +211,7 @@ fun HistoryScreen() {
                 TabOption(HistoryPage.DAYS, "Tage", Icons.Filled.CalendarMonth),
                 TabOption(HistoryPage.BEST, "Bestwerte", Icons.Filled.EmojiEvents),
             ),
-            { router.historyPage = it }, subtitle = seasonTitle(finished, router.seasonFilter), doodle = router.historyPage.doodle,
+            { router.historyPage = it }, subtitle = seasonTitle(finished, router.seasonFilter),
         ) { RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) }, size = 40.dp) }
         if (days.isEmpty()) {
             PageScroll {

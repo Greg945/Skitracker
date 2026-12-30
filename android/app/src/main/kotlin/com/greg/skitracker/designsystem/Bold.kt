@@ -56,8 +56,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -316,33 +314,20 @@ fun StickerChip(text: String, icon: ImageVector? = null, fill: Color = AppColors
     }
 }
 
-/** Handgezogener roter Marker-Strich hinter einem Text (Überschriften, Bestwerte). */
-fun Modifier.markerMark(color: Color = AppColors.violet): Modifier = drawBehind {
-    val h = 13.dp.toPx()
-    val pad = 6.dp.toPx()
-    val size = Size(size.width + 2 * pad, h)
-    rotate(-1.5f) {
-        translate(-pad, this.size.height - h) { drawPath(markerStrokePath(size), color) }
-    }
-}
-
-/** Große Überschrift eines Bildschirms mit Marker-Strich darunter und optional einem Doodle daneben. */
+/** Große Überschrift eines Bildschirms, ohne Strich und ohne Symbol. */
 @Composable
-fun ScreenTitle(title: String, modifier: Modifier = Modifier, subtitle: String? = null, doodle: DoodleKind? = null, doodleBlob: Color = AppColors.marker) {
+fun ScreenTitle(title: String, modifier: Modifier = Modifier, subtitle: String? = null) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            Text(title, style = AppText.display, color = AppColors.textPrimary, modifier = Modifier.markerMark())
-            doodle?.let { Doodle(it, 40.dp, Modifier.offset(y = (-6).dp), blob = doodleBlob, tilt = 8f) }
-        }
+        Text(title, style = AppText.display, color = AppColors.textPrimary)
         subtitle?.let { Text(it, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary) }
     }
 }
 
-/** Kopf eines Haupt-Tabs auf eisblauem Feld bis unter die Statusleiste: Überschrift mit Marker-Strich und Doodle, rechts Knöpfe, darunter die Unter-Tabs. */
+/** Kopf eines Haupt-Tabs auf eisblauem Feld bis unter die Statusleiste: Überschrift, rechts Knöpfe, darunter die Unter-Tabs. */
 @Composable
 fun <T> TabHeader(
     title: String, page: T, pages: List<TabOption<T>>, onPage: (T) -> Unit,
-    subtitle: String? = null, doodle: DoodleKind? = null, doodleBlob: Color = AppColors.surface,
+    subtitle: String? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Column(
@@ -351,7 +336,7 @@ fun <T> TabHeader(
             .statusBarsPadding().padding(vertical = Spacing.s),
         verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Row(Modifier.padding(horizontal = Spacing.l), verticalAlignment = Alignment.Top) {
-            ScreenTitle(title, Modifier.weight(1f), subtitle, doodle, doodleBlob)
+            ScreenTitle(title, Modifier.weight(1f), subtitle)
             trailing()
         }
         SegmentTabs(page, pages, onPage)

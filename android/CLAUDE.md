@@ -57,6 +57,8 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
 - 30.12.2026: **Flüssiger** (4.94, Patch 14): Die Karte von „Heute“ liegt als `MainMap` im Hauptgerüst (`RootScreen`) und wird beim Seitenwechsel nur
   versteckt und angehalten, nie aus dem Fenster genommen (MapLibre wirft dabei alles weg). Berechnete Werte aus Skitagen merkt `DayValueCache`.
   GitHub baut und veröffentlicht `assembleRelease` (vorher Debug, das ist langsamer), ohne R8, mit demselben Schlüssel.
+- 30.12.2026: **Überschriften ohne Strich und Symbol, eigenes Profilbild** (4.94, Patch 15, gleichzeitig mit iOS 5.01): `infrastructure/ProfilePhoto.kt`,
+  Avatar von dir selbst immer über `RiderAvatar`. In der Cloud gebaut, noch auf keinem Handy angesehen.
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 

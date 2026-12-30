@@ -12,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.greg.skitracker.R
-import com.greg.skitracker.designsystem.DoodleKind
 import com.greg.skitracker.features.history.HistoryScreen
 import com.greg.skitracker.features.mountain.MountainScreen
 import com.greg.skitracker.features.profile.ProfileScreen
@@ -85,8 +84,8 @@ class AppRouter {
     }
 
     /** Doodle je Unterseite: der Kopf wechselt beim Blättern sein Bild. */
-    enum class MountainPage(val doodle: DoodleKind) {
-        OVERVIEW(DoodleKind.SUN), PISTES(DoodleKind.PEAK_FLAG), NAVIGATE(DoodleKind.SKIS)
+    enum class MountainPage {
+        OVERVIEW, PISTES, NAVIGATE
     }
 
     enum class RestaurantFilter { ALL, MENU, PARTY, CALM }
@@ -94,12 +93,12 @@ class AppRouter {
     /** NEAREST gilt nur im Skigebiet, sonst nach Name. */
     enum class RestaurantSort { NEAREST, SCHNITZEL }
 
-    enum class HistoryPage(val doodle: DoodleKind) {
-        DAYS(DoodleKind.SQUIGGLE), BEST(DoodleKind.STAR)
+    enum class HistoryPage {
+        DAYS, BEST
     }
 
-    enum class ProfilePage(val doodle: DoodleKind) {
-        ME(DoodleKind.GOGGLES), CREW(DoodleKind.SNOWMAN)
+    enum class ProfilePage {
+        ME, CREW
     }
 
     enum class MapMode { MAP, PLAN }

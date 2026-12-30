@@ -153,6 +153,9 @@ class AppContainer(val context: Context) {
     /** Crew: dein Profil, Karten deiner Freunde, Beispielfreund. */
     val crew = CrewStore(File(context.filesDir, "crew.json"), scope)
 
+    /** Dein Profilbild, bleibt auf dem Handy. */
+    val profilePhoto = com.greg.skitracker.infrastructure.ProfilePhoto(context, File(context.filesDir, "profile-photo.jpg"), scope)
+
     /** Deine Pisten-Bewertungen. */
     val ratings = RatingStore(File(context.filesDir, "ratings.json"))
 

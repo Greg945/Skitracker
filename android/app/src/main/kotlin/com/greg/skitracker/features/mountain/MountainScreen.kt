@@ -244,7 +244,7 @@ fun MountainScreen() {
                 TabOption(MountainPage.PISTES, "Pisten & Lifte", Icons.Filled.SportsScore),
                 TabOption(MountainPage.NAVIGATE, "Navi", Icons.Filled.Navigation),
             ),
-            { router.mountainPage = it }, subtitle = resort.manifest.name, doodle = router.mountainPage.doodle,
+            { router.mountainPage = it }, subtitle = resort.manifest.name,
         ) { RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) }, size = 40.dp) }
         when (router.mountainPage) {
             MountainPage.OVERVIEW -> OverviewPage(resort, totals)
