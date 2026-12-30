@@ -2,7 +2,7 @@ import PhotosUI
 import SwiftData
 import SwiftUI
 
-/// Profil: du selbst (Name, Farbe, dein Winter) und deine Crew (Freunde mit Profil, Rangliste).
+/// Profil: du selbst (Name, Farbe, dein Winter) und deine Freunde (mit Profil und Rangliste).
 struct ProfileView: View {
     typealias Page = AppRouter.ProfilePage
 
@@ -26,14 +26,14 @@ struct ProfileView: View {
                 TabHeader(title: String(localized: "Profil"), subtitle: environment.crew.needsName ? nil : environment.crew.myName,
                           page: $router.profilePage,
                           pages: [(.me, String(localized: "Ich"), "person.fill"),
-                                  (.crew, String(localized: "Crew"), "person.3.fill")],
+                                  (.friends, String(localized: "Freunde"), "person.2.fill")],
                           identifier: "profile.tabs") {
                     SettingsButton(floating: true)
                 }
                 Group {
                     switch page {
                     case .me: MePage(totals: totals ?? SeasonTotals(), season: season)
-                    case .crew: CrewPage()
+                    case .friends: FriendsPage()
                     }
                 }
                 .transition(.page)
@@ -78,15 +78,33 @@ struct AvatarSticker: View {
     }
 }
 
-/// Avatar eines Fahrers: bei dir selbst mit deinem Profilbild, sonst mit Anfangsbuchstabe.
+/// Avatar eines Fahrers mit seinem Profilbild, sonst mit Anfangsbuchstabe. `id` = Freund oder `CrewRider.me`.
 struct RiderAvatar: View {
     @Environment(AppEnvironment.self) private var environment
-    let rider: CrewRider
+    let id: String
+    let initial: String
+    let color: String
     var size: CGFloat = 44
 
+    init(id: String, initial: String, color: String, size: CGFloat = 44) {
+        self.id = id
+        self.initial = initial
+        self.color = color
+        self.size = size
+    }
+
+    init(rider: CrewRider, size: CGFloat = 44) {
+        self.init(id: rider.id, initial: rider.initial, color: rider.color, size: size)
+    }
+
     var body: some View {
-        AvatarSticker(initial: rider.initial, color: rider.color, size: size,
-                      photo: rider.id == CrewRider.me ? environment.profilePhoto.image : nil)
+        AvatarSticker(initial: initial, color: color, size: size, photo: photo)
+    }
+
+    private var photo: UIImage? {
+        if id == CrewRider.me { return environment.profilePhoto.image }
+        let live = environment.crewLive
+        return environment.profilePhoto.friendImage(id, version: live.photoVersion(id), file: live.photoFile(id))
     }
 }
 
@@ -205,9 +223,9 @@ private struct MePage: View {
     }
 }
 
-// MARK: - Crew
+// MARK: - Freunde
 
-private struct CrewPage: View {
+private struct FriendsPage: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var metric: HeadToHead.Metric = .completion
 
@@ -215,11 +233,11 @@ private struct CrewPage: View {
         let me = environment.crewMe, friends = environment.crewRiders
         let ranked = CrewRanking.ranked(friends + [me], by: metric)
         PageScroll {
-            CrewLiveSection()
+            FriendsSection()
 
             if let ahead = CrewRanking.ahead(of: me, in: friends).first {
                 HStack(spacing: Spacing.m) {
-                    AvatarSticker(initial: ahead.initial, color: ahead.color, size: 40)
+                    RiderAvatar(rider: ahead, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(ahead.name) hat dich überholt").font(.subheadline.weight(.bold)).foregroundStyle(Theme.ink)
                         Text("\(percent(ahead)) gegen deine \(percent(me)) der Pisten")
@@ -253,7 +271,7 @@ private struct CrewPage: View {
                 }
             }
 
-            CrewSharingCard()
+            FriendSharingCard()
         }
         .onAppear { environment.crew.startLive() }
         .onDisappear { environment.crew.stopLive() }

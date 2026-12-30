@@ -17,11 +17,15 @@ enum AppVersion {
         return out
     }
 
-    static let number = "5.01"
-    static let build = 150
+    static let number = "5.02"
+    static let build = 151
     static let date = "30.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "5.02: Freunde statt Crew: Unter Profil → Freunde fügst du jeden einzeln hinzu, per QR-Code oder Link. Wer mit dir in der Crew war, ist jetzt dein Freund",
+        "5.02: Jeden Freund gibt es nur einmal, und jeder kann eine Freundschaft beenden",
+        "5.02: KI-Technikanalyse: Freund antippen und filmen, ganz ohne Crew",
+        "5.02: Deine Freunde sehen dein Profilbild und du ihres. Ausschalten: Profil → Freunde → Was Freunde sehen",
         "5.01: Eigenes Profilbild: Unter Profil → Ich den Kreis antippen und ein Bild aus der Mediathek wählen",
         "5.01: Überschriften ohne rote Striche und ohne Symbole",
         "5.00: KI-Technikanalyse: Zu einem normalen Video lassen sich deine Messwerte dazuschalten, wenn du beim Filmen einen Skitag aufgezeichnet hast",

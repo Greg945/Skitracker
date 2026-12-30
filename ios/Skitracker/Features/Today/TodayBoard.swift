@@ -544,7 +544,7 @@ struct FriendRow: View {
 
     var body: some View {
         HStack(spacing: Spacing.m) {
-            AvatarSticker(initial: pin.initial, color: pin.color, size: 32)
+            RiderAvatar(id: pin.id, initial: pin.initial, color: pin.color, size: 32)
             Text(pin.name).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
             Text(pin.detail).font(.caption.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.textSecondary)
             Spacer(minLength: 0)

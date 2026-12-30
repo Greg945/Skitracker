@@ -9,7 +9,7 @@ struct ElementHeroCard: View {
     let facts: ElementFacts
     /// Sonnenzeiten heute; nil bei Liften oder solange gerechnet wird.
     var sunDay: SunDay?
-    /// Schnitt von dir und deiner Crew; nil = noch keine Bewertung.
+    /// Schnitt von dir und deinen Freunden; nil = noch keine Bewertung.
     var rating: CrewRatings.Summary?
 
     var body: some View {

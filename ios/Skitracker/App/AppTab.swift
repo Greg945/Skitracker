@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Register aller Tabs. Neuer Bildschirm = neuer Fall hier + Ordner in `Features/`.
 /// Vier Bereiche: Heute (Karte oder Pistenplan mit Live-Tafel), Berg (Übersicht, Pisten & Lifte, Navi),
-/// Verlauf (Tage, Bestwerte), Profil (Ich, Crew). Einstellungen überall über das Zahnrad.
+/// Verlauf (Tage, Bestwerte), Profil (Ich, Freunde). Einstellungen überall über das Zahnrad.
 enum AppTab: String, CaseIterable, Identifiable {
     case today, mountain, history, profile
 
@@ -75,6 +75,6 @@ final class AppRouter {
 
     enum MountainPage: Hashable { case overview, pistes, navigate }
     enum HistoryPage: Hashable { case days, best }
-    enum ProfilePage: Hashable { case me, crew }
+    enum ProfilePage: Hashable { case me, friends }
     enum MapMode: Hashable { case map, plan }
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Berg → Pisten & Lifte → Bewertungen: die Bestenliste, Tipps der Crew und deine eigenen.
+/// Berg → Pisten & Lifte → Bewertungen: die Bestenliste, Tipps der Freunde und deine eigenen.
 struct CrewRatingsView: View {
     private enum Page: Hashable { case best, tips, mine }
 
@@ -51,8 +51,8 @@ struct CrewRatingsView: View {
 
     private var note: String {
         switch page {
-        case .best: environment.crewLive.isMember ? String(localized: "Schnitt aus deinen Sternen und denen deiner Crew.")
-            : String(localized: "In einer Crew zählen hier auch die Sterne deiner Freunde.")
+        case .best: environment.crewLive.hasFriends ? String(localized: "Schnitt aus deinen Sternen und denen deiner Freunde.")
+            : String(localized: "Mit Freunden zählen hier auch ihre Sterne.")
         case .tips: String(localized: "Deine Freunde geben ihnen mindestens 4 Sterne, und du bist sie noch nicht gefahren.")
         case .mine: String(localized: "Antippen, um etwas zu ändern.")
         }
@@ -65,18 +65,18 @@ struct CrewRatingsView: View {
             DoodleEmptyState(doodle: .star, title: "Noch keine Bewertungen",
                              message: "Tippe eine Piste auf der Karte an und vergib Sterne.", blob: Theme.violetSoft)
         case .tips:
-            if environment.crewLive.isMember {
+            if environment.crewLive.hasFriends {
                 DoodleEmptyState(doodle: .peakFlag, title: "Gerade keine Tipps",
                                  message: "Hier stehen Pisten, die deine Freunde mögen und die dir noch fehlen.", blob: Theme.violetSoft)
             } else {
                 DoodleEmptyState(doodle: .peakFlag, title: "Tipps kommen von Freunden",
-                                 message: "In einer Crew siehst du hier Pisten, die deine Freunde mögen und die dir noch fehlen.", blob: Theme.violetSoft) {
-                    Button("Zur Crew") {
-                        environment.router.profilePage = .crew
+                                 message: "Mit Freunden siehst du hier Pisten, die sie mögen und die dir noch fehlen.", blob: Theme.violetSoft) {
+                    Button("Zu den Freunden") {
+                        environment.router.profilePage = .friends
                         environment.router.tab = .profile
                     }
                     .buttonStyle(SecondaryButtonStyle())
-                    .accessibilityIdentifier("ratings.crew")
+                    .accessibilityIdentifier("ratings.friends")
                 }
             }
         }

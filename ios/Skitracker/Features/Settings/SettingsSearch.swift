@@ -113,7 +113,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .autoStart: "automatisch starten standort"
         case .autoStop: "automatisch beenden"
         case .resumeAfterCrash: "absturz neustart standort immer beendet"
-        case .fallHint: "unfall hilfe notfall crew"
+        case .fallHint: "unfall hilfe notfall crew freunde"
         case .walkingTest: "testmodus spaziergang zu fuß"
         case .replaySource: "replay testmodus sensoren abspielen"
         case .recordRaw: "replay testmodus sensoren aufzeichnen"

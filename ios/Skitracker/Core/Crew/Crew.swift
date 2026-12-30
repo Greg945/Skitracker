@@ -1,6 +1,6 @@
 import Foundation
 
-/// Werte eines Fahrers, die seine Crew im Profil sieht: der Winter und der heutige Tag. Reist verschlüsselt im
+/// Werte eines Fahrers, die seine Freunde im Profil sehen: der Winter und der heutige Tag. Reist verschlüsselt im
 /// `CrewProfile` mit; der Server merkt nichts davon. Format in `docs/formats.md`.
 nonisolated struct CrewStats: Codable, Hashable, Sendable {
     /// Ein einzelner Skitag.
@@ -107,7 +107,7 @@ private nonisolated extension KeyedDecodingContainer {
     func count(_ key: Key) -> Int { Int(number(key, max: 1_000_000)) }
 }
 
-/// Ein Fahrer in Rangliste und Vergleich: du, ein Freund aus der Crew oder der Beispielfreund.
+/// Ein Fahrer in Rangliste und Vergleich: du, ein Freund oder der Beispielfreund.
 nonisolated struct CrewRider: Hashable, Sendable, Identifiable {
     /// Du selbst.
     static let me = "me"

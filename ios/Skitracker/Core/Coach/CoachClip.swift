@@ -85,8 +85,9 @@ nonisolated enum ClipFile {
     }
 }
 
-/// Clip geht über die Crew an die Person, die gefilmt wurde.
+/// Clip geht von selbst an die Person, die gefilmt wurde.
 nonisolated struct ClipDelivery: Codable, Hashable, Sendable {
+    /// Verbindung zu diesem Freund.
     var crewID: String
     /// Mitglied, das den Clip bekommt.
     var to: String

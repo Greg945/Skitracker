@@ -3,8 +3,8 @@ import SwiftUI
 /// „Alles in Ordnung?“ nach einem wahrscheinlichen Sturz: Entwarnung, Notrufnummern, Standort.
 struct FallAlertView: View {
     let alert: FallDetector.Alert
-    /// Antwortet man nicht, sieht es die Crew.
-    var sharesWithCrew = false
+    /// Antwortet man nicht, sehen es die Freunde.
+    var sharesWithFriends = false
     let dismiss: () -> Void
 
     var body: some View {
@@ -21,8 +21,8 @@ struct FallAlertView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("fall.ok")
-                if sharesWithCrew {
-                    Text("Antwortest du nicht, bekommt deine Crew nach 90 Sekunden einen Hinweis mit deinem Standort (wenn Netz da ist).")
+                if sharesWithFriends {
+                    Text("Antwortest du nicht, bekommen deine Freunde nach 90 Sekunden einen Hinweis mit deinem Standort (wenn Netz da ist).")
                         .font(.footnote).multilineTextAlignment(.center).foregroundStyle(Theme.textSecondary)
                 }
                 EmergencyPanel(point: alert.coordinate, time: alert.time)

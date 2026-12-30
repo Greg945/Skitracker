@@ -22,7 +22,7 @@ final class CoachService: ClipStore {
     /// Offene Punkte des laufenden Skitags sichern, bevor gesucht wird.
     @ObservationIgnored var flush: () -> Void = {}
     @ObservationIgnored var resortFor: (String?) -> Resort? = { _ in nil }
-    /// Clips, die über die Crew gehen.
+    /// Clips an Freunde und von ihnen.
     let exchange: ClipExchange
     @ObservationIgnored private weak var live: CrewLiveService?
     @ObservationIgnored private var background = UIBackgroundTaskIdentifier.invalid
@@ -115,12 +115,12 @@ final class CoachService: ClipStore {
         return entry
     }
 
-    // MARK: Clips über die Crew
+    // MARK: Clips an Freunde und von ihnen
 
     func connect(_ live: CrewLiveService) {
         self.live = live
         exchange.store = self
-        exchange.membership = { [weak live] in live?.membership }
+        exchange.memberships = { [weak live] in live?.connections.filter { !$0.others.isEmpty }.map(\.membership) ?? [] }
         exchange.shrink = { from, to in
             do { try await CoachVideo.shrink(from, to: to) } catch {
                 // Im Hintergrund hält iOS den Export an: später noch einmal
@@ -135,16 +135,16 @@ final class CoachService: ClipStore {
         }
     }
 
-    private func friendName(_ id: String) -> String? { live?.friends.first { $0.id == id }?.name }
+    private func friendName(_ id: String) -> String? { live?.name(of: id) }
 
     private func delivery(to friendID: String) -> ClipDelivery? {
-        guard let crewID = live?.membership?.crewID, let name = friendName(friendID) else { return nil }
+        guard let crewID = live?.membership(of: friendID)?.crewID, let name = friendName(friendID) else { return nil }
         return ClipDelivery(crewID: crewID, to: friendID, name: name)
     }
 
     /// Wartende Clips schicken und Angekommenes holen. `force`: jemand schaut gerade zu.
     func exchangeClips(force: Bool = false) {
-        guard let live, live.isMember || exchange.hasOutgoing else { return }
+        guard let live, live.hasFriends || exchange.hasOutgoing else { return }
         Task {
             // DEVICE-VERIFY: Nach dem Sperren bleibt etwa eine halbe Minute; der Rest geht beim nächsten Öffnen oder mit laufendem Skitag weiter.
             let first = !exchange.isRunning

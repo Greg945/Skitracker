@@ -1,34 +1,32 @@
 import CoreImage.CIFilterBuiltins
 import SwiftUI
 
-/// Live-Crew oben auf der Crew-Seite: einladen, wer ist wo, unsichtbar, verlassen.
-struct CrewLiveSection: View {
+/// Oben auf der Freunde-Seite: wer ist wo, einladen, Einladung einfügen, Treffpunkt.
+struct FriendsSection: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var inviting = false
-    @State private var confirmLeave = false
-    @State private var removing: CrewMember?
     @State private var message: String?
 
     var body: some View {
         let live = environment.crewLive
         VStack(alignment: .leading, spacing: Spacing.m) {
             FriendFallBanner()
-            if live.isMember { memberList(live) } else { intro }
-            // Mit Freunden sind Treffpunkt und Einladen gleich wichtig, ohne zählt nur das Einladen.
-            if live.isMember, !live.friends.isEmpty, live.meetingPoint == nil {
+            if live.hasFriends { friendList(live) } else { intro }
+            // Mit Freunden sind Treffpunkt und Hinzufügen gleich wichtig, ohne zählt nur das Hinzufügen.
+            if live.hasFriends, live.meetingPoint == nil {
                 HStack(spacing: Spacing.m) {
                     MeetingPointCard()
-                    invite("Einladen").buttonStyle(SecondaryButtonStyle())
+                    invite("Hinzufügen").buttonStyle(SecondaryButtonStyle())
                 }
             } else {
                 MeetingPointCard()
-                if live.friends.isEmpty {
-                    invite(live.isMember ? "Freund einladen" : "Freunde einladen").buttonStyle(PrimaryButtonStyle())
+                if live.hasFriends {
+                    invite("Freund hinzufügen").buttonStyle(SecondaryButtonStyle())
                 } else {
-                    invite("Freund einladen").buttonStyle(SecondaryButtonStyle())
+                    invite("Freund hinzufügen").buttonStyle(PrimaryButtonStyle())
                 }
             }
-            if !live.isMember {
+            if !live.hasFriends {
                 Button(action: paste) { Label("Einladung einfügen", systemImage: "doc.on.clipboard") }
                     .buttonStyle(SecondaryButtonStyle())
                     .accessibilityIdentifier("crewLive.paste")
@@ -39,27 +37,18 @@ struct CrewLiveSection: View {
         }
         .onAppear { environment.compass.start() }
         .onDisappear { environment.compass.stop() }
-        .sheet(isPresented: $inviting) { CrewInviteSheet() }
-        .confirmationDialog("Crew verlassen?", isPresented: $confirmLeave, titleVisibility: .visible) {
-            Button("Verlassen", role: .destructive) { run { try await live.leave() } }
-        } message: {
-            Text("Ihr seht euch dann nicht mehr auf der Karte. Zurück kommst du nur mit einer neuen Einladung.")
-        }
-        .confirmationDialog("\(removing?.name ?? "") entfernen?", isPresented: .init(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                            titleVisibility: .visible, presenting: removing) { member in
-            Button("Entfernen", role: .destructive) { run { try await live.remove(member) } }
-        }
+        .sheet(isPresented: $inviting) { FriendInviteSheet() }
     }
 
     private func invite(_ title: LocalizedStringKey) -> some View {
-        Button { inviting = true } label: { Label(title, systemImage: "qrcode") }
+        Button { inviting = true } label: { Label(title, systemImage: "person.badge.plus") }
             .accessibilityIdentifier("crewLive.invite")
     }
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             Text("Wo sind die anderen?").appText(.title).foregroundStyle(Theme.textPrimary)
-            Text("Lade deine Freunde ein, dann seht ihr euch gegenseitig live auf der Karte und im Pistenplan. Ohne Konto, mit iPhone und Android.")
+            Text("Füge deine Freunde hinzu, dann seht ihr euch gegenseitig live auf der Karte und im Pistenplan. Ohne Konto, mit iPhone und Android.")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.textSecondary)
         }
@@ -67,26 +56,15 @@ struct CrewLiveSection: View {
         .card(fill: Theme.cobaltSoft)
     }
 
-    private func memberList(_ live: CrewLiveService) -> some View {
+    private func friendList(_ live: CrewLiveService) -> some View {
         VStack(spacing: 0) {
             HStack {
                 Text(live.isOffline ? "Kein Netz, letzter Stand" : "Live").appText(.eyebrow).foregroundStyle(Theme.textSecondary)
                 Spacer()
-                Menu {
-                    Button("Einladung einfügen", systemImage: "doc.on.clipboard", action: paste)
-                    Button("Crew verlassen", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmLeave = true }
-                } label: {
-                    Image(systemName: "ellipsis")
-                }
-                .buttonStyle(RoundIconButtonStyle(size: 40))
-                .accessibilityLabel("Mehr")
-                .accessibilityIdentifier("crewLive.menu")
-            }
-            if live.friends.isEmpty {
-                Text("Noch bist du allein. Zeig den QR-Code oder schick den Link.")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, Spacing.s)
+                Button(action: paste) { Image(systemName: "doc.on.clipboard") }
+                    .buttonStyle(RoundIconButtonStyle(size: 40))
+                    .accessibilityLabel("Einladung einfügen")
+                    .accessibilityIdentifier("crewLive.paste")
             }
             ForEach(live.friends) { friend in
                 if friend.id != live.friends.first?.id { Divider().overlay(Theme.stroke) }
@@ -100,15 +78,10 @@ struct CrewLiveSection: View {
         let shown = friend.shownPosition(at: live.clock) != nil
         return HStack(spacing: Spacing.m) {
             FriendLink(id: friend.id, name: friend.name, initial: friend.initial, color: friend.color, status: friend.statusText(at: live.clock))
-            if shown || live.isOwner {
+            if shown {
                 Menu {
-                    if shown {
-                        Button("Auf der Karte zeigen", systemImage: "map") { environment.router.mapMode = .map; environment.router.tab = .today }
-                        Button("Hinführen", systemImage: "location.north.line") { guide(to: friend) }
-                    }
-                    if live.isOwner {
-                        Button("Aus der Crew entfernen", systemImage: "person.badge.minus", role: .destructive) { removing = friend }
-                    }
+                    Button("Auf der Karte zeigen", systemImage: "map") { environment.router.mapMode = .map; environment.router.tab = .today }
+                    Button("Hinführen", systemImage: "location.north.line") { guide(to: friend) }
                 } label: { Image(systemName: "ellipsis") }
                     .buttonStyle(RoundIconButtonStyle(size: 40))
                     .accessibilityLabel("Mehr zu \(friend.name)")
@@ -131,26 +104,58 @@ struct CrewLiveSection: View {
             message = String(localized: "In der Zwischenablage ist keine Einladung. Kopiere zuerst den ganzen Link.")
         }
     }
+}
 
-    private func run(_ action: @escaping () async throws -> Void) {
-        message = nil
+/// Unten im Profil eines Freunds.
+struct RemoveFriendButton: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+    let friend: CrewMember
+    @State private var asking = false
+    @State private var removing = false
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(spacing: Spacing.m) {
+            if let problem { Banner(text: problem, systemImage: "info.circle", tint: Theme.accentText) }
+            Button(role: .destructive) { asking = true } label: { Label(removing ? "Einen Moment …" : "Freund entfernen", systemImage: "person.badge.minus") }
+                .buttonStyle(SecondaryButtonStyle(tint: Theme.danger))
+                .disabled(removing)
+                .accessibilityIdentifier("friend.remove")
+        }
+        .confirmationDialog("\(friend.name) entfernen?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Entfernen", role: .destructive, action: remove)
+        } message: {
+            Text("Ihr seht euch dann beide nicht mehr. Für einen Neuanfang braucht ihr eine neue Einladung.")
+        }
+    }
+
+    private func remove() {
+        removing = true
+        problem = nil
         Task {
-            do { try await action() } catch { message = error.localizedDescription }
+            defer { removing = false }
+            do {
+                try await environment.crewLive.remove(friend)
+                dismiss()
+            } catch { problem = error.localizedDescription }
         }
     }
 }
 
-/// Was die Crew von dir sieht, zugeklappt, weil man es selten ändert. Ist etwas aus, steht es schon in der Zeile.
-struct CrewSharingCard: View {
+/// Was Freunde von dir sehen, zugeklappt, weil man es selten ändert. Ist etwas aus, steht es schon in der Zeile.
+struct FriendSharingCard: View {
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
         let live = environment.crewLive
-        if live.isMember {
-            FoldCard("Was die Crew sieht", summary: summary, identifier: "crewLive.sharing") {
+        if live.hasFriends {
+            FoldCard("Was Freunde sehen", summary: summary, identifier: "crewLive.sharing") {
                 toggle("Meine Position", live.isHidden ? "Du bist unsichtbar" : "Bei laufendem Skitag oder offener Karte",
                        isOn: .init(get: { !live.isHidden }, set: { live.setHidden(!$0) }))
                     .accessibilityIdentifier("crewLive.share")
+                toggle("Mein Profilbild", "Verschlüsselt, sonst sehen alle den Buchstaben", isOn: Bindable(environment.crew).sharesPhoto)
+                    .accessibilityIdentifier("crewLive.sharePhoto")
                 toggle("Meine Werte", "Skitage, Abfahrten, Tempo und Pisten", isOn: Bindable(environment.crew).sharesStats)
                     .accessibilityIdentifier("crewLive.shareStats")
                 toggle("Meine Bewertungen", "Sterne, Kommentare und Zustand der Pisten", isOn: Bindable(environment.ratings).isShared)
@@ -170,7 +175,7 @@ struct CrewSharingCard: View {
 
     private var summary: String {
         if environment.crewLive.isHidden { return String(localized: "Unsichtbar") }
-        return environment.crew.sharesStats && environment.ratings.isShared ? String(localized: "Alles") : String(localized: "Teilweise")
+        return environment.crew.sharesStats && environment.crew.sharesPhoto && environment.ratings.isShared ? String(localized: "Alles") : String(localized: "Teilweise")
     }
 
     private func toggle(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
@@ -195,7 +200,7 @@ struct FriendLink: View {
     var body: some View {
         NavigationLink { FriendProfileView(friendID: id) } label: {
             HStack(spacing: Spacing.m) {
-                AvatarSticker(initial: initial, color: color, size: 36)
+                RiderAvatar(id: id, initial: initial, color: color, size: 36)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: Spacing.xs) {
                         Text(name).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
@@ -214,29 +219,34 @@ struct FriendLink: View {
     }
 }
 
-/// QR-Code und Link für genau eine Person. Ist sie beigetreten, kommt gleich der nächste Code.
-struct CrewInviteSheet: View {
+/// QR-Code und Link für genau eine Person. Hat sie angenommen, kommt gleich der nächste Code.
+struct FriendInviteSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
-    @State private var link: URL?
+    @State private var invite: CrewInvite?
     @State private var qr: UIImage?
     @State private var problem: String?
     @State private var joined: String?
     @State private var attempt = 0
+    @State private var friendsAtLoad = 0
     @State private var name = ""
+
+    private var link: URL? { invite?.link() }
+    /// Der Code ist verbraucht: von einem neuen Freund oder von jemandem, der schon einer ist.
+    private var used: Bool { invite.map { !environment.crewLive.openCodes.contains($0.code) } ?? false }
 
     var body: some View {
         let live = environment.crewLive
         ScrollView {
             VStack(spacing: Spacing.l) {
-                Text("Freund einladen").appText(.title).foregroundStyle(Theme.textPrimary)
+                Text("Freund hinzufügen").appText(.title).foregroundStyle(Theme.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let joined {
                     Banner(text: joined, systemImage: "checkmark.circle.fill", tint: Theme.accentText)
                         .accessibilityIdentifier("crewLive.joined")
                 }
                 if environment.crew.needsName {
-                    CrewNameField(name: $name)
+                    OwnNameField(name: $name)
                     Button("Weiter") {
                         environment.crew.myName = name.trimmingCharacters(in: .whitespaces)
                         attempt += 1
@@ -246,17 +256,19 @@ struct CrewInviteSheet: View {
                     .accessibilityIdentifier("crewLive.nameDone")
                 } else {
                     code.card()
-                    Text("Mit der Kamera scannen oder den Link schicken. Gilt 24 Stunden und für eine Person.")
+                    Text("Dein Freund scannt den Code mit der Kamera, oder du schickst den Link. Gilt 24 Stunden und für eine Person.")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if let link {
-                    ShareLink(item: link, message: Text("Komm in meine Skitracker-Crew, dann sehen wir uns live auf der Piste.")) {
+                    ShareLink(item: link, message: Text("Werde mein Freund in Skitracker, dann sehen wir uns live auf der Piste.")) {
                         Label("Link schicken", systemImage: "square.and.arrow.up")
                     }
                     .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("crewLive.shareLink")
+                    // ShareLink meldet nicht, ob wirklich geschickt wurde: Nach dem Antippen gibt es beim nächsten Mal einen neuen Code
+                    .simultaneousGesture(TapGesture().onEnded { if let invite { live.inviteShared(invite.code) } })
                 }
                 Button("Fertig") { dismiss() }.buttonStyle(SecondaryButtonStyle())
             }
@@ -269,7 +281,11 @@ struct CrewInviteSheet: View {
         .onDisappear { live.isInviting = false }
         .onChange(of: live.friends) { old, new in
             guard let friend = new.first(where: { f in !old.contains { $0.id == f.id } }) else { return }
-            joined = String(localized: "\(friend.name) ist dabei! Hier ist der Code für den Nächsten.")
+            joined = String(localized: "\(friend.name) ist jetzt dein Freund! Hier ist der Code für den Nächsten.")
+        }
+        .onChange(of: used) {
+            guard used else { return }
+            if live.friends.count == friendsAtLoad { joined = String(localized: "Ihr seid schon befreundet. Hier ist ein neuer Code.") }
             attempt += 1
         }
         .sensoryFeedback(.success, trigger: joined)
@@ -299,11 +315,12 @@ struct CrewInviteSheet: View {
 
     private func load() async {
         guard !environment.crew.needsName else { return }
-        (link, qr, problem) = (nil, nil, nil)
+        (invite, qr, problem) = (nil, nil, nil)
+        friendsAtLoad = environment.crewLive.friends.count
         do {
-            let url = try await environment.crewLive.makeInvite().link()
-            link = url
-            qr = Self.qrCode(url.absoluteString)
+            let new = try await environment.crewLive.makeInvite()
+            invite = new
+            qr = Self.qrCode(new.link().absoluteString)
         } catch {
             problem = error.localizedDescription
         }
@@ -319,7 +336,7 @@ struct CrewInviteSheet: View {
 }
 
 /// So heißt du auf der Karte der anderen.
-private struct CrewNameField: View {
+private struct OwnNameField: View {
     @Binding var name: String
 
     var body: some View {
@@ -335,8 +352,8 @@ private struct CrewNameField: View {
     }
 }
 
-/// Nachfrage nach dem Öffnen eines Einladungslinks: Erst mit „Beitreten“ wird etwas geteilt.
-struct CrewJoinSheet: View {
+/// Nachfrage nach dem Öffnen eines Einladungslinks: Erst mit „Freund hinzufügen“ wird etwas geteilt.
+struct FriendJoinSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     let invite: CrewInvite
@@ -347,17 +364,14 @@ struct CrewJoinSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.l) {
-                Text("Komm in die Crew").appText(.title).foregroundStyle(Theme.textPrimary)
-                Text("Alle in der Crew sehen dann deinen Namen, deine Werte vom Winter und deine Position, solange dein Skitag läuft oder du die Karte offen hast. Du siehst ihre. Ausschalten geht jederzeit.")
+                Text("Freundschaftseinladung").appText(.title).foregroundStyle(Theme.textPrimary)
+                Text("Dein Freund sieht dann deinen Namen, dein Profilbild, deine Werte vom Winter und deine Position, solange dein Skitag läuft oder du die Karte offen hast. Du siehst dasselbe von ihm. Ausschalten geht jederzeit.")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.textSecondary)
-                CrewNameField(name: $name)
-                if environment.crewLive.isMember {
-                    Banner(text: String(localized: "Du verlässt dafür deine jetzige Crew."), systemImage: "info.circle", tint: Theme.accentText)
-                }
+                OwnNameField(name: $name)
                 if let problem { Banner(text: problem, systemImage: "info.circle", tint: Theme.accentText) }
                 Button { join() } label: {
-                    if joining { ProgressView().tint(.white) } else { Label("Beitreten", systemImage: "person.badge.plus") }
+                    if joining { ProgressView().tint(.white) } else { Label("Freund hinzufügen", systemImage: "person.badge.plus") }
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(joining || name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -388,10 +402,10 @@ struct CrewJoinSheet: View {
     }
 }
 
-#Preview("Crew") {
-    PageScroll { CrewLiveSection() }.environment(AppEnvironment.preview)
+#Preview("Freunde") {
+    PageScroll { FriendsSection() }.environment(AppEnvironment.preview)
 }
 
-#Preview("Beitreten") {
-    CrewJoinSheet(invite: CrewInvite(crewID: "", key: "", code: "")).environment(AppEnvironment.preview)
+#Preview("Einladung") {
+    FriendJoinSheet(invite: CrewInvite(crewID: "", key: "", code: "")).environment(AppEnvironment.preview)
 }

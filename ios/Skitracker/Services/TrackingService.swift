@@ -50,7 +50,7 @@ final class TrackingService {
     /// Schalter „Barometer benutzen“; aus = Höhe nur aus dem GPS.
     @ObservationIgnored var usesBarometer: () -> Bool = { true }
     @ObservationIgnored var onBarometerVerdict: ((_ works: Bool) -> Void)?
-    /// Letzter Standort der laufenden Aufzeichnung (ungedrosselt, auch im Hintergrund), für die Live-Crew.
+    /// Letzter Standort der laufenden Aufzeichnung (ungedrosselt, auch im Hintergrund), für die Freunde.
     @ObservationIgnored private(set) var latestLocation: LocationReading?
     /// Alle paar Sekunden während der Aufzeichnung, auch im Hintergrund.
     @ObservationIgnored var onHeartbeat: (() -> Void)?
@@ -142,7 +142,7 @@ final class TrackingService {
         fallStore.set(try? JSONEncoder().encode(FallDetector.OpenAlert(dayID: activeDayID, alert: fallAlert, raised: fallRaised)), forKey: Self.openFallKey)
     }
 
-    /// Nach einem Neustart mitten am Tag: Wer liegt und nicht antwortet, darf nicht aus der Crew verschwinden.
+    /// Nach einem Neustart mitten am Tag: Wer liegt und nicht antwortet, darf bei den Freunden nicht verschwinden.
     private func restoreOpenFall(dayID: UUID) {
         guard fallAlert == nil, let data = fallStore?.data(forKey: Self.openFallKey),
               let open = try? JSONDecoder().decode(FallDetector.OpenAlert.self, from: data), open.dayID == dayID else { return }
@@ -153,9 +153,9 @@ final class TrackingService {
     }
     /// Seit wann der Sturz-Hinweis ohne Antwort offen ist.
     @ObservationIgnored private(set) var fallRaised: Date?
-    /// So lange hat man Zeit zu antworten, bevor die Crew den Sturz sieht, s.
+    /// So lange hat man Zeit zu antworten, bevor die Freunde den Sturz sehen, s.
     static let fallAnswerTime: TimeInterval = 90
-    /// Sturz, auf den niemand geantwortet hat (für die Crew).
+    /// Sturz, auf den niemand geantwortet hat (für die Freunde).
     var unansweredFall: Date? {
         guard let alert = fallAlert, let raised = fallRaised, Date.now.timeIntervalSince(raised) >= Self.fallAnswerTime else { return nil }
         // Gerade wieder in Fahrt: noch nichts melden, der Hinweis verschwindet gleich von selbst.
@@ -169,7 +169,7 @@ final class TrackingService {
     /// Weitergefahren, ohne zu antworten: Der Hinweis ist hinfällig.
     @ObservationIgnored var onFallCleared: (() -> Void)?
     @ObservationIgnored var battery: BatteryMeter?
-    /// Ein unbeantworteter Sturz hält den Skitag offen, denn mit ihm endete auch die Position für die Crew. Höchstens so lange, s:
+    /// Ein unbeantworteter Sturz hält den Skitag offen, denn mit ihm endete auch die Position für die Freunde. Höchstens so lange, s:
     /// Danach war es wohl ein übersehener Fehlalarm.
     static let fallKeepsRecording: TimeInterval = 12 * 3600
 

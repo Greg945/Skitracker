@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Zusätzliche Ebenen der Karte: geplante Route (Navigation), Freunde (Crew), Sonne auf den Pisten und die angetippte Piste.
+/// Zusätzliche Ebenen der Karte: geplante Route (Navigation), Freunde, Sonne auf den Pisten und die angetippte Piste.
 struct MapOverlays: Equatable {
     var route: [GeoPoint] = []
     var friends: [FriendPin] = []
@@ -52,7 +52,7 @@ extension AppEnvironment {
         places.filter { $0.kind == .hut && mapSettings.showsHuts || $0.kind == .toilet && mapSettings.showsToilets }
     }
 
-    /// Alle Freunde mit bekannter Position (deine Live-Crew und der Beispielfreund) und der Treffpunkt.
+    /// Alle Freunde mit bekannter Position (auch der Beispielfreund) und der Treffpunkt.
     var friendPins: [FriendPin] { livePins(crewLive.friends) + demoPins + meetingPins }
 
     private var meetingPins: [FriendPin] {

@@ -176,7 +176,7 @@ extension DoodleEmptyState where Action == EmptyView {
             }
         }
         Text("Skizzenbuch").appText(.display)
-        DoodleEmptyState(doodle: .snowman, title: "Noch keine Freunde", message: "Importiere eine Crew-Karte")
+        DoodleEmptyState(doodle: .snowman, title: "Noch keine Freunde", message: "Zeig ihnen deinen QR-Code")
     }
     .padding()
     .background(Theme.page)

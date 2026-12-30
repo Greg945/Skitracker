@@ -1,20 +1,20 @@
 import XCTest
 
-/// Live-Crew mit dem eingebauten Beispiel-Server (`-crewSample`), ohne Netz.
+/// Freunde mit dem eingebauten Beispiel-Server (`-crewSample`), ohne Netz.
 final class CrewLiveUITests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
 
     @MainActor
-    func testCrewSampleShowsFriendsAndInvite() throws {
+    func testSampleShowsFriendsAndInvite() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "YES", "-crewSample"]
         app.launch()
         app.tabBars.buttons["Profil"].tap()
-        app.buttons["Crew"].firstMatch.tap()
+        app.buttons["Freunde"].firstMatch.tap()
         let mia = app.descendants(matching: .any)["crewLive.friend.Mia"].firstMatch
         XCTAssertTrue(mia.waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["vor 6 min"].waitForExistence(timeout: 5))
-        attach(app, "L1-Crew-live")
+        attach(app, "L1-Freunde-live")
 
         // Einladung mit QR-Code; danach ist Lena dabei
         app.buttons["crewLive.invite"].tap()
@@ -26,7 +26,7 @@ final class CrewLiveUITests: XCTestCase {
             app.buttons["crewLive.nameDone"].tap()
         }
         XCTAssertTrue(app.descendants(matching: .any)["crewLive.qr"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Lena ist dabei! Hier ist der Code für den Nächsten."].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Lena ist jetzt dein Freund! Hier ist der Code für den Nächsten."].waitForExistence(timeout: 20))
         attach(app, "L2-Einladung")
         app.buttons["Fertig"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["crewLive.friend.Lena"].firstMatch.waitForExistence(timeout: 5))
@@ -53,10 +53,10 @@ final class CrewLiveUITests: XCTestCase {
         app.launchArguments = ["-uiTesting", "YES", "-crewSample"]
         app.launch()
         app.tabBars.buttons["Profil"].tap()
-        app.buttons["Crew"].firstMatch.tap()
+        app.buttons["Freunde"].firstMatch.tap()
         let mia = app.buttons["crew.profile.Mia"].firstMatch
         XCTAssertTrue(mia.waitForExistence(timeout: 15))
-        attach(app, "F1-Crew")
+        attach(app, "F1-Freunde")
         mia.tap()
         XCTAssertTrue(app.descendants(matching: .any)["friend.stats"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["friend.today"].firstMatch.exists)
@@ -71,12 +71,19 @@ final class CrewLiveUITests: XCTestCase {
         jonas.tap()
         XCTAssertTrue(app.descendants(matching: .any)["friend.noStats"].firstMatch.waitForExistence(timeout: 5))
         attach(app, "F4-Jonas-ohne-Werte")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        // Freundschaft beenden führt zurück zur Liste
+        let remove = app.buttons["friend.remove"].firstMatch
+        for _ in 0..<4 where !(remove.exists && remove.isHittable) { app.swipeUp() }
+        remove.tap()
+        app.buttons["Entfernen"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["crew.profile.Mia"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(jonas.exists)
         openSharing(app)
         XCTAssertTrue(app.switches["crewLive.shareStats"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.switches["crewLive.sharePhoto"].firstMatch.exists)
     }
 
-    /// Klappt „Was die Crew sieht“ auf.
+    /// Klappt „Was Freunde sehen“ auf.
     @MainActor
     private func openSharing(_ app: XCUIApplication) {
         let sharing = app.buttons["crewLive.sharing"].firstMatch
@@ -127,7 +134,7 @@ final class CrewLiveUITests: XCTestCase {
         let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Öffnen"]
         if open.waitForExistence(timeout: 4) { open.tap() }
         XCTAssertTrue(app.buttons["crewLive.join"].waitForExistence(timeout: 10))
-        attach(app, "L6-Beitreten")
+        attach(app, "L6-Einladung")
         app.buttons["Nicht jetzt"].tap()
         XCTAssertFalse(app.buttons["crewLive.join"].waitForExistence(timeout: 2))
     }

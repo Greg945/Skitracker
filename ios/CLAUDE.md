@@ -39,7 +39,7 @@ Texte in der App auf Deutsch über `Localizable.xcstrings`.
 - **Komplett offline**: Tracking, Karte (Basiskarte, Gelände, Pisten, Lifte) und Pistenplan
   funktionieren ohne Netz (Samnaun = Roaming). Netz ist nur optional für Aktualisierungen.
 - Tracking startet **von Hand**; Auto-Start ist eine Option in den Einstellungen (Standard aus).
-- Daten **nur lokal** (SwiftData), kein Apple Health, keine Cloud (Ausnahme: Live-Crew, siehe unten). Export/Backup-Funktion Pflicht.
+- Daten **nur lokal** (SwiftData), kein Apple Health, keine Cloud (Ausnahme: Freunde, siehe unten). Export/Backup-Funktion Pflicht.
 
 ## Projekt-Fakten
 
@@ -76,7 +76,7 @@ Harte Regeln:
    `LiveAltitudeSource`, `LiveActivitySource`. Replay: `ReplaySensorSource` liefert alle
    Ereignisarten aus einer Datei. Neue Sensorart = neuer Fall in `SensorEvent`.
 3. Die `TrackingEngine` läuft unabhängig von der UI. Im Hintergrund keine UI-Updates,
-   keine Kartenberechnung, kein Netzwerk (Ausnahme: Live-Crew sendet alle 15–60 s die Position).
+   keine Kartenberechnung, kein Netzwerk (Ausnahme: mit Freunden sendet die App alle 15–60 s die Position).
    **UI-Werte gedrosselt veröffentlichen** (höchstens ~10× pro Sekunde, Muster siehe
    `SensorDebugModel` und `ReplaySensorSource`): Ein `@Observable`-Wert, der sich bei jedem
    Sensorereignis ändert, lässt SwiftUI bei schnellen Replays dauernd neu rendern und die
@@ -118,8 +118,8 @@ Harte Regeln:
 - Pistenplan: offizielles Ischgl-Bild, per `Tools/fetch_pistenplan.sh` geladen und eingebaut.
   **Nur private Nutzung**, vor einer Veröffentlichung entfernen.
 - Wetter (später): Open-Meteo (CC BY 4.0).
-- Zur Laufzeit beim Tracking keine Netzabfragen, außer für die Live-Crew (Gregs Wunsch 22.12.2026, dritte Ausnahme):
-  eigener Server in `../server`, verschlüsselt, nur mit Crew und eingeschaltetem Teilen. `../docs/features/live-crew.md`.
+- Zur Laufzeit beim Tracking keine Netzabfragen, außer für die Freunde (Gregs Wunsch 22.12.2026, dritte Ausnahme):
+  eigener Server in `../server`, verschlüsselt, nur mit Freunden und eingeschaltetem Teilen. `../docs/features/live-crew.md`.
 
 - Weitere Netzabrufe (Gregs Wunsch 22.12.2026, vierte Ausnahme), alle nur bei offener App, ohne Angaben über den Nutzer und nie für
   das Tracking nötig: offene Lifte/Pisten von ischgl.com und Lawinenstufe (höchstens alle 15 min, wenn eine Ansicht danach fragt,
@@ -444,7 +444,7 @@ Harte Regeln:
   (`HistoryView`). Einstellungen zusätzlich im Profil (`SettingsView(embedded: true)`).
   Lehren: Container-`accessibilityIdentifier` ohne `.accessibilityElement(children: .contain)` versteckt die IDs der
   Kinder (Knopf „navigate.start“ war im UI-Test nicht zu finden). Im Tagesdetail im Blatt scrollen
-  (`detail.panel`), nicht auf der Karte. Unter-Tab-Knöpfe haben das Etikett ihres Titels (z. B. `app.buttons["Crew"]`)
+  (`detail.panel`), nicht auf der Karte. Unter-Tab-Knöpfe haben das Etikett ihres Titels (z. B. `app.buttons["Freunde"]`)
   und die ID `<bereich>.tabs.<index>`.
 
 - 20.12.2026: **Version 3.1 (Build 21): Höhe mit Barometer-Prüfung (KORREKTUR2).** `Core/Tracking/VerticalEstimator`
@@ -655,6 +655,11 @@ Harte Regeln:
 - 30.12.2026: **5.01 (Build 150): Überschriften ohne Strich und Symbol, eigenes Profilbild** (`../docs/features/crew.md`, gleichzeitig mit Android 143.15, Gregs Wunsch).
   `markerMark`, `MarkerStroke` und `AppRouter.*Page.doodle` sind entfallen. `Services/ProfilePhotoStore.swift`, Avatar von dir selbst immer über `RiderAvatar`.
   In der Cloud geschrieben, nur von GitHub gebaut. Am Mac nachholen: `ProfilePhotoTests`, Bild wählen am iPhone ansehen.
+- 30.12.2026: **5.02 (Build 151): Freunde statt Crews** (`../docs/features/live-crew.md`, gleichzeitig mit Android 143.16, Gregs Wunsch). Jede Freundschaft ist auf dem
+  Server eine eigene „Crew“ mit zwei Mitgliedern; `CrewLiveService.connections` hält alle, `friends` ist die Liste ohne Doppelte (`CrewProfile.pid`). Die alte
+  Mitgliedschaft wird beim ersten Start übernommen. Freunde mit Profilbild immer über `RiderAvatar(rider:size:)`. Im Code heißt es weiter `Crew…`, sichtbar überall „Freunde“.
+  In der Cloud geschrieben, Logik unter Linux mit Swift 6.3 getestet (32 Tests) und gegen den echten Server-Code. Am Mac nachholen: alle Unit-Tests,
+  `CrewLiveUITests`, Einladen und Annehmen zwischen zwei Geräten.
 
 ## Offene Fragen
 

@@ -30,9 +30,9 @@ final class AppEnvironment {
     let signature: SignatureService
     /// Wetter am Skigebiet (Tal und Berg), zwischengespeichert.
     let weather: WeatherService
-    /// Freunde (Crew-Karten) und der Beispielfreund.
+    /// Dein Profil für die Freunde und der Beispielfreund.
     let crew: CrewStore
-    /// Live-Positionen der Crew über den eigenen Server.
+    /// Freunde und ihre Live-Positionen über den eigenen Server.
     let crewLive: CrewLiveService
     /// Dein Profilbild, bleibt auf dem iPhone.
     let profilePhoto: ProfilePhotoStore
@@ -138,7 +138,7 @@ final class AppEnvironment {
         settings = TrackingSourceSettings(defaults: defaults, isolated: inMemory)
         crew = CrewStore(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
         profilePhoto = ProfilePhotoStore(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
-        crewLive = ProcessInfo.processInfo.arguments.contains("-crewSample")   // UI-Test: Crew ohne Netz
+        crewLive = ProcessInfo.processInfo.arguments.contains("-crewSample")   // UI-Test: Freunde ohne Netz
             ? SampleCrewTransport.service()
             : CrewLiveService(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
         ratings = RatingStore(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
@@ -265,7 +265,7 @@ final class AppEnvironment {
             if let stars { self?.ratings.rate(key, stars: stars) } else { self?.router.tab = .today }
         }
         autoStart.log = { [recordingLog] in recordingLog.add(.day, $0) }
-        connectCrew()
+        connectFriends()
     }
 
     // MARK: Bewerten nach der Abfahrt
@@ -304,18 +304,20 @@ final class AppEnvironment {
         return .init(piste: key, number: piste.ref ?? "–", color: color, stars: ratings.book.ratings[key]?.stars)
     }
 
-    // MARK: Live-Crew
+    // MARK: Freunde
 
-    private func connectCrew() {
+    private func connectFriends() {
         let crew = crew, tracking = tracking!, live = crewLive
         live.profile = { [weak self] in
             CrewProfile(name: crew.myName, color: crew.myColor, stats: crew.sharesStats ? self?.ownCrewStats : nil)
         }
         live.isRecording = { [settings] in tracking.isRecording && settings.replayFileName == nil }
         live.currentPosition = { [weak self] in self?.sharedPosition }
-        live.onStateChanged = { [weak self] in self?.updateCrewWatching() }
+        live.onStateChanged = { [weak self] in self?.updateFriendWatching() }
         live.onFriendFall = { friend, time in FallNotifier.notify(friend: friend.name, time: time) }
         live.ownRatings = { [ratings] in ratings.shared }
+        live.ownPhoto = { [profilePhoto] in crew.sharesPhoto ? profilePhoto.forFriends : nil }
+        profilePhoto.onChanged = { live.profileChanged() }
         ratings.onChanged = { [weak self] in
             live.ratingsChanged()
             self?.ratingPrompt.ratingsChanged()
@@ -324,13 +326,13 @@ final class AppEnvironment {
         // Mit dem Beispiel-Server geht nichts ins Netz
         if !ProcessInfo.processInfo.arguments.contains("-crewSample") { coach.connect(live) }
         live.onSynced = { [coach] waiting in if waiting > 0 { coach.exchangeClips() } }
-        crew.hasLiveCrew = { live.isMember }
+        crew.hasFriends = { live.hasFriends }
         tracking.onHeartbeat = { [weak self] in
             live.tick()
             self?.recordingGuard.pulse()
             self?.heartbeat()
         }
-        crew.onShownChanged = { [weak self] in self?.updateCrewWatching() }
+        crew.onShownChanged = { [weak self] in self?.updateFriendWatching() }
         crew.onProfileChanged = { live.profileChanged() }
     }
 
@@ -377,18 +379,18 @@ final class AppEnvironment {
         return true
     }
 
-    /// Ansicht mit Freunden auf/zu, App sichtbar/unsichtbar, Crew gewechselt.
-    func updateCrewWatching() {
+    /// Ansicht mit Freunden auf/zu, App sichtbar/unsichtbar, erster Freund oder keiner mehr.
+    func updateFriendWatching() {
         let watching = crew.isShown && tracking.isUIVisible
         crewLive.isWatching = watching
         // Ohne Aufzeichnung liefert der Kompass den eigenen Standort, aber nur, wenn er auch geteilt wird.
-        let needsCompass = watching && crewLive.isMember && !crewLive.isHidden
+        let needsCompass = watching && crewLive.hasFriends && !crewLive.isHidden
         guard needsCompass != crewUsesCompass else { return }
         crewUsesCompass = needsCompass
         if needsCompass { compass.start() } else { compass.stop() }
     }
 
-    /// Eigene Position für die Crew. Nie aus einem Replay: Das wäre ein falscher Ort.
+    /// Eigene Position für die Freunde. Nie aus einem Replay: Das wäre ein falscher Ort.
     private var sharedPosition: CrewPosition? {
         if tracking.isRecording, settings.replayFileName == nil, let fall = tracking.unansweredFall, let alert = tracking.fallAlert {
             // Im Liegen kommen kaum noch Punkte, oft nur grobe. Der Ort bleibt trotzdem sichtbar, solange niemand antwortet.
@@ -420,7 +422,7 @@ final class AppEnvironment {
         }
         guard url.scheme == "skitracker", crewLive.open(url.absoluteString) else { return }
         router.tab = .profile
-        router.profilePage = .crew
+        router.profilePage = .friends
     }
 
     static func clipProblem(_ error: any Error) -> String {
@@ -453,7 +455,7 @@ final class AppEnvironment {
             if refreshed > 0 { recordingLog.add(.app, "\(refreshed) gespeicherte Tage mit der neuen Erkennung ausgewertet") }
         }
         await repository.prepareSegments(of: (try? repository.allDays()) ?? [])
-        if crewLive.isMember { await refreshCrewStats() }
+        if crewLive.hasFriends { await refreshCrewStats() }
         // Navigationsnetz und Beispielfreund im Hintergrund vorbereiten (offline, ein paar ms).
         if let resort = defaultResort {
             let network = await navigation.prepare(resort: resort)
@@ -466,7 +468,7 @@ final class AppEnvironment {
         storageWarning = StorageSpace.warning(available: StorageSpace.available())
         // „Heute“ bleibt offen liegen: Ohne das bliebe der Stand der Lifte der vom ersten Öffnen (höchstens alle 15 min).
         if router.tab == .today || navigation.isActive { Task { await status.refresh() } }
-        coach.exchangeClips()   // hat jemand einen Clip geschickt oder wartet noch einer? Nur mit Crew
+        coach.exchangeClips()   // hat jemand einen Clip geschickt oder wartet noch einer? Nur mit Freunden
         if !tracking.isRecording { Task { await updates.checkIfDue() } }   // am Berg kein Netz für so etwas
         guard power.power.plan().fusionEnabled, power.power.plan().fusion == .whileCharging else { return }
         UIDevice.current.isBatteryMonitoringEnabled = true

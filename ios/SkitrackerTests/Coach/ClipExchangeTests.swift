@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Skitracker
 
-/// Clips über die Crew, gegen einen Server im Arbeitsspeicher (wie `ClipExchangeTest.kt`).
+/// Clips an Freunde, gegen einen Server im Arbeitsspeicher (wie `ClipExchangeTest.kt`).
 @MainActor
 struct ClipExchangeTests {
     private let id = "0f8fad5b-d9cb-469f-a165-70867728950e"
@@ -26,10 +26,10 @@ struct ClipExchangeTests {
         var time = 1_000.0
         private(set) var exchange: ClipExchange!
 
-        init(_ server: MemoryClipServer, _ me: CrewMembership?) {
+        init(_ server: MemoryClipServer, _ me: CrewMembership?, others: [CrewMembership] = []) {
             exchange = ClipExchange(post: ClipPost(transport: server, pause: .zero), folder: folder.appending(path: "post"), now: { [unowned self] in time })
             exchange.store = self
-            exchange.membership = { me }
+            exchange.memberships = { others + [me].compactMap { $0 } }
             exchange.shrink = { [unowned self] from, to in
                 shrinks += 1
                 try FileManager.default.copyItem(at: from, to: to)
@@ -124,11 +124,26 @@ struct ClipExchangeTests {
         await a.exchange.run(force: true)
         #expect(a.delivery?.sent == true)
         #expect(await server.clips.values.map(\.to) == [third.memberID])
-        // Ohne Crew geht nichts mehr weg
+        // Ohne Freunde geht nichts mehr weg
         let b = Phone(server, nil)
         try b.film(id, video, to: rider)
         await b.exchange.run()
         #expect(b.delivery?.problem != nil)
+    }
+
+    /// Jeder Freund hat seine eigene Verbindung; ist eine davon schon weg, kommt der Clip über die andere trotzdem.
+    @Test func findsTheRightFriendAmongMany() async throws {
+        let gone = CrewMembership.founding()
+        let a = Phone(server, filmer, others: [gone]), b = Phone(server, rider, others: [gone])
+        try a.film(id, video, to: rider)
+        await a.exchange.run()
+        #expect(a.delivery?.sent == true)
+        await b.exchange.run()
+        #expect(b.got == ["\(id) \(filmer.memberID)"])
+        // Über die beendete Verbindung geht nichts mehr, der Rest wartet deswegen nicht
+        a.entries[0].delivery = ClipDelivery(crewID: gone.crewID, to: gone.memberID, name: "Ben")
+        await a.exchange.run(force: true)
+        #expect(a.delivery?.problem == "Du bist mit Ben nicht mehr befreundet." && a.exchange.waitingFor == nil)
     }
 
     @Test func brokenClipsAreClearedAwayAndStoppedAppRetries() async throws {

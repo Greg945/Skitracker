@@ -106,7 +106,7 @@ nonisolated struct RatingBook: Codable, Equatable, Sendable {
 
     var isEmpty: Bool { ratings.isEmpty && reports.isEmpty }
 
-    /// Was die Crew bekommt: ohne alte Meldungen und klein genug für den Server. nil = nichts zu teilen.
+    /// Was die Freunde bekommen: ohne alte Meldungen und klein genug für den Server. nil = nichts zu teilen.
     func shared(at now: Date) -> RatingBook? {
         var book = self
         book.reports = reports.filter { $0.value.isCurrent(at: now) }
@@ -134,7 +134,7 @@ private nonisolated struct Lenient<Value: Decodable & Sendable>: Decodable, Send
     init(from decoder: any Decoder) throws { value = try? Value(from: decoder) }
 }
 
-/// Bewertungen von dir und deiner Crew zusammen.
+/// Bewertungen von dir und deinen Freunden zusammen.
 nonisolated struct CrewRatings: Sendable {
     struct Rater: Hashable, Sendable, Identifiable {
         /// `CrewRider.me` = du.

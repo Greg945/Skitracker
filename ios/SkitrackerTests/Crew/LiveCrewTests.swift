@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Skitracker
 
-/// Live-Crew: Link, Verschlüsselung, Sendeplan und Ablauf gegen einen Server im Arbeitsspeicher.
+/// Freunde: Link, Verschlüsselung, Sendeplan und Ablauf gegen einen Server im Arbeitsspeicher.
 @MainActor
 struct LiveCrewTests {
     // Gemeinsamer Datensatz mit Android (`LiveCrewTest.kt`) und docs/formats.md
@@ -36,7 +36,7 @@ struct LiveCrewTests {
         let link = invite.link(server: URL(string: "https://crew.example")!)
         #expect(link.absoluteString.hasPrefix("https://crew.example/j#1."))
         #expect(CrewInvite(text: link.absoluteString) == invite)
-        #expect(CrewInvite(text: "Komm in meine Crew: \(link.absoluteString)\nBis morgen!") == invite)
+        #expect(CrewInvite(text: "Werde mein Freund: \(link.absoluteString)\nBis morgen!") == invite)
         #expect(CrewInvite(text: "skitracker://join#" + link.fragment()!) == invite)
         #expect(CrewInvite(text: String(link.absoluteString.dropLast())) == nil)
         #expect(CrewInvite(text: link.absoluteString + "x") == nil)
@@ -66,17 +66,17 @@ struct LiveCrewTests {
         let server = MemoryCrewServer()
         let greg = service(server, "Greg"), anna = service(server, "Anna")
         try await anna.join(greg.makeInvite())
+        try await Task.sleep(for: .milliseconds(100))   // nach dem Annehmen gleicht Anna von selbst noch einmal ab
         anna.currentPosition = { [spot] in spot }
         await anna.sync()
         await greg.sync()
         #expect(greg.friends.map(\.name) == ["Anna"])
         #expect(greg.friends.first?.position == spot)
-        #expect(greg.isOwner && !anna.isOwner)
         #expect(anna.friends.map(\.name) == ["Greg"])
         #expect(anna.friends.first?.position == nil)
         // Der Server bekommt weder Namen noch Koordinaten noch den Schlüssel
         let seen = await server.log
-        for secret in ["Anna", "Greg", "46.98", greg.membership!.key] { #expect(!seen.contains(secret)) }
+        for secret in ["Anna", "Greg", "46.98", greg.connections[0].membership.key] { #expect(!seen.contains(secret)) }
     }
 
     @Test func friendsSeeStatsUntilTheyAreSwitchedOff() async throws {
@@ -129,7 +129,8 @@ struct LiveCrewTests {
         var book: RatingBook? = ratings(5, note: "Traumhaft")
         anna.ownRatings = { book }
         try await anna.join(greg.makeInvite())
-        let id = try #require(anna.membership?.memberID)
+        let id = try #require(anna.connections.first?.membership.memberID)
+        await greg.sync()
         await anna.syncRatings(); await greg.syncRatings()
         #expect(greg.friendRatings[id]?.ratings["piste:1"]?.note == "Traumhaft")
         #expect(anna.friendRatings.isEmpty)
@@ -166,8 +167,8 @@ struct LiveCrewTests {
         greg.isWatching = false
     }
 
-    /// Ohne Netz bewertet: Der nächste Abgleich bringt es nach. Beim Verlassen der Crew verschwinden die der anderen.
-    @Test func ratingsSurviveNoNetworkAndLeaveWithTheCrew() async throws {
+    /// Ohne Netz bewertet: Der nächste Abgleich bringt es nach. Mit der Freundschaft verschwinden sie.
+    @Test func ratingsSurviveNoNetworkAndLeaveWithTheFriend() async throws {
         let server = MemoryCrewServer(), clock = TestClock()
         let greg = service(server, "Greg"), anna = service(server, "Anna", clock: clock)
         try await anna.join(greg.makeInvite())
@@ -178,9 +179,10 @@ struct LiveCrewTests {
         clock.now += 61
         await anna.sync()
         try await Task.sleep(for: .milliseconds(150))
+        await greg.sync()
         await greg.syncRatings()
         #expect(greg.friendRatings.count == 1)
-        try await greg.leave()
+        try await greg.remove(#require(greg.friends.first))
         #expect(greg.friendRatings.isEmpty)
     }
 
@@ -188,7 +190,8 @@ struct LiveCrewTests {
     @Test func longestRatingsFitTheServer() async throws {
         let server = MemoryCrewServer()
         let greg = service(server, "Greg")
-        _ = try await greg.makeInvite()
+        try await service(server, "Anna").join(greg.makeInvite())
+        await greg.sync()
         var big = RatingBook()
         for i in 0..<400 {
             big.ratings["piste:\(i)"] = PisteRating(stars: 5, tags: PisteRating.Tag.allCases, note: String(repeating: "👨‍👩‍👧‍👦", count: 100), at: .now + Double(i))
@@ -205,6 +208,7 @@ struct LiveCrewTests {
         let server = MemoryCrewServer()
         let greg = service(server, "Greg"), anna = service(server, "Anna")
         try await anna.join(greg.makeInvite())
+        try await Task.sleep(for: .milliseconds(100))   // nach dem Annehmen gleicht Anna von selbst noch einmal ab
         anna.currentPosition = { [spot] in spot }
         await anna.sync()
         anna.setHidden(true)
@@ -219,30 +223,32 @@ struct LiveCrewTests {
         let invite = try await greg.makeInvite()
         await server.loseNextAnswer()
         await #expect(throws: CrewLiveService.Failure.offline) { try await anna.join(invite) }
-        #expect(!anna.isMember)
+        #expect(!anna.hasFriends)
         try await anna.join(invite)
-        #expect(anna.isMember)
+        #expect(anna.friends.map(\.name) == ["Greg"])
         await #expect(throws: CrewLiveService.Failure.inviteExpired) { try await service(server, "Eve").join(invite) }
     }
 
-    @Test func removedMemberForgetsTheCrew() async throws {
+    @Test func removedFriendIsGoneForBoth() async throws {
         let server = MemoryCrewServer()
         let greg = service(server, "Greg"), anna = service(server, "Anna")
         try await anna.join(greg.makeInvite())
         await greg.sync()
         try await greg.remove(try #require(greg.friends.first))
+        #expect(greg.connections.isEmpty)
         await anna.sync()
-        #expect(!anna.isMember && anna.members.isEmpty && anna.notice != nil)
+        #expect(anna.connections.isEmpty && !anna.hasFriends)
     }
 
-    @Test func unknownAnswersNeverEndTheMembership() async throws {
+    @Test func unknownAnswersNeverEndAFriendship() async throws {
         let server = MemoryCrewServer()
         let greg = service(server, "Greg")
-        _ = try await greg.makeInvite()
+        try await service(server, "Anna").join(greg.makeInvite())
+        await greg.sync()
         await server.answerEverything(with: (403, Data("<html>WLAN-Anmeldung</html>".utf8)))
         await greg.sync()
         await greg.sync()
-        #expect(greg.isMember && greg.isOffline)
+        #expect(greg.hasFriends && greg.isOffline)
     }
 
     @Test func ticksOnlyWhileRecordingOrWatching() async throws {
@@ -264,23 +270,169 @@ struct LiveCrewTests {
         #expect(try await syncsAfterTick() == 1)
     }
 
-    @Test func staysMemberAfterRestart() async throws {
-        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    @Test func keepsFriendsAfterRestart() async throws {
+        let dir = folder()
         defer { try? FileManager.default.removeItem(at: dir) }
         let server = MemoryCrewServer()
         let greg = service(server, "Greg", directory: dir)
-        _ = try await greg.makeInvite()
+        try await service(server, "Anna").join(greg.makeInvite())
+        await greg.sync()
         greg.setHidden(true)
         let again = service(server, "Greg", directory: dir)
-        #expect(again.membership == greg.membership && again.membership != nil)
-        #expect(again.isHidden)
+        #expect(again.connections == greg.connections && again.person == greg.person)
+        #expect(again.isHidden && again.friends.map(\.name) == ["Anna"])
+    }
+
+    // MARK: Freunde statt Crew
+
+    private func folder() -> URL { FileManager.default.temporaryDirectory.appending(path: UUID().uuidString) }
+
+    @Test func everyFriendshipStandsAlone() async throws {
+        let server = MemoryCrewServer()
+        let greg = service(server, "Greg"), anna = service(server, "Anna"), ben = service(server, "Ben")
+        try await anna.join(greg.makeInvite()); await greg.sync()
+        try await ben.join(greg.makeInvite()); await greg.sync()
+        await anna.sync(); await ben.sync()
+        #expect(greg.friends.map(\.name) == ["Anna", "Ben"])
+        // Freunde von Greg kennen sich deshalb noch lange nicht
+        #expect(anna.friends.map(\.name) == ["Greg"] && ben.friends.map(\.name) == ["Greg"])
+        try await greg.remove(#require(greg.friends.first { $0.name == "Anna" }))
+        await anna.sync(); await ben.sync()
+        #expect(!anna.hasFriends && ben.friends.map(\.name) == ["Greg"] && greg.friends.map(\.name) == ["Ben"])
+    }
+
+    /// Gregs Wunsch vom 30.12.2026: Den gleichen Freund gibt es nicht zweimal.
+    @Test func nobodyIsAddedTwice() async throws {
+        let server = MemoryCrewServer()
+        let greg = service(server, "Greg"), anna = service(server, "Anna")
+        try await anna.join(greg.makeInvite()); await greg.sync()
+        let second = try await greg.makeInvite()
+        await #expect(throws: CrewLiveService.Failure.alreadyFriends) { try await anna.join(second) }
+        #expect(anna.connections.count == 1)
+        await greg.sync()
+        #expect(greg.friends.map(\.name) == ["Anna"])
+        // Der Code ist verbraucht, die Ansicht zeigt einen neuen
+        #expect(!greg.openCodes.contains(second.code))
+        #expect(try await greg.makeInvite().code != second.code)
+        // In die andere Richtung auch nicht
+        let back = try await anna.makeInvite()
+        await #expect(throws: CrewLiveService.Failure.alreadyFriends) { try await greg.join(back) }
+        // Die eigene Einladung ist keine
+        let own = try await greg.makeInvite()
+        await #expect(throws: CrewLiveService.Failure.ownInvite) { try await greg.join(own) }
+        #expect(greg.open(own.link().absoluteString) && greg.pendingInvite == nil && greg.notice != nil)
+    }
+
+    /// Beide scannen gleichzeitig den Code des anderen: zwei Verbindungen, aber jeder sieht den anderen einmal.
+    @Test func crossedInvitesShowOneFriend() async throws {
+        let server = MemoryCrewServer()
+        let greg = service(server, "Greg"), anna = service(server, "Anna")
+        let a = try await greg.makeInvite(), b = try await anna.makeInvite()
+        await server.blockSync(true)
+        try await anna.join(a); try await greg.join(b)
+        await server.blockSync(false)
+        await greg.sync(); await anna.sync()
+        #expect(greg.friends.map(\.name) == ["Anna"] && anna.friends.map(\.name) == ["Greg"])
+        try await greg.remove(#require(greg.friends.first))
+        await anna.sync()
+        #expect(!greg.hasFriends && !anna.hasFriends)
+    }
+
+    /// Hat die andere Seite die Freundschaft beendet und das hier noch niemand gemerkt, klappt ein Neuanfang trotzdem.
+    @Test func removedFriendCanComeBack() async throws {
+        let server = MemoryCrewServer()
+        let greg = service(server, "Greg"), anna = service(server, "Anna")
+        try await anna.join(greg.makeInvite()); await greg.sync()
+        try await greg.remove(#require(greg.friends.first))
+        try await anna.join(greg.makeInvite())
+        await greg.sync()
+        #expect(anna.connections.count == 1 && anna.friends.map(\.name) == ["Greg"] && greg.friends.map(\.name) == ["Anna"])
+    }
+
+    /// Datei, wie sie Versionen mit Crew geschrieben haben.
+    private func oldFile(_ dir: URL, _ all: [(CrewMembership, String)]) throws -> URL {
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let m = all[0].0
+        let members = all.map { ##"{"id":"\##($0.memberID)","name":"\##($1)","color":"#0E9F73","isOwner":false}"## }.joined(separator: ",")
+        try Data(#"{"membership":{"crewID":"\#(m.crewID)","key":"\#(m.key)","memberID":"\#(m.memberID)","secret":"\#(m.secret)"},"members":[\#(members)],"isHidden":false}"#.utf8)
+            .write(to: dir.appending(path: "crew-live.json"))
+        return dir
+    }
+
+    @Test func oldCrewBecomesFriends() async throws {
+        let root = folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let server = MemoryCrewServer()
+        let g = CrewMembership.founding()
+        let a = CrewMembership.joining(CrewInvite(crewID: g.crewID, key: g.key, code: "x")), b = CrewMembership.joining(CrewInvite(crewID: g.crewID, key: g.key, code: "y"))
+        try await server.oldCrew([g, a, b])
+        let greg = service(server, "Greg", directory: try oldFile(root.appending(path: "g"), [(g, "Greg"), (a, "Anna"), (b, "Ben")]))
+        let anna = service(server, "Anna", directory: try oldFile(root.appending(path: "a"), [(a, "Anna"), (g, "Greg"), (b, "Ben")]))
+        let ben = service(server, "Ben", directory: try oldFile(root.appending(path: "b"), [(b, "Ben"), (g, "Greg"), (a, "Anna")]))
+        // Sofort da, auch ohne Netz
+        #expect(greg.friends.map(\.name) == ["Anna", "Ben"])
+        for _ in 0..<2 { await greg.sync(); await anna.sync(); await ben.sync() }
+        #expect(anna.friends.map(\.name) == ["Greg", "Ben"])
+        // Wer schon über die alte Crew befreundet ist, kommt nicht noch einmal dazu
+        let invite = try await greg.makeInvite()
+        await #expect(throws: CrewLiveService.Failure.alreadyFriends) { try await anna.join(invite) }
+        // Jeder darf eine Freundschaft beenden, nicht nur wer die Crew gegründet hat
+        try await anna.remove(#require(anna.friends.first { $0.name == "Ben" }))
+        await greg.sync(); await anna.sync(); await ben.sync()
+        #expect(anna.friends.map(\.name) == ["Greg"] && ben.friends.map(\.name) == ["Greg"] && greg.friends.map(\.name) == ["Anna", "Ben"])
+        // Neustart mit der neuen Datei
+        #expect(service(server, "Anna", directory: root.appending(path: "a")).friends.map(\.name) == ["Greg"])
+    }
+
+    /// Ein nur gezeigter Code bleibt, ein verschickter gehört jemandem; nach einem Tag ist die Einladung weg.
+    @Test func invitesAreReusedUntilSharedAndExpire() async throws {
+        let server = MemoryCrewServer(), clock = TestClock()
+        let greg = service(server, "Greg", clock: clock)
+        greg.currentPosition = { [spot] in spot }
+        let first = try await greg.makeInvite()
+        #expect(try await greg.makeInvite() == first)
+        greg.inviteShared(first.code)
+        #expect(try await greg.makeInvite() != first)
+        #expect(greg.connections.count == 2)
+        await greg.sync()
+        #expect(await !server.log.contains("position"))   // noch niemand da
+        clock.now += 25 * 3600
+        await greg.sync()
+        #expect(greg.connections.isEmpty)
+    }
+
+    @Test func photosTravelEncryptedAndOnlyOnce() async throws {
+        let dir = folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let server = MemoryCrewServer()
+        let greg = service(server, "Greg"), anna = service(server, "Anna", directory: dir)
+        let jpeg = Data((0..<SharedPhoto.maxBytes).map { UInt8($0 % 251) })
+        var photo: SharedPhoto? = SharedPhoto(jpeg: jpeg)
+        greg.ownPhoto = { photo }
+        func settle(_ s: CrewLiveService) async throws { await s.sync(); try await Task.sleep(for: .milliseconds(150)) }
+        try await anna.join(greg.makeInvite())
+        try await settle(greg); try await settle(greg)
+        #expect(await server.photoUploads == 1)
+        #expect(await server.longestPhoto <= 81_000)
+        anna.isWatching = true
+        try await settle(anna)
+        let id = try #require(anna.friends.first?.id), file = try #require(anna.photoFile(id))
+        #expect(try Data(contentsOf: file) == jpeg)
+        #expect(anna.photoVersion(id) != nil)
+        try await settle(anna)
+        #expect(await server.photoDownloads == 1)
+        photo = nil
+        try await settle(greg); try await settle(anna)
+        #expect(anna.photoVersion(id) == nil && !FileManager.default.fileExists(atPath: file.path))
+        #expect(anna.photoFile("../crew-live") == nil)
+        anna.isWatching = false
     }
 
     @Test func statusShowsAgeWhenOld() {
         let now = Date.now
         func text(_ age: Double, _ activity: CrewPosition.Activity = .run) -> String {
             let p = CrewPosition(time: now, point: GeoPoint(latitude: 47, longitude: 10), speed: 10, activity: activity)
-            return CrewMember(id: "a", name: "Anna", color: "#000000", isOwner: false, position: p, updated: now - age).statusText(at: now)
+            return CrewMember(id: "a", name: "Anna", color: "#000000", position: p, updated: now - age).statusText(at: now)
         }
         #expect(text(20) == "36 km/h")
         #expect(text(20, .lift) == "im Lift")
@@ -296,9 +448,16 @@ private extension URL { func fragment() -> String? { URLComponents(url: self, re
 
 /// Verhält sich wie `server/src/crew.ts`, so weit die App es braucht.
 private actor MemoryCrewServer: CrewTransport {
-    struct Member { var auth: String; var profile: String; var position: Any?; var ratings: String?; var version = 0 }
+    struct Member { var auth: String; var profile: String; var position: Any?; var ratings: String?; var version = 0; var photo: String?; var photoVersion = 0 }
     private var crews: [String: [(id: String, member: Member)]] = [:]
-    private var codes: Set<String> = []
+    /// Offene Codes mit ihrer Gruppe.
+    private var codes: [String: String] = [:]
+    private var pairs: Set<String> = []
+    private var splits: Set<Set<String>> = []
+    private var syncBlocked = false
+    private(set) var photoUploads = 0
+    private(set) var photoDownloads = 0
+    private(set) var longestPhoto = 0
     private var dropAnswer = false
     private var fixed: (Int, Data)?
     private(set) var log = ""
@@ -308,6 +467,12 @@ private actor MemoryCrewServer: CrewTransport {
     private(set) var ratingUploads = 0
     private(set) var longestRatings = 0
 
+    func blockSync(_ on: Bool) { syncBlocked = on }
+    func oldCrew(_ all: [CrewMembership]) throws {
+        crews[all[0].crewID] = try all.map {
+            ($0.memberID, Member(auth: $0.authorization, profile: try CrewSeal(membership: $0)!.seal(CrewProfile(name: "?", color: "#000000"), kind: .profile, member: $0.memberID)))
+        }
+    }
     func loseNextAnswer() { dropAnswer = true }
     func answerEverything(with reply: (Int, Data)) { fixed = reply }
 
@@ -329,11 +494,13 @@ private actor MemoryCrewServer: CrewTransport {
         let index = crews[crew]?.firstIndex { $0.id == id && $0.member.auth == auth }
         switch action {
         case "" where method == "PUT":
+            if input["pair"] as? Bool == true { pairs.insert(crew) }
             crews[crew] = [(id, Member(auth: auth, profile: input["profile"] as! String))]
             return (201, [:])
         case "join":
             if index != nil { return (200, [:]) }
-            guard codes.remove(input["code"] as! String) != nil else { return (410, ["error": "invite_expired"]) }
+            guard codes.removeValue(forKey: input["code"] as! String) != nil else { return (410, ["error": "invite_expired"]) }
+            if pairs.contains(crew), (crews[crew]?.count ?? 0) >= 2 { return (409, ["error": "crew_full"]) }
             crews[crew]?.append((id, Member(auth: auth, profile: input["profile"] as! String)))
             return (200, [:])
         default: break
@@ -342,18 +509,34 @@ private actor MemoryCrewServer: CrewTransport {
         switch action {
         case "invites":
             let code = Base64URL.random(bytes: 16)
-            codes.insert(code)
+            codes[code] = crew
             return (201, ["code": code, "expiresIn": 86_400])
         case "members":
             crews[crew]?.removeAll { $0.id == parts[4] }
             return (200, [:])
+        case "friends":
+            splits.insert([id, parts[4]])
+            return (200, [:])
+        case "photos" where method == "GET":
+            photoDownloads += 1
+            guard let m = crews[crew]?.first(where: { $0.id == parts[4] })?.member, let photo = m.photo else { return (404, ["error": "no_photo"]) }
+            return (200, ["photo": photo, "version": m.photoVersion])
+        case "photos":
+            photoUploads += 1
+            crews[crew]![index].member.photo = input["photo"] as? String
+            crews[crew]![index].member.photoVersion += 1
+            longestPhoto = max(longestPhoto, (input["photo"] as? String)?.count ?? 0)
+            return (200, [:])
         case "sync":
+            if syncBlocked { return (500, [:]) }
             syncs += 1
             if let p = input["profile"] as? String { crews[crew]![index].member.profile = p }
             if let p = input["position"] { crews[crew]![index].member.position = p is NSNull ? nil : p }
-            return (200, ["watched": false, "members": crews[crew]!.enumerated().map { i, m in
+            return (200, ["watched": false, "invites": codes.values.count { $0 == crew },
+                          "members": crews[crew]!.filter { !splits.contains([id, $0.id]) }.enumerated().map { i, m in
                 ["id": m.id, "owner": i == 0, "profile": m.member.profile, "position": m.member.position ?? NSNull(),
-                 "age": m.member.position == nil ? NSNull() : 0, "ratings": m.member.ratings == nil ? NSNull() : m.member.version] as [String: Any]
+                 "age": m.member.position == nil ? NSNull() : 0, "ratings": m.member.ratings == nil ? NSNull() : m.member.version,
+                 "photo": m.member.photo == nil ? NSNull() : m.member.photoVersion] as [String: Any]
             }])
         case "ratings":
             ratingCalls += 1

@@ -259,16 +259,22 @@ struct NightFeatureTests {
         #expect(MountainOutlook.hint([], elevation: 2800) { _ in "" } == nil)
     }
 
-    // MARK: Crew
+    // MARK: Freunde
 
     @Test func newestMeetingPointWinsAndCanBeCleared() {
         let now = Date(timeIntervalSince1970: 1_797_940_800), p = GeoPoint(latitude: 46.98, longitude: 10.31)
         let old = CrewMeetingPoint(set: now.addingTimeInterval(-600), point: p, title: "Idalp")
         let new = CrewMeetingPoint(set: now, point: p, title: "Alp Trida", at: now.addingTimeInterval(3600))
-        #expect(CrewMeetingPoint.current([old, new], now: now) == new)
-        #expect(CrewMeetingPoint.current([old, CrewMeetingPoint(set: now, point: nil, title: "")], now: now) == nil)
-        #expect(CrewMeetingPoint.current([old], now: now.addingTimeInterval(11 * 3600)) == nil)
-        #expect(CrewMeetingPoint.current([], now: now) == nil)
+        #expect(CrewMeetingPoint.current(mine: old, friends: [new], now: now) == new)
+        #expect(CrewMeetingPoint.current(mine: new, friends: [old], now: now) == new)
+        // Hebt ein Freund seinen auf, bleiben die der anderen; hebe ich auf, sind die älteren bei mir weg, neuere nicht
+        let cleared = CrewMeetingPoint(set: now, point: nil, title: "")
+        #expect(CrewMeetingPoint.current(mine: nil, friends: [old, cleared], now: now) == old)
+        #expect(CrewMeetingPoint.current(mine: cleared, friends: [old], now: now) == nil)
+        let later = CrewMeetingPoint(set: now.addingTimeInterval(60), point: p, title: "Neu")
+        #expect(CrewMeetingPoint.current(mine: cleared, friends: [later], now: now) == later)
+        #expect(CrewMeetingPoint.current(mine: old, friends: [], now: now.addingTimeInterval(11 * 3600)) == nil)
+        #expect(CrewMeetingPoint.current(mine: nil, friends: [], now: now) == nil)
     }
 
     /// Ältere Versionen und Android kennen die neuen Felder nicht; umgekehrt fehlen sie bei uns.

@@ -5,7 +5,7 @@ import Observation
 @Observable
 final class RatingStore {
     private(set) var book: RatingBook
-    /// Ob deine Crew deine Bewertungen sieht.
+    /// Ob deine Freunde deine Bewertungen sehen.
     var isShared: Bool { didSet { if isShared != oldValue { save(); onChanged?() } } }
     @ObservationIgnored var onChanged: (() -> Void)?
 
@@ -25,7 +25,7 @@ final class RatingStore {
         isShared = stored?.isShared ?? true
     }
 
-    /// Was die Crew sehen darf; nil = nichts.
+    /// Was die Freunde sehen dürfen; nil = nichts.
     var shared: RatingBook? { isShared ? book.shared(at: now()) : nil }
 
     /// Nur die Sterne; Eigenschaften und Kommentar bleiben.

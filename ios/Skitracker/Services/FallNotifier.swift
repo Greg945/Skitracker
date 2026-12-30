@@ -20,7 +20,7 @@ enum FallNotifier {
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id])
     }
 
-    /// Ein Freund aus der Crew hat nach einem abrupten Halt nicht geantwortet.
+    /// Ein Freund hat nach einem abrupten Halt nicht geantwortet.
     static func notify(friend: String, time: Date) {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "\(friend) meldet sich nicht")

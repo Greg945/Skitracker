@@ -776,7 +776,7 @@ final class SkitrackerUITests: XCTestCase {
         attachScreenshot(app, name: "28-Technik")
     }
 
-    /// Version 3.0: neue Tabs (Verlauf, Profil mit Crew), Tagesdetail mit Unter-Tabs, Navigation auf der Piste.
+    /// Version 3.0: neue Tabs (Verlauf, Profil mit Freunden), Tagesdetail mit Unter-Tabs, Navigation auf der Piste.
     func testNewTabsCrewAndNavigation() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "YES",
@@ -810,15 +810,15 @@ final class SkitrackerUITests: XCTestCase {
         sleep(2)
         attachScreenshot(app, name: "N7-Bestwerte")
 
-        // Profil mit Crew
+        // Profil mit Freunden
         app.tabBars.buttons["Profil"].tap()
         sleep(1)
         attachScreenshot(app, name: "N10-Profil")
-        app.buttons["Crew"].firstMatch.tap()
+        app.buttons["Freunde"].firstMatch.tap()
         let alex = app.buttons["crew.rank.Alex"].firstMatch
         XCTAssertTrue(alex.waitForExistence(timeout: 10))
         for _ in 0..<3 where !alex.isHittable { app.swipeUp() }
-        attachScreenshot(app, name: "N11-Crew")
+        attachScreenshot(app, name: "N11-Freunde")
         alex.tap()
         XCTAssertTrue(app.descendants(matching: .any)["friend.stats"].firstMatch.waitForExistence(timeout: 5))
         attachScreenshot(app, name: "N12-Profil-Alex")

@@ -27,7 +27,7 @@ struct SkitrackerApp: App {
         .onChange(of: scenePhase) { _, phase in
             let tracking = environment.tracking!
             tracking.isUIVisible = phase == .active
-            environment.updateCrewWatching()
+            environment.updateFriendWatching()
             if tracking.isRecording, phase != .inactive { environment.recordingLog.add(.app, phase == .active ? "sichtbar" : "im Hintergrund") }
             if phase == .background { tracking.flush() }   // vor dem Einfrieren sichern
             if phase == .active { environment.appBecameActive() }

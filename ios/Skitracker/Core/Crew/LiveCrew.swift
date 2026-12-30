@@ -1,7 +1,8 @@
 import CryptoKit
 import Foundation
 
-/// Live-Crew: Freunde, die ihre Position teilen (Gregs Entscheidung vom 22.12.2026). Alles, was der
+/// Freunde, die ihre Position teilen (Gregs Entscheidung vom 22.12.2026). Auf dem Server und in den Typnamen heißt eine
+/// Verbindung weiter „Crew“, in der App gibt es nur Freunde (Gregs Wunsch vom 30.12.2026). Alles, was der
 /// Server bekommt, ist hier schon verschlüsselt. Format und Ablauf: `docs/formats.md`, `docs/features/live-crew.md`.
 nonisolated enum CrewServer {
     /// Adresse des eigenen Servers (`server/`, Cloudflare).
@@ -30,7 +31,7 @@ nonisolated enum Base64URL {
 /// Mitgliedschaft dieses iPhones: ersetzt das Konto. Bleibt nur auf dem Gerät.
 nonisolated struct CrewMembership: Codable, Equatable, Sendable {
     var crewID: String
-    /// Gemeinsamer Schlüssel der Crew (AES-256). Kennt nur, wer eingeladen wurde, nie der Server.
+    /// Gemeinsamer Schlüssel (AES-256). Kennt nur, wer eingeladen wurde, nie der Server.
     var key: String
     var memberID: String
     /// Beweist dem Server, dass dieses iPhone das Mitglied ist.
@@ -80,12 +81,14 @@ nonisolated struct CrewProfile: Codable, Equatable, Sendable {
     static let maxNameBytes = 160
     var name: String
     var color: String
-    /// Von diesem Mitglied gesetzter Treffpunkt. In der Crew gilt der zuletzt gesetzte.
+    /// Von diesem Mitglied gesetzter Treffpunkt.
     var meet: CrewMeetingPoint?
     /// Winter- und Tageswerte (seit iOS 4.3); nil = nicht geteilt oder ältere Version.
     var stats: CrewStats?
+    /// Bleibt je Handy gleich: Daran erkennt ein Freund, dass er dich schon hat. Fehlt in älteren Versionen.
+    var pid: String?
 
-    init(name: String, color: String, meet: CrewMeetingPoint? = nil, stats: CrewStats? = nil) {
+    init(name: String, color: String, meet: CrewMeetingPoint? = nil, stats: CrewStats? = nil, pid: String? = nil) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         var name = trimmed.prefix(Self.maxName)
         while name.utf8.count > Self.maxNameBytes { name.removeLast() }
@@ -93,6 +96,7 @@ nonisolated struct CrewProfile: Codable, Equatable, Sendable {
         self.color = color
         self.meet = meet
         self.stats = stats
+        self.pid = pid.flatMap { (1...22).contains($0.count) ? $0 : nil }
     }
 
     init(from decoder: any Decoder) throws {
@@ -100,11 +104,12 @@ nonisolated struct CrewProfile: Codable, Equatable, Sendable {
         self.init(name: try c.decode(String.self, forKey: .name),
                   color: try c.decodeIfPresent(String.self, forKey: .color) ?? "#3A5BF0",
                   meet: (try? c.decodeIfPresent(CrewMeetingPoint.self, forKey: .meet)) ?? nil,
-                  stats: (try? c.decodeIfPresent(CrewStats.self, forKey: .stats)) ?? nil)
+                  stats: (try? c.decodeIfPresent(CrewStats.self, forKey: .stats)) ?? nil,
+                  pid: (try? c.decodeIfPresent(String.self, forKey: .pid)) ?? nil)
     }
 }
 
-/// Treffpunkt der Crew. Steckt verschlüsselt im Profil dessen, der ihn gesetzt hat; der Server merkt nichts davon.
+/// Treffpunkt. Steckt verschlüsselt im Profil dessen, der ihn gesetzt hat; der Server merkt nichts davon.
 nonisolated struct CrewMeetingPoint: Codable, Equatable, Sendable {
     static let maxTitle = 40
     /// Wann gesetzt, s seit 1970. Der neueste gilt.
@@ -135,9 +140,12 @@ nonisolated struct CrewMeetingPoint: Codable, Equatable, Sendable {
     }
     var time: Date? { at.map(Date.init(timeIntervalSince1970:)) }
 
-    /// Der gültige Treffpunkt aus allen, die Mitglieder gesetzt haben.
-    static func current(_ all: [CrewMeetingPoint], now: Date) -> CrewMeetingPoint? {
-        guard let newest = all.max(by: { $0.t < $1.t }), newest.point != nil else { return nil }
+    /// Der neueste gültige Treffpunkt aus deinem und denen deiner Freunde. Hast du deinen danach aufgehoben (`mine` ohne Ort),
+    /// bleiben die älteren bei dir weg; was ein Freund aufhebt, gilt nur für seinen eigenen.
+    static func current(mine: CrewMeetingPoint?, friends: [CrewMeetingPoint], now: Date) -> CrewMeetingPoint? {
+        let all = friends + [mine].compactMap { $0 }
+        guard let newest = all.filter({ $0.point != nil }).max(by: { $0.t < $1.t }) else { return nil }
+        if let mine, mine.point == nil, newest.t <= mine.t { return nil }
         let start = max(newest.t, newest.at ?? 0)
         return now.timeIntervalSince1970 - start < maxAge ? newest : nil
     }
@@ -220,18 +228,18 @@ nonisolated struct CrewSeal: Sendable {
     }
 }
 
-/// Ein Mitglied der Crew, wie es die App anzeigt.
+/// Ein Freund (oder du selbst), wie ihn die App anzeigt.
 nonisolated struct CrewMember: Codable, Equatable, Sendable, Identifiable {
     var id: String
     var name: String
     var color: String
-    /// Hat die Crew gegründet und darf andere entfernen.
-    var isOwner: Bool
     var position: CrewPosition?
     /// Wann die Position beim Server ankam (in der Uhr dieses iPhones).
     var updated: Date?
     var meet: CrewMeetingPoint?
     var stats: CrewStats?
+    /// Gleich über alle Verbindungen zu dieser Person (`CrewProfile.pid`); nil bei älteren Versionen.
+    var person: String?
 
     /// Bis zu diesem Alter gilt eine Position als live (gesendet wird mindestens jede Minute).
     static let liveAge: TimeInterval = 100
@@ -266,7 +274,7 @@ nonisolated struct CrewSyncPolicy: Sendable {
     }
 }
 
-/// Netzwerk der Live-Crew (im Test ersetzbar).
+/// Netzwerk zum Server (im Test ersetzbar).
 nonisolated protocol CrewTransport: Sendable {
     func send(_ method: String, _ path: String, authorization: String, body: Data?) async throws -> (status: Int, data: Data)
 }

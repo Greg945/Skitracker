@@ -10,7 +10,7 @@ struct CoachFilmView: View {
     @Environment(\.scenePhase) private var phase
     @State private var camera = CoachCamera()
     @State private var zoomBefore: CGFloat?
-    /// Freund aus der Crew, der den Clip bekommt.
+    /// Freund, der den Clip bekommt.
     let friend: CrewMember?
     /// Fertiger Clip.
     let onSaved: (String) -> Void

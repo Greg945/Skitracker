@@ -187,7 +187,7 @@ struct CoachClipView: View {
     }
 }
 
-/// Clip geht von selbst über die Crew: Stand, oder nachträglich jemanden wählen.
+/// Clip geht von selbst an einen Freund: Stand, oder nachträglich jemanden wählen.
 private struct DeliveryCard: View {
     @Environment(AppEnvironment.self) private var environment
     let entry: CoachEntry
@@ -232,11 +232,11 @@ private struct DeliveryCard: View {
         if let problem = d.problem { return problem }
         switch exchange.waitingFor {
         case .offline: return "Gerade kein Netz. Es geht von selbst weiter."
-        case .unsupported: return "Der Crew-Server kann noch keine Clips. Es geht von selbst weiter, sobald er aktualisiert ist. Bis dahin kannst du den Clip oben teilen."
-        case .full: return "Auf dem Crew-Server warten zu viele Clips. Es geht weiter, sobald deine Freunde ihre abgeholt haben."
+        case .unsupported: return "Der Server kann noch keine Clips. Es geht von selbst weiter, sobald er aktualisiert ist. Bis dahin kannst du den Clip oben teilen."
+        case .full: return "Auf dem Server warten zu viele Clips. Es geht weiter, sobald deine Freunde ihre abgeholt haben."
         case .interrupted: return "Es geht weiter, sobald Skitracker wieder offen ist."
         case nil: return "Gleich geht es los."
-        default: return "Der Crew-Server antwortet gerade nicht richtig. Es wird von selbst weiter versucht."
+        default: return "Der Server antwortet gerade nicht richtig. Es wird von selbst weiter versucht."
         }
     }
 }

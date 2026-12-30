@@ -133,7 +133,7 @@ extension PisteReport.Condition {
 }
 
 extension AppEnvironment {
-    /// Deine Bewertungen und die deiner Crew, dazu die von Alex, solange der Beispielfreund mitfährt.
+    /// Deine Bewertungen und die deiner Freunde, dazu die von Alex, solange der Beispielfreund mitfährt.
     var crewRatings: CrewRatings {
         let me = CrewRatings.Rater(id: CrewRider.me, name: crew.myName, color: crew.myColor)
         let demo = CrewRatings.Rater(id: DemoFriend.id, name: DemoFriend.name, color: DemoFriend.color, isDemo: true)
@@ -145,7 +145,7 @@ extension AppEnvironment {
 
 // MARK: - Im Pistenblatt
 
-/// Bewertungen einer Piste (der Schnitt steht im Kopf des Blatts): deine Sterne, was die Crew sagt, und wie sie heute ist.
+/// Bewertungen einer Piste (der Schnitt steht im Kopf des Blatts): deine Sterne, was deine Freunde sagen, und wie sie heute ist.
 struct PisteRatingSection: View {
     @Environment(AppEnvironment.self) private var environment
     let piste: Piste
@@ -160,9 +160,9 @@ struct PisteRatingSection: View {
             mine
             ForEach(friends) { FriendRatingRow(entry: $0) }
         } footer: {
-            if !environment.crewLive.isMember {
-                Text(friends.isEmpty ? "In einer Crew siehst du hier auch, was deine Freunde sagen."
-                     : "Alex ist nur ein Beispiel. In einer Crew siehst du hier, was deine Freunde sagen.")
+            if !environment.crewLive.hasFriends {
+                Text(friends.isEmpty ? "Füge Freunde hinzu, dann siehst du hier auch, was sie sagen."
+                     : "Alex ist nur ein Beispiel. Füge Freunde hinzu, dann siehst du hier, was sie sagen.")
             } else if friends.isEmpty {
                 Text("Von deinen Freunden hat hier noch niemand bewertet.")
             }
@@ -246,7 +246,7 @@ private struct FriendRatingRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.m) {
-            AvatarSticker(initial: entry.rater.initial, color: entry.rater.color, size: 32)
+            RiderAvatar(id: entry.rater.id, initial: entry.rater.initial, color: entry.rater.color, size: 32)
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 HStack {
                     Text(entry.rater.name).font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
@@ -390,8 +390,8 @@ struct RatePistesCard: View {
                     .font(.subheadline.weight(.bold)).foregroundStyle(Theme.accentText).frame(minHeight: 44)
                     .buttonStyle(.plain)
             }
-            if environment.crewLive.isMember, environment.ratings.isShared {
-                Text("Deine Crew sieht deine Sterne.").font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+            if environment.crewLive.hasFriends, environment.ratings.isShared {
+                Text("Deine Freunde sehen deine Sterne.").font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

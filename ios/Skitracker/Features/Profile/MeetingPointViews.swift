@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Treffpunkt der Crew: wo, wann, wer ihn gesetzt hat, mit Weg dorthin. Ohne Treffpunkt ein Knopf zum Ausmachen.
+/// Treffpunkt mit den Freunden: wo, wann, wer ihn gesetzt hat, mit Weg dorthin. Ohne Treffpunkt ein Knopf zum Ausmachen.
 struct MeetingPointCard: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var choosing = false
@@ -8,7 +8,7 @@ struct MeetingPointCard: View {
 
     var body: some View {
         let live = environment.crewLive
-        if live.isMember {
+        if live.hasFriends {
             Group {
                 if let m = live.meetingPoint, let point = m.point {
                     VStack(alignment: .leading, spacing: Spacing.m) {
@@ -21,7 +21,11 @@ struct MeetingPointCard: View {
                             Spacer()
                             Menu {
                                 Button("Ändern", systemImage: "pencil") { choosing = true }
-                                Button("Aufheben", systemImage: "xmark", role: .destructive) { confirmClear = true }
+                                if live.meetingHost == nil {
+                                    Button("Aufheben", systemImage: "xmark", role: .destructive) { confirmClear = true }
+                                } else {
+                                    Button("Bei mir ausblenden", systemImage: "eye.slash") { live.clearMeetingPoint() }
+                                }
                             } label: { Image(systemName: "ellipsis") }
                                 .buttonStyle(RoundIconButtonStyle(size: 40))
                                 .accessibilityLabel("Treffpunkt ändern")

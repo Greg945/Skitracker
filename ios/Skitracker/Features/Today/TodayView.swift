@@ -101,7 +101,7 @@ struct TodayView: View {
                 }
             }
             .sheet(item: Binding(get: { tracking.fallAlert }, set: { tracking.fallAlert = $0 })) { alert in
-                FallAlertView(alert: alert, sharesWithCrew: environment.crewLive.isMember && !environment.crewLive.isHidden) {
+                FallAlertView(alert: alert, sharesWithFriends: environment.crewLive.hasFriends && !environment.crewLive.isHidden) {
                     tracking.fallAlert = nil
                     FallNotifier.clear()
                 }

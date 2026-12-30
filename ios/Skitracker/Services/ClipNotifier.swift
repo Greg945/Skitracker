@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-/// Mitteilung „<Name> hat dich gefilmt“: Ein Clip für die KI-Technikanalyse ist über die Crew angekommen. Antippen öffnet ihn.
+/// Mitteilung „<Name> hat dich gefilmt“: Ein Clip für die KI-Technikanalyse ist angekommen. Antippen öffnet ihn.
 nonisolated enum ClipNotifier {
     static let categoryID = "coach.clip"
     static let clipKey = "clip"

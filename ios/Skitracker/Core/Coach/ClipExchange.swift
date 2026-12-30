@@ -6,7 +6,7 @@ protocol ClipStore: AnyObject {
     var entries: [CoachEntry] { get }
     func video(_ id: String) -> URL
     func setDelivery(_ delivery: ClipDelivery?, for id: String)
-    /// Über die Crew angekommen: verschiebt das Video in den Speicher.
+    /// Von einem Freund angekommen: verschiebt das Video in den Speicher.
     func accept(_ header: ClipHeader, video: URL) throws -> CoachEntry
 }
 
@@ -21,7 +21,8 @@ final class ClipExchange {
     private(set) var waitingFor: ClipPost.Failure?
 
     @ObservationIgnored weak var store: (any ClipStore)?
-    @ObservationIgnored var membership: () -> CrewMembership? = { nil }
+    /// Verbindungen zu allen Freunden.
+    @ObservationIgnored var memberships: () -> [CrewMembership] = { [] }
     /// Verkleinert ein Video fürs Verschicken (Quelle, Ziel).
     @ObservationIgnored var shrink: (URL, URL) async throws -> Void = { _, _ in throw CancellationError() }
     /// Neuer Clip und das Mitglied, das ihn geschickt hat.
@@ -66,16 +67,17 @@ final class ClipExchange {
         var forced = force
         repeat {
             again = false
-            guard let m = membership() else { return giveUpWithoutCrew() }
+            let all = memberships()
+            guard !all.isEmpty else { return giveUpWithoutFriends() }
             guard forced || now() >= retryAt else { return }
             do {
-                try await sendAll(m)
-                if forced || now() - lastInbox >= 20 { try await receiveAll(m) }
+                try await sendAll(all)
+                if forced || now() - lastInbox >= 20 { try await receiveAll(all) }
                 failures = 0
                 retryAt = -.infinity
                 waitingFor = nil
             } catch {
-                // Aus der Crew entfernt meldet und bereinigt der normale Abgleich
+                // Eine beendete Freundschaft merkt der normale Abgleich
                 retryAt = now() + min(600, 30 * Double(1 << min(failures, 5)))
                 failures += 1
                 waitingFor = error as? ClipPost.Failure ?? .server
@@ -85,11 +87,13 @@ final class ClipExchange {
         } while again
     }
 
-    private func giveUpWithoutCrew() {
-        for e in store?.entries ?? [] where e.delivery?.isWaiting == true { fail(e.id, String(localized: "Du bist nicht mehr in der Crew.")) }
+    private func giveUpWithoutFriends() {
+        for e in store?.entries ?? [] { if let d = e.delivery, d.isWaiting { fail(e.id, Self.notFriends(d)) } }
         failures = 0
         interrupted = false
     }
+
+    private static func notFriends(_ d: ClipDelivery) -> String { String(localized: "Du bist mit \(d.name) nicht mehr befreundet.") }
 
     private func fail(_ id: String, _ text: String) {
         guard var d = delivery(id) else { return }
@@ -103,12 +107,12 @@ final class ClipExchange {
         (store?.video(id) ?? folder).deletingLastPathComponent().appending(path: "outgoing.mp4")
     }
 
-    private func sendAll(_ m: CrewMembership) async throws {
+    private func sendAll(_ all: [CrewMembership]) async throws {
         let waiting = (store?.entries ?? []).filter { $0.delivery?.isWaiting == true }.sorted { $0.header.start < $1.header.start }
         for entry in waiting {
             let id = entry.id
             guard var d = delivery(id), d.isWaiting else { continue }
-            guard d.crewID == m.crewID else { fail(id, String(localized: "Du bist nicht mehr in der Crew.")); continue }
+            guard let m = all.first(where: { $0.crewID == d.crewID }) else { fail(id, Self.notFriends(d)); continue }
             let wanted = d
             sending = [id: 0]
             defer { sending = [:] }
@@ -125,8 +129,8 @@ final class ClipExchange {
                 }
             } catch is Withdrawn {
                 if let clip = ClipPost.clipID(id) { try await post.discard(m, clip) }
-            } catch ClipPost.Failure.noRecipient {
-                fail(id, String(localized: "\(d.name) ist nicht mehr in der Crew."))
+            } catch ClipPost.Failure.noRecipient, ClipPost.Failure.notMember {
+                fail(id, Self.notFriends(d))
             } catch ClipPost.Failure.tooBig {
                 fail(id, String(localized: "Der Clip ist zu groß."))
             } catch ClipPost.Failure.broken {
@@ -156,17 +160,21 @@ final class ClipExchange {
         do { try files.moveItem(at: temporary, to: target) } catch { throw ClipPost.Failure.broken }
     }
 
-    private func receiveAll(_ m: CrewMembership) async throws {
-        let clips = try await post.inbox(m)
+    private func receiveAll(_ all: [CrewMembership]) async throws {
+        var clips: [(m: CrewMembership, clip: ClipPost.Incoming)] = []
+        for m in all {
+            // Ist ein Freund weg, kommen die Clips der anderen trotzdem
+            do { clips += try await post.inbox(m).map { (m, $0) } } catch ClipPost.Failure.notMember {}
+        }
         lastInbox = now()
         interrupted = false
         let files = FileManager.default
         try? files.createDirectory(at: folder, withIntermediateDirectories: true)
-        let wanted = Set(clips.map { "inbox-\($0.id)" })
+        let wanted = Set(clips.map { "inbox-\($0.clip.id)" })
         for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix("inbox-") && !wanted.contains(name) {
             try? files.removeItem(at: folder.appending(path: name))
         }
-        for clip in clips {
+        for (m, clip) in clips {
             if let store, !store.entries.contains(where: { $0.id == clip.header.id }) {
                 let file = folder.appending(path: "inbox-\(clip.id)")
                 receiving = 0

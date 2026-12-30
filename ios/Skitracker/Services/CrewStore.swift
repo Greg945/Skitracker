@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Dein Teil der Crew: Name, Farbe, eigene Werte für dein Profil und der Beispielfreund „Alex“, der live in Ischgl
+/// Du für deine Freunde: Name, Farbe, eigene Werte für dein Profil und der Beispielfreund „Alex“, der live in Ischgl
 /// mitfährt. Freunde kommen aus dem `CrewLiveService`. Gespeichert als JSON in Application Support.
 @Observable
 final class CrewStore {
@@ -11,19 +11,21 @@ final class CrewStore {
     var needsName: Bool { [String(localized: "Ich"), ""].contains(myName.trimmingCharacters(in: .whitespaces)) }
     /// Farbe deines Avatars.
     var myColor: String { didSet { save(); onProfileChanged?() } }
-    /// Von Hand gewählt, ob der Beispielfreund mitfährt; nil = nur, solange es noch keine echte Crew gibt.
+    /// Von Hand gewählt, ob der Beispielfreund mitfährt; nil = nur, solange es noch keine echten Freunde gibt.
     private var demoChoice: Bool? { didSet { save() } }
-    /// Ob es echte Freunde gibt (Live-Crew).
-    @ObservationIgnored var hasLiveCrew: () -> Bool = { false }
+    /// Ob es echte Freunde gibt.
+    @ObservationIgnored var hasFriends: () -> Bool = { false }
     /// Beispielfreund anzeigen.
     var showDemoFriend: Bool {
-        get { demoChoice ?? !hasLiveCrew() }
+        get { demoChoice ?? !hasFriends() }
         set { demoChoice = newValue }
     }
     /// Deine Werte aus gespeicherten Skitagen (`refreshCrewStats`), gemerkt für Abgleiche gleich nach dem Start.
     var stats: CrewStats? { didSet { save(); onProfileChanged?() } }
-    /// Ob deine Crew deine Werte sieht.
+    /// Ob deine Freunde deine Werte sehen.
     var sharesStats: Bool { didSet { save(); onProfileChanged?() } }
+    /// Ob deine Freunde dein Profilbild sehen.
+    var sharesPhoto: Bool { didSet { save(); onProfileChanged?() } }
     /// Live-Position des Beispielfreunds (alle paar Sekunden neu).
     private(set) var demoPosition: DemoFriend.Position?
 
@@ -31,10 +33,10 @@ final class CrewStore {
     @ObservationIgnored private var demo: DemoFriend?
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var users = 0 { didSet { if (users > 0) != (oldValue > 0) { onShownChanged?() } } }
-    /// Ob gerade eine Ansicht Freunde zeigt (Karte, Pistenplan, Crew).
+    /// Ob gerade eine Ansicht Freunde zeigt (Karte, Pistenplan, Profil).
     var isShown: Bool { users > 0 }
     @ObservationIgnored var onShownChanged: (() -> Void)?
-    /// Name oder Farbe geändert.
+    /// Name, Farbe, eigene Werte oder Teilen des Bilds geändert.
     @ObservationIgnored var onProfileChanged: (() -> Void)?
 
     static let palette = ["#3F6F9E", "#1C5247", "#D42A34", "#14284F", "#A51A28", "#4B3A6B"]
@@ -47,6 +49,7 @@ final class CrewStore {
         var demoChoice: Bool?
         var stats: CrewStats?
         var sharesStats: Bool?
+        var sharesPhoto: Bool?
     }
 
     init(directory: URL?) {
@@ -61,13 +64,14 @@ final class CrewStore {
         demoChoice = stored?.demoChoice
         stats = stored?.stats
         sharesStats = stored?.sharesStats ?? true
+        sharesPhoto = stored?.sharesPhoto ?? true
     }
 
     private func save() {
         guard let file else { return }
         let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601
         let stored = Stored(myName: myName, myColor: myColor, showDemoFriend: demoChoice ?? true, demoChoice: demoChoice,
-                            stats: stats, sharesStats: sharesStats)
+                            stats: stats, sharesStats: sharesStats, sharesPhoto: sharesPhoto)
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? e.encode(stored).write(to: file, options: .atomic)
     }

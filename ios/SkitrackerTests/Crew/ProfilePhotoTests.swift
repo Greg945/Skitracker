@@ -30,10 +30,15 @@ struct ProfilePhotoTests {
         let store = ProfilePhotoStore(directory: dir)
         #expect(store.image == nil)
         try await store.set(photo(CGSize(width: 800, height: 800)))
-        #expect(ProfilePhotoStore(directory: dir).image != nil)
+        let again = ProfilePhotoStore(directory: dir)
+        #expect(again.image != nil)
+        // Die Fassung für die Freunde ist klein und nach einem Neustart dieselbe
+        let small = try #require(store.forFriends)
+        #expect(small.jpeg.count <= SharedPhoto.maxBytes && again.forFriends == small)
+        #expect(UIImage(data: small.jpeg).map { $0.size.width <= CGFloat(SharedPhoto.side) } == true)
         await #expect(throws: (any Error).self) { try await store.set(Data()) }
         #expect(store.image != nil)
         store.remove()
-        #expect(ProfilePhotoStore(directory: dir).image == nil)
+        #expect(store.forFriends == nil && ProfilePhotoStore(directory: dir).image == nil)
     }
 }

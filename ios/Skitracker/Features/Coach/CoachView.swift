@@ -70,21 +70,21 @@ struct CoachView: View {
         } message: { Text(problem ?? "") }
     }
 
-    /// Freund antippen und filmen. Ohne Crew bleibt der Knopf wie bisher.
+    /// Freund antippen und filmen. Ohne Freunde bleibt der Knopf wie bisher.
     @ViewBuilder private var whom: some View {
         let friends = environment.crewLive.friends
         if friends.isEmpty {
             Button { film = FilmTarget() } label: { Label("Jemanden filmen", systemImage: "video.fill") }
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("coach.film")
-            CoachNote("Seid ihr zusammen in einer Crew (Profil → Crew), geht der Clip nach dem Filmen von selbst an deinen Freund.")
+            CoachNote("Füge deine Freunde hinzu (Profil → Freunde), dann geht der Clip nach dem Filmen von selbst an deinen Freund.")
         } else {
             SectionTitle(title: "Wen filmst du?", systemImage: "video.fill")
             VStack(spacing: Spacing.m) {
                 ForEach(friends) { friend in FriendChoice(friend: friend, systemImage: "video.fill") { film = FilmTarget(friend: friend) } }
             }
             .card()
-            CoachNote("Der Clip geht nach dem Filmen von selbst an deinen Freund, verschlüsselt über den Crew-Server.")
+            CoachNote("Der Clip geht nach dem Filmen von selbst an deinen Freund, verschlüsselt über euren Server.")
             Button { film = FilmTarget() } label: { Label("Jemand anderen filmen", systemImage: "video") }
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityIdentifier("coach.film")
@@ -170,7 +170,7 @@ struct CoachView: View {
             step(2, "Wer filmt: hier den Freund antippen und filmen. Am besten von unten oder von der Seite, 10 bis 30 Sekunden, den Fahrer groß im Bild.")
             step(3, "Der Clip geht von selbst an den Freund, sobald beide Netz haben. Er bekommt eine Mitteilung.")
             step(4, "Wer gefahren ist: Clip öffnen und „Auswerten“ antippen.")
-            CoachNote("Ohne gemeinsame Crew: den Clip mit „Clip schicken“ teilen, in WhatsApp als Dokument. Als normales Video ginge die Uhrzeit verloren.")
+            CoachNote("Seid ihr in der App nicht befreundet: den Clip mit „Clip schicken“ teilen, in WhatsApp als Dokument. Als normales Video ginge die Uhrzeit verloren.")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
@@ -250,7 +250,7 @@ struct FriendChoice: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Spacing.m) {
-                AvatarSticker(initial: friend.initial, color: friend.color, size: 36)
+                RiderAvatar(id: friend.id, initial: friend.initial, color: friend.color, size: 36)
                 Text(friend.name).fontWeight(.semibold).foregroundStyle(Theme.textPrimary).lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: systemImage).foregroundStyle(Theme.accentText)

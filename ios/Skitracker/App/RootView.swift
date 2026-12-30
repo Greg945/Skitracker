@@ -15,7 +15,7 @@ struct RootView: View {
         .tint(Theme.cobalt)
         .preferredColorScheme(.light)
         .sensoryFeedback(.selection, trigger: router.tab)
-        .sheet(item: Bindable(environment.crewLive).pendingInvite) { CrewJoinSheet(invite: $0) }
+        .sheet(item: Bindable(environment.crewLive).pendingInvite) { FriendJoinSheet(invite: $0) }
         .sheet(item: Bindable(environment).openedClip) { clip in
             NavigationStack {
                 CoachClipView(id: clip.id)

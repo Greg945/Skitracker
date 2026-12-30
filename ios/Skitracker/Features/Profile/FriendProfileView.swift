@@ -12,7 +12,7 @@ struct FriendProfileView: View {
             if let rider = environment.crewRiders.first(where: { $0.id == friendID }) {
                 content(rider, member: live.friends.first { $0.id == friendID })
             } else {
-                PlaceholderView(title: "Nicht mehr in deiner Crew", systemImage: "person.slash", message: "Dieses Profil gibt es hier nicht mehr.")
+                PlaceholderView(title: "Ihr seid nicht mehr befreundet", systemImage: "person.slash", message: "Dieses Profil gibt es hier nicht mehr.")
             }
         }
         .background { AppBackground() }
@@ -58,7 +58,7 @@ struct FriendProfileView: View {
             } else {
                 VStack(alignment: .leading, spacing: Spacing.s) {
                     Text("Noch keine Werte").appText(.headline).foregroundStyle(Theme.textPrimary)
-                    Text("\(rider.name) braucht die neueste Version der App und muss sie einmal öffnen. Oder „Meine Werte zeigen“ ist dort ausgeschaltet.")
+                    Text("\(rider.name) braucht die neueste Version der App und muss sie einmal öffnen. Oder „Meine Werte“ ist dort ausgeschaltet.")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -67,13 +67,14 @@ struct FriendProfileView: View {
                 .accessibilityIdentifier("friend.noStats")
             }
             FavouritePistesSection(friendID: friendID)
+            if let member { RemoveFriendButton(friend: member) }
         }
     }
 
     private func header(_ rider: CrewRider, member: CrewMember?) -> some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             HStack(spacing: Spacing.m) {
-                AvatarSticker(initial: rider.initial, color: rider.color, size: 72)
+                RiderAvatar(rider: rider, size: 72)
                 VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text(rider.name).appText(.title).foregroundStyle(Theme.textPrimary).lineLimit(2)
                     Text(rider.isDemo ? environment.demoStatus : member?.statusText(at: environment.crewLive.clock) ?? "")
@@ -129,7 +130,7 @@ struct HeadToHeadCard: View {
                 Spacer()
                 HStack(spacing: Spacing.s) {
                     Text(friend.name).font(.headline.weight(.bold)).lineLimit(1)
-                    AvatarSticker(initial: friend.initial, color: friend.color, size: 40)
+                    RiderAvatar(rider: friend, size: 40)
                 }
             }
             .foregroundStyle(Theme.textPrimary)
@@ -189,10 +190,10 @@ extension HeadToHead.Metric {
 }
 
 extension AppEnvironment {
-    /// Du, wie dich die Crew sieht (mit der laufenden Aufzeichnung).
+    /// Du, wie dich deine Freunde sehen (mit der laufenden Aufzeichnung).
     var crewMe: CrewRider { CrewRider(id: CrewRider.me, name: crew.myName, color: crew.myColor, stats: ownCrewStats) }
 
-    /// Alle Freunde: deine Live-Crew und der Beispielfreund.
+    /// Alle Freunde, auch der Beispielfreund.
     var crewRiders: [CrewRider] {
         crewLive.friends.map { CrewRider(id: $0.id, name: $0.name, color: $0.color, stats: $0.stats) }
             + (crew.showDemoFriend ? [DemoFriend.rider(me: ownCrewStats, pisteTotal: crew.stats?.pisteTotal ?? 0)] : [])
