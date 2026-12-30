@@ -213,7 +213,10 @@ Datumswerte ISO-8601 (ganze Sekunden), Einheiten SI wie im Backup.
 `pistes` sind `Piste.groupKey`. Leser sind tolerant: nur `id` und `name` sind Pflicht, fehlende Felder bekommen
 Standardwerte. Eine Karte mit höherem `format` wird abgelehnt. Gleiche `id` ersetzt den alten Stand.
 
-## Live-Crew (Format 1, seit iOS 3.5 und Android 0.5)
+## Freunde, auf der Leitung „Crew“ (Format 1, seit iOS 3.5 und Android 0.5)
+
+Seit iOS 5.02 und Android 4.94 Build 143.16 ist **jede Freundschaft eine eigene „Crew“ mit genau zwei Mitgliedern** und eigenem Schlüssel (`pair`). Ältere
+Crews mit bis zu 12 Mitgliedern gelten weiter; darin sind alle miteinander befreundet, außer zwei haben die Freundschaft beendet (`DELETE …/friends/…`).
 
 Verhalten: `features/live-crew.md`. Referenz: `server/src/`, `ios/Skitracker/Core/Crew/LiveCrew.swift`,
 `android/core/.../core/crew/LiveCrew.kt`. Alle drei müssen gleich bleiben.
@@ -225,11 +228,13 @@ Schlüssel der Crew und Geheimnis des Mitglieds je 32 Bytes (43 Zeichen).
 Die App findet sie auch mitten in einer Nachricht.
 
 **Verschlüsselt** (AES-256-GCM): `base64url(Nonce 12 Byte | Text | Prüfsumme 16 Byte)`, mitgeprüft wird
-`skitracker-crew-1|<crew>|<mitglied>|<profile, position oder ratings>`. Inhalt JSON:
+`skitracker-crew-1|<crew>|<mitglied>|<profile, position, ratings oder photo>`. Inhalt JSON:
 - Profil `{"name":"Zoë","color":"#7A5CFF"}` (Name höchstens 40 Zeichen und 160 Byte)
+  - seit iOS 5.02 wahlweise `"pid":"<22 Zeichen>"`: 16 zufällige Bytes, fest je Handy und in jeder Freundschaft gleich. Daran erkennt die App, dass zwei
+    Einträge dieselbe Person sind. Fehlt sie (ältere App), gilt die Mitglieds-Kennung.
   - seit iOS 4.0 wahlweise `"meet":{"t":1797940800,"lat":46.98,"lon":10.31,"title":"Idalp","at":1797944400}`: Treffpunkt, `t` = gesetzt
-    am, `at` = ausgemachte Zeit (darf fehlen), Titel höchstens 40 Zeichen und 160 Byte. Es gilt der neueste aller Mitglieder; ohne
-    `lat`/`lon` ist er aufgehoben. Verfällt 10 h nach `at` bzw. `t`.
+    am, `at` = ausgemachte Zeit (darf fehlen), Titel höchstens 40 Zeichen und 160 Byte. Es gilt der neueste von mir und meinen Freunden; ohne
+    `lat`/`lon` hat ihn sein Absender aufgehoben. Verfällt 10 h nach `at` bzw. `t`.
   - seit iOS 4.3 wahlweise `"stats":{"winter":2026,"days":7,"runs":88,"descent":41300,"distance":212000,"top":22.4,"pistes":31,"of":77,
     "air":0.9,"lean":52,"today":{"day":"2026-12-23","runs":9,"descent":4120,"top":20.1}}`: Werte des neuesten Winters
     (`winter` = Startjahr), Pisten über alle Winter (`pistes` von `of`), Strecken in m, Tempo in m/s, Sprung in s, Kurvenlage
@@ -238,6 +243,7 @@ Die App findet sie auch mitten in einer Nachricht.
 - Position `{"t":1797940800,"lat":46.98123,"lon":10.31456,"speed":13.4,"activity":"run"}`: `t` in s seit 1970, 5 Nachkommastellen,
   Tempo in m/s, `activity` = `run`, `lift` oder `idle` (Unbekanntes wie `idle` behandeln)
   - seit iOS 4.0 wahlweise `"fall":1797940800`: unbeantworteter Sturz-Hinweis, Zeitpunkt in s seit 1970
+- Profilbild (seit iOS 5.02): hier kein JSON, sondern die Bytes des JPEG, höchstens 256 × 256 Pixel und 60.000 Byte, verschlüsselt höchstens 81.000 Zeichen
 - Bewertungen (seit iOS 4.82) `{"ratings":{"piste:1":{"g":["view","wide"],"n":"Früh am besten","s":5,"t":1797940800}},"reports":{"piste:1":{"c":"icy","t":1797940800}}}`,
   je `Piste.groupKey`. `s` = Sterne 1 bis 5, `t` = geändert in s seit 1970, `g` und `n` dürfen fehlen. Kommentar `n`: eine Zeile, höchstens 100 Zeichen
   und 240 Byte. Eigenschaften `g`: `view`, `carving`, `wide`, `varied`, `easygoing`, `crowded`, `narrow`, `flat`, `bumpy`. Zustand `c`: `groomed`,
@@ -261,19 +267,22 @@ position ZGVmZ2hpamtsbW5vMzmqREPYYacJW2vY4lVa0WCuZ36pVsdEieiUecmQiWr4hi7idiOrKs7
 
 | Anfrage | Inhalt | Antwort |
 |---|---|---|
-| `PUT /v1/crews/<crew>` | `{profile}` | 201, gründet die Crew |
+| `PUT /v1/crews/<crew>` | `{profile, pair?}` | 201, gründet die Gruppe. `pair: true` = Freundschaft, höchstens 2 Mitglieder |
 | `POST /v1/crews/<crew>/invites` | – | 201 `{code, expiresIn}` |
 | `POST /v1/crews/<crew>/join` | `{code, profile}` | 200 |
-| `POST /v1/crews/<crew>/sync` | `{watching, position?, profile?}` (`position: null` löscht sie) | `{watched, members: [{id, owner, profile, position, age, ratings}], clips}`, `clips` = Anzahl wartender Clips (fehlt beim alten Server), `age` in s, `ratings` = Stand der Bewertungen oder null |
+| `POST /v1/crews/<crew>/sync` | `{watching, position?, profile?}` (`position: null` löscht sie) | `{watched, members: [{id, owner, profile, position, age, ratings, photo}], clips, invites}`, `clips` = Anzahl wartender Clips (fehlt beim alten Server), `age` in s, `ratings` und `photo` = Stand der Bewertungen bzw. des Profilbilds oder null, `invites` = Zahl der offenen Einladungen |
 | `POST /v1/crews/<crew>/ratings` | `{ratings?}` (`null` löscht die eigenen, fehlt = nur abrufen) | `{members: [{id, ratings, version}]}`, nur wer welche hat |
+| `POST /v1/crews/<crew>/photos` | `{photo}` (`null` löscht es) | 200, eigenes Profilbild |
+| `GET /v1/crews/<crew>/photos/<mitglied>` | – | `{photo, version}` |
 | `POST /v1/crews/<crew>/clips` | `{id, to, parts, info}` | 201 `{have: [n, …]}`, die Stücke, die schon da sind. Wiederholen ist erlaubt |
 | `PUT /v1/crews/<crew>/clips/<clip>/<n>` | Stück `n` ab 0, Binärdaten, höchstens 1 MiB + 28 Byte | 200 |
 | `GET /v1/crews/<crew>/clips` | – | `{clips: [{id, from, parts, info}]}`, nur vollständige an mich |
 | `GET /v1/crews/<crew>/clips/<clip>/<n>` | – | Binärdaten, nur für den Empfänger |
 | `DELETE /v1/crews/<crew>/clips/<clip>` | – | 200, Empfänger oder Absender |
 | `DELETE /v1/crews/<crew>/members/<mitglied>` | – | 200, sich selbst oder als Gründer andere |
+| `DELETE /v1/crews/<crew>/friends/<mitglied>` | – | 200, beendet die Freundschaft der beiden in einer Gruppe mit mehreren: Sie sehen nichts mehr voneinander |
 | `GET /j` | – | Webseite zur Einladung |
 
 Fehler `{"error": …}`: `bad_request` 400, `bad_credentials`/`bad_secret` 401, `not_a_member`/`not_owner` 403,
-`crew_not_found`/`no_recipient`/`no_clip`/`not_found` 404, `crew_full`/`crew_exists`/`member_exists`/`clip_exists`/`clips_full` 409, `invite_expired` 410, `slow_down` 429,
+`crew_not_found`/`no_recipient`/`no_clip`/`no_photo`/`not_found` 404, `crew_full`/`crew_exists`/`member_exists`/`clip_exists`/`clips_full` 409, `invite_expired` 410, `slow_down` 429,
 `server_error` 500.

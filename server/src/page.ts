@@ -33,18 +33,18 @@ small{display:block;margin-top:20px;font-weight:500;font-size:14px;color:#4a5070
 const html = `<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
-<title>Einladung in die Skitracker-Crew</title>
-<meta property="og:title" content="Einladung in die Skitracker-Crew">
+<title>Freundschaftseinladung für Skitracker</title>
+<meta property="og:title" content="Freundschaftseinladung für Skitracker">
 <meta property="og:description" content="Öffne den Link auf dem Handy, auf dem Skitracker installiert ist.">
 <style>${style}</style></head><body><main>
 <svg viewBox="0 0 320 120" aria-hidden="true"><path d="M4 116 96 24l34 36 42-50 144 106Z" fill="#7a5cff" stroke="#14182e" stroke-width="4" stroke-linejoin="round"/>
 <path d="m172 10-26 31 14 9 14-10 16 12 13-13Z" fill="#fff" stroke="#14182e" stroke-width="4" stroke-linejoin="round"/>
 <circle cx="86" cy="84" r="15" fill="#b9f5dc" stroke="#14182e" stroke-width="4"/><circle cx="214" cy="78" r="15" fill="#3a5bf0" stroke="#14182e" stroke-width="4"/></svg>
-<section id="valid" hidden><h1>Komm in die Crew</h1>
+<section id="valid" hidden><h1>Werdet Freunde</h1>
 <p>Danach seht ihr euch gegenseitig live auf der Pistenkarte.</p>
 <a id="open" href="#">In Skitracker öffnen</a>
 <button id="copy" type="button">Link kopieren</button>
-<small>Passiert nichts? Kopiere den Link und füge ihn in der App ein: Profil → Crew → „Einladung einfügen“. Er gilt 24 Stunden und nur für eine Person.</small></section>
+<small>Passiert nichts? Kopiere den Link und füge ihn in der App ein: Profil → Freunde → „Einladung einfügen“. Er gilt 24 Stunden und nur für eine Person.</small></section>
 <section id="invalid" hidden><h1>Link unvollständig</h1><p>Lass dir die Einladung noch einmal schicken und öffne den ganzen Link.</p></section>
 <noscript><p>Bitte JavaScript einschalten oder den Link in der App einfügen.</p></noscript>
 </main><script>${script}</script></body></html>`;

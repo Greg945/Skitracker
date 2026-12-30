@@ -11,6 +11,9 @@ const MAX_BODY = 4096;
 /** Bewertungen aller Pisten eines Mitglieds in einem Block. */
 const RATINGS_BLOB = /^[\w-]{38,32000}$/;
 const MAX_RATINGS_BODY = 33_000;
+/** Profilbild, von der App auf 256 Pixel verkleinert (höchstens 60.000 Byte JPEG). */
+const PHOTO_BLOB = /^[\w-]{38,81000}$/;
+const MAX_PHOTO_BODY = 82_000;
 
 const headers = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers });
@@ -80,19 +83,25 @@ async function api(request: Request, env: Env, parts: string[]): Promise<Respons
   if (route === "DELETE members") {
     return ID.test(target) ? reply(await crew.remove(member, secret, target)) : error(400, "bad_request");
   }
+  if (route === "DELETE friends") {
+    return ID.test(target) ? reply(await crew.split(member, secret, target)) : error(400, "bad_request");
+  }
+  if (route === "GET photos") {
+    return ID.test(target) ? reply(await crew.photo(member, secret, target)) : error(400, "bad_request");
+  }
   if (action === "clips" && part !== undefined) return clipPart(request, crew, member, secret, target, part);
   if (route === "DELETE clips") {
     return ID.test(target) ? reply(await crew.removeClip(member, secret, target)) : error(400, "bad_request");
   }
   if (route === "GET clips" && target === "") return reply(await crew.clips(member, secret));
   if (target !== "") return error(404, "not_found");
-  const body = await readBody(request, route === "POST ratings" ? MAX_RATINGS_BODY : MAX_BODY);
+  const body = await readBody(request, route === "POST ratings" ? MAX_RATINGS_BODY : route === "POST photos" ? MAX_PHOTO_BODY : MAX_BODY);
   if (!body) return error(400, "bad_request");
 
   switch (route) {
     case "PUT ":
       if (!isBlob(body.profile)) return error(400, "bad_request");
-      return reply(await crew.create(member, secret, body.profile), 201);
+      return reply(await crew.create(member, secret, body.profile, body.pair === true), 201);
     case "POST invites":
       return reply(await crew.invite(member, secret), 201);
     case "POST join":
@@ -111,6 +120,11 @@ async function api(request: Request, env: Env, parts: string[]): Promise<Respons
       const { ratings } = body;
       if (ratings !== undefined && ratings !== null && !(typeof ratings === "string" && RATINGS_BLOB.test(ratings))) return error(400, "bad_request");
       return reply(await crew.ratings(member, secret, ratings));
+    }
+    case "POST photos": {
+      const { photo } = body;
+      if (photo !== null && !(typeof photo === "string" && PHOTO_BLOB.test(photo))) return error(400, "bad_request");
+      return reply(await crew.setPhoto(member, secret, photo));
     }
     case "POST clips": {
       const { id, to, parts: count, info } = body;

@@ -1,13 +1,13 @@
-# Crew-Server
+# Crew-Server (Freunde)
 
-Kleiner Server für die Live-Crew (`../docs/features/live-crew.md`). Er läuft kostenlos auf Cloudflare Workers. Jede Crew
-ist ein eigenes Durable Object mit SQLite. Er sieht nur verschlüsselte Daten; Schnittstelle und Verschlüsselung stehen in
-`../docs/formats.md`, Abschnitt „Live-Crew“.
+Kleiner Server für die Freunde (`../docs/features/live-crew.md`). Er läuft kostenlos auf Cloudflare Workers. Jede Freundschaft
+(und jede ältere Crew) ist ein eigenes Durable Object mit SQLite. Er sieht nur verschlüsselte Daten; Schnittstelle und Verschlüsselung stehen in
+`../docs/formats.md`, Abschnitt „Freunde“.
 
 | Datei | Inhalt |
 |---|---|
 | `src/index.ts` | Wege, Anmeldung, Begrenzung der Anfragen |
-| `src/crew.ts` | Eine Crew: Mitglieder, Einladungen, letzte Position, Pisten-Bewertungen, Clips, Aufräumen |
+| `src/crew.ts` | Eine Freundschaft oder alte Crew: Mitglieder, Einladungen, letzte Position, Pisten-Bewertungen, Profilbilder, Clips, Aufräumen |
 | `src/page.ts` | Webseite hinter dem Einladungslink |
 | `test/crew.test.ts` | Tests |
 
@@ -45,5 +45,6 @@ Dafür liegen bei GitHub zwei Secrets: `CLOUDFLARE_API_TOKEN` (Vorlage „Edit C
 - Keine Anfrage-Protokolle, keine Analyse, keine fremden Inhalte auf der Webseite.
 - Keine Geheimnisse ins Repo. Der Server braucht keine, der Zugang zum Veröffentlichen liegt nur in den GitHub-Secrets.
 - Alte App-Versionen müssen weiter funktionieren: Felder nur ergänzen, nie umbenennen.
-- Clips (KI-Technikanalyse) warten verschlüsselt höchstens 7 Tage, je Crew höchstens 300 MiB. Gratis sind 5 GB für alle Crews zusammen.
-- Gratis-Limit: 100.000 Anfragen am Tag. 4 Leute, 7 Stunden, alle 15 s sind höchstens 6.720.
+- Clips (KI-Technikanalyse) warten verschlüsselt höchstens 7 Tage, je Freundschaft höchstens 300 MiB. Gratis sind 5 GB für alle zusammen.
+- Gratis-Limit: 100.000 Anfragen am Tag. Jeder Abgleich braucht eine Anfrage je Freundschaft: 4 Leute, alle miteinander befreundet, 7 Stunden,
+  alle 15 s sind höchstens 20.160.

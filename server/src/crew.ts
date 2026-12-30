@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 
-/** Höchstens so viele Leute in einer Crew. */
+/** Höchstens so viele Leute in einer Gruppe aus der Zeit der Crews; eine Freundschaft hat genau zwei. */
 export const MAX_MEMBERS = 12;
 /** Eine Einladung gilt 24 Stunden und nur einmal. */
 export const INVITE_TTL = 24 * 3600_000;
@@ -35,6 +35,8 @@ export interface MemberView {
   age: number | null;
   /** Stand der Pisten-Bewertungen, null = keine. Ändert er sich, holt die App sie mit `ratings`. */
   ratings: number | null;
+  /** Stand des Profilbilds, null = keins. Ändert er sich, holt die App es mit `photos/<id>`. */
+  photo: number | null;
 }
 
 export interface RatingsView {
@@ -78,7 +80,8 @@ function sameHash(a: string, b: string): boolean {
 }
 
 /**
- * Eine Crew. Der Server sieht nur zufällige Kennungen und verschlüsselte Blöcke; der Schlüssel
+ * Eine Gruppe von Freunden. Neue Apps legen je Freundschaft eine eigene an (`pair`, höchstens zwei Mitglieder); aus der Zeit
+ * der Crews gibt es noch größere, in denen alle miteinander befreundet sind, außer sie stehen in `splits`. Der Server sieht nur zufällige Kennungen und verschlüsselte Blöcke; der Schlüssel
  * steht im Einladungslink hinter dem „#“ und erreicht ihn nie.
  */
 export class Crew extends DurableObject<Env> {
@@ -93,12 +96,17 @@ export class Crew extends DurableObject<Env> {
   }
 
   /** Die Bewertungen kamen später dazu; ältere Crews bekommen die Tabelle erst mit der ersten Bewertung. */
-  private hasRatings(): boolean {
-    return this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ratings'").toArray().length > 0;
+  private hasTable(name: "ratings" | "clips" | "photos" | "splits" | "pair"): boolean {
+    return this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", name).toArray().length > 0;
   }
+  private hasRatings() { return this.hasTable("ratings"); }
+  private hasClips() { return this.hasTable("clips"); }
 
-  private hasClips(): boolean {
-    return this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'clips'").toArray().length > 0;
+  /** Mit wem `id` nicht mehr befreundet ist: Die beiden sehen nichts mehr voneinander. */
+  private splitFrom(id: string): Set<string> {
+    if (!this.hasTable("splits")) return new Set();
+    return new Set(this.sql.exec<{ id: string }>("SELECT b AS id FROM splits WHERE a = ? UNION SELECT a AS id FROM splits WHERE b = ?", id, id)
+      .toArray().map((x) => x.id));
   }
 
   /** Vollständige Clips, die auf dieses Mitglied warten. */
@@ -117,9 +125,11 @@ export class Crew extends DurableObject<Env> {
     });
   }
 
-  private allRatings(): RatingsView[] {
+  private ratingsFor(id: string): RatingsView[] {
     if (!this.hasRatings()) return [];
-    return this.sql.exec<{ id: string; ratings: string; version: number }>("SELECT id, ratings, version FROM ratings").toArray();
+    const split = this.splitFrom(id);
+    return this.sql.exec<{ id: string; ratings: string; version: number }>("SELECT id, ratings, version FROM ratings").toArray()
+      .filter((x) => !split.has(x.id));
   }
 
   private member(id: string): MemberRow | undefined {
@@ -129,6 +139,12 @@ export class Crew extends DurableObject<Env> {
   private ownerID(): string | undefined {
     return this.sql.exec<{ id: string }>("SELECT id FROM members ORDER BY joined_at, rowid LIMIT 1").toArray()[0]?.id;
   }
+
+  private memberCount(): number {
+    return this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM members").one().n;
+  }
+
+  private limit(): number { return this.hasTable("pair") ? 2 : MAX_MEMBERS; }
 
   /** `secretHash` muss vorher berechnet sein: zwischen Prüfen und Schreiben darf kein `await` liegen. */
   private authorize(id: string, secretHash: string): MemberRow | Failure {
@@ -148,7 +164,7 @@ export class Crew extends DurableObject<Env> {
     if (current === null || current > at) await this.ctx.storage.setAlarm(at);
   }
 
-  async create(id: string, secret: string, profile: string): Promise<Result<{}>> {
+  async create(id: string, secret: string, profile: string, pair = false): Promise<Result<{}>> {
     const hash = await sha256(secret);
     const now = Date.now();
     if (this.exists()) {
@@ -161,6 +177,7 @@ export class Crew extends DurableObject<Env> {
         id TEXT PRIMARY KEY, secret TEXT NOT NULL, profile TEXT NOT NULL,
         position TEXT, position_at INTEGER, joined_at INTEGER NOT NULL, seen_at INTEGER NOT NULL)`);
       this.sql.exec("CREATE TABLE invites (code TEXT PRIMARY KEY, expires INTEGER NOT NULL)");
+      if (pair) this.sql.exec("CREATE TABLE pair (x INTEGER)");
       this.insert(id, hash, profile, now);
     });
     await this.schedule(now + CREW_TTL);
@@ -173,6 +190,7 @@ export class Crew extends DurableObject<Env> {
     const codeHash = await sha256(code);
     const row = this.authorize(id, hash);
     if ("ok" in row) return row;
+    if (this.hasTable("pair") && this.memberCount() >= 2) return fail(409, "crew_full");
     const now = Date.now();
     this.sql.exec("DELETE FROM invites WHERE expires <= ?", now);
     // Zu viele offene Einladungen: die älteste verfällt
@@ -192,8 +210,7 @@ export class Crew extends DurableObject<Env> {
     const now = Date.now();
     const invite = this.sql.exec("SELECT 1 FROM invites WHERE code = ? AND expires > ?", codeHash, now).toArray();
     if (invite.length === 0) return fail(410, "invite_expired");
-    const count = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM members").one().n;
-    if (count >= MAX_MEMBERS) return fail(409, "crew_full");
+    if (this.memberCount() >= this.limit()) return fail(409, "crew_full");
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("DELETE FROM invites WHERE code = ?", codeHash);
       this.insert(id, hash, profile, now);
@@ -201,7 +218,7 @@ export class Crew extends DurableObject<Env> {
     return { ok: true };
   }
 
-  async sync(id: string, secret: string, input: SyncInput): Promise<Result<{ watched: boolean; members: MemberView[]; clips: number }>> {
+  async sync(id: string, secret: string, input: SyncInput): Promise<Result<{ watched: boolean; members: MemberView[]; clips: number; invites: number }>> {
     const hash = await sha256(secret);
     const row = this.authorize(id, hash);
     if ("ok" in row) return row;
@@ -222,17 +239,23 @@ export class Crew extends DurableObject<Env> {
     const owner = this.ownerID();
     const versions = new Map(this.hasRatings()
       ? this.sql.exec<{ id: string; version: number }>("SELECT id, version FROM ratings").toArray().map((x) => [x.id, x.version] as const) : []);
-    const members = this.sql.exec<MemberRow>("SELECT * FROM members ORDER BY joined_at, rowid").toArray().map((m): MemberView => {
+    const photos = new Map(this.hasTable("photos")
+      ? this.sql.exec<{ id: string; version: number }>("SELECT id, version FROM photos").toArray().map((x) => [x.id, x.version] as const) : []);
+    const split = this.splitFrom(id);
+    const members = this.sql.exec<MemberRow>("SELECT * FROM members ORDER BY joined_at, rowid").toArray().filter((m) => !split.has(m.id)).map((m): MemberView => {
       const fresh = m.position !== null && m.position_at !== null && now - m.position_at < POSITION_TTL;
       return {
         id: m.id, owner: m.id === owner, profile: m.profile,
         position: fresh ? m.position : null,
         age: fresh ? Math.max(0, Math.round((now - m.position_at!) / 1000)) : null,
         ratings: versions.get(m.id) ?? null,
+        photo: photos.get(m.id) ?? null,
       };
     });
-    const watched = [...this.watchers].some(([w, at]) => w !== id && now - at < WATCH_WINDOW);
-    return { ok: true, watched, members, clips: this.waitingClips(id).length };
+    const watched = [...this.watchers].some(([w, at]) => w !== id && !split.has(w) && now - at < WATCH_WINDOW);
+    // Offene Einladungen: Bei 0 weiß die App, dass ihr gezeigter Code verbraucht ist
+    const invites = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM invites WHERE expires > ?", now).one().n;
+    return { ok: true, watched, members, clips: this.waitingClips(id).length, invites };
   }
 
   /** Bewertungen aller Mitglieder; `mine`: string = ersetzen, null = löschen, fehlt = nur abrufen. */
@@ -248,7 +271,44 @@ export class Crew extends DurableObject<Env> {
     } else if (mine === null && this.hasRatings()) {
       this.sql.exec("DELETE FROM ratings WHERE id = ?", id);
     }
-    return { ok: true, members: this.allRatings() };
+    return { ok: true, members: this.ratingsFor(id) };
+  }
+
+  /** Eigenes Profilbild: string = ersetzen, null = löschen. */
+  async setPhoto(id: string, secret: string, photo: string | null): Promise<Result<{}>> {
+    const hash = await sha256(secret);
+    const row = this.authorize(id, hash);
+    if ("ok" in row) return row;
+    if (photo !== null) {
+      this.sql.exec("CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, photo TEXT NOT NULL, version INTEGER NOT NULL)");
+      this.sql.exec(`INSERT INTO photos (id, photo, version) VALUES (?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET photo = excluded.photo, version = MAX(excluded.version, version + 1)`, id, photo, Date.now());
+    } else if (this.hasTable("photos")) {
+      this.sql.exec("DELETE FROM photos WHERE id = ?", id);
+    }
+    return { ok: true };
+  }
+
+  async photo(id: string, secret: string, of: string): Promise<Result<{ photo: string; version: number }>> {
+    const hash = await sha256(secret);
+    const row = this.authorize(id, hash);
+    if ("ok" in row) return row;
+    const found = this.hasTable("photos") && !this.splitFrom(id).has(of)
+      ? this.sql.exec<{ photo: string; version: number }>("SELECT photo, version FROM photos WHERE id = ?", of).toArray()[0] : undefined;
+    return found ? { ok: true, ...found } : fail(404, "no_photo");
+  }
+
+  /** Freundschaft in einer Gruppe mit mehreren beenden, für beide Seiten. Die anderen bleiben, wie sie sind. */
+  async split(id: string, secret: string, target: string): Promise<Result<{}>> {
+    const hash = await sha256(secret);
+    const row = this.authorize(id, hash);
+    if ("ok" in row) return row;
+    if (target === id) return fail(400, "bad_request");
+    if (!this.member(target)) return { ok: true };   // schon weg
+    this.sql.exec("CREATE TABLE IF NOT EXISTS splits (a TEXT NOT NULL, b TEXT NOT NULL, PRIMARY KEY (a, b))");
+    this.sql.exec("INSERT OR IGNORE INTO splits (a, b) VALUES (?, ?)", id < target ? id : target, id < target ? target : id);
+    this.dropClips("(sender = ? AND recipient = ?) OR (sender = ? AND recipient = ?)", id, target, target, id);
+    return { ok: true };
   }
 
   /** Clip ankündigen. Wiederholt nennt die Antwort die Stücke, die schon da sind. */
@@ -256,7 +316,7 @@ export class Crew extends DurableObject<Env> {
     const hash = await sha256(secret);
     const row = this.authorize(id, hash);
     if ("ok" in row) return row;
-    if (clip.to === id || !this.member(clip.to)) return fail(404, "no_recipient");
+    if (clip.to === id || !this.member(clip.to) || this.splitFrom(id).has(clip.to)) return fail(404, "no_recipient");
     this.sql.exec(`CREATE TABLE IF NOT EXISTS clips (id TEXT PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL,
       parts INTEGER NOT NULL, info TEXT NOT NULL, at INTEGER NOT NULL)`);
     this.sql.exec("CREATE TABLE IF NOT EXISTS clip_parts (clip TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (clip, n))");
@@ -317,6 +377,8 @@ export class Crew extends DurableObject<Env> {
     if (target !== id && this.ownerID() !== id) return fail(403, "not_owner");
     this.sql.exec("DELETE FROM members WHERE id = ?", target);
     if (this.hasRatings()) this.sql.exec("DELETE FROM ratings WHERE id = ?", target);
+    if (this.hasTable("photos")) this.sql.exec("DELETE FROM photos WHERE id = ?", target);
+    if (this.hasTable("splits")) this.sql.exec("DELETE FROM splits WHERE a = ? OR b = ?", target, target);
     this.dropClips("sender = ? OR recipient = ?", target, target);
     this.watchers.delete(target);
     if (this.ownerID() === undefined) await this.wipe();

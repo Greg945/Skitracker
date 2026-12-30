@@ -158,6 +158,65 @@ describe("ratings", () => {
   });
 });
 
+describe("friends", () => {
+  async function pairOf(a: string, b: string) {
+    const crew = random(16), one = new Phone(crew, a), two = new Phone(crew, b);
+    expect((await one.call("PUT", "", { profile: blob(a), pair: true })).status).toBe(201);
+    expect((await two.join((await one.invite()).body.code)).status).toBe(200);
+    return [one, two] as const;
+  }
+
+  it("keeps a friendship to two people", async () => {
+    const crew = random(16), greg = new Phone(crew, "Greg"), anna = new Phone(crew, "Anna");
+    await greg.call("PUT", "", { profile: blob("Greg"), pair: true });
+    const first = (await greg.invite()).body.code, second = (await greg.invite()).body.code;
+    expect((await anna.join(first)).status).toBe(200);
+    expect((await new Phone(crew, "Eve").join(second)).body.error).toBe("crew_full");
+    expect((await anna.invite()).body.error).toBe("crew_full");
+    expect((await anna.sync()).body.members).toHaveLength(2);
+    expect((await greg.sync()).body.invites).toBe(1);
+  });
+
+  it("ends one friendship inside an old crew for both sides", async () => {
+    const [greg, anna, ben] = await crewOf("Greg", "Anna", "Ben") as [Phone, Phone, Phone];
+    for (const p of [greg, anna, ben]) { await p.ratings(blob(p.name)); await p.call("POST", "/photos", { photo: blob(p.name) }); }
+    const clip = random(16);
+    await ben.announce(clip, anna.id, 1);
+    await ben.part("PUT", clip, 0, new Uint8Array(100));
+    expect((await anna.call("DELETE", `/friends/${ben.id}`)).status).toBe(200);
+    expect((await anna.call("DELETE", `/friends/${ben.id}`)).status).toBe(200);
+    const ids = async (p: Phone) => (await p.sync({ watching: p === ben })).body.members.map((m: any) => m.id);
+    expect(await ids(ben)).toEqual([greg.id, ben.id]);
+    expect(await ids(anna)).toEqual([greg.id, anna.id]);
+    expect(await ids(greg)).toEqual([greg.id, anna.id, ben.id]);
+    expect((await anna.sync()).body).toMatchObject({ clips: 0, watched: false });
+    expect((await greg.sync()).body.watched).toBe(true);
+    expect((await ben.ratings()).body.members.map((m: any) => m.id)).toEqual([greg.id, ben.id]);
+    expect((await ben.call("GET", `/photos/${anna.id}`)).status).toBe(404);
+    expect((await ben.announce(random(16), anna.id, 1)).body.error).toBe("no_recipient");
+    expect((await anna.call("DELETE", `/friends/${anna.id}`)).status).toBe(400);
+  });
+
+  it("shares profile photos and tells when they change", async () => {
+    const [greg, anna] = await pairOf("Greg", "Anna");
+    expect((await anna.sync()).body.members[0].photo).toBeNull();
+    expect((await anna.call("GET", `/photos/${greg.id}`)).body.error).toBe("no_photo");
+    expect((await greg.call("POST", "/photos", { photo: "x".repeat(81_000) })).status).toBe(200);
+    const first = (await anna.sync()).body.members[0].photo;
+    expect((await anna.call("GET", `/photos/${greg.id}`)).body).toEqual({ photo: "x".repeat(81_000), version: first });
+    await greg.call("POST", "/photos", { photo: blob("new") });
+    expect((await anna.sync()).body.members[0].photo).toBeGreaterThan(first);
+    expect((await greg.call("POST", "/photos", { photo: "x".repeat(81_001) })).status).toBe(400);
+    expect((await greg.call("POST", "/photos", {})).status).toBe(400);
+    expect((await new Phone(greg.crew, "Eve").call("GET", `/photos/${greg.id}`)).status).toBe(403);
+    await greg.call("POST", "/photos", { photo: null });
+    expect((await anna.sync()).body.members[0].photo).toBeNull();
+    await greg.call("POST", "/photos", { photo: blob("gone") });
+    await greg.remove(greg.id);
+    expect((await anna.call("GET", `/photos/${greg.id}`)).status).toBe(404);
+  });
+});
+
 describe("access", () => {
   it("accepts an invite only once, but lets the same phone retry", async () => {
     const [greg] = await crewOf("Greg") as [Phone];
