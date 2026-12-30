@@ -68,6 +68,7 @@ Nichts (Stand 28.12.2026).
 | Messfehler: ungenaue GPS-Höhe, App-Neustart, höchster Punkt, Tempo ohne Doppler | `[android]` „Fix altitude and top speed errors …“ und `[ios]` „Fix altitude and top speed errors …“ vom 24.12.2026 | Auf beiden Seiten gleich (iOS 4.4 Build 40, Android 4.4 Build 39.1). |
 | Unmögliche GPS-Werte (Ort, Tempo, Höhe) | `[android]` und `[ios]` „Ignore impossible GPS positions …“ vom 28.12.2026 | Auf beiden Seiten gleich (iOS 4.96 Build 145, Android 4.94 Build 143.1). Die Sync-Punkte bleiben stehen, weil Android den Strava-Export (iOS 4.95) noch nicht hat. |
 | Überschriften ohne Strich und Symbol, eigenes Profilbild | `[android]` und `[ios]` „Plain page titles and profile photo“ vom 30.12.2026 | Auf beiden Seiten gleich (iOS 5.01 Build 150, Android 4.94 Build 143.15). Die Sync-Punkte bleiben stehen, weil davor noch Offenes liegt. |
+| Freunde statt Crews, kein doppelter Freund, Profilbild für Freunde (`docs/features/live-crew.md`) | `[server]`, `[android]` und `[ios]` „Replace crews with friends …“ vom 30.12.2026 | Auf beiden Seiten gleich (iOS 5.02 Build 151, Android 4.94 Build 143.16). Die Sync-Punkte bleiben stehen, weil davor noch Offenes liegt. |
 
 ## Verlauf
 
