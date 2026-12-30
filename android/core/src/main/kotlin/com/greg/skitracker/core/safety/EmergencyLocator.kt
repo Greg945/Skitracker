@@ -44,7 +44,10 @@ class EmergencyLocator(resort: Resort) {
         val station: String? = null,
         /** Teilgebiet des nächsten Lifts (null = Hauptgebiet). */
         val region: String? = null,
-    )
+    ) {
+        /** Kurz für das Band: „Piste 12“, „80 m neben Piste 12“ oder die Station. Im Lift nur die Station. */
+        fun short(inLift: Boolean = false): String? = if (inLift) station else piste?.removePrefix("Auf ") ?: station
+    }
 
     private class Station(val point: GeoPoint, val title: String, val region: String?)
 

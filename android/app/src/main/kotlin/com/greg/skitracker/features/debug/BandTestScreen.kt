@@ -217,7 +217,7 @@ private fun DisplayMode(recording: Boolean) {
         ValueRow("Temperatur", "Auf deiner Höhe")
         ValueRow("Status", "Abfahrt, Lift, Pause")
         ValueRow("Balken (Musik)", "Tempo, im Lift der Weg")
-        Note("Seiten in der Musik-Ansicht: Jetzt, letzte Abfahrt, Tag, Höhe und Handy-Akku. Mit laufender Navi kommt der nächste Schritt dazu.")
+        Note("Seiten in der Musik-Ansicht: Piste, Lift oder Ort mit der Strecke von heute, Handy-Akku und Höhe, letzte Abfahrt, Tag. Mit laufender Navi kommt der nächste Schritt dazu.")
     }
     AppCard {
         SectionTitle("Tasten in der Musik-Ansicht")

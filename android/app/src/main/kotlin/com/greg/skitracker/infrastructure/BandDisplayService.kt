@@ -89,8 +89,12 @@ class BandDisplayService(private val context: Context, private val c: AppContain
         val v = c.tracking.bandValues(live = c.settings.source.value.replayFileName == null) ?: return null
         // Nur die gespeicherte Vorhersage: Beim Aufzeichnen fragt das Band nie das Netz
         val temperature = c.weather.weather.value?.temperature(System.currentTimeMillis() / 1000.0, v.altitude)
-        return v.copy(temperature = temperature, place = v.place?.let { c.defaultResort?.titleForGroup(it) }, phoneBattery = c.deviceState().first, navigation = navigation())
+        return v.copy(temperature = temperature, place = v.place?.let { c.defaultResort?.titleForGroup(it) } ?: position(v), phoneBattery = c.deviceState().first, navigation = navigation())
     }
+
+    /** Weder auf einer Piste noch sicher in einem Lift: der Ort in Worten, ohne Netz. */
+    private fun position(v: BandValues): String? = c.tracking.latestLocation()?.first?.coordinate
+        ?.let { c.emergencyLocator?.place(it)?.short(inLift = v.activity == BandValues.Activity.LIFT) }
 
     /** Wie der Kasten auf der Karte (`NavigationBanner`): nächster Schritt und Restweg. */
     private fun navigation(): BandValues.Navigation? {
@@ -108,13 +112,13 @@ class BandDisplayService(private val context: Context, private val c: AppContain
     private fun testValues(t: Double): BandValues {
         val run = Segment(SegmentKind.RUN, 0.0, 192.0, 0, 1, distance = 2_140.0, descent = 430.0, maxSpeed = 62 / 3.6)
         val v = BandValues(
-            BandValues.Activity.RUN, topSpeed = 68 / 3.6, descent = 5_230.0, runs = 8, run = run, altitude = 2_432.0, temperature = -7.0,
-            place = "Testwerte", phoneBattery = c.deviceState().first,
+            BandValues.Activity.RUN, topSpeed = 68 / 3.6, distance = 24_300.0, descent = 5_230.0, runs = 8, run = run, altitude = 2_432.0, temperature = -7.0,
+            place = "Testpiste 1", phoneBattery = c.deviceState().first,
         )
         return when {
             t < 25 -> v.copy(speed = (35 + 25 * sin(t * 2 * PI / 12)) / 3.6)
-            t < 45 -> v.copy(activity = BandValues.Activity.LIFT, speed = 18 / 3.6, liftFraction = (t - 25) / 20, liftRemaining = (45 - t) * 10)
-            else -> v.copy(activity = BandValues.Activity.PAUSE)
+            t < 45 -> v.copy(activity = BandValues.Activity.LIFT, speed = 18 / 3.6, liftFraction = (t - 25) / 20, place = "Testlift")
+            else -> v.copy(activity = BandValues.Activity.PAUSE, place = "Bei der Talstation Testlift")
         }
     }
 

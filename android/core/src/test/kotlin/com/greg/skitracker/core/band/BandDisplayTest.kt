@@ -11,7 +11,7 @@ import kotlin.test.assertNull
 class BandDisplayTest {
     private val run = Segment(SegmentKind.RUN, 0.0, 192.0, 0, 9, 2_100.0, 0.0, 430.0, 62 / 3.6)
     private val riding = BandValues(
-        BandValues.Activity.RUN, speed = 47 / 3.6, topSpeed = 68 / 3.6, descent = 5_230.0, runs = 8, run = run,
+        BandValues.Activity.RUN, speed = 47 / 3.6, topSpeed = 68 / 3.6, distance = 24_900.0, descent = 5_230.0, runs = 8, run = run,
         altitude = 2_432.0, temperature = -6.6, place = "Piste 11", phoneBattery = 0.63,
     )
 
@@ -56,14 +56,14 @@ class BandDisplayTest {
     fun buttonsTurnPages() {
         val d = BandDisplay()
         assertNull(d.button("next"))       // noch keine Werte
-        assertEquals("47 km/h" to "Piste 11 | Max 68", d.titles(riding))
+        assertEquals("Piste 11" to "Strecke 24,9 km", d.titles(riding))
+        assertEquals("Handy-Akku 63 %" to "Höhe 2.432 m", assertNotNull(d.button("next")).let { it["title"] to it["subtitle"] })
         assertEquals("Abfahrt 8: max 62 km/h", d.button("next")?.get("title"))
-        assertEquals("430 m tief | 3:12 min", d.titles(riding).second)
-        assertEquals("8 Abfahrten heute", d.button("next")?.get("title"))
-        assertEquals("Höhe 2.432 m" to "Handy-Akku 63 %", assertNotNull(d.button("next")).let { it["title"] to it["subtitle"] })
-        assertEquals("47 km/h", d.button("next")?.get("title"))   // ohne Navi keine Navi-Seite
-        assertEquals("Höhe 2.432 m", d.button("previous")?.get("title"))
-        assertEquals("47 km/h", d.button("pause")?.get("title"))
+        assertEquals("430 m tief | 2,1 km | 3:12 min", d.titles(riding).second)
+        assertEquals("8 Abfahrten | 24,9 km", d.button("next")?.get("title"))
+        assertEquals("Piste 11", d.button("next")?.get("title"))   // ohne Navi keine Navi-Seite
+        assertEquals("8 Abfahrten | 24,9 km", d.button("previous")?.get("title"))
+        assertEquals("Piste 11", d.button("pause")?.get("title"))
         assertNull(d.button("stop"))
     }
 
@@ -73,16 +73,26 @@ class BandDisplayTest {
         val guided = riding.copy(navigation = BandValues.Navigation("320 m: Links auf Piste 14", "Noch 2,1 km bis Idalp"))
         d.tick(guided)
         assertEquals("320 m: Links auf Piste 14", d.button("previous")?.get("title"))
-        assertEquals("47 km/h", d.titles(riding).first)
+        assertEquals("Piste 11", d.titles(riding).first)
     }
 
     @Test
     fun liftShowsTheWayToTheTop() {
-        val v = riding.copy(activity = BandValues.Activity.LIFT, speed = 5.0, place = "A1 Silvrettabahn", liftFraction = 0.4, liftRemaining = 250.0)
+        val v = riding.copy(activity = BandValues.Activity.LIFT, speed = 5.0, place = "A1 Silvrettabahn", liftFraction = 0.4)
         val music = BandDisplay().tick(v).last()
-        assertEquals("Lift, noch 4 min", music["title"])
-        assertEquals("A1 Silvrettabahn", music["subtitle"])
+        assertEquals("A1 Silvrettabahn", music["title"])
+        assertEquals("Strecke 24,9 km", music["subtitle"])
         assertEquals(40, music["volume"])
+    }
+
+    @Test
+    fun startPageWithoutAPlace() {
+        assertEquals("Pause", BandDisplay().titles(riding.copy(activity = BandValues.Activity.PAUSE, place = null)).first)
+        // Ohne GPS keinen alten Ort zeigen
+        assertEquals("Kein GPS", BandDisplay().titles(riding.copy(activity = BandValues.Activity.NO_GPS)).first)
+        val place = com.greg.skitracker.core.safety.EmergencyLocator.Place("Auf Piste 12", "Bei der Talstation B3")
+        assertEquals("Piste 12", place.short())
+        assertEquals("Bei der Talstation B3", place.short(inLift = true))
     }
 
     @Test

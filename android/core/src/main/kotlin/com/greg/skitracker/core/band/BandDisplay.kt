@@ -9,6 +9,8 @@ data class BandValues(
     val activity: Activity,
     val speed: Double = 0.0,
     val topSpeed: Double = 0.0,
+    /** Strecke auf Ski heute, ohne Lifte. */
+    val distance: Double = 0.0,
     val descent: Double = 0.0,
     val runs: Int = 0,
     /** Laufende Abfahrt, sonst die letzte. */
@@ -16,11 +18,10 @@ data class BandValues(
     val altitude: Double? = null,
     /** Lufttemperatur, °C (null ohne gespeicherte Vorhersage). */
     val temperature: Double? = null,
-    /** Piste, auf der man gerade ist, bzw. der Lift. */
+    /** Piste oder Lift, sonst der Ort in Worten („Bei der Talstation …“). */
     val place: String? = null,
-    /** Im Lift: Anteil der Strecke (0–1) und Zeit bis zur Station. */
+    /** Im Lift: Anteil der Strecke bis zur Station (0–1). */
     val liftFraction: Double? = null,
-    val liftRemaining: Double? = null,
     val navigation: Navigation? = null,
     /** Akku des Handys, 0–1 (null beim Laden). */
     val phoneBattery: Double? = null,
@@ -44,7 +45,7 @@ data class BandValues(
  * Belegung (Gregs Auftrag vom 29.12.2026): Vor und Zurück blättern, Play/Pause springt zur ersten Seite, Lauter und Leiser sind frei.
  */
 class BandDisplay {
-    enum class Page { NOW, RUN, DAY, PHONE, NAVIGATION }
+    enum class Page { NOW, PHONE, RUN, DAY, NAVIGATION }
 
     private var page = Page.NOW
     private var values: BandValues? = null
@@ -106,16 +107,13 @@ class BandDisplay {
     }
 
     private fun text(v: BandValues): Pair<String, String> = when (page) {
-        Page.NOW -> when (v.activity) {
-            BandValues.Activity.LIFT -> "Lift" + (v.liftRemaining?.let { ", noch ${minutes(it)}" } ?: "") to (v.place ?: "${runs(v.runs)} heute")
-            BandValues.Activity.NO_GPS -> "Kein GPS" to "Max ${kmh(v.topSpeed)} km/h"
-            else -> "${liveSpeed(v)} km/h" to listOfNotNull(v.place, "Max ${kmh(v.topSpeed)}").joinToString(" | ")
-        }
+        // Tempo und Höchsttempo stehen schon auf dem Zifferblatt
+        Page.NOW -> (if (v.activity == BandValues.Activity.NO_GPS) null else v.place).let { it ?: v.activity.title } to "Strecke ${distance(v.distance)}"
+        Page.PHONE -> "Handy-Akku ${v.phoneBattery?.let { "${(it * 100).roundToInt()} %" } ?: "lädt"}" to "Höhe ${v.altitude?.let { meters(it) } ?: "unbekannt"}"
         Page.RUN -> v.run?.let { r ->
-            "Abfahrt ${v.runs}: max ${kmh(r.maxSpeed)} km/h" to "${meters(r.descent)} tief | ${clock(r.duration)} min"
+            "Abfahrt ${v.runs}: max ${kmh(r.maxSpeed)} km/h" to "${meters(r.descent)} tief | ${distance(r.distance)} | ${clock(r.duration)} min"
         } ?: ("Letzte Abfahrt" to "Noch keine")
-        Page.DAY -> "${runs(v.runs)} heute" to "${meters(v.descent)} tief | Max ${kmh(v.topSpeed)} km/h"
-        Page.PHONE -> "Höhe ${v.altitude?.let { meters(it) } ?: "unbekannt"}" to "Handy-Akku ${v.phoneBattery?.let { "${(it * 100).roundToInt()} %" } ?: "lädt"}"
+        Page.DAY -> "${runs(v.runs)} | ${distance(v.distance)}" to "${meters(v.descent)} tief | Max ${kmh(v.topSpeed)} km/h"
         Page.NAVIGATION -> v.navigation?.let { it.step to it.rest } ?: ("Navi" to "Aus")
     }
 
@@ -126,9 +124,9 @@ class BandDisplay {
         private fun liveSpeed(v: BandValues) = if (v.activity == BandValues.Activity.NO_GPS) 0 else kmh(v.speed)
         private fun kmh(metersPerSecond: Double) = (metersPerSecond * 3.6).roundToInt()
         private fun meters(m: Double) = String.format(Locale.GERMANY, "%,d m", m.roundToInt())
+        private fun distance(m: Double) = if (m < 1000) meters(m) else String.format(Locale.GERMANY, "%.1f km", m / 1000)
         private fun runs(n: Int) = if (n == 1) "1 Abfahrt" else "$n Abfahrten"
         private fun clock(s: Double) = s.roundToInt().let { "%d:%02d".format(it / 60, it % 60) }
-        private fun minutes(s: Double) = if (s < 60) "unter 1 min" else "${(s / 60).roundToInt()} min"
 
         /** Nur Zeichen, die das Band sicher zeigt: kein Zeilenumbruch, keine Emojis, keine typografischen Zeichen. */
         fun clean(text: String): String = buildString {

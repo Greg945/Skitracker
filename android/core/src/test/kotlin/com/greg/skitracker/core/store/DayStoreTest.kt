@@ -166,7 +166,7 @@ class DayStoreTest {
         val v = assertNotNull(session.bandValues(live = false))
         scope.cancel()
         assertEquals(log.header.expected!!.runs, v.runs)
-        assertTrue(v.topSpeed > 5 && v.descent > 100)
+        assertTrue(v.topSpeed > 5 && v.distance > 1_000 && v.descent > 100)
         assertNotNull(v.run)
     }
 

@@ -25,16 +25,17 @@ Am Arm sagen die Sensordaten wenig aus. Der zweite Modus, das Band am Schienbein
 | Balken der Musik-Ansicht | Tempo im Vergleich zum Höchsttempo, im Lift der Weg bis zur Station | jede Sekunde |
 
 Tempozahl, Maximum, Temperatur und Status gehen zusammen mit `mode` = 63 in einem Broadcast, Zahlenrad und Musik-Ansicht je in einem eigenen.
-Die Strecke geht seit Patch 10 nicht mehr ans Band (Gregs Wunsch vom 30.12.2026).
+Die Strecke steht nicht mehr auf dem Zifferblatt, nur in der Musik-Ansicht (Gregs Wunsch vom 30.12.2026).
 
 **Temperatur:** aus der gespeicherten Vorhersage von Open-Meteo ([weather.md](weather.md)), nach Uhrzeit und Höhe zwischen Tal und Berg
 gerechnet. Das Handy misst sie nicht. Sie reicht ohne Netz bis zu 3 Tage; danach fehlt `min`, statt einen alten Wert zu zeigen.
 
 Seiten der Musik-Ansicht:
-1. **Jetzt:** Tempo, Piste und Höchsttempo; im Lift der Name und die Restzeit.
-2. **Abfahrt:** laufende oder letzte Abfahrt mit Höchsttempo, Höhenmetern und Dauer.
-3. **Tag:** Abfahrten, Höhenmeter bergab, Höchsttempo.
-4. **Handy:** Höhe und Akku des Handys („lädt“ am Kabel).
+1. **Start:** Piste oder Lift, auf dem man gerade ist, sonst der Ort in Worten („80 m neben Piste 12“, „Bei der Talstation …“); ohne GPS
+   „Kein GPS“. Darunter die Strecke auf Ski heute, ohne Lifte.
+2. **Handy:** Akku des Handys („lädt“ am Kabel), darunter die Höhe.
+3. **Abfahrt:** laufende oder letzte Abfahrt mit Höchsttempo, Höhenmetern, Strecke und Dauer.
+4. **Tag:** Abfahrten, Strecke, Höhenmeter bergab, Höchsttempo.
 5. **Navi:** nächster Schritt und Restweg, nur bei laufender Navigation.
 
 Eingaben (Belegung von Claude gewählt, Greg hat sie am 29.12.2026 freigestellt):
