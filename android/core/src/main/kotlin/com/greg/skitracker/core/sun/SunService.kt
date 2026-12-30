@@ -146,14 +146,37 @@ class SunService(
         const val REFRESH_INTERVAL = 300.0
         /** Ältere Wetterdaten sagen nichts mehr über die Wolken von jetzt, s. */
         const val MAX_WEATHER_AGE = 2 * 3600.0
+        /** So lange gilt die stündliche Vorhersage ohne neuen Abruf (Funkloch am Berg), s. */
+        const val MAX_FORECAST_AGE = 12 * 3600.0
         /** Uhrzeit und Kalendertag gelten am Skigebiet, nicht in der Zeitzone des Handys. */
         val ZONE: ZoneId = ZoneId.of("Europe/Vienna")
 
-        /** Verdecken gerade Wolken die Sonne? Nur mit frischen Wetterdaten; ohne sie false. */
-        fun isOvercast(weather: ResortWeather?, now: Time): Boolean {
-            val w = weather ?: return false
-            if (abs(now - w.fetched) >= MAX_WEATHER_AGE) return false
-            return w.summit.current.code >= 3
+        /**
+         * Was am Berg zu dieser Zeit die Sonne verdeckt: für jetzt das gemessene Wetter, sonst die Stunde der Vorhersage,
+         * die am nächsten liegt. null bei Sonne und ohne brauchbare Wetterdaten.
+         */
+        fun cover(weather: ResortWeather?, date: Time, now: Time): SunCover? {
+            val w = weather ?: return null
+            val age = abs(now - w.fetched)
+            val halfHour = 1800.0
+            if (age < MAX_WEATHER_AGE && abs(date - now) < halfHour) return SunCover.of(w.summit.current.code)
+            if (age >= MAX_FORECAST_AGE) return null
+            val hour = w.summit.hours.minByOrNull { abs(it.time - date) }?.takeIf { abs(it.time - date) <= halfHour } ?: return null
+            return SunCover.of(hour.code)
+        }
+    }
+}
+
+/** Was die Sonne auf den Pisten verdeckt. */
+enum class SunCover {
+    CLOUDS, FOG;
+
+    companion object {
+        /** WMO-Wettercode: ab „Bedeckt“ (3) scheint keine Sonne, 45 und 48 sind Nebel. */
+        fun of(code: Int): SunCover? = when {
+            code < 3 -> null
+            code == 45 || code == 48 -> FOG
+            else -> CLOUDS
         }
     }
 }
@@ -181,5 +204,14 @@ object SunText {
         day.next(date)?.let { return "$whenText schattig, Sonne ab ${time(it.start)} Uhr" }
         if (day.windows.isEmpty()) return windows(day)
         return if (preview == null) "Heute keine Sonne mehr" else "$whenText keine Sonne mehr"
+    }
+
+    /** „Gerade verdecken Wolken die Sonne“, am Zeitregler „Um 13:00 Uhr verdecken Wolken die Sonne“. */
+    fun covered(cover: SunCover, preview: Time? = null): String {
+        val whenText = preview?.let { "Um ${time(it)} Uhr" } ?: "Gerade"
+        return when (cover) {
+            SunCover.CLOUDS -> "$whenText verdecken Wolken die Sonne"
+            SunCover.FOG -> "$whenText verdeckt Nebel die Sonne"
+        }
     }
 }

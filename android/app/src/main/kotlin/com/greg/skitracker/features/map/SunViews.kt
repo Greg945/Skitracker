@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.greg.skitracker.app.container
+import com.greg.skitracker.core.sun.SunCover
 import com.greg.skitracker.core.sun.SunDay
 import com.greg.skitracker.core.sun.SunService
 import com.greg.skitracker.core.sun.SunSnapshot
@@ -66,27 +67,51 @@ import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.StatGrid
 import com.greg.skitracker.designsystem.Sticker
 import com.greg.skitracker.designsystem.sticker
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.Instant
 import kotlin.math.roundToInt
 
-/** Hält den Sonnenstand aktuell, solange die Ansicht sichtbar, die Ebene an und die App im Vordergrund ist. */
+/** Hält Sonnenstand und Wetter aktuell, solange die Ansicht sichtbar, die Ebene an und die App im Vordergrund ist. */
 @Composable
 fun SunUpdates() {
-    val sun = LocalContext.current.container.sun
+    val c = LocalContext.current.container
+    val sun = c.sun
     val on by sun.isOn.collectAsState()
+    val source by c.settings.source.collectAsState()
+    val usesWeather = source.sunWeather
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(on, lifecycle) {
-        if (on) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { sun.run() }
+    LaunchedEffect(on, usesWeather, lifecycle) {
+        if (on) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // Lädt höchstens stündlich; ohne Netz bleibt der letzte Stand.
+            if (usesWeather) launch {
+                while (true) {
+                    c.weather.refresh()
+                    delay((SunService.REFRESH_INTERVAL * 1000).toLong())
+                }
+            }
+            sun.run()
+        }
     }
 }
 
-/** Sonnenstand für die Karte; null, wenn die Ebene aus ist. */
+/** Wolken oder Nebel zu dieser Zeit; null auch, wenn das Wetter laut Einstellung nicht mitzählt. */
+@Composable
+private fun sunCover(date: Double): SunCover? {
+    val c = LocalContext.current.container
+    val weather by c.weather.weather.collectAsState()
+    val source by c.settings.source.collectAsState()
+    return if (source.sunWeather) SunService.cover(weather, date, c.sun.now) else null
+}
+
+/** Sonnige Pisten für Karte und Pistenplan; null, wenn die Ebene aus ist oder Wolken die Sonne verdecken. */
 @Composable
 fun rememberSunOverlay(): SunSnapshot? {
     val sun = LocalContext.current.container.sun
     val on by sun.isOn.collectAsState()
     val snapshot by sun.snapshot.collectAsState()
-    return if (on) snapshot else null
+    val s = snapshot ?: return null
+    return if (on && sunCover(s.date) == null) s else null
 }
 
 /** Knopf „Sonne auf den Pisten“ (Karte und Pistenplan). */
@@ -115,15 +140,19 @@ fun SunChip() {
     val on by sun.isOn.collectAsState()
     val snapshot by sun.snapshot.collectAsState()
     val preview by sun.preview.collectAsState()
-    val weather by c.weather.weather.collectAsState()
     val s = snapshot
     if (!on || s == null) return
     val count = s.sunnyGroups.size
     val p = preview
+    val cover = sunCover(p ?: sun.now)
     val (text, icon) = when {
-        p != null -> "${SunText.time(p)} Uhr: $count sonnig" to Icons.Filled.WbSunny
+        p != null -> when (cover) {
+            SunCover.CLOUDS -> "${SunText.time(p)} Uhr: bewölkt" to Icons.Filled.Cloud
+            SunCover.FOG -> "${SunText.time(p)} Uhr: Nebel" to Icons.Filled.Cloud
+            null -> "${SunText.time(p)} Uhr: $count sonnig" to Icons.Filled.WbSunny
+        }
         s.sun.elevation <= 0 -> "Sonne ist weg" to Icons.Filled.DarkMode
-        SunService.isOvercast(weather, sun.now) -> "Bewölkt" to Icons.Filled.Cloud
+        cover != null -> (if (cover == SunCover.FOG) "Nebel" else "Bewölkt") to Icons.Filled.Cloud
         else -> (if (count == 1) "1 Piste sonnig" else "$count Pisten sonnig") to Icons.Filled.WbSunny
     }
     Row(
@@ -191,27 +220,26 @@ fun SunSection(day: SunDay) {
     val c = LocalContext.current.container
     val sun = c.sun
     val preview by sun.preview.collectAsState()
-    val weather by c.weather.weather.collectAsState()
     val now = sun.now
     val shown = preview ?: now
+    // Nur wenn die Piste dann sonst in der Sonne läge (nachts oder im Schatten verdecken Wolken nichts)
+    val cover = sunCover(shown).takeIf { day.isSunny(shown) }
     AppCard {
         SectionTitle("Sonne heute")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            Icon(if (day.isSunny(shown)) Icons.Filled.WbSunny else Icons.Filled.FilterDrama, null, Modifier.size(18.dp), tint = AppColors.textPrimary)
-            // Nur wenn die Piste jetzt sonst in der Sonne läge (nachts oder im Schatten verdecken Wolken nichts)
-            val clouded = preview == null && day.isSunny(now) && SunService.isOvercast(weather, now)
-            Text(if (clouded) "Gerade verdecken Wolken die Sonne" else SunText.status(day, now, preview), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+            Icon(if (day.isSunny(shown) && cover == null) Icons.Filled.WbSunny else Icons.Filled.FilterDrama, null, Modifier.size(18.dp), tint = AppColors.textPrimary)
+            Text(cover?.let { SunText.covered(it, preview) } ?: SunText.status(day, now, preview), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
         }
         if (day.shares.isNotEmpty()) SunDayBar(day, shown, Modifier.padding(vertical = Spacing.s))
         StatGrid(
             listOf(
                 "Sonne heute" to Format.hoursMinutes(day.total),
-                (if (preview == null) "Jetzt in der Sonne" else "Dann in der Sonne") to "${(day.share(shown) * 100).roundToInt()} %",
+                (if (preview == null) "Jetzt in der Sonne" else "Dann in der Sonne") to "${if (cover != null) 0 else (day.share(shown) * 100).roundToInt()} %",
             ),
             columns = 2,
         )
         Text(
-            "Berechnet aus Sonnenstand und Bergschatten, ohne Wolken. Sonnig heißt: mindestens die halbe Piste liegt in der Sonne.",
+            "Sonnenzeiten berechnet aus Sonnenstand und Bergschatten, ohne Wolken. Sonnig heißt: mindestens die halbe Piste liegt in der Sonne.",
             Modifier.padding(top = Spacing.s), fontSize = 12.sp, color = AppColors.textSecondary,
         )
     }

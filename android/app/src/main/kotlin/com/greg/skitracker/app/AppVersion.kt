@@ -11,8 +11,8 @@ object AppVersion {
     const val NUMBER = "4.94"
     const val BUILD = 143
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 16
-    const val DATE = "30.12.2026"
+    const val PATCH = 17
+    const val DATE = "31.12.2026"
 
     /** Neuerungen einer Version. */
     data class Release(val version: String, val changes: List<String>)
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.94: Sonnige Pisten zählen jetzt das Wetter mit: Bei Wolken oder Nebel verschwinden die Markierungen, der Zeitregler nutzt die Vorhersage je Stunde. Ausschalten: Einstellungen → Daten und Karte → Sonnige Pisten mit Wetter",
         "4.94: Freunde statt Crew: Unter Profil → Freunde fügst du jeden einzeln hinzu, per QR-Code oder Link. Wer mit dir in der Crew war, ist jetzt dein Freund",
         "4.94: Jeden Freund gibt es nur einmal, und jeder kann eine Freundschaft beenden",
         "4.94: KI-Technikanalyse: Freund antippen und filmen, ganz ohne Crew",

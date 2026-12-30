@@ -152,13 +152,36 @@ class SunTest {
         assertEquals("Um 14:30 Uhr keine Sonne mehr", SunText.status(day, noon, noon + 9000))
     }
 
+    /** Berg: jetzt Schneefall, laut Vorhersage um 13 Uhr Nebel, ab 14 Uhr klar. */
+    private fun weather(fetched: Double): ResortWeather {
+        fun place(code: Int, hours: List<ResortWeather.Hour> = emptyList()) =
+            ResortWeather.Place("Berg", 2800.0, ResortWeather.Current(fetched, -5.0, code, 10.0, 20.0), emptyList(), hours)
+        val hours = listOf(12 to 73, 13 to 45, 14 to 0, 15 to 2).map { (hour, code) ->
+            ResortWeather.Hour(date("2026-12-22T$hour:00:00+01:00"), -5.0, code, 20.0, 0.0)
+        }
+        return ResortWeather(fetched, place(0), place(73, hours))
+    }
+
+    @Test
+    fun cloudsAndFogHideTheSun() {
+        val now = date("2026-12-22T12:00:00+01:00")
+        val w = weather(now)
+        fun cover(time: String) = SunService.cover(w, date("2026-12-22T$time:00+01:00"), now)
+        assertEquals(SunCover.CLOUDS, cover("12:00"))
+        assertEquals(SunCover.FOG, cover("13:10"))
+        assertNull(cover("13:40"))
+        assertNull(cover("15:00")) // teilweise bewölkt zählt als sonnig
+        assertNull(cover("16:00")) // außerhalb der Vorhersage
+        assertEquals("Gerade verdecken Wolken die Sonne", SunText.covered(SunCover.CLOUDS))
+        assertEquals("Um 13:10 Uhr verdeckt Nebel die Sonne", SunText.covered(SunCover.FOG, date("2026-12-22T13:10:00+01:00")))
+    }
+
     @Test
     fun oldWeatherSaysNothingAboutClouds() {
-        val now = date("2026-12-22T12:00:00+01:00")
-        fun place(code: Int) = ResortWeather.Place("Berg", 2800.0, ResortWeather.Current(now, -5.0, code, 10.0, 20.0), emptyList())
-        val snow = ResortWeather(now, place(0), place(73))
-        assertTrue(SunService.isOvercast(snow, now))
-        assertFalse(SunService.isOvercast(snow, now + 3 * 3600))
-        assertFalse(SunService.isOvercast(null, now))
+        val now = date("2026-12-22T13:00:00+01:00")
+        // Nach 2 h zählt statt des alten Messwerts die Vorhersage, nach 12 h gar nichts mehr
+        assertEquals(SunCover.FOG, SunService.cover(weather(now - 3 * 3600), now, now))
+        assertNull(SunService.cover(weather(now - 13 * 3600), now, now))
+        assertNull(SunService.cover(null, now, now))
     }
 }

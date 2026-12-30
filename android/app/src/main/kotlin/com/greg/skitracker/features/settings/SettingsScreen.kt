@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -183,6 +184,7 @@ private fun MainPage(open: (Page) -> Unit) {
 
     Group("Daten und Karte") {
         NavRow("Skitage sichern", Icons.Filled.Upload, AppColors.success) { open(Page.BACKUP) }
+        SunWeatherRow()
         ToggleRow("Weltkarte online", source.mapOnlineDetail, icon = Icons.Filled.Public) { on -> c.settings.updateSource { it.copy(mapOnlineDetail = on) } }
     }
 
@@ -225,6 +227,13 @@ private fun RatingReminderRow() {
     val c = LocalContext.current.container
     val on by c.ratingPrompt.reminds.collectAsState()
     ToggleRow(SettingsItem.RATING_REMINDER.title, on, icon = Icons.Filled.Star) { c.ratingPrompt.setReminds(it) }
+}
+
+@Composable
+private fun SunWeatherRow() {
+    val c = LocalContext.current.container
+    val source by c.settings.source.collectAsState()
+    ToggleRow(SettingsItem.SUN_WEATHER.title, source.sunWeather, icon = Icons.Filled.WbSunny) { on -> c.settings.updateSource { it.copy(sunWeather = on) } }
 }
 
 @Composable
@@ -719,6 +728,7 @@ private fun SearchResults(query: String, open: (Page) -> Unit) {
             SettingsItem.BAROMETER -> ToggleRow(item.title, source.usesBarometer) { on ->
                 c.settings.updateSource { it.copy(usesBarometer = on) }; c.tracking.settingsChanged()
             }
+            SettingsItem.SUN_WEATHER -> SunWeatherRow()
             SettingsItem.MAP_ONLINE -> ToggleRow(item.title, source.mapOnlineDetail, icon = Icons.Filled.Public) { on -> c.settings.updateSource { it.copy(mapOnlineDetail = on) } }
             SettingsItem.AUTO_BACKUP -> ToggleRow(item.title, auto.enabled, icon = Icons.Filled.Upload) { on -> c.autoBackup.setEnabled(on) }
             SettingsItem.RATING_REMINDER -> RatingReminderRow()

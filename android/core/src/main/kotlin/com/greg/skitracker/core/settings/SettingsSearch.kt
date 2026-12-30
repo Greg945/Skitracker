@@ -18,6 +18,7 @@ enum class SettingsItem(val title: String, private val keywords: String, val pag
     HOME_BASE("Zuhause ist", "heimweg ischgl samnaun kappl see unterkunft"),
     HOME_REMINDER("An den Heimweg erinnern", "mitteilung letzter lift nach hause"),
     NAVIGATION_VOICE("Navi spricht", "ansage sprache stimme navigation"),
+    SUN_WEATHER("Sonnige Pisten mit Wetter", "wolken nebel bewölkung bewölkt sonne schatten vorhersage karte"),
     MAP_ONLINE("Weltkarte online", "karte offline internet daten"),
     AUTO_BACKUP("Automatisches Backup", "backup sicherung downloads kopie"),
     BACKUP("Skitage sichern", "backup export import einspielen kopie sicherung wiederherstellen google drive gpx andere app slopes ski tracks übernehmen"),

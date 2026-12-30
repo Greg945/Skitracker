@@ -62,6 +62,8 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
 - 30.12.2026: **Freunde statt Crews** (4.94 Build 143.16, gleichzeitig mit iOS 5.02, `../docs/features/live-crew.md`). Jede Freundschaft ist auf dem Server eine eigene
   „Crew“ mit zwei Mitgliedern; `CrewLive` hält alle Verbindungen und liefert eine Freundesliste ohne Doppelte (`pid`). Die alte Mitgliedschaft wird beim ersten Start
   übernommen. Im Code heißt es weiter `Crew…`, sichtbar überall „Freunde“. `:core`-Tests grün, dazu gegen den echten Server-Code; noch nicht am Gerät.
+- 31.12.2026: **Sonnige Pisten mit Wetter** (4.94 Build 143.17, gleichzeitig mit iOS 5.03, `../docs/features/sun.md`): `SunService.cover`, für Karte und Plan
+  immer `rememberSunOverlay()`, Schalter `sunWeather` (Standard an). `:core`-Tests und Build in der Cloud, noch nicht am Gerät.
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 
