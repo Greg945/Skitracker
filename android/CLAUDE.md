@@ -24,7 +24,7 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   Auto-Start-Mitteilung, MIUI-Akkusparmodus bei langer Aufzeichnung.
 - Debuggen am Handy: Android-SDK auf Gregs Windows-PC unter `%LOCALAPPDATA%\Android\Sdk` (adb in `platform-tools`),
   Repo in `C:\Users\winde\Projekte\Skitracker`, JDK 21 (`C:\Program Files\Eclipse Adoptium\jdk-21.0.9.10-hotspot`).
-  Bauen: `gradlew.bat :app:assembleDebug`, installieren: `adb install -r app\build\outputs\apk\debug\app-debug.apk`
+  Bauen: `gradlew.bat :app:assembleRelease`, installieren: `adb install -r app\build\outputs\apk\release\app-release.apk`
   (Xiaomi fragt beim Installieren über USB am Handy nach). Debug-APKs aus der Cloud haben einen anderen Schlüssel
   als die vom PC; Wechsel nur mit Deinstallieren (Daten weg, vorher Backup).
 - 22.12.2026: **Zweiter Sync iOS → Android** (Version 0.4, Build 12), Stand iOS 3.1 (Build 21): Sensorpläne und
@@ -54,6 +54,9 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   Build und `:core`-Tests in der Cloud grün, noch auf keinem Handy und noch nie mit echtem Gemini-Schlüssel ausprobiert.
 - 29.12.2026: **Huawei Band als Anzeige** (4.94, Patch 9, `docs/features/band-display.md`): zweiter Modus neben dem Band-Test, Live-Werte per
   Broadcast an „Gadgetbridge IMU“, Tasten blättern. Patch 10: Zifferblatt „ski-kombi“ (Temperatur statt Strecke). Am echten Band noch nicht geprüft.
+- 30.12.2026: **Flüssiger** (4.94, Patch 14): Die Karte von „Heute“ liegt als `MainMap` im Hauptgerüst (`RootScreen`) und wird beim Seitenwechsel nur
+  versteckt und angehalten, nie aus dem Fenster genommen (MapLibre wirft dabei alles weg). Berechnete Werte aus Skitagen merkt `DayValueCache`.
+  GitHub baut und veröffentlicht `assembleRelease` (vorher Debug, das ist langsamer), ohne R8, mit demselben Schlüssel.
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 
@@ -72,7 +75,7 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
 Bauen und testen (aus `android/`):
 ```bash
 ./gradlew :core:test          # Logik-Tests, laufen überall ohne Android-SDK
-./gradlew :app:assembleDebug  # APK -> app/build/outputs/apk/debug/app-debug.apk (braucht Android-SDK)
+./gradlew :app:assembleRelease  # APK -> app/build/outputs/apk/release/app-release.apk (braucht Android-SDK)
 ```
 Android-SDK in der Cloud: `sdkmanager "platforms;android-37.2" "build-tools;36.0.0" platform-tools` nach
 `/opt/android-sdk`, dann `ANDROID_HOME=/opt/android-sdk` oder `sdk.dir` in `local.properties` (nicht eingecheckt).
@@ -137,5 +140,5 @@ app/    com.greg.skitracker.app            Einstieg (SkitrackerApp/AppContainer)
 ## Offene Fragen an Greg
 
 - Signaturschlüssel: Die Alltags-APK kommt seit 29.12.2026 vom Windows-Laptop und liegt in den GitHub-Releases
-  (`../docs/features/app-update.md`). Sie ist ein Debug-Build mit dem Debug-Schlüssel dieses Laptops. Ein eigener Release-Schlüssel
+  (`../docs/features/app-update.md`). Sie trägt den Debug-Schlüssel dieses Laptops (seit 143.14 als Release-Build). Ein eigener Release-Schlüssel
   ginge nur mit Deinstallieren (vorher Backup).

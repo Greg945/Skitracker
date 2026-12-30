@@ -49,7 +49,7 @@ Etiketten mit Punkt; mit `android-14306` würden sie dauernd ein Update anzeigen
 **Android von Hand veröffentlichen** (nur wenn der Lauf nicht geht): die APK aus GitHub Actions oder vom
 Windows-Laptop nehmen. Nur dort liegt der Schlüssel der installierten App (SHA-256 beginnt mit `243ac472`), eine APK vom Mac ließe sich nicht
 als Update installieren.
-1. APK des Laufs zum Commit laden oder am Laptop `main` holen, `:core:test` und `:app:assembleDebug`. Das APK mit `apksigner verify --print-certs` prüfen, am Redmi als Update installieren.
+1. APK des Laufs zum Commit laden oder am Laptop `main` holen, `:core:test` und `:app:assembleRelease`. Das APK mit `apksigner verify --print-certs` prüfen, am Redmi als Update installieren.
 2. Als `Skitracker.apk` hochladen: `gh release create android-<build>.<patch> Skitracker.apk --draft --latest=false --target <commit>
    --title "Skitracker 4.94 für Android (Build 143.6)" --notes-file …`, eine Zeile je Neuerung („- …“).
 3. Größe und SHA-256 am Entwurf vergleichen, dann `gh release edit <etikett> --draft=false --latest=false`.

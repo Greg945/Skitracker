@@ -127,7 +127,8 @@ import com.greg.skitracker.designsystem.Stat
 import com.greg.skitracker.designsystem.activityTitle
 import com.greg.skitracker.designsystem.color
 import com.greg.skitracker.features.map.FollowMode
-import com.greg.skitracker.features.map.ResortMap
+import com.greg.skitracker.features.map.LocalMainMap
+import com.greg.skitracker.features.map.MainMap
 import com.greg.skitracker.features.map.SunButton
 import com.greg.skitracker.features.map.SunChip
 import com.greg.skitracker.features.map.SunTimePanel
@@ -212,9 +213,12 @@ fun TodayScreen() {
         selectedDayID != null -> finished.firstOrNull { it.id == selectedDayID }
         else -> finished.firstOrNull()
     }
-    val dayTrack by produceState<MapTrack?>(null, selectedDay?.id, selectedDay?.pointCount) {
+    val mainMap = LocalMainMap.current
+    val dayTrack by produceState(mainMap.track(selectedDay), selectedDay) {
         value = selectedDay?.let { d ->
-            withContext(Dispatchers.IO) { MapTrack(c.store.points(d), c.store.segments(d), d.pointCount, topSpeed = d.maxSpeed) }
+            // Die Karte bleibt bestehen: `revision` muss sich auch ändern, wenn nur die Abschnitte korrigiert wurden.
+            mainMap.track(d) ?: withContext(Dispatchers.IO) { MapTrack(c.store.points(d), c.store.segments(d), d.hashCode(), topSpeed = d.maxSpeed) }
+                .also { mainMap.remember(d, it) }
         }
     }
     val track = when {
@@ -249,15 +253,14 @@ fun TodayScreen() {
                 embedded = true, bare = true, selected = element, centerRequest = planCenter, fillsScreen = full, onLocated = { isOnPlan = it },
             ) { element = it }
         } else if (resort != null) {
-            ResortMap(
-                resort, Modifier.fillMaxSize(), track = track, coveredBottom = 0.42f, follow = follow,
-                onFollowChange = { follow = it },
-                marker = profileMarker,
+            // Gezeichnet wird sie im Hauptgerüst unter diesem Bildschirm, siehe `MainMap`.
+            mainMap.show(MainMap.Content(
+                resort, track = track, follow = follow, onFollowChange = { follow = it }, marker = profileMarker,
                 overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins, sun = sunOverlay, faded = faded, places = places, highlight = highlight),
                 onSelect = { sel -> element = selectionKey(sel) },
                 onPlace = { element = it.key },
                 showsCompass = !full,
-            )
+            ))
         } else {
             Box(Modifier.fillMaxSize().background(AppColors.skyLow))
         }

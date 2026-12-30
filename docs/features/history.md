@@ -24,7 +24,7 @@ Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lif
     überall gleich gerechnet (live, im Verlauf, nach Korrekturen; auf iOS lückenlos seit 4.75, davor zählte an normalen Tagen auch das
     Schieben zum Lift mit, rund 2 %).
 - **Laden im Hintergrund** (seit 4.83): Skitage, Abfahrten, Bestwerte und Summen werden neben der Oberfläche gelesen; die Seite öffnet sofort und
-  füllt sich gleich danach. Der zuletzt geöffnete Tag bleibt im Speicher.
+  füllt sich gleich danach. Der zuletzt geöffnete Tag bleibt im Speicher. Android seit 4.94 (Build 143.14): auch Summen, Technik und Reliefs, bis sich ein Skitag ändert.
 - **Abfahrt/Liftfahrt**: Karte, vier Werte, Höhenprofil. Technik, Schwünge, Sprünge, Bahn und alle Zahlen sind
   zugeklappte Tafeln mit dem Ergebnis im Titel. „Wo die Zeit blieb“ erscheint nur, wenn sich die beiden Fahrten irgendwo um mindestens 1 s
   unterscheiden (seit 4.83).

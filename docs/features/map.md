@@ -12,6 +12,8 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
 - Standort mit Blickrichtung; Knopf schaltet aus / folgen / mitdrehen.
 - **Erster Ausschnitt** (seit 4.81): das ganze Skigebiet, bei einem Skitag die ganze Spur, jeweils im Teil der Karte, den die
   Tafel nicht verdeckt. Vorher lag die Mitte 2 km neben den Pisten, und die halbe Tagesspur war unter dem Blatt.
+- **Seitenwechsel** (Android seit 4.94, Build 143.14): Die Karte auf „Heute“ bleibt beim Wechsel zu anderen Tabs und Seiten geladen und behält ihren
+  Ausschnitt. Solange sie nicht zu sehen ist, ist sie angehalten (kein Zeichnen, kein Standort).
 - Alle Karten verschieb- und zoombar, auch in Listen (Liste scrollt außerhalb der Karte).
 - Antippen einer Piste/eines Lifts öffnet das Detailblatt (`element-detail.md`); Treffer per Abstand zur Linie
   (Radius 22 pt, Lift gewinnt bei ähnlichem Abstand).

@@ -62,7 +62,7 @@ jobs:
           echo "present=true" >> "$GITHUB_OUTPUT"
 
       - name: Build APK
-        run: ./gradlew :app:assembleDebug
+        run: ./gradlew :app:assembleRelease
 
       - name: Check version and signature
         id: apk
@@ -71,7 +71,7 @@ jobs:
           SUFFIX: ${{ steps.key.outputs.suffix }}
         run: |
           tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
-          apk=app/build/outputs/apk/debug/app-debug.apk
+          apk=app/build/outputs/apk/release/app-release.apk
           badging=$("$tools/aapt2" dump badging "$apk")
           name=$(sed -n "s/^package:.* versionName='\([^']*\)'.*/\1/p" <<< "$badging")
           code=$(sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p" <<< "$badging")

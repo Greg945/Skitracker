@@ -119,18 +119,34 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/**
+ * Aus den Skitagen berechneter Wert, im Hintergrund gerechnet und in `dayValues` gemerkt: Beim nächsten Öffnen ist er sofort da.
+ * [days]: genau die Tage, aus denen er entsteht. Ändert sich einer, wird neu gerechnet.
+ */
+@Composable
+private fun <T : Any> rememberDayValue(name: Any, days: List<DayRecord>, compute: () -> T): T? {
+    val c = LocalContext.current.container
+    val value by produceState<T?>(c.dayValues.get(name, days), name, days) {
+        value = c.dayValues.get<T>(name, days) ?: withContext(Dispatchers.Default) {
+            compute().also { new ->
+                // Hat sich inzwischen ein Tag geändert, passt der Wert nicht sicher zu `days`.
+                if (days.all { c.store.day(it.id) == it }) c.dayValues.put(name, days, new)
+            }
+        }
+    }
+    return value
+}
+
 /** Summen, Rekorde und Pisten-Sammlung, neu berechnet, sobald sich die Skitage ändern. */
 @Composable
 fun rememberSeasonTotals(filter: SeasonFilter = SeasonFilter.All): SeasonTotals? {
     val c = LocalContext.current.container
     val days by c.store.days.collectAsState()
     val finished = days.filter { !it.isActive }
-    val key = finished.map { it.id to it.segmentsVersion }
-    val totals by produceState<SeasonTotals?>(null, key, filter) {
+    return rememberDayValue("totals" to filter, finished) {
         val seasons = SkiSeason.all(finished.map { it.startDate })
-        value = withContext(Dispatchers.Default) { SeasonTotals.compute(c.store, c.defaultResort) { filter.includes(it.startDate, seasons) } }
+        SeasonTotals.compute(c.store, c.defaultResort) { filter.includes(it.startDate, seasons) }
     }
-    return totals
 }
 
 /** Technik über alle Skitage (liest die Trackpunkte, im Hintergrund). */
@@ -141,22 +157,14 @@ fun rememberTechniqueTotals(filter: SeasonFilter = SeasonFilter.All): TechniqueT
     val all = days.filter { !it.isActive }
     val seasons = SkiSeason.all(all.map { it.startDate })
     val finished = all.filter { filter.includes(it.startDate, seasons) }
-    val key = finished.map { it.id to it.segmentsVersion }
-    val totals by produceState<TechniqueTotals?>(null, key) {
-        value = withContext(Dispatchers.Default) { TechniqueTotals.compute(c.store, finished) }
-    }
-    return totals
+    return rememberDayValue("technique" to filter, finished) { TechniqueTotals.compute(c.store, finished) }
 }
 
 /** Reliefs je Tag (grob aus den Abschnitten) für Liste und Kopf. */
 @Composable
 private fun rememberReliefs(days: List<DayRecord>): Map<String, List<DayRelief.Sample>> {
     val c = LocalContext.current.container
-    val key = days.map { it.id to it.segmentsVersion }
-    val reliefs by produceState(emptyMap<String, List<DayRelief.Sample>>(), key) {
-        value = withContext(Dispatchers.Default) { days.associate { it.id to DayRelief.samples(c.store.segments(it)) } }
-    }
-    return reliefs
+    return rememberDayValue("reliefs", days) { days.associate { it.id to DayRelief.samples(c.store.segments(it)) } }.orEmpty()
 }
 
 fun seasonTitle(days: List<DayRecord>, filter: SeasonFilter): String {

@@ -116,6 +116,9 @@ class AppContainer(val context: Context) {
         }, terrain = com.greg.skitracker.core.geo.ElevationModel { lat, lon -> terrain(null)?.elevation(lat, lon) }),
     )
 
+    /** Fertig gerechnete Summen und Bestwerte aus [store], damit „Verlauf“ beim Öffnen sofort gefüllt ist. */
+    val dayValues = com.greg.skitracker.core.store.DayValueCache()
+
     val weather = WeatherService(defaultResort?.let { WeatherPoints.of(it) }, File(context.cacheDir, "weather.txt"))
 
     /** Fusion je Abfahrt (Rohdaten aus dem Ordner „Replays“). */

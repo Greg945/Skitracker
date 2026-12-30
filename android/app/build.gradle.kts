@@ -18,7 +18,7 @@ android {
         minSdk = 29
         targetSdk = 36
         // Version steht in AppVersion.kt (eine Quelle für Anzeige und Paket), siehe android/CLAUDE.md.
-        versionCode = 14313
+        versionCode = 14314
         versionName = "4.94"
         // Nur 64-Bit-Handys und der Emulator (MapLibre bringt sonst ~50 MB Bibliotheken mit).
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
@@ -27,6 +27,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Derselbe Schlüssel wie bei den früheren Debug-Fassungen, sonst ließe sich die App nicht mehr als Update installieren.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

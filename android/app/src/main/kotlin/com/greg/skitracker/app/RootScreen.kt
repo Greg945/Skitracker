@@ -3,15 +3,15 @@ package com.greg.skitracker.app
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -32,6 +32,9 @@ import com.greg.skitracker.features.debug.FusionCompareDetailScreen
 import com.greg.skitracker.features.element.ElementDetailScreen
 import com.greg.skitracker.features.history.DayDetailScreen
 import com.greg.skitracker.features.history.RunDetailScreen
+import com.greg.skitracker.features.map.LocalMainMap
+import com.greg.skitracker.features.map.MainMap
+import com.greg.skitracker.features.map.MainMapLayer
 import com.greg.skitracker.features.mountain.PisteCollectionScreen
 import com.greg.skitracker.features.mountain.PistePlanScreen
 import com.greg.skitracker.features.mountain.WaitTimesScreen
@@ -44,7 +47,8 @@ import com.greg.skitracker.features.share.ShareDayScreen
 @Composable
 fun RootScreen(navigator: Navigator = remember { Navigator() }) {
     val router = LocalContext.current.container.router
-    CompositionLocalProvider(LocalNavigator provides navigator) {
+    val mainMap = remember { MainMap() }
+    CompositionLocalProvider(LocalNavigator provides navigator, LocalMainMap provides mainMap) {
         val top = navigator.stack.lastOrNull()
         androidx.compose.runtime.LaunchedEffect(router.showsEmergency) {
             if (router.showsEmergency) { router.showsEmergency = false; if (top != Screen.Emergency) navigator.push(Screen.Emergency) }
@@ -53,6 +57,30 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
             router.openedClip?.let { id -> router.openedClip = null; navigator.push(Screen.CoachClip(id)) }
         }
         BackHandler(enabled = top != null) { navigator.pop() }
+        val full = router.fullscreen && router.tab == AppTab.Today
+        // Kein `Scaffold`: Es ließe keine Berührung zur Karte darunter durch.
+        Column(Modifier.fillMaxSize().background(AppColors.page)) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                // Bleibt auch unter anderen Tabs und Unterbildschirmen bestehen, dort versteckt.
+                MainMapLayer(mainMap, visible = top == null && router.tab == AppTab.Today && router.mapMode == AppRouter.MapMode.MAP)
+                // Oben reichen Karte und Köpfe bis unter die Statusleiste, den Abstand halten sie selbst (`statusBarsPadding`).
+                if (top == null) CompositionLocalProvider(LocalContentColor provides contentColorFor(AppColors.page)) { router.tab.Content() }
+            }
+            if (top == null && !full) NavigationBar(containerColor = AppColors.surfaceRaised) {
+                AppTab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        selected = tab == router.tab,
+                        onClick = { router.tab = tab },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = AppColors.ink, selectedTextColor = AppColors.ink, indicatorColor = AppColors.marker,
+                            unselectedIconColor = AppColors.textSecondary, unselectedTextColor = AppColors.textSecondary,
+                        ),
+                        icon = { Icon(tab.icon, contentDescription = null) },
+                        label = { Text(stringResource(tab.title)) },
+                    )
+                }
+            }
+        }
         if (top != null) {
             Box(Modifier.fillMaxSize().background(AppColors.background).systemBarsPadding()) {
                 when (top) {
@@ -94,33 +122,6 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     is Screen.RecordingLog -> com.greg.skitracker.features.debug.RecordingLogScreen(top.name)
                     Screen.FusionCompare -> FusionCompareScreen()
                     is Screen.FusionCompareDetail -> FusionCompareDetailScreen(top.dayID, top.segmentIndex)
-                }
-            }
-        } else {
-            val full = router.fullscreen && router.tab == AppTab.Today
-            Scaffold(
-                containerColor = AppColors.page,
-                // Oben reichen Karte und Köpfe bis unter die Statusleiste, den Abstand halten sie selbst (`statusBarsPadding`).
-                contentWindowInsets = WindowInsets.navigationBars,
-                bottomBar = {
-                    if (!full) NavigationBar(containerColor = AppColors.surfaceRaised) {
-                        AppTab.entries.forEach { tab ->
-                            NavigationBarItem(
-                                selected = tab == router.tab,
-                                onClick = { router.tab = tab },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = AppColors.ink, selectedTextColor = AppColors.ink, indicatorColor = AppColors.marker,
-                                    unselectedIconColor = AppColors.textSecondary, unselectedTextColor = AppColors.textSecondary,
-                                ),
-                                icon = { Icon(tab.icon, contentDescription = null) },
-                                label = { Text(stringResource(tab.title)) },
-                            )
-                        }
-                    }
-                },
-            ) { padding ->
-                Box(if (full) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(padding)) {
-                    router.tab.Content()
                 }
             }
         }

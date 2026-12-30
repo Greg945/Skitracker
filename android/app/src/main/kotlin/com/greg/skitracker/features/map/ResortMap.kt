@@ -1,7 +1,9 @@
 package com.greg.skitracker.features.map
 
 import android.annotation.SuppressLint
+import android.content.ComponentCallbacks
 import android.content.Context
+import android.content.res.Configuration
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -9,6 +11,7 @@ import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -84,6 +87,8 @@ fun ResortMap(
     onTap: ((GeoPoint) -> Unit)? = null,
     /** Kompass oben rechts, sobald die Karte gedreht ist. */
     showsCompass: Boolean = true,
+    /** false: Die Karte bleibt fertig geladen, ist aber versteckt und angehalten (kein Standort, kein Zeichnen, keine Tipps). */
+    active: Boolean = true,
 ) {
     val context = LocalContext.current
     val c = context.container
@@ -99,25 +104,31 @@ fun ResortMap(
     holder.onTap = onTap
     holder.onFollowChange = onFollowChange
 
-    val me = if (follow != null) rememberMyLocation(context) else null
+    val me = if (follow != null && active) rememberMyLocation(context) else null
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, holder) {
         val observer = LifecycleEventObserver { _, event ->
-            val v = holder.view ?: return@LifecycleEventObserver
             when (event) {
-                Lifecycle.Event.ON_START -> v.onStart()
-                Lifecycle.Event.ON_RESUME -> v.onResume()
-                Lifecycle.Event.ON_PAUSE -> v.onPause()
-                Lifecycle.Event.ON_STOP -> v.onStop()
-                else -> {}
+                Lifecycle.Event.ON_START -> holder.lifecycle = Lifecycle.State.STARTED
+                Lifecycle.Event.ON_RESUME -> holder.lifecycle = Lifecycle.State.RESUMED
+                Lifecycle.Event.ON_PAUSE -> holder.lifecycle = Lifecycle.State.STARTED
+                Lifecycle.Event.ON_STOP -> holder.lifecycle = Lifecycle.State.CREATED
+                else -> return@LifecycleEventObserver
             }
+            holder.applyState()
         }
         lifecycle.addObserver(observer)
+        // Wird der Arbeitsspeicher knapp, wirft MapLibre geladene Kacheln weg.
+        val memory = object : ComponentCallbacks {
+            override fun onConfigurationChanged(newConfig: Configuration) {}
+            @Deprecated("Deprecated in Java") override fun onLowMemory() { holder.view?.onLowMemory() }
+        }
+        context.applicationContext.registerComponentCallbacks(memory)
         onDispose {
+            context.applicationContext.unregisterComponentCallbacks(memory)
             lifecycle.removeObserver(observer)
-            holder.view?.let { it.onPause(); it.onStop(); it.onDestroy() }
-            holder.view = null
+            holder.destroy()
         }
     }
 
@@ -129,8 +140,9 @@ fun ResortMap(
                 MapView(ctx).also { view ->
                     holder.view = view
                     view.onCreate(Bundle())
-                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) view.onStart()
-                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.onResume()
+                    holder.active = active
+                    holder.lifecycle = lifecycle.currentState
+                    holder.applyState()
                     if (embedded) {
                         // Während die Karte bewegt wird, darf die Liste nicht mitscrollen.
                         view.setOnTouchListener { v, e ->
@@ -144,7 +156,10 @@ fun ResortMap(
                     view.getMapAsync { map -> holder.attach(map) }
                 }
             },
-            update = {
+            update = update@{
+                holder.active = active
+                holder.applyState()
+                if (!active) return@update
                 holder.track = track
                 holder.fitToTrack = fitToTrack
                 holder.coveredBottom = coveredBottom
@@ -168,6 +183,40 @@ private class MapHolder(val resort: Resort) {
     var view: MapView? = null
     var map: MapLibreMap? = null
     var style: Style? = null
+
+    /** Sichtbar? Sonst versteckt und angehalten. */
+    var active = true
+    var lifecycle = Lifecycle.State.CREATED
+    private var isStarted = false
+    private var isResumed = false
+
+    /**
+     * Bringt die Karte in den Zustand aus [active] und [lifecycle]. Versteckt wird auch die Zeichenfläche selbst: Sie gibt dann ihren
+     * Bildspeicher frei, die geladenen Kacheln bleiben aber erhalten. Aus dem Fenster nehmen darf man die Karte nicht, dabei wirft
+     * MapLibre alles weg.
+     */
+    fun applyState() {
+        val v = view ?: return
+        val visibility = if (active) View.VISIBLE else View.INVISIBLE
+        if (v.visibility != visibility) {
+            v.visibility = visibility
+            v.renderView.visibility = visibility
+        }
+        val start = active && lifecycle.isAtLeast(Lifecycle.State.STARTED)
+        val resume = active && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+        if (start && !isStarted) { isStarted = true; v.onStart() }
+        if (resume && !isResumed) { isResumed = true; v.onResume() }
+        if (!resume && isResumed) { isResumed = false; v.onPause() }
+        if (!start && isStarted) { isStarted = false; v.onStop() }
+    }
+
+    fun destroy() {
+        lifecycle = Lifecycle.State.CREATED
+        applyState()
+        view?.onDestroy()
+        view = null
+    }
+
     private var appliedStyle: String? = null
     var track: MapTrack? = null
     var fitToTrack = false
