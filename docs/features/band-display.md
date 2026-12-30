@@ -11,8 +11,9 @@ Am Arm sagen die Sensordaten wenig aus. Der zweite Modus, das Band am Schienbein
   im Skitag ein- und ausschalten, „Sensor“ nur ohne laufende Aufnahme. Das Akku-Profil bleibt in der Anzeige unverändert.
 - Voraussetzung: „Gadgetbridge IMU“ (`nodomain.freeyourgadget.gadgetbridge.imu`) auf demselben Handy, mit dem Band verbunden, und am Band das
   Zifferblatt „ski-kombi“. Alles läuft über Broadcasts auf dem Handy, ohne Netz.
-- Gesendet wird, solange ein Skitag läuft, auch bei ausgeschaltetem Bildschirm. Danach holt sich das Band selbst seine normale Anzeige zurück
-  (Zahlenrad nach 30 s, Musik und Wetter nach 2 min).
+- Gesendet wird, solange ein Skitag läuft, auch bei ausgeschaltetem Bildschirm. Endet er (oder der Test, oder man
+  schaltet die Anzeige aus), schickt die App zweimal im Abstand von 1 s den Status **BEREIT** (`icon` 601) mit Tempo 0. Danach hält Gadgetbridge
+  IMU BEREIT selbst (Schalter „BEREIT statt Wetter“). Das Zahlenrad geht nach 30 s, die Musik-Ansicht nach 2 min auf ihre normale Anzeige zurück.
 
 | Anzeige am Band | Inhalt | Wie oft |
 |---|---|---|
@@ -20,7 +21,7 @@ Am Arm sagen die Sensordaten wenig aus. Der zweite Modus, das Band am Schienbein
 | Zahlenrad (`percent`) | Tempo, 0 bis 99 km/h; ohne GPS 0 | jede Sekunde |
 | Maximum (`max`) | Höchsttempo des Tages, nie kleiner als das Tempo | jede Sekunde |
 | Temperatur (`min`) | °C auf der eigenen Höhe, siehe unten | jede Sekunde |
-| Status (`icon`) | Abfahrt, Lift, Pause (unter 3 km/h), kein GPS (in Fahrt 20 s ohne neuen Ort) | jede Sekunde |
+| Status (`icon`) | Abfahrt, Lift, Pause (unter 3 km/h), kein GPS (in Fahrt 20 s ohne neuen Ort), nach dem Skitag Bereit | jede Sekunde |
 | Musik-Ansicht | zwei Zeilen Text, siehe unten | jede Sekunde |
 | Balken der Musik-Ansicht | Tempo im Vergleich zum Höchsttempo, im Lift der Weg bis zur Station | jede Sekunde |
 
@@ -48,7 +49,7 @@ Eingaben (Belegung von Claude gewählt, Greg hat sie am 29.12.2026 freigestellt)
 ## Grenzen
 - Das Zahlenrad bewegt sich erst ab 50 Schritten am Tag (Grenze von Gadgetbridge IMU), die Tempozahl sofort.
 - Das Band zeigt nie eine Temperatur über dem Tempo. Bei Plusgraden hebt Gadgetbridge IMU deshalb im Stand die Tempozahl auf die Temperatur an
-  (Schalter „Tempo nie unter Temperatur“). Skitracker schickt immer das echte Tempo.
+  (Schalter „Tempo nie unter Temperatur“). Ist er aus, wie derzeit bei Greg, steht im Stand bei Plusgraden 0 als Temperatur. Skitracker schickt immer das echte Tempo.
 - Ob etwas am Band ankommt, erfährt die App nicht.
 - Im Hintergrund werden Abfahrten, Lift und Piste alle 10 s neu bestimmt statt alle 3 s, das Tempo jede Sekunde.
 

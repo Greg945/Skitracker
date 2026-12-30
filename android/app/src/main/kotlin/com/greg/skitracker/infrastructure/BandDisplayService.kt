@@ -13,10 +13,12 @@ import com.greg.skitracker.core.tracking.Segment
 import com.greg.skitracker.designsystem.Format
 import com.greg.skitracker.features.mountain.instruction
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -71,7 +73,14 @@ class BandDisplayService(private val context: Context, private val c: AppContain
             }
         } finally {
             context.unregisterReceiver(receiver)
-            _status.value = _status.value.copy(sending = false, testing = false)
+            // Startet während des Tests ein Skitag, sendet der schon: Dann nichts mehr ändern
+            if (_status.value.testing == testing) _status.value = _status.value.copy(sending = false, testing = false)
+            withContext(NonCancellable) {
+                repeat(BandDisplay.READY_COUNT) { i ->
+                    if (i > 0) delay(1_000)
+                    if (!_status.value.sending) display.ready().forEach(::broadcast)
+                }
+            }
         }
     }
 

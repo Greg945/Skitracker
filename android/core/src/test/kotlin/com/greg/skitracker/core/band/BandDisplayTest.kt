@@ -53,6 +53,14 @@ class BandDisplayTest {
     }
 
     @Test
+    fun endsWithReadyAndNoSpeed() {
+        val d = BandDisplay()
+        d.tick(riding)
+        assertEquals(listOf(mapOf<String, Any>("value" to 0, "max" to 68, "min" to -7, "icon" to 601, "mode" to 63), mapOf("percent" to 0)), d.ready())
+        assertEquals(601, BandDisplay().ready()[0]["icon"])   // auch ohne einen einzigen Wert
+    }
+
+    @Test
     fun buttonsTurnPages() {
         val d = BandDisplay()
         assertNull(d.button("next"))       // noch keine Werte

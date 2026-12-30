@@ -58,6 +58,13 @@ class BandDisplay {
         return listOf(face(new), wheel(new), music(new))
     }
 
+    /** Zum Schluss: Status BEREIT (kein Skitag läuft) mit Tempo 0, Höchsttempo und Temperatur bleiben. Zweimal zu senden ([READY_COUNT]). */
+    @Synchronized
+    fun ready(): List<Map<String, Any>> {
+        val v = (values ?: BandValues(BandValues.Activity.PAUSE)).copy(speed = 0.0)
+        return listOf(face(v) + ("icon" to READY_ICON), wheel(v))
+    }
+
     /** Eingabe vom Band. Liefert die neue Musik-Ansicht, damit das Blättern nicht auf die nächste Sekunde wartet, sonst null. */
     @Synchronized
     fun button(name: String?): Map<String, Any>? {
@@ -118,6 +125,10 @@ class BandDisplay {
     }
 
     companion object {
+        /** Wetterbild für BEREIT, nur im Zifferblatt „ski-kombi“. */
+        const val READY_ICON = 601
+        /** Das Band wechselt das Statusbild erst mit dem nächsten Senden. */
+        const val READY_COUNT = 2
         /** So viele Zeichen zeigt eine Zeile der Musik-Ansicht. */
         const val MAX_TEXT = 60
 

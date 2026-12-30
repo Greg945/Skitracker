@@ -215,7 +215,7 @@ private fun DisplayMode(recording: Boolean) {
         ValueRow("Zahl und Zahlenrad", "Tempo")
         ValueRow("Maximum", "Höchsttempo")
         ValueRow("Temperatur", "Auf deiner Höhe")
-        ValueRow("Status", "Abfahrt, Lift, Pause")
+        ValueRow("Status", "Abfahrt, Lift, Pause, Bereit")
         ValueRow("Balken (Musik)", "Tempo, im Lift der Weg")
         Note("Seiten in der Musik-Ansicht: Piste, Lift oder Ort mit der Strecke von heute, Handy-Akku und Höhe, letzte Abfahrt, Tag. Mit laufender Navi kommt der nächste Schritt dazu.")
     }
