@@ -28,7 +28,7 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
 - **Pisten vergleichen** (seit 4.56, `PisteRanking`; Berg → Pisten & Lifte): alle Pisten mit Nummer nach steilstem Stück, Länge,
   Höhenunterschied oder nur die ohne Flachstück, dazu nach Farbe gefiltert. Jede Zeile mit kleinem Profil, geschlossene mit „zu“; Antippen
   öffnet das Pistenblatt.
-- Pisten: Bewertungen von dir und der Crew und „Zustand heute“ (seit iOS 4.82, `piste-ratings.md`).
+- Pisten: Bewertungen von dir und deinen Freunden und „Zustand heute“ (seit iOS 4.82, `piste-ratings.md`).
 - Pisten: Sonnenzeiten von heute im Kopf und Abschnitt „Sonne heute“ (`sun.md`).
 - **Länge einer Piste** (seit 4.92) = längste durchgehende Abfahrt, dieselbe wie im Höhenprofil. Höhenunterschied, Gefälle und geschätzte Fahrzeit
   gehören zur selben Abfahrt. Vorher zählten alle Varianten und Abzweige zusammen: Piste 13 zeigte 2,9 statt 1,2 km. Ohne Profil zählt der längste

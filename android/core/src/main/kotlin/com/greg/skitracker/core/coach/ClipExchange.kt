@@ -14,7 +14,8 @@ import java.io.IOException
 class ClipExchange(
     private val store: CoachStore,
     private val post: ClipPost,
-    private val membership: () -> CrewMembership?,
+    /** Verbindungen zu allen Freunden. */
+    private val memberships: () -> List<CrewMembership>,
     /** Verkleinert ein Video fürs Verschicken (Quelle, Ziel). */
     private val shrink: suspend (File, File) -> Unit,
     /** Neuer Clip und das Mitglied, das ihn geschickt hat. */
@@ -55,17 +56,17 @@ class ClipExchange(
             var forced = force
             do {
                 again = false
-                val m = membership()
-                if (m == null) { giveUpWithoutCrew(); return }
+                val all = memberships()
+                if (all.isEmpty()) { giveUpWithoutFriends(); return }
                 if (!forced && now() < retryAt) return
                 try {
-                    sendAll(m)
-                    if (inbox && (forced || now() - lastInbox >= INBOX_EVERY)) receiveAll(m)
+                    sendAll(all)
+                    if (inbox && (forced || now() - lastInbox >= INBOX_EVERY)) receiveAll(all)
                     failures = 0
                     retryAt = Double.NEGATIVE_INFINITY
                     _state.update { it.copy(waitingFor = null) }
                 } catch (e: ClipPost.Failure) {
-                    // Aus der Crew entfernt meldet und bereinigt der normale Abgleich
+                    // Eine beendete Freundschaft merkt der normale Abgleich
                     retryAt = now() + minOf(MAX_WAIT, FIRST_WAIT * (1 shl minOf(failures++, 5)))
                     _state.update { it.copy(waitingFor = e.problem) }
                     return
@@ -78,11 +79,13 @@ class ClipExchange(
         }
     }
 
-    private fun giveUpWithoutCrew() {
-        for (e in store.entries.value) if (e.delivery?.isWaiting == true) fail(e.id, "Du bist nicht mehr in der Crew.")
+    private fun giveUpWithoutFriends() {
+        for (e in store.entries.value) e.delivery?.takeIf { it.isWaiting }?.let { fail(e.id, notFriends(it)) }
         failures = 0
         interrupted = false
     }
+
+    private fun notFriends(d: ClipDelivery) = "Du bist mit ${d.name} nicht mehr befreundet."
 
     private fun fail(id: String, text: String) {
         store.outgoing(id).delete()
@@ -91,11 +94,12 @@ class ClipExchange(
 
     private class Withdrawn : CancellationException("withdrawn")
 
-    private suspend fun sendAll(m: CrewMembership) {
+    private suspend fun sendAll(all: List<CrewMembership>) {
         for (waiting in store.entries.value.filter { it.delivery?.isWaiting == true }.sortedBy { it.header.start }) {
             val id = waiting.id
             val d = store.entry(id)?.delivery?.takeIf { it.isWaiting } ?: continue
-            if (d.crewID != m.crewID) { fail(id, "Du bist nicht mehr in der Crew."); continue }
+            val m = all.firstOrNull { it.crewID == d.crewID }
+            if (m == null) { fail(id, notFriends(d)); continue }
             _state.update { it.copy(sending = mapOf(id to 0.0)) }
             try {
                 val file = outgoing(id)
@@ -109,7 +113,7 @@ class ClipExchange(
                 ClipPost.clipID(id)?.let { post.discard(m, it) }
             } catch (e: ClipPost.Failure) {
                 when (e.problem) {
-                    ClipPost.Problem.NO_RECIPIENT -> fail(id, "${d.name} ist nicht mehr in der Crew.")
+                    ClipPost.Problem.NO_RECIPIENT, ClipPost.Problem.NOT_MEMBER -> fail(id, notFriends(d))
                     ClipPost.Problem.TOO_BIG -> fail(id, "Der Clip ist zu groß.")
                     ClipPost.Problem.BROKEN -> fail(id, "Der Clip lässt sich nicht lesen.")
                     // Vom Server verschwunden (7 Tage um): beim nächsten Versuch neu ankündigen
@@ -140,13 +144,20 @@ class ClipExchange(
         return target
     }
 
-    private suspend fun receiveAll(m: CrewMembership) {
-        val clips = post.inbox(m)
+    private suspend fun receiveAll(all: List<CrewMembership>) {
+        val clips = all.flatMap { m ->
+            try {
+                post.inbox(m).map { m to it }
+            } catch (e: ClipPost.Failure) {
+                // Dieser Freund ist weg, die Clips der anderen kommen trotzdem
+                if (e.problem == ClipPost.Problem.NOT_MEMBER) emptyList() else throw e
+            }
+        }
         lastInbox = now()
         interrupted = false
-        val files = clips.associateWith { File(store.directory, "$PREFIX${it.id}") }
-        store.directory.listFiles().orEmpty().filter { it.name.startsWith(PREFIX) && it !in files.values }.forEach { it.delete() }
-        for ((clip, file) in files) {
+        val files = clips.map { (m, clip) -> Triple(m, clip, File(store.directory, "$PREFIX${clip.id}")) }
+        store.directory.listFiles().orEmpty().filter { it.name.startsWith(PREFIX) && files.none { f -> f.third == it } }.forEach { it.delete() }
+        for ((m, clip, file) in files) {
             if (store.entry(clip.header.id) == null) {
                 store.directory.mkdirs()
                 try {

@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Info
@@ -31,7 +30,6 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PersonRemove
-import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -79,26 +77,18 @@ import com.greg.skitracker.designsystem.Radius
 import com.greg.skitracker.designsystem.RoundIconButton
 import com.greg.skitracker.designsystem.SecondaryButton
 import com.greg.skitracker.designsystem.Spacing
-import com.greg.skitracker.features.profile.AvatarSticker
+import com.greg.skitracker.features.profile.RiderAvatar
 import kotlinx.coroutines.launch
 
-/** Live-Crew oben auf der Crew-Seite (wie `CrewLiveSection`): einladen, wer ist wo, unsichtbar, verlassen. */
+/** Oben auf der Freunde-Seite (wie `FriendsSection`): wer ist wo, einladen, Einladung einfügen, Treffpunkt. */
 @Composable
-fun CrewLiveSection() {
+fun FriendsSection() {
     val context = LocalContext.current
     val c = context.container
     val live by c.crewLive.state.collectAsState()
-    val scope = rememberCoroutineScope()
     val nav = com.greg.skitracker.app.navigator
     var inviting by remember { mutableStateOf(false) }
-    var leaving by remember { mutableStateOf(false) }
-    var removing by remember { mutableStateOf<CrewMember?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-
-    fun run(action: suspend () -> Unit) {
-        message = null
-        scope.launch { try { action() } catch (e: CrewLive.Failure) { message = e.problem.text } }
-    }
 
     fun paste() {
         val clip = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
@@ -107,75 +97,89 @@ fun CrewLiveSection() {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        if (live.isMember) {
+        if (live.hasFriends) {
             AppCard(padding = Spacing.m) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     Text(if (live.isOffline) "Kein Netz, letzter Stand" else "Live", Modifier.weight(1f), style = AppText.eyebrow, color = AppColors.textSecondary)
                     RoundIconButton(Icons.Filled.ContentPaste, "Einladung einfügen", { paste() }, size = 36.dp)
-                    RoundIconButton(Icons.AutoMirrored.Filled.Logout, "Crew verlassen", { leaving = true }, tint = AppColors.danger, size = 36.dp)
                 }
-                if (live.friends.isEmpty()) Note("Noch bist du allein. Zeig den QR-Code oder schick den Link.")
                 for (f in live.friends) {
                     if (f.id != live.friends.first().id) HorizontalDivider(color = AppColors.stroke)
-                    FriendRow(f, live, onRemove = { removing = f }, onShow = { c.router.tab = AppTab.Today }, onOpen = { nav.push(com.greg.skitracker.app.Screen.FriendProfile(f.id)) }, onGuide = { p -> c.router.guide(com.greg.skitracker.core.routing.NavigationService.Goal.Point(p, f.name)) })
+                    FriendRow(f, live, onShow = { c.router.tab = AppTab.Today }, onOpen = { nav.push(com.greg.skitracker.app.Screen.FriendProfile(f.id)) }, onGuide = { p -> c.router.guide(com.greg.skitracker.core.routing.NavigationService.Goal.Point(p, f.name)) })
                 }
             }
         } else {
             AppCard(fill = AppColors.cobaltSoft) {
                 Text("Wo sind die anderen?", style = AppText.title, color = AppColors.textPrimary)
-                Note("Lade deine Freunde ein, dann seht ihr euch gegenseitig live auf der Karte und im Pistenplan. Ohne Konto, mit iPhone und Android.")
+                Note("Füge deine Freunde hinzu, dann seht ihr euch gegenseitig live auf der Karte und im Pistenplan. Ohne Konto, mit iPhone und Android.")
             }
         }
-        // Mit Freunden sind Treffpunkt und Einladen gleich wichtig, ohne zählt nur das Einladen.
-        if (live.isMember && live.friends.isNotEmpty() && live.meetingPoint == null) {
+        // Mit Freunden sind Treffpunkt und Hinzufügen gleich wichtig, ohne zählt nur das Hinzufügen.
+        if (live.hasFriends && live.meetingPoint == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 MeetingPointButton("Treffpunkt", Modifier.weight(1f))
-                SecondaryButton("Einladen", Modifier.weight(1f), Icons.Filled.QrCode) { inviting = true }
+                SecondaryButton("Hinzufügen", Modifier.weight(1f), Icons.Filled.PersonAdd) { inviting = true }
             }
         } else {
             if (live.meetingPoint != null) MeetingPointCard()
-            if (live.friends.isNotEmpty()) SecondaryButton("Freund einladen", Modifier.fillMaxWidth(), Icons.Filled.QrCode) { inviting = true }
-            else PrimaryButton(if (live.isMember) "Freund einladen" else "Freunde einladen", Modifier.fillMaxWidth(), Icons.Filled.QrCode) { inviting = true }
+            if (live.hasFriends) SecondaryButton("Freund hinzufügen", Modifier.fillMaxWidth(), Icons.Filled.PersonAdd) { inviting = true }
+            else PrimaryButton("Freund hinzufügen", Modifier.fillMaxWidth(), Icons.Filled.PersonAdd) { inviting = true }
         }
-        if (!live.isMember) SecondaryButton("Einladung einfügen", Modifier.fillMaxWidth(), Icons.Filled.ContentPaste) { paste() }
+        if (!live.hasFriends) SecondaryButton("Einladung einfügen", Modifier.fillMaxWidth(), Icons.Filled.ContentPaste) { paste() }
         (message ?: live.notice)?.let { Banner(it, AppColors.accentText, Icons.Filled.Info) }
     }
 
-    // Beitritt, „unsichtbar“ oder Standort-Erlaubnis ändern, ob das GPS gebraucht wird.
-    LaunchedEffect(live.isMember, live.isHidden) {
-        if (live.isMember && !live.isHidden) (context as? MainActivity)?.requestLocationForCrew()
+    // Der erste Freund, „unsichtbar“ oder Standort-Erlaubnis ändern, ob das GPS gebraucht wird.
+    LaunchedEffect(live.hasFriends, live.isHidden) {
+        if (live.hasFriends && !live.isHidden) (context as? MainActivity)?.requestLocationForFriends()
         c.crewLocation.update()
     }
     if (inviting) InviteDialog { inviting = false }
-    if (leaving) {
-        Confirm("Crew verlassen?", "Ihr seht euch dann nicht mehr auf der Karte. Zurück kommst du nur mit einer neuen Einladung.", "Verlassen", { leaving = false }) {
-            run { c.crewLive.leave() }
-        }
-    }
-    removing?.let { f -> Confirm("${f.name} entfernen?", null, "Entfernen", { removing = null }) { run { c.crewLive.remove(f) } } }
 }
 
-/** Was die Crew von dir sieht, zugeklappt, weil man es selten ändert. Ist etwas aus, steht es schon in der Zeile. */
+/** Unten im Profil eines Freunds. */
 @Composable
-fun CrewSharingCard() {
+fun RemoveFriendButton(friend: CrewMember, onRemoved: () -> Unit) {
+    val c = LocalContext.current.container
+    val scope = rememberCoroutineScope()
+    var asking by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    problem?.let { Banner(it, AppColors.accentText, Icons.Filled.Info) }
+    SecondaryButton(if (removing) "Einen Moment …" else "Freund entfernen", Modifier.fillMaxWidth(), Icons.Filled.PersonRemove, tint = AppColors.danger) { if (!removing) asking = true }
+    if (asking) {
+        Confirm("${friend.name} entfernen?", "Ihr seht euch dann beide nicht mehr. Für einen Neuanfang braucht ihr eine neue Einladung.", "Entfernen", { asking = false }) {
+            removing = true
+            problem = null
+            scope.launch {
+                try { c.crewLive.remove(friend); onRemoved() } catch (e: CrewLive.Failure) { problem = e.problem.text } finally { removing = false }
+            }
+        }
+    }
+}
+
+/** Was Freunde von dir sehen, zugeklappt, weil man es selten ändert. Ist etwas aus, steht es schon in der Zeile. */
+@Composable
+fun FriendSharingCard() {
     val c = LocalContext.current.container
     val live by c.crewLive.state.collectAsState()
     val crew by c.crew.state.collectAsState()
     val ratings by c.ratings.state.collectAsState()
     val demo = @Composable {
-        SharingToggle("Beispielfreund Alex", "Fährt zum Ausprobieren mit", c.crew.showsDemo(live.isMember)) { c.crew.setShowDemoFriend(it) }
+        SharingToggle("Beispielfreund Alex", "Fährt zum Ausprobieren mit", c.crew.showsDemo(live.hasFriends)) { c.crew.setShowDemoFriend(it) }
     }
-    if (!live.isMember) {
+    if (!live.hasFriends) {
         AppCard(padding = Spacing.m) { demo() }
         return
     }
     val summary = when {
         live.isHidden -> "Unsichtbar"
-        crew.sharesStats && ratings.isShared -> "Alles"
+        crew.sharesStats && crew.sharesPhoto && ratings.isShared -> "Alles"
         else -> "Teilweise"
     }
-    FoldCard("Was die Crew sieht", summary) {
+    FoldCard("Was Freunde sehen", summary) {
         SharingToggle("Meine Position", if (live.isHidden) "Du bist unsichtbar" else "Bei laufendem Skitag oder offener Karte", !live.isHidden) { c.crewLive.setHidden(!it) }
+        SharingToggle("Mein Profilbild", "Verschlüsselt, sonst sehen alle den Buchstaben", crew.sharesPhoto) { c.crew.setSharesPhoto(it) }
         SharingToggle("Meine Werte", "Skitage, Abfahrten, Tempo und Pisten", crew.sharesStats) { c.crew.setSharesStats(it) }
         SharingToggle("Meine Bewertungen", "Sterne, Kommentare und Zustand der Pisten", ratings.isShared) { c.ratings.setShared(it) }
         HorizontalDivider(color = AppColors.stroke)
@@ -198,14 +202,13 @@ private fun SharingToggle(title: String, detail: String, isOn: Boolean, onChange
 private fun Note(text: String) = Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
 
 @Composable
-private fun FriendRow(f: CrewMember, live: CrewLive.State, onRemove: () -> Unit, onShow: () -> Unit, onOpen: () -> Unit, onGuide: (com.greg.skitracker.core.domain.GeoPoint) -> Unit) {
+private fun FriendRow(f: CrewMember, live: CrewLive.State, onShow: () -> Unit, onOpen: () -> Unit, onGuide: (com.greg.skitracker.core.domain.GeoPoint) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        AvatarSticker(f.initial, f.color, 36.dp)
+        RiderAvatar(f.id, f.initial, f.color, 36.dp)
         Column(Modifier.weight(1f).clickable(onClick = onOpen)) {
             Text(f.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1)
             Text(f.statusText(live.clock), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
         }
-        if (live.isOwner) RoundIconButton(Icons.Filled.PersonRemove, "${f.name} entfernen", onRemove, size = 36.dp)
         f.shownPosition(live.clock)?.let { p ->
             RoundIconButton(Icons.Filled.Navigation, "Zu ${f.name} hinführen", { onGuide(p.point) }, size = 36.dp)
             RoundIconButton(Icons.Filled.Map, "${f.name} auf der Karte zeigen", onShow, size = 36.dp)
@@ -236,13 +239,14 @@ private fun FullScreen(onDismiss: () -> Unit, content: @Composable ColumnScope.(
     }
 }
 
-/** QR-Code und Link für genau eine Person. Ist sie beigetreten, kommt gleich der nächste Code. */
+/** QR-Code und Link für genau eine Person. Hat sie angenommen, kommt gleich der nächste Code. */
 @Composable
 private fun InviteDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val c = context.container
     val live by c.crewLive.state.collectAsState()
-    var link by remember { mutableStateOf<String?>(null) }
+    var invite by remember { mutableStateOf<CrewInvite?>(null) }
+    val link = invite?.link()
     var problem by remember { mutableStateOf<String?>(null) }
     var joined by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
@@ -253,22 +257,25 @@ private fun InviteDialog(onDismiss: () -> Unit) {
 
     LaunchedEffect(attempt, needsName) {
         if (needsName) return@LaunchedEffect
-        link = null
+        invite = null
         problem = null
-        try { link = c.crewLive.makeInvite().link() } catch (e: CrewLive.Failure) { problem = e.problem.text }
+        try { invite = c.crewLive.makeInvite() } catch (e: CrewLive.Failure) { problem = e.problem.text }
     }
-    LaunchedEffect(live.friends) {
-        val friend = live.friends.firstOrNull { it.id !in known } ?: return@LaunchedEffect
+    // Der Code ist verbraucht: von einem neuen Freund oder von jemandem, der schon einer ist
+    val used = invite?.let { it.code !in live.openCodes } == true
+    LaunchedEffect(live.friends, used) {
+        val friend = live.friends.firstOrNull { it.id !in known }
         known += live.friends.map { it.id }
-        joined = "${friend.name} ist dabei! Hier ist der Code für den Nächsten."
-        attempt++
+        if (friend != null) joined = "${friend.name} ist jetzt dein Freund! Hier ist der Code für den Nächsten."
+        else if (used) joined = "Ihr seid schon befreundet. Hier ist ein neuer Code."
+        if (used) attempt++
     }
     DisposableEffect(Unit) {
         c.crewLive.isInviting = true
         onDispose { c.crewLive.isInviting = false }
     }
     FullScreen(onDismiss) {
-        Text("Freund einladen", style = AppText.title, color = AppColors.textPrimary)
+        Text("Freund hinzufügen", style = AppText.title, color = AppColors.textPrimary)
         joined?.let { Banner(it, AppColors.success, Icons.Filled.CheckCircle) }
         if (needsName) {
             NameField(name) { name = it }
@@ -287,12 +294,13 @@ private fun InviteDialog(onDismiss: () -> Unit) {
                 }
             }
         }
-        if (!needsName) Note("Mit der Kamera scannen oder den Link schicken. Gilt 24 Stunden und für eine Person.")
+        if (!needsName) Note("Dein Freund scannt den Code mit der Kamera, oder du schickst den Link. Gilt 24 Stunden und für eine Person.")
         link?.let { url ->
             PrimaryButton("Link schicken", Modifier.fillMaxWidth(), Icons.Filled.Share) {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, "Komm in meine Skitracker-Crew, dann sehen wir uns live auf der Piste.\n$url")
+                    .putExtra(Intent.EXTRA_TEXT, "Werde mein Freund in Skitracker, dann sehen wir uns live auf der Piste.\n$url")
                 context.startActivity(Intent.createChooser(send, "Einladung schicken"))
+                invite?.let { c.crewLive.inviteShared(it.code) }
             }
         }
         SecondaryButton("Fertig", Modifier.fillMaxWidth()) { onDismiss() }
@@ -322,14 +330,14 @@ private fun NameField(name: String, onChange: (String) -> Unit) = AppCard {
 
 /** Zeigt die Nachfrage, sobald ein Einladungslink geöffnet wurde. */
 @Composable
-fun CrewJoinHost() {
+fun FriendJoinHost() {
     val live by LocalContext.current.container.crewLive.state.collectAsState()
-    live.pendingInvite?.let { JoinDialog(it, live.isMember) }
+    live.pendingInvite?.let { JoinDialog(it) }
 }
 
-/** Erst mit „Beitreten“ wird etwas geteilt. */
+/** Erst mit „Freund hinzufügen“ wird etwas geteilt. */
 @Composable
-private fun JoinDialog(invite: CrewInvite, switching: Boolean) {
+private fun JoinDialog(invite: CrewInvite) {
     val c = LocalContext.current.container
     val scope = rememberCoroutineScope()
     val crew by c.crew.state.collectAsState()
@@ -337,12 +345,11 @@ private fun JoinDialog(invite: CrewInvite, switching: Boolean) {
     var joining by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     FullScreen({ if (!joining) c.crewLive.dismissInvite() }) {
-        Text("Komm in die Crew", style = AppText.title, color = AppColors.textPrimary)
-        Note("Alle in der Crew sehen dann deinen Namen und deine Position, solange dein Skitag läuft oder du die Karte offen hast. Du siehst ihre. Ausschalten geht jederzeit.")
+        Text("Freundschaftseinladung", style = AppText.title, color = AppColors.textPrimary)
+        Note("Dein Freund sieht dann deinen Namen, dein Profilbild, deine Werte vom Winter und deine Position, solange dein Skitag läuft oder du die Karte offen hast. Du siehst dasselbe von ihm. Ausschalten geht jederzeit.")
         NameField(name) { name = it }
-        if (switching) Banner("Du verlässt dafür deine jetzige Crew.", AppColors.accentText, icon = Icons.Filled.Info)
         problem?.let { Banner(it, AppColors.accentText, icon = Icons.Filled.Info) }
-        PrimaryButton(if (joining) "Einen Moment …" else "Beitreten", Modifier.fillMaxWidth(), Icons.Filled.PersonAdd, enabled = !joining && name.isNotBlank()) {
+        PrimaryButton(if (joining) "Einen Moment …" else "Freund hinzufügen", Modifier.fillMaxWidth(), Icons.Filled.PersonAdd, enabled = !joining && name.isNotBlank()) {
             joining = true
             problem = null
             c.crew.setName(name.trim())

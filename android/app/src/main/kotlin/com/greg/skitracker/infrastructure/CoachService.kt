@@ -110,10 +110,10 @@ class CoachService(private val c: AppContainer) {
         return entry
     }
 
-    // Clips über die Crew
+    // Clips an Freunde und von ihnen
 
     private val exchange = ClipExchange(
-        store, ClipPost(), { c.crewLive.state.value.membership },
+        store, ClipPost(), { c.crewLive.state.value.groups.filter { it.others.isNotEmpty() }.map { it.membership } },
         shrink = { from, to -> CoachVideo.shrink(c.context, from, to) },
         onReceived = { entry, from ->
             // Gleich die Uhr vergleichen: Das Netz ist gerade da, und beim Fahren hat das niemand getan.
@@ -124,10 +124,10 @@ class CoachService(private val c: AppContainer) {
     val exchangeState: StateFlow<ClipExchange.State> = exchange.state
     private var retry: Job? = null
 
-    private fun friendName(id: String) = c.crewLive.state.value.friends.firstOrNull { it.id == id }?.name
+    private fun friendName(id: String) = c.crewLive.state.value.groups.firstNotNullOfOrNull { g -> g.others.firstOrNull { it.id == id } }?.name
 
     private fun delivery(friendID: String): ClipDelivery? {
-        val m = c.crewLive.state.value.membership ?: return null
+        val m = c.crewLive.state.value.membershipOf(friendID) ?: return null
         return ClipDelivery(m.crewID, friendID, friendName(friendID) ?: return null)
     }
 
@@ -135,7 +135,7 @@ class CoachService(private val c: AppContainer) {
     fun exchangeClips(force: Boolean = false, inbox: Boolean = true) {
         c.scope.launch(Dispatchers.IO) {
             loaded.join()
-            if (c.crewLive.state.value.membership == null && !exchange.hasOutgoing) return@launch
+            if (!c.crewLive.state.value.hasFriends && !exchange.hasOutgoing) return@launch
             exchange.run(force, inbox)
             val wait = exchange.retryIn ?: return@launch
             synchronized(this@CoachService) {
@@ -145,8 +145,8 @@ class CoachService(private val c: AppContainer) {
         }
     }
 
-    /** Nach jedem Abgleich der Crew, also auch mit dem Handy in der Tasche. */
-    fun crewSynced(waiting: Int) { if (waiting > 0) exchangeClips() }
+    /** Nach jedem Abgleich mit einem Freund, also auch mit dem Handy in der Tasche. */
+    fun friendsSynced(waiting: Int) { if (waiting > 0) exchangeClips() }
 
     /** Nachträglich oder an jemand anderen schicken. */
     fun send(id: String, friendID: String) {

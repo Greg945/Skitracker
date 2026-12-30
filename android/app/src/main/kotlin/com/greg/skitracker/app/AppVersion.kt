@@ -11,7 +11,7 @@ object AppVersion {
     const val NUMBER = "4.94"
     const val BUILD = 143
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 15
+    const val PATCH = 16
     const val DATE = "30.12.2026"
 
     /** Neuerungen einer Version. */
@@ -32,6 +32,10 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.94: Freunde statt Crew: Unter Profil → Freunde fügst du jeden einzeln hinzu, per QR-Code oder Link. Wer mit dir in der Crew war, ist jetzt dein Freund",
+        "4.94: Jeden Freund gibt es nur einmal, und jeder kann eine Freundschaft beenden",
+        "4.94: KI-Technikanalyse: Freund antippen und filmen, ganz ohne Crew",
+        "4.94: Deine Freunde sehen dein Profilbild und du ihres. Ausschalten: Profil → Freunde → Was Freunde sehen",
         "4.94: Eigenes Profilbild: Unter Profil → Ich den Kreis antippen und ein Bild aus der Galerie wählen",
         "4.94: Überschriften ohne rote Striche und ohne Symbole",
         "4.94: Schnellerer Seitenwechsel: Die Karte auf „Heute“ bleibt geladen und behält ihren Ausschnitt",

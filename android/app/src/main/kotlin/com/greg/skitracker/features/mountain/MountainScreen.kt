@@ -189,7 +189,7 @@ import com.greg.skitracker.features.map.SunTimePanel
 import com.greg.skitracker.features.map.SunUpdates
 import com.greg.skitracker.features.map.rememberMyLocation
 import com.greg.skitracker.features.map.rememberSunOverlay
-import com.greg.skitracker.features.profile.AvatarSticker
+import com.greg.skitracker.features.profile.RiderAvatar
 import com.greg.skitracker.features.ratings.RatingText
 import com.greg.skitracker.features.weather.WeatherCard
 import kotlin.math.roundToInt
@@ -301,7 +301,7 @@ private fun OverviewPage(resort: Resort, totals: SeasonTotals?) {
             pins.firstOrNull()?.let { pin ->
                 AppCard(padding = Spacing.m, onClick = { c.router.tab = AppTab.Today }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                        AvatarSticker(pin.initial, pin.color, 40.dp)
+                        RiderAvatar(pin.id, pin.initial, pin.color, 40.dp)
                         Column(Modifier.weight(1f)) {
                             Text("${pin.name} ist gerade am Berg", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
                             Text(pin.detail, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary, maxLines = 1)
@@ -478,7 +478,7 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
             HorizontalDivider(color = AppColors.stroke)
             LinkRow("Pisten vergleichen", "Die steilsten, die längsten und die ohne Flachstück", Icons.Filled.Straighten) { nav.push(Screen.PisteCompare) }
             HorizontalDivider(color = AppColors.stroke)
-            LinkRow("Bewertungen und Tipps", "Die besten Pisten und Tipps deiner Crew", Icons.Filled.Star) { nav.push(Screen.CrewRatings) }
+            LinkRow("Bewertungen und Tipps", "Die besten Pisten und Tipps deiner Freunde", Icons.Filled.Star) { nav.push(Screen.CrewRatings) }
         }
         SecondaryButton("Sammlung und Abzeichen", Modifier.fillMaxWidth(), Icons.Filled.Hexagon) { nav.push(Screen.PisteCollection) }
         val levels = col.levels.map { it.level }

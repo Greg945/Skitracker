@@ -173,7 +173,7 @@ fun CoachClipScreen(id: String) {
     )
 }
 
-/** Clip geht von selbst über die Crew: Stand, oder nachträglich jemanden wählen. */
+/** Clip geht von selbst an einen Freund: Stand, oder nachträglich jemanden wählen. */
 @Composable
 private fun DeliveryCard(entry: CoachEntry, exchange: ClipExchange.State, friends: List<CrewMember>, onSend: () -> Unit, onRetry: () -> Unit) {
     val d = entry.delivery
@@ -202,10 +202,10 @@ private fun DeliveryCard(entry: CoachEntry, exchange: ClipExchange.State, friend
             else -> Note(
                 when (exchange.waitingFor) {
                     ClipPost.Problem.OFFLINE -> "Gerade kein Netz. Es geht von selbst weiter."
-                    ClipPost.Problem.UNSUPPORTED -> "Der Crew-Server kann noch keine Clips. Es geht von selbst weiter, sobald er aktualisiert ist. Bis dahin kannst du den Clip oben teilen."
-                    ClipPost.Problem.FULL -> "Auf dem Crew-Server warten zu viele Clips. Es geht weiter, sobald deine Freunde ihre abgeholt haben."
+                    ClipPost.Problem.UNSUPPORTED -> "Der Server kann noch keine Clips. Es geht von selbst weiter, sobald er aktualisiert ist. Bis dahin kannst du den Clip oben teilen."
+                    ClipPost.Problem.FULL -> "Auf dem Server warten zu viele Clips. Es geht weiter, sobald deine Freunde ihre abgeholt haben."
                     null -> "Gleich geht es los."
-                    else -> "Der Crew-Server antwortet gerade nicht richtig. Es wird von selbst weiter versucht."
+                    else -> "Der Server antwortet gerade nicht richtig. Es wird von selbst weiter versucht."
                 },
             )
         }

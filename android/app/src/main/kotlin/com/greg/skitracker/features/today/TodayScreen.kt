@@ -497,12 +497,12 @@ private fun urgentNotes(live: TrackingSession.Live, resortError: String?, wayHom
     val context = LocalContext.current
     val c = context.container
     val wayHome by c.wayHome.state.collectAsState()
-    val crewFalls = com.greg.skitracker.features.crew.crewFallNotes()
+    val friendFalls = com.greg.skitracker.features.crew.friendFallNotes()
     val source by c.settings.source.collectAsState()
     val problem = if (source.replayFileName != null) null else locationProblem(context, live.isRecording)
     val notes = mutableListOf<@Composable () -> Unit>()
 
-    notes += crewFalls
+    notes += friendFalls
     problem?.let { text ->
         notes += {
             Box(Modifier.pressable {

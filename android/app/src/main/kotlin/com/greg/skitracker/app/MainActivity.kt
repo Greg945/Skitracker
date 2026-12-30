@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
                 if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) intent.data?.let { openClip(it) }
             } else if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 && container.crewLive.open(intent.dataString ?: "")) {
                 container.router.tab = AppTab.Profile
-                container.router.profilePage = ProfilePage.CREW
+                container.router.profilePage = ProfilePage.FRIENDS
             }
             ACTION_OPEN_CLIP -> container.router.openedClip = intent.getStringExtra(com.greg.skitracker.services.Notifications.EXTRA_CLIP)
             ACTION_START_DAY -> requestStart()
@@ -138,8 +138,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Wer in einer Crew ist, teilt mit offener Karte auch ohne laufenden Skitag seine Position. */
-    fun requestLocationForCrew() {
+    /** Wer Freunde hat, teilt mit offener Karte auch ohne laufenden Skitag seine Position. */
+    fun requestLocationForFriends() {
         if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
             permissionRequest.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }

@@ -42,13 +42,16 @@ class LiveCrewTest {
     fun newestMeetingPointWinsAndExpires() {
         val a = CrewMeetingPoint.set(1000.0, GeoPoint(47.0, 10.3), "Pardatschgrat")
         val b = CrewMeetingPoint.set(2000.0, GeoPoint(47.01, 10.29), "Idalp", at = 5000.0)
-        assertEquals(b, CrewMeetingPoint.current(listOf(a, b), 3000.0))
-        // Ein neuerer, leerer Eintrag hebt ihn auf
+        assertEquals(b, CrewMeetingPoint.current(a, listOf(b), 3000.0))
+        assertEquals(b, CrewMeetingPoint.current(b, listOf(a), 3000.0))
+        // Hebt ein Freund seinen auf, bleiben die der anderen; hebe ich auf, sind die älteren bei mir weg, neuere nicht
         val cleared = CrewMeetingPoint.set(2500.0, null, "")
-        assertNull(CrewMeetingPoint.current(listOf(a, b, cleared), 3000.0))
+        assertEquals(b, CrewMeetingPoint.current(null, listOf(a, b, cleared), 3000.0))
+        assertNull(CrewMeetingPoint.current(cleared, listOf(a, b), 3000.0))
+        assertEquals("Neu", CrewMeetingPoint.current(cleared, listOf(CrewMeetingPoint.set(2600.0, a.point, "Neu")), 3000.0)?.title)
         // Nach 10 h (ab der ausgemachten Uhrzeit) ist er weg
-        assertNotNull(CrewMeetingPoint.current(listOf(b), 5000.0 + 9 * 3600))
-        assertNull(CrewMeetingPoint.current(listOf(b), 5000.0 + 10 * 3600))
+        assertNotNull(CrewMeetingPoint.current(b, emptyList(), 5000.0 + 9 * 3600))
+        assertNull(CrewMeetingPoint.current(b, emptyList(), 5000.0 + 10 * 3600))
         assertEquals(40, CrewMeetingPoint.set(0.0, GeoPoint(47.0, 10.0), "x".repeat(80)).title.length)
     }
 
@@ -66,7 +69,7 @@ class LiveCrewTest {
     }
 
     @Test
-    fun crewSeesMeetingPointAndFall() = runBlocking {
+    fun friendsSeeMeetingPointAndFall() = runBlocking {
         val server = MemoryCrewServer()
         val greg = live(server, "Greg")
         val anna = live(server, "Anna")
@@ -83,10 +86,20 @@ class LiveCrewTest {
         assertEquals("Greg", anna.state.value.meetingHost?.name)
         assertNull(greg.state.value.meetingHost)
         assertEquals(1, falls)
+        // Anna blendet Gregs Treffpunkt nur bei sich aus, Greg hebt seinen für alle auf
         anna.clearMeetingPoint()
         delay(400)
         greg.sync()
-        assertNull(greg.state.value.meetingPoint)
+        assertNull(anna.state.value.meetingPoint)
+        assertNotNull(greg.state.value.meetingPoint)
+        greg.setMeetingPoint(GeoPoint(46.98, 10.31), "Alp Trida", null)
+        delay(400)
+        anna.sync()
+        assertEquals("Alp Trida", anna.state.value.meetingPoint?.title)
+        greg.clearMeetingPoint()
+        delay(400)
+        anna.sync()
+        assertNull(anna.state.value.meetingPoint)
     }
 
     @Test
@@ -115,7 +128,7 @@ class LiveCrewTest {
         val long = "👨‍👩‍👧‍👦".repeat(40)
         val stats = CrewStats(2026).addingLive(1_797_940_800.0, 999_999, 99_999.0, 99_999_999.0, 33.33)
             .copy(descent = 9_999_999.0, pistes = 999, pisteTotal = 999, longestAirtime = 12.3, maxLean = 88.0)
-        val profile = CrewProfile.of(long, "#0E9F73", CrewMeetingPoint.set(1_797_940_800.0, GeoPoint(46.98, 10.31), long, 1_797_944_400.0), stats)
+        val profile = CrewProfile.of(long, "#0E9F73", CrewMeetingPoint.set(1_797_940_800.0, GeoPoint(46.98, 10.31), long, 1_797_944_400.0), stats, vector.memberID)
         assertTrue(profile.name.toByteArray().size <= 160 && long.startsWith(profile.name))
         val blob = seal.sealProfile(profile, vector.memberID)
         assertTrue(blob.length <= 1400, "${blob.length}")
@@ -135,7 +148,8 @@ class LiveCrewTest {
         var book: RatingBook? = ratings(5, "Traumhaft")
         anna.ownRatings = { book }
         anna.join(greg.makeInvite())
-        val id = anna.state.value.membership!!.memberID
+        val id = anna.state.value.groups.single().membership.memberID
+        greg.sync()
         anna.syncRatings(); greg.syncRatings()
         assertEquals("Traumhaft", greg.state.value.friendRatings[id]?.ratings?.get("piste:1")?.note)
         assertTrue(anna.state.value.friendRatings.isEmpty())
@@ -176,9 +190,9 @@ class LiveCrewTest {
         } finally { dir.deleteRecursively() }
     }
 
-    /** Ohne Netz bewertet: Der nächste Abgleich bringt es nach. Beim Verlassen der Crew verschwinden die der anderen. */
+    /** Ohne Netz bewertet: Der nächste Abgleich bringt es nach. Mit der Freundschaft verschwinden sie. */
     @Test
-    fun ratingsSurviveNoNetworkAndLeaveWithTheCrew() = runBlocking {
+    fun ratingsSurviveNoNetworkAndLeaveWithTheFriend() = runBlocking {
         val server = MemoryCrewServer()
         var clock = 1_797_940_800.0
         val greg = live(server, "Greg")
@@ -191,9 +205,10 @@ class LiveCrewTest {
         clock += 61
         anna.sync()
         delay(300)
+        greg.sync()
         greg.syncRatings()
         assertEquals(1, greg.state.value.friendRatings.size)
-        greg.leave()
+        greg.remove(greg.state.value.friends.single())
         assertTrue(greg.state.value.friendRatings.isEmpty())
     }
 
@@ -202,7 +217,8 @@ class LiveCrewTest {
     fun longestRatingsFitTheServer() = runBlocking {
         val server = MemoryCrewServer()
         val greg = live(server, "Greg")
-        greg.makeInvite()
+        live(server, "Anna").join(greg.makeInvite())
+        greg.sync()
         val big = RatingBook((0 until 400).associate {
             "piste:$it" to PisteRating.of(5, PisteRating.Tag.entries, "👨‍👩‍👧‍👦".repeat(100), 1_797_940_800.0 + it)
         })
@@ -240,7 +256,7 @@ class LiveCrewTest {
         val invite = CrewInvite(m.crewID, m.key, Base64Url.random(16))
         val link = invite.link("https://crew.example")
         assertEquals(invite, CrewInvite.parse(link))
-        assertEquals(invite, CrewInvite.parse("Komm in meine Crew: $link\nBis morgen!"))
+        assertEquals(invite, CrewInvite.parse("Werde mein Freund: $link\nBis morgen!"))
         assertEquals(invite, CrewInvite.parse("skitracker://join#" + link.substringAfter('#')))
         assertNull(CrewInvite.parse(link.dropLast(1)))
         assertNull(CrewInvite.parse(link + "x"))
@@ -282,13 +298,13 @@ class LiveCrewTest {
         val anna = live(server, "Anna")
         val invite = greg.makeInvite()
         anna.join(invite)
+        delay(400)   // nach dem Annehmen gleicht Anna von selbst noch einmal ab
         anna.currentPosition = { spot }
         anna.sync()
         greg.sync()
         val seen = greg.state.value.friends.single()
         assertEquals("Anna", seen.name)
         assertEquals(spot, seen.position)
-        assertTrue(greg.state.value.isOwner && !anna.state.value.isOwner)
         assertEquals("Greg", anna.state.value.friends.single().name)
         assertNull(anna.state.value.friends.single().position)
         // Einladung ist verbraucht
@@ -298,13 +314,11 @@ class LiveCrewTest {
         delay(400)
         greg.sync()
         assertNull(greg.state.value.friends.single().position)
-        // Entfernt: Die App vergisst die Crew
+        // Entfernt: für beide vorbei
         greg.remove(seen)
+        assertTrue(greg.state.value.groups.isEmpty())
         anna.sync()
-        assertFalse(anna.state.value.isMember)
-        assertNotNull(anna.state.value.notice)
-        greg.leave()
-        assertFalse(greg.state.value.isMember)
+        assertTrue(anna.state.value.groups.isEmpty())
     }
 
     @Test
@@ -313,7 +327,7 @@ class LiveCrewTest {
         val greg = live(server, "Greg").apply { currentPosition = { spot } }
         greg.makeInvite()
         greg.sync()
-        for (secret in listOf("Greg", "46.98", greg.state.value.membership!!.key)) assertFalse(secret in server.log)
+        for (secret in listOf("Greg", "46.98", greg.state.value.groups.single().membership.key)) assertFalse(secret in server.log)
     }
 
     @Test
@@ -324,21 +338,22 @@ class LiveCrewTest {
         server.dropAnswer = true
         assertEquals(CrewLive.Problem.OFFLINE, assertFailsWith<CrewLive.Failure> { anna.join(invite) }.problem)
         anna.join(invite)
-        assertTrue(anna.state.value.isMember)
+        assertEquals("Greg", anna.state.value.friends.single().name)
     }
 
     @Test
-    fun unknownAnswersNeverEndTheMembership() = runBlocking {
+    fun unknownAnswersNeverEndAFriendship() = runBlocking {
         val server = MemoryCrewServer()
         val greg = live(server, "Greg")
-        greg.makeInvite()
+        live(server, "Anna").join(greg.makeInvite())
+        greg.sync()
         server.fixed = CrewTransport.Reply(403, "<html>WLAN-Anmeldung</html>")
         greg.sync()
         greg.sync()
-        assertTrue(greg.state.value.isMember && greg.state.value.isOffline)
+        assertTrue(greg.state.value.hasFriends && greg.state.value.isOffline)
         server.fixed = CrewTransport.Reply(200, "<html>WLAN-Anmeldung</html>")
         greg.sync()
-        assertTrue(greg.state.value.isMember)
+        assertTrue(greg.state.value.hasFriends)
     }
 
     @Test
@@ -358,28 +373,191 @@ class LiveCrewTest {
     }
 
     @Test
-    fun staysMemberAfterRestart() = runBlocking {
-        val file = File.createTempFile("crew", ".json").also { it.delete() }
-        try {
-            val server = MemoryCrewServer()
-            val greg = live(server, "Greg", file)
-            greg.makeInvite()
-            greg.setHidden(true)
-            delay(150)
-            val again = live(server, "Greg", file).state.value
-            assertEquals(greg.state.value.membership, again.membership)
-            assertTrue(again.isMember && again.isHidden)
-        } finally {
-            file.delete()
-        }
+    fun keepsFriendsAfterRestart() = withFolder { dir ->
+        val server = MemoryCrewServer()
+        val file = File(dir, "crew-live.json")
+        val greg = live(server, "Greg", file)
+        live(server, "Anna").join(greg.makeInvite())
+        greg.sync()
+        greg.setHidden(true)
+        delay(150)
+        val again = live(server, "Greg", file).state.value
+        assertEquals(greg.state.value.groups, again.groups)
+        assertEquals(greg.state.value.person, again.person)
+        assertTrue(again.isHidden && again.friends.single().name == "Anna")
+    }
+
+    // Freunde statt Crew
+
+    private fun withFolder(test: suspend (File) -> Unit): Unit = runBlocking {
+        val dir = java.nio.file.Files.createTempDirectory("friends").toFile()
+        try { test(dir) } finally { dir.deleteRecursively() }
+    }
+
+    /** Datei, wie sie Versionen mit Crew geschrieben haben. */
+    private fun oldFile(dir: File, name: String, m: CrewMembership, others: List<Pair<CrewMembership, String>>) = File(dir, "$name/crew-live.json").apply {
+        parentFile.mkdirs()
+        val members = (listOf(m to name) + others).joinToString(",") { (x, n) -> """{"id":"${x.memberID}","name":"$n","color":"#0E9F73","isOwner":false}""" }
+        writeText("""{"membership":{"crewID":"${m.crewID}","key":"${m.key}","memberID":"${m.memberID}","secret":"${m.secret}"},"members":[$members],"isHidden":false}""")
+    }
+
+    @Test
+    fun everyFriendshipStandsAlone() = runBlocking {
+        val server = MemoryCrewServer()
+        val greg = live(server, "Greg"); val anna = live(server, "Anna"); val ben = live(server, "Ben")
+        anna.join(greg.makeInvite()); greg.sync()
+        ben.join(greg.makeInvite()); greg.sync()
+        anna.sync(); ben.sync()
+        assertEquals(listOf("Anna", "Ben"), greg.state.value.friends.map { it.name })
+        // Freunde von Greg kennen sich deshalb noch lange nicht
+        assertEquals(listOf("Greg"), anna.state.value.friends.map { it.name })
+        assertEquals(listOf("Greg"), ben.state.value.friends.map { it.name })
+        greg.remove(greg.state.value.friends.first { it.name == "Anna" })
+        anna.sync(); ben.sync()
+        assertFalse(anna.state.value.hasFriends)
+        assertEquals(listOf("Greg"), ben.state.value.friends.map { it.name })
+        assertEquals(listOf("Ben"), greg.state.value.friends.map { it.name })
+    }
+
+    /** Gregs Wunsch vom 30.12.2026: Den gleichen Freund gibt es nicht zweimal. */
+    @Test
+    fun nobodyIsAddedTwice() = runBlocking {
+        val server = MemoryCrewServer()
+        val greg = live(server, "Greg"); val anna = live(server, "Anna")
+        anna.join(greg.makeInvite()); greg.sync()
+        val second = greg.makeInvite()
+        assertEquals(CrewLive.Problem.ALREADY_FRIENDS, assertFailsWith<CrewLive.Failure> { anna.join(second) }.problem)
+        assertEquals(1, anna.state.value.groups.size)
+        greg.sync()
+        assertEquals(listOf("Anna"), greg.state.value.friends.map { it.name })
+        // Der Code ist verbraucht, die Ansicht zeigt einen neuen
+        assertFalse(second.code in greg.state.value.openCodes)
+        assertNotEquals(second.code, greg.makeInvite().code)
+        // In die andere Richtung auch nicht
+        assertEquals(CrewLive.Problem.ALREADY_FRIENDS, assertFailsWith<CrewLive.Failure> { greg.join(anna.makeInvite()) }.problem)
+        // Die eigene Einladung ist keine
+        val own = greg.makeInvite()
+        assertEquals(CrewLive.Problem.OWN_INVITE, assertFailsWith<CrewLive.Failure> { greg.join(own) }.problem)
+        assertTrue(greg.open(own.link()))
+        assertNull(greg.state.value.pendingInvite)
+        assertEquals(CrewLive.Problem.OWN_INVITE.text, greg.state.value.notice)
+    }
+
+    /** Beide scannen gleichzeitig den Code des anderen: zwei Verbindungen, aber jeder sieht den anderen einmal. */
+    @Test
+    fun crossedInvitesShowOneFriend() = runBlocking {
+        val server = MemoryCrewServer()
+        val greg = live(server, "Greg"); val anna = live(server, "Anna")
+        val a = greg.makeInvite(); val b = anna.makeInvite()
+        server.blockSync = true
+        anna.join(a); greg.join(b)
+        server.blockSync = false
+        greg.sync(); anna.sync()
+        assertEquals(listOf("Anna"), greg.state.value.friends.map { it.name })
+        assertEquals(listOf("Greg"), anna.state.value.friends.map { it.name })
+        greg.remove(greg.state.value.friends.single())
+        anna.sync()
+        assertFalse(greg.state.value.hasFriends || anna.state.value.hasFriends)
+    }
+
+    /** Hat die andere Seite die Freundschaft beendet und das hier noch niemand gemerkt, klappt ein Neuanfang trotzdem. */
+    @Test
+    fun removedFriendCanComeBack() = runBlocking {
+        val server = MemoryCrewServer()
+        val greg = live(server, "Greg"); val anna = live(server, "Anna")
+        anna.join(greg.makeInvite()); greg.sync()
+        greg.remove(greg.state.value.friends.single())
+        anna.join(greg.makeInvite())
+        greg.sync()
+        assertEquals(1, anna.state.value.groups.size)
+        assertEquals("Greg", anna.state.value.friends.single().name)
+        assertEquals("Anna", greg.state.value.friends.single().name)
+    }
+
+    @Test
+    fun oldCrewBecomesFriends() = withFolder { dir ->
+        val server = MemoryCrewServer()
+        val g = CrewMembership.founding()
+        val a = CrewMembership.joining(CrewInvite(g.crewID, g.key, "x")); val b = CrewMembership.joining(CrewInvite(g.crewID, g.key, "y"))
+        server.oldCrew(g, a, b)
+        val greg = live(server, "Greg", oldFile(dir, "Greg", g, listOf(a to "Anna", b to "Ben")))
+        val anna = live(server, "Anna", oldFile(dir, "Anna", a, listOf(g to "Greg", b to "Ben")))
+        val ben = live(server, "Ben", oldFile(dir, "Ben", b, listOf(g to "Greg", a to "Anna")))
+        // Sofort da, auch ohne Netz
+        assertEquals(listOf("Anna", "Ben"), greg.state.value.friends.map { it.name })
+        repeat(2) { greg.sync(); anna.sync(); ben.sync() }
+        assertEquals(listOf("Greg", "Ben"), anna.state.value.friends.map { it.name })
+        // Wer schon über die alte Crew befreundet ist, kommt nicht noch einmal dazu
+        assertEquals(CrewLive.Problem.ALREADY_FRIENDS, assertFailsWith<CrewLive.Failure> { anna.join(greg.makeInvite()) }.problem)
+        // Jeder darf eine Freundschaft beenden, nicht nur wer die Crew gegründet hat
+        anna.remove(anna.state.value.friends.first { it.name == "Ben" })
+        greg.sync(); anna.sync(); ben.sync()
+        assertEquals(listOf("Greg"), anna.state.value.friends.map { it.name })
+        assertEquals(listOf("Greg"), ben.state.value.friends.map { it.name })
+        assertEquals(listOf("Anna", "Ben"), greg.state.value.friends.map { it.name })
+        // Neustart mit der neuen Datei
+        assertEquals(listOf("Greg"), live(server, "Anna", File(dir, "Anna/crew-live.json")).state.value.friends.map { it.name })
+    }
+
+    /** Ein nur gezeigter Code bleibt, ein verschickter gehört jemandem; nach einem Tag ist die Einladung weg. */
+    @Test
+    fun invitesAreReusedUntilSharedAndExpire() = runBlocking {
+        val server = MemoryCrewServer()
+        var time = 1_797_940_800.0
+        val greg = live(server, "Greg") { time }.apply { currentPosition = { spot } }
+        val first = greg.makeInvite()
+        assertEquals(first, greg.makeInvite())
+        greg.inviteShared(first.code)
+        delay(100)
+        assertNotEquals(first, greg.makeInvite())
+        assertEquals(2, greg.state.value.groups.size)
+        greg.sync()
+        assertFalse("position" in server.log)   // noch niemand da
+        time += 25 * 3600
+        greg.sync()
+        assertTrue(greg.state.value.groups.isEmpty())
+    }
+
+    @Test
+    fun photosTravelEncryptedAndOnlyOnce() = withFolder { dir ->
+        val server = MemoryCrewServer()
+        val greg = live(server, "Greg"); val anna = live(server, "Anna", File(dir, "crew-live.json"))
+        var photo: SharedPhoto? = SharedPhoto(ByteArray(SharedPhoto.MAX_BYTES) { (it % 251).toByte() })
+        greg.ownPhoto = { photo }
+        anna.join(greg.makeInvite())
+        greg.sync(); delay(200)
+        greg.sync(); delay(200)
+        assertEquals(1, server.photoUploads)
+        assertTrue(server.longestPhoto <= 81_000, "${server.longestPhoto}")
+        anna.isWatching = true
+        anna.sync(); delay(200)
+        val id = anna.state.value.friends.single().id
+        assertTrue(photo!!.jpeg.contentEquals(anna.photoFile(id)!!.readBytes()))
+        assertNotNull(anna.state.value.photoVersion(id))
+        anna.sync(); delay(200)
+        assertEquals(1, server.photoDownloads)
+        photo = null
+        greg.sync(); delay(200)
+        anna.sync(); delay(200)
+        assertNull(anna.state.value.photoVersion(id))
+        assertFalse(anna.photoFile(id)!!.exists())
+        assertNull(anna.photoFile("../crew-live"))
+        anna.isWatching = false
     }
 }
 
 /** Verhält sich wie `server/src/crew.ts`, so weit die App es braucht. */
 private class MemoryCrewServer : CrewTransport {
-    private class Member(val id: String, val auth: String, var profile: String, var position: String? = null, var ratings: String? = null, var version: Long = 0)
+    private class Member(val id: String, val auth: String, var profile: String, var position: String? = null, var ratings: String? = null, var version: Long = 0, var photo: String? = null, var photoVersion: Long = 0)
     private val crews = HashMap<String, MutableList<Member>>()
-    private val codes = HashSet<String>()
+    /** Offene Codes je Gruppe. */
+    private val codes = HashMap<String, String>()
+    private val splits = HashSet<Set<String>>()
+    private val pairs = HashSet<String>()
+    var blockSync = false
+    var photoUploads = 0
+    var photoDownloads = 0
+    var longestPhoto = 0
     var dropAnswer = false
     var fixed: CrewTransport.Reply? = null
     var log = ""
@@ -387,6 +565,10 @@ private class MemoryCrewServer : CrewTransport {
     var ratingCalls = 0
     var ratingUploads = 0
     var longestRatings = 0
+
+    fun oldCrew(vararg all: CrewMembership) {
+        crews[all[0].crewID] = all.mapTo(ArrayList()) { Member(it.memberID, it.authorization, CrewSeal(it).sealProfile(CrewProfile("?"), it.memberID)) }
+    }
 
     override suspend fun send(method: String, path: String, authorization: String, body: String?): CrewTransport.Reply = synchronized(this) {
         log += path + body
@@ -403,17 +585,31 @@ private class MemoryCrewServer : CrewTransport {
         val profile = (input["profile"] as? JsonPrimitive)?.content
         val me = crews[crew]?.firstOrNull { it.auth == auth }
         val action = parts.getOrNull(3) ?: ""
+        if (method == "PUT" && input["pair"]?.jsonPrimitive?.content == "true") pairs += crew
         if (method == "PUT") { crews[crew] = mutableListOf(Member(id, auth, profile!!)); return CrewTransport.Reply(201, "{}") }
         if (action == "join") {
             if (me != null) return CrewTransport.Reply(200, "{}")
-            if (!codes.remove(input["code"]!!.jsonPrimitive.content)) return CrewTransport.Reply(410, """{"error":"invite_expired"}""")
+            if (codes.remove(input["code"]!!.jsonPrimitive.content) == null) return CrewTransport.Reply(410, """{"error":"invite_expired"}""")
+            if (crew in pairs && crews[crew]!!.size >= 2) return CrewTransport.Reply(409, """{"error":"crew_full"}""")
             crews[crew]!! += Member(id, auth, profile!!)
             return CrewTransport.Reply(200, "{}")
         }
         if (me == null) return CrewTransport.Reply(403, """{"error":"not_a_member"}""")
         return when (action) {
-            "invites" -> Base64Url.random(16).let { codes += it; CrewTransport.Reply(201, """{"code":"$it","expiresIn":86400}""") }
+            "invites" -> Base64Url.random(16).let { codes[it] = crew; CrewTransport.Reply(201, """{"code":"$it","expiresIn":86400}""") }
             "members" -> { crews[crew]!!.removeAll { it.id == parts[4] }; CrewTransport.Reply(200, "{}") }
+            "friends" -> { splits += setOf(id, parts[4]); CrewTransport.Reply(200, "{}") }
+            "photos" -> if (method == "GET") {
+                photoDownloads++
+                val m = crews[crew]!!.first { it.id == parts[4] }
+                CrewTransport.Reply(200, """{"photo":"${m.photo}","version":${m.photoVersion}}""")
+            } else {
+                me.photo = input["photo"]!!.let { if (it is JsonNull) null else it.jsonPrimitive.content }
+                me.photoVersion++
+                photoUploads++
+                longestPhoto = maxOf(longestPhoto, me.photo?.length ?: 0)
+                CrewTransport.Reply(200, "{}")
+            }
             "ratings" -> {
                 ratingCalls++
                 input["ratings"]?.let {
@@ -429,17 +625,20 @@ private class MemoryCrewServer : CrewTransport {
                 }.toString())
             }
             else -> {
+                if (blockSync) return CrewTransport.Reply(500, "{}")
                 syncs++
                 if (profile != null) me.profile = profile
                 input["position"]?.let { me.position = if (it is JsonNull) null else it.jsonPrimitive.content }
                 CrewTransport.Reply(200, buildJsonObject {
                     put("watched", false)
+                    put("invites", codes.values.count { it == crew })
                     putJsonArray("members") {
-                        crews[crew]!!.forEachIndexed { i, m ->
+                        crews[crew]!!.filter { setOf(id, it.id) !in splits }.forEachIndexed { i, m ->
                             addJsonObject {
                                 put("id", m.id); put("owner", i == 0); put("profile", m.profile)
                                 put("position", m.position); put("age", if (m.position == null) null else 0)
                                 put("ratings", if (m.ratings == null) null else m.version)
+                                put("photo", if (m.photo == null) null else m.photoVersion)
                             }
                         }
                     }

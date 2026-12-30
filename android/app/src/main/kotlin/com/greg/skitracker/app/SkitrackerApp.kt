@@ -150,18 +150,21 @@ class AppContainer(val context: Context) {
     /** Tab und Unter-Seiten (Bildschirme öffnen einander, z. B. „Route starten“ springt zu Heute). */
     val router = AppRouter()
 
-    /** Crew: dein Profil, Karten deiner Freunde, Beispielfreund. */
+    /** Dein Profil für die Freunde und der Beispielfreund. */
     val crew = CrewStore(File(context.filesDir, "crew.json"), scope)
 
-    /** Dein Profilbild, bleibt auf dem Handy. */
+    /** Dein Profilbild. */
     val profilePhoto = com.greg.skitracker.infrastructure.ProfilePhoto(context, File(context.filesDir, "profile-photo.jpg"), scope)
 
     /** Deine Pisten-Bewertungen. */
     val ratings = RatingStore(File(context.filesDir, "ratings.json"))
 
-    /** Live-Positionen der Crew über den eigenen Server. */
+    /** Freunde und ihre Live-Positionen über den eigenen Server. */
     val crewLive = CrewLive(File(context.filesDir, "crew-live.json"), scope).also { live ->
         live.ownRatings = { ratings.shared }
+        live.ownPhoto = { if (crew.state.value.sharesPhoto) profilePhoto.forFriends() else null }
+        profilePhoto.onChanged = { live.profileChanged() }
+        crew.onPhotoChanged = { live.profileChanged() }
         ratings.onChanged = { live.ratingsChanged(); ratingPrompt.ratingsChanged() }
     }
 
@@ -300,7 +303,7 @@ class AppContainer(val context: Context) {
         tracking.onForgottenStop = { if (settings.source.value.replayFileName == null) Notifications.stillRunning(context) }
         tracking.onAutoStop = { reason -> if (settings.source.value.replayFileName == null) Notifications.autoStop(context, reason) }
         navigation.closedGroups = { resortStatus.closedGroups }
-        crewLive.onSynced = { waiting -> coach.crewSynced(waiting) }
+        crewLive.onSynced = { waiting -> coach.friendsSynced(waiting) }
         crewLive.onFriendFall = { friend, time -> Notifications.friendFall(context, friend.name, time) }
         navigation.speak = { text -> voice.say(text) }
         navigation.speakAfter = { text -> voice.say(text, interrupts = false) }
@@ -349,7 +352,7 @@ class AppContainer(val context: Context) {
 
     fun freeStorage(): Long? = runCatching { context.filesDir.usableSpace }.getOrNull()?.takeIf { it > 0 }
 
-    /** Eigener Standort und Anschluss der Live-Crew. */
+    /** Eigener Standort für die Freunde. */
     val crewLocation = CrewLocation(context, crew, crewLive, tracking) { settings.source.value.replayFileName != null }.also {
         val crewTick = tracking.onHeartbeat
         tracking.onHeartbeat = {
@@ -462,7 +465,7 @@ class AppContainer(val context: Context) {
         scope.launch { cleanRawData() }
         // Navigationsnetz und Beispielfreund im Hintergrund vorbereiten (offline).
         defaultResort?.let { r -> scope.launch { runCatching { crew.prepareDemo(navigation.prepare(r), r) } } }
-        // Eigene Werte für das Crew-Profil: nach dem Start und bei jeder Änderung der Skitage (Ende, Korrektur, Löschen).
+        // Eigene Werte für das Profil bei den Freunden: nach dem Start und bei jeder Änderung der Skitage (Ende, Korrektur, Löschen).
         scope.launch {
             store.days.map { days -> days.filter { !it.isActive }.map { Triple(it.id, it.segmentsVersion, it.edits) } }
                 .distinctUntilChanged().collectLatest { delay(1500); runCatching { refreshCrewStats() } }
@@ -527,8 +530,8 @@ class AppContainer(val context: Context) {
 
 /** App kommt in den Vordergrund: bei „Fusion nur beim Laden“ fehlende Abfahrten nachrechnen. */
 fun AppContainer.appBecameActive() {
-    // Hat jemand einen Clip geschickt oder wartet noch einer? Nur mit Crew, sonst geht nichts ins Netz.
-    if (crewLive.state.value.isMember) coach.exchangeClips()
+    // Hat jemand einen Clip geschickt oder wartet noch einer? Nur mit Freunden, sonst geht nichts ins Netz.
+    if (crewLive.state.value.hasFriends) coach.exchangeClips()
     // „Heute“ bleibt offen liegen: Ohne das bliebe der Stand der Lifte der vom ersten Öffnen (höchstens alle 15 min).
     if (router.tab == AppTab.Today || navigation.state.value.isActive) scope.launch { resortStatus.refresh() }
     val plan = settings.power.value.plan()

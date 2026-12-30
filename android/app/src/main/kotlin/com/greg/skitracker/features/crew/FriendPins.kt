@@ -10,7 +10,7 @@ import com.greg.skitracker.core.map.FriendPin
 import com.greg.skitracker.designsystem.Format
 
 /**
- * Alle Freunde mit bekannter Position: deine Live-Crew und der Beispielfreund.
+ * Alle Freunde mit bekannter Position, auch der Beispielfreund.
  * [onMountain]: nur, wer gerade wirklich im Skigebiet ist (nicht daheim, nicht von heute früh).
  */
 /** Kennung des Treffpunkts unter den Pins. */
@@ -33,7 +33,7 @@ fun rememberFriendPins(onMountain: Boolean = false): List<FriendPin> {
             val at = m.at?.let { " um ${Format.time(it)}" } ?: ""
             add(FriendPin(MEET_ID, "⚑", m.title.ifBlank { "Treffpunkt" }, p, "#14284F", "Treffpunkt$at"))
         }
-        demo?.takeIf { c.crew.showsDemo(live.isMember) }?.let { p ->
+        demo?.takeIf { c.crew.showsDemo(live.hasFriends) }?.let { p ->
             val detail = if (p.onLift) "im Lift ${p.title}" else "${p.title} · ${Format.speed(p.speed)}"
             add(FriendPin(DemoFriend.DEMO_ID, "A", "Alex", p.point, "#7A5CFF", detail))
         }

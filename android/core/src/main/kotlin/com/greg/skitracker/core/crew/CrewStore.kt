@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
- * Dein Teil der Crew (wie `CrewStore.swift`): Name, Farbe, eigene Werte für dein Profil und der Beispielfreund „Alex“,
+ * Du für deine Freunde (wie `CrewStore.swift`): Name, Farbe, eigene Werte für dein Profil und der Beispielfreund „Alex“,
  * der live mitfährt. Freunde kommen aus [CrewLive]. Gespeichert als `crew.json`.
  */
 class CrewStore(private val file: File?, private val scope: CoroutineScope, private val now: () -> Double = { System.currentTimeMillis() / 1000.0 }) {
@@ -24,12 +24,14 @@ class CrewStore(private val file: File?, private val scope: CoroutineScope, priv
         val myName: String = "Ich",
         val myColor: String = PALETTE[0],
         val showDemoFriend: Boolean = true,
-        /** Bewusst gewählt: Beispielfreund an oder aus. null = von selbst (an, bis man in einer echten Crew ist). */
+        /** Bewusst gewählt: Beispielfreund an oder aus. null = von selbst (an, bis man echte Freunde hat). */
         val demoChoice: Boolean? = null,
         /** Deine Werte aus gespeicherten Skitagen, gemerkt für Abgleiche gleich nach dem Start. */
         val stats: CrewStats? = null,
-        /** Ob deine Crew deine Werte sieht. */
+        /** Ob deine Freunde deine Werte sehen. */
         val sharesStats: Boolean = true,
+        /** Ob deine Freunde dein Profilbild sehen. */
+        val sharesPhoto: Boolean = true,
     )
 
     private val _state = MutableStateFlow(load())
@@ -47,6 +49,8 @@ class CrewStore(private val file: File?, private val scope: CoroutineScope, priv
     var onShownChanged: (() -> Unit)? = null
     /** Name, Farbe oder eigene Werte geändert. */
     var onProfileChanged: (() -> Unit)? = null
+    /** Teilen des Profilbilds umgeschaltet. */
+    var onPhotoChanged: (() -> Unit)? = null
 
     private fun load(): State {
         val f = file ?: return State()
@@ -73,8 +77,8 @@ class CrewStore(private val file: File?, private val scope: CoroutineScope, priv
     fun setColor(color: String) { update { it.copy(myColor = color) }; onProfileChanged?.invoke() }
     fun setShowDemoFriend(on: Boolean) = update { it.copy(showDemoFriend = on, demoChoice = on) }
 
-    /** Ob der Beispielfreund mitfährt: wie gewählt, sonst nur ohne echte Crew (wie iOS 4.0). */
-    fun showsDemo(inLiveCrew: Boolean): Boolean = _state.value.demoChoice ?: !inLiveCrew
+    /** Ob der Beispielfreund mitfährt: wie gewählt, sonst nur ohne echte Freunde (wie iOS 4.0). */
+    fun showsDemo(hasFriends: Boolean): Boolean = _state.value.demoChoice ?: !hasFriends
 
     fun setStats(stats: CrewStats?) {
         if (stats == _state.value.stats) return
@@ -83,6 +87,8 @@ class CrewStore(private val file: File?, private val scope: CoroutineScope, priv
     }
 
     fun setSharesStats(on: Boolean) { update { it.copy(sharesStats = on) }; onProfileChanged?.invoke() }
+
+    fun setSharesPhoto(on: Boolean) { update { it.copy(sharesPhoto = on) }; onPhotoChanged?.invoke() }
 
     /** Beispielfreund für ein Skigebiet aufbauen (Routenplanung, im Hintergrund aufrufen). */
     fun prepareDemo(network: SkiNetwork, resort: Resort) {

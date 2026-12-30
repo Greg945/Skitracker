@@ -50,7 +50,7 @@ Plant eine Route zu einem Lift oder einer Piste („Turn-by-turn“ wie bei Niev
   die Runde nur die Abschnitte, die zum Können passen; vorher zählte nur die Farbe des ersten, und „Nur blau“ konnte über Rot oder Schwarz führen.
 - **Schnellste neue Piste** (Berg → Pisten & Lifte): seit iOS 4.24 nach Fahrzeit statt nach Luftlinie und passend zum Können.
 - **Von der Karte aus** (seit 4.89): Piste, Lift, Restaurant oder WC antippen → „Hierhin navigieren“ (`map.md`, `element-detail.md`).
-- **Weitere Ziele** (seit iOS 4.0): Freund auf der Karte, Treffpunkt der Crew, Heimweg. Ziel abseits der Piste = nächste
+- **Weitere Ziele** (seit iOS 4.0): Freund auf der Karte, Treffpunkt der Freunde, Heimweg. Ziel abseits der Piste = nächste
   Stelle im Netz.
 - Geschlossene Pisten und Lifte (`resort-status.md`) werden umfahren, solange der Stand frisch ist. Schließt unterwegs etwas auf der weiteren Route (seit
   4.65), wird sofort neu geplant (im Lift erst nach dem Aussteigen) und angesagt: „Idjochbahn ist zu. Neue Route.“ Gibt es keinen anderen Weg,

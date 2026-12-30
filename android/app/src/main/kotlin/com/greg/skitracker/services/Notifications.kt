@@ -71,7 +71,7 @@ object Notifications {
 
     fun clearFall(context: Context) = NotificationManagerCompat.from(context).cancel(FALL_ID)
 
-    /** Ein Freund aus der Crew hat abrupt angehalten und antwortet nicht. */
+    /** Ein Freund hat abrupt angehalten und antwortet nicht. */
     @SuppressLint("MissingPermission")
     fun friendFall(context: Context, name: String, time: Double) {
         if (!allowed(context)) return
@@ -89,7 +89,7 @@ object Notifications {
         NotificationManagerCompat.from(context).notify(FRIEND_FALL_ID + name.hashCode() % 1000, n)
     }
 
-    /** Ein Freund hat dich gefilmt, der Clip ist über die Crew angekommen. */
+    /** Ein Freund hat dich gefilmt, der Clip ist angekommen. */
     @SuppressLint("MissingPermission")
     fun clip(context: Context, id: String, name: String?) {
         if (!allowed(context)) return

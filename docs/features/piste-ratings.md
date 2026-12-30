@@ -3,7 +3,7 @@
 **Stand:** iOS ✅ seit 4.82 (Build 122), Frage gleich nach der Abfahrt seit 4.83 · Android ✅ seit 4.82 (Build 122), Frage nach der Abfahrt seit 4.83
 
 ## Was es tut
-Pisten Sterne geben, dazu Eigenschaften und einen Kommentar, und sehen, was die eigene Crew sagt. Daraus entstehen eine
+Pisten Sterne geben, dazu Eigenschaften und einen Kommentar, und sehen, was die eigenen Freunde sagen. Daraus entstehen eine
 Bestenliste, Tipps für neue Pisten und der Zustand von heute.
 
 ## Verhalten
@@ -29,14 +29,14 @@ Bestenliste, Tipps für neue Pisten und der Zustand von heute.
   - *Von dir:* die eigenen.
 - **Profil eines Freunds:** „Lieblingspisten“, höchstens 5 mit mindestens 4 Sternen.
 - **Beispielfreund Alex** (Gregs Wunsch vom 25.12.2026) hat 12 erfundene Bewertungen, überall als „Beispiel“ gekennzeichnet. Sie zählen im Schnitt
-  mit, solange er mitfährt (von selbst aus, sobald man in einer echten Crew ist). Einen Zustand meldet er nie.
-- **Teilen:** in einer Crew automatisch, Schalter **„Meine Bewertungen zeigen“** (Profil → Crew, Standard an). Ausschalten löscht sie auch
+  mit, solange er mitfährt (von selbst aus, sobald man echte Freunde hat). Einen Zustand meldet er nie.
+- **Teilen:** mit allen Freunden automatisch, Schalter **„Meine Bewertungen zeigen“** (Profil → Freunde, Standard an). Ausschalten löscht sie auch
   auf dem Server. Verschlüsselt wie das Profil (`../formats.md`). „Unsichtbar“ betrifft nur die Position.
-- **Abgleich:** eigene Änderungen 1,5 s nach dem letzten Tipp; ohne Netz mit dem nächsten Crew-Abgleich. Die der anderen beim Öffnen einer Ansicht
+- **Abgleich:** eigene Änderungen 1,5 s nach dem letzten Tipp; ohne Netz mit dem nächsten Abgleich. Die der anderen beim Öffnen einer Ansicht
   mit Bewertungen (höchstens jede Minute) und wenn der normale Abgleich bei sichtbaren Freunden einen neuen Stand meldet. Dabei geht nie
   eine Position mit. Der letzte Stand ist offline da.
-- Crew verlassen oder gewechselt: Die Bewertungen der anderen verschwinden, die eigenen bleiben.
-- Ohne Crew funktioniert alles nur mit den eigenen Sternen, ohne Netz.
+- Freund entfernt: Seine Bewertungen verschwinden, die eigenen bleiben.
+- Ohne Freunde funktioniert alles nur mit den eigenen Sternen, ohne Netz.
 - **Backup:** Die eigenen sind dabei; beim Einspielen gilt je Piste die neuere.
 
 ## Referenz-Code

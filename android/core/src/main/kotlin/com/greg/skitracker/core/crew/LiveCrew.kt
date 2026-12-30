@@ -15,7 +15,8 @@ import kotlin.math.pow
 import kotlin.math.round
 
 /**
- * Live-Crew: Freunde, die ihre Position teilen (wie `LiveCrew.swift`). Alles, was der Server bekommt, ist hier schon
+ * Freunde, die ihre Position teilen (wie `LiveCrew.swift`). Auf dem Server und in den Klassennamen heißt eine Verbindung weiter „Crew“,
+ * in der App gibt es nur Freunde. Alles, was der Server bekommt, ist hier schon
  * verschlüsselt. Format und Ablauf: `docs/formats.md`, `docs/features/live-crew.md`.
  */
 object CrewServer {
@@ -69,18 +70,20 @@ data class CrewInvite(val crewID: String, val key: String, val code: String) {
 data class CrewProfile(
     val name: String,
     val color: String = "#3A5BF0",
-    /** Von diesem Mitglied gesetzter Treffpunkt. In der Crew gilt der zuletzt gesetzte. */
+    /** Von diesem Mitglied gesetzter Treffpunkt. */
     val meet: CrewMeetingPoint? = null,
     /** Winter- und Tageswerte (seit iOS 4.3); null = nicht geteilt oder ältere Version. */
     val stats: CrewStats? = null,
+    /** Bleibt je Handy gleich: Daran erkennt ein Freund, dass er dich schon hat. Fehlt in älteren Versionen. */
+    val pid: String? = null,
 ) {
     companion object {
         const val MAX_NAME = 40
         /** Ein Familien-Emoji braucht 25 Byte; das ganze verschlüsselte Profil darf beim Server nur 1400 Zeichen haben. */
         const val MAX_NAME_BYTES = 160
 
-        fun of(name: String, color: String, meet: CrewMeetingPoint? = null, stats: CrewStats? = null) =
-            CrewProfile(limit(name.trim(), MAX_NAME).ifEmpty { "?" }, color, meet, stats)
+        fun of(name: String, color: String, meet: CrewMeetingPoint? = null, stats: CrewStats? = null, pid: String? = null) =
+            CrewProfile(limit(name.trim(), MAX_NAME).ifEmpty { "?" }, color, meet, stats, pid?.takeIf { it.length in 1..22 })
 
         /**
          * Höchstens [count] Zeichen (wie Swift: ein Emoji mit allem Drum und Dran zählt als eins) und höchstens
@@ -99,7 +102,7 @@ data class CrewProfile(
     }
 }
 
-/** Treffpunkt der Crew. Steckt verschlüsselt im Profil dessen, der ihn gesetzt hat; der Server merkt nichts davon. */
+/** Treffpunkt. Steckt verschlüsselt im Profil dessen, der ihn gesetzt hat; der Server merkt nichts davon. */
 @Serializable
 data class CrewMeetingPoint(
     /** Wann gesetzt, s seit 1970. Der neueste gilt. */
@@ -128,10 +131,13 @@ data class CrewMeetingPoint(
             CrewProfile.limit(title, MAX_TITLE), at?.let { round(it) },
         )
 
-        /** Der gültige Treffpunkt aus allen, die Mitglieder gesetzt haben. */
-        fun current(all: List<CrewMeetingPoint>, now: Double): CrewMeetingPoint? {
-            val newest = all.maxByOrNull { it.t } ?: return null
-            if (newest.point == null) return null
+        /**
+         * Der neueste gültige Treffpunkt aus deinem und denen deiner Freunde. Hast du deinen danach aufgehoben ([mine] ohne Ort),
+         * bleiben die älteren bei dir weg; was ein Freund aufhebt, gilt nur für seinen eigenen.
+         */
+        fun current(mine: CrewMeetingPoint?, friends: List<CrewMeetingPoint>, now: Double): CrewMeetingPoint? {
+            val newest = (friends + listOfNotNull(mine)).filter { it.point != null }.maxByOrNull { it.t } ?: return null
+            if (mine != null && mine.point == null && newest.t <= mine.t) return null
             val start = max(newest.t, newest.at ?: 0.0)
             return if (now - start < MAX_AGE) newest else null
         }
@@ -192,7 +198,7 @@ class CrewSeal(membership: CrewMembership) {
     fun sealPosition(p: CrewPosition, member: String) = seal(p, CrewPosition.serializer(), "position", member)
     fun sealRatings(b: RatingBook, member: String) = seal(b, RatingBook.Json, "ratings", member)
     fun openRatings(blob: String, member: String) = open(blob, RatingBook.Json, "ratings", member)
-    fun openProfile(blob: String, member: String) = open(blob, CrewProfile.serializer(), "profile", member)?.let { CrewProfile.of(it.name, it.color, it.meet, it.stats) }
+    fun openProfile(blob: String, member: String) = open(blob, CrewProfile.serializer(), "profile", member)?.let { CrewProfile.of(it.name, it.color, it.meet, it.stats, it.pid) }
     fun openPosition(blob: String, member: String) = open(blob, CrewPosition.serializer(), "position", member)
         ?.takeIf { it.lat in -90.0..90.0 && it.lon in -180.0..180.0 }
 
@@ -202,19 +208,19 @@ class CrewSeal(membership: CrewMembership) {
     }
 }
 
-/** Ein Mitglied der Crew, wie es die App anzeigt. */
+/** Ein Freund (oder du selbst), wie ihn die App anzeigt. */
 @Serializable
 data class CrewMember(
     val id: String,
     val name: String,
     val color: String,
-    /** Hat die Crew gegründet und darf andere entfernen. */
-    val isOwner: Boolean = false,
     val position: CrewPosition? = null,
     /** Wann die Position beim Server ankam (in der Uhr dieses Handys), s. */
     val updated: Double? = null,
     val meet: CrewMeetingPoint? = null,
     val stats: CrewStats? = null,
+    /** Gleich über alle Verbindungen zu dieser Person ([CrewProfile.pid]); null bei älteren Versionen. */
+    val person: String? = null,
 ) {
     /** Sturz, auf dessen „Alles in Ordnung?“ niemand geantwortet hat; alte Meldungen zählen nicht mehr. */
     fun fallTime(now: Double): Double? {

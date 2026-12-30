@@ -71,6 +71,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -135,14 +136,17 @@ import com.greg.skitracker.designsystem.TabOption
 import com.greg.skitracker.designsystem.TileGrid
 import com.greg.skitracker.designsystem.hexColor
 import com.greg.skitracker.designsystem.pressable
-import com.greg.skitracker.features.crew.CrewLiveSection
-import com.greg.skitracker.features.crew.CrewSharingCard
+import com.greg.skitracker.features.crew.FriendsSection
+import com.greg.skitracker.features.crew.FriendSharingCard
 import com.greg.skitracker.features.history.rememberSeasonTotals
 import com.greg.skitracker.features.history.rememberTechniqueTotals
 import com.greg.skitracker.features.history.shortDate
 import com.greg.skitracker.features.settings.SettingsScreen
+import com.greg.skitracker.infrastructure.ProfilePhoto
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.cos
@@ -152,7 +156,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Profil (wie `ProfileView.swift`): du selbst (Avatar, Summen, Bestwerte), deine Crew (Freunde, Rangliste,
+ * Profil (wie `ProfileView.swift`): du selbst (Avatar, Summen, Bestwerte), deine Freunde (Rangliste,
  * Kopf an Kopf), Abzeichen und die Einstellungen, je als Unter-Tab.
  */
 @Composable
@@ -169,13 +173,13 @@ fun ProfileScreen() {
             "Profil", router.profilePage,
             listOf(
                 TabOption(ProfilePage.ME, "Ich", Icons.Filled.Person),
-                TabOption(ProfilePage.CREW, "Crew", Icons.Filled.Groups),
+                TabOption(ProfilePage.FRIENDS, "Freunde", Icons.Filled.Groups),
             ),
             { router.profilePage = it }, subtitle = crew.myName,
         ) { RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) }, size = 40.dp) }
         when (router.profilePage) {
             ProfilePage.ME -> MePage(totals, technique, all.filter { !it.isActive })
-            ProfilePage.CREW -> CrewPage()
+            ProfilePage.FRIENDS -> FriendsPage()
         }
     }
 }
@@ -197,11 +201,17 @@ fun AvatarSticker(initial: String, color: String, size: Dp = 44.dp, ring: Color?
     }
 }
 
-/** Avatar eines Fahrers: bei dir selbst mit deinem Profilbild, sonst mit Anfangsbuchstabe. */
+/** Avatar eines Fahrers mit seinem Profilbild, sonst mit Anfangsbuchstabe. [id] = Freund oder [CrewRider.ME]. */
 @Composable
-internal fun RiderAvatar(rider: CrewRider, size: Dp) {
-    val photo by LocalContext.current.container.profilePhoto.image.collectAsState()
-    AvatarSticker(rider.initial, rider.color, size, photo = photo.takeIf { rider.id == CrewRider.ME })
+fun RiderAvatar(id: String, initial: String, color: String, size: Dp) {
+    val c = LocalContext.current.container
+    val mine by c.profilePhoto.image.collectAsState()
+    val live by c.crewLive.state.collectAsState()
+    val version = live.photoVersion(id)
+    val photo by produceState<ImageBitmap?>(null, id, version) {
+        value = if (version == null) null else withContext(Dispatchers.IO) { c.crewLive.photoFile(id)?.let(ProfilePhoto::decode) }
+    }
+    AvatarSticker(initial, color, size, photo = if (id == CrewRider.ME) mine else photo)
 }
 
 /** Dein großer Avatar: Antippen wählt ein Bild aus der Galerie (System-Auswahl, ohne Berechtigung). */
@@ -319,10 +329,10 @@ private fun MePage(totals: SeasonTotals?, technique: TechniqueTotals?, allDays: 
     }
 }
 
-// MARK: Crew
+// MARK: Freunde
 
 @Composable
-private fun CrewPage() {
+private fun FriendsPage() {
     val c = LocalContext.current.container
     val nav = navigator
     val crew by c.crew.state.collectAsState()
@@ -335,11 +345,11 @@ private fun CrewPage() {
     val me = rememberCrewMe()
     val riders = rememberCrewRiders()
     PageScroll {
-        CrewLiveSection()
+        FriendsSection()
         CrewRanking.ahead(me, riders).firstOrNull()?.let { ahead ->
             AppCard(padding = Spacing.m, fill = AppColors.markerSoft, onClick = { nav.push(Screen.FriendProfile(ahead.id)) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                    AvatarSticker(ahead.initial, ahead.color, 40.dp)
+                    RiderAvatar(ahead.id, ahead.initial, ahead.color, 40.dp)
                     Column(Modifier.weight(1f)) {
                         Text("${ahead.name} hat dich überholt", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.ink)
                         Text("${percent(ahead.stats?.completion ?: 0.0)} gegen deine ${percent(me.stats?.completion ?: 0.0)} der Pisten", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.ink.copy(alpha = 0.7f))
@@ -379,7 +389,7 @@ private fun CrewPage() {
                 }
             }
         }
-        CrewSharingCard()
+        FriendSharingCard()
     }
 }
 
@@ -408,13 +418,13 @@ internal fun HeadToHeadCard(me: CrewRider, mine: CrewStats, friend: CrewRider, t
     AppCard {
         Text("Kopf an Kopf", style = AppText.eyebrow, color = AppColors.textSecondary)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RiderAvatar(me, 40.dp)
+            RiderAvatar(me.id, me.initial, me.color, 40.dp)
             Text("Du", Modifier.padding(start = Spacing.s), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
             Spacer(Modifier.weight(1f))
             Text("${h2h.myScore} – ${h2h.theirScore}", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary)
             Spacer(Modifier.weight(1f))
             Text(friend.name, Modifier.padding(end = Spacing.s), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-            AvatarSticker(friend.initial, friend.color, 40.dp)
+            RiderAvatar(friend.id, friend.initial, friend.color, 40.dp)
         }
         for (row in h2h.rows) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -456,7 +466,7 @@ private fun LeaderboardCard(entries: List<CrewRider>, meID: String, metric: Head
                         .border(1.5.dp, AppColors.outline, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) { Text("${i + 1}", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = if (i == 1) AppColors.onAccent else AppColors.ink) }
-                RiderAvatar(card, 30.dp)
+                RiderAvatar(card.id, card.initial, card.color, 30.dp)
                 Text(if (card.id == meID) "Du" else card.name, Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
                 Text(metric.format(CrewRanking.value(card.stats!!, metric)), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary)
             }

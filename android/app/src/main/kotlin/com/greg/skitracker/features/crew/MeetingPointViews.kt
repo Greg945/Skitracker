@@ -49,7 +49,7 @@ import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** Treffpunkt der Crew: anzeigen, hinführen, setzen oder aufheben. */
+/** Treffpunkt mit den Freunden: anzeigen, hinführen, setzen oder aufheben. */
 @Composable
 fun MeetingPointCard() {
     val c = LocalContext.current.container
@@ -66,7 +66,7 @@ fun MeetingPointCard() {
             }
             SecondaryButton("Ändern", Modifier.weight(1f)) { choosing = true }
         }
-        SecondaryButton("Treffpunkt aufheben", Modifier.fillMaxWidth(), tint = AppColors.danger) { c.crewLive.clearMeetingPoint() }
+        SecondaryButton(if (live.meetingHost == null) "Treffpunkt aufheben" else "Bei mir ausblenden", Modifier.fillMaxWidth(), tint = AppColors.danger) { c.crewLive.clearMeetingPoint() }
     }
     if (choosing) MeetingPointPicker { choosing = false }
 }
@@ -150,12 +150,12 @@ private fun MeetingPointPicker(onDismiss: () -> Unit) {
     )
 }
 
-/** Hinweise aus der Crew für „Heute“: ein Freund antwortet nicht nach einem Sturz. */
+/** Hinweise von Freunden für „Heute“: ein Freund antwortet nicht nach einem Sturz. */
 @Composable
-fun crewFallNotes(): List<@Composable () -> Unit> {
+fun friendFallNotes(): List<@Composable () -> Unit> {
     val c = LocalContext.current.container
     val live by c.crewLive.state.collectAsState()
-    if (!live.isMember) return emptyList()
+    if (!live.hasFriends) return emptyList()
     return live.friends.mapNotNull { f ->
         val t = f.fallTime(live.clock) ?: return@mapNotNull null
         @Composable {
@@ -166,12 +166,12 @@ fun crewFallNotes(): List<@Composable () -> Unit> {
     }
 }
 
-/** Der Treffpunkt der Crew als Hinweis; Antippen führt hin. */
+/** Der Treffpunkt als Hinweis; Antippen führt hin. */
 @Composable
 fun meetingPointNote(): (@Composable () -> Unit)? {
     val c = LocalContext.current.container
     val live by c.crewLive.state.collectAsState()
-    val m = live.meetingPoint?.takeIf { live.isMember } ?: return null
+    val m = live.meetingPoint?.takeIf { live.hasFriends } ?: return null
     val text = "Treffpunkt: ${m.title.ifBlank { "Treffpunkt" }}" + (m.at?.let { " um ${Format.time(it)}" } ?: "") + " · hinführen"
     return {
         Banner(text, AppColors.accentText, Icons.Filled.Schedule) {

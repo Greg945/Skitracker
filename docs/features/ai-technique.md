@@ -13,17 +13,17 @@ und zeigt, was schon klappt, was man verbessern kann und welche Übung dazu pass
   Neu nach 5 min, gültig 24 h. Ohne Abgleich geht alles weiter, mit Hinweis.
 - **Filmen:** Kamera hinten, 1080p, 8 Mbit/s, **ohne Ton**, höchstens 60 s, mindestens 1 s, Zoom mit zwei Fingern (iOS höchstens 10-fach).
   Beginn = kleinster Wert von „jetzt minus schon aufgenommene Zeit“ (`StartEstimator`). Der Standort der Kamera kommt nur dazu, wenn er auf 30 m stimmt.
-- **Freund auswählen** (iOS seit 4.99, Android seit 143.8, Gregs Wunsch vom 29.12.2026): Sind Freunde in der Crew, stehen sie auf der Seite unter „Wen filmst du?“.
+- **Freund auswählen** (iOS seit 4.99, Android seit 143.8, Gregs Wunsch vom 29.12.2026): Hast du Freunde hinzugefügt, stehen sie auf der Seite unter „Wen filmst du?“.
   Antippen öffnet gleich die Kamera. „Jemand anderen filmen“ filmt ohne Empfänger; auf der Clip-Seite lässt sich ein Freund nachträglich oder neu wählen.
 - **Clip geht von selbst an den Freund:** Nach dem Filmen wird das Video auf 720p verkleinert und Ende-zu-Ende verschlüsselt über den Crew-Server geschickt
   (`../formats.md`, „Clips“), höchstens 64 MiB. Clip-Seite und Liste zeigen den Stand (geht gerade in %, wartet, geschickt, nicht verschickt mit Grund).
   Bricht das Netz ab, geht es beim fehlenden Stück weiter: von selbst nach 30 s, dann immer seltener bis 10 min, dazu beim Öffnen der App oder der Seite.
   Löscht man den Clip oder wählt jemand anderen, wird der halbe auf dem Server entfernt.
-- **Ankommen:** Die App sieht nach, wenn sie oder die Seite geöffnet wird, und nach jedem Abgleich der Crew (also auch in der Tasche, solange der Skitag läuft).
+- **Ankommen:** Die App sieht nach, wenn sie oder die Seite geöffnet wird, und nach jedem Abgleich mit den Freunden (also auch in der Tasche, solange der Skitag läuft).
   Der Clip lädt von selbst, die eigene Uhr wird dabei verglichen, dann kommt „<Name> hat dich gefilmt“. Danach löscht ihn der Server, sonst nach 7 Tagen.
   Die Auswertung startet nicht von selbst. „Geschickt“ heißt: liegt vollständig auf dem Server, nicht: schon angekommen.
 - **Alter Crew-Server ohne Clips:** Der Clip wartet auf dem Handy, bis der Server aktualisiert ist. Teilen als Datei geht weiter.
-- **Clip von Hand weitergeben** (ohne gemeinsame Crew): Teilen-Menü als Datei `.skiclip` (`../formats.md`). Als normales Video verschickt, geht die Startzeit verloren.
+- **Clip von Hand weitergeben** (ohne Freundschaft): Teilen-Menü als Datei `.skiclip` (`../formats.md`). Als normales Video verschickt, geht die Startzeit verloren.
 - **Normales Video** (iOS seit 4.98, Android seit 143.7, Gregs Wunsch): „Normales Video auswählen“ nimmt ein beliebiges Video aus der Mediathek bzw. Galerie,
   ohne zweites Handy und ohne Skitag. Der Ton wird entfernt, von längeren Videos zählt die erste Minute, unter 1 s geht nicht. Standardmäßig gibt es keine Suche nach einer
   Abfahrt, kein Verschieben und keine Messwerte, und nie „Clip schicken“. Gemini bekommt das Video mit eingerechneter Zeit und die Angaben
@@ -46,7 +46,7 @@ und zeigt, was schon klappt, was man verbessern kann und welche Übung dazu pass
   aus dem Snowboard-Kurs, „Stimmt das?“. Eigene Messwerte stehen getrennt darunter.
 - **Schlüssel:** Jeder trägt seinen eigenen Gemini-Schlüssel ein (Google erlaubt ihn erst ab 18). Er liegt nur im Schlüsselbund bzw. Android Keystore,
   nie in Clip, Backup, Protokoll oder Repo.
-- **Netz:** Google nur auf Antippen, der Uhrenvergleich beim Öffnen dieser Seiten und wenn ein Clip ankommt, Clips über den Crew-Server nur mit Crew. Das Video wird bei Google gleich nach der Auswertung gelöscht, auch nach
+- **Netz:** Google nur auf Antippen, der Uhrenvergleich beim Öffnen dieser Seiten und wenn ein Clip ankommt, Clips über den Crew-Server nur mit Freunden. Das Video wird bei Google gleich nach der Auswertung gelöscht, auch nach
   „Abbrechen“; klappt das nicht, löscht Google es nach 48 h.
 - **Speicher:** Clips liegen im privaten Ordner der App, nicht im Backup der Skitage.
 

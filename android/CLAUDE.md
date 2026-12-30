@@ -59,6 +59,9 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   GitHub baut und veröffentlicht `assembleRelease` (vorher Debug, das ist langsamer), ohne R8, mit demselben Schlüssel.
 - 30.12.2026: **Überschriften ohne Strich und Symbol, eigenes Profilbild** (4.94, Patch 15, gleichzeitig mit iOS 5.01): `infrastructure/ProfilePhoto.kt`,
   Avatar von dir selbst immer über `RiderAvatar`. In der Cloud gebaut, noch auf keinem Handy angesehen.
+- 30.12.2026: **Freunde statt Crews** (4.94 Build 143.16, gleichzeitig mit iOS 5.02, `../docs/features/live-crew.md`). Jede Freundschaft ist auf dem Server eine eigene
+  „Crew“ mit zwei Mitgliedern; `CrewLive` hält alle Verbindungen und liefert eine Freundesliste ohne Doppelte (`pid`). Die alte Mitgliedschaft wird beim ersten Start
+  übernommen. Im Code heißt es weiter `Crew…`, sichtbar überall „Freunde“. `:core`-Tests grün, dazu gegen den echten Server-Code; noch nicht am Gerät.
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 
@@ -127,8 +130,8 @@ app/    com.greg.skitracker.app            Einstieg (SkitrackerApp/AppContainer)
 
 ## Rahmenbedingungen
 
-- Wie iOS: **komplett offline**, Akku zuerst, Daten nur lokal, Tracking startet von Hand. Einzige Ausnahme: die Live-Crew
-  (Gregs Wunsch 22.12.2026) schickt die Position verschlüsselt an den eigenen Server, `../docs/features/live-crew.md`.
+- Wie iOS: **komplett offline**, Akku zuerst, Daten nur lokal, Tracking startet von Hand. Einzige Ausnahme: Mit Freunden
+  (Gregs Wunsch 22.12.2026) schickt die App die Position verschlüsselt an den eigenen Server, `../docs/features/live-crew.md`.
 - Externe Bibliotheken außer AndroidX/Compose und MapLibre **nur nach Rückfrage bei Greg** (insbesondere Google
   Play-Dienste).
 - **Signaturschlüssel**: Updates einer installierten APK gehen nur mit demselben Schlüssel. Der Schlüssel liegt nie

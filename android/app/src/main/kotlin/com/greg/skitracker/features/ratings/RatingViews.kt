@@ -90,7 +90,7 @@ import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.StickerChip
 import com.greg.skitracker.designsystem.pressable
 import com.greg.skitracker.designsystem.sticker
-import com.greg.skitracker.features.profile.AvatarSticker
+import com.greg.skitracker.features.profile.RiderAvatar
 
 // Bausteine
 
@@ -166,14 +166,14 @@ private val PisteReport.Condition.tint: Color
         else -> AppColors.warning
     }
 
-/** Deine Bewertungen und die deiner Crew, dazu die von Alex, solange der Beispielfreund mitfährt. */
+/** Deine Bewertungen und die deiner Freunde, dazu die von Alex, solange der Beispielfreund mitfährt. */
 @Composable
 fun rememberCrewRatings(): CrewRatings {
     val c = LocalContext.current.container
     val own by c.ratings.state.collectAsState()
     val crew by c.crew.state.collectAsState()
     val live by c.crewLive.state.collectAsState()
-    val demo = c.crew.showsDemo(live.isMember)
+    val demo = c.crew.showsDemo(live.hasFriends)
     val friends = live.friends.map { CrewRatings.Rater(it.id, it.name, it.color) }
     return remember(own.book, crew.myName, crew.myColor, friends, live.friendRatings, demo) {
         CrewRatings(buildList {
@@ -193,7 +193,7 @@ fun RefreshRatings() {
 
 // Im Pistenblatt
 
-/** Bewertungen einer Piste (der Schnitt steht im Kopf des Blatts): deine Sterne, was die Crew sagt, und wie sie heute ist. */
+/** Bewertungen einer Piste (der Schnitt steht im Kopf des Blatts): deine Sterne, was deine Freunde sagen, und wie sie heute ist. */
 @Composable
 fun PisteRatingSection(piste: Piste) {
     val c = LocalContext.current.container
@@ -219,8 +219,8 @@ fun PisteRatingSection(piste: Piste) {
             FriendRatingRow(f)
         }
         val note = when {
-            !live.isMember -> if (friends.isEmpty()) "In einer Crew siehst du hier auch, was deine Freunde sagen."
-            else "Alex ist nur ein Beispiel. In einer Crew siehst du hier, was deine Freunde sagen."
+            !live.hasFriends -> if (friends.isEmpty()) "Füge Freunde hinzu, dann siehst du hier auch, was sie sagen."
+            else "Alex ist nur ein Beispiel. Füge Freunde hinzu, dann siehst du hier, was sie sagen."
             friends.isEmpty() -> "Von deinen Freunden hat hier noch niemand bewertet."
             else -> null
         }
@@ -278,7 +278,7 @@ private fun RatingDetails(rating: PisteRating) {
 @Composable
 private fun FriendRatingRow(entry: CrewRatings.Entry) {
     Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        AvatarSticker(entry.rater.initial, entry.rater.color, 32.dp)
+        RiderAvatar(entry.rater.id, entry.rater.initial, entry.rater.color, 32.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 Text(entry.rater.name, Modifier.weight(1f, fill = false), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1)
@@ -388,7 +388,7 @@ fun RatePistesCard(keys: List<String>) {
                 "Alle ${keys.size} zeigen", Modifier.clickable { showsAll = true }.padding(vertical = Spacing.m),
                 fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.accentText,
             )
-            if (live.isMember && own.isShared) Text("Deine Crew sieht deine Sterne.", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+            if (live.hasFriends && own.isShared) Text("Deine Freunde sehen deine Sterne.", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
         }
     }
 }

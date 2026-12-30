@@ -18,16 +18,16 @@ Fragt nach einem möglichen Sturz „Alles in Ordnung?“ und bietet Notrufnumme
   löste dort am echten Gerät praktisch nicht aus. Seit iOS 4.7 meldet das GPS in Fahrt in allen Vorlagen jede Messung.
 - Blatt mit Ort in Worten, Pistenrettung, 112 / 140 / 1414 und Standort teilen (seit iOS 4.9 wie [Notfall](emergency.md)); im Hintergrund als Mitteilung.
 - Fährt man ohne Antwort weiter (über 100 m vom Ort, 5 s lang mindestens 4 m/s), verschwindet der Hinweis von selbst, und
-  die Crew bekommt nichts (seit iOS 4.1, Build 33). Zu Fuß oder im Stand bleibt er stehen.
+  die Freunde bekommen nichts (seit iOS 4.1, Build 33). Zu Fuß oder im Stand bleibt er stehen.
 - Solange der Hinweis ohne Antwort offen ist, endet der Skitag nicht von selbst (seit iOS 4.41 und Android 4.41, höchstens 12 h): Der Auto-Stopp
-  hielt einen Verletzten sonst für jemanden in der Pause, und mit dem Skitag endete auch die Position für die Crew.
-- Die Crew sieht den Ort weiter, solange der Hinweis offen ist (seit iOS 4.42 und Android 4.42), auch wenn stundenlang kein neuer GPS-Punkt kommt:
+  hielt einen Verletzten sonst für jemanden in der Pause, und mit dem Skitag endete auch die Position für die Freunde.
+- Die Freunde sehen den Ort weiter, solange der Hinweis offen ist (seit iOS 4.42 und Android 4.42), auch wenn stundenlang kein neuer GPS-Punkt kommt:
   die letzte Ortung nach dem Sturz mit höchstens ± 30 m, sonst die Sturzstelle. Vorher endete das Teilen nach 2 h im Stillstand, und eine
   Stunde später verschwand der Sturz.
 - Startet iOS die App neu, während der Hinweis offen ist, kommt er mit dem Skitag zurück und die Zeit zum Antworten läuft weiter (seit iOS 4.49
-  und Android 4.49). Vorher waren Hinweis und Meldung an die Crew weg.
+  und Android 4.49). Vorher waren Hinweis und Meldung an die Freunde weg.
 - Schalter „Sturz-Hinweis“ (Standard an).
-- **Crew Bescheid geben** (seit iOS 4.0): Antwortet man 90 s lang nicht und teilt gerade seine Position mit einer Crew,
+- **Freunden Bescheid geben** (seit iOS 4.0): Antwortet man 90 s lang nicht und teilt gerade seine Position mit Freunden,
   bekommen die anderen beim nächsten Abgleich „X hat um 14:05 abrupt angehalten und antwortet nicht“ mit Weg dorthin. „Mir geht's gut“ nimmt
   es zurück. Nur mit Netz auf beiden Seiten, ersetzt keinen Notruf; das steht auch so in der App.
 

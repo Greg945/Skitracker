@@ -56,7 +56,7 @@ import com.greg.skitracker.designsystem.SecondaryButton
 import com.greg.skitracker.designsystem.SectionTitle
 import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.pressable
-import com.greg.skitracker.features.profile.AvatarSticker
+import com.greg.skitracker.features.profile.RiderAvatar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -102,13 +102,13 @@ fun CoachScreen() {
             Note("Zum Ausprobieren: Einer filmt, der andere fährt mit laufendem Skitag. Gemini vergleicht das Video mit den Messwerten und sagt, was schon gut ist und was du verbessern kannst.")
             if (live.friends.isEmpty()) {
                 PrimaryButton("Jemanden filmen", Modifier.fillMaxWidth(), Icons.Filled.Videocam) { nav.push(Screen.CoachFilm()) }
-                Note("Seid ihr zusammen in einer Crew (Profil → Crew), geht der Clip nach dem Filmen von selbst an deinen Freund.")
+                Note("Füge deine Freunde hinzu (Profil → Freunde), dann geht der Clip nach dem Filmen von selbst an deinen Freund.")
             } else {
                 SectionTitle("Wen filmst du?")
                 AppCard(padding = Spacing.m) {
                     for (f in live.friends) FriendChoice(f, Icons.Filled.Videocam) { nav.push(Screen.CoachFilm(f.id)) }
                 }
-                Note("Der Clip geht nach dem Filmen von selbst an deinen Freund, verschlüsselt über den Crew-Server.")
+                Note("Der Clip geht nach dem Filmen von selbst an deinen Freund, verschlüsselt über euren Server.")
                 SecondaryButton("Jemand anderen filmen", Modifier.fillMaxWidth(), Icons.Filled.Videocam) { nav.push(Screen.CoachFilm()) }
             }
             exchange.receiving?.let { Note("Ein Clip kommt gerade an, ${(it * 100).roundToInt()} % …") }
@@ -136,7 +136,7 @@ fun CoachScreen() {
                 Step(2, "Wer filmt: hier den Freund antippen und filmen. Am besten von unten oder von der Seite, 10 bis 30 Sekunden, den Fahrer groß im Bild.")
                 Step(3, "Der Clip geht von selbst an den Freund, sobald beide Netz haben. Er bekommt eine Mitteilung.")
                 Step(4, "Wer gefahren ist: Clip öffnen und „Auswerten“ antippen.")
-                Note("Ohne gemeinsame Crew: den Clip mit „Clip schicken“ teilen, in WhatsApp als Dokument. Als normales Video ginge die Uhrzeit verloren.")
+                Note("Seid ihr in der App nicht befreundet: den Clip mit „Clip schicken“ teilen, in WhatsApp als Dokument. Als normales Video ginge die Uhrzeit verloren.")
             }
         }
     }
@@ -208,7 +208,7 @@ private fun ClipRow(e: CoachEntry, exchange: ClipExchange.State, onClick: () -> 
 @Composable
 internal fun FriendChoice(f: CrewMember, icon: ImageVector, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().pressable(onClick).padding(vertical = Spacing.s), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        AvatarSticker(f.initial, f.color, 36.dp)
+        RiderAvatar(f.id, f.initial, f.color, 36.dp)
         Text(f.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary, maxLines = 1)
         Icon(icon, null, tint = AppColors.accentText)
     }

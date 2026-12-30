@@ -15,15 +15,17 @@ class CrewStoreTest {
         val store = CrewStore(file, this) { 1_000.0 }
         var changes = 0
         store.onProfileChanged = { changes++ }
-        assertTrue(store.showsDemo(inLiveCrew = false))
-        assertFalse(store.showsDemo(inLiveCrew = true))   // von selbst aus in einer echten Crew
+        assertTrue(store.showsDemo(hasFriends = false))
+        assertFalse(store.showsDemo(hasFriends = true))   // von selbst aus in einer echten Crew
         store.setName("Greg")
         store.setColor(CrewStore.PALETTE[2])
         store.setShowDemoFriend(true)
-        assertTrue(store.showsDemo(inLiveCrew = true))    // bewusst eingeschaltet
+        assertTrue(store.showsDemo(hasFriends = true))    // bewusst eingeschaltet
         store.setStats(CrewStats(2026, runs = 9))
         store.setStats(CrewStats(2026, runs = 9))          // gleich: keine Änderung
         store.setSharesStats(false)
+        assertTrue(store.state.value.sharesPhoto)
+        store.setSharesPhoto(false)
         assertEquals(4, changes)
 
         val s = CrewStore(file, this) { 1_000.0 }.state.value
@@ -31,6 +33,7 @@ class CrewStoreTest {
         assertEquals(CrewStore.PALETTE[2], s.myColor)
         assertEquals(9, s.stats?.runs)
         assertFalse(s.sharesStats)
+        assertFalse(s.sharesPhoto)
         assertEquals(true, s.demoChoice)
         file.delete()
         Unit

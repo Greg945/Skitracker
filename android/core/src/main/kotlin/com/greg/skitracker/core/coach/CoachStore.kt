@@ -8,9 +8,10 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.InputStream
 
-/** Clip geht über die Crew an die Person, die gefilmt wurde. */
+/** Clip geht von selbst an die Person, die gefilmt wurde. */
 @Serializable
 data class ClipDelivery(
+    /** Verbindung zu diesem Freund. */
     val crewID: String,
     /** Mitglied, das den Clip bekommt. */
     val to: String,
@@ -95,7 +96,7 @@ class CoachStore(val directory: File) {
         }
     }
 
-    /** Über die Crew angekommen: verschiebt [video] in den Speicher. */
+    /** Von einem Freund angekommen: verschiebt [video] in den Speicher. */
     @Synchronized fun accept(header: ClipHeader, video: File): CoachEntry {
         entry(header.id)?.let { video.delete(); return it }
         val target = video(header.id)

@@ -45,7 +45,7 @@ enum class SettingsItem(val title: String, private val keywords: String, val pag
     RAW_STORAGE("Speicher und Rohdaten löschen", "speicherplatz replays aufräumen", Page.POWER),
     AUTO_START("Auto-Start im Skigebiet", "automatisch starten standort", Page.AUTOMATION),
     AUTO_STOP("Auto-Stopp", "automatisch beenden", Page.AUTOMATION),
-    FALL_HINT("Sturz-Hinweis", "unfall hilfe notfall crew", Page.AUTOMATION),
+    FALL_HINT("Sturz-Hinweis", "unfall hilfe notfall crew freunde", Page.AUTOMATION),
     RESUME_AFTER_CRASH("Nach Abbruch weiter aufzeichnen", "absturz neustart standort immer beendet", Page.AUTOMATION),
     WALKING_TEST("Test beim Gehen", "testmodus spaziergang zu fuß", Page.TEST, developer = true),
     REPLAY_SOURCE("Datenquelle", "replay testmodus sensoren abspielen", Page.TEST, developer = true),

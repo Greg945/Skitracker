@@ -49,7 +49,7 @@ import com.greg.skitracker.features.mountain.withToday
 
 private enum class RatingsPage { BEST, TIPS, MINE }
 
-/** Berg → Pisten & Lifte → Bewertungen: die Bestenliste, Tipps der Crew und deine eigenen (wie `CrewRatingsView.swift`). */
+/** Berg → Pisten & Lifte → Bewertungen: die Bestenliste, Tipps der Freunde und deine eigenen (wie `CrewRatingsView.swift`). */
 @Composable
 fun CrewRatingsScreen() {
     val c = LocalContext.current.container
@@ -80,11 +80,11 @@ fun CrewRatingsScreen() {
             }
             if (rows.isEmpty()) {
                 // Solange die eigenen Fahrten noch geladen werden, gibt es noch keine Tipps zu melden
-                if (page != RatingsPage.TIPS || collection != null) item(key = "empty") { Empty(page, live.isMember) }
+                if (page != RatingsPage.TIPS || collection != null) item(key = "empty") { Empty(page, live.hasFriends) }
             } else {
                 item(key = "note") {
                     val note = when (page) {
-                        RatingsPage.BEST -> if (live.isMember) "Schnitt aus deinen Sternen und denen deiner Crew." else "In einer Crew zählen hier auch die Sterne deiner Freunde."
+                        RatingsPage.BEST -> if (live.hasFriends) "Schnitt aus deinen Sternen und denen deiner Freunde." else "Mit Freunden zählen hier auch ihre Sterne."
                         RatingsPage.TIPS -> "Deine Freunde geben ihnen mindestens 4 Sterne, und du bist sie noch nicht gefahren."
                         RatingsPage.MINE -> "Antippen, um etwas zu ändern."
                     } + if (page != RatingsPage.MINE && all.books.any { it.first.isDemo }) " Alex ist nur ein Beispiel." else ""
@@ -105,9 +105,9 @@ private fun Empty(page: RatingsPage, isMember: Boolean) {
         isMember -> DoodleEmptyState(DoodleKind.PEAK_FLAG, "Gerade keine Tipps", "Hier stehen Pisten, die deine Freunde mögen und die dir noch fehlen.", blob = AppColors.violetSoft)
         else -> DoodleEmptyState(
             DoodleKind.PEAK_FLAG, "Tipps kommen von Freunden",
-            "In einer Crew siehst du hier Pisten, die deine Freunde mögen und die dir noch fehlen.", blob = AppColors.violetSoft,
+            "Mit Freunden siehst du hier Pisten, die sie mögen und die dir noch fehlen.", blob = AppColors.violetSoft,
         ) {
-            SecondaryButton("Zur Crew") { c.router.profilePage = ProfilePage.CREW; c.router.tab = AppTab.Profile; nav.popTo { false } }
+            SecondaryButton("Zu den Freunden") { c.router.profilePage = ProfilePage.FRIENDS; c.router.tab = AppTab.Profile; nav.popTo { false } }
         }
     }
 }

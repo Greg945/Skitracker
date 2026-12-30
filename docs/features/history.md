@@ -38,12 +38,12 @@ Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lif
 - Tage löschen: Wischen, Kontextmenü, Bearbeiten; immer mit Rückfrage.
 - Tab **Berg** mit drei Unter-Tabs: **Übersicht** (offene Lifte und Pisten, Heimweg, Wetter, Lawinenstufe, Freund am
   Berg, Pistenplan), **Pisten & Lifte** (Fortschritt, nächste neue Piste, Wartezeiten), **Navi**.
-- Tab **Profil**: **Ich** (Name, Farbe, Werte des Winters) und **Crew**.
+- Tab **Profil**: **Ich** (Name, Farbe, Werte des Winters) und **Freunde**.
 - Einstellungen nur noch über das Zahnrad.
 
 ### Bis iOS 3.5 (Android bis 1.0)
 Verlauf mit Tage · Rekorde · Trends · Sprünge, Tagesdetail mit Übersicht · Abfahrten · Schwünge · Sprünge · Gebiet, Berg mit
-Übersicht · Pisten · Navi · Lifte · Plan, Profil mit Ich · Crew · Abzeichen · Einstellungen.
+Übersicht · Pisten · Navi · Lifte · Plan, Profil mit Ich · Freunde · Abzeichen · Einstellungen.
 
 ## Referenz-Code
 - iOS: `Features/HistoryTab/` (`HistoryView`, `SeasonTotals`), `Features/History/` (`DayDetailView`, `TechniqueTotals`),

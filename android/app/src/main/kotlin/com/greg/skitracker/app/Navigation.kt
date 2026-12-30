@@ -33,7 +33,7 @@ sealed interface Screen {
     data object BandTest : Screen
     data class BandRecording(val name: String) : Screen
     data object Coach : Screen
-    /** [friendID]: Freund aus der Crew, der den Clip bekommt. */
+    /** [friendID]: Freund, der den Clip bekommt. */
     data class CoachFilm(val friendID: String? = null) : Screen
     data class CoachClip(val id: String) : Screen
     data object ReplayDiagnostics : Screen

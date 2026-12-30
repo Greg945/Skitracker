@@ -30,11 +30,11 @@ class ClipExchangeTest {
     private val id = "0f8fad5b-d9cb-469f-a165-70867728950e"
     private var time = 1_000.0
 
-    private inner class Phone(val me: CrewMembership?, name: String) {
+    private inner class Phone(val me: CrewMembership?, name: String, val others: List<CrewMembership> = emptyList()) {
         val store = CoachStore(folder.newFolder(name))
         val got = ArrayList<Pair<String, String>>()
         var shrinks = 0
-        val exchange = ClipExchange(store, ClipPost(server, pause = 0), { me }, { from, to -> shrinks++; from.copyTo(to) }, { e, from -> got += e.id to from }, { time })
+        val exchange = ClipExchange(store, ClipPost(server, pause = 0), { others + listOfNotNull(me) }, { from, to -> shrinks++; from.copyTo(to) }, { e, from -> got += e.id to from }, { time })
 
         fun film(to: CrewMembership, name: String = "Anna") {
             val file = File(folder.root, "film.mp4").apply { writeBytes(video) }
@@ -115,7 +115,7 @@ class ClipExchangeTest {
         val a = Phone(filmer, "a")
         a.film(CrewMembership.founding())
         a.exchange.run()
-        assertEquals("Anna ist nicht mehr in der Crew.", a.delivery!!.problem)
+        assertEquals("Du bist mit Anna nicht mehr befreundet.", a.delivery!!.problem)
         // An jemand anderen, während noch ein halber Clip für den ersten liegt
         a.store.update(id) { it.copy(delivery = ClipDelivery(filmer.crewID, rider.memberID, "Anna")) }
         server.failAfter = 2
@@ -125,11 +125,27 @@ class ClipExchangeTest {
         a.exchange.run(force = true)
         assertTrue(a.delivery!!.sent)
         assertEquals(third.memberID, server.clips.values.single().to)
-        // Ohne Crew geht nichts mehr weg
+        // Ohne Freunde geht nichts mehr weg
         val b = Phone(null, "b")
         b.film(rider)
         b.exchange.run()
         assertNotNull(b.delivery!!.problem)
+    }
+
+    /** Jeder Freund hat seine eigene Verbindung; ist eine davon schon weg, kommt der Clip über die andere trotzdem. */
+    @Test fun findsTheRightFriendAmongMany() = runBlocking {
+        val gone = CrewMembership.founding()
+        val a = Phone(filmer, "a", others = listOf(gone)); val b = Phone(rider, "b", others = listOf(gone))
+        a.film(rider)
+        a.exchange.run()
+        assertTrue(a.delivery!!.sent)
+        b.exchange.run()
+        assertEquals(listOf(id to filmer.memberID), b.got)
+        // Über die beendete Verbindung geht nichts mehr, der Rest wartet deswegen nicht
+        a.store.update(id) { it.copy(delivery = ClipDelivery(gone.crewID, gone.memberID, "Ben")) }
+        a.exchange.run(force = true)
+        assertEquals("Du bist mit Ben nicht mehr befreundet.", a.delivery!!.problem)
+        assertNull(a.exchange.state.value.waitingFor)
     }
 
     @Test fun knownAndBrokenClipsAreClearedAway() = runBlocking {

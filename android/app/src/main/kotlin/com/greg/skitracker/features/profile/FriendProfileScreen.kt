@@ -42,7 +42,7 @@ import com.greg.skitracker.designsystem.StickerChip
 import com.greg.skitracker.designsystem.TileGrid
 import kotlin.math.roundToInt
 
-/** Du, wie dich die Crew sieht (mit der laufenden Aufzeichnung). */
+/** Du, wie dich deine Freunde sehen (mit der laufenden Aufzeichnung). */
 @Composable
 fun rememberCrewMe(): CrewRider {
     val c = LocalContext.current.container
@@ -51,7 +51,7 @@ fun rememberCrewMe(): CrewRider {
     return CrewRider(CrewRider.ME, crew.myName, crew.myColor, c.crewLocation.ownStats())
 }
 
-/** Alle Freunde: deine Live-Crew und der Beispielfreund. */
+/** Alle Freunde, auch der Beispielfreund. */
 @Composable
 fun rememberCrewRiders(): List<CrewRider> {
     val c = LocalContext.current.container
@@ -59,7 +59,7 @@ fun rememberCrewRiders(): List<CrewRider> {
     val live by c.crewLive.state.collectAsState()
     val me = rememberCrewMe()
     return live.friends.map { CrewRider(it.id, it.name, it.color, it.stats) } +
-        (if (c.crew.showsDemo(live.isMember)) listOf(DemoFriend.rider(me.stats, crew.stats?.pisteTotal ?: 0, live.clock.takeIf { it > 0 } ?: (System.currentTimeMillis() / 1000.0))) else emptyList())
+        (if (c.crew.showsDemo(live.hasFriends)) listOf(DemoFriend.rider(me.stats, crew.stats?.pisteTotal ?: 0, live.clock.takeIf { it > 0 } ?: (System.currentTimeMillis() / 1000.0))) else emptyList())
 }
 
 @Composable
@@ -85,7 +85,7 @@ fun FriendProfileScreen(friendID: String) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         ScreenHeader(rider?.name ?: "Profil", onBack = { nav.pop() })
         if (rider == null) {
-            PageScroll { Text("Nicht mehr in deiner Crew.", style = AppText.title, color = AppColors.textSecondary) }
+            PageScroll { Text("Ihr seid nicht mehr befreundet.", style = AppText.title, color = AppColors.textSecondary) }
             return@Column
         }
         val member = live.friends.firstOrNull { it.id == friendID }
@@ -93,7 +93,7 @@ fun FriendProfileScreen(friendID: String) {
         PageScroll {
             AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                    AvatarSticker(rider.initial, rider.color, 72.dp)
+                    RiderAvatar(rider.id, rider.initial, rider.color, 72.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                         Text(rider.name, style = AppText.title, color = AppColors.textPrimary, maxLines = 2)
                         Text(if (rider.isDemo) demoStatus() else member?.statusText(live.clock) ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
@@ -114,9 +114,10 @@ fun FriendProfileScreen(friendID: String) {
             if (stats == null) {
                 AppCard {
                     Text("Noch keine Werte", style = AppText.title, color = AppColors.textPrimary)
-                    Text("${rider.name} braucht die neueste Version der App und muss sie einmal öffnen. Oder „Meine Werte zeigen“ ist dort ausgeschaltet.",
+                    Text("${rider.name} braucht die neueste Version der App und muss sie einmal öffnen. Oder „Meine Werte“ ist dort ausgeschaltet.",
                         fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
                 }
+                member?.let { com.greg.skitracker.features.crew.RemoveFriendButton(it) { nav.pop() } }
                 return@PageScroll
             }
             stats.today(live.clock.takeIf { it > 0 } ?: (System.currentTimeMillis() / 1000.0))?.let { t ->
@@ -140,6 +141,7 @@ fun FriendProfileScreen(friendID: String) {
             })
             val mine = me.stats
             if (mine != null && mine.winter == stats.winter) HeadToHeadCard(me, mine, rider, stats)
+            member?.let { com.greg.skitracker.features.crew.RemoveFriendButton(it) { nav.pop() } }
         }
     }
 }

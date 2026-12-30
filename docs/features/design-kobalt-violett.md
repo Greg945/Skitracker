@@ -108,11 +108,11 @@ Aufbau bleiben. Das ganze Plakat-Design liegt im Branch `design/plakat-1936`. An
   - Android: Anstehen ist Beere `#B8408F`, Warnungen dunkle Beere `#9A2F7A`, Rot nur für rote Pisten und Notfälle. iOS seit 4.86 siehe Tabelle.
   - „Bewegung reduzieren“ schaltet Federn und Schieben ab.
 - Gliederung iOS ab 4.0 (Android noch wie 3.5, siehe `history.md`):
-  - **Heute**: Karte oder Pistenplan. Vor dem Start nur Wetter, Crew und Start; bei der Aufnahme Tempo groß und drei
+  - **Heute**: Karte oder Pistenplan. Vor dem Start nur Wetter, Freunde und Start; bei der Aufnahme Tempo groß und drei
     Werte, der Rest beim Hochziehen.
   - **Berg**: Übersicht · Pisten & Lifte · Navi.
   - **Verlauf**: Tage · Bestwerte.
-  - **Profil**: Ich · Crew.
+  - **Profil**: Ich · Freunde.
 - Alle Werte in den Theme-Dateien, keine festen Farben/Größen in Bildschirmen.
 
 ## Referenz-Code

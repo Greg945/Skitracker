@@ -20,7 +20,7 @@ import com.greg.skitracker.core.sensors.LocationReading
 import com.greg.skitracker.core.session.TrackingSession
 
 /**
- * Verbindet die Live-Crew mit der App: eigene Position aus der Aufzeichnung oder, mit offener Karte, direkt vom GPS.
+ * Verbindet die Freunde mit der App: eigene Position aus der Aufzeichnung oder, mit offener Karte, direkt vom GPS.
  * Nie aus einem Replay, das wäre ein falscher Ort.
  */
 class CrewLocation(
@@ -47,7 +47,7 @@ class CrewLocation(
         crew.onProfileChanged = { live.profileChanged() }
     }
 
-    /** Ansicht mit Freunden auf/zu, App sichtbar/unsichtbar, Crew oder „unsichtbar“ geändert. */
+    /** Ansicht mit Freunden auf/zu, App sichtbar/unsichtbar, Freunde oder „unsichtbar“ geändert. */
     @SuppressLint("MissingPermission")
     @Synchronized
     fun update() {
@@ -55,7 +55,7 @@ class CrewLocation(
         live.isWatching = watching
         val s = live.state.value
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val needed = watching && s.isMember && !s.isHidden && granted
+        val needed = watching && s.hasFriends && !s.isHidden && granted
         if (needed == listening) return
         listening = needed
         if (needed) {

@@ -20,7 +20,7 @@ import com.greg.skitracker.features.today.TodayScreen
 /**
  * Register aller Tabs, wie `ios/Skitracker/App/AppTab.swift`. Vier Bereiche, jeder mit eigenen Unter-Tabs: Heute
  * (Karte mit Live-Tafel), Berg (Skigebiet, Pisten, Navigation), Verlauf (Tage, Rekorde, Trends, Sprünge),
- * Profil (Ich, Crew, Abzeichen, Einstellungen). Neuer Bildschirm = neuer Fall hier + Paket unter `features/`.
+ * Profil (Ich, Freunde, Abzeichen, Einstellungen). Neuer Bildschirm = neuer Fall hier + Paket unter `features/`.
  */
 enum class AppTab(@StringRes val title: Int, val icon: ImageVector) {
     Today(R.string.tab_today, Icons.Filled.DownhillSkiing),
@@ -98,7 +98,7 @@ class AppRouter {
     }
 
     enum class ProfilePage {
-        ME, CREW
+        ME, FRIENDS
     }
 
     enum class MapMode { MAP, PLAN }
