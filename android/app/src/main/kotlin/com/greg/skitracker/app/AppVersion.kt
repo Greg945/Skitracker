@@ -11,7 +11,7 @@ object AppVersion {
     const val NUMBER = "4.94"
     const val BUILD = 143
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 12
+    const val PATCH = 13
     const val DATE = "30.12.2026"
 
     /** Neuerungen einer Version. */
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.94: KI-Technikanalyse: Zu einem normalen Video lassen sich deine Messwerte dazuschalten, wenn du beim Filmen einen Skitag aufgezeichnet hast",
         "4.94: Huawei Band zeigt nach dem Skitag „Bereit“",
         "4.94: Huawei Band: Die Musik-Ansicht beginnt mit Piste, Lift oder Ort und der Strecke, danach Handy-Akku und Höhe",
         "4.94: Huawei Band: neues Zifferblatt „ski-kombi“ mit Tempo als Zahl im Sekundentakt und Temperatur statt Strecke",

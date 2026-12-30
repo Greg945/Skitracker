@@ -116,7 +116,7 @@ fun CoachScreen() {
             SecondaryButton(if (importing) "Video wird geladen …" else "Normales Video auswählen", Modifier.fillMaxWidth(), Icons.Filled.VideoLibrary) {
                 if (!importing) videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
             }
-            Note("Ein normales Video wird ohne Messwerte ausgewertet, nur nach dem Bild. Von längeren Videos zählt die erste Minute.")
+            Note("Ein normales Video wird ohne Messwerte ausgewertet, nur nach dem Bild. Bist du darauf mit laufendem Skitag gefahren, kannst du die Messwerte danach dazuschalten. Von längeren Videos zählt die erste Minute.")
             ClockCard(clock, checking) { checking = true; scope.launch { c.coach.syncClock(olderThan = 0.0); checking = false } }
             AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -196,7 +196,7 @@ private fun ClipRow(e: CoachEntry, exchange: ClipExchange.State, onClick: () -> 
             Text(clipTitle(e), fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
             Note(
                 listOfNotNull(
-                    "${e.header.duration.roundToInt()} s", if (e.plainVideo) "normales Video" else if (e.received) "von ${e.header.filmer ?: "jemand anderem"}" else "selbst gefilmt", if (e.report != null) "ausgewertet" else null, deliveryText(e, exchange),
+                    "${e.header.duration.roundToInt()} s", if (e.plainVideo) (if (e.wantsRide) "normales Video mit Messwerten" else "normales Video") else if (e.received) "von ${e.header.filmer ?: "jemand anderem"}" else "selbst gefilmt", if (e.report != null) "ausgewertet" else null, deliveryText(e, exchange),
                 ).joinToString(" · "),
             )
         }
@@ -238,3 +238,4 @@ private fun Step(number: Int, text: String) = Row(Modifier.padding(vertical = Sp
 private fun zoned(t: Double) = Instant.ofEpochMilli((t * 1000).toLong()).atZone(ZoneId.systemDefault())
 private fun clockTime(t: Double) = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY).format(zoned(t))
 internal fun clipTitle(e: CoachEntry): String = DateTimeFormatter.ofPattern("d. MMMM, HH:mm", Locale.GERMANY).format(zoned(e.header.start)) + " Uhr"
+internal fun recordedText(t: Double): String = DateTimeFormatter.ofPattern("d. MMMM 'um' HH:mm:ss", Locale.GERMANY).format(zoned(t))

@@ -25,9 +25,15 @@ und zeigt, was schon klappt, was man verbessern kann und welche Übung dazu pass
 - **Alter Crew-Server ohne Clips:** Der Clip wartet auf dem Handy, bis der Server aktualisiert ist. Teilen als Datei geht weiter.
 - **Clip von Hand weitergeben** (ohne gemeinsame Crew): Teilen-Menü als Datei `.skiclip` (`../formats.md`). Als normales Video verschickt, geht die Startzeit verloren.
 - **Normales Video** (iOS seit 4.98, Android seit 143.7, Gregs Wunsch): „Normales Video auswählen“ nimmt ein beliebiges Video aus der Mediathek bzw. Galerie,
-  ohne zweites Handy und ohne Skitag. Der Ton wird entfernt, von längeren Videos zählt die erste Minute, unter 1 s geht nicht. Es gibt keine Suche nach einer
-  Abfahrt, kein Verschieben, keine Messwerte und kein „Clip schicken“ (die Startzeit fehlt). Gemini bekommt das Video mit eingerechneter Zeit und die Angaben
+  ohne zweites Handy und ohne Skitag. Der Ton wird entfernt, von längeren Videos zählt die erste Minute, unter 1 s geht nicht. Standardmäßig gibt es keine Suche nach einer
+  Abfahrt, kein Verschieben und keine Messwerte, und nie „Clip schicken“. Gemini bekommt das Video mit eingerechneter Zeit und die Angaben
   und urteilt nur nach dem Bild. Datum in der Liste = wann es ausgewählt wurde. HDR wird zu normalen Farben. Angaben, Auswertung und Technikseite sind gleich.
+- **Messwerte zum normalen Video** (iOS seit 5.00, Android seit 143.13, Gregs Wunsch vom 30.12.2026): Schalter „Meine Messwerte dazunehmen“ auf der Clip-Seite,
+  **standardmäßig aus** (oft fährt darauf jemand anderer). Eingeschaltet sucht die App zur Aufnahmezeit aus der Videodatei die passende Abfahrt, danach läuft alles wie
+  bei einem Skitracker-Clip, nur geht der Regler bis ±10 s. Passt keine Abfahrt, zählt nur das Bild. Ohne Aufnahmezeit (oft bei WhatsApp oder bearbeiteten Videos)
+  bleibt der Schalter gesperrt; das gilt auch für Videos, die vor dieser Version ausgewählt wurden.
+  Aufnahmezeit: Eintrag `com.apple.quicktime.creationdate` = Beginn; sonst die Zeit im Kopf der Datei, bei MOV als Beginn, bei MP4 als Ende (Android schreibt sie
+  erst beim Beenden) minus Länge. Sie ist nur auf etwa eine Sekunde genau und stammt von der Uhr der Kamera. Zeitlupe und Zeitraffer passen nicht.
 - **Passende Abfahrt:** die mit der größten Überlappung, mindestens 2 s (bei kurzen Clips die halbe Länge). Fehlt die Fusion, wird sie gerechnet
   (nicht am laufenden Tag). Ohne Schwungdaten (Akku-Profil unter „Technik“) bleibt das Tempo, ohne Abfahrt nur das Video.
 - **Verschieben:** Regler ±3 s in 0,1-s-Schritten, falls Video und Messwerte nicht passen. Die Zeile unter dem Video zeigt die Werte zum Bild.

@@ -29,6 +29,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -104,8 +106,9 @@ fun CoachClipScreen(id: String) {
     LaunchedEffect(Unit) { c.coach.syncClock() }
 
     var searching by remember(id) { mutableStateOf(true) }
-    val ride by produceState<CoachService.Ride?>(null, entry?.id, clock) {
+    val ride by produceState<CoachService.Ride?>(null, entry?.id, clock, entry?.wantsRide) {
         entry ?: return@produceState
+        value = null
         searching = true
         value = c.coach.ride(entry)
         searching = false
@@ -150,9 +153,10 @@ fun CoachClipScreen(id: String) {
                 ReportView(entry, report) { t -> player.seekTo((maxOf(0.0, t - 0.5) * 1000).toLong()); player.play() }
                 entry.data?.let { MeasuredCard(it, entry.header.duration) }
             }
-            if (!entry.plainVideo) RideCard(entry, ride, searching)
+            if (entry.plainVideo) TrackingSwitch(entry) { on -> c.coach.store.update(id) { it.copy(usesTracking = on) } }
+            if (entry.wantsRide) RideCard(entry, ride, searching)
             if (ride != null && data != null) SyncCard(entry, shift, { shift = it }) { c.coach.store.update(id) { it.copy(shift = shift.toDouble()) } }
-            AnalyzeCard(entry, states[id], hasKey, onKey = { editsKey = true }, onCancel = { c.coach.cancel(id) }) { chosen -> c.coach.analyze(id, chosen, ride) }
+            AnalyzeCard(entry, ride != null, states[id], hasKey, onKey = { editsKey = true }, onCancel = { c.coach.cancel(id) }) { chosen -> c.coach.analyze(id, chosen, ride) }
             if (ride == null && !searching && !entry.plainVideo && entry.delivery?.sent != true) SecondaryButton("Clip schicken", Modifier.fillMaxWidth(), Icons.Filled.Share) { scope.launch { runCatching { c.coach.share(entry) } } }
         }
     }
@@ -217,11 +221,26 @@ private fun RideCard(entry: CoachEntry, ride: CoachService.Ride?, searching: Boo
     Text(if (searching) "Passende Abfahrt wird gesucht …" else ride?.title ?: "Keine passende Abfahrt auf diesem Handy", fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
     when {
         searching -> {}
+        ride == null && entry.plainVideo -> Note("Zur Aufnahmezeit hat dieses Handy keine Abfahrt aufgezeichnet. Ausgewertet wird dann nur das Bild.")
         ride == null -> Note((if (entry.delivery != null) "Die Messwerte hat ${entry.delivery?.name}." else "Schick den Clip dem, der gefahren ist.") + " Auswerten geht auch hier, dann aber nur mit dem Video und ohne Messwerte.")
         !ride.hasTurns -> Note("Nur das Tempo ist da, keine Schwungdaten. Dafür braucht es beim Fahren das Akku-Profil „Technik“ oder „Maximal“. Läuft der Skitag noch, kommen die Schwünge meist erst im Lift dazu.")
         else -> ride.piste?.let { Note(it) }
     }
-    if (!searching && entry.header.uncertainty == null) Note("Die Uhr des filmenden Handys war nicht abgeglichen. Prüf unten, ob Video und Messwerte zusammenpassen.")
+    if (entry.plainVideo) {
+        if (ride != null) Note("Die Uhrzeit im Video kann etwas danebenliegen. Prüf unten, ob Video und Messwerte zusammenpassen.")
+    } else if (!searching && entry.header.uncertainty == null) Note("Die Uhr des filmenden Handys war nicht abgeglichen. Prüf unten, ob Video und Messwerte zusammenpassen.")
+}
+
+/** Normales Video: Messwerte nur auf Wunsch, denn oft fährt darauf jemand anderer. */
+@Composable
+private fun TrackingSwitch(entry: CoachEntry, onChange: (Boolean) -> Unit) = AppCard {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        Column(Modifier.weight(1f)) {
+            Text("Meine Messwerte dazunehmen", fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary)
+            Note(entry.recordedAt?.let { "Aufgenommen am ${recordedText(it)}. Nur einschalten, wenn du selbst im Video fährst." } ?: "In diesem Video steht keine Aufnahmezeit. Es wird nur nach dem Bild ausgewertet.")
+        }
+        Switch(entry.wantsRide, onChange, enabled = entry.recordedAt != null, colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt))
+    }
 }
 
 @Composable
@@ -231,12 +250,12 @@ private fun SyncCard(entry: CoachEntry, shift: Float, onChange: (Float) -> Unit,
         Text(String.format(Locale.GERMANY, "%+.1f s", shift), color = AppColors.textSecondary)
     }
     Note("Lass das Video langsam laufen und vergleiche es mit der Zeile darunter. Schieb nach rechts, wenn die Messwerte zu früh kommen.")
-    Slider(shift, { onChange((it * 10).roundToInt() / 10f) }, valueRange = -3f..3f, onValueChangeFinished = onDone)
+    Slider(shift, { onChange((it * 10).roundToInt() / 10f) }, valueRange = if (entry.plainVideo) -10f..10f else -3f..3f, onValueChangeFinished = onDone)
     if (entry.report != null && kotlin.math.abs(shift - entry.shift.toFloat()) > 0.01f) Note("Danach noch einmal auswerten.")
 }
 
 @Composable
-private fun AnalyzeCard(entry: CoachEntry, state: CoachService.State?, hasKey: Boolean, onKey: () -> Unit, onCancel: () -> Unit, onStart: (CoachContext) -> Unit) {
+private fun AnalyzeCard(entry: CoachEntry, hasRide: Boolean, state: CoachService.State?, hasKey: Boolean, onKey: () -> Unit, onCancel: () -> Unit, onStart: (CoachContext) -> Unit) {
     val c = LocalContext.current.container
     val before = remember(entry.id) { entry.context ?: c.coach.lastContext }
     var snowboard by remember(entry.id) { mutableStateOf(before.snowboard) }
@@ -270,7 +289,7 @@ private fun AnalyzeCard(entry: CoachEntry, state: CoachService.State?, hasKey: B
     }
     if (hasKey) PrimaryButton("Auswerten", Modifier.fillMaxWidth(), Icons.Filled.AutoAwesome) { onStart(CoachContext(snowboard, regular, level, snow, note.trim())) }
     else PrimaryButton("Gemini-Schlüssel eintragen", Modifier.fillMaxWidth(), Icons.Filled.AutoAwesome) { onKey() }
-    Note((if (entry.plainVideo) "Das Video (ohne Ton) und deine Angaben gehen dafür an Google. Es gibt keine Messwerte dazu, Gemini urteilt nur nach dem Bild." else "Video, Schwungdaten, Piste und Notiz gehen dafür an Google, dein genauer Standort nicht.") + " Skitracker löscht das Video dort gleich nach der Auswertung.")
+    Note((if (entry.plainVideo && !hasRide) "Das Video (ohne Ton) und deine Angaben gehen dafür an Google. Es gibt keine Messwerte dazu, Gemini urteilt nur nach dem Bild." else "Video, Schwungdaten, Piste und Notiz gehen dafür an Google, dein genauer Standort nicht.") + " Skitracker löscht das Video dort gleich nach der Auswertung.")
 }
 
 @Composable

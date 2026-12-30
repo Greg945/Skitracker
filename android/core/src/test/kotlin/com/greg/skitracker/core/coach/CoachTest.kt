@@ -151,8 +151,38 @@ class CoachTest {
         val video = java.io.File(dir, "in.mp4").apply { writeText("x") }
         CoachStore(java.io.File(dir, "store")).add(ClipHeader("12345678-plain", 100.0, 5.0), video, plainVideo = true)
         val again = CoachStore(java.io.File(dir, "store")).apply { load() }
-        assertTrue(again.entry("12345678-plain")!!.plainVideo)
+        val entry = again.entry("12345678-plain")!!
+        assertTrue(entry.plainVideo)
+        // Messwerte nur auf Wunsch und nur mit Aufnahmezeit
+        assertFalse(entry.wantsRide)
+        assertFalse(entry.copy(usesTracking = true).wantsRide)
+        assertFalse(entry.copy(recordedAt = 50.0).wantsRide)
+        val on = entry.copy(recordedAt = 50.0, usesTracking = true, shift = 2.0)
+        assertTrue(on.wantsRide)
+        assertEquals(48.0, on.startHere(ClockOffset(10.0, 0.1, 50.0)), 0.0)
         dir.deleteRecursively()
+    }
+
+    @Test fun recordingTimeFromTheVideoFile() {
+        fun box(type: String, vararg parts: ByteArray) = parts.fold(ByteArray(0)) { a, b -> a + b }.let { java.nio.ByteBuffer.allocate(8 + it.size).putInt(8 + it.size).put(type.toByteArray(Charsets.ISO_8859_1)).put(it).array() }
+        fun ints(vararg v: Int) = java.nio.ByteBuffer.allocate(4 * v.size).apply { v.forEach { putInt(it) } }.array()
+        // 29.12.2026 10:42:07 UTC, 12,5 s lang
+        val end = 1_798_540_927L
+        val mvhd = box("mvhd", ints(0, (end + 2_082_844_800L).toInt(), 0, 1000, 12_500))
+        val media = box("mdat", ByteArray(5000))
+        fun time(vararg boxes: ByteArray) = VideoTime.start(ByteArrayInputStream(boxes.fold(ByteArray(0)) { a, b -> a + b }))
+        // Android schreibt das Ende, auch mit Kopf hinter den Bildern
+        assertEquals(end - 12.5, time(box("ftyp", "mp42".toByteArray(), ints(0)), media, box("moov", mvhd))!!, 0.0)
+        assertEquals(end.toDouble(), time(box("ftyp", "qt  ".toByteArray(), ints(0)), box("moov", mvhd), media)!!, 0.0)
+        // iPhone: eigener Eintrag mit Ortszeit
+        val key = "com.apple.quicktime.creationdate".toByteArray()
+        val meta = box("meta", box("hdlr", ByteArray(24)), box("keys", ints(0, 2), box("mdta", "x".toByteArray()), box("mdta", key)),
+            box("ilst", box("\u0000\u0000\u0000\u0002", box("data", ints(1, 0), "2026-12-29T11:41:00+0100".toByteArray()))))
+        assertEquals(end - 67.0, time(box("ftyp", "qt  ".toByteArray(), ints(0)), media, box("moov", mvhd, meta))!!, 0.0)
+        // Ohne Zeit, kaputt, abgeschnitten
+        assertNull(time(box("ftyp", "mp42".toByteArray(), ints(0)), box("moov", box("mvhd", ints(0, 0, 0, 1000, 12_500)))))
+        assertNull(time("Das ist kein Video".toByteArray()))
+        assertNull(time(media.copyOf(100)))
     }
 
     @Test fun matchesTheRunWithMostOverlap() {

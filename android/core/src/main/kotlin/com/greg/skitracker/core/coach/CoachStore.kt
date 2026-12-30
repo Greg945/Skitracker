@@ -38,14 +38,20 @@ data class CoachEntry(
     val feedback: Map<String, Boolean> = emptyMap(),
     /** Normales Video aus der Galerie: keine Startzeit, also keine Messwerte. */
     val plainVideo: Boolean = false,
+    /** Beginn der Aufnahme laut Videodatei, Sekunden seit 1970 (nur normales Video). */
+    val recordedAt: Double? = null,
+    /** Normales Video: Messwerte dazunehmen. Muss man selbst einschalten. */
+    val usesTracking: Boolean = false,
     /** An wen der Clip von selbst geschickt wird; null = niemand gewählt. */
     val delivery: ClipDelivery? = null,
 ) {
     val id: String get() = header.id
+    /** Zu diesem Clip wird eine Abfahrt gesucht. */
+    val wantsRide: Boolean get() = !plainVideo || (usesTracking && recordedAt != null)
 
     /** Beginn des Videos auf der Uhr dieses Handys. */
     fun startHere(clock: ClockOffset?): Double =
-        (if (header.uncertainty != null && clock != null) header.start - clock.offset else header.start) - shift
+        (if (plainVideo) recordedAt ?: header.start else if (header.uncertainty != null && clock != null) header.start - clock.offset else header.start) - shift
 }
 
 /** Clips und Auswertungen, je Clip ein Ordner mit `clip.json` und `video.mp4`. */
@@ -66,11 +72,11 @@ class CoachStore(val directory: File) {
     fun outgoing(id: String) = File(File(directory, id), OUTGOING)
 
     /** Selbst gefilmt: verschiebt [recording] in den Speicher. */
-    @Synchronized fun add(header: ClipHeader, recording: File, plainVideo: Boolean = false, delivery: ClipDelivery? = null): CoachEntry {
+    @Synchronized fun add(header: ClipHeader, recording: File, plainVideo: Boolean = false, recordedAt: Double? = null, delivery: ClipDelivery? = null): CoachEntry {
         val target = video(header.id)
         target.parentFile?.mkdirs()
         if (!recording.renameTo(target)) { recording.copyTo(target, overwrite = true); recording.delete() }
-        return CoachEntry(header, plainVideo = plainVideo, delivery = delivery).also { save(it) }
+        return CoachEntry(header, plainVideo = plainVideo, recordedAt = recordedAt, delivery = delivery).also { save(it) }
     }
 
     /** Clip von jemand anderem öffnen. Ein zweites Mal geöffnet, bleibt die Auswertung erhalten. */

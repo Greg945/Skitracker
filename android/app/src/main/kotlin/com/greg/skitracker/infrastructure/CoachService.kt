@@ -24,6 +24,7 @@ import com.greg.skitracker.core.coach.CoachStore
 import com.greg.skitracker.core.coach.HeliumClient
 import com.greg.skitracker.core.coach.HeliumException
 import com.greg.skitracker.core.coach.RideData
+import com.greg.skitracker.core.coach.VideoTime
 import com.greg.skitracker.core.domain.GeoPoint
 import com.greg.skitracker.core.domain.SegmentKind
 import com.greg.skitracker.core.fusion.FusedRun
@@ -163,7 +164,10 @@ class CoachService(private val c: AppContainer) {
         try {
             val length = CoachVideo.import(c.context, uri, file, MAX_SECONDS)
             if (length < 1) throw HeliumException("Das Video ist zu kurz.")
-            return withContext(Dispatchers.IO) { store.add(ClipHeader(id, System.currentTimeMillis() / 1000.0, length), file, plainVideo = true) }
+            return withContext(Dispatchers.IO) {
+                val recorded = runCatching { c.context.contentResolver.openInputStream(uri)?.use { VideoTime.start(it) } }.getOrNull()
+                store.add(ClipHeader(id, System.currentTimeMillis() / 1000.0, length), file, plainVideo = true, recordedAt = recorded)
+            }
         } finally {
             file.delete()
         }
@@ -208,7 +212,7 @@ class CoachService(private val c: AppContainer) {
 
     /** Sucht die Abfahrt zum Clip; null = keine aufgezeichnet. */
     suspend fun ride(entry: CoachEntry): Ride? = withContext(Dispatchers.Default) {
-        if (entry.plainVideo) return@withContext null
+        if (!entry.wantsRide) return@withContext null
         val start = startHere(entry); val end = start + entry.header.duration
         c.tracking.flush()
         val now = System.currentTimeMillis() / 1000.0
@@ -265,7 +269,7 @@ class CoachService(private val c: AppContainer) {
             fun say(text: String) = _states.update { it + (id to State.Running(text)) }
             val prepared = File(c.context.cacheDir, "coach-$id.mp4")
             try {
-                say(if (entry.plainVideo) "Video wird vorbereitet …" else "Messwerte werden ins Video gerechnet …")
+                say(if (ride == null) "Video wird vorbereitet …" else "Messwerte werden ins Video gerechnet …")
                 val duration = entry.header.duration
                 val full = context.copy(piste = ride?.piste)
                 val data = ride?.data(startHere(entry), entry.header) ?: RideData()
