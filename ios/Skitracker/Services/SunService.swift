@@ -18,11 +18,19 @@ final class SunService {
         }
     }
 
+    /// Wolken und Nebel zählen mit: Dann gilt keine Piste als sonnig. Einstellung „Sonnige Pisten mit Wetter“.
+    var usesWeather: Bool {
+        didSet { defaults.set(usesWeather, forKey: Self.weatherKey) }
+    }
+
     static let key = "mapSun"
+    static let weatherKey = "sunWeather"
     /// So oft wird der Stand erneuert (die Sonne wandert in 5 Minuten gut 1° weiter).
     static let refreshInterval: TimeInterval = 300
     /// Ältere Wetterdaten sagen nichts mehr über die Wolken von jetzt.
     static let maxWeatherAge: TimeInterval = 2 * 3600
+    /// So lange gilt die stündliche Vorhersage ohne neuen Abruf (Funkloch am Berg).
+    static let maxForecastAge: TimeInterval = 12 * 3600
 
     /// Uhrzeit und Kalendertag gelten am Skigebiet, nicht in der Zeitzone des iPhones.
     static let timeZone = TimeZone(identifier: "Europe/Vienna") ?? .current
@@ -44,6 +52,7 @@ final class SunService {
         self.defaults = defaults
         self.terrain = terrain
         isOn = defaults.object(forKey: Self.key) as? Bool ?? true
+        usesWeather = defaults.object(forKey: Self.weatherKey) as? Bool ?? true
         // UI-Test: `-sunTime 2026-12-22T11:00:00+01:00` hält die Uhr für die Sonne an.
         fixedNow = UserDefaults.standard.string(forKey: "sunTime").flatMap { ISO8601DateFormatter().date(from: $0) }
     }
@@ -122,9 +131,26 @@ final class SunService {
         return await task.value
     }
 
-    /// Verdecken gerade Wolken die Sonne? Nur mit frischen Wetterdaten; ohne sie false.
-    static func isOvercast(_ weather: ResortWeather?, now: Date) -> Bool {
-        guard let w = weather, abs(now.timeIntervalSince(w.fetched)) < maxWeatherAge else { return false }
-        return w.summit.current.code >= 3
+    /// Was am Berg zu dieser Zeit die Sonne verdeckt: für jetzt das gemessene Wetter, sonst die Stunde der Vorhersage,
+    /// die am nächsten liegt. nil bei Sonne und ohne brauchbare Wetterdaten.
+    static func cover(_ weather: ResortWeather?, at date: Date, now: Date) -> SunCover? {
+        guard let w = weather else { return nil }
+        let age = abs(now.timeIntervalSince(w.fetched)), halfHour: TimeInterval = 1800
+        if age < maxWeatherAge, abs(date.timeIntervalSince(now)) < halfHour { return SunCover(code: w.summit.current.code) }
+        guard age < maxForecastAge,
+              let hour = w.summit.hours?.min(by: { abs($0.time.timeIntervalSince(date)) < abs($1.time.timeIntervalSince(date)) }),
+              abs(hour.time.timeIntervalSince(date)) <= halfHour else { return nil }
+        return SunCover(code: hour.code)
+    }
+}
+
+/// Was die Sonne auf den Pisten verdeckt.
+nonisolated enum SunCover: Equatable, Sendable {
+    case clouds, fog
+
+    /// WMO-Wettercode: ab „Bedeckt“ (3) scheint keine Sonne, 45 und 48 sind Nebel.
+    init?(code: Int) {
+        guard code >= 3 else { return nil }
+        self = code == 45 || code == 48 ? .fog : .clouds
     }
 }

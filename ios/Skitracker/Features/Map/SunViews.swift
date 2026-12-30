@@ -37,10 +37,19 @@ enum SunText {
         if day.windows.isEmpty { return windows(day) }
         return preview == nil ? String(localized: "Heute keine Sonne mehr") : String(localized: "\(when) keine Sonne mehr")
     }
+
+    /// „Gerade verdecken Wolken die Sonne“, am Zeitregler „Um 13:00 Uhr verdecken Wolken die Sonne“.
+    static func covered(_ cover: SunCover, preview: Date? = nil) -> String {
+        let when = preview.map { String(localized: "Um \(time($0)) Uhr") } ?? String(localized: "Gerade")
+        return switch cover {
+        case .clouds: String(localized: "\(when) verdecken Wolken die Sonne")
+        case .fog: String(localized: "\(when) verdeckt Nebel die Sonne")
+        }
+    }
 }
 
 extension View {
-    /// Hält den Sonnenstand aktuell, solange die Ansicht sichtbar, die Ebene an und die App im Vordergrund ist.
+    /// Hält Sonnenstand und Wetter aktuell, solange die Ansicht sichtbar, die Ebene an und die App im Vordergrund ist.
     func sunUpdates() -> some View { modifier(SunUpdates()) }
 }
 
@@ -50,9 +59,18 @@ private struct SunUpdates: ViewModifier {
 
     func body(content: Content) -> some View {
         let active = environment.sun.isOn && scenePhase == .active
-        content.task(id: active) {
-            if active { await environment.sun.run() }
-        }
+        let needsWeather = active && environment.sun.usesWeather
+        content
+            .task(id: active) {
+                if active { await environment.sun.run() }
+            }
+            .task(id: needsWeather) {
+                // Lädt höchstens stündlich; ohne Netz bleibt der letzte Stand.
+                while needsWeather, !Task.isCancelled {
+                    await environment.weather.refresh()
+                    try? await Task.sleep(for: .seconds(SunService.refreshInterval))
+                }
+            }
     }
 }
 
@@ -91,10 +109,19 @@ struct SunChip: View {
     /// Die Sonne selbst steht schon auf dem Knopf daneben.
     private func label(_ s: SunSnapshot, preview: Date?) -> (text: String, image: String?) {
         let count = s.sunnyGroups.count
-        if let preview { return (String(localized: "\(SunText.time(preview)) Uhr: \(count) sonnig"), nil) }
+        if let preview {
+            let time = SunText.time(preview)
+            return switch environment.sunCover(at: preview) {
+            case .clouds: (String(localized: "\(time) Uhr: bewölkt"), "cloud.fill")
+            case .fog: (String(localized: "\(time) Uhr: Nebel"), "cloud.fog.fill")
+            case nil: (String(localized: "\(time) Uhr: \(count) sonnig"), nil)
+            }
+        }
         if s.sun.elevation <= 0 { return (String(localized: "Sonne ist weg"), "moon.stars.fill") }
-        if SunService.isOvercast(environment.weather.weather, now: environment.sun.now) {
-            return (String(localized: "Bewölkt"), "cloud.fill")
+        switch environment.sunCover(at: environment.sun.now) {
+        case .clouds: return (String(localized: "Bewölkt"), "cloud.fill")
+        case .fog: return (String(localized: "Nebel"), "cloud.fog.fill")
+        case nil: break
         }
         return (count == 1 ? String(localized: "1 Piste sonnig") : String(localized: "\(count) Pisten sonnig"), nil)
     }
@@ -155,12 +182,12 @@ struct SunSection: View {
         let preview = environment.sun.preview
         let now = environment.sun.now
         let shown = preview ?? now
-        // Nur wenn die Piste jetzt sonst in der Sonne läge (nachts oder im Schatten verdecken Wolken nichts)
-        let clouded = preview == nil && day.isSunny(at: now) && SunService.isOvercast(environment.weather.weather, now: now)
+        // Nur wenn die Piste dann sonst in der Sonne läge (nachts oder im Schatten verdecken Wolken nichts)
+        let cover = day.isSunny(at: shown) ? environment.sunCover(at: shown) : nil
         Section {
             VStack(alignment: .leading, spacing: Spacing.m) {
-                Label(clouded ? String(localized: "Gerade verdecken Wolken die Sonne") : SunText.status(day, now: now, preview: preview),
-                      systemImage: clouded ? "cloud.fill" : day.isSunny(at: shown) ? "sun.max.fill" : "cloud.sun")
+                Label(cover.map { SunText.covered($0, preview: preview) } ?? SunText.status(day, now: now, preview: preview),
+                      systemImage: cover != nil ? "cloud.fill" : day.isSunny(at: shown) ? "sun.max.fill" : "cloud.sun")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(Theme.textPrimary)
                     .accessibilityIdentifier("map.detail.sunStatus")

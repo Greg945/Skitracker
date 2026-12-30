@@ -137,11 +137,43 @@ struct SunTests {
         #expect(SunText.status(day, now: noon, preview: noon.addingTimeInterval(9000)) == "Um 14:30 Uhr keine Sonne mehr")
     }
 
-    @Test func oldWeatherSaysNothingAboutClouds() throws {
-        let now = Date.now
-        let weather = try OpenMeteo.parse(Data(WeatherSample.json.utf8), fetched: now)   // Berg: Schneefall
-        #expect(SunService.isOvercast(weather, now: now))
-        #expect(!SunService.isOvercast(weather, now: now.addingTimeInterval(3 * 3600)))
-        #expect(!SunService.isOvercast(nil, now: now))
+    /// Berg: jetzt Schneefall, laut Vorhersage um 13 Uhr Nebel, ab 14 Uhr klar.
+    private static func weather(fetched: Date) -> ResortWeather {
+        func place(_ code: Int, _ hours: [ResortWeather.Hour]?) -> ResortWeather.Place {
+            .init(name: "Berg", elevation: 2800, current: .init(time: fetched, temperature: -5, code: code, wind: 10, gusts: 20), days: [], hours: hours)
+        }
+        let hours = [(12, 73), (13, 45), (14, 0), (15, 2)].map { hour, code in
+            ResortWeather.Hour(time: date("2026-12-22T\(hour):00:00+01:00"), temperature: -5, code: code, gusts: 20, snowfall: 0)
+        }
+        return ResortWeather(fetched: fetched, valley: place(0, nil), summit: place(73, hours))
+    }
+
+    @Test func cloudsAndFogHideTheSun() {
+        let now = Self.date("2026-12-22T12:00:00+01:00"), w = Self.weather(fetched: now)
+        func cover(_ time: String) -> SunCover? { SunService.cover(w, at: Self.date("2026-12-22T\(time):00+01:00"), now: now) }
+        #expect(cover("12:00") == .clouds)
+        #expect(cover("13:10") == .fog)
+        #expect(cover("13:40") == nil)
+        #expect(cover("15:00") == nil)   // teilweise bewölkt zählt als sonnig
+        #expect(cover("16:00") == nil)   // außerhalb der Vorhersage
+        #expect(SunText.covered(.clouds) == "Gerade verdecken Wolken die Sonne")
+        #expect(SunText.covered(.fog, preview: Self.date("2026-12-22T13:10:00+01:00")) == "Um 13:10 Uhr verdeckt Nebel die Sonne")
+    }
+
+    @Test func oldWeatherSaysNothingAboutClouds() {
+        let now = Self.date("2026-12-22T13:00:00+01:00")
+        // Nach 2 h zählt statt des alten Messwerts die Vorhersage, nach 12 h gar nichts mehr
+        #expect(SunService.cover(Self.weather(fetched: now.addingTimeInterval(-3 * 3600)), at: now, now: now) == .fog)
+        #expect(SunService.cover(Self.weather(fetched: now.addingTimeInterval(-13 * 3600)), at: now, now: now) == nil)
+        #expect(SunService.cover(nil, at: now, now: now) == nil)
+    }
+
+    @Test func weatherCountsUnlessSwitchedOff() throws {
+        let defaults = try #require(UserDefaults(suiteName: "SunTests.weather"))
+        defaults.removePersistentDomain(forName: "SunTests.weather")
+        let service = SunService(resort: nil, defaults: defaults) { Plain() }
+        #expect(service.usesWeather)
+        service.usesWeather = false
+        #expect(!SunService(resort: nil, defaults: defaults) { Plain() }.usesWeather)
     }
 }

@@ -660,6 +660,9 @@ Harte Regeln:
   Mitgliedschaft wird beim ersten Start übernommen. Freunde mit Profilbild immer über `RiderAvatar(rider:size:)`. Im Code heißt es weiter `Crew…`, sichtbar überall „Freunde“.
   In der Cloud geschrieben, Logik unter Linux mit Swift 6.3 getestet (32 Tests) und gegen den echten Server-Code. Am Mac nachholen: alle Unit-Tests,
   `CrewLiveUITests`, Einladen und Annehmen zwischen zwei Geräten.
+- 31.12.2026: **5.03 (Build 152): Sonnige Pisten mit Wetter** (`../docs/features/sun.md`, gleichzeitig mit Android 143.17, Gregs Wunsch). `SunService.cover` sagt, ob Wolken
+  oder Nebel die Sonne verdecken; Karte und Pistenplan nehmen immer `environment.sunOverlay`, nie `sun.snapshot`. Schalter `SunService.usesWeather`, Standard an.
+  In der Cloud geschrieben, am iPhone noch nicht getestet. Am Mac nachholen: alle Unit-Tests, `testSunOnMapAndPlan`, `testSunTimeSlider`.
 
 ## Offene Fragen
 

@@ -87,6 +87,7 @@ struct SettingsView: View {
 
         Section("Daten und Karte") {
             row(.backup)
+            row(.sunWeather)
             row(.mapOnline)
         }
 
@@ -207,6 +208,11 @@ struct SettingsView: View {
                 SettingsRow(title: "Skitage sichern", systemImage: "externaldrive.fill.badge.checkmark", tint: Theme.success)
             }
             .accessibilityIdentifier("settings.backup")
+        case .sunWeather:
+            Toggle(isOn: Bindable(environment.sun!).usesWeather) {
+                SettingsToggleLabel(title: "Sonnige Pisten mit Wetter", systemImage: "cloud.sun.fill", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("settings.sunWeather")
         case .mapOnline:
             Toggle(isOn: Bindable(environment.mapSettings).onlineDetail) {
                 SettingsToggleLabel(title: "Weltkarte online", systemImage: "globe.europe.africa", tint: Theme.accent)

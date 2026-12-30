@@ -63,7 +63,7 @@ struct PistePlanView: View {
 
     /// Nummern der Pisten, die gerade überwiegend in der Sonne liegen.
     private var sunMarkers: [PlanSunMarker] {
-        guard environment.sun.isOn, let snapshot = environment.sun.snapshot, snapshot.resortID == resortID,
+        guard let snapshot = environment.sunOverlay, snapshot.resortID == resortID,
               let georeference = projection?.georeference, let image else { return [] }
         let scale = Double(image.size.width) / georeference.width
         return (georeference.labels ?? []).filter { snapshot.sunnyGroups.contains($0.groupKey) }

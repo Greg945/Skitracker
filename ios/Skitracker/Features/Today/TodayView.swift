@@ -207,7 +207,7 @@ struct TodayView: View {
 
     private func overlays(_ resort: Resort) -> MapOverlays {
         MapOverlays(route: environment.navigation.route?.line ?? [], friends: environment.friendPins,
-                    sun: environment.sun.isOn ? environment.sun.snapshot : nil, faded: environment.closedLines(resort), places: environment.placesOnMap, highlight: highlight)
+                    sun: environment.sunOverlay, faded: environment.closedLines(resort), places: environment.placesOnMap, highlight: highlight)
     }
 
     /// Das Pistenblatt bleibt lange offen, und iOS zeigt immer nur eines: Wichtigeres muss es sofort schließen.

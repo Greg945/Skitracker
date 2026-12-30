@@ -4,7 +4,7 @@ import Foundation
 /// (Schalter direkt bedienbar), Einträge von Unterseiten als Link dorthin.
 nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
     // Hauptseite
-    case update, readiness, power, automation, ratingReminder, lockScreen, barometer, homeBase, homeReminder, navigationVoice, runVoice, backup, mapOnline
+    case update, readiness, power, automation, ratingReminder, lockScreen, barometer, homeBase, homeReminder, navigationVoice, runVoice, backup, sunWeather, mapOnline
     case sensorLab, sensorsLive, recordingLog, replayCheck, detectionLab, replayDiagnostics, fusionCompare, testMode, coach, signature, version, whatsNew, sources
     // Unterseiten
     case maximumToday, profiles, powerAdvanced, customPlan, motionAnalysis, throttleInLift, autoPause, autoSave, rawStorage
@@ -39,6 +39,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .navigationVoice: "Navi spricht"
         case .runVoice: "Abfahrt im Lift ansagen"
         case .backup: "Skitage sichern"
+        case .sunWeather: "Sonnige Pisten mit Wetter"
         case .mapOnline: "Weltkarte online"
         case .sensorLab: "Sensor-Labor"
         case .sensorsLive: "Sensoren live"
@@ -87,6 +88,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .runVoice: "sprache stimme ton ansage kopfhörer vorlesen"
         case .navigationVoice: "sprache stimme ton ansage lautsprecher"
         case .backup: "backup export import einspielen kopie sicherung wiederherstellen gpx import andere app slopes ski tracks übernehmen"
+        case .sunWeather: "wolken nebel bewölkung bewölkt sonne schatten vorhersage karte"
         case .mapOnline: "karte offline internet daten"
         case .sensorLab: "entwickler phyphox kurven csv gyroskop beschleunigung"
         case .sensorsLive: "entwickler rohwerte messwerte gps barometer"

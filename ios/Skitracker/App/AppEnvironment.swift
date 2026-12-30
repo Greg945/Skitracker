@@ -583,6 +583,19 @@ final class TrackingSourceSettings {
     }
 }
 
+extension AppEnvironment {
+    /// Wolken oder Nebel zu dieser Zeit; nil auch, wenn das Wetter laut Einstellung nicht mitzählt.
+    func sunCover(at date: Date) -> SunCover? {
+        sun.usesWeather ? SunService.cover(weather.weather, at: date, now: sun.now) : nil
+    }
+
+    /// Sonnige Pisten für Karte und Pistenplan; nil, wenn die Ebene aus ist oder Wolken die Sonne verdecken.
+    var sunOverlay: SunSnapshot? {
+        guard sun.isOn, let snapshot = sun.snapshot, sunCover(at: snapshot.date) == nil else { return nil }
+        return snapshot
+    }
+}
+
 /// Einstellungen der Karte.
 @Observable
 final class MapSettings {

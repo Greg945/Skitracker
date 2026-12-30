@@ -17,11 +17,12 @@ enum AppVersion {
         return out
     }
 
-    static let number = "5.02"
-    static let build = 151
-    static let date = "30.12.2026"
+    static let number = "5.03"
+    static let build = 152
+    static let date = "31.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "5.03: Sonnige Pisten zählen jetzt das Wetter mit: Bei Wolken oder Nebel verschwinden die Markierungen, der Zeitregler nutzt die Vorhersage je Stunde. Ausschalten: Einstellungen → Daten und Karte → Sonnige Pisten mit Wetter",
         "5.02: Freunde statt Crew: Unter Profil → Freunde fügst du jeden einzeln hinzu, per QR-Code oder Link. Wer mit dir in der Crew war, ist jetzt dein Freund",
         "5.02: Jeden Freund gibt es nur einmal, und jeder kann eine Freundschaft beenden",
         "5.02: KI-Technikanalyse: Freund antippen und filmen, ganz ohne Crew",
