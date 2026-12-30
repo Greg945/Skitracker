@@ -20,6 +20,12 @@ struct CoachClipView: View {
     @State private var shared: SharedFile?
     let id: String
 
+    /// Neu suchen, wenn die Uhr verglichen oder der Schalter umgelegt wurde.
+    private struct Search: Equatable {
+        var clock: ClockOffset?
+        var wanted: Bool?
+    }
+
     private struct SharedFile: Identifiable {
         let url: URL
         var id: URL { url }
@@ -39,7 +45,8 @@ struct CoachClipView: View {
                     CoachReportView(entry: entry, report: report, jump: jump)
                     if let measured = entry.data { MeasuredCard(data: measured, duration: entry.header.duration) }
                 }
-                if !entry.isPlainVideo { rideCard(entry) }
+                if entry.isPlainVideo { trackingSwitch(entry) }
+                if entry.wantsRide { rideCard(entry) }
                 if ride != nil, data != nil { syncCard(entry) }
                 AnalyzeCard(entry: entry, ride: ride, editKey: { editsKey = true })
                 if ride == nil, !searching, !entry.isPlainVideo, entry.delivery?.sent != true {
@@ -88,7 +95,7 @@ struct CoachClipView: View {
             player.play()
         }
         .task { await coach.syncClock() }
-        .task(id: coach.clock) { await findRide() }
+        .task(id: Search(clock: coach.clock, wanted: coach.entry(id)?.wantsRide)) { await findRide() }
         .onChange(of: shift) { refreshData() }
     }
 
@@ -117,6 +124,23 @@ struct CoachClipView: View {
         Task { if let url = await environment.coach.shareFile(entry) { shared = SharedFile(url: url) } }
     }
 
+    /// Normales Video: Messwerte nur auf Wunsch, denn oft fährt darauf jemand anderer.
+    private func trackingSwitch(_ entry: CoachEntry) -> some View {
+        Toggle(isOn: Binding(get: { entry.wantsRide }, set: { on in
+            if !on { ride = nil; data = nil }
+            environment.coach.setUsesTracking(on, for: id)
+        })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Meine Messwerte dazunehmen").fontWeight(.semibold).foregroundStyle(Theme.textPrimary)
+                CoachNote(entry.recordedText.map { "Aufgenommen am \($0). Nur einschalten, wenn du selbst im Video fährst." } ?? "In diesem Video steht keine Aufnahmezeit. Es wird nur nach dem Bild ausgewertet.")
+            }
+        }
+        .tint(Theme.cobalt)
+        .disabled(entry.recordedAt == nil)
+        .card()
+        .accessibilityIdentifier("coach.tracking")
+    }
+
     private func rideCard(_ entry: CoachEntry) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             Text(searching ? "Passende Abfahrt wird gesucht …" : ride?.title ?? "Keine passende Abfahrt auf diesem iPhone").fontWeight(.semibold)
@@ -127,10 +151,14 @@ struct CoachClipView: View {
                     } else if let piste = ride.piste {
                         CoachNote(piste)
                     }
+                } else if entry.isPlainVideo {
+                    CoachNote("Zur Aufnahmezeit hat dieses iPhone keine Abfahrt aufgezeichnet. Ausgewertet wird dann nur das Bild.")
                 } else {
                     CoachNote((entry.delivery.map { "Die Messwerte hat \($0.name)." } ?? "Schick den Clip dem, der gefahren ist.") + " Auswerten geht auch hier, dann aber nur mit dem Video und ohne Messwerte.")
                 }
-                if entry.header.uncertainty == nil {
+                if entry.isPlainVideo {
+                    if ride != nil { CoachNote("Die Uhrzeit im Video kann etwas danebenliegen. Prüf unten, ob Video und Messwerte zusammenpassen.") }
+                } else if entry.header.uncertainty == nil {
                     CoachNote("Die Uhr des filmenden Handys war nicht abgeglichen. Prüf unten, ob Video und Messwerte zusammenpassen.")
                 }
             }
@@ -148,7 +176,7 @@ struct CoachClipView: View {
                 Text(shift.formatted(.number.precision(.fractionLength(1)).sign(strategy: .always())) + " s").monospacedDigit().foregroundStyle(Theme.textSecondary)
             }
             CoachNote("Lass das Video langsam laufen und vergleiche es mit der Zeile darunter. Schieb nach rechts, wenn die Messwerte zu früh kommen.")
-            Slider(value: $shift, in: -3...3, step: 0.1) { Text("Verschiebung") } onEditingChanged: { editing in
+            Slider(value: $shift, in: entry.isPlainVideo ? -10...10 : -3...3, step: 0.1) { Text("Verschiebung") } onEditingChanged: { editing in
                 if !editing { environment.coach.setShift(shift, for: id) }
             }
             .accessibilityIdentifier("coach.shift")
@@ -269,7 +297,7 @@ private struct AnalyzeCard: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("coach.analyze")
-                CoachNote((entry.isPlainVideo
+                CoachNote((entry.isPlainVideo && ride == nil
                     ? "Das Video (ohne Ton) und deine Angaben gehen dafür an Google. Es gibt keine Messwerte dazu, Gemini urteilt nur nach dem Bild."
                     : "Video, Schwungdaten, Piste und Notiz gehen dafür an Google, dein genauer Standort nicht.") + " Skitracker löscht das Video dort gleich nach der Auswertung.")
             }

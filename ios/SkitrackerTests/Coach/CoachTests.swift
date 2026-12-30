@@ -157,6 +157,48 @@ struct CoachTests {
         #expect(try JSONDecoder().decode(CoachEntry.self, from: JSONEncoder().encode(entry)).isPlainVideo)
     }
 
+    @Test func trackingForPlainVideosIsOptIn() {
+        var entry = CoachEntry(header: ClipHeader(id: "12345678", start: 100, duration: 5))
+        #expect(entry.wantsRide)
+        entry.plainVideo = true
+        entry.recordedAt = 50
+        #expect(!entry.wantsRide)
+        entry.usesTracking = true
+        entry.shift = 2
+        #expect(entry.wantsRide && entry.startHere(clock: ClockOffset(offset: 10, uncertainty: 0.1, measuredAt: 50)) == 48)
+        entry.recordedAt = nil
+        #expect(!entry.wantsRide)
+    }
+
+    @Test func recordingTimeFromTheVideoFile() throws {
+        func ints(_ v: UInt32...) -> Data { Data(v.flatMap { n in [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: n >> UInt32($0)) } }) }
+        func box(_ type: String, _ parts: Data...) -> Data {
+            let body = parts.reduce(Data(), +)
+            return ints(UInt32(8 + body.count)) + Data(type.utf8) + body
+        }
+        func time(_ boxes: Data...) throws -> Double? {
+            let file = FileManager.default.temporaryDirectory.appending(path: "time-\(UUID().uuidString).mp4")
+            defer { try? FileManager.default.removeItem(at: file) }
+            try boxes.reduce(Data(), +).write(to: file)
+            return VideoTime.start(of: file)
+        }
+        // 29.12.2026 10:42:07 UTC, 12,5 s lang
+        let end = 1_798_540_927.0
+        let mvhd = box("mvhd", ints(0, UInt32(end + 2_082_844_800), 0, 1000, 12_500)), media = box("mdat", Data(count: 5000))
+        let android = box("ftyp", Data("mp42".utf8), ints(0)), iphone = box("ftyp", Data("qt  ".utf8), ints(0))
+        // Android schreibt das Ende, auch mit Kopf hinter den Bildern
+        #expect(try time(android, media, box("moov", mvhd)) == end - 12.5)
+        #expect(try time(iphone, box("moov", mvhd), media) == end)
+        // iPhone: eigener Eintrag mit Ortszeit
+        let keys = box("keys", ints(0, 2), box("mdta", Data("x".utf8)), box("mdta", Data("com.apple.quicktime.creationdate".utf8)))
+        let list = box("ilst", box("\0\0\0\u{2}", box("data", ints(1, 0), Data("2026-12-29T11:41:00+0100".utf8))))
+        #expect(try time(iphone, media, box("moov", mvhd, box("meta", box("hdlr", Data(count: 24)), keys, list))) == end - 67)
+        // Ohne Zeit, kaputt, abgeschnitten
+        #expect(try time(android, box("moov", box("mvhd", ints(0, 0, 0, 1000, 12_500)))) == nil)
+        #expect(try time(Data("Das ist kein Video".utf8)) == nil)
+        #expect(try time(Data(media.prefix(100))) == nil)
+    }
+
     @Test func promptSaysWhatIsMissing() {
         var context = CoachContext()
         context.snowboard = false

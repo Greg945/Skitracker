@@ -35,7 +35,7 @@ struct CoachView: View {
             .buttonStyle(SecondaryButtonStyle())
             .disabled(imports)
             .accessibilityIdentifier("coach.video")
-            CoachNote("Ein normales Video wird ohne Messwerte ausgewertet, nur nach dem Bild. Von längeren Videos zählt die erste Minute.")
+            CoachNote("Ein normales Video wird ohne Messwerte ausgewertet, nur nach dem Bild. Bist du darauf mit laufendem Skitag gefahren, kannst du die Messwerte danach dazuschalten. Von längeren Videos zählt die erste Minute.")
             clockCard
             keyCard
             SectionTitle(title: "Clips", systemImage: "film")
@@ -153,7 +153,7 @@ struct CoachView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.title).fontWeight(.semibold).foregroundStyle(Theme.textPrimary)
-                    CoachNote("\(Int(entry.header.duration.rounded())) s · \(entry.isPlainVideo ? "normales Video" : entry.received ? "von \(entry.header.filmer ?? "jemand anderem")" : "selbst gefilmt")\(entry.report == nil ? "" : " · ausgewertet")\(entry.deliveryText(environment.coach.exchange).map { " · " + $0 } ?? "")")
+                    CoachNote("\(Int(entry.header.duration.rounded())) s · \(entry.isPlainVideo ? (entry.wantsRide ? "normales Video mit Messwerten" : "normales Video") : entry.received ? "von \(entry.header.filmer ?? "jemand anderem")" : "selbst gefilmt")\(entry.report == nil ? "" : " · ausgewertet")\(entry.deliveryText(environment.coach.exchange).map { " · " + $0 } ?? "")")
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").foregroundStyle(Theme.textTertiary)
@@ -281,6 +281,16 @@ extension CoachEntry {
         if d.problem != nil { return "nicht verschickt" }
         guard let part = exchange.sending[id] else { return "wartet, für \(d.name)" }
         return part > 0 ? "geht an \(d.name), \(Int((part * 100).rounded())) %" : "geht an \(d.name) …"
+    }
+
+    /// Aufnahmezeit eines normalen Videos, „29. Dezember um 10:42:07“
+    var recordedText: String? {
+        recordedAt.map { t in
+            let format = DateFormatter()
+            format.locale = Locale(identifier: "de_AT")
+            format.dateFormat = "d. MMMM 'um' HH:mm:ss"
+            return format.string(from: Date(timeIntervalSince1970: t))
+        }
     }
 
     /// „29. Dezember, 10:42 Uhr“

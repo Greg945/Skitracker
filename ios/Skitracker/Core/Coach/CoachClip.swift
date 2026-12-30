@@ -115,13 +115,20 @@ nonisolated struct CoachEntry: Codable, Hashable, Identifiable, Sendable {
     var plainVideo: Bool?
     /// An wen der Clip von selbst geschickt wird; nil = niemand gewählt (auch bei älteren `clip.json`).
     var delivery: ClipDelivery?
+    /// Beginn der Aufnahme laut Videodatei, Sekunden seit 1970 (nur normales Video).
+    var recordedAt: Double?
+    /// Normales Video: Messwerte dazunehmen. Muss man selbst einschalten.
+    var usesTracking: Bool?
 
     var isPlainVideo: Bool { plainVideo == true }
+    /// Zu diesem Clip wird eine Abfahrt gesucht.
+    var wantsRide: Bool { !isPlainVideo || (usesTracking == true && recordedAt != nil) }
 
     var id: String { header.id }
 
     /// Beginn des Videos auf der Uhr dieses iPhones.
     func startHere(clock: ClockOffset?) -> Double {
-        (header.uncertainty != nil ? header.start - (clock?.offset ?? 0) : header.start) - shift
+        if isPlainVideo { return (recordedAt ?? header.start) - shift }
+        return (header.uncertainty != nil ? header.start - (clock?.offset ?? 0) : header.start) - shift
     }
 }

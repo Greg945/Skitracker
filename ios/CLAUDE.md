@@ -650,6 +650,8 @@ Harte Regeln:
 - 29.12.2026: **4.99 (Build 148): Clip geht von selbst an den Freund** (KI-Technikanalyse, `../docs/features/ai-technique.md`, gleichzeitig mit Android 143.8).
   `Core/Coach/ClipPost.swift` (Stücke, Verschlüsselung), `ClipExchange.swift` (Warteschlange), Server `../server/`. Unter Linux mit swift-crypto getestet (6 neue Tests).
   DEVICE-VERIFY: Verkleinern auf 720p, Weiterlaufen nach dem Sperren, Mitteilung antippen.
+- 30.12.2026: **5.00 (Build 149): Messwerte zu importierten Videos**, Schalter auf der Clip-Seite, standardmäßig aus (KI-Technikanalyse, gleichzeitig mit Android 143.13).
+  `Core/Coach/VideoTime.swift` liest die Aufnahmezeit aus MP4/MOV. DEVICE-VERIFY: echte Videos von iPhone und Android, auch in Zeitlupe.
 
 ## Offene Fragen
 
