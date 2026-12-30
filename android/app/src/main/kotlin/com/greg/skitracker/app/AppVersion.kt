@@ -11,8 +11,8 @@ object AppVersion {
     const val NUMBER = "4.94"
     const val BUILD = 143
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 9
-    const val DATE = "29.12.2026"
+    const val PATCH = 10
+    const val DATE = "30.12.2026"
 
     /** Neuerungen einer Version. */
     data class Release(val version: String, val changes: List<String>)
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.94: Huawei Band: neues Zifferblatt „ski-kombi“ mit Tempo als Zahl im Sekundentakt und Temperatur statt Strecke",
         "4.94: Huawei Band am Handgelenk als Anzeige: Tempo, Höchsttempo, Strecke und Status, mit den Musiktasten blättern (Einstellungen → Entwickler → Huawei Band)",
         "4.94: KI-Technikanalyse: Freund aus der Crew antippen und filmen, der Clip geht danach von selbst an sein Handy",
         "4.94: „Nach Update suchen“ findet jetzt auch Android-Versionen auf GitHub, auch reine Korrekturen",

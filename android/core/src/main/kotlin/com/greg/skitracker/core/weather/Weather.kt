@@ -21,6 +21,18 @@ import kotlin.math.roundToInt
 /** Wetter für Tal und Berg (Open-Meteo). Wird gespeichert, damit es ohne Netz sichtbar bleibt. */
 @Serializable
 data class ResortWeather(val fetched: Time, val valley: Place, val summit: Place) {
+    /**
+     * Temperatur laut Vorhersage zu dieser Zeit, zwischen Tal und Berg auf die eigene Höhe umgerechnet (ohne Höhe: Berg), °C.
+     * Geht ohne Netz, solange die gespeicherte Vorhersage reicht (3 Tage); danach null statt eines alten Werts.
+     */
+    fun temperature(time: Time, altitude: Double?): Double? {
+        val top = summit.temperature(time) ?: return null
+        val bottom = valley.temperature(time)
+        val height = summit.elevation - valley.elevation
+        if (altitude == null || bottom == null || height <= 0) return top
+        return bottom + (top - bottom) * ((altitude - valley.elevation) / height).coerceIn(0.0, 1.0)
+    }
+
     @Serializable
     data class Place(
         val name: String, val elevation: Double, val current: Current, val days: List<Day>,
@@ -34,6 +46,16 @@ data class ResortWeather(val fetched: Time, val valley: Place, val summit: Place
             val first = ahead.firstOrNull() ?: return emptyList()
             val day = local(first.time).toLocalDate()
             return ahead.filter { local(it.time).toLocalDate() == day }.take(count)
+        }
+
+        /** Zwischen den Stundenwerten geradlinig; null außerhalb der Vorhersage. */
+        internal fun temperature(time: Time): Double? {
+            val next = hours.indexOfFirst { it.time >= time }
+            if (next < 0) return null
+            val b = hours[next]
+            if (b.time == time) return b.temperature
+            val a = hours.getOrNull(next - 1) ?: return null
+            return a.temperature + (b.temperature - a.temperature) * (time - a.time) / (b.time - a.time)
         }
 
         companion object {

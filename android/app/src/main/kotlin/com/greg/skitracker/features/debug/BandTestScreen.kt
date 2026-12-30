@@ -148,7 +148,7 @@ fun BandTestScreen() {
             Note(when (mode) {
                 BandMode.OFF -> "Sensor: Band am Schienbein, seine Bewegungsdaten werden mit aufgezeichnet. Anzeige: Band am Handgelenk, es zeigt die Werte vom Handy."
                 BandMode.SENSOR -> "Solange das an ist, speichert jeder Skitag auch das Band. Dabei gilt immer das Profil „Maximal“, der Akku von Handy und Band hält also kürzer."
-                BandMode.DISPLAY -> "Das Band zeigt während des Skitags Tempo, Höchsttempo, Strecke und Status. Es misst nichts, dein Akku-Profil bleibt, wie es ist."
+                BandMode.DISPLAY -> "Das Band zeigt während des Skitags Tempo, Höchsttempo, Temperatur und Status. Es misst nichts, dein Akku-Profil bleibt, wie es ist."
             })
             if (live.isRecording && mode != BandMode.DISPLAY) Note("Der Sensor-Modus lässt sich erst nach dem Skitag umschalten.")
             if (mode == BandMode.DISPLAY) DisplayMode(live.isRecording)
@@ -212,9 +212,9 @@ private fun DisplayMode(recording: Boolean) {
     LaunchedEffect(recording) { if (recording) test?.cancel() }
     AppCard {
         SectionTitle("Das zeigt das Band")
-        ValueRow("Zahlenrad", "Tempo")
+        ValueRow("Zahl und Zahlenrad", "Tempo")
         ValueRow("Maximum", "Höchsttempo")
-        ValueRow("Strecke", "km auf Ski")
+        ValueRow("Temperatur", "Auf deiner Höhe")
         ValueRow("Status", "Abfahrt, Lift, Pause")
         ValueRow("Balken (Musik)", "Tempo, im Lift der Weg")
         Note("Seiten in der Musik-Ansicht: Jetzt, letzte Abfahrt, Tag, Höhe und Handy-Akku. Mit laufender Navi kommt der nächste Schritt dazu.")
@@ -229,9 +229,9 @@ private fun DisplayMode(recording: Boolean) {
     AppCard {
         SectionTitle("So richtest du es ein")
         Step(1, "In „Gadgetbridge IMU“ das Band verbinden. Huawei Health darf nicht verbunden sein.")
-        Step(2, "Am Band das Zifferblatt „ski-rad“ wählen.")
+        Step(2, "Am Band das Zifferblatt „ski-kombi“ wählen.")
         Step(3, "Beide Apps in den Android-Einstellungen vom Akkusparen ausnehmen.")
-        Note("Das Zahlenrad bewegt sich erst ab 200 Schritten am Tag.")
+        Note("Das Zahlenrad bewegt sich erst ab 50 Schritten am Tag, die Zahl sofort. Die Temperatur kommt aus der gespeicherten Vorhersage.")
     }
 }
 

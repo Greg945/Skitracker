@@ -60,7 +60,7 @@ class BandDisplayService(private val context: Context, private val c: AppContain
         try {
             while (System.currentTimeMillis() / 1000.0 < until) {
                 try {
-                    values()?.let { v -> display.tick(v, System.currentTimeMillis() / 1000.0).forEach(::broadcast) }
+                    values()?.let { v -> display.tick(v).forEach(::broadcast) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {   // das Band darf die Aufzeichnung nie stören
@@ -87,7 +87,9 @@ class BandDisplayService(private val context: Context, private val c: AppContain
 
     private fun recordingValues(): BandValues? {
         val v = c.tracking.bandValues(live = c.settings.source.value.replayFileName == null) ?: return null
-        return v.copy(place = v.place?.let { c.defaultResort?.titleForGroup(it) }, phoneBattery = c.deviceState().first, navigation = navigation())
+        // Nur die gespeicherte Vorhersage: Beim Aufzeichnen fragt das Band nie das Netz
+        val temperature = c.weather.weather.value?.temperature(System.currentTimeMillis() / 1000.0, v.altitude)
+        return v.copy(temperature = temperature, place = v.place?.let { c.defaultResort?.titleForGroup(it) }, phoneBattery = c.deviceState().first, navigation = navigation())
     }
 
     /** Wie der Kasten auf der Karte (`NavigationBanner`): nächster Schritt und Restweg. */
@@ -106,7 +108,7 @@ class BandDisplayService(private val context: Context, private val c: AppContain
     private fun testValues(t: Double): BandValues {
         val run = Segment(SegmentKind.RUN, 0.0, 192.0, 0, 1, distance = 2_140.0, descent = 430.0, maxSpeed = 62 / 3.6)
         val v = BandValues(
-            BandValues.Activity.RUN, topSpeed = 68 / 3.6, distance = 24_300.0, descent = 5_230.0, runs = 8, run = run, altitude = 2_432.0,
+            BandValues.Activity.RUN, topSpeed = 68 / 3.6, descent = 5_230.0, runs = 8, run = run, altitude = 2_432.0, temperature = -7.0,
             place = "Testwerte", phoneBattery = c.deviceState().first,
         )
         return when {

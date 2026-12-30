@@ -340,7 +340,6 @@ class TrackingSession(
         }
         com.greg.skitracker.core.band.BandValues(
             activity, m.currentSpeed, summary.runs.maxOfOrNull { it.maxSpeed } ?: m.maxSpeed,
-            distance = if (isSki) summary.runDistance else m.distance,
             descent = if (isSki) summary.runs.sumOf { it.descent } else m.descent,
             runs = summary.runs.size, run = summary.runs.lastOrNull(), altitude = m.currentAltitude,
             place = lift?.key ?: currentPiste, liftFraction = lift?.fraction, liftRemaining = lift?.remaining,
