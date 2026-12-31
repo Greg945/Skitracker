@@ -36,6 +36,15 @@ class AppReleaseTest {
         assertTrue(AppRelease.code(144, 0) > r.code)
     }
 
+    /** Seit 5.04 zählen beide Apps gemeinsam: 143.20 → 153.0, danach fehlen Nummern, die es nur fürs iPhone gab. */
+    @Test fun sharedNumberIsNewerThanTheLastPatchAndMayHaveGaps() {
+        val feed = listOf("android-143.20", "android-153.0", "ios-154")
+        val r = AppRelease.latest(feed.joinToString(",", "[", "]") { release(it) })!!
+        assertEquals(153 to 0, r.build to r.patch)
+        assertTrue(r.code > AppRelease.code(143, 20))
+        assertEquals(155, AppRelease.latest("[${release("android-153.0")},${release("android-155.0")}]")!!.build)
+    }
+
     @Test fun tagNeedsBuildAndPatch() {
         for (tag in listOf("android-143", "android-14306", "android-143.", "android-143.6.1", "android-143.6-test", "android-143.100"))
             assertNull(AppRelease.latest("[${release(tag)}]"), tag)

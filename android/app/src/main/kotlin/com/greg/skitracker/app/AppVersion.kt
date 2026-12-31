@@ -1,17 +1,17 @@
 package com.greg.skitracker.app
 
 /**
- * Versionsstand der Android-App. Seit 23.12.2026 (Gregs Wunsch) **gleich wie iOS**: `NUMBER` und `BUILD` sind die des
- * iOS-Commits, auf dessen Stand Android gerade ist (beim Sync je übernommenem Commit dessen iOS-Nummern).
- * Reine Android-Commits zwischen zwei Syncs zählen `PATCH` hoch (Anzeige „Build 39.1“); ein Sync setzt `PATCH` auf 0.
- * `versionCode` in app/build.gradle.kts = BUILD * 100 + PATCH, damit jedes Update größer ist; `versionName` = NUMBER.
- * Bei JEDEM Commit unter android/ anpassen, dazu `date` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
+ * Versionsstand der Android-App. Seit 31.12.2026 (Gregs Wunsch) zählen iPhone und Android **eine gemeinsame Nummer**:
+ * `NUMBER` und `BUILD` sind die nächsten nach der höchsten von beiden Apps. Kommt etwas auf beide, tragen beide dieselbe;
+ * kommt etwas nur auf eine App, überspringt die andere diese Nummer.
+ * `versionCode` in app/build.gradle.kts = BUILD * 100 + PATCH, `versionName` = NUMBER.
+ * Bei JEDEM Commit unter android/ anpassen, dazu `DATE` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "4.94"
-    const val BUILD = 143
-    /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 20
+    const val NUMBER = "5.04"
+    const val BUILD = 153
+    /** Immer 0. Bis 143.20 zählte es reine Android-Änderungen; Etikett und `versionCode` brauchen die Stelle weiter. */
+    const val PATCH = 0
     const val DATE = "31.12.2026"
 
     /** Neuerungen einer Version. */
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "5.04: iPhone und Android haben ab jetzt dieselbe Versionsnummer. Überspringt deine App eine Nummer, gab es sie nur für die andere",
         "4.94: Snowboard lernen auf dem Huawei Band: Mit „Rechts (Goofy)“ zeigt auch das Band die Animationen mit dem rechten Fuß vorne",
         "4.94: Zurück heißt zurück: Jede Seite steht nach dem Schließen einer Unterseite noch an derselben Stelle, mit denselben Filtern und aufgeklappten Karten",
         "4.94: Snowboard lernen auf dem Huawei Band: Das Band zeigt die Animation der gewählten Übung, die nächste lädt schon vor. Wechseln in der App oder in der Musik-Ansicht mit Lauter und Leiser (nur im Modus „Anzeige“)",

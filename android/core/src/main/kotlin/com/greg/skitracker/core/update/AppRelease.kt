@@ -12,7 +12,7 @@ import java.time.Instant
 
 /**
  * Eine veröffentlichte Version auf GitHub (Repo der App, „Releases“), wie `AppRelease.swift`. Das Etikett heißt
- * `android-<build>.<patch>`, z. B. `android-143.6`; die Datei ist das APK. Der Punkt steht immer dabei: Versionen bis
+ * `android-<build>.<patch>`, z. B. `android-153.0`; die Datei ist das APK. Seit Build 153 ist der Patch immer 0. Der Punkt steht immer dabei: Versionen bis
  * 143.5 verglichen den Patch nicht und überspringen solche Etiketten, statt dauernd ein Update anzuzeigen.
  */
 data class AppRelease(

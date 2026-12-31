@@ -69,6 +69,7 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
 - 31.12.2026: **Seiten merken sich ihre Stelle** (4.94 Build 143.19): `RootScreen` hält je geöffneter Seite (`Navigator.Entry.id`) und je Tab den Zustand in einem
   `SaveableStateHolder`. Neue Bildschirme: Filter und Aufgeklapptes mit `rememberSaveable`, scrollbare Seiten mit `PageScroll` oder `rememberPageScroll()`
   (findet die Stelle auch wieder, wenn der Inhalt erst nachlädt). Mit Robolectric geprüft, noch nicht am Gerät.
+- 31.12.2026: **5.04 (Build 153): gemeinsame Versionsnummer mit iOS** (Gregs Wunsch, `../SYNC.md` → „Versionsnummern“), keine Patch-Nummern mehr.
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 
@@ -145,8 +146,8 @@ app/    com.greg.skitracker.app            Einstieg (SkitrackerApp/AppContainer)
   im Repo (`*.jks`, `*.keystore` sind ignoriert). Vor der ersten Installation mit Greg klären, auf welchem Rechner
   gebaut wird.
 - **Versionsnummer bei jedem Commit unter `android/` anpassen**: `app/AppVersion.kt` und `versionCode`/`versionName`
-  in `app/build.gradle.kts`. Seit 23.12.2026 gleich wie iOS: `NUMBER`/`BUILD` = Nummern des iOS-Commits, auf dessen Stand
-  Android ist; reine Android-Commits zählen `PATCH` (Anzeige „Build 39.1“); `versionCode` = BUILD × 100 + PATCH.
+  in `app/build.gradle.kts`. Seit 31.12.2026 **gemeinsam mit iOS gezählt**: `NUMBER` und `BUILD` = höchste Nummer
+  **beider** Apps + 1 (auch in `../ios/Skitracker/App/AppVersion.swift` nachsehen), `PATCH` bleibt 0; `versionCode` = BUILD × 100.
   Einzelheiten: `../SYNC.md` → „Versionsnummern“.
 
 ## Offene Fragen an Greg
