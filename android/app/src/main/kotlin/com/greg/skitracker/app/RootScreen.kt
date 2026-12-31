@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -49,7 +50,20 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
     val router = LocalContext.current.container.router
     val mainMap = remember { MainMap() }
     CompositionLocalProvider(LocalNavigator provides navigator, LocalMainMap provides mainMap) {
-        val top = navigator.stack.lastOrNull()
+        val entry = navigator.stack.lastOrNull()
+        val top = entry?.screen
+        // Verdeckte Seiten und Tabs werden abgebaut. Was sie mit `rememberSaveable` halten (Stelle, Filter, Aufgeklapptes), bleibt hier liegen.
+        val pages = rememberSaveableStateHolder()
+        val tabs = rememberSaveableStateHolder()
+        val known = remember { mutableSetOf<Long>() }
+        val open = navigator.stack.map { it.id }
+        androidx.compose.runtime.LaunchedEffect(open) {
+            // Geschlossene Seiten vergessen: Neu geöffnet beginnen sie oben.
+            (known - open.toSet()).forEach { pages.removeState(it); known.remove(it) }
+            known += open
+        }
+        // „Heute“ räumt beim Tabwechsel auf (Blatt über der Karte, gewählter Tag), merkt sich aber alles unter einer geöffneten Seite.
+        androidx.compose.runtime.LaunchedEffect(router.tab) { if (router.tab != AppTab.Today) tabs.removeState(AppTab.Today.name) }
         androidx.compose.runtime.LaunchedEffect(router.showsEmergency) {
             if (router.showsEmergency) { router.showsEmergency = false; if (top != Screen.Emergency) navigator.push(Screen.Emergency) }
         }
@@ -64,7 +78,10 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                 // Bleibt auch unter anderen Tabs und Unterbildschirmen bestehen, dort versteckt.
                 MainMapLayer(mainMap, visible = top == null && router.tab == AppTab.Today && router.mapMode == AppRouter.MapMode.MAP)
                 // Oben reichen Karte und Köpfe bis unter die Statusleiste, den Abstand halten sie selbst (`statusBarsPadding`).
-                if (top == null) CompositionLocalProvider(LocalContentColor provides contentColorFor(AppColors.page)) { router.tab.Content() }
+                if (top == null) CompositionLocalProvider(LocalContentColor provides contentColorFor(AppColors.page)) {
+                    val tab = router.tab
+                    tabs.SaveableStateProvider(tab.name) { tab.Content() }
+                }
             }
             if (top == null && !full) NavigationBar(containerColor = AppColors.surfaceRaised) {
                 AppTab.entries.forEach { tab ->
@@ -81,9 +98,9 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                 }
             }
         }
-        if (top != null) {
+        if (entry != null) pages.SaveableStateProvider(entry.id) {
             Box(Modifier.fillMaxSize().background(AppColors.background).systemBarsPadding()) {
-                when (top) {
+                when (val top = entry.screen) {
                     is Screen.DayDetail -> DayDetailScreen(top.dayID)
                     is Screen.DayReplay -> DayReplayScreen(top.dayID)
                     is Screen.ShareDay -> ShareDayScreen(top.dayID)

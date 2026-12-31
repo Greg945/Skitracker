@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -76,6 +75,7 @@ import com.greg.skitracker.designsystem.SectionTitle
 import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.StatGrid
 import com.greg.skitracker.designsystem.color
+import com.greg.skitracker.designsystem.rememberPageScroll
 import com.greg.skitracker.features.map.ResortMap
 import com.greg.skitracker.features.map.GuideButton
 import com.greg.skitracker.features.history.rememberSeasonTotals
@@ -161,7 +161,7 @@ fun ElementDetailContent(
     // Wer beim Antippen einer anderen Piste auf „Fahrten“ stand, sieht dort nichts: dann die Infos.
     val shown = page.takeIf { it in pages } ?: ElementPage.INFO
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s),
+        modifier.verticalScroll(rememberPageScroll()).padding(horizontal = Spacing.l, vertical = Spacing.s),
         verticalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
         Actions(groupKey, isOverMap, onLeave)   // ganz oben, damit „Hierhin navigieren“ auch im halben Blatt gleich zu sehen ist

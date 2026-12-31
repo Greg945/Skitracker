@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -74,6 +73,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -139,6 +139,7 @@ import com.greg.skitracker.designsystem.TileGrid
 import com.greg.skitracker.designsystem.color
 import com.greg.skitracker.designsystem.icon
 import com.greg.skitracker.designsystem.pressable
+import com.greg.skitracker.designsystem.rememberPageScroll
 import com.greg.skitracker.designsystem.title
 import com.greg.skitracker.features.map.ResortMap
 import com.greg.skitracker.features.today.selectionKey
@@ -167,15 +168,15 @@ fun DayDetailScreen(dayID: String) {
     val c = LocalContext.current.container
     val nav = navigator
     val data = rememberDayData(dayID)
-    var page by remember { mutableStateOf(DayPage.DAY) }
-    var part by remember { mutableStateOf(RidesPart.RUNS) }
-    var detent by remember { mutableStateOf(1) }
-    var detentBefore by remember { mutableStateOf<Int?>(null) }
-    var selectedRun by remember { mutableStateOf<Int?>(null) }
+    var page by rememberSaveable { mutableStateOf(DayPage.DAY) }
+    var part by rememberSaveable { mutableStateOf(RidesPart.RUNS) }
+    var detent by rememberSaveable { mutableStateOf(1) }
+    var detentBefore by rememberSaveable { mutableStateOf<Int?>(null) }
+    var selectedRun by rememberSaveable { mutableStateOf<Int?>(null) }
     /** Im Höhenverlauf gewählter Punkt, auf der Karte markiert */
     var profileIndex by remember { mutableStateOf<Int?>(null) }
     /** Auf der Karte angetippte Piste; ihr Blatt liegt über dem Tagesblatt. */
-    var element by remember { mutableStateOf<String?>(null) }
+    var element by rememberSaveable { mutableStateOf<String?>(null) }
     var elementMarker by remember { mutableStateOf<com.greg.skitracker.core.domain.GeoPoint?>(null) }
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -250,7 +251,7 @@ fun DayDetailScreen(dayID: String) {
             },
         ) {
             Column(
-                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l).padding(top = Spacing.s, bottom = Spacing.xxl).navigationBarsPadding(),
+                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberPageScroll()).padding(horizontal = Spacing.l).padding(top = Spacing.s, bottom = Spacing.xxl).navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(Spacing.l),
             ) {
                 if (data == null || summary == null) {
@@ -597,7 +598,7 @@ private fun RunsCards(data: DayData, summary: DaySummary, resort: Resort?, onOpe
         if (summary.lifts.isNotEmpty()) add(ListGroup.LIFTS to "Lifte")
         if (resort != null && summary.pisteCounts.isNotEmpty()) add(ListGroup.PISTES to "Pisten")
     }
-    var group by remember { mutableStateOf(ListGroup.RUNS) }
+    var group by rememberSaveable { mutableStateOf(ListGroup.RUNS) }
     if (options.isNotEmpty()) GroupPicker(group, options, { group = it })
     when (group) {
         ListGroup.RUNS -> summary.runs.forEachIndexed { i, run -> SegmentCard(i + 1, run, null, resort) { onOpen(data.segments.indexOf(run)) } }

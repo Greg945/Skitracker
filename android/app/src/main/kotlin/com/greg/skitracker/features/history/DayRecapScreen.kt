@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCut
@@ -49,6 +48,7 @@ import com.greg.skitracker.designsystem.ScreenHeader
 import com.greg.skitracker.designsystem.SecondaryButton
 import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.StatTile
+import com.greg.skitracker.designsystem.rememberPageScroll
 import com.greg.skitracker.features.ratings.RatePistesCard
 import com.greg.skitracker.features.ratings.unratedPistes
 import kotlinx.coroutines.Dispatchers
@@ -90,7 +90,7 @@ fun DayRecapScreen(dayID: String) {
         ScreenHeader("Rückblick", onBack = { nav.pop() })
         if (day == null) return@Column
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l).padding(bottom = Spacing.xxl).navigationBarsPadding(),
+            Modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(horizontal = Spacing.l).padding(bottom = Spacing.xxl).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
             Text("Skitag geschafft", style = AppText.title, color = AppColors.textPrimary)

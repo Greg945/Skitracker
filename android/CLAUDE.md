@@ -66,6 +66,9 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   immer `rememberSunOverlay()`, Schalter `sunWeather` (Standard an). `:core`-Tests und Build in der Cloud, noch nicht am Gerät.
 - 31.12.2026: **Snowboard-Kurs auf dem Huawei Band** (4.94 Build 143.18, `../docs/features/band-course.md`): Animationen als Zifferblatt, `core/band/BandCourse.kt`
   (Ablauf, mit nachgebautem Band getestet), eigener Vordergrunddienst `BandCourseForegroundService`. Am echten Band noch nicht geprüft.
+- 31.12.2026: **Seiten merken sich ihre Stelle** (4.94 Build 143.19): `RootScreen` hält je geöffneter Seite (`Navigator.Entry.id`) und je Tab den Zustand in einem
+  `SaveableStateHolder`. Neue Bildschirme: Filter und Aufgeklapptes mit `rememberSaveable`, scrollbare Seiten mit `PageScroll` oder `rememberPageScroll()`
+  (findet die Stelle auch wieder, wenn der Inhalt erst nachlädt). Mit Robolectric geprüft, noch nicht am Gerät.
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 

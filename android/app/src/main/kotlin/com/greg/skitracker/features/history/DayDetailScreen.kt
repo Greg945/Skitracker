@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -95,6 +94,7 @@ import com.greg.skitracker.designsystem.SegmentTimeline
 import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.StatGrid
 import com.greg.skitracker.designsystem.ValueRow
+import com.greg.skitracker.designsystem.rememberPageScroll
 import com.greg.skitracker.designsystem.title
 import com.greg.skitracker.features.map.ResortMap
 import com.greg.skitracker.features.today.SegmentRows
@@ -169,7 +169,7 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
         }
         val motion = remember(analysis.motion, fused) { fused?.let { analysis.motion?.refineJumps(it) } ?: analysis.motion }
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s),
+            Modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(horizontal = Spacing.l, vertical = Spacing.s),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
             val names = segment.matches?.mapNotNull { m -> m.key?.let { resort?.titleForGroup(it) } }?.distinct().orEmpty()

@@ -164,7 +164,7 @@ fun CoachFilmScreen(friendID: String?) {
                             val saved = runCatching { c.coach.addRecording(id, file, start, length, at, friend?.id) }.isSuccess
                             main.execute {
                                 if (!saved) problem = "Der Clip ließ sich nicht speichern. Ist genug Speicher frei?"
-                                else if (nav.stack.lastOrNull() is Screen.CoachFilm) { nav.pop(); nav.push(Screen.CoachClip(id)) }
+                                else if (nav.top is Screen.CoachFilm) { nav.pop(); nav.push(Screen.CoachClip(id)) }
                             }
                         }
                     }

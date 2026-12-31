@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -214,7 +215,7 @@ val TurnReport.Style.title: String
  */
 @Composable
 fun TurnAnalysisSection(report: TurnReport, selection: Int?, onSelect: (Int?) -> Unit) {
-    var showsAll by remember { mutableStateOf(false) }
+    var showsAll by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         AppCard {
             SectionTitle("Schwünge (GPS + Sensoren, maßgeblich)")

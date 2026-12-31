@@ -163,7 +163,7 @@ fun TodayScreen() {
     var hideTrack by rememberSaveable { mutableStateOf(false) }
     var selectedDayID by rememberSaveable { mutableStateOf<String?>(null) }
     var trackMenu by remember { mutableStateOf(false) }
-    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     // Pistenplan: Zähler rückt den eigenen Standort in die Mitte; den Knopf gibt es nur, wenn man auf dem Plan ist.
     var planCenter by remember { mutableStateOf(0) }
     var isOnPlan by remember { mutableStateOf(false) }

@@ -502,7 +502,7 @@ enum class TrendMetric(val title: String, val needsMotion: Boolean) {
 
 @Composable
 private fun TrendsPage(t: TechniqueTotals?) {
-    var metric by remember { mutableStateOf(TrendMetric.DESCENT) }
+    var metric by rememberSaveable { mutableStateOf(TrendMetric.DESCENT) }
     PageScroll {
         if (t == null || t.days.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AppColors.cobalt) }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -51,6 +50,7 @@ import com.greg.skitracker.designsystem.SectionTitle
 import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.ValueRow
 import com.greg.skitracker.designsystem.pressable
+import com.greg.skitracker.designsystem.rememberPageScroll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -76,7 +76,7 @@ fun FusionCompareScreen() {
     }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Fusion A/B", onBack = { nav.pop() })
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
             val list = days
             when {
                 list == null -> Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AppColors.cobalt) }
@@ -128,7 +128,7 @@ fun FusionCompareDetailScreen(dayID: String, segmentIndex: Int) {
     val result = outcome.second
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(segment?.let { "Abfahrt ${Format.time(it.start)}" } ?: "Fusion A/B", onBack = { nav.pop() })
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
             val r = result
             val cmp = r?.comparison
             when {

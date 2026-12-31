@@ -180,6 +180,7 @@ import com.greg.skitracker.designsystem.TileGrid
 import com.greg.skitracker.designsystem.ValueRow
 import com.greg.skitracker.designsystem.color
 import com.greg.skitracker.designsystem.pressable
+import com.greg.skitracker.designsystem.rememberPageScroll
 import com.greg.skitracker.features.crew.rememberFriendPins
 import com.greg.skitracker.features.history.rememberSeasonTotals
 import com.greg.skitracker.features.map.ResortMap
@@ -271,7 +272,7 @@ private fun OverviewPage(resort: Resort, totals: SeasonTotals?) {
         c.crew.startLive()
         onDispose { c.crew.stopLive() }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberPageScroll())) {
         Box(Modifier.fillMaxWidth().height(300.dp)) {
             AlpineScene(Modifier.fillMaxSize(), showRun = true, peaksTrailing = true)
             Column(Modifier.padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -1004,7 +1005,7 @@ fun PisteCollectionScreen() {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AppColors.accent) }
             return@Column
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
             AppCard {
                 Text("${col.drivenCount} von ${col.items.size} Pisten gefahren", fontWeight = FontWeight.Medium, color = AppColors.textPrimary)
                 SectionTitle("Abzeichen")
@@ -1055,7 +1056,7 @@ fun WaitTimesScreen() {
         ScreenHeader("Wartezeiten", onBack = { nav.pop() })
         val w = totals?.waits ?: return@Column
         val resort = c.defaultResort
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
             AppCard {
                 ValueRow("Angestanden insgesamt", Format.hoursMinutes(w.total))
                 ValueRow("Liftfahrten", "${w.liftRides}")

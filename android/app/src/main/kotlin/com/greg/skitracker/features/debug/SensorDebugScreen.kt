@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +44,7 @@ import com.greg.skitracker.designsystem.Format
 import com.greg.skitracker.designsystem.ScreenHeader
 import com.greg.skitracker.designsystem.SectionTitle
 import com.greg.skitracker.designsystem.Spacing
+import com.greg.skitracker.designsystem.rememberPageScroll
 import com.greg.skitracker.designsystem.title
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -91,7 +91,7 @@ fun SensorDebugScreen() {
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("Sensoren live", onBack = { nav.pop() })
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s),
+            Modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(horizontal = Spacing.l, vertical = Spacing.s),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
             AppCard {

@@ -47,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -372,7 +373,7 @@ fun RatePistesCard(keys: List<String>) {
     val c = LocalContext.current.container
     val own by c.ratings.state.collectAsState()
     val live by c.crewLive.state.collectAsState()
-    var showsAll by remember { mutableStateOf(false) }
+    var showsAll by rememberSaveable { mutableStateOf(false) }
     AppCard {
         Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(if (keys.size == 1) "Wie war die Piste?" else "Wie waren die Pisten?", style = AppText.headline, color = AppColors.textPrimary)

@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,7 +96,7 @@ fun ResortStatusCard(resort: Resort) {
     val service = c.resortStatus
     val status by service.status.collectAsState()
     val loading by service.loading.collectAsState()
-    var showClosed by remember { mutableStateOf(false) }
+    var showClosed by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { service.refresh() }
     val s = status
     if (s == null) {

@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -72,7 +73,7 @@ fun RecordingLogScreen(name: String) {
     val nav = navigator
     val file = remember(name) { File(c.recordingLog.directory, "$name.log") }
     val lines by produceState(emptyList<RecordingLog.Line>(), file) { value = withContext(Dispatchers.IO) { RecordingLog.lines(file) } }
-    var tag by remember { mutableStateOf("ALLE") }
+    var tag by rememberSaveable { mutableStateOf("ALLE") }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(name, onBack = { nav.pop() }) {
             IconButton(onClick = {

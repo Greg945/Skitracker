@@ -114,6 +114,9 @@ Aufbau bleiben. Das ganze Plakat-Design liegt im Branch `design/plakat-1936`. An
   - **Verlauf**: Tage · Bestwerte.
   - **Profil**: Ich · Freunde.
 - Alle Werte in den Theme-Dateien, keine festen Farben/Größen in Bildschirmen.
+- Zurück heißt zurück (iOS schon immer durch das System, Android seit 4.94 Build 143.19, Gregs Wunsch vom 31.12.2026): Nach dem Schließen einer
+  Unterseite und nach einem Wechsel zwischen den vier Tabs steht jede Seite noch an derselben Stelle, mit denselben Filtern und aufgeklappten
+  Karten. Neu geöffnete Seiten und die nächste Übung im Kurs beginnen oben. Ausnahme auf Android: „Heute“ schließt beim Tabwechsel das Blatt über der Karte.
 
 ## Referenz-Code
 - iOS:

@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +43,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
@@ -66,6 +68,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 
 // Bausteine im Stil „Kobalt & Violett“ (wie `Bold.swift`): große Zahlen, Kacheln mit Mini-Grafik, Unter-Tabs, Fortschritt.
 
@@ -343,9 +349,35 @@ fun <T> TabHeader(
     }
 }
 
+/**
+ * Stelle einer scrollbaren Seite, die auch dann zurückkommt, wenn der Inhalt erst nachlädt: Compose kürzt die gemerkte
+ * Stelle auf die noch kurze Seite. Sobald sie lang genug ist, geht es dorthin zurück, außer man scrollt schon selbst.
+ */
+@Composable
+fun rememberPageScroll(): ScrollState {
+    val state = rememberScrollState()
+    val target = remember(state) { state.value }
+    LaunchedEffect(state) {
+        if (target == 0) return@LaunchedEffect
+        withTimeoutOrNull(PAGE_LOAD_MILLIS) {
+            val touch = launch { state.interactionSource.interactions.first { it is DragInteraction.Start } }
+            val restore = launch {
+                // Vor dem ersten Layout ist `maxValue` noch Int.MAX_VALUE.
+                snapshotFlow { state.maxValue }.first { it != Int.MAX_VALUE && it >= target }
+                state.scrollTo(target)
+            }
+            select { touch.onJoin {}; restore.onJoin {} }
+            touch.cancel(); restore.cancel()
+        }
+    }
+    return state
+}
+
+private const val PAGE_LOAD_MILLIS = 5000L
+
 /** Inhalt einer Unter-Seite: scrollbar, mit Abstand. [state] von außen, wenn die Stelle einen anderen Bildschirm überleben soll. */
 @Composable
-fun PageScroll(spacing: Dp = Spacing.l, state: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
+fun PageScroll(spacing: Dp = Spacing.l, state: ScrollState = rememberPageScroll(), content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(state)
             .padding(start = Spacing.l, end = Spacing.l, top = Spacing.s, bottom = Spacing.xxl),

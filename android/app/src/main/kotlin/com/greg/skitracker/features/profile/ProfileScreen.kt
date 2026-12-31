@@ -337,7 +337,7 @@ private fun FriendsPage() {
     val nav = navigator
     val crew by c.crew.state.collectAsState()
     val live by c.crewLive.state.collectAsState()
-    var metric by remember { mutableStateOf(HeadToHead.Metric.COMPLETION) }
+    var metric by rememberSaveable { mutableStateOf(HeadToHead.Metric.COMPLETION) }
     DisposableEffect(Unit) {
         c.crew.startLive()
         onDispose { c.crew.stopLive() }

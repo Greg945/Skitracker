@@ -48,11 +48,17 @@ sealed interface Screen {
 }
 
 class Navigator {
-    val stack = mutableStateListOf<Screen>()
-    fun push(screen: Screen) { stack.add(screen) }
+    /** Eine geöffnete Seite. [id] ist bei jedem Öffnen neu: Darunter merkt sich `RootScreen` Stelle, Filter und Aufgeklapptes. */
+    data class Entry(val id: Long, val screen: Screen)
+
+    // Beginnt bei der Uhrzeit, damit ein neuer Stapel (Handy gedreht) nie den gemerkten Zustand eines alten erbt.
+    private var nextID = System.currentTimeMillis()
+    val stack = mutableStateListOf<Entry>()
+    val top: Screen? get() = stack.lastOrNull()?.screen
+    fun push(screen: Screen) { stack.add(Entry(nextID++, screen)) }
     fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
     fun popTo(predicate: (Screen) -> Boolean) {
-        while (stack.isNotEmpty() && !predicate(stack.last())) stack.removeAt(stack.lastIndex)
+        while (stack.isNotEmpty() && !predicate(stack.last().screen)) stack.removeAt(stack.lastIndex)
     }
 }
 

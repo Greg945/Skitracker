@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -71,6 +70,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,6 +104,7 @@ import com.greg.skitracker.designsystem.Radius
 import com.greg.skitracker.designsystem.ScreenHeader
 import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.explanation
+import com.greg.skitracker.designsystem.rememberPageScroll
 import com.greg.skitracker.designsystem.title
 import com.greg.skitracker.services.AutoStart
 import kotlinx.coroutines.Dispatchers
@@ -121,8 +123,11 @@ private enum class Page(val title: String) { MAIN("Einstellungen"), POWER("Akku 
 @Composable
 fun SettingsScreen(embedded: Boolean = false) {
     val nav = navigator
-    var page by remember { mutableStateOf(Page.MAIN) }
-    var query by remember { mutableStateOf("") }
+    var page by rememberSaveable { mutableStateOf(Page.MAIN) }
+    var query by rememberSaveable { mutableStateOf("") }
+    // Jede Unterseite hat ihre eigene Stelle; geschlossene beginnen beim nächsten Öffnen wieder oben.
+    val pages = rememberSaveableStateHolder()
+    LaunchedEffect(page) { Page.entries.filter { it != page && it != page.parent && it != Page.MAIN }.forEach { pages.removeState(it.name) } }
     BackHandler(page != Page.MAIN) { page = page.parent }
     BackHandler(page == Page.MAIN && query.isNotEmpty()) { query = "" }
     Column(Modifier.fillMaxSize()) {
@@ -130,8 +135,8 @@ fun SettingsScreen(embedded: Boolean = false) {
         if (!embedded || page != Page.MAIN) {
             ScreenHeader(page.title, onBack = { if (page == Page.MAIN) nav.pop() else page = page.parent })
         }
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s),
+        pages.SaveableStateProvider(page.name) { Column(
+            Modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(horizontal = Spacing.l, vertical = Spacing.s),
             verticalArrangement = Arrangement.spacedBy(Spacing.l),
         ) {
             if (page == Page.MAIN) SearchField(query) { query = it }
@@ -146,7 +151,7 @@ fun SettingsScreen(embedded: Boolean = false) {
                 Page.DEVELOPER -> DeveloperPage { page = it }
             }
             Spacer(Modifier.size(Spacing.xl))
-        }
+        } }
     }
 }
 
