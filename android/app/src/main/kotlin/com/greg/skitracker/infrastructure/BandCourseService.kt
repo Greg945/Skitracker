@@ -93,13 +93,15 @@ class BandCourseService(private val context: Context, private val c: AppContaine
         ContextCompat.registerReceiver(context, receiver, IntentFilter(BandDisplayService.EVENT), ContextCompat.RECEIVER_EXPORTED)
         used()
         val switch = launch { c.settings.source.map { it.bandDisplay && it.bandCourse }.distinctUntilChanged().collect { course.turn(it) } }
+        course.setGoofy(c.settings.learn.value.goofy)
+        val stance = launch { c.settings.learn.map { it.goofy }.distinctUntilChanged().collect { course.setGoofy(it) } }
         val music = launch { showMusic() }
         try {
             course.turn(enabled)
             do course.run() while (course.isOn)
         } finally {
             context.unregisterReceiver(receiver)
-            switch.cancelAndJoin(); music.cancelAndJoin()
+            switch.cancelAndJoin(); stance.cancelAndJoin(); music.cancelAndJoin()
         }
     }
 

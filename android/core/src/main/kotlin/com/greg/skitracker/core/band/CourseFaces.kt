@@ -9,8 +9,11 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Eine Animation fürs Band. [file]: Name der `.hwt`-Datei ohne Endung, zugleich der Name des Zifferblatts am Band. */
-data class CoursePart(val file: String, val title: String)
+/** Eine Animation fürs Band. [file]: Name der `.hwt`-Datei ohne Endung, zugleich der Name des Zifferblatts am Band (linker Fuß vorne). */
+data class CoursePart(val file: String, val title: String) {
+    /** Mit rechtem Fuß vorne (Goofy) gibt es jede Animation gespiegelt: „G01Rollern“ zu „01-Rollern“. */
+    fun file(goofy: Boolean) = if (goofy) "G" + file.replaceFirst("-", "") else file
+}
 
 /** Welche Zifferblätter zu welcher Übung des Snowboard-Kurses gehören (Gregs Dateien vom 31.12.2026). */
 object CourseFaces {
@@ -45,15 +48,15 @@ object CourseFaces {
         "half-spin" to one("22-Drehung-180"),
     )
 
-    val files: Set<String> = parts.values.flatten().map { it.file }.toSet()
+    val files: Set<String> = parts.values.flatten().flatMap { listOf(it.file(false), it.file(true)) }.toSet()
 
     fun of(drill: Drill): List<CoursePart> = parts.getValue(drill.id)
 
     /** Was zu dieser Übung aufs Band gehört: beide Teile, bei einteiligen Übungen dazu schon die nächste. */
-    fun wanted(drill: Drill): List<String> {
+    fun wanted(drill: Drill, goofy: Boolean = false): List<String> {
         val own = of(drill)
         val next = SnowboardCourse.drills.getOrNull(SnowboardCourse.drills.indexOf(drill) + 1)
-        return if (own.size > 1) own.map { it.file } else listOf(own[0].file) + listOfNotNull(next?.let { of(it)[0].file })
+        return if (own.size > 1) own.map { it.file(goofy) } else listOfNotNull(own[0], next?.let { of(it)[0] }).map { it.file(goofy) }
     }
 }
 

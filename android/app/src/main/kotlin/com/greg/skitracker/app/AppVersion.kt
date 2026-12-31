@@ -11,7 +11,7 @@ object AppVersion {
     const val NUMBER = "4.94"
     const val BUILD = 143
     /** Reine Android-Änderungen seit dem letzten Sync. */
-    const val PATCH = 19
+    const val PATCH = 20
     const val DATE = "31.12.2026"
 
     /** Neuerungen einer Version. */
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "4.94: Snowboard lernen auf dem Huawei Band: Mit „Rechts (Goofy)“ zeigt auch das Band die Animationen mit dem rechten Fuß vorne",
         "4.94: Zurück heißt zurück: Jede Seite steht nach dem Schließen einer Unterseite noch an derselben Stelle, mit denselben Filtern und aufgeklappten Karten",
         "4.94: Snowboard lernen auf dem Huawei Band: Das Band zeigt die Animation der gewählten Übung, die nächste lädt schon vor. Wechseln in der App oder in der Musik-Ansicht mit Lauter und Leiser (nur im Modus „Anzeige“)",
         "4.94: Sonnige Pisten zählen jetzt das Wetter mit: Bei Wolken oder Nebel verschwinden die Markierungen, der Zeitregler nutzt die Vorhersage je Stunde. Ausschalten: Einstellungen → Daten und Karte → Sonnige Pisten mit Wetter",

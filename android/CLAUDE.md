@@ -65,7 +65,7 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
 - 31.12.2026: **Sonnige Pisten mit Wetter** (4.94 Build 143.17, gleichzeitig mit iOS 5.03, `../docs/features/sun.md`): `SunService.cover`, für Karte und Plan
   immer `rememberSunOverlay()`, Schalter `sunWeather` (Standard an). `:core`-Tests und Build in der Cloud, noch nicht am Gerät.
 - 31.12.2026: **Snowboard-Kurs auf dem Huawei Band** (4.94 Build 143.18, `../docs/features/band-course.md`): Animationen als Zifferblatt, `core/band/BandCourse.kt`
-  (Ablauf, mit nachgebautem Band getestet), eigener Vordergrunddienst `BandCourseForegroundService`. Am echten Band noch nicht geprüft.
+  (Ablauf, mit nachgebautem Band getestet), eigener Vordergrunddienst `BandCourseForegroundService`. 143.20: gespiegelte Zifferblätter für Goofy (`G….hwt`). Am echten Band noch nicht geprüft.
 - 31.12.2026: **Seiten merken sich ihre Stelle** (4.94 Build 143.19): `RootScreen` hält je geöffneter Seite (`Navigator.Entry.id`) und je Tab den Zustand in einem
   `SaveableStateHolder`. Neue Bildschirme: Filter und Aufgeklapptes mit `rememberSaveable`, scrollbare Seiten mit `PageScroll` oder `rememberPageScroll()`
   (findet die Stelle auch wieder, wenn der Inhalt erst nachlädt). Mit Robolectric geprüft, noch nicht am Gerät.

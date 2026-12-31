@@ -54,7 +54,7 @@ class BandCourse(
         val number get() = SnowboardCourse.drills.indexOf(drill) + 1
     }
 
-    private data class Target(val on: Boolean, val drill: Drill, val part: Int, val attempt: Int = 0, val approved: Set<String> = emptySet())
+    private data class Target(val on: Boolean, val drill: Drill, val part: Int, val goofy: Boolean = false, val attempt: Int = 0, val approved: Set<String> = emptySet())
     private data class Event(val name: String, val value: String?)
     private sealed interface Reply { data class Ok(val value: String?) : Reply; data class Failed(val reason: String) : Reply }
 
@@ -82,6 +82,9 @@ class BandCourse(
         private set
 
     fun turn(on: Boolean) = target.update { it.copy(on = on) }
+
+    /** Rechter Fuß vorne: Das Band bekommt die gespiegelten Animationen. */
+    fun setGoofy(goofy: Boolean) = target.update { it.copy(goofy = goofy) }
 
     fun select(drill: Drill, part: Int = 0) {
         val p = part.coerceIn(CourseFaces.of(drill).indices)
@@ -176,8 +179,8 @@ class BandCourse(
                     continue
                 }
 
-                val show = CourseFaces.of(t.drill)[t.part].file
-                val step = FacePlanner.next(faces, own, show, CourseFaces.wanted(t.drill), home, capacity, t.approved)
+                val show = CourseFaces.of(t.drill)[t.part].file(t.goofy)
+                val step = FacePlanner.next(faces, own, show, CourseFaces.wanted(t.drill, t.goofy), home, capacity, t.approved)
                 steps++
                 val reply = when (step) {
                     FacePlanner.Step.Done -> {

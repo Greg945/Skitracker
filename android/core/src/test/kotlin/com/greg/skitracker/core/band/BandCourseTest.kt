@@ -87,7 +87,7 @@ class BandCourseTest {
         for (d in SnowboardCourse.drills) if (d.variants.isNotEmpty()) assertEquals(d.variants.map { it.title }, CourseFaces.of(d).map { it.title }, d.id)
         val files = File("../app/src/main/assets/band").listFiles()!!.map { it.nameWithoutExtension }.toSet()
         assertEquals(files, CourseFaces.files)
-        assertEquals(35, files.size)
+        assertEquals(70, files.size)
     }
 
     @Test
@@ -128,6 +128,20 @@ class BandCourseTest {
         val faces = listOf(BandFace("f1", "", factory = true), BandFace("f2", "", factory = true), BandFace("k", "ski-kombi"), BandFace("a", "", active = true))
         val step = FacePlanner.next(faces, mapOf("a" to "03-Kanten"), "05-Fersen-rutschen", listOf("05-Fersen-rutschen", "06-Zehen-rutschen"), faces[2])
         assertEquals(FacePlanner.Step.Install("05-Fersen-rutschen"), step)
+    }
+
+    @Test
+    fun changingTheFrontFootSwapsTheAnimations() = runTest {
+        val band = FakeBand(backgroundScope)
+        val (course) = start(band, "quick-stop")
+        settle()
+        course.input(CourseInput.PART)
+        settle(); band.done.clear()
+        course.setGoofy(true)
+        settle()
+        assertEquals("G15Stopp-Zehen", band.active)   // Übung und Teil bleiben
+        assertEquals(setOf("ski-kombi", "G15Stopp-Fersen", "G15Stopp-Zehen"), band.names)
+        assertEquals(BandCourse.Phase.READY, course.state.value.phase)
     }
 
     @Test
