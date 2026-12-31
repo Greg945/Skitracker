@@ -32,6 +32,7 @@ object Notifications {
     private const val STILL_RUNNING_ID = 8
     private const val RATE_ID = 9
     private const val CLIP_ID = 10
+    const val BAND_COURSE_ID = 11
     const val EXTRA_CLIP = "clip"
 
     fun createChannels(context: Context) {

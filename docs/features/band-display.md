@@ -41,10 +41,13 @@ Seiten der Musik-Ansicht:
 
 Eingaben (Belegung von Claude gewählt, Greg hat sie am 29.12.2026 freigestellt):
 - **Vor / Zurück** blättern, **Play/Pause** springt zu Seite 1. Das Band meldet je nach Zustand `play` oder `pause`, beides wirkt gleich.
-- **Lauter / Leiser**, Gesten, Antworten und Kamera haben noch keine Funktion. Gesten werden nicht eingeschaltet, sie kosten Akku.
+- **Lauter / Leiser** haben nur im Snowboard-Kurs eine Funktion ([band-course.md](band-course.md)). Gesten, Antworten und Kamera haben noch keine. Gesten werden nicht eingeschaltet, sie kosten Akku.
 - Solange Skitracker Text zeigt, steuern die Tasten nicht die Handy-Musik.
 
 „Eine Minute Testwerte schicken“ zeigt ohne Skitag eine erfundene Abfahrt, einen Lift und eine Pause. „Letzte Taste vom Band“ zeigt, was ankam.
+
+Ist der [Snowboard-Kurs auf dem Band](band-course.md) an, kommt vor Seite 1 die Seite „Übung“ dazu, und Play/Pause springt von den anderen Seiten dorthin.
+Während eine Animation übertragen wird, schickt die App keine Live-Werte.
 
 ## Grenzen
 - Das Zahlenrad bewegt sich erst ab 50 Schritten am Tag (Grenze von Gadgetbridge IMU), die Tempozahl sofort.

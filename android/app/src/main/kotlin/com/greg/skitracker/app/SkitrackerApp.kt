@@ -136,6 +136,9 @@ class AppContainer(val context: Context) {
     /** Huawei Band am Handgelenk: zeigt die Live-Werte und schickt Tasten zurück. */
     val bandDisplay by lazy { com.greg.skitracker.infrastructure.BandDisplayService(context, this) }
 
+    /** Snowboard-Kurs auf dem Band: Animationen als Zifferblatt. */
+    val bandCourse by lazy { com.greg.skitracker.infrastructure.BandCourseService(context, this) }
+
     /** Band-Test an und echte Sensoren (ein Replay hat kein Band). */
     val usesBand: Boolean get() = settings.source.value.let { it.bandTest && it.replayFileName == null }
 

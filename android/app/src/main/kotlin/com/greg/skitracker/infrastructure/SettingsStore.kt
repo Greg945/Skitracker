@@ -26,6 +26,8 @@ data class SourceSettings(
     val bandTest: Boolean = false,
     /** Huawei Band am Handgelenk als Anzeige der Live-Werte. Schließt [bandTest] aus: Am Arm sagen die Sensordaten wenig. */
     val bandDisplay: Boolean = false,
+    /** Snowboard-Kurs: Animation der gewählten Übung als Zifferblatt aufs Band laden. Wirkt nur mit [bandDisplay]. */
+    val bandCourse: Boolean = false,
     /** Band-Test: Das Display zeigt nach hinten, vorne und hinten sind vertauscht. */
     val bandFlipped: Boolean = false,
     /** Karte: Online-Details außerhalb der Offline-Daten. */

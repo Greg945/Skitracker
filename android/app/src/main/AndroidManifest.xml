@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Snowboard-Kurs auf dem Huawei Band ohne laufenden Skitag. Android verlangt für diese Dienstart eine der Verbindungs-Berechtigungen. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <!-- Bewegungssensoren mit mehr als 200 Hz (Technik, Sprünge). -->
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
     <!-- Nur für Wetter, (abschaltbar) Online-Kartendetails und die Freunde. -->
@@ -66,6 +69,11 @@
             android:name=".services.TrackingForegroundService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <service
+            android:name=".services.BandCourseForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
 
         <receiver
             android:name=".services.AutoStartReceiver"

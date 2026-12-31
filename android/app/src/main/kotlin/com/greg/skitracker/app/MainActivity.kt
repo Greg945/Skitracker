@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
         container.crewLocation.isUIVisible = true
         container.checkStorage()
         container.appBecameActive()
+        container.bandCourse.resume()
     }
 
     override fun onStop() {

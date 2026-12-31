@@ -50,7 +50,13 @@ class BandDisplayService(private val context: Context, private val c: AppContain
                 val event = intent.getStringExtra("event") ?: return
                 // Lauter/Leiser kommen als Zahl, alles andere als Text
                 @Suppress("DEPRECATION") val value = intent.extras?.get("value")?.toString()
-                _status.value = _status.value.copy(lastInput = describe(event, value))
+                if (!event.startsWith("watchface")) _status.value = _status.value.copy(lastInput = describe(event, value))
+                if (event.startsWith("watchface")) return   // gehört dem Snowboard-Kurs
+                display.courseInput(event, value)?.let {
+                    c.bandCourse.input(it)
+                    display.course(c.bandCourse.page())?.let(::broadcast)
+                    return
+                }
                 if (event == "button") display.button(value)?.let(::broadcast)
             }
         }
@@ -62,7 +68,7 @@ class BandDisplayService(private val context: Context, private val c: AppContain
         try {
             while (System.currentTimeMillis() / 1000.0 < until) {
                 try {
-                    values()?.let { v -> display.tick(v).forEach(::broadcast) }
+                    values()?.let { v -> display.tick(v.copy(course = c.bandCourse.page())).forEach(::broadcast) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {   // das Band darf die Aufzeichnung nie stören
@@ -84,15 +90,8 @@ class BandDisplayService(private val context: Context, private val c: AppContain
         }
     }
 
-    private fun broadcast(extras: Map<String, Any>) {
-        val i = Intent("$PACKAGE.LIVE_VALUES").setPackage(PACKAGE).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-        for ((key, value) in extras) when (value) {
-            is Int -> i.putExtra(key, value)
-            is Boolean -> i.putExtra(key, value)
-            else -> i.putExtra(key, value.toString())
-        }
-        context.sendBroadcast(i)
-    }
+    /** Während ein Zifferblatt übertragen wird, stören andere Werte. */
+    private fun broadcast(extras: Map<String, Any>) { if (!c.bandCourse.transferring) broadcast(context, extras) }
 
     private fun recordingValues(): BandValues? {
         val v = c.tracking.bandValues(live = c.settings.source.value.replayFileName == null) ?: return null
@@ -133,13 +132,24 @@ class BandDisplayService(private val context: Context, private val c: AppContain
 
     private fun describe(event: String, value: String?): String = when (event) {
         "button" -> when (value) { "next" -> "Vor"; "previous" -> "Zurück"; "play", "pause" -> "Play/Pause"; else -> value ?: event }
-        "volume" -> "Lautstärke $value (ohne Funktion)"
+        "volume" -> "Lautstärke $value"
         else -> "$event ${value.orEmpty()} (ohne Funktion)"
     }.take(60)
 
     companion object {
         const val PACKAGE = "nodomain.freeyourgadget.gadgetbridge.imu"
-        private const val EVENT = "$PACKAGE.BAND_EVENT"
+        const val EVENT = "$PACKAGE.BAND_EVENT"
         const val TEST_DURATION = 60.0
+
+        /** Ein Broadcast an Gadgetbridge IMU. */
+        fun broadcast(context: Context, extras: Map<String, Any>) {
+            val i = Intent("$PACKAGE.LIVE_VALUES").setPackage(PACKAGE).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+            for ((key, value) in extras) when (value) {
+                is Int -> i.putExtra(key, value)
+                is Boolean -> i.putExtra(key, value)
+                else -> i.putExtra(key, value.toString())
+            }
+            context.sendBroadcast(i)
+        }
     }
 }

@@ -59,6 +59,7 @@ fun LearnScreen() {
         ScreenHeader("Snowboard lernen", onBack = { nav.pop() })
         PageScroll {
             ProgressCard(learn.mastered) { nav.push(Screen.SnowboardDrill(it.id)) }
+            BandCourseCard()
             SectionTitle("Vor dem ersten Tag")
             AppCard {
                 Text("Welcher Fuß ist vorne?", style = AppText.headline, color = AppColors.textPrimary)

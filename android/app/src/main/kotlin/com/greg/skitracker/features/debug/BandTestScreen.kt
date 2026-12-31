@@ -223,8 +223,12 @@ private fun DisplayMode(recording: Boolean) {
         SectionTitle("Tasten in der Musik-Ansicht")
         ValueRow("Vor / Zurück", "Seite wechseln")
         ValueRow("Play/Pause", "Erste Seite")
-        ValueRow("Lauter / Leiser", "Noch frei")
+        ValueRow("Lauter / Leiser", "Im Snowboard-Kurs die Übung")
         Note("Solange Skitracker dort Text zeigt, steuern die Tasten nicht deine Musik.")
+    }
+    AppCard {
+        SectionTitle("Snowboard-Übungen")
+        Note("Unter Berg → „Snowboard lernen“ kannst du einschalten, dass das Band die Animation der gewählten Übung zeigt.")
     }
     AppCard {
         SectionTitle("So richtest du es ein")

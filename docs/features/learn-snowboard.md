@@ -37,6 +37,8 @@ hat eine eigene Animation. Funktioniert ohne Netz.
 - **Echtes Video** nur als Ergänzung ganz unten, mit dem Player der [Pisten-Videos](piste-videos.md). Braucht Netz.
   Girlande, Kanten fühlen und Kurve zum Berg haben keins. Englische Videos sind markiert. Ausgewählt nach Titel und Kapitelmarken.
 
+- Nur Android mit Huawei Band: Die Animationen lassen sich auch am Handgelenk zeigen, siehe [band-course.md](band-course.md).
+
 ## Regeln für die Abläufe
 Damit keine Animation falsche Technik zeigt, prüft ein Test jeden Ablauf: Belastet ist immer die Kante auf der Bergseite,
 und das Board rutscht nie zur belasteten Kante hin (Verkanten). Ausnahme ist Carven: Dort zeigt die Nose genau in
@@ -51,7 +53,7 @@ einer Übung nie ändern, damit der Fortschritt bleibt.
   `app/.../features/learn/` (`LearnScreen`, `DrillScreen`, `DrillAnimation`), Fortschritt in `SettingsStore.learn`
 
 ## Plattform-Unterschiede
-Keine. Texte und Abläufe müssen auf beiden gleich bleiben: Eine Änderung immer in beiden Dateien machen.
+Nur die Anzeige auf dem Huawei Band gibt es allein auf Android. Sonst keine: Texte und Abläufe müssen auf beiden gleich bleiben: Eine Änderung immer in beiden Dateien machen.
 
 ## Tests
 `SnowboardCourseTests` (iOS), `SnowboardCourseTest` (Android).

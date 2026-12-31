@@ -82,7 +82,14 @@ private fun DrillContent(drill: Drill) {
     val index = SnowboardCourse.drills.indexOf(drill)
     val following = SnowboardCourse.drills.getOrNull(index + 1)
     val done = drill.id in learn.mastered
-    fun openNext() { nav.pop(); following?.let { nav.push(Screen.SnowboardDrill(it.id)) } }
+    fun openNext() {
+        nav.pop()
+        following?.let { next ->
+            // Das Band geht mit, wenn es diese Übung gerade zeigt
+            if (c.bandCourse.course.let { it.isOn && it.state.value.drill == drill }) c.bandCourse.select(next)
+            nav.push(Screen.SnowboardDrill(next.id))
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(drill.title, onBack = { nav.pop() }) {
@@ -95,6 +102,7 @@ private fun DrillContent(drill: Drill) {
                 Text(drill.terrain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
             }
             AnimationCard(drill, learn.goofy)
+            BandCourseCard(drill)
             AppCard {
                 Text("So geht es", style = AppText.headline, color = AppColors.textPrimary)
                 drill.steps.forEachIndexed { i, step ->
@@ -131,7 +139,12 @@ private fun DrillContent(drill: Drill) {
 
 @Composable
 private fun AnimationCard(drill: Drill, goofy: Boolean) {
+    val course = LocalContext.current.container.bandCourse.course
+    val band by course.state.collectAsState()
     var variant by remember { mutableStateOf(0) }
+    val onBand = drill.variants.isNotEmpty() && band.drill == drill && band.phase != com.greg.skitracker.core.band.BandCourse.Phase.OFF
+    // Fassung hier und Teil am Band laufen zusammen
+    LaunchedEffect(onBand, band.part) { if (onBand) variant = band.part }
     val motion = drill.motions[variant]
     val context = LocalContext.current
     // Wer Animationen am Handy ausgeschaltet hat, bekommt ein Standbild und startet selbst.
@@ -170,7 +183,7 @@ private fun AnimationCard(drill: Drill, goofy: Boolean) {
     val sides = remember(motion, view, goofy) { Sides(motion, view, goofy) }
 
     AppCard(padding = Spacing.s) {
-        if (drill.variants.isNotEmpty()) GroupPicker(variant, drill.variants.mapIndexed { i, v -> i to v.title }, { variant = it; time.floatValue = 0f; playing = animate })
+        if (drill.variants.isNotEmpty()) GroupPicker(variant, drill.variants.mapIndexed { i, v -> i to v.title }, { variant = it; time.floatValue = 0f; playing = animate; if (onBand) course.select(drill, it) })
         DrillScene(
             motion, { time.floatValue }, view, goofy,
             Modifier.fillMaxWidth().height(290.dp).clip(RoundedCornerShape(Radius.m)).semantics { contentDescription = "Animation: ${drill.title}. $caption" },

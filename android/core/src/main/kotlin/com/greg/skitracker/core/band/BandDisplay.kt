@@ -25,6 +25,8 @@ data class BandValues(
     val navigation: Navigation? = null,
     /** Akku des Handys, 0–1 (null beim Laden). */
     val phoneBattery: Double? = null,
+    /** Snowboard-Kurs auf dem Band, null wenn er aus ist. */
+    val course: CoursePage? = null,
 ) {
     /** [icon]: Wetterbild, hinter dem das Zifferblatt den Status zeigt. */
     enum class Activity(val icon: Int, val title: String) { RUN(800, "Abfahrt"), LIFT(801, "Lift"), PAUSE(501, "Pause"), NO_GPS(741, "Kein GPS") }
@@ -43,16 +45,20 @@ data class BandValues(
  * welche Seite die Musik-Ansicht zeigt. Ohne Android, damit es sich testen lässt; senden und empfangen macht `BandDisplayService`.
  *
  * Belegung (Gregs Auftrag vom 29.12.2026): Vor und Zurück blättern, Play/Pause springt zur ersten Seite, Lauter und Leiser sind frei.
+ * Mit dem Snowboard-Kurs kommt vorne die Seite „Übung“ dazu, dort gilt für die übrigen Tasten [CourseRemote].
  */
 class BandDisplay {
-    enum class Page { NOW, PHONE, RUN, DAY, NAVIGATION }
+    enum class Page { COURSE, NOW, PHONE, RUN, DAY, NAVIGATION }
 
     private var page = Page.NOW
     private var values: BandValues? = null
+    private val remote = CourseRemote()
 
     /** Alles, was jetzt zu senden ist, je Eintrag ein Broadcast (Gadgetbridge IMU wertet nur eine Art je Broadcast aus). Einmal pro Sekunde. */
     @Synchronized
     fun tick(new: BandValues): List<Map<String, Any>> {
+        if (new.course != null && values?.course == null) page = Page.COURSE
+        if (new.course == null && page == Page.COURSE) page = Page.NOW
         values = new
         if (page == Page.NAVIGATION && new.navigation == null) page = Page.NOW
         return listOf(face(new), wheel(new), music(new))
@@ -75,13 +81,24 @@ class BandDisplay {
             "next" -> pages[(at + 1) % pages.size]
             "previous" -> pages[(at + pages.size - 1) % pages.size]
             // Das Band meldet je nach Zustand das eine oder das andere
-            "play", "pause" -> Page.NOW
+            "play", "pause" -> if (page == Page.COURSE) return null else pages.first()
             else -> return null
         }
         return music(v)
     }
 
-    private fun pages(v: BandValues) = Page.entries.filter { it != Page.NAVIGATION || v.navigation != null }
+    /** Taste, die auf der Seite „Übung“ den Kurs steuert, sonst null. */
+    @Synchronized
+    fun courseInput(event: String, value: String?): CourseInput? = if (page == Page.COURSE && values?.course != null) remote.input(event, value) else null
+
+    /** Die Übung hat gewechselt: die neue Musik-Ansicht, wenn sie gerade zu sehen ist. */
+    @Synchronized
+    fun course(new: CoursePage?): Map<String, Any>? {
+        if (page != Page.COURSE || new == null) return null
+        return values?.copy(course = new)?.also { values = it }?.let(::music)
+    }
+
+    private fun pages(v: BandValues) = Page.entries.filter { (it != Page.NAVIGATION || v.navigation != null) && (it != Page.COURSE || v.course != null) }
 
     /** Tempo für das Zahlenrad, auch im Stand. */
     private fun wheel(v: BandValues): Map<String, Any> = mapOf("percent" to liveSpeed(v).coerceIn(0, 99))
@@ -102,6 +119,7 @@ class BandDisplay {
     }
 
     private fun music(v: BandValues): Map<String, Any> {
+        if (page == Page.COURSE && v.course != null) return remote.music(v.course)
         val (title, subtitle) = text(v)
         return mapOf("title" to clean(title), "subtitle" to clean(subtitle), "state" to 3, "volume" to bar(v), "volumeMax" to 100)
     }
@@ -114,6 +132,7 @@ class BandDisplay {
     }
 
     private fun text(v: BandValues): Pair<String, String> = when (page) {
+        Page.COURSE -> v.course.let { (it?.title ?: "") to (it?.subtitle ?: "") }
         // Tempo und Höchsttempo stehen schon auf dem Zifferblatt
         Page.NOW -> (if (v.activity == BandValues.Activity.NO_GPS) null else v.place).let { it ?: v.activity.title } to "Strecke ${distance(v.distance)}"
         Page.PHONE -> "Handy-Akku ${v.phoneBattery?.let { "${(it * 100).roundToInt()} %" } ?: "lädt"}" to "Höhe ${v.altitude?.let { meters(it) } ?: "unbekannt"}"
