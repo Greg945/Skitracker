@@ -15,7 +15,8 @@ nonisolated struct AppRelease: Codable, Hashable, Sendable, Identifiable {
     var id: Int { build }
 
     static let tagPrefix = "ios-"
-    static let feed = URL(string: "https://api.github.com/repos/Greg945/Skitracker/releases?per_page=20")!
+    /// 100, weil in der Liste auch die Android-Versionen stehen.
+    static let feed = URL(string: "https://api.github.com/repos/Greg945/Skitracker/releases?per_page=100")!
 
     private struct Raw: Decodable {
         struct Asset: Decodable {

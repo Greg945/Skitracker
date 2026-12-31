@@ -157,7 +157,8 @@ Harte Regeln:
 - IPA fürs iPhone: `Tools/build_ipa.sh` → `build/Skitracker.ipa` (unsigniert). Das Skript setzt die
   Bundle-ID fest auf `com.greg.Skitracker` und übernimmt Version/Build aus `App/AppVersion.swift`.
 - **Versionsnummer bei jedem Commit erhöhen** (Gregs Wunsch vom 7.12.2026): `App/AppVersion.swift`
-  (`build` +1, `number` bei neuen Funktionen, `date`, kurze `changes`). Steht unten in den Einstellungen.
+  (`number`, `build`, `date`, kurze `changes`). Steht unten in den Einstellungen. Seit 31.12.2026 **gemeinsam mit Android
+  gezählt**: höchste Nummer **beider** Apps + 1, siehe `../SYNC.md` → „Versionsnummern“.
 - **Tests am iPhone** (seit 7.12.2026 möglich, iPhone „Raphael“ per Kabel/WLAN, Xcode mit eigener
   kostenloser Apple-ID): Lokal in `project.pbxproj` Team `FCC3GG62ZX` und Bundle-IDs
   `com.raphaelwinderl.Skitracker{,Tests,UITests}` – diese Änderung **nie committen**.
@@ -663,6 +664,8 @@ Harte Regeln:
 - 31.12.2026: **5.03 (Build 152): Sonnige Pisten mit Wetter** (`../docs/features/sun.md`, gleichzeitig mit Android 143.17, Gregs Wunsch). `SunService.cover` sagt, ob Wolken
   oder Nebel die Sonne verdecken; Karte und Pistenplan nehmen immer `environment.sunOverlay`, nie `sun.snapshot`. Schalter `SunService.usesWeather`, Standard an.
   In der Cloud geschrieben, am iPhone noch nicht getestet. Am Mac nachholen: alle Unit-Tests, `testSunOnMapAndPlan`, `testSunTimeSlider`.
+- 31.12.2026: **5.04 (Build 153): gemeinsame Versionsnummer mit Android** (Gregs Wunsch, `../SYNC.md` → „Versionsnummern“). Die Update-Suche liest 100 statt 20
+  Releases, weil die Android-Versionen in derselben Liste stehen.
 
 ## Offene Fragen
 

@@ -1,8 +1,9 @@
 import Foundation
 
 /// Versionsstand der App, unten in den Einstellungen sichtbar.
-/// Bei JEDER Änderung, die committet wird, erhöhen: `build` immer +1, `number` bei neuen Funktionen,
-/// `date` und `changes` anpassen. `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
+/// Seit 31.12.2026 (Gregs Wunsch) zählen iPhone und Android eine gemeinsame Nummer. Bei JEDER Änderung, die committet wird:
+/// `number` und `build` = höchste Nummer beider Apps + 1, `date` und `changes` anpassen. Regeln: SYNC.md → „Versionsnummern“.
+/// `Tools/build_ipa.sh` schreibt Nummer und Build auch ins Info.plist.
 enum AppVersion {
     /// `changes` nach Version, ohne die Nummer vor jeder Zeile. Ohne Nummer = aus der Zeit davor.
     static var releases: [(version: String, changes: [String])] {
@@ -17,11 +18,12 @@ enum AppVersion {
         return out
     }
 
-    static let number = "5.03"
-    static let build = 152
+    static let number = "5.04"
+    static let build = 153
     static let date = "31.12.2026"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "5.04: iPhone und Android haben ab jetzt dieselbe Versionsnummer. Überspringt deine App eine Nummer, gab es sie nur für die andere",
         "5.03: Sonnige Pisten zählen jetzt das Wetter mit: Bei Wolken oder Nebel verschwinden die Markierungen, der Zeitregler nutzt die Vorhersage je Stunde. Ausschalten: Einstellungen → Daten und Karte → Sonnige Pisten mit Wetter",
         "5.02: Freunde statt Crew: Unter Profil → Freunde fügst du jeden einzeln hinzu, per QR-Code oder Link. Wer mit dir in der Crew war, ist jetzt dein Freund",
         "5.02: Jeden Freund gibt es nur einmal, und jeder kann eine Freundschaft beenden",
