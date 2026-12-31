@@ -50,6 +50,22 @@ def changes(source, marker):
     return re.findall(r'^\s*"(.+)",?$', source.split(marker, 1)[1], re.M)
 
 
+def check_shared_number():
+    """Both apps count one number (SYNC.md, "Versionsnummern"): same build = same version, higher build = higher version."""
+    ios, android = (Path(app["source"]).read_text() for app in (IOS, ANDROID))
+    gradle = Path("android/app/build.gradle.kts").read_text()
+    def key(number, build):
+        return int(build), tuple(map(int, number.split(".")))
+    i = key(number_of("number", ios), number_of("build", ios))
+    a = key(number_of("NUMBER", android), number_of("BUILD", android))
+    if (i[0] > a[0]) - (i[0] < a[0]) != (i[1] > a[1]) - (i[1] < a[1]):
+        sys.exit(f"✗ Version und Build passen nicht zusammen: iPhone {i}, Android {a}. Regeln: SYNC.md, „Versionsnummern“.")
+    if number_of("PATCH", android) != "0":
+        sys.exit("✗ PATCH muss 0 sein, Android nimmt die nächste gemeinsame Nummer. Regeln: SYNC.md, „Versionsnummern“.")
+    if (number_of("versionCode", gradle), number_of("versionName", gradle)) != (str(a[0] * 100), number_of("NUMBER", android)):
+        sys.exit("✗ versionCode/versionName in android/app/build.gradle.kts passen nicht zu AppVersion.kt.")
+
+
 def digest(path):
     return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -60,13 +76,15 @@ def main():
     platform, built, commit = args[0], Path(args[1]), args[2]
     app = {"ios": IOS, "android": ANDROID}[platform]
 
+    check_shared_number()
+
     source = Path(app["source"]).read_text()
     if platform == "ios":
         number, key = number_of("number", source), (int(number_of("build", source)),)
         tag, title = f"ios-{key[0]}", f"Skitracker {number} (Build {key[0]})"
     else:
         number, key = number_of("NUMBER", source), (int(number_of("BUILD", source)), int(number_of("PATCH", source)))
-        tag, title = f"android-{key[0]}.{key[1]}", f"Skitracker {number} für Android (Build {key[0]}.{key[1]})"
+        tag, title = f"android-{key[0]}.{key[1]}", f"Skitracker {number} für Android (Build {key[0]})"
 
     released = {}
     for release in json.loads(gh("api", f"repos/{REPO}/releases?per_page=100")):

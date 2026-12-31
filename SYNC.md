@@ -6,17 +6,22 @@ Ablauf: siehe [`CLAUDE.md`](CLAUDE.md) → „Sync“. Was fehlt, zeigt `scripts
 **Sync-Punkt** = der letzte Commit der Quellplattform, der vollständig erledigt ist (übernommen oder bewusst
 ausgelassen). Alles danach unter `ios/` bzw. `android/` ist noch offen.
 
-## Versionsnummern (Gregs Wunsch vom 23.12.2026)
+## Versionsnummern (Gregs Wunsch vom 31.12.2026)
 
-Android trägt **dieselbe Version und Buildnummer wie iOS**, damit man die Stände vergleichen kann:
+iPhone und Android zählen **eine gemeinsame Nummer**. Start: 5.04 (Build 153) auf beiden.
 
-- Beim Sync bekommt jeder Android-Commit die Nummern des iOS-Commits, den er übernimmt (z. B. iOS 4.4, Build 39 →
-  Android 4.4, Build 39). Nach dem Sync steht Android auf den Nummern des Sync-Punkts.
-- Reine Android-Änderungen zwischen zwei Syncs (Fehlerbehebungen) zählen nur `PATCH` hoch: Anzeige „4.4 (Build 39.1)“.
-  Der nächste Sync setzt `PATCH` wieder auf 0.
-- `versionCode` = Build × 100 + PATCH (Build 39 → 3900, 39.1 → 3901). So ist jedes Update größer als das vorige, auch
-  gegenüber den alten Android-Nummern bis Build 31, und die App muss nie deinstalliert werden.
-- iOS zählt weiter selbst (`ios/CLAUDE.md`); iOS übernimmt keine Android-Nummern.
+- **Nächste Nummer** = höchste Nummer **beider** Apps + 1, Version und Build immer zusammen: 5.04 (153) → 5.05 (154) → 5.06 (155),
+  nach 5.99 kommt 6.00. Vor jeder Änderung mit `git pull` holen und in beiden Dateien nachsehen:
+  `ios/Skitracker/App/AppVersion.swift` und `android/app/src/main/kotlin/com/greg/skitracker/app/AppVersion.kt`.
+- **Kommt etwas auf beide Apps**, bekommen beide dieselbe Nummer, auch wenn es zwei Commits sind.
+- **Kommt etwas nur auf eine App** (Funktion oder Fehlerbehebung), steigt nur diese. Die andere bleibt stehen und überspringt die Nummer:
+  Android 5.05, danach iPhone 5.06 → das iPhone hatte nie eine 5.05.
+- **Beim Sync** bekommt die Zielplattform auch die nächste gemeinsame Nummer, nicht die alte der Quelle. Nummern gehen nie zurück.
+- Android: `versionCode` = Build × 100, `PATCH` bleibt 0. Das Etikett heißt weiter `android-<build>.0`, sonst finden installierte Versionen
+  das Update nicht. Keine Patch-Nummern mehr (bis 143.20 zählten sie reine Android-Änderungen).
+- `scripts/ci_release.py` prüft das vor dem Veröffentlichen und bricht ab, wenn die Nummern nicht zusammenpassen.
+
+Gleiche Nummer heißt: gleichzeitig entstanden. Was einer App noch fehlt, zeigen die Sync-Punkte und `docs/features/README.md`.
 
 ## Aktuelle Sync-Punkte
 
@@ -70,6 +75,7 @@ Nichts (Stand 28.12.2026).
 | Überschriften ohne Strich und Symbol, eigenes Profilbild | `[android]` und `[ios]` „Plain page titles and profile photo“ vom 30.12.2026 | Auf beiden Seiten gleich (iOS 5.01 Build 150, Android 4.94 Build 143.15). Die Sync-Punkte bleiben stehen, weil davor noch Offenes liegt. |
 | Freunde statt Crews, kein doppelter Freund, Profilbild für Freunde (`docs/features/live-crew.md`) | `[server]`, `[android]` und `[ios]` „Replace crews with friends …“ vom 30.12.2026 | Auf beiden Seiten gleich (iOS 5.02 Build 151, Android 4.94 Build 143.16). Die Sync-Punkte bleiben stehen, weil davor noch Offenes liegt. |
 | Sonnige Pisten mit Wetter (`docs/features/sun.md`) | `[android]` und `[ios]` „Count weather for sunny pistes“ vom 31.12.2026 | Auf beiden Seiten gleich (iOS 5.03 Build 152, Android 4.94 Build 143.17). Die Sync-Punkte bleiben stehen, weil davor noch Offenes liegt. |
+| Gemeinsame Versionsnummer | `[android]` und `[ios]` „Share one version number …“ vom 31.12.2026 | Auf beiden Seiten 5.04 (Build 153). Die Sync-Punkte bleiben stehen, weil davor noch Offenes liegt. |
 
 ## Verlauf
 

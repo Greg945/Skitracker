@@ -45,6 +45,9 @@ relativ zum jeweiligen Ordner (z. B. `Tools/build_ipa.sh` heißt vom Hauptordner
    Gefilmte Clips gehen verschlüsselt über den Crew-Server an den gewählten Freund. Nur mit Freunden sieht die App auch beim Öffnen nach, ob ein Clip wartet
    (Gregs Wunsch vom 29.12.2026).
    Alles andere muss weiter ganz ohne Netz funktionieren.
+8. **Eine gemeinsame Versionsnummer für beide Apps** (Gregs Wunsch vom 31.12.2026): Jede Änderung nimmt die höchste Nummer beider Apps + 1.
+   Auf beiden Apps gebaut = beide dieselbe Nummer, nur auf einer = die andere überspringt sie. Greg gegenüber immer Version und Build nennen,
+   für beide Apps gleich, z. B. „5.04 (Build 153)“. Einzelheiten: `SYNC.md` → „Versionsnummern“.
 
 ## Antworten an Greg und selbstständiges Arbeiten (Gregs Wunsch vom 23.12.2026)
 
@@ -88,7 +91,7 @@ Auslöser: Greg sagt z. B. „bring Android auf den iOS-Stand“ (Quelle iOS, Zi
      offenen Commit, und das Offene steht unter „Offen“.
    - Zeile im Verlauf ergänzen (Datum, Bereich, Versionen beider Apps).
    - Stand in `docs/features/README.md` aktualisieren.
-   - Versionsnummer der Zielplattform erhöhen (siehe Plattform-CLAUDE.md).
+   - Versionsnummer der Zielplattform auf die nächste gemeinsame Nummer erhöhen (Regel 8).
 6. Greg kurz sagen, was übernommen, was ausgelassen und was offen ist.
 
 Der Sync-Punkt ist immer ein Commit auf `main`. Weil beide Apps im selben Repo liegen, reicht

@@ -30,7 +30,9 @@ lässt sich nicht als Update installieren und wird nicht veröffentlicht.
 **Geht von selbst** (Gregs Wunsch vom 29.12.2026): Nach dem Bau auf GitHub veröffentlicht `scripts/ci_release.py` jede Build-Nummer, die es
 noch nicht als Release gibt. Dafür reicht es, die Versionsnummer zu erhöhen und auf `main` zu pushen. **Die Releases sind öffentlich.**
 Neuerungen sind die Zeilen aus `AppVersion.changes`, die es im letzten Release noch nicht gab, ohne neue Zeile bricht der Lauf ab.
-Gleiche oder ältere Nummer: nichts passiert. Nach dem Push am Lauf nachsehen, ob beides geklappt hat.
+Gleiche oder ältere Nummer: nichts passiert.
+Beide Apps zählen seit 5.04 (Build 153) gemeinsam, eine App kann also Nummern überspringen (`../../SYNC.md` → „Versionsnummern“). Passen die Nummern
+nicht zusammen, bricht der Lauf ab. Nach dem Push am Lauf nachsehen, ob beides geklappt hat.
 
 Fällt GitHub aus, geht es für iOS am Mac mit `ios/Tools/publish_release.py`. Von Hand gilt:
 
@@ -42,7 +44,7 @@ Zeile je Neuerung („- …“), Datei `Skitracker.ipa` aus `ios/Tools/build_ipa
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/update/AppRelease.kt`, `app/.../infrastructure/UpdateService.kt`, Gruppe „App“ in `app/.../features/settings/SettingsScreen.kt`
 
 ## Plattform-Unterschiede
-Android: eigenes Etikett `android-<build>.<patch>`, immer mit Patch (`android-143.6`, `android-144.0`), Datei `Skitracker.apk`.
+Android: eigenes Etikett `android-<build>.<patch>`, immer mit Patch (`android-143.6`; seit Build 153 immer `.0`, z. B. `android-153.0`), Datei `Skitracker.apk`.
 „Neue Version laden“ lädt das APK im Browser, antippen installiert es. Versionen bis 143.5 verglichen den Patch nicht. Sie überspringen
 Etiketten mit Punkt; mit `android-14306` würden sie dauernd ein Update anzeigen. Von dort einmal von Hand aktualisieren.
 
