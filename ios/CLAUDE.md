@@ -666,6 +666,8 @@ Harte Regeln:
   In der Cloud geschrieben, am iPhone noch nicht getestet. Am Mac nachholen: alle Unit-Tests, `testSunOnMapAndPlan`, `testSunTimeSlider`.
 - 31.12.2026: **5.04 (Build 153): gemeinsame Versionsnummer mit Android** (Gregs Wunsch, `../SYNC.md` → „Versionsnummern“). Die Update-Suche liest 100 statt 20
   Releases, weil die Android-Versionen in derselben Liste stehen.
+- 1.1.2027: **5.06 (Build 155): KI-Technikanalyse unter Berg → Übersicht** statt unter „Entwickler“ (Sync von Android 5.05, `../docs/features/ai-technique.md`).
+  In der Cloud geschrieben, nur GitHub hat es gebaut. Am Mac nachholen: alle Unit-Tests, Berg → Übersicht ansehen.
 
 ## Offene Fragen
 

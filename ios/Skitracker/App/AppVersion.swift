@@ -18,11 +18,12 @@ enum AppVersion {
         return out
     }
 
-    static let number = "5.04"
-    static let build = 153
-    static let date = "31.12.2026"
+    static let number = "5.06"
+    static let build = 155
+    static let date = "1.1.2027"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "5.06: KI-Technikanalyse steht jetzt unter Berg → Übersicht statt unter Einstellungen → Entwickler",
         "5.04: iPhone und Android haben ab jetzt dieselbe Versionsnummer. Überspringt deine App eine Nummer, gab es sie nur für die andere",
         "5.03: Sonnige Pisten zählen jetzt das Wetter mit: Bei Wolken oder Nebel verschwinden die Markierungen, der Zeitregler nutzt die Vorhersage je Stunde. Ausschalten: Einstellungen → Daten und Karte → Sonnige Pisten mit Wetter",
         "5.02: Freunde statt Crew: Unter Profil → Freunde fügst du jeden einzeln hinzu, per QR-Code oder Link. Wer mit dir in der Crew war, ist jetzt dein Freund",

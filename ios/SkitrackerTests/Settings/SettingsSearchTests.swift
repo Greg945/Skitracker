@@ -19,6 +19,12 @@ struct SettingsSearchTests {
         #expect(SettingsItem.matching("xyz").isEmpty)
     }
 
+    /// Steht unter Berg → Übersicht, nicht mehr bei „Entwickler“.
+    @Test func findsCoachWithoutDeveloperPage() {
+        #expect(SettingsItem.matching("gemini") == [.coach])
+        #expect(!SettingsItem.matching("entwickler").contains(.coach))
+    }
+
     @Test func everyEntryIsFoundByItsTitle() {
         for item in SettingsItem.allCases { #expect(SettingsItem.matching(item.title).contains(item), "\(item)") }
     }

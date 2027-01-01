@@ -103,6 +103,11 @@ struct MountainView: View {
                     LinkRow(title: "Snowboard lernen", detail: "Für den ersten Tag: Übungen mit Animation", systemImage: "figure.snowboarding")
                 }
                 .accessibilityIdentifier("mountain.learn")
+                Divider().overlay(Theme.stroke)
+                NavigationLink { CoachView() } label: {
+                    LinkRow(title: "KI-Technikanalyse", detail: "Filmen und Tipps zu deiner Technik bekommen", systemImage: "video.fill")
+                }
+                .accessibilityIdentifier("mountain.coach")
             }
             .buttonStyle(.plain)
             .padding(.horizontal, Spacing.m)

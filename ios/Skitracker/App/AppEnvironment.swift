@@ -47,7 +47,7 @@ final class AppEnvironment {
     let places: [ResortPlace]
     /// Speisekarten und Infos zu den Hütten, nach `ResortPlace.id`.
     let restaurants: [String: ResortRestaurant]
-    /// Testfeature KI-Technikanalyse (Entwickler).
+    /// Testfeature KI-Technikanalyse (Berg → Übersicht).
     let coach: CoachService
     /// Clip, der gerade aus einer anderen App geöffnet wurde.
     var openedClip: CoachEntry?

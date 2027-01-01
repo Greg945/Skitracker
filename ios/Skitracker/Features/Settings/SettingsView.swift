@@ -117,7 +117,6 @@ struct SettingsView: View {
                 row(.fusionCompare)
             }
             Section("Testen und Fehler suchen") {
-                row(.coach)
                 row(.testMode)
                 row(.replayDiagnostics)
                 row(.recordingLog)
