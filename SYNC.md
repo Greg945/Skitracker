@@ -71,7 +71,7 @@ Nichts (Stand 1.1.2027).
 
 ## Gleichzeitig gebaut (beim nächsten Sync überspringen)
 
-Nichts: Alles bis 5.04 liegt vor den Sync-Punkten.
+- 5.07 (156): Lifte und Höhenmeter bei schlechtem GPS, Android `9799f6e`, iOS `db0a2a0`. Die Höhe auf der Notfall-Seite (im Android-Commit) betraf nur Android.
 
 ## Verlauf
 
