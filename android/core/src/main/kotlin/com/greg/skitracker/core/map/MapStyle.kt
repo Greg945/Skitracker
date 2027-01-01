@@ -48,6 +48,8 @@ object MapStyle {
     const val TRACK_OPEN_SOURCE = "track-open"
     const val TRACK_POINTS_SOURCE = "track-points"
     const val ME_SOURCE = "me"
+    /** Bild des Kegels für die Blickrichtung, zeigt nach oben; kommt aus der App. */
+    const val ME_CONE_IMAGE = "me-cone"
     const val ROUTE_SOURCE = "route"
     const val SUN_SOURCE = "sun"
     const val FADED_SOURCE = "faded"
@@ -514,6 +516,13 @@ object MapStyle {
             ),
         )
         layers += mapOf(
+            "id" to "me-heading", "type" to "symbol", "source" to ME_SOURCE, "filter" to listOf("has", "heading"),
+            "layout" to mapOf(
+                "icon-image" to ME_CONE_IMAGE, "icon-rotate" to listOf("get", "heading"), "icon-rotation-alignment" to "map",
+                "icon-allow-overlap" to true, "icon-ignore-placement" to true,
+            ),
+        )
+        layers += mapOf(
             "id" to "me-dot", "type" to "circle", "source" to ME_SOURCE,
             "paint" to mapOf(
                 "circle-radius" to 7, "circle-color" to "#1c7ed6",
@@ -739,11 +748,12 @@ data class MapTrack(
             ),
         ).toString()
 
-        fun meGeoJson(p: GeoPoint?): String = json(
+        /** [heading]: Blickrichtung in Grad ab Nord, null = unbekannt (dann kein Kegel). */
+        fun meGeoJson(p: GeoPoint?, heading: Double? = null): String = json(
             mapOf(
                 "type" to "FeatureCollection",
                 "features" to listOfNotNull(p?.let {
-                    mapOf("type" to "Feature", "properties" to emptyMap<String, Any?>(),
+                    mapOf("type" to "Feature", "properties" to (heading?.let { h -> mapOf("heading" to h) } ?: emptyMap<String, Any?>()),
                         "geometry" to mapOf("type" to "Point", "coordinates" to listOf(it.longitude, it.latitude)))
                 }),
             ),

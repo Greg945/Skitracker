@@ -418,6 +418,10 @@ private fun Overview(
         if (day.mode == TrackingMode.SKI) com.greg.skitracker.features.ratings.unratedPistes(data.segments, c) else emptyList()
     }
     if (toRate.isNotEmpty()) com.greg.skitracker.features.ratings.RatePistesCard(toRate)
+    if (day.edits?.isEmpty == false) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Icon(Icons.Filled.ContentCut, null, Modifier.size(14.dp), tint = AppColors.textSecondary)
+        Text("Von Hand korrigiert", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+    }
     if (data.points.size > 2) {
         AppCard {
             Text("Höhenverlauf", style = AppText.eyebrow, color = AppColors.textPrimary)

@@ -11,7 +11,7 @@ enum class SettingsItem(val title: String, private val keywords: String, val pag
     // Hauptseite
     UPDATE("Nach Update suchen", "aktualisieren neue version apk installieren"),
     READINESS("Startklar?", "prüfen vorbereitung berechtigung standort erlaubnis check bereit"),
-    POWER("Akku & GPS", "batterie strom verbrauch gps profil genauigkeit"),
+    POWER("Genauigkeit & Akku", "batterie strom verbrauch gps profil genauigkeit"),
     AUTOMATION("Automatik & Sicherheit", "automatisch start stopp sturz sicherheit"),
     RATING_REMINDER("Nach Sternen fragen", "bewerten bewertung piste mitteilung sperrbildschirm rating erinnerung"),
     RUN_VOICE("Abfahrt im Lift ansagen", "sprache stimme kopfhörer vorlesen spitze"),
@@ -54,7 +54,7 @@ enum class SettingsItem(val title: String, private val keywords: String, val pag
     RECORD_RAW("Rohdaten mitschreiben", "replay testmodus sensoren aufzeichnen", Page.TEST, developer = true);
 
     /** Unterseite, auf der ein Eintrag steht (null = Hauptseite). */
-    enum class Page(val title: String) { POWER("Akku & GPS"), AUTOMATION("Automatik & Sicherheit"), TEST("Entwickler → Testmodus") }
+    enum class Page(val title: String) { POWER("Genauigkeit & Akku"), AUTOMATION("Automatik & Sicherheit"), TEST("Entwickler → Testmodus") }
 
     companion object {
         /** Treffer in der Reihenfolge der Einstellungen, Treffer im Titel zuerst. Groß/klein und Umlaut-Punkte sind egal,

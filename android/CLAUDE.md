@@ -71,6 +71,9 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   (findet die Stelle auch wieder, wenn der Inhalt erst nachlädt). Mit Robolectric geprüft, noch nicht am Gerät.
 - 31.12.2026: **5.04 (Build 153): gemeinsame Versionsnummer mit iOS** (Gregs Wunsch, `../SYNC.md` → „Versionsnummern“), keine Patch-Nummern mehr.
 - 1.1.2027: **5.05 (Build 154)**: KI-Technikanalyse und Huawei Band stehen unter Berg → Übersicht statt unter „Entwickler“ (`features/band/BandScreen.kt`). Noch nicht am Gerät.
+- 1.1.2027: **5.06 (Build 155): Sync mit iOS 5.04**. Strava-Export (`core/analysis/FitActivity.kt`, `infrastructure/StravaFiles.kt`, `features/share/StravaExportScreen.kt`),
+  Blickrichtung auf Karte und Pistenplan (`core/geo/Compass.kt`, `infrastructure/HeadingSensor.kt`, `FollowMode.HEADING`; der Kompass geht an Compose vorbei direkt an `MapHolder.refreshMe`),
+  Freunde am Berg auf „Heute“, Sonnenstunden, Gegenanstiege, „Von Hand korrigiert“. Noch nicht am Gerät: Kegel und Mitdrehen ansehen, Datei im Browser bei Strava auswählen.
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 

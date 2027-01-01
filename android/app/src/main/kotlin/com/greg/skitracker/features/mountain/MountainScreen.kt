@@ -99,6 +99,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -121,6 +123,7 @@ import com.greg.skitracker.app.AppRouter
 import com.greg.skitracker.app.AppTab
 import com.greg.skitracker.app.MountainPage
 import com.greg.skitracker.app.Screen
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.greg.skitracker.app.container
 import com.greg.skitracker.app.navigator
 import com.greg.skitracker.core.analysis.LevelProgress
@@ -190,9 +193,11 @@ import com.greg.skitracker.features.map.SunButton
 import com.greg.skitracker.features.map.SunChip
 import com.greg.skitracker.features.map.SunTimePanel
 import com.greg.skitracker.features.map.SunUpdates
+import com.greg.skitracker.features.map.MeCone
 import com.greg.skitracker.features.map.rememberMyLocation
 import com.greg.skitracker.features.map.rememberSunOverlay
 import com.greg.skitracker.features.profile.RiderAvatar
+import com.greg.skitracker.infrastructure.HeadingSensor
 import com.greg.skitracker.features.ratings.RatingText
 import com.greg.skitracker.features.weather.WeatherCard
 import kotlin.math.roundToInt
@@ -1139,6 +1144,13 @@ fun PistePlanScreen(
         }
     }
     val me = rememberMyLocation(context)
+    val currentMe by androidx.compose.runtime.rememberUpdatedState(me)
+    var heading by remember { mutableStateOf<Double?>(null) }
+    LifecycleResumeEffect(Unit) {
+        val sensor = HeadingSensor(context, { currentMe }) { heading = it }
+        sensor.start()
+        onPauseOrDispose { sensor.stop() }
+    }
     SunUpdates()
     val sunSnapshot = rememberSunOverlay()
     var scale by remember { mutableFloatStateOf(1f) }
@@ -1279,6 +1291,16 @@ fun PistePlanScreen(
                         val dx = (size.width - g.width.toFloat() * s) / 2
                         val dy = (size.height - g.height.toFloat() * s) / 2
                         val center = Offset(dx + ip.x.toFloat() * s, dy + ip.y.toFloat() * s)
+                        // Nur hier gelesen: Eine neue Richtung zeichnet nur den Punkt neu, nicht den Plan.
+                        heading?.let { h ->
+                            val r = MeCone.RADIUS.dp.toPx() / scale
+                            val blue = Color(MeCone.COLOR)
+                            drawArc(
+                                Brush.radialGradient(listOf(blue.copy(alpha = 0.6f), blue.copy(alpha = 0f)), center, r),
+                                (projection.imageAngle(h, p) - 90 - MeCone.SWEEP / 2).toFloat(), MeCone.SWEEP, true,
+                                center - Offset(r, r), Size(2 * r, 2 * r),
+                            )
+                        }
                         drawCircle(Color(0x331C7ED6), 18.dp.toPx() / scale, center)
                         drawCircle(Color.White, 8.dp.toPx() / scale, center)
                         drawCircle(Color(0xFF1C7ED6), 6.dp.toPx() / scale, center)

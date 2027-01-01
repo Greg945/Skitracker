@@ -1,6 +1,6 @@
 # Karte und Pistenplan
 
-**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 2.0, Restaurants, WCs und Kartenmenü seit 4.89
+**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 2.0, Restaurants, WCs und Kartenmenü seit 4.89, Blickrichtung und Mitdrehen seit 5.06
 
 ## Was es tut
 Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Standort; zusätzlich der offizielle Pistenplan.
@@ -9,7 +9,7 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
 - MapLibre mit lokalem Stil: Basiskarte und Gelände als PMTiles, Glyphen im Paket, kein Netzabruf.
   Grobe Weltkarte (`world` z0–5, `alps` z6–7); optional Online-Details außerhalb (OpenFreeMap, Einstellungen → Karte).
 - Pisten in ihrer Farbe (schwarze Pisten mit hellem Rand), Lifte rosa.
-- Standort mit Blickrichtung; Knopf schaltet aus / folgen / mitdrehen.
+- Standort mit Blickrichtung (Kegel, 70° breit); Knopf schaltet aus / folgen / mitdrehen. Verschieben beendet beides. Der Kompass misst nur, solange Karte oder Plan zu sehen ist.
 - **Erster Ausschnitt** (seit 4.81): das ganze Skigebiet, bei einem Skitag die ganze Spur, jeweils im Teil der Karte, den die
   Tafel nicht verdeckt. Vorher lag die Mitte 2 km neben den Pisten, und die halbe Tagesspur war unter dem Blatt.
 - **Seitenwechsel** (Android seit 4.94, Build 143.14): Die Karte auf „Heute“ bleibt beim Wechsel zu anderen Tabs und Seiten geladen und behält ihren
@@ -57,9 +57,10 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
 - iOS: `Features/Map/`, `Infrastructure/Map/MapStyle.swift`, `Core/Matching/ElementPicker.swift`, `Core/Matching/PlacePins.swift`,
   `Features/Map/PlaceSheet.swift`, `DesignSystem/MapMenu.swift`,
   `Core/Geo/PlanProjection.swift`, `Infrastructure/LiveSensors/LiveCompass.swift`
-- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/map/MapStyle.kt`, `core/.../core/map/PlacePins.kt`, `app/.../features/map/ResortMap.kt`, `app/.../features/map/PlaceViews.kt`, `app/.../features/mountain/MountainScreen.kt`
+- Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/map/MapStyle.kt`, `core/.../core/map/PlacePins.kt`, `app/.../features/map/ResortMap.kt`, `app/.../features/map/PlaceViews.kt`, `app/.../features/mountain/MountainScreen.kt`, `core/.../core/geo/Compass.kt`, `app/.../infrastructure/HeadingSensor.kt`
 
 ## Plattform-Unterschiede
-Android nutzt MapLibre Native Android mit demselben Stil und denselben PMTiles (`pmtiles://file://…`, beim ersten
+Blickrichtung auf Android: aus dem Drehvektor des Handys (Magnetsensor), flach gehalten zählt die Oberkante, aufrecht die Kamera hinten; ohne Magnetsensor fehlt der
+Kegel, und „mitdrehen“ folgt nur. iOS nimmt dafür den Kompass des Systems. Android nutzt MapLibre Native Android mit demselben Stil und denselben PMTiles (`pmtiles://file://…`, beim ersten
 Start aus den App-Daten kopiert). Der Standort-Knopf im Pistenplan (Android seit 4.93) vergrößert
 den Plan mindestens dreifach und rückt den eigenen Standort in die Mitte. Während der Aufnahme bleiben fertige Stücke der Spur auf der Karte liegen, nur die letzten zwei Abschnitte kommen neu (auf beiden gleich).

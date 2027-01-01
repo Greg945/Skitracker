@@ -38,6 +38,7 @@ In Code, Server-Wegen und Dateinamen heißt es weiter `crew`; sichtbar ist über
   zu 2 h weiter.
 - **Anzeige:** bis 100 s alt „47 km/h“, „im Lift“ oder „macht Pause“, danach „vor 6 min“ bzw. „vor 3 h“, ab 24 h „kein
   Standort“. „Ist gerade am Berg“ nur bei Positionen unter 15 min im Skigebiet.
+  Vor dem Start stehen auf „Heute“ bis zu zwei Freunde am Berg, der Rest als „und N weitere am Berg“ (Android seit 5.06).
 - **Treffpunkt** (seit iOS 4.0): „Treffpunkt ausmachen“ an einer Hütte (seit iOS 4.1), einer
   Talstation oder am eigenen Standort, auf Wunsch mit Uhrzeit. Alle meine Freunde sehen ihn und können sich hinführen lassen. Es gilt der neueste von mir
   und meinen Freunden, nach 10 h verfällt er. Den eigenen hebt man für alle auf, den eines Freunds blendet man nur bei sich aus („Bei mir ausblenden“).

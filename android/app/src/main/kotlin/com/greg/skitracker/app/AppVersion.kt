@@ -8,8 +8,8 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `DATE` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "5.05"
-    const val BUILD = 154
+    const val NUMBER = "5.06"
+    const val BUILD = 155
     /** Immer 0. Bis 143.20 zählte es reine Android-Änderungen; Etikett und `versionCode` brauchen die Stelle weiter. */
     const val PATCH = 0
     const val DATE = "1.1.2027"
@@ -32,6 +32,10 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "5.06: Skitag zu Strava: Unter „Teilen“ entsteht eine Datei mit Weg, Höhe und Tempo, die du bei Strava hochlädst, kostenlos und ohne Konto in der App",
+        "5.06: Karte und Pistenplan zeigen deine Blickrichtung. Zweimal auf den Standort-Knopf tippen, dann dreht sich die Karte mit",
+        "5.06: Auf „Heute“ stehen vor dem Start die Freunde, die gerade am Berg sind",
+        "5.06: Sonnenstunden im Wetter, Gegenanstiege bei einer Abfahrt und der Hinweis „Von Hand korrigiert“ bei geänderten Skitagen",
         "5.05: KI-Technikanalyse und Huawei Band stehen jetzt unter Berg → Übersicht statt unter Einstellungen → Entwickler",
         "5.04: iPhone und Android haben ab jetzt dieselbe Versionsnummer. Überspringt deine App eine Nummer, gab es sie nur für die andere",
         "4.94: Snowboard lernen auf dem Huawei Band: Mit „Rechts (Goofy)“ zeigt auch das Band die Animationen mit dem rechten Fuß vorne",

@@ -183,7 +183,12 @@ private fun DayTile(d: ResortWeather.Day, modifier: Modifier) {
         Text(name, style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary)
         Icon(symbol.icon(), null, Modifier.size(22.dp), tint = symbol.tint())
         Text("${d.maxTemperature.roundToInt()}° / ${d.minTemperature.roundToInt()}°", style = MaterialTheme.typography.bodySmall, color = AppColors.textPrimary)
-        if (d.snowfall >= 0.5) Text("${d.snowfall.roundToInt()} cm", style = MaterialTheme.typography.labelSmall, color = AppColors.accentText)
+        // Neuschnee, sonst Sonnenstunden
+        val snows = d.snowfall >= 0.5
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+            Icon(if (snows) Icons.Filled.AcUnit else Icons.Filled.WbSunny, if (snows) "Neuschnee" else "Sonne", Modifier.size(12.dp), tint = AppColors.textSecondary)
+            Text(if (snows) "${d.snowfall.roundToInt()} cm" else "${d.sunshine.roundToInt()} h", style = MaterialTheme.typography.labelSmall, color = AppColors.textSecondary)
+        }
     }
 }
 

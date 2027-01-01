@@ -275,6 +275,7 @@ fun RunDetailScreen(dayID: String, segmentIndex: Int) {
                         "Höchsttempo" to Format.speed(segment.maxSpeed),
                         "Ø Tempo" to Format.speed(segment.averageSpeed),
                         "Start" to Format.time(segment.start),
+                        segment.ascent.takeIf { isRun && it > 0 }?.let { "Gegenanstiege" to Format.altitude(it) },
                         slope?.let { "Gefälle bei der Spitze" to "${it.gradient.roundToInt()} %" },
                         slope?.let { "Spitze am Hang" to "≈ ${Format.speed(it.speed)}" },
                     ),

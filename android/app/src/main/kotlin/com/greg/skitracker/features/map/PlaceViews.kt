@@ -190,3 +190,22 @@ internal object PlaceImages {
         return bitmap
     }
 }
+
+/** Kegel für die Blickrichtung: 70° breit, zeigt nach oben, die Spitze in der Bildmitte (dort sitzt der Standort-Punkt). */
+internal object MeCone {
+    const val RADIUS = 34f
+    const val SWEEP = 70f
+    const val COLOR = 0xFF1C7ED6
+
+    fun bitmap(context: Context): Bitmap {
+        val metrics = context.resources.displayMetrics
+        val r = RADIUS * metrics.density
+        val bitmap = Bitmap.createBitmap((2 * r).toInt(), (2 * r).toInt(), Bitmap.Config.ARGB_8888)
+        bitmap.density = metrics.densityDpi
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val color = Color(COLOR)
+        paint.shader = android.graphics.RadialGradient(r, r, r, color.copy(alpha = 0.6f).toArgb(), color.copy(alpha = 0f).toArgb(), android.graphics.Shader.TileMode.CLAMP)
+        Canvas(bitmap).drawArc(0f, 0f, 2 * r, 2 * r, -90 - SWEEP / 2, SWEEP, true, paint)
+        return bitmap
+    }
+}

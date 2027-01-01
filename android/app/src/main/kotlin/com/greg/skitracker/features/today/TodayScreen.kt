@@ -46,6 +46,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.LocationSearching
 import androidx.compose.material.icons.filled.Route
@@ -302,9 +303,20 @@ fun TodayScreen() {
                 MapMenu(menuOpen, { menuOpen = !menuOpen }, buttons = buildList {
                     if (!plan) {
                         add {
-                            MapControlButton(if (follow == FollowMode.FOLLOW) Icons.Filled.MyLocation else Icons.Filled.LocationSearching, "Standort",
-                                tint = if (follow == FollowMode.FOLLOW) AppColors.accent else AppColors.textPrimary) {
-                                follow = if (follow == FollowMode.FOLLOW) FollowMode.OFF else FollowMode.FOLLOW
+                            MapControlButton(
+                                when (follow) {
+                                    FollowMode.OFF -> Icons.Filled.LocationSearching
+                                    FollowMode.FOLLOW -> Icons.Filled.MyLocation
+                                    FollowMode.HEADING -> Icons.Filled.Explore
+                                },
+                                when (follow) {
+                                    FollowMode.OFF -> "Mein Standort"
+                                    FollowMode.FOLLOW -> "Karte folgt dem Standort"
+                                    FollowMode.HEADING -> "Karte dreht mit der Blickrichtung"
+                                },
+                                tint = if (follow == FollowMode.OFF) AppColors.textPrimary else AppColors.accent,
+                            ) {
+                                follow = follow.next
                             }
                         }
                         if (c.places.isNotEmpty()) {
@@ -584,7 +596,23 @@ private fun IdleContent(replay: String?, resortName: String?, weatherAvailable: 
         )
     }
     if (weatherAvailable) WeatherStrip()
+    val friends = rememberFriendPins(onMountain = true)
+    for (friend in friends.take(2)) FriendOnMountainRow(friend)
+    if (friends.size > 2) {
+        Text("und ${friends.size - 2} weitere am Berg", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+    }
     MaximumTodayToggle()
+}
+
+/** Ein Freund am Berg in einer Zeile. */
+@Composable
+private fun FriendOnMountainRow(pin: com.greg.skitracker.core.map.FriendPin) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        com.greg.skitracker.features.profile.RiderAvatar(pin.id, pin.initial, pin.color, 32.dp)
+        Text(pin.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, maxLines = 1)
+        Text(pin.detail, Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary,
+            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
 }
 
 /** Schnellschalter „Maximal für heute“: höchste Genauigkeit nur für diesen Tag, wirkt sofort. */
@@ -691,7 +719,7 @@ private fun TechniqueContent(live: TrackingSession.Live, motion: Boolean) {
         LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() / 1000.0 } }
         LiveTechniqueCard(live.technique, live.technique.lastPoint ?: now, live.liveBodyTurnRatio)
     } else {
-        Banner("Technik live braucht die Bewegungssensoren (Einstellungen → Akku → Plan).", AppColors.accentText, Icons.Filled.Info)
+        Banner("Technik live braucht die Bewegungssensoren (Einstellungen → Genauigkeit & Akku → Plan).", AppColors.accentText, Icons.Filled.Info)
     }
 }
 

@@ -1,6 +1,6 @@
 # Sensorfusion und Schwung-Analyse
 
-**Stand:** iOS ✅ seit 2.3 (Build 12), Schwünge seit 2.4, Hangneigung seit 2.6, Start in Fahrt und IMU-Gegenprobe seit 2.7, Barometer-Prüfung und Geländemodell seit 3.1 · Android ✅ seit 0.3 (Build 9; A/B-Vergleich nur in der Logik, ohne eigene Ansicht)
+**Stand:** iOS ✅ seit 2.3 (Build 12), Schwünge seit 2.4, Hangneigung seit 2.6, Start in Fahrt und IMU-Gegenprobe seit 2.7, Barometer-Prüfung und Geländemodell seit 3.1 · Android ✅ seit 0.3 (Build 9, A/B-Vergleich mit Ansicht seit Build 15)
 
 ## Was es tut
 Rechnet nach einer Abfahrt GPS, Beschleunigung, Gyroskop und Barometer zu einer genauen, geglätteten Bahn
@@ -69,7 +69,6 @@ zusammen (25 Werte pro Sekunde). Daraus kommen die Schwünge mit Kurvenlage, Rad
   Verfahren 4 entschied das, welche IMU-Messung ein Ausgabepunkt wurde (Kurvenlage iOS 2,98°, Android 3,08° Fehler).
   Seit dem gleichmäßigen Raster (Verfahren 5) macht die Zeitrechnung je Schwung im Median
   0,007° und höchstens 0,05° aus (vorher 0,039° und 0,10°).
-- Der A/B-Vergleich der Varianten (`FusionCompare`) ist auf Android nur als Logik da (`FusionComparison.kt`), ohne Ansicht.
 - Die Rechnung ist reine Logik (keine Frameworks) und lässt sich 1:1 portieren; Ergebnisse auf dem Fusions-Demo
   müssen auf beiden Plattformen in den Toleranzen unten liegen.
 

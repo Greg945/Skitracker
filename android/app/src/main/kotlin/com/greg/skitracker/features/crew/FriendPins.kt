@@ -28,7 +28,7 @@ fun rememberFriendPins(onMountain: Boolean = false): List<FriendPin> {
             if (onMountain && ((f.age(live.clock) ?: 0.0) >= 15 * 60 || c.defaultResort?.manifest?.contains(p.point) != true)) continue
             add(FriendPin(f.id, f.initial, f.name, p.point, f.color, f.statusText(live.clock)))
         }
-        live.meetingPoint?.let { m ->
+        if (!onMountain) live.meetingPoint?.let { m ->
             val p = m.point ?: return@let
             val at = m.at?.let { " um ${Format.time(it)}" } ?: ""
             add(FriendPin(MEET_ID, "⚑", m.title.ifBlank { "Treffpunkt" }, p, "#14284F", "Treffpunkt$at"))

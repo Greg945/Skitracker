@@ -113,7 +113,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-private enum class Page(val title: String) { MAIN("Einstellungen"), POWER("Akku & GPS"), AUTOMATION("Automatik & Sicherheit"), TEST("Testmodus"),
+private enum class Page(val title: String) { MAIN("Einstellungen"), POWER("Genauigkeit & Akku"), AUTOMATION("Automatik & Sicherheit"), TEST("Testmodus"),
     BACKUP("Skitage sichern"), NEWS("Was ist neu"), SOURCES("Quellen und Lizenzen"), DEVELOPER("Entwickler");
 
     val parent: Page get() = if (this == TEST) DEVELOPER else MAIN
@@ -172,7 +172,7 @@ private fun MainPage(open: (Page) -> Unit) {
 
     Group("Skitag") {
         NavRow("Startklar?", Icons.Filled.Checklist, AppColors.success) { nav.push(Screen.Readiness) }
-        NavRow("Akku & GPS", Icons.Filled.BatteryStd, AppColors.success, c.recordingPower(power).activeProfile().title) { open(Page.POWER) }
+        NavRow("Genauigkeit & Akku", Icons.Filled.BatteryStd, AppColors.success, c.recordingPower(power).activeProfile().title) { open(Page.POWER) }
         NavRow(Page.AUTOMATION.title, Icons.Filled.AutoAwesome, AppColors.accent, automationSummary(automation)) { open(Page.AUTOMATION) }
     }
 

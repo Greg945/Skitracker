@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.greg.skitracker.app.container
 import com.greg.skitracker.core.domain.GeoPoint
@@ -39,6 +40,7 @@ import com.greg.skitracker.core.map.MapOverlays
 import com.greg.skitracker.core.map.PlacePins
 import com.greg.skitracker.core.matching.ElementPicker
 import com.greg.skitracker.core.matching.MapSelection
+import com.greg.skitracker.infrastructure.HeadingSensor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -53,8 +55,12 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 
-/** Eigener Standort auf der Karte: aus, anzeigen und folgen. */
-enum class FollowMode { OFF, FOLLOW }
+/** Was die Karte mit dem eigenen Standort macht: nichts, mitwandern, mitwandern und mit der Blickrichtung drehen. */
+enum class FollowMode {
+    OFF, FOLLOW, HEADING;
+
+    val next: FollowMode get() = entries[(ordinal + 1) % entries.size]
+}
 
 /**
  * Offline-Karte eines Skigebiets (MapLibre) mit Pisten, Liften und optional einem Track, wie `ResortMapView.swift`.
@@ -105,6 +111,13 @@ fun ResortMap(
     holder.onFollowChange = onFollowChange
 
     val me = if (follow != null && active) rememberMyLocation(context) else null
+
+    // Ohne Umweg über Compose: Der Kompass meldet sich mehrmals je Sekunde, neu zu zeichnen ist nur der Kegel.
+    if (follow != null && active) LifecycleResumeEffect(holder) {
+        val sensor = HeadingSensor(context, { holder.me }) { holder.heading = it; holder.refreshMe() }
+        sensor.start()
+        onPauseOrDispose { sensor.stop() }
+    }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, holder) {
@@ -229,6 +242,8 @@ private class MapHolder(val resort: Resort) {
     var overlays = MapOverlays.NONE
     private var shownOverlays: MapOverlays? = null
     var me: GeoPoint? = null
+    /** Blickrichtung in Grad ab Nord, null = noch unbekannt oder kein Kompass. */
+    var heading: Double? = null
     var follow = FollowMode.OFF
     var onSelect: (MapSelection) -> Unit = {}
     var onPlace: (ResortPlace) -> Unit = {}
@@ -241,6 +256,7 @@ private class MapHolder(val resort: Resort) {
     private var shownTrack: MapTrack? = null
     private var shownMarker: GeoPoint? = null
     private var shownMe: GeoPoint? = null
+    private var shownHeading: Double? = null
     private var shownFollow = FollowMode.OFF
     private var shownHighlight: MapHighlight? = null
     private var didFit = false
@@ -268,10 +284,18 @@ private class MapHolder(val resort: Resort) {
         // Verschieben mit dem Finger beendet das Folgen.
         m.addOnMoveListener(object : MapLibreMap.OnMoveListener {
             override fun onMoveBegin(detector: org.maplibre.android.gestures.MoveGestureDetector) {
-                if (follow != FollowMode.OFF) onFollowChange(FollowMode.OFF)
+                if (follow != FollowMode.OFF) stopFollowing()
             }
             override fun onMove(detector: org.maplibre.android.gestures.MoveGestureDetector) {}
             override fun onMoveEnd(detector: org.maplibre.android.gestures.MoveGestureDetector) {}
+        })
+        // Von Hand drehen passt nicht zum Mitdrehen.
+        m.addOnRotateListener(object : MapLibreMap.OnRotateListener {
+            override fun onRotateBegin(detector: org.maplibre.android.gestures.RotateGestureDetector) {
+                if (follow == FollowMode.HEADING) stopFollowing()
+            }
+            override fun onRotate(detector: org.maplibre.android.gestures.RotateGestureDetector) {}
+            override fun onRotateEnd(detector: org.maplibre.android.gestures.RotateGestureDetector) {}
         })
         val pending = appliedStyle
         appliedStyle = null
@@ -296,7 +320,7 @@ private class MapHolder(val resort: Resort) {
             shownHighlight = null
             pins = PlacePins.NONE
             shownPlace = null
-            view?.context?.let { PlaceImages.add(it, s) }
+            view?.context?.let { PlaceImages.add(it, s); s.addImage(MapStyle.ME_CONE_IMAGE, MeCone.bitmap(it)) }
             refresh()
         }
     }
@@ -360,16 +384,34 @@ private class MapHolder(val resort: Resort) {
             s.getSourceAs<GeoJsonSource>(MapStyle.HIGHLIGHT_SOURCE)?.setGeoJson(MapTrack.highlightGeoJson(highlight))
             if (isNew && highlight != null) view?.post { reveal(highlight) }
         }
+        refreshMe()
+    }
+
+    /** Sofort und nicht erst beim nächsten Zeichnen: Sonst holt die nächste Blickrichtung die Karte unter dem Finger zurück. */
+    private fun stopFollowing() {
+        follow = FollowMode.OFF
+        onFollowChange(FollowMode.OFF)
+    }
+
+    /** Punkt, Kegel und Folgen; auch allein, wenn sich nur die Blickrichtung ändert. */
+    fun refreshMe() {
+        val s = style ?: return
+        val m = map ?: return
+        if (!active) return
         val p = me
         val moved = p != shownMe
-        if (moved) {
+        val turned = heading != shownHeading
+        if (moved || turned) {
             shownMe = p
-            s.getSourceAs<GeoJsonSource>(MapStyle.ME_SOURCE)?.setGeoJson(MapTrack.meGeoJson(p))
+            shownHeading = heading
+            s.getSourceAs<GeoJsonSource>(MapStyle.ME_SOURCE)?.setGeoJson(MapTrack.meGeoJson(p, heading))
         }
         // Auch beim Einschalten: Liegt das Handy still, kommt danach kein neuer Standort mehr.
-        if (p != null && follow == FollowMode.FOLLOW && (moved || shownFollow != follow)) {
-            val zoom = maxOf(m.cameraPosition.zoom, 14.0)
-            m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.latitude, p.longitude), zoom))
+        val switched = shownFollow != follow
+        if (p != null && follow != FollowMode.OFF && (moved || switched || (turned && follow == FollowMode.HEADING))) {
+            val camera = CameraPosition.Builder().target(LatLng(p.latitude, p.longitude)).zoom(maxOf(m.cameraPosition.zoom, 14.0))
+            if (follow == FollowMode.HEADING) heading?.let { camera.bearing(it) }
+            m.animateCamera(CameraUpdateFactory.newCameraPosition(camera.build()))
         }
         shownFollow = follow
     }
@@ -417,7 +459,7 @@ private class MapHolder(val resort: Resort) {
             // Nur verschieben, der Zoom bleibt.
             val at = m.projection.toScreenLocation(LatLng(p.latitude, p.longitude))
             if (at.x in side..v.width - side && at.y in top..v.height - bottom) return
-            if (follow != FollowMode.OFF) onFollowChange(FollowMode.OFF)
+            if (follow != FollowMode.OFF) stopFollowing()
             val center = android.graphics.PointF(at.x, v.height / 2f + at.y - (top + v.height - bottom) / 2)
             m.animateCamera(CameraUpdateFactory.newLatLng(m.projection.fromScreenLocation(center)))
             return
@@ -427,7 +469,7 @@ private class MapHolder(val resort: Resort) {
         val ys = shown.map { it.y }
         val isFree = xs.min() >= side && xs.max() <= v.width - side && ys.min() >= top && ys.max() <= v.height - bottom
         if (isFree && maxOf(xs.max() - xs.min(), ys.max() - ys.min()) >= 60 * density) return
-        if (follow != FollowMode.OFF) onFollowChange(FollowMode.OFF)
+        if (follow != FollowMode.OFF) stopFollowing()
         val bounds = LatLngBounds.Builder().apply { points.forEach { include(LatLng(it.latitude, it.longitude)) } }.build()
         runCatching { m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, side.toInt(), top.toInt(), side.toInt(), bottom.toInt())) }
     }
