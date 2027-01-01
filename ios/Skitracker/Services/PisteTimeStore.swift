@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftData
 
 /// Deine besten Zeiten je Piste für den Vergleich mit Freunden. Die Trackpunkte eines Tages werden dafür nur einmal gelesen, das Ergebnis
 /// liegt je Tag in einer Datei. Sie ist nur ein Zwischenspeicher und steht in keinem Backup.
