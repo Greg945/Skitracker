@@ -27,16 +27,16 @@ Gleiche Nummer heißt: gleichzeitig entstanden. Was einer App noch fehlt, zeigen
 
 | Richtung | Sync-Punkt | Stand Quelle | Stand Ziel | Bemerkung |
 |---|---|---|---|---|
-| iOS → Android | `406128b` | iOS 4.94 (Build 143) | Android 4.94 (Build 143) | Alles übernommen oder bewusst ausgelassen. |
-| Android → iOS | `f8eb1f2` | Android 4.94 (Build 143) | iOS 4.94 (Build 143) | Alles übernommen, auch Restaurants und Snowboard-Kurs. |
+| iOS → Android | `5c5eedb` | iOS 5.06 (Build 155) | Android 5.06 (Build 155) | Alles übernommen oder bewusst ausgelassen. |
+| Android → iOS | `f6bc46f` | Android 5.06 (Build 155) | iOS 5.06 (Build 155) | Alles übernommen oder bewusst ausgelassen (Huawei Band). |
 
 <!-- Maschinenlesbar für scripts/sync-status.sh. Beim Sync hier den vollen Commit eintragen. -->
-<!-- sync-point ios->android: 406128b655899d47db133fece63bbb91d39b50d7 -->
-<!-- sync-point android->ios: f8eb1f20b24be0c27b20a407db10f3941678acd6 -->
+<!-- sync-point ios->android: 5c5eedbe09176df0763508eecc3378101b34b27d -->
+<!-- sync-point android->ios: f6bc46f99576f77aca1ed06391eb9521cd83a90a -->
 
 ## Offen (bei einem Teil-Sync bekannt, aber noch nicht übernommen)
 
-Nichts (Stand 28.12.2026).
+Nichts (Stand 1.1.2027).
 
 ## Bewusst nicht übernommen
 
@@ -64,18 +64,14 @@ Nichts (Stand 28.12.2026).
 | Pistenplan zeigte nur Himmel (iOS 4.83, `0f6d9cd`) | iOS → Android | Fehler von `UIScrollView`; der Plan auf Android passt sich von selbst ein. |
 | Zeilenhöhen und Tage im Verlauf nur einmal rechnen (iOS 4.89, `34364ec`) | iOS → Android | Android merkt sich beides schon. Das Beenden im Hintergrund ist übernommen. |
 | Umbau für Windows-Tests und Geräte ohne Barometer (`1fc76c4` zum Teil, `17addb1`) | Android → iOS | iOS hat für die GPS-Höhe eine eigene Schwelle (`VerticalTuning.gpsHysteresis`); der Rest betrifft nur Android und seine Tests. |
+| Huawei Band: Sensor am Bein, Anzeige am Handgelenk, Snowboard-Kurs (`band-test.md`, `band-display.md`, `band-course.md`) | Android → iOS | Die Verbindung läuft über „Gadgetbridge IMU“, das gibt es nur auf Android. |
+| Update-Suche mit Patch-Nummern (`96cfd8d`) | Android → iOS | Betrifft nur die Etiketten der Android-Versionen. |
+| Schneller Tab-Wechsel und geladene Karte (`31435f7`), gemerkte Stelle je Seite (`ad8b063`) | Android → iOS | Macht iOS von selbst: Tabs und Seiten bleiben dort erhalten. |
+| Fortschritts-Kacheln und Sitzplan auf Berg → Übersicht | Android → iOS | Die Übersicht ist auf beiden absichtlich anders aufgebaut. |
 
 ## Gleichzeitig gebaut (beim nächsten Sync überspringen)
 
-| Funktion | Commits | Bemerkung |
-|---|---|---|
-| Live-Crew (`docs/features/live-crew.md`) | `[server]`, `[ios]`, `[android]` „Add live crew …“ vom 23.12.2026 | Auf beiden Seiten vollständig (iOS 3.5, Android 0.5). Die Sync-Punkte bleiben stehen, weil davor noch Offenes liegt. |
-| Messfehler: ungenaue GPS-Höhe, App-Neustart, höchster Punkt, Tempo ohne Doppler | `[android]` „Fix altitude and top speed errors …“ und `[ios]` „Fix altitude and top speed errors …“ vom 24.12.2026 | Auf beiden Seiten gleich (iOS 4.4 Build 40, Android 4.4 Build 39.1). |
-| Unmögliche GPS-Werte (Ort, Tempo, Höhe) | `[android]` und `[ios]` „Ignore impossible GPS positions …“ vom 28.12.2026 | Auf beiden Seiten gleich (iOS 4.96 Build 145, Android 4.94 Build 143.1). Die Sync-Punkte bleiben stehen, weil Android den Strava-Export (iOS 4.95) noch nicht hat. |
-| Überschriften ohne Strich und Symbol, eigenes Profilbild | `[android]` und `[ios]` „Plain page titles and profile photo“ vom 30.12.2026 | Auf beiden Seiten gleich (iOS 5.01 Build 150, Android 4.94 Build 143.15). Die Sync-Punkte bleiben stehen, weil davor noch Offenes liegt. |
-| Freunde statt Crews, kein doppelter Freund, Profilbild für Freunde (`docs/features/live-crew.md`) | `[server]`, `[android]` und `[ios]` „Replace crews with friends …“ vom 30.12.2026 | Auf beiden Seiten gleich (iOS 5.02 Build 151, Android 4.94 Build 143.16). Die Sync-Punkte bleiben stehen, weil davor noch Offenes liegt. |
-| Sonnige Pisten mit Wetter (`docs/features/sun.md`) | `[android]` und `[ios]` „Count weather for sunny pistes“ vom 31.12.2026 | Auf beiden Seiten gleich (iOS 5.03 Build 152, Android 4.94 Build 143.17). Die Sync-Punkte bleiben stehen, weil davor noch Offenes liegt. |
-| Gemeinsame Versionsnummer | `[android]` und `[ios]` „Share one version number …“ vom 31.12.2026 | Auf beiden Seiten 5.04 (Build 153). Die Sync-Punkte bleiben stehen, weil davor noch Offenes liegt. |
+Nichts: Alles bis 5.04 liegt vor den Sync-Punkten.
 
 ## Verlauf
 
@@ -96,3 +92,4 @@ Nichts (Stand 28.12.2026).
 | 26.12.2026 | iOS → Android | `25d50e9` | iOS 4.92 (141), Android 4.92 (141) | Auf beiden gleichzeitig gebaut: Länge, Höhe, Gefälle und Fahrzeit einer Piste von der längsten durchgehenden Abfahrt. Nur Android: „Pisten & Lifte“ merkt sich die Stelle (iOS braucht das nicht, das Blatt liegt über der Liste). |
 | 28.12.2026 | beide | `80473e3` / `75a9ade` | iOS 4.93 (142), Android 4.93 (142) | Zwölfter Sync, in beide Richtungen, damit beide Apps alles können (Gregs Wunsch). iOS: Restaurants mit Speisekarten, Snowboard-Kurs, kleine Tafel bei offenem Kartenmenü, Verlauf unter der Statusleiste, „Kein Weg zu …“. Android: Navi-Start per Tipp auf die Karte, Standort-Knopf im Pistenplan, leisere Musik bei Ansagen, Sensor-Labor, Replay-Diagnose. iOS: alle Unit-Tests am iPhone grün, neue Seiten dort gezeichnet. Android: `:core`-Tests (370, 1 übersprungen) und Build am Mac, neue Ansichten noch nicht am Gerät. |
 | 28.12.2026 | beide | `406128b` / `f8eb1f2` | iOS 4.94 (143), Android 4.94 (143) | Auf beiden gleichzeitig gebaut: Vollbild zeigt nur Karte oder Pistenplan und ein Kreuz zum Schließen. |
+| 1.1.2027 | beide | `5c5eedb` / `f6bc46f` | iOS 5.06 (155), Android 5.06 (155) | Dreizehnter Sync, in beide Richtungen. Android: Strava-Export, Blickrichtung und Mitdrehen auf Karte und Pistenplan, Freunde am Berg auf „Heute“, Sonnenstunden, Gegenanstiege, „Von Hand korrigiert“. iOS: KI-Technikanalyse unter Berg → Übersicht. Android: `:core`-Tests (470, 1 übersprungen) und Build in der Cloud, FIT-Datei mit Garmins Leser geprüft, noch nicht am Gerät. iOS: in der Cloud geschrieben, nur von GitHub gebaut. |
