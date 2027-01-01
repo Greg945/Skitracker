@@ -27,7 +27,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [Backup](backup.md) | ✅ | ✅ |
 | [Skitage aus anderer App (GPX)](gpx-import.md) | ✅ | ✅ |
 | [Teilen-Bild](share-image.md) | ✅ | ✅ |
-| [Skitag zu Strava](strava-export.md) | ✅ | ⏳ |
+| [Skitag zu Strava](strava-export.md) | ✅ | ✅ |
 | [Tag abspielen](day-replay.md) | ✅ | ✅ |
 | [Sprach- und Kurzbefehle](voice-shortcuts.md) | ✅ | ✅ |
 | [Signatur-Ablauf](signature-expiry.md) | ✅ | ➖ |
@@ -56,8 +56,8 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [App aktualisieren](app-update.md) | ✅ | ✅ |
 | [App-Symbol](app-icon.md) | ✅ | ✅ |
 
-Stand 4.93 (Build 142, 28.12.2026): Beide Apps haben alle Funktionen, mit denselben Versionsnummern
-(`../../SYNC.md` → „Versionsnummern“). Offen auf Android: ein echter Tag am Berg.
+Stand 5.06 (Build 155, 1.1.2027): Beide Apps haben alle Funktionen, bis auf das Huawei Band (nur Android), und dieselbe Versionsnummer
+(`../../SYNC.md` → „Versionsnummern“). Offen auf Android (🟡): ein echter Tag am Berg.
 Was fehlt oder anders ist, steht in der jeweiligen Datei unter „Plattform-Unterschiede“ und in [`../../SYNC.md`](../../SYNC.md).
 
 Gemeinsame Dateiformate: [`../formats.md`](../formats.md).

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -25,12 +26,15 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
+import com.greg.skitracker.app.Screen
 import com.greg.skitracker.app.container
 import com.greg.skitracker.app.navigator
+import com.greg.skitracker.core.tracking.TrackingMode
 import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.PrimaryButton
 import com.greg.skitracker.designsystem.Radius
 import com.greg.skitracker.designsystem.ScreenHeader
+import com.greg.skitracker.designsystem.SecondaryButton
 import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.features.history.rememberDayData
 import kotlinx.coroutines.Dispatchers
@@ -68,7 +72,12 @@ fun ShareDayScreen(dayID: String) {
                         modifier = Modifier.clip(RoundedCornerShape(Radius.l)),
                     )
                 }
-                PrimaryButton("Bild teilen", Modifier.fillMaxWidth(), icon = Icons.Filled.Share) { share(context, bmp) }
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                    PrimaryButton("Bild teilen", Modifier.fillMaxWidth(), icon = Icons.Filled.Share) { share(context, bmp) }
+                    if (data?.day?.mode == TrackingMode.SKI) {
+                        SecondaryButton("Zu Strava", icon = Icons.Filled.DownhillSkiing) { nav.push(Screen.StravaExport(dayID)) }
+                    }
+                }
             }
         }
     }

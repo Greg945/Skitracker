@@ -44,6 +44,8 @@ data class SourceSettings(
     val mapHuts: Boolean = true,
     /** WCs auf der Karte zeigen. */
     val mapToilets: Boolean = true,
+    /** Sportart der Dateien für Strava: Snowboard statt Ski. */
+    val stravaSnowboard: Boolean = false,
 )
 
 /** Snowboard lernen: welche Übungen sitzen und welcher Fuß vorne ist. */

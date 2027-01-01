@@ -43,6 +43,7 @@ import com.greg.skitracker.features.replay.DayReplayScreen
 import com.greg.skitracker.features.safety.FallAlertHost
 import com.greg.skitracker.features.settings.SettingsScreen
 import com.greg.skitracker.features.share.ShareDayScreen
+import com.greg.skitracker.features.share.StravaExportScreen
 
 /** Hauptgerüst mit den vier Tabs und dem Stapel der Unterbildschirme (wie `RootView` auf iOS). */
 @Composable
@@ -104,6 +105,7 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     is Screen.DayDetail -> DayDetailScreen(top.dayID)
                     is Screen.DayReplay -> DayReplayScreen(top.dayID)
                     is Screen.ShareDay -> ShareDayScreen(top.dayID)
+                    is Screen.StravaExport -> StravaExportScreen(top.dayID)
                     is Screen.RunDetail -> RunDetailScreen(top.dayID, top.segmentIndex)
                     is Screen.Element -> ElementDetailScreen(top.groupKey)
                     Screen.Settings -> SettingsScreen()

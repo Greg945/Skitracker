@@ -7,7 +7,7 @@ Erzeugt ein Bild des Skitags (Track nach Tempo eingefärbt, Kennzahlen) zum Teil
 
 ## Verhalten
 - Knopf „Teilen“ im Tagesdetail; Bild 360×450 pt in dreifacher Auflösung, Track ohne Karte auf weißer Tafel, seit iOS 4.14 und Android 4.14 auf Kobalt.
-- Darunter „Zu Strava“ (`strava-export.md`). GPX gibt es nur unter Skitag → Daten (`recording-log.md`).
+- Darunter „Zu Strava“ (`strava-export.md`, Android seit 5.06). GPX gibt es nur unter Skitag → Daten (`recording-log.md`).
 
 ## Referenz-Code
 - iOS: `Features/Share/ShareDayView.swift`
