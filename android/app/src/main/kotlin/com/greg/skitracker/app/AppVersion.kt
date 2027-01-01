@@ -8,11 +8,11 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `DATE` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "5.08"
-    const val BUILD = 157
+    const val NUMBER = "5.09"
+    const val BUILD = 158
     /** Immer 0. Bis 143.20 zählte es reine Android-Änderungen; Etikett und `versionCode` brauchen die Stelle weiter. */
     const val PATCH = 0
-    const val DATE = "1.1.2027"
+    const val DATE = "2.1.2027"
 
     /** Neuerungen einer Version. */
     data class Release(val version: String, val changes: List<String>)
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "5.09: Im Profil eines Freunds bricht die Überschrift „Zeitvergleich“ nicht mehr mitten im Wort um",
         "5.08: Zeit gegen Freunde: Im Pistenblatt und im Profil eines Freunds siehst du, wer auf derselben Piste schneller war und wo. Dein Freund braucht auch mindestens 5.08",
         "5.08: Wetter am Berg für zehn Tage statt drei",
         "5.08: Webcams unter Berg → Übersicht, sie öffnen sich im Browser",

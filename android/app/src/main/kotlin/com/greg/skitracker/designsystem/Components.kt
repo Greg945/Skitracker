@@ -225,8 +225,14 @@ fun FoldCard(title: String, summary: String? = null, initiallyOpen: Boolean = fa
             Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
-            Text(title, Modifier.weight(1f), style = AppText.headline, color = AppColors.textPrimary)
-            summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AppColors.textSecondary, maxLines = 1) }
+            // Der Titel bekommt zuerst Platz, sonst bricht ihn eine lange Zusammenfassung mitten im Wort um.
+            Text(title, if (summary == null) Modifier.weight(1f) else Modifier, style = AppText.headline, color = AppColors.textPrimary)
+            summary?.let {
+                Text(
+                    it, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = AppColors.textSecondary,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                )
+            }
             Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (open) "Einklappen" else "Aufklappen", tint = AppColors.textSecondary)
         }
         if (open) content()
