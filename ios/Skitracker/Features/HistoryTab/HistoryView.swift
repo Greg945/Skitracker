@@ -84,7 +84,7 @@ struct HistoryView: View {
                 }
                 .accessibilityIdentifier("history.confirmDelete")
             } message: {
-                Text("Alle Fahrten und Trackpunkte dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).")
+                Text("Alle Fahrten, Trackpunkte und Fotos dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).")
             }
             .navigationDestination(for: SkiTrip.self) { trip in TripView(trip: trip, allDays: allDays) }
             .navigationDestination(for: UUID.self) { id in

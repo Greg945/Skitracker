@@ -89,7 +89,10 @@ nonisolated struct RatingBook: Codable, Equatable, Sendable {
     var ratings: [String: PisteRating] = [:]
     var reports: [String: PisteReport] = [:]
 
-    enum CodingKeys: String, CodingKey { case ratings, reports }
+    /// Beste Zeiten für den Vergleich. Nur in dem, was Freunde bekommen, nie in der eigenen Datei oder im Backup.
+    var times: [String: PisteTime] = [:]
+
+    enum CodingKeys: String, CodingKey { case ratings, reports, times }
 
     /// Der Server nimmt höchstens 32.000 Zeichen (`RATINGS_BLOB` in server/src/index.ts). Verschlüsselt und als Base64 wird aus
     /// 3 Byte 4 Zeichen, dazu 28 Byte für Nonce und Prüfsumme.
@@ -102,15 +105,26 @@ nonisolated struct RatingBook: Codable, Equatable, Sendable {
         // Eine unlesbare Bewertung (z. B. aus einer neueren Version) darf die anderen nicht mitreißen.
         ratings = ((try? c.decode([String: Lenient<PisteRating>].self, forKey: .ratings)) ?? [:]).compactMapValues(\.value)
         reports = ((try? c.decode([String: Lenient<PisteReport>].self, forKey: .reports)) ?? [:]).compactMapValues(\.value)
+        times = ((try? c.decode([String: Lenient<PisteTime>].self, forKey: .times)) ?? [:]).compactMapValues(\.value)
     }
 
-    var isEmpty: Bool { ratings.isEmpty && reports.isEmpty }
+    func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(ratings, forKey: .ratings)
+        try c.encode(reports, forKey: .reports)
+        if !times.isEmpty { try c.encode(times, forKey: .times) }
+    }
+
+    var isEmpty: Bool { ratings.isEmpty && reports.isEmpty && times.isEmpty }
 
     /// Was die Freunde bekommen: ohne alte Meldungen und klein genug für den Server. nil = nichts zu teilen.
     func shared(at now: Date) -> RatingBook? {
         var book = self
         book.reports = reports.filter { $0.value.isCurrent(at: now) }
-        // Passt es nicht, fallen zuerst die ältesten Kommentare weg, dann die ältesten Bewertungen.
+        // Passt es nicht, fallen zuerst die ältesten Zeiten weg, dann die ältesten Kommentare, dann die ältesten Bewertungen.
+        if book.size > Self.maxBytes {
+            for key in times.sorted(by: { ($0.value.t, $0.key) < ($1.value.t, $1.key) }).map(\.key) where book.size > Self.maxBytes { book.times[key] = nil }
+        }
         let oldest = ratings.sorted { ($0.value.t, $0.key) < ($1.value.t, $1.key) }.map(\.key)
         for key in oldest where book.ratings[key]?.note != nil && book.size > Self.maxBytes { book.ratings[key]?.note = nil }
         for key in oldest where book.size > Self.maxBytes { book.ratings[key] = nil }

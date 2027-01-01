@@ -23,7 +23,7 @@ final class CrewStore {
     /// Deine Werte aus gespeicherten Skitagen (`refreshCrewStats`), gemerkt für Abgleiche gleich nach dem Start.
     var stats: CrewStats? { didSet { save(); onProfileChanged?() } }
     /// Ob deine Freunde deine Werte sehen.
-    var sharesStats: Bool { didSet { save(); onProfileChanged?() } }
+    var sharesStats: Bool { didSet { save(); onProfileChanged?(); if sharesStats != oldValue { onStatsSharingChanged?() } } }
     /// Ob deine Freunde dein Profilbild sehen.
     var sharesPhoto: Bool { didSet { save(); onProfileChanged?() } }
     /// Live-Position des Beispielfreunds (alle paar Sekunden neu).
@@ -38,6 +38,8 @@ final class CrewStore {
     @ObservationIgnored var onShownChanged: (() -> Void)?
     /// Name, Farbe, eigene Werte oder Teilen des Bilds geändert.
     @ObservationIgnored var onProfileChanged: (() -> Void)?
+    /// „Meine Werte“ ein- oder ausgeschaltet: Die Bestzeiten gehen mit den Bewertungen an die Freunde.
+    @ObservationIgnored var onStatsSharingChanged: (() -> Void)?
 
     static let palette = ["#3F6F9E", "#1C5247", "#D42A34", "#14284F", "#A51A28", "#4B3A6B"]
 

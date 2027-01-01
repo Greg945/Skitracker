@@ -21,6 +21,7 @@ struct FriendProfileView: View {
         .onAppear { environment.crew.startLive() }
         .onDisappear { environment.crew.stopLive() }
         .task { await environment.crewLive.refreshRatings() }
+        .task { await environment.refreshPisteTimes() }
     }
 
     private func content(_ rider: CrewRider, member: CrewMember?) -> some View {
@@ -66,6 +67,7 @@ struct FriendProfileView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("friend.noStats")
             }
+            FriendDuelsCard(friendID: friendID, name: rider.name)
             FavouritePistesSection(friendID: friendID)
             if let member { RemoveFriendButton(friend: member) }
         }
@@ -241,6 +243,7 @@ extension AppEnvironment {
                             topSpeed: today.map(\.maxSpeed).max() ?? 0)
         }
         if s != crew.stats { crew.stats = s }
+        await refreshPisteTimes()
     }
 
     /// Eigene Werte samt laufender Aufzeichnung. Ein Replay zählt nicht.

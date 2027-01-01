@@ -200,7 +200,7 @@ struct Phase7Tests {
         #expect(p.summitElevation > 2700)
         let url = OpenMeteo.url(for: p).absoluteString
         #expect(url.contains("elevation="))
-        #expect(url.contains("forecast_days=3"))
+        #expect(url.contains("forecast_days=10"))
     }
 
     @Test func oldAutomationSettingsKeepValues() throws {

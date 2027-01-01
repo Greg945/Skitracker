@@ -58,7 +58,8 @@ struct ElementDetailSheet: View {
                     case .ratings:
                         if case .piste(let p) = selection { PisteRatingSection(piste: p) }
                     case .rides:
-                        if let stats {
+                        if case .piste = selection { FriendTimesSection(key: key) }
+                        if let stats, !stats.rides.isEmpty {
                             if stats.isLift { yourLiftStats(stats) } else { yourPisteStats(stats) }
                             rides(stats)
                         }
@@ -105,6 +106,7 @@ struct ElementDetailSheet: View {
                 if !Task.isCancelled { profiles = new }
             }
             .task { await environment.status.refresh() }
+            .task { await environment.refreshPisteTimes() }
             .task { await environment.navigation.prepare(resort: resort) }
             // Zur Karte oder zur Navi: Auch ein Blatt, das unter einem zweiten liegt, macht den Weg frei.
             .onChange(of: environment.router.tab) { dismiss() }
@@ -132,10 +134,14 @@ struct ElementDetailSheet: View {
         }
     }
 
+    private var hasFriendTimes: Bool {
+        if case .piste = selection { !environment.friendTimes(on: key).isEmpty } else { false }
+    }
+
     private var pages: [Page] {
         var pages = [Page.info]
         if case .piste = selection { pages.append(.ratings) }
-        if stats?.rides.isEmpty == false { pages.append(.rides) }
+        if stats?.rides.isEmpty == false || hasFriendTimes { pages.append(.rides) }
         return pages
     }
 
@@ -146,7 +152,7 @@ struct ElementDetailSheet: View {
         switch page {
         case .info: if case .lift = selection { String(localized: "Der Lift") } else { String(localized: "Die Piste") }
         case .ratings: String(localized: "Bewertungen")
-        case .rides: String(localized: "Deine Fahrten")
+        case .rides: stats?.rides.isEmpty == false ? String(localized: "Deine Fahrten") : String(localized: "Zeiten")
         }
     }
 

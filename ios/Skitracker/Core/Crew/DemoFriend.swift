@@ -134,4 +134,21 @@ nonisolated struct DemoFriend: Sendable {
         ]
         return book
     }
+
+    /// Zeiten von Alex auf den bewerteten Pisten, oben flott und unten gemütlich.
+    static func times(course: inout PisteTime.Course, at now: Date = .now) -> [String: PisteTime] {
+        let ratings = ratings(at: now).ratings
+        var out: [String: PisteTime] = [:]
+        for (n, key) in ratings.keys.sorted().enumerated() {
+            guard let length = course.line(key)?.length, let rating = ratings[key] else { continue }
+            let pace = length / Double(PisteTime.stations) / (8.5 + Double(n % 4))   // s je Abschnitt bei 31 bis 41 km/h
+            var t = 0.0, splits = [0]
+            for i in 1..<PisteTime.stations {
+                t += pace * (0.85 + 0.035 * Double(i))
+                splits.append(Int((t * 10).rounded()))
+            }
+            out[key] = PisteTime(t: Int(rating.t), topSpeed: 52 + 3 * (n % 4), length: Int(length.rounded()), first: 0, splits: splits)
+        }
+        return out
+    }
 }

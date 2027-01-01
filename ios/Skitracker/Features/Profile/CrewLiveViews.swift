@@ -156,7 +156,7 @@ struct FriendSharingCard: View {
                     .accessibilityIdentifier("crewLive.share")
                 toggle("Mein Profilbild", "Verschlüsselt, sonst sehen alle den Buchstaben", isOn: Bindable(environment.crew).sharesPhoto)
                     .accessibilityIdentifier("crewLive.sharePhoto")
-                toggle("Meine Werte", "Skitage, Abfahrten, Tempo und Pisten", isOn: Bindable(environment.crew).sharesStats)
+                toggle("Meine Werte", "Skitage, Abfahrten, Tempo, Pisten und Bestzeiten", isOn: Bindable(environment.crew).sharesStats)
                     .accessibilityIdentifier("crewLive.shareStats")
                 toggle("Meine Bewertungen", "Sterne, Kommentare und Zustand der Pisten", isOn: Bindable(environment.ratings).isShared)
                     .accessibilityIdentifier("crewLive.shareRatings")

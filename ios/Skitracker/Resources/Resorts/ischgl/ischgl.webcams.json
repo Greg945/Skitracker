@@ -1,0 +1,22 @@
+{
+  "asOf": "2027-01-01",
+  "source": "https://www.ischgl.com/de/More/Webcams",
+  "webcams": [
+    {"name": "Greitspitz", "elevation": 2872, "kind": "webcam", "url": "https://www.ischgl.com/de/reise-planen/webcams/greitspitz_webcam_100000136"},
+    {"name": "Palinkopf", "elevation": 2864, "kind": "panorama", "url": "https://www.ischgl.com/de/reise-planen/webcams/palinkopf_webcam_100007712"},
+    {"name": "Palinkopf", "elevation": 2864, "kind": "live", "url": "https://www.ischgl.com/de/reise-planen/webcams/palinkopf_webcam_100178319"},
+    {"name": "Piz Val Gronda", "elevation": 2812, "kind": "webcam", "url": "https://www.ischgl.com/de/reise-planen/webcams/piz-val-gronda_webcam_100163839"},
+    {"name": "Pardatschgrat", "elevation": 2624, "kind": "webcam", "url": "https://www.ischgl.com/de/reise-planen/webcams/pardatschgrat_webcam_100178353"},
+    {"name": "Pardatschgrat", "elevation": 2624, "kind": "live", "url": "https://www.ischgl.com/de/reise-planen/webcams/pardatschgrat_webcam_100178355"},
+    {"name": "Alp Trida Sattel", "elevation": 2511, "kind": "panorama", "url": "https://www.ischgl.com/de/reise-planen/webcams/alp-trida-sattel_webcam_100178343"},
+    {"name": "Samnaun TV", "elevation": 2488, "kind": "live", "url": "https://www.ischgl.com/de/reise-planen/webcams/samnaun-tv_webcam_100178361"},
+    {"name": "Idalp", "elevation": 2320, "kind": "webcam", "url": "https://www.ischgl.com/de/reise-planen/webcams/idalp_webcam_100178345"},
+    {"name": "Ischgl TV", "elevation": 2320, "kind": "live", "url": "https://www.ischgl.com/de/reise-planen/webcams/ischgl-tv_webcam_100178351"},
+    {"name": "Vider Truja", "elevation": 2300, "kind": "panorama", "url": "https://www.ischgl.com/de/reise-planen/webcams/vider-truja_webcam_108486387"},
+    {"name": "Alp Trida", "elevation": 2260, "kind": "webcam", "url": "https://www.ischgl.com/de/reise-planen/webcams/alp-trida_webcam_100178341"},
+    {"name": "FlyingCam Ischgl", "kind": "webcam", "url": "https://www.ischgl.com/de/reise-planen/webcams/flyingcam-ischgl_webcam_100178315"},
+    {"name": "Samnaun-Dorf", "elevation": 1840, "kind": "panorama", "url": "https://www.ischgl.com/de/reise-planen/webcams/samnaun-dorf_webcam_100178359"},
+    {"name": "Samnaun-Compatsch", "elevation": 1700, "kind": "panorama", "url": "https://www.ischgl.com/de/reise-planen/webcams/samnaun-compatsch_webcam_100178357"},
+    {"name": "Ischgl Dorf", "elevation": 1400, "kind": "webcam", "url": "https://www.ischgl.com/de/reise-planen/webcams/ischgl-dorf_webcam_124696581"}
+  ]
+}

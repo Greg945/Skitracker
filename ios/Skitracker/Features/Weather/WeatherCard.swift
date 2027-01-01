@@ -25,7 +25,7 @@ struct WeatherStrip: View {
             if let w = service.weather {
                 let c = w.summit.current
                 let hint = MountainOutlook.hint(w.summit.nextHours(from: .now), elevation: w.summit.elevation, format: SunText.dayTime)
-                    ?? w.summit.days.first.flatMap(WeatherCode.hint)
+                    ?? w.summit.upcomingDays(from: .now).first.flatMap(WeatherCode.hint)
                 HStack(alignment: .center, spacing: Spacing.m) {
                     WeatherIcon(code: c.code).font(.title2).frame(width: 36)
                     VStack(alignment: .leading, spacing: 2) {
@@ -50,7 +50,7 @@ struct WeatherStrip: View {
     }
 }
 
-/// Wetter am Skigebiet: jetzt, die nächsten Stunden am Berg und drei Tage.
+/// Wetter am Skigebiet: jetzt, die nächsten Stunden am Berg und zehn Tage zum Wischen.
 struct WeatherCard: View {
     @Environment(AppEnvironment.self) private var environment
 
@@ -64,7 +64,7 @@ struct WeatherCard: View {
                 }
                 let hours = w.summit.nextHours(from: .now)
                 if let hint = MountainOutlook.hint(hours, elevation: w.summit.elevation, format: SunText.dayTime)
-                    ?? w.summit.days.first.flatMap(WeatherCode.hint) {
+                    ?? w.summit.upcomingDays(from: .now).first.flatMap(WeatherCode.hint) {
                     Banner(text: hint, systemImage: "exclamationmark.triangle")
                 }
                 if let first = hours.first, hours.count > 2 {   // am Abend bliebe eine einzelne Stunde übrig
@@ -75,8 +75,17 @@ struct WeatherCard: View {
                 }
                 facts(hours)
                 Divider().overlay(Theme.stroke)
-                HStack(spacing: Spacing.s) {
-                    ForEach(w.summit.days) { day($0) }
+                let days = w.summit.upcomingDays(from: .now)
+                if !days.isEmpty {
+                    let trend = w.fetched.addingTimeInterval(Double(OpenMeteo.trendFrom - 1) * 86_400)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Spacing.l) {
+                            ForEach(days) { d in day(d).opacity(d.date >= trend ? 0.6 : 1) }
+                        }
+                    }
+                    .accessibilityIdentifier("weather.days")
+                    Text("Zum Wischen. Blasse Tage sind nur ein grober Trend.")
+                        .font(.caption2).foregroundStyle(Theme.textTertiary)
                 }
                 Text("\(StatusText.asOf(w.fetched)) · \(OpenMeteo.shortAttribution)")
                     .font(.caption2).foregroundStyle(Theme.textTertiary)
@@ -126,7 +135,7 @@ struct WeatherCard: View {
 
     private func day(_ d: ResortWeather.Day) -> some View {
         VStack(spacing: Spacing.xs) {
-            Text(d.date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "de_AT"))))
+            Text(dayName(d.date))
                 .font(.caption.weight(.bold)).foregroundStyle(Theme.textPrimary)
             WeatherIcon(code: d.code).frame(height: 20)   // Symbole sind verschieden hoch, die Zeilen darunter sollen fluchten
             Text("\(Int(d.minTemperature.rounded()))° / \(Int(d.maxTemperature.rounded()))°").font(.caption).monospacedDigit()
@@ -136,8 +145,15 @@ struct WeatherCard: View {
                 .labelStyle(.titleAndIcon)
                 .font(.caption2).foregroundStyle(Theme.textSecondary)
         }
-        .frame(maxWidth: .infinity)
+        .frame(minWidth: 64)
         .accessibilityElement(children: .combine)
+    }
+
+    /// „Heute“, sonst Wochentag und Datum: Bei zehn Tagen kommt jeder Wochentag zweimal vor.
+    private func dayName(_ date: Date) -> String {
+        if SunService.calendar.isDateInToday(date) { return String(localized: "Heute") }
+        let weekday = date.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "de_AT")))
+        return "\(weekday) \(SunService.calendar.component(.day, from: date))."
     }
 }
 

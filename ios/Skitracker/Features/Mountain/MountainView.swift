@@ -17,6 +17,8 @@ struct MountainView: View {
     @State private var selection: MapSelection?
     /// Hier statt als `NavigationLink`: „Hierhin navigieren“ muss von der Restaurantseite ganz zurück zur Navi.
     @State private var showsRestaurants = false
+    /// Ob das Skigebiets-Paket Webcams hat.
+    @State private var hasWebcams = false
 
     private var page: Page { environment.router.mountainPage }
 
@@ -73,6 +75,7 @@ struct MountainView: View {
             .background { AppBackground() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showsRestaurants) { RestaurantsView { showsRestaurants = false } }
+            .onAppear { hasWebcams = environment.defaultResort.map { !ResortLoader().webcams($0.id).isEmpty } ?? false }
             .task { await environment.status.refresh() }
             .task(id: days.map(\.id)) {
                 let new = await SeasonTotals.compute(days: days, environment: environment)
@@ -92,6 +95,13 @@ struct MountainView: View {
             if environment.weather.isAvailable { WeatherCard() }
             AvalancheRow()
             VStack(spacing: 0) {
+                if hasWebcams {
+                    NavigationLink { WebcamsView() } label: {
+                        LinkRow(title: "Webcams", detail: "Wie es oben gerade aussieht", systemImage: "camera.fill")
+                    }
+                    .accessibilityIdentifier("mountain.webcams")
+                    Divider().overlay(Theme.stroke)
+                }
                 if !environment.restaurants.isEmpty {
                     Button { showsRestaurants = true } label: {
                         LinkRow(title: "Restaurants", detail: "Speisekarten, Zeiten und wo Après-Ski ist", systemImage: "fork.knife")

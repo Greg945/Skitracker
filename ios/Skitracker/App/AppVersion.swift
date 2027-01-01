@@ -18,11 +18,15 @@ enum AppVersion {
         return out
     }
 
-    static let number = "5.07"
-    static let build = 156
+    static let number = "5.08"
+    static let build = 157
     static let date = "1.1.2027"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "5.08: Zeit gegen Freunde: Im Pistenblatt und im Profil eines Freunds siehst du, wer auf derselben Piste schneller war und wo. Dein Freund braucht auch mindestens 5.08",
+        "5.08: Wetter am Berg für zehn Tage statt drei",
+        "5.08: Webcams unter Berg → Übersicht, sie öffnen sich im Browser",
+        "5.08: Fotos zum Skitag: beim Aufzeichnen im Kartenmenü oder später im Menü des Skitags. Ohne Fotos ist davon nichts zu sehen",
         "5.07: Bei schlechtem GPS zerfällt eine Liftfahrt seltener in mehrere, auch in Skigebieten ohne eigene Karte",
         "5.07: Bei schlechtem GPS kommen beim Anstehen keine falschen Höhenmeter mehr dazu. Deine gespeicherten Skitage werden einmal neu ausgewertet",
         "5.06: KI-Technikanalyse steht jetzt unter Berg → Übersicht statt unter Einstellungen → Entwickler",

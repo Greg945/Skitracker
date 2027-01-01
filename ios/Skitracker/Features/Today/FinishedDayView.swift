@@ -30,6 +30,7 @@ struct FinishedDayView: View {
                     StatTile(title: "Spitze", value: Format.speed(day.maxSpeed))
                     StatTile(title: "Strecke", value: Format.distance(day.distance))
                 }
+                DayPhotoStrip(dayID: day.id)
                 if let h = highlights {
                     if !h.records.isEmpty { records(h.records) }
                     if !h.newPistes.isEmpty { newPistes(h.newPistes) }

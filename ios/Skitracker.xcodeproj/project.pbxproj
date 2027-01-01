@@ -567,7 +567,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Skitracker;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Skitracker filmt damit jemanden beim Fahren für die KI-Technikanalyse, nur wenn du es antippst.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Skitracker macht damit Fotos zum Skitag und filmt jemanden für die KI-Technikanalyse, nur wenn du es antippst.";
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Skitracker braucht deinen Standort immer, damit der Skitag nach einem Abbruch von selbst weiterläuft und, wenn du willst, automatisch startet.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Skitracker zeichnet deine Abfahrten, Liftfahrten, Geschwindigkeit und Strecke mit GPS auf, auch wenn die App im Hintergrund läuft.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Skitracker nutzt Barometer und Bewegungssensoren, um Höhenmeter zu messen und Lift, Abfahrt und Pause stromsparend zu erkennen.";
@@ -603,7 +603,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Skitracker;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Skitracker filmt damit jemanden beim Fahren für die KI-Technikanalyse, nur wenn du es antippst.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Skitracker macht damit Fotos zum Skitag und filmt jemanden für die KI-Technikanalyse, nur wenn du es antippst.";
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Skitracker braucht deinen Standort immer, damit der Skitag nach einem Abbruch von selbst weiterläuft und, wenn du willst, automatisch startet.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Skitracker zeichnet deine Abfahrten, Liftfahrten, Geschwindigkeit und Strecke mit GPS auf, auch wenn die App im Hintergrund läuft.";
 				INFOPLIST_KEY_NSMotionUsageDescription = "Skitracker nutzt Barometer und Bewegungssensoren, um Höhenmeter zu messen und Lift, Abfahrt und Pause stromsparend zu erkennen.";

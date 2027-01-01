@@ -20,6 +20,7 @@ struct DayDetailView: View {
     @State private var toRate: [String] = []
     @State private var sharing = false
     @State private var editing = false
+    @State private var addingPhotos = false
     @State private var confirmDelete = false
     @State private var page: Page = .overview
     @State private var detent: Detent = .medium
@@ -91,6 +92,10 @@ struct DayDetailView: View {
                     .accessibilityIdentifier("detail.edit")
             }
             ToolbarItem(placement: .secondaryAction) {
+                Button("Fotos hinzufügen", systemImage: "photo.badge.plus") { closePiste { addingPhotos = true } }
+                    .accessibilityIdentifier("detail.addPhotos")
+            }
+            ToolbarItem(placement: .secondaryAction) {
                 Button("Skitag löschen", systemImage: "trash", role: .destructive) { closePiste { confirmDelete = true } }
                     .accessibilityIdentifier("detail.delete")
             }
@@ -99,8 +104,9 @@ struct DayDetailView: View {
             Button("Löschen", role: .destructive) { deleteDay() }
                 .accessibilityIdentifier("detail.confirmDelete")
         } message: {
-            Text("Alle Fahrten und Trackpunkte dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).")
+            Text("Alle Fahrten, Trackpunkte und Fotos dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).")
         }
+        .dayPhotoPicker(isPresented: $addingPhotos, dayID: day.id, dayStart: day.startDate)
         .sheet(isPresented: $sharing) { ShareDayView(day: day) }
         .sheet(isPresented: $editing, onDismiss: { Task { await load() } }) { DayEditView(day: day) }
         .elementSheet($mapSelection, resort: mapResort, marker: $pisteMarker)
@@ -305,6 +311,7 @@ struct DayDetailView: View {
                     .foregroundStyle(standing.rank == 1 ? Theme.markerInk : Theme.textSecondary)
                     .accessibilityIdentifier("detail.standing")
             }
+            DayPhotoStrip(dayID: day.id) { PhotoPlace.title(at: $0, segments: segments, points: points, resort: resort) }
             TileGrid(columns: 3) {
                 StatTile(title: "Spitze", value: Format.speed(day.maxSpeed))
                 StatTile(title: "Strecke", value: Format.distance(day.distance))

@@ -61,6 +61,10 @@ final class AppEnvironment {
     let status: ResortStatusService
     /// Bis wann man für den Heimweg losmuss.
     let wayHome: WayHomeService
+    /// Deine besten Zeiten je Piste, für den Vergleich mit Freunden.
+    let pisteTimes: PisteTimeStore
+    /// Fotos der Skitage.
+    let dayPhotos: DayPhotoStore
     /// Neue Versionen auf GitHub.
     let updates: UpdateService
     /// Sicherung nach jedem Skitag.
@@ -142,6 +146,9 @@ final class AppEnvironment {
             ? SampleCrewTransport.service()
             : CrewLiveService(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
         ratings = RatingStore(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
+        pisteTimes = PisteTimeStore(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
+        dayPhotos = DayPhotoStore(directory: inMemory ? nil : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
+        repository.onDeleted = { [dayPhotos] id in dayPhotos.deleteAll(of: id) }
         backup.ratings = ratings
         ratingPrompt = RatingPromptService(defaults: settingsStore)
         navigation = NavigationService(defaults: inMemory ? Self.testDefaults() : defaults)
@@ -315,7 +322,12 @@ final class AppEnvironment {
         live.currentPosition = { [weak self] in self?.sharedPosition }
         live.onStateChanged = { [weak self] in self?.updateFriendWatching() }
         live.onFriendFall = { friend, time in FallNotifier.notify(friend: friend.name, time: time) }
-        live.ownRatings = { [ratings] in ratings.shared }
+        live.ownRatings = { [ratings, pisteTimes] in
+            guard crew.sharesStats, !pisteTimes.times.isEmpty else { return ratings.shared }
+            var book = ratings.shared ?? RatingBook()
+            book.times = pisteTimes.times
+            return book.shared(at: .now)
+        }
         live.ownPhoto = { [profilePhoto] in crew.sharesPhoto ? profilePhoto.forFriends : nil }
         profilePhoto.onChanged = { live.profileChanged() }
         ratings.onChanged = { [weak self] in
@@ -334,6 +346,7 @@ final class AppEnvironment {
         }
         crew.onShownChanged = { [weak self] in self?.updateFriendWatching() }
         crew.onProfileChanged = { live.profileChanged() }
+        crew.onStatsSharingChanged = { live.ratingsChanged() }
     }
 
     /// Alle paar Sekunden während der Aufzeichnung, auch in der Tasche: Sperrbildschirm, Navigation, Heimweg.

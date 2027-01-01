@@ -107,6 +107,26 @@ nonisolated struct RunDuel: Sendable {
         /// Halbe Breite der Glättung in gefahrener Strecke, m: länger als ein weiter Schwung.
         static let smoothing = 60.0
 
+        var length: Double { along[along.count - 1] }
+
+        /// Eine fertige Linie ohne Glättung, z. B. die einer Piste; nil ohne brauchbare Linie.
+        init?(along points: [GeoPoint]) {
+            guard let first = points.first else { return nil }
+            projection = LocalProjection(origin: first)
+            for p in points {
+                let q = projection.project(p)
+                if let last = line.last {
+                    let d = hypot(q.east - last.east, q.north - last.north)
+                    guard d >= 1 else { continue }
+                    along.append(along[along.count - 1] + d)
+                } else {
+                    along.append(0)
+                }
+                line.append((east: q.east, north: q.north))
+            }
+            guard line.count > 5 else { return nil }
+        }
+
         init?(_ points: ArraySlice<TrackPoint>) {
             guard let first = points.first else { return nil }
             projection = LocalProjection(origin: first.coordinate)

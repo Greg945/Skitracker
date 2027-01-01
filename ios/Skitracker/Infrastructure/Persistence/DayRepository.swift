@@ -24,6 +24,9 @@ final class DayRepository {
     /// Zählt bei jedem Speichern von Abschnitten hoch, damit nichts Veraltetes in den Zwischenspeicher kommt.
     private var revision = 0
 
+    /// Ein Tag ist gelöscht: Was außerhalb der Datenbank zu ihm gehört (Fotos), muss auch weg.
+    var onDeleted: ((UUID) -> Void)?
+
     /// Nutzt den Haupt-Kontext, damit `@Query` in den Ansichten Änderungen sofort sieht.
     init(container: ModelContainer) {
         self.container = container
@@ -344,8 +347,10 @@ final class DayRepository {
     func delete(_ day: SkiDayRecord) throws {
         segmentCache[day.id] = nil
         if lastTrack?.id == day.id { lastTrack = nil }
+        let id = day.id
         context.delete(day)
         try context.save()
+        onDeleted?(id)
     }
 
     private func apply(_ m: TrackingMetrics, to day: SkiDayRecord) {

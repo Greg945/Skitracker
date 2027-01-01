@@ -34,6 +34,7 @@ struct TodayView: View {
     /// UI-Test: `-mapSelect <groupKey>` öffnet beim ersten Anzeigen das Detailblatt.
     @State private var didApplyTestSelection = false
     @State private var openRuns = false
+    @State private var takingPhoto = false
 
     private var tracking: TrackingService { environment.tracking }
     /// Ein Blatt zu etwas Angetipptem liegt über der Karte.
@@ -111,6 +112,7 @@ struct TodayView: View {
             .sheet(isPresented: Binding(get: { finishedDay != nil }, set: { if !$0 { tracking.finishedDayID = nil } })) {
                 if let day = finishedDay { FinishedDayView(day: day) }
             }
+            .dayPhotoCamera(isPresented: $takingPhoto, dayID: tracking.activeDayID)
             .sheet(isPresented: $router.showsEmergency) { EmergencyView() }
             .confirmationDialog("Skitag beenden?", isPresented: $confirmStop, titleVisibility: .visible) {
                 Button("Beenden und speichern", role: .destructive) { Task { await tracking.finish() } }
@@ -270,6 +272,11 @@ struct TodayView: View {
             }
             SunButton()
             if onMap, tracking.isRecording || !days.isEmpty { trackMenu }
+            if tracking.isRecording {
+                Button { closeMenu(); takingPhoto = true } label: { Image(systemName: "camera") }
+                    .accessibilityLabel("Foto zum Skitag")
+                    .accessibilityIdentifier("map.photo")
+            }
             fullScreenButton
         }
     }

@@ -668,6 +668,9 @@ Harte Regeln:
   Releases, weil die Android-Versionen in derselben Liste stehen.
 - 1.1.2027: **5.06 (Build 155): KI-Technikanalyse unter Berg → Übersicht** statt unter „Entwickler“ (Sync von Android 5.05, `../docs/features/ai-technique.md`).
   In der Cloud geschrieben, nur GitHub hat es gebaut. Am Mac nachholen: alle Unit-Tests, Berg → Übersicht ansehen.
+- 1.1.2027: **5.08 (Build 157): Webcams, Wetter für zehn Tage, Zeitvergleich mit Freunden, Fotos am Skitag** (`../docs/features/webcams.md`, `weather.md`, `friend-times.md`,
+  `day-photos.md`, auf beiden Apps gleichzeitig, Gregs Wunsch). `PisteTimeStore` und `DayPhotoStore` hängen am `AppEnvironment`; Bestzeiten reisen in `RatingBook.times`.
+  In der Cloud geschrieben, `PisteTimeTests` unter Linux mit Swift 6.2 grün, App nur von GitHub gebaut. Am Mac nachholen: alle Unit-Tests, Kamera und Foto-Auswahl am iPhone.
 
 ## Offene Fragen
 

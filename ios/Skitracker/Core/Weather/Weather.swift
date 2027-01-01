@@ -67,6 +67,9 @@ nonisolated extension ResortWeather.Place {
         guard let first = ahead.first else { return [] }
         return Array(ahead.filter { calendar.isDate($0.time, inSameDayAs: first.time) }.prefix(count))
     }
+
+    /// Tage ab heute: Ohne Netz ist die gespeicherte Vorhersage älter, und vergangene Tage interessieren nicht mehr.
+    func upcomingDays(from now: Date) -> [ResortWeather.Day] { days.filter { $0.date > now.addingTimeInterval(-86_400) } }
 }
 
 /// Was das Wetter fürs Skifahren heißt, in einem Satz (nur wenn es etwas zu sagen gibt).
@@ -116,6 +119,13 @@ nonisolated enum OpenMeteo {
     static let attribution = "Wetterdaten: Open-Meteo.com (CC BY 4.0)"
     static let shortAttribution = "Open-Meteo.com"
 
+    /// So viele Tage zeigt die Karte.
+    static let forecastDays = 10
+    /// Stundenwerte nur für die ersten Tage: Danach sind sie geraten, und niemand soll sie für bare Münze nehmen.
+    static let hourlyDays = 3
+    /// Ab diesem Tag (0 = heute) ist die Vorhersage nur noch ein grober Trend.
+    static let trendFrom = 5
+
     static func url(for p: WeatherPoints, timeZone: String = "Europe/Vienna") -> URL {
         var c = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
         func f(_ v: Double, _ d: Int = 4) -> String { String(format: "%.\(d)f", v) }
@@ -126,7 +136,7 @@ nonisolated enum OpenMeteo {
             .init(name: "current", value: "temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m"),
             .init(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,sunshine_duration,wind_gusts_10m_max"),
             .init(name: "hourly", value: "temperature_2m,weather_code,wind_gusts_10m,snowfall,visibility,freezing_level_height"),
-            .init(name: "forecast_days", value: "3"),
+            .init(name: "forecast_days", value: "\(forecastDays)"),
             .init(name: "timezone", value: timeZone),
         ]
         return c.url!
@@ -185,7 +195,7 @@ nonisolated enum OpenMeteo {
                              maxGusts: d.wind_gusts_10m_max[i] ?? 0)
             }
             let hours: [ResortWeather.Hour]? = r.hourly.map { h in
-                h.time.indices.compactMap { i in
+                h.time.indices.prefix(hourlyDays * 24).compactMap { i in
                     guard let time = minute.date(from: h.time[i]), i < h.temperature_2m.count, let t = h.temperature_2m[i] else { return nil }
                     func value(_ list: [Double?]?) -> Double? { list.flatMap { i < $0.count ? $0[i] : nil } }
                     return .init(time: time, temperature: t, code: (i < h.weather_code.count ? h.weather_code[i] : nil) ?? 0,
