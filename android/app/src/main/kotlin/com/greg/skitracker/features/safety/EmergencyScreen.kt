@@ -60,6 +60,7 @@ import com.greg.skitracker.designsystem.Radius
 import com.greg.skitracker.designsystem.ScreenHeader
 import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.pressable
+import com.greg.skitracker.infrastructure.LiveLocationSource
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -112,8 +113,9 @@ fun rememberEmergencyFix(): EmergencyFix? {
     DisposableEffect(Unit) {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val listener = LocationListener { l ->
-            val t = l.time / 1000.0
-            if (fix == null || t > fix!!.time) fix = EmergencyFix(GeoPoint(l.latitude, l.longitude), l.altitude.takeIf { l.hasAltitude() }, l.accuracy.toDouble().takeIf { l.hasAccuracy() }, t)
+            // Höhe über dem Meer wie in der Aufnahme. Android meldet sie über dem Ellipsoid, in den Alpen rund 47 m zu hoch.
+            val r = LiveLocationSource.reading(l)
+            if (fix == null || r.timestamp > fix!!.time) fix = EmergencyFix(r.coordinate, r.altitude, r.horizontalAccuracy.takeIf { l.hasAccuracy() }, r.timestamp)
         }
         runCatching {
             lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { listener.onLocationChanged(it) }

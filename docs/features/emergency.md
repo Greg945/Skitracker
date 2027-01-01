@@ -11,6 +11,8 @@ Zeigt sofort, was man am Telefon durchgeben muss: wo man ist, in Worten und Koor
 - **Ort in Worten**, ohne Netz berechnet: „Auf Piste 12“ bis 40 m von der Mittellinie, bis 300 m „80 m neben Piste 12“ (nur Pisten mit
   Nummer oder Namen). Dazu Abstand und Richtung zur nächsten Liftstation bis 3 km.
 - Koordinaten dezimal und in Grad/Minuten/Sekunden, Höhe, Genauigkeit und Alter der Position. Verschicken oder kopieren als fertiger Text.
+- **Höhe** über dem Meer, wie in der Aufnahme. Bis Android 5.06 stand ohne laufende Aufnahme die Höhe über dem Ellipsoid da, rund 47 m zu hoch
+  (Gerätetest am Redmi, 1.1.2027). iOS war nicht betroffen.
 - **Nummern** aus dem Skigebiets-Paket (`emergency`): Pistenrettung Ischgl +43 5444 606 600, Samnaun +41 81 861 86 51. Die des
   Teilgebiets, in dem man steht, kommt zuerst; danach 112, 140 (Bergrettung AT), 1414 (Rega CH).
   Quellen: ischgl.gv.at/Notrufnummern und Liftinfos Samnaun 2025/26 (gelesen am 24.12.2026). Vor jedem Winter prüfen.

@@ -39,4 +39,19 @@ class ReplayCheckTest {
             assertTrue(result.distance < 0.03 && result.descent < 0.06, "${level.title}: ${result.distance} ${result.descent}")
         }
     }
+
+    /** Auch wo Lifte und Gelände der Karte nicht zur Aufnahme passen, zerfällt bis 28 m keine Liftfahrt, und beim Anstehen kommen keine
+     *  Höhenmeter dazu (Gerätetest vom 1.1.2027: 8 bis 11 statt 6 Lifte, Höhenmeter bis 20 % zu viel). */
+    @Test
+    fun poorReceptionKeepsLiftsTheMapDoesNotKnow() {
+        val log = Fixtures.replay("ischgl_synthetic_day.skireplay")
+        for (check in listOf(ReplayCheck(DayAnalyzer(resortFor = { Fixtures.ischgl }, terrain = Fixtures.terrain)), ReplayCheck(DayAnalyzer()))) {
+            val normal = check.run(log, usesBarometer = false)
+            for (level in PoorReception.levels.take(3)) {
+                val result = check.hardness(log, normal, level)
+                assertEquals(result.outcomes.size, result.exact, level.title)
+                assertTrue(result.descent < 0.06, "${level.title}: ${result.descent}")
+            }
+        }
+    }
 }

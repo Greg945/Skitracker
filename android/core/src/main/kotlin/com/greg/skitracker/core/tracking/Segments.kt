@@ -355,13 +355,17 @@ class DayAnalyzer(
     fun analyze(input: List<TrackPoint>): Result {
         val vertical = vertical(input)
         val points = vertical.points
-        val segments = SegmentDetector.detect(points, tuning).toMutableList()
-        val elevation = if (vertical.corrected) elevation(points, tuning) else null
-        val resort = resortFor(points) ?: return Result(segments, null, vertical.spans, elevation, points)
+        val segments = SegmentDetector.detect(points, tuning)
+        fun elevation(s: List<Segment>) = if (vertical.corrected) elevation(points, tuning, segments = s) else null
+        val resort = resortFor(points)
+        if (resort == null) {
+            val joined = LiftStops(emptyList()).apply(segments, points, tuning)
+            return Result(joined, null, vertical.spans, elevation(joined), points)
+        }
         var s: List<Segment> = excludeTravel(segments, points, resort)
         s = LiftStops(resort.lifts).apply(s, points, tuning)
         s = DownhillRides(resort.lifts).apply(s, points, tuning)
-        return Result(match(s, points, resort), resort.id, vertical.spans, elevation, points)
+        return Result(match(s, points, resort), resort.id, vertical.spans, elevation(s), points)
     }
 
     /** Zuordnung einer fertigen Abfahrt während der Aufnahme. Gilt nur bis zu diesem Ende: Nach einem kurzen Halt
@@ -442,17 +446,27 @@ class DayAnalyzer(
          *  8: Höhe aus dem GPS vom Geländemodell gestützt, Höhenmeter des Tages aus der geprüften Höhe.
          *  9: Strecke in GPS-Löchern durch die Luftlinie begrenzt ([GapDistance]).
          *  16: Höchsttempo des Tages ist das der schnellsten Abfahrt.
-         *  17: Unmögliche Sprünge der GPS-Höhe herausgerechnet ([VerticalReanalysis.withoutJumps]). */
-        const val VERSION = 17
+         *  17: Unmögliche Sprünge der GPS-Höhe herausgerechnet ([VerticalReanalysis.withoutJumps]).
+         *  18: Lift bei schlechtem Empfang auch nach kurzer Störung eine Fahrt ([LiftStops]), ungenaue GPS-Höhe beim Anstehen zählt nicht. */
+        const val VERSION = 18
 
-        /** Höhenmeter (bergauf, bergab) aus den Punkten, mit der Hysterese der jeweiligen Höhenquelle. */
-        fun elevation(points: List<TrackPoint>, tuning: SegmentTuning, vertical: VerticalTuning = VerticalTuning.standard): Pair<Double, Double> {
+        /** Gemeldete Höhengenauigkeit, ab der die GPS-Höhe im Warten nicht zählt, m. */
+        const val POOR_WAITING_ACCURACY = 15.0
+
+        /** Höhenmeter (bergauf, bergab) aus den Punkten, mit der Hysterese der jeweiligen Höhenquelle. Mit [segments] zählt eine GPS-Höhe
+         *  schlechter als [POOR_WAITING_ACCURACY] beim Anstehen und in Pausen nicht: Der Ort wandert, und das Stehen sieht nach Bewegung aus. */
+        fun elevation(
+            points: List<TrackPoint>, tuning: SegmentTuning, vertical: VerticalTuning = VerticalTuning.standard, segments: List<Segment> = emptyList(),
+        ): Pair<Double, Double> {
+            val waiting = BooleanArray(points.size)
+            for (s in segments) if (s.kind == SegmentKind.QUEUE || s.kind == SegmentKind.PAUSE) waiting.fill(true, s.startIndex, s.endIndex + 1)
             val counter = ElevationCounter()
             var accuracy: Double? = null   // Stand-Punkte haben keine eigene
-            for (p in points) {
+            for ((i, p) in points.withIndex()) {
                 accuracy = p.gpsVerticalAccuracy ?: accuracy
                 // Wie live: Im Stand wandert die GPS-Höhe nur, eine Stunde Hütte brächte bis zu 300 m. Echte Änderungen zählen beim nächsten Punkt in Bewegung.
-                if (p.altitudeSource == AltitudeSource.GPS && !vertical.isMoving(p.speed)) continue
+                if (p.altitudeSource == AltitudeSource.GPS &&
+                    (!vertical.isMoving(p.speed) || waiting[i] && (accuracy ?: vertical.unknownVerticalAccuracy) > POOR_WAITING_ACCURACY)) continue
                 val h = if (p.altitudeSource == AltitudeSource.GPS) max(vertical.gpsHysteresis(accuracy), tuning.altitudeHysteresis) else tuning.altitudeHysteresis
                 counter.add(p.altitude, h)
             }

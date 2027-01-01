@@ -21,6 +21,11 @@ Teilt den Tag in Abfahrten, Liftfahrten, Anstehen, Pausen und Gehen.
   daraus zwei Fahrten oder sogar eine Abfahrt. Folgen zwei Abschnitte direkt hintereinander derselben Trasse bergauf (je mindestens 30 m, mindestens
   1,8 m/s, 80 m Abstand zu den Stationen), ist es eine Liftfahrt. Eine „Abfahrt“ zählt nur dazu, wenn 80 % ihrer Punkte an der Trasse liegen und sie
   nach oben führt.
+- **Lift, kurz etwas anderes, Lift** (seit 5.07, `LiftStops`): Täuschen Tempo oder Höhe bis 180 s, bleibt es eine Fahrt, wenn beide Teile und das Stück
+  dazwischen mitten auf derselben Trasse liegen. Endet die erste Fahrt an einer Bergstation oder beginnt die zweite an einer Talstation, bleiben es zwei.
+  Kennt die Karte den Lift nicht (auch in Skigebieten ohne Paket), muss alles auf einer Geraden liegen, ohne Halt und fast gleich schnell
+  (höchstens Faktor 1,5). Härtetest mit 20 Durchläufen je Stufe, „Abfahrten und Lifte genau“ vorher → nachher: synthetischer Tag 1/0/0/0 → 20/19/20/12,
+  schwerer Tag 1/0/0/0 → 18/18/17/11, Tag auf echten Pisten unverändert 20/19/20/20 (Stufen 20, 28, 15–45, 40 m). Ab 40 m bleibt es unsicher.
 - **Lift, der nicht wie einer aussieht** (seit 4.68, `LiftStops`): Gehen oder „Sonstiges“ ab 60 s und 50 m bergauf, im Mittel 1,8 bis 13 m/s,
   wird eine Liftfahrt, wenn 80 % der Punkte an einer Trasse liegen und mindestens die Hälfte der Trasse bergauf geht (flacher Lift, unruhige
   Höhe, ein ausgerissener Tempowert). Bei Orten schlechter als 15 m darf man um den Unterschied weiter neben jeder Trasse sein, höchstens 30 m mehr.

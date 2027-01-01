@@ -8,8 +8,8 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `DATE` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "5.06"
-    const val BUILD = 155
+    const val NUMBER = "5.07"
+    const val BUILD = 156
     /** Immer 0. Bis 143.20 zählte es reine Android-Änderungen; Etikett und `versionCode` brauchen die Stelle weiter. */
     const val PATCH = 0
     const val DATE = "1.1.2027"
@@ -32,6 +32,9 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "5.07: Notfall-Seite: Die Höhe stimmt jetzt. Ohne laufende Aufnahme stand sie rund 47 m zu hoch da",
+        "5.07: Bei schlechtem GPS zerfällt eine Liftfahrt seltener in mehrere, auch in Skigebieten ohne eigene Karte",
+        "5.07: Bei schlechtem GPS kommen beim Anstehen keine falschen Höhenmeter mehr dazu. Deine gespeicherten Skitage werden einmal neu ausgewertet",
         "5.06: Skitag zu Strava: Unter „Teilen“ entsteht eine Datei mit Weg, Höhe und Tempo, die du bei Strava hochlädst, kostenlos und ohne Konto in der App",
         "5.06: Karte und Pistenplan zeigen deine Blickrichtung. Zweimal auf den Standort-Knopf tippen, dann dreht sich die Karte mit",
         "5.06: Auf „Heute“ stehen vor dem Start die Freunde, die gerade am Berg sind",

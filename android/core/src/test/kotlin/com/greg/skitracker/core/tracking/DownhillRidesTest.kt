@@ -130,6 +130,29 @@ class DownhillRidesTest {
         assertTrue((SegmentDetector.detect(lunch).firstOrNull { it.kind == SegmentKind.QUEUE }?.duration ?: 0.0) < 90)
     }
 
+    /** Zwei Strecken bergauf mit 120 m dazwischen, weit weg von jedem Lift der Karte. */
+    private fun twoClimbs(turn: Double, speed: Double, change: Double): List<TrackPoint> {
+        val a = GeoPoint(47.5, 11.5)
+        val b = GeoMath.destination(a, 40.0, 800.0)
+        val c = GeoMath.destination(b, 40.0, 120.0)
+        val d = GeoMath.destination(c, 40.0 + turn, 800.0)
+        val points = ride(listOf(a, b), 1500.0, 1700.0, 5.0, t0).toMutableList()
+        points += ride(listOf(b, c), 1700.0, 1700 + change, speed, points.last().timestamp + 1)
+        points += ride(listOf(c, d), 1700 + change, 1900 + change, 5.0, points.last().timestamp + 1)
+        return points
+    }
+
+    /** Kennt die Karte den Lift nicht, zählt: geradeaus und gleich schnell weiter ist eine Fahrt, sonst sind es zwei (5.07). */
+    @Test fun unknownLiftWithWrongAltitudeIsOneRide() {
+        fun lifts(points: List<TrackPoint>) = DayAnalyzer().analyze(points).segments.count { it.kind == SegmentKind.LIFT }
+        val disturbed = twoClimbs(0.0, 5.0, -12.0)
+        assertEquals(2, SegmentDetector.detect(disturbed).count { it.kind == SegmentKind.LIFT })
+        assertEquals(1, lifts(disturbed))
+        assertEquals(2, lifts(twoClimbs(0.0, 1.3, 0.0)))    // zu Fuß zum nächsten Lift
+        assertEquals(2, lifts(twoClimbs(0.0, 10.0, -12.0))) // auf Ski hinüber
+        assertEquals(2, lifts(twoClimbs(70.0, 5.0, -12.0))) // in eine andere Richtung
+    }
+
     /** An der Station umsteigen und wieder anstehen bleibt getrennt. */
     @Test fun changingLiftsAtAStationStaysTwoRides() {
         val lift = resort.lifts.filter { it.kind == com.greg.skitracker.core.domain.LiftKind.CHAIR_LIFT }.maxBy { it.length }

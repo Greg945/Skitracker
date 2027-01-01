@@ -42,6 +42,14 @@ class LiftLine private constructor(val key: String, private val projection: Loca
             for (i in 1 until line.size) along += along.last() + hypot(line[i].east - line[i - 1].east, line[i].north - line[i - 1].north)
             return if (along.last() <= minLength) null else LiftLine(lift.groupKey, projection, line, along)
         }
+
+        /** Gerade zwischen zwei Orten, für einen Lift, den die Karte nicht kennt. */
+        fun of(from: GeoPoint, to: GeoPoint): LiftLine? {
+            val projection = LocalProjection(from)
+            val line = listOf(projection.project(from), projection.project(to))
+            val length = hypot(line[1].east - line[0].east, line[1].north - line[0].north)
+            return if (length <= 0) null else LiftLine("", projection, line, listOf(0.0, length))
+        }
     }
 }
 
@@ -73,6 +81,10 @@ class LiftStops(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
         val maxDrift: Double = 60.0,
         /** Länger steht kein Lift, ohne dass geräumt wird, s. */
         val maxStop: Double = 90 * 60.0,
+        /** So lange dürfen Tempo und Höhe bei schlechtem Empfang mitten in der Fahrt täuschen, s. */
+        val maxDisturbance: Double = 180.0,
+        /** Bei einem Lift, den die Karte nicht kennt, läuft die Fahrt dazwischen höchstens um diesen Faktor langsamer oder schneller weiter. */
+        val maxSpeedChange: Double = 1.5,
     ) {
         companion object { val standard = Tuning() }
     }
@@ -85,7 +97,8 @@ class LiftStops(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
         }.toMutableList()
         var i = 0
         while (i < segs.size) {
-            val next = if (canRide(segs[i].kind) || segs[i].kind == SegmentKind.RUN) continuation(i, segs, points) else null
+            val next = disturbance(i, segs, points)
+                ?: if (canRide(segs[i].kind) || segs[i].kind == SegmentKind.RUN) continuation(i, segs, points) else null
             if (next == null) { i += 1; continue }
             val merged = SegmentDetector.makeSegment(SegmentKind.LIFT, points, segs[i].startIndex, segs[next].endIndex, segmentTuning)
             for (k in next downTo i) segs.removeAt(k)
@@ -93,6 +106,61 @@ class LiftStops(lifts: List<Lift>, val tuning: Tuning = Tuning.standard) {
             // Ein Lift kann mehrmals stehen: denselben Abschnitt noch einmal prüfen.
         }
         return segs
+    }
+
+    /**
+     * Liftfahrt, kurz etwas anderes, Liftfahrt: dieselbe Fahrt, wenn es mitten auf einer Trasse weiter bergauf geht. Kennt die Karte den Lift
+     * nicht, muss alles ohne Halt auf einer Geraden liegen: Wer umsteigt, steht dazwischen oder fährt in eine andere Richtung weiter.
+     */
+    private fun disturbance(i: Int, segs: List<Segment>, points: List<TrackPoint>): Int? {
+        if (segs[i].kind != SegmentKind.LIFT) return null
+        var j = i + 1
+        while (j < segs.size && segs[j].kind != SegmentKind.LIFT) j += 1
+        if (j >= segs.size || segs[j].endIndex >= points.size || segs[j].start - segs[i].end > tuning.maxDisturbance) return null
+        val a = segs[i]
+        val b = segs[j]
+        val known = lines.filter { share(a, points, it) >= tuning.minRunShare || share(b, points, it) >= tuning.minRunShare }
+        // Neben einer langen Bahn kann eine kürzere enden (A1 neben A3): Dort kann man umgestiegen sein.
+        if (known.any { changesAt(it, a, b, points) }) return null
+        if (known.isNotEmpty()) return if (known.any { staysOn(it, a, b, points) }) j else null
+        val between = segs.subList(i + 1, j)
+        val usual = (a.averageSpeed + b.averageSpeed) / 2
+        if (between.any {
+                it.kind == SegmentKind.PAUSE || it.kind == SegmentKind.QUEUE || it.averageSpeed < max(tuning.minMovingSpeed, usual / tuning.maxSpeedChange) ||
+                    it.averageSpeed > usual * tuning.maxSpeedChange
+            }) return null
+        return if (isStraight(a.startIndex..b.endIndex, points)) j else null
+    }
+
+    /** Die erste Fahrt endet an der Bergstation dieser Trasse, oder die zweite beginnt an ihrer Talstation. */
+    private fun changesAt(line: LiftLine, a: Segment, b: Segment, points: List<TrackPoint>): Boolean {
+        val end = position(points[a.endIndex], line)
+        val start = position(points[b.startIndex], line)
+        return end != null && end > line.length - tuning.stationMargin && share(a, points, line) >= tuning.minRunShare ||
+            start != null && start < tuning.stationMargin && share(b, points, line) >= tuning.minRunShare
+    }
+
+    /** Beide Fahrten an derselben Trasse, und dazwischen hat man sie mitten auf der Strecke nicht verlassen. */
+    private fun staysOn(line: LiftLine, a: Segment, b: Segment, points: List<TrackPoint>): Boolean {
+        if (share(a, points, line) < tuning.minRunShare || share(b, points, line) < tuning.minRunShare) return false
+        val gap = (a.endIndex..b.startIndex).map { position(points[it], line) }
+        val along = gap.filterNotNull()
+        if (along.size < tuning.minRunShare * gap.size || along.isEmpty()) return false
+        if (along.any { it < tuning.stationMargin || it > line.length - tuning.stationMargin }) return false
+        val from = (a.startIndex..a.endIndex).firstNotNullOf { position(points[it], line) }
+        val to = (b.endIndex downTo b.startIndex).firstNotNullOf { position(points[it], line) }
+        return along.last() >= along.first() - tuning.minMovingProgress &&
+            along.first() - from >= tuning.minMovingProgress && to - along.last() >= tuning.minMovingProgress
+    }
+
+    /** Anteil der Punkte an der Trasse. */
+    private fun share(s: Segment, points: List<TrackPoint>, line: LiftLine): Double =
+        (s.startIndex..s.endIndex).count { position(points[it], line) != null }.toDouble() / s.pointCount
+
+    /** Fast alle Punkte liegen auf der Geraden vom ersten zum letzten, so genau wie sonst an einer Trasse. */
+    private fun isStraight(range: IntRange, points: List<TrackPoint>): Boolean {
+        val line = LiftLine.of(points[range.first].coordinate, points[range.last].coordinate) ?: return false
+        return range.count { position(points[it], line) != null } >= tuning.minRunShare * (range.last - range.first + 1)
     }
 
     /** Kurze Stücke vor oder nach dem Halt hält die Erkennung für Gehen, weil sie zu wenig steigen. */
