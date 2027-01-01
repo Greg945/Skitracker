@@ -74,6 +74,9 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
 - 1.1.2027: **5.06 (Build 155): Sync mit iOS 5.04**. Strava-Export (`core/analysis/FitActivity.kt`, `infrastructure/StravaFiles.kt`, `features/share/StravaExportScreen.kt`),
   Blickrichtung auf Karte und Pistenplan (`core/geo/Compass.kt`, `infrastructure/HeadingSensor.kt`, `FollowMode.HEADING`; der Kompass geht an Compose vorbei direkt an `MapHolder.refreshMe`),
   Freunde am Berg auf „Heute“, Sonnenstunden, Gegenanstiege, „Von Hand korrigiert“. Noch nicht am Gerät: Kegel und Mitdrehen ansehen, Datei im Browser bei Strava auswählen.
+- 1.1.2027: **5.08 (Build 157): Webcams, Wetter für zehn Tage, Zeitvergleich mit Freunden, Fotos am Skitag** (`../docs/features/webcams.md`, `weather.md`, `friend-times.md`,
+  `day-photos.md`, auf beiden Apps gleichzeitig, Gregs Wunsch). `PisteTimeStore` und `DayPhotos` hängen an `SkitrackerApp`; Bestzeiten
+  reisen in `RatingBook.times`. Noch nicht am Gerät: Kamera, Foto-Auswahl, Webcam-Links.
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 

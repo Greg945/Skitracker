@@ -60,6 +60,7 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
@@ -299,6 +300,10 @@ private fun OverviewPage(resort: Resort, totals: SeasonTotals?) {
             ResortStatusCard(resort)
             WayHomeRow()
             AvalancheRow()
+            val webcams = remember(resort.id) { c.assets.webcams(resort.id)?.webcams.orEmpty().size }
+            if (webcams > 0) AppCard(padding = Spacing.m) {
+                LinkRow("Webcams", "$webcams Kameras: wie es oben gerade aussieht", Icons.Filled.PhotoCamera) { nav.push(Screen.Webcams) }
+            }
             if (c.restaurants.isNotEmpty()) AppCard(padding = Spacing.m) {
                 LinkRow("Restaurants", "Speisekarten, Zeiten und wo Après-Ski ist", Icons.Filled.Restaurant) { nav.push(Screen.Restaurants) }
             }

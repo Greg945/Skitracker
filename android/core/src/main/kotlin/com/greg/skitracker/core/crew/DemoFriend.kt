@@ -141,6 +141,18 @@ class DemoFriend(network: SkiNetwork, resort: Resort, ability: SkiNetwork.Abilit
             )
         }
 
+        /** Zeiten von Alex auf den bewerteten Pisten, oben flott und unten gemütlich. */
+        fun times(course: PisteTime.Course, now: Time): Map<String, PisteTime> {
+            val ratings = ratings(now).ratings
+            return ratings.keys.sorted().mapIndexedNotNull { n, key ->
+                val length = course.line(key)?.length ?: return@mapIndexedNotNull null
+                val pace = length / PisteTime.STATIONS / (8.5 + n % 4)   // s je Abschnitt bei 31 bis 41 km/h
+                var t = 0.0
+                val splits = listOf(0) + (1 until PisteTime.STATIONS).map { t += pace * (0.85 + 0.035 * it); Math.round(t * 10).toInt() }
+                key to PisteTime(ratings.getValue(key).t.toLong(), 52 + 3 * (n % 4), Math.round(length).toInt(), 0, splits)
+            }.toMap()
+        }
+
         /** Stabiler Hash wie auf iOS (djb2 über UTF-8, 64 Bit mit Überlauf). */
         fun stableHash(s: String): Long {
             var h = 5381L

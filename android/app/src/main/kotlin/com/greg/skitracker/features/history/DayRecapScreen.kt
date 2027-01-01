@@ -104,6 +104,7 @@ fun DayRecapScreen(dayID: String) {
                 StatTile("Strecke", Format.distance(day.distance), Modifier.weight(1f))
                 StatTile("Spitze", Format.speed(day.maxSpeed), Modifier.weight(1f))
             }
+            DayPhotoStrip(dayID)
             val r = recap
             if (r == null) {
                 Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = AppColors.cobalt) }

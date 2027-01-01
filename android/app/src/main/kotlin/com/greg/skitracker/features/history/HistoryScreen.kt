@@ -240,7 +240,7 @@ fun HistoryScreen() {
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text("Skitag löschen?") },
-            text = { Text("Alle Fahrten und Trackpunkte dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).") },
+            text = { Text("Alle Fahrten, Trackpunkte und Fotos dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).") },
             confirmButton = { TextButton({ c.store.delete(day); pendingDelete = null }) { Text("Löschen", color = AppColors.danger) } },
             dismissButton = { TextButton({ pendingDelete = null }) { Text("Abbrechen") } },
         )

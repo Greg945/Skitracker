@@ -112,6 +112,7 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     Screen.PisteCollection -> PisteCollectionScreen()
                     Screen.WaitTimes -> WaitTimesScreen()
                     Screen.Restaurants -> com.greg.skitracker.features.restaurants.RestaurantsScreen()
+                    Screen.Webcams -> com.greg.skitracker.features.mountain.WebcamsScreen()
                     is Screen.Restaurant -> com.greg.skitracker.features.restaurants.RestaurantScreen(top.placeID)
                     Screen.LearnSnowboard -> com.greg.skitracker.features.learn.LearnScreen()
                     is Screen.SnowboardDrill -> com.greg.skitracker.features.learn.DrillScreen(top.drillID)

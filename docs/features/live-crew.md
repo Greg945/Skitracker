@@ -45,7 +45,7 @@ In Code, Server-Wegen und Dateinamen heißt es weiter `crew`; sichtbar ist über
 - **Zum Freund:** Knopf an jedem Freund mit frischer Position startet die Navigation dorthin.
 - **Profil eines Freunds** (seit iOS 4.3): Freund antippen, siehe `crew.md`. Winter- und Tageswerte reisen verschlüsselt im
   Profil mit, sobald sich etwas ändert, im selben Takt wie die Position. Schalter **„Meine Werte zeigen“** (Standard an),
-  unabhängig von der Position. Ein Replay oder der Testmodus Gehen zählt nie.
+  unabhängig von der Position. Seit 5.08 gehören auch die Bestzeiten je Piste dazu (`friend-times.md`). Ein Replay oder der Testmodus Gehen zählt nie.
 - **Profilbild** (seit iOS 5.02 und Android Build 143.16, Gregs Wunsch): geht verkleinert (256 Pixel, höchstens 60 KB) verschlüsselt an die Freunde, nur wenn es sich
   ändert. Schalter „Mein Profilbild“ (Standard an). Ausschalten oder Entfernen löscht es auch auf dem Server und bei den Freunden. Zu sehen in Listen
   und Profilen; die Pins auf der Karte zeigen weiter Farbe und Buchstabe.

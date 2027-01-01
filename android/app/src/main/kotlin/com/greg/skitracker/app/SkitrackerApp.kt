@@ -162,9 +162,21 @@ class AppContainer(val context: Context) {
     /** Deine Pisten-Bewertungen. */
     val ratings = RatingStore(File(context.filesDir, "ratings.json"))
 
+    /** Fotos der Skitage. */
+    val dayPhotos = com.greg.skitracker.core.store.DayPhotos(store.root)
+
+    /** Deine besten Zeiten je Piste, für den Vergleich mit Freunden. */
+    val pisteTimes = com.greg.skitracker.core.store.PisteTimeStore(File(context.filesDir, "piste-times.json"))
+    /** Messstellen der Pisten im Skigebiet. */
+    val course by lazy { defaultResort?.let { com.greg.skitracker.core.crew.PisteTime.Course(it) } }
+
     /** Freunde und ihre Live-Positionen über den eigenen Server. */
     val crewLive = CrewLive(File(context.filesDir, "crew-live.json"), scope).also { live ->
-        live.ownRatings = { ratings.shared }
+        live.ownRatings = {
+            val times = if (crew.state.value.sharesStats) pisteTimes.times.value else emptyMap()
+            if (times.isEmpty()) ratings.shared
+            else (ratings.shared ?: com.greg.skitracker.core.crew.RatingBook()).copy(times = times).shared(System.currentTimeMillis() / 1000.0)
+        }
         live.ownPhoto = { if (crew.state.value.sharesPhoto) profilePhoto.forFriends() else null }
         profilePhoto.onChanged = { live.profileChanged() }
         crew.onPhotoChanged = { live.profileChanged() }
@@ -528,6 +540,7 @@ class AppContainer(val context: Context) {
             ),
         )
         crew.setStats(s)
+        defaultResort?.let { if (pisteTimes.refresh(store, it)) crewLive.ratingsChanged() }
     }
 }
 

@@ -43,7 +43,7 @@ Blatt mit Fakten zur Piste bzw. zum Lift und deiner eigenen Statistik darauf.
   Gibt es keine solche Fahrt, steht „–“ und unter „Deine Fahrten“ der Grund. Gerechnet wird bei jeder Anzeige, gespeichert ist davon nichts. Vorher
   reichte die halbe übliche Strecke: Piste 63 (2,7 km) zeigte 0:11 min aus 122 m. Fahrten, Strecke und Höchsttempo zählen weiter alle.
 - Pisten ohne eigenen Namen heißen im Kopf nach ihrer Schwierigkeit („Mittel (rot)“), die Nummer steht im Kreis daneben (seit 4.84).
-- „Deine Fahrten“: Liste, führt zum Tag.
+- „Deine Fahrten“: Liste, führt zum Tag. Seit 5.08 darüber „Zeit gegen Freunde“ (`friend-times.md`).
 
 ## Referenz-Code
 - iOS: `Features/Map/ElementDetailSheet.swift`, `ElementStatsViews.swift`, `Core/Analysis/ElementStats.swift`,

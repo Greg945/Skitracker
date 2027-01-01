@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
@@ -32,6 +33,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -113,7 +115,7 @@ private fun StripPlace(p: ResortWeather.Place, modifier: Modifier) {
     }
 }
 
-/** Wetter ausführlich: jetzt im Tal und am Berg, dazu drei Tage am Berg. */
+/** Wetter ausführlich: jetzt im Tal und am Berg, dazu zehn Tage am Berg zum Wischen. */
 @Composable
 fun WeatherCard() {
     val c = LocalContext.current.container
@@ -148,10 +150,15 @@ fun WeatherCard() {
                 Fact("${Format.decimal(snow, if (snow < 10) 1 else 0)} cm", "Neuschnee", Modifier.weight(1f))
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            for (d in w.summit.days) DayTile(d, Modifier.weight(1f))
+        val days = w.summit.upcomingDays(System.currentTimeMillis() / 1000.0)
+        if (days.isNotEmpty()) {
+            Text("Nächste Tage am Berg", style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary)
+            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                items(days.size) { i -> DayTile(days[i], isTrend = days[i].date >= w.fetched + (OpenMeteo.TREND_FROM - 1) * 86_400.0) }
+            }
+            Text("Zum Wischen. Blasse Tage sind nur ein grober Trend.", style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary)
         }
-        if (outlook == null) w.summit.days.firstOrNull()?.let { WeatherCode.hint(it) }?.let { Banner(it, icon = Icons.Filled.Warning) }
+        if (outlook == null) days.firstOrNull()?.let { WeatherCode.hint(it) }?.let { Banner(it, icon = Icons.Filled.Warning) }
         Text("Stand ${Format.time(w.fetched)} · ${OpenMeteo.SHORT_ATTRIBUTION}", style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary)
     }
 }
@@ -171,12 +178,12 @@ private fun NowPlace(p: ResortWeather.Place, modifier: Modifier) {
 }
 
 @Composable
-private fun DayTile(d: ResortWeather.Day, modifier: Modifier) {
+private fun DayTile(d: ResortWeather.Day, isTrend: Boolean) {
     val symbol = WeatherCode.symbol(d.code)
-    val name = Instant.ofEpochMilli((d.date * 1000).toLong()).atZone(ZoneId.systemDefault()).dayOfWeek
-        .getDisplayName(TextStyle.SHORT, Locale.GERMANY)
+    val date = Instant.ofEpochMilli((d.date * 1000).toLong()).atZone(ZoneId.of("Europe/Vienna")).toLocalDate()
+    val name = if (date == java.time.LocalDate.now()) "Heute" else "${date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.GERMANY)} ${date.dayOfMonth}."
     Column(
-        modifier.clip(RoundedCornerShape(Radius.s)).background(AppColors.field).padding(Spacing.s),
+        Modifier.widthIn(min = 76.dp).alpha(if (isTrend) 0.6f else 1f).clip(RoundedCornerShape(Radius.s)).background(AppColors.field).padding(Spacing.s),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
     ) {

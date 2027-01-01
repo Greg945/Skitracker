@@ -122,7 +122,26 @@ class RunDuel private constructor(
             return out
         }
 
+        val length: Double get() = along.last()
+
         companion object {
+            /** Eine fertige Linie ohne Glättung, z. B. die einer Piste; null ohne brauchbare Linie. */
+            fun along(points: List<com.greg.skitracker.core.domain.GeoPoint>): CenterLine? {
+                val projection = LocalProjection(points.firstOrNull() ?: return null)
+                val line = mutableListOf<Planar>(); val along = mutableListOf<Double>()
+                for (p in points) {
+                    val q = projection.project(p)
+                    val last = line.lastOrNull()
+                    if (last == null) along += 0.0 else {
+                        val d = hypot(q.east - last.east, q.north - last.north)
+                        if (d < 1) continue
+                        along += along.last() + d
+                    }
+                    line += q
+                }
+                return if (line.size > 5) CenterLine(projection, line, along) else null
+            }
+
             /** Halbe Breite der Glättung in gefahrener Strecke, m: länger als ein weiter Schwung. */
             const val SMOOTHING = 60.0
 

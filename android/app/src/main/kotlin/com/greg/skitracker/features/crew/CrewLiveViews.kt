@@ -180,7 +180,7 @@ fun FriendSharingCard() {
     FoldCard("Was Freunde sehen", summary) {
         SharingToggle("Meine Position", if (live.isHidden) "Du bist unsichtbar" else "Bei laufendem Skitag oder offener Karte", !live.isHidden) { c.crewLive.setHidden(!it) }
         SharingToggle("Mein Profilbild", "Verschlüsselt, sonst sehen alle den Buchstaben", crew.sharesPhoto) { c.crew.setSharesPhoto(it) }
-        SharingToggle("Meine Werte", "Skitage, Abfahrten, Tempo und Pisten", crew.sharesStats) { c.crew.setSharesStats(it) }
+        SharingToggle("Meine Werte", "Skitage, Abfahrten, Tempo, Pisten und Bestzeiten", crew.sharesStats) { c.crew.setSharesStats(it); c.crewLive.ratingsChanged() }
         SharingToggle("Meine Bewertungen", "Sterne, Kommentare und Zustand der Pisten", ratings.isShared) { c.ratings.setShared(it) }
         HorizontalDivider(color = AppColors.stroke)
         demo()

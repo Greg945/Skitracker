@@ -39,7 +39,7 @@ relativ zum jeweiligen Ordner (z. B. `Tools/build_ipa.sh` heißt vom Hauptordner
    Feature-Datei unter „Plattform-Unterschiede“ festhalten, damit beim Sync niemand versucht, sie 1:1 zu kopieren.
 
 7. **Ausnahme von „offline, nur lokal, kein Netz beim Tracking“** (Gregs Wunsch vom 22.12.2026): Die Freunde-Funktion (bis 30.12.2026 „Live-Crew“) schickt
-   Name, Position und (auf Gregs Wunsch, beides abschaltbar) Winterwerte und seit 30.12.2026 das Profilbild verschlüsselt an den eigenen
+   Name, Position und (auf Gregs Wunsch, beides abschaltbar) Winterwerte, seit 5.08 auch Bestzeiten je Piste, und seit 30.12.2026 das Profilbild verschlüsselt an den eigenen
    Server, auch im Hintergrund während eines Skitags, aber nur, wenn man Freunde hinzugefügt hat und das Teilen an ist. Zweite Ausnahme (Testfeature, Gregs Wunsch vom 29.12.2026): Die KI-Technikanalyse vergleicht
    beim Öffnen ihrer Seite die Uhr und schickt auf Antippen Video und Messwerte an Gemini (`docs/features/ai-technique.md`).
    Gefilmte Clips gehen verschlüsselt über den Crew-Server an den gewählten Freund. Nur mit Freunden sieht die App auch beim Öffnen nach, ob ein Clip wartet

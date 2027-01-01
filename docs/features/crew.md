@@ -22,6 +22,7 @@ Wie man Freunde hinzufügt, steht in [Freunde live auf der Karte](live-crew.md);
     Kurvenlage, wenn er sie hat.
   - **Kopf an Kopf** mit Punktestand und je Wert ein Balken zur Seite des Führenden, nur bei gleichem Winter.
   - **Lieblingspisten** (seit iOS 4.82), wenn er welche mit mindestens 4 Sternen bewertet hat (`piste-ratings.md`).
+  - **Zeitvergleich** (seit 5.08): auf welchen Pisten wer schneller ist (`friend-times.md`).
   - Ganz unten **„Freund entfernen“** (seit iOS 5.02 und Android Build 143.16).
   - Noch keine Werte (ältere Version oder dort ausgeschaltet): ein kurzer Hinweis, woran es liegt.
 - Die Werte kommen von selbst, nichts muss verschickt werden. Jeder kann seine mit „Meine Werte zeigen“ ausschalten.

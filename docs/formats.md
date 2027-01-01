@@ -163,6 +163,8 @@ Speisekarten zu den Orten mit `kind` = `hut`, `{"asOf": …, "restaurants": [{"i
 zählt eine Einheit von `currency`. `menu.photos` (seit Android 4.92 Build 141.1, fehlt bei PDFs) = Jahr des ältesten Fotos, wenn die Karte aus
 Google-Maps-Fotos abgelesen ist; `url` zeigt dann auf den Ort in Google Maps. `price` fehlt, wenn er nicht lesbar war. Kindergerichte stehen in einem Abschnitt, dessen Titel mit „Kinder“ beginnt. `id` wie in
 `pois.json`, `mood` = `calm`, `lively` oder `party`. Pflicht sind nur `id`, `summary` und `source`.
+`<id>.webcams.json` (seit 5.08, darf fehlen): Links zu Kameras, höchste zuerst, `{"asOf": …, "source": …, "webcams": [{"name": "Idalp", "elevation": 2320,
+"kind": "webcam", "url": "https://…"}]}`, `kind` = `panorama`, `live` oder `webcam`, `elevation` darf fehlen, `url` nur `https`. Verhalten: `features/webcams.md`.
 Die Dateien sind plattformneutral. Android nutzt dieselben Dateien (beim ersten Sync entscheiden: aus
 `ios/` mit einbinden oder nach `shared/` verschieben).
 Seit iOS 3.0 liest die App aus `runs.geojson` auch die **Höhe je Punkt** (dritte Koordinate) für die Navigation
@@ -248,7 +250,11 @@ Die App findet sie auch mitten in einer Nachricht.
   je `Piste.groupKey`. `s` = Sterne 1 bis 5, `t` = geändert in s seit 1970, `g` und `n` dürfen fehlen. Kommentar `n`: eine Zeile, höchstens 100 Zeichen
   und 240 Byte. Eigenschaften `g`: `view`, `carving`, `wide`, `varied`, `easygoing`, `crowded`, `narrow`, `flat`, `bumpy`. Zustand `c`: `groomed`,
   `powder`, `icy`, `slushy`, `moguls`, `stones`, `crowded`; gilt nur am Kalendertag von `t`. Unbekanntes wird übersprungen, ohne den Rest zu verwerfen.
-  Verschlüsselt höchstens 32.000 Zeichen; der Absender lässt sonst zuerst die ältesten Kommentare weg, dann die ältesten Bewertungen.
+  Verschlüsselt höchstens 32.000 Zeichen; der Absender lässt sonst zuerst die ältesten Zeiten weg, dann die ältesten Kommentare, dann die ältesten Bewertungen.
+  - seit 5.08 wahlweise daneben `"times":{"piste:1":{"i":0,"l":1840,"s":[0,163,321,488,640,801,955,1120,1287,1450],"t":1797940800,"v":62}}`: beste Fahrt je Piste
+    (`features/friend-times.md`), nur mit „Meine Werte zeigen“, nie im Backup. Zehn Messstellen bei 5, 15 … 95 % der Pistenlinie (`PisteProfile`, 20-m-Raster);
+    `i` = Nummer der ersten erreichten (0 bis 9), `s` = Zeit ab dort in Zehntelsekunden (beginnt mit 0, streng steigend, mindestens 2 und höchstens 10 − `i` Werte),
+    `l` = Länge der Linie in m (mehr als 15 m Unterschied = andere Kartendaten, kein Vergleich), `t` = Beginn in s seit 1970, `v` = Spitze in km/h.
 
 **Clips** (KI-Technikanalyse, `features/ai-technique.md`): Kennung = die 16 Byte der UUID aus dem Clip-Kopf in Base64url. Das MP4 geht in Stücken von
 1 MiB (1.048.576 Byte), höchstens 64, jedes für sich verschlüsselt: `Nonce 12 | Bytes | Prüfsumme 16`, hier ohne Base64. Mitgeprüft wird

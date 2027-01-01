@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.LocationSearching
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.WindowInsets
@@ -192,6 +193,7 @@ fun TodayScreen() {
     LaunchedEffect(c.router.mapTarget) { c.router.mapTarget?.let { element = it; c.router.mapTarget = null } }
     // Wichtigeres schließt das Blatt sofort; ein anderer Bildschirm oder Tab verlässt „Heute“ ohnehin.
     LaunchedEffect(live.fallAlert != null) { if (live.fallAlert != null) element = null }
+    val takePhoto = com.greg.skitracker.features.history.rememberPhotoCamera(live.activeDayID)
     val navState by c.navigation.state.collectAsState()
     val friendPins = rememberFriendPins()
     DisposableEffect(Unit) {
@@ -335,6 +337,7 @@ fun TodayScreen() {
                     if (plan && isOnPlan) add { MapControlButton(Icons.Filled.MyLocation, "Zu meinem Standort") { planCenter++ } }
                     add { SunButton(inMenu = true) }
                     if (!plan && (live.isRecording || finished.isNotEmpty())) add { MapControlButton(Icons.Filled.Route, "Skitag wählen") { trackMenu = true } }
+                    if (live.isRecording) add { MapControlButton(Icons.Filled.PhotoCamera, "Foto zum Skitag") { menuOpen = false; takePhoto() } }
                     add {
                         MapControlButton(Icons.Filled.Fullscreen, "Vollbild") {
                             c.router.fullscreen = true; menuOpen = false

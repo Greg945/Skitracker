@@ -156,8 +156,9 @@ fun ElementDetailContent(
         if (isLift) resort.factsForLiftGroup(groupKey) else resort.factsForPisteGroup(groupKey, profiles.firstOrNull())
     }
     val rating = if (piste == null) null else rememberCrewRatings().summary(groupKey)
+    val hasFriendTimes = com.greg.skitracker.features.ratings.rememberFriendTimes(groupKey).isNotEmpty()
     var page by rememberSaveable { mutableStateOf(ElementPage.INFO) }
-    val pages = listOfNotNull(ElementPage.INFO, ElementPage.RATINGS.takeIf { piste != null }, ElementPage.RIDES.takeIf { (stats?.count ?: 0) > 0 })
+    val pages = listOfNotNull(ElementPage.INFO, ElementPage.RATINGS.takeIf { piste != null }, ElementPage.RIDES.takeIf { (stats?.count ?: 0) > 0 || hasFriendTimes })
     // Wer beim Antippen einer anderen Piste auf „Fahrten“ stand, sieht dort nichts: dann die Infos.
     val shown = page.takeIf { it in pages } ?: ElementPage.INFO
     Column(
@@ -167,7 +168,7 @@ fun ElementDetailContent(
         Actions(groupKey, isOverMap, onLeave)   // ganz oben, damit „Hierhin navigieren“ auch im halben Blatt gleich zu sehen ist
         ElementHero(piste, lift, facts, stats, sunDay, rating)
         if (pages.size > 1) GroupPicker(shown, pages.map {
-            it to when (it) { ElementPage.INFO -> if (isLift) "Der Lift" else "Die Piste"; ElementPage.RATINGS -> "Bewertungen"; ElementPage.RIDES -> "Deine Fahrten" }
+            it to when (it) { ElementPage.INFO -> if (isLift) "Der Lift" else "Die Piste"; ElementPage.RATINGS -> "Bewertungen"; ElementPage.RIDES -> if ((stats?.count ?: 0) > 0) "Deine Fahrten" else "Zeiten" }
         }, { page = it })
         when (shown) {
             ElementPage.INFO -> {
@@ -184,7 +185,10 @@ fun ElementDetailContent(
                 }
             }
             ElementPage.RATINGS -> piste?.let { PisteRatingSection(it) }
-            ElementPage.RIDES -> stats?.let { YourRides(it) }
+            ElementPage.RIDES -> {
+                com.greg.skitracker.features.ratings.FriendTimesCard(groupKey)
+                stats?.takeIf { it.count > 0 }?.let { YourRides(it) }
+            }
         }
         Spacer(Modifier.height(Spacing.xl))
     }

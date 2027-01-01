@@ -48,6 +48,9 @@ data class ResortWeather(val fetched: Time, val valley: Place, val summit: Place
             return ahead.filter { local(it.time).toLocalDate() == day }.take(count)
         }
 
+        /** Tage ab heute: Ohne Netz ist die gespeicherte Vorhersage älter, und vergangene Tage interessieren nicht mehr. */
+        fun upcomingDays(now: Time): List<Day> = days.filter { it.date > now - 86_400 }
+
         /** Zwischen den Stundenwerten geradlinig; null außerhalb der Vorhersage. */
         internal fun temperature(time: Time): Double? {
             val next = hours.indexOfFirst { it.time >= time }
@@ -128,6 +131,13 @@ object OpenMeteo {
     const val SHORT_ATTRIBUTION = "Open-Meteo.com"
     const val ATTRIBUTION = "Wetterdaten: Open-Meteo.com (CC BY 4.0)"
 
+    /** So viele Tage zeigt die Karte. */
+    const val FORECAST_DAYS = 10
+    /** Stundenwerte nur für die ersten Tage: Danach sind sie geraten, und niemand soll sie für bare Münze nehmen. */
+    const val HOURLY_DAYS = 3
+    /** Ab diesem Tag (0 = heute) ist die Vorhersage nur noch ein grober Trend. */
+    const val TREND_FROM = 5
+
     fun url(p: WeatherPoints, timeZone: String = "Europe/Vienna"): String {
         fun f(v: Double, d: Int = 4) = String.format(Locale.US, "%.${d}f", v)
         val q = listOf(
@@ -137,7 +147,7 @@ object OpenMeteo {
             "current" to "temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m",
             "hourly" to "temperature_2m,weather_code,wind_gusts_10m,snowfall,visibility,freezing_level_height",
             "daily" to "weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,sunshine_duration,wind_gusts_10m_max",
-            "forecast_days" to "3",
+            "forecast_days" to "$FORECAST_DAYS",
             "timezone" to timeZone,
         )
         return "https://api.open-meteo.com/v1/forecast?" +
@@ -171,7 +181,7 @@ object OpenMeteo {
                 fun list(k: String) = h[k] as? kotlinx.serialization.json.JsonArray
                 fun value(k: String, i: Int) = list(k)?.getOrNull(i)?.let { (it as? JsonPrimitive)?.doubleOrNull }
                 val ht = list("time") ?: return@let emptyList()
-                ht.indices.mapNotNull { i ->
+                ht.indices.take(HOURLY_DAYS * 24).mapNotNull { i ->
                     val t = runCatching { LocalDateTime.parse(ht[i].jsonPrimitive.content).toEpochSecond(offset).toDouble() }.getOrNull() ?: return@mapNotNull null
                     val temp = value("temperature_2m", i) ?: return@mapNotNull null
                     ResortWeather.Hour(

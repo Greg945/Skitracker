@@ -39,6 +39,7 @@ import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Architecture
+import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.ArrowOutward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ChevronRight
@@ -192,6 +193,7 @@ fun DayDetailScreen(dayID: String) {
         if (index >= 0) nav.push(Screen.RunDetail(dayID, index))
     }
     fun selectRun(i: Int) { selectedRun = i; detent = 0 }
+    val pickPhotos = rememberPhotoPicker(dayID, day?.startDate)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val full = maxHeight
@@ -225,6 +227,7 @@ fun DayDetailScreen(dayID: String) {
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem(text = { Text("Tag korrigieren") }, leadingIcon = { Icon(Icons.Filled.ContentCut, null) }, onClick = { menu = false; nav.push(Screen.DayEdit(dayID)) })
                         DropdownMenuItem(text = { Text("Notiz bearbeiten") }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { menu = false; editNote = true })
+                        DropdownMenuItem(text = { Text("Fotos hinzufügen") }, leadingIcon = { Icon(Icons.Filled.AddAPhoto, null) }, onClick = { menu = false; pickPhotos() })
                         DropdownMenuItem(text = { Text("Skitag löschen", color = AppColors.danger) }, leadingIcon = { Icon(Icons.Filled.Delete, null, tint = AppColors.danger) }, onClick = { menu = false; confirmDelete = true })
                     }
                 }
@@ -283,7 +286,7 @@ fun DayDetailScreen(dayID: String) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Skitag löschen?") },
-            text = { Text("Alle Fahrten und Trackpunkte dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).") },
+            text = { Text("Alle Fahrten, Trackpunkte und Fotos dieses Tages werden gelöscht. Das lässt sich nicht rückgängig machen (außer über ein Backup).") },
             confirmButton = { TextButton(onClick = { confirmDelete = false; nav.pop(); c.store.delete(data.day) }) { Text("Löschen", color = AppColors.danger) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Abbrechen") } },
         )
@@ -373,6 +376,7 @@ private fun Overview(
 ) {
     val day = data.day
     day.note?.let { Text(it, fontSize = 15.sp, color = AppColors.textSecondary) }
+    DayPhotoStrip(day.id) { com.greg.skitracker.core.store.DayPhotos.place(it, data.segments, data.points, resort) }
     Row(verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             BigNumber(formatted = Format.altitude(day.descent), style = AppText.hero)

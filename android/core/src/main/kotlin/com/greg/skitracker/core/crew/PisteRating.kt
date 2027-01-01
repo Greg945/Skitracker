@@ -116,14 +116,22 @@ private fun JsonObject.text(k: String) = (this[k] as? JsonPrimitive)?.takeIf { i
 
 /** Alle Bewertungen einer Person, je Piste (`Piste.groupKey`). */
 @Serializable(with = RatingBook.Json::class)
-data class RatingBook(val ratings: Map<String, PisteRating> = emptyMap(), val reports: Map<String, PisteReport> = emptyMap()) {
-    val isEmpty: Boolean get() = ratings.isEmpty() && reports.isEmpty()
+data class RatingBook(
+    val ratings: Map<String, PisteRating> = emptyMap(), val reports: Map<String, PisteReport> = emptyMap(),
+    /** Beste Zeiten für den Vergleich. Nur in dem, was Freunde bekommen, nie in der eigenen Datei oder im Backup. */
+    val times: Map<String, PisteTime> = emptyMap(),
+) {
+    val isEmpty: Boolean get() = ratings.isEmpty() && reports.isEmpty() && times.isEmpty()
 
     /** Was die Crew bekommt: ohne alte Meldungen und klein genug für den Server. null = nichts zu teilen. */
     fun shared(now: Time): RatingBook? {
         var book = copy(reports = reports.filterValues { it.isCurrent(now) })
         if (book.size > MAX_BYTES) {
-            // Passt es nicht, fallen zuerst die ältesten Kommentare weg, dann die ältesten Bewertungen.
+            // Passt es nicht, fallen zuerst die ältesten Zeiten weg, dann die ältesten Kommentare, dann die ältesten Bewertungen.
+            for (key in times.entries.sortedWith(compareBy({ it.value.t }, { it.key })).map { it.key }) {
+                if (book.size <= MAX_BYTES) break
+                book = book.copy(times = book.times - key)
+            }
             val oldest = ratings.entries.sortedWith(compareBy({ it.value.t }, { it.key })).map { it.key }
             for (key in oldest) {
                 val r = book.ratings[key]?.takeIf { it.note != null } ?: continue
@@ -150,6 +158,7 @@ data class RatingBook(val ratings: Map<String, PisteRating> = emptyMap(), val re
     fun toJson(): JsonObject = buildJsonObject {
         put("ratings", JsonObject(ratings.toSortedMap().mapValues { it.value.toJson() }))
         put("reports", JsonObject(reports.toSortedMap().mapValues { it.value.toJson() }))
+        if (times.isNotEmpty()) put("times", JsonObject(times.toSortedMap().mapValues { it.value.toJson() }))
     }
 
     object Json : KSerializer<RatingBook> {
@@ -170,7 +179,7 @@ data class RatingBook(val ratings: Map<String, PisteRating> = emptyMap(), val re
             val o = e as? JsonObject ?: return RatingBook()
             fun <T : Any> read(k: String, f: (JsonElement) -> T?): Map<String, T> =
                 (o[k] as? JsonObject)?.mapNotNull { (key, v) -> f(v)?.let { key to it } }?.toMap().orEmpty()
-            return RatingBook(read("ratings", PisteRating::fromJson), read("reports", PisteReport::fromJson))
+            return RatingBook(read("ratings", PisteRating::fromJson), read("reports", PisteReport::fromJson), read("times", PisteTime::fromJson))
         }
     }
 }
