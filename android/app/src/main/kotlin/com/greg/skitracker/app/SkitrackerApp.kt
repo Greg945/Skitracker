@@ -130,7 +130,7 @@ class AppContainer(val context: Context) {
     val fusion = FusionService(store, assets.replayDirectory, scope)
     val rawData = RawDataStore(assets.replayDirectory)
 
-    /** Band-Test (Entwickler): Bewegungsdaten eines Huawei Band aus „Gadgetbridge IMU“ auf diesem Handy. */
+    /** Band-Test: Bewegungsdaten eines Huawei Band aus „Gadgetbridge IMU“ auf diesem Handy. */
     val band = com.greg.skitracker.core.band.BandLink(scope, log = { recordingLog.add("BAND", it) })
 
     /** Huawei Band am Handgelenk: zeigt die Live-Werte und schickt Tasten zurück. */
@@ -147,7 +147,7 @@ class AppContainer(val context: Context) {
         if (usesBand) it.copy(profile = PowerProfile.PRECISE, autoSave = com.greg.skitracker.core.power.PowerSettings.AutoSave()) else it
     }
 
-    /** Testfeature: KI-Technikanalyse mit Video (Entwickler). */
+    /** Testfeature: KI-Technikanalyse mit Video. */
     val coach by lazy { com.greg.skitracker.infrastructure.CoachService(this) }
 
     /** Tab und Unter-Seiten (Bildschirme öffnen einander, z. B. „Route starten“ springt zu Heute). */

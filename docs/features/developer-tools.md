@@ -23,7 +23,7 @@ Hilft beim Prüfen ohne echten Skitag.
   (dieselbe Fahrt = gleiche Art, Deckung über die Hälfte der längeren). Speichert nichts und ändert nichts an der App; Bericht mit den
   geänderten Werten als Text teilbar.
 - **Replay-Diagnose / Testmodus**: `.skireplay` in die echte Pipeline einspeisen, Tempo bis 300× oder sofort.
-- **Huawei Band** (nur Android, seit 4.94): als Sensor am Bein [band-test.md](band-test.md) oder als Anzeige am Handgelenk [band-display.md](band-display.md).
+- Huawei Band und KI-Technikanalyse stehen auf Android seit 5.05 nicht mehr hier, sondern unter Berg → Übersicht ([band-display.md](band-display.md), [ai-technique.md](ai-technique.md)).
 - Versionsanzeige mit Änderungen unten in den Einstellungen.
 
 ## Referenz-Code

@@ -28,4 +28,10 @@ class SettingsSearchTest {
         assertTrue(SettingsItem.TEST_MODE in SettingsItem.matching("replay"))
         assertTrue(SettingsItem.TEST_MODE !in SettingsItem.matching("replay", developer = false))
     }
+
+    @Test fun bandAndCoachAreNoDeveloperEntries() {
+        assertEquals(listOf(SettingsItem.BAND), SettingsItem.matching("huawei", developer = false))
+        assertEquals(listOf(SettingsItem.COACH), SettingsItem.matching("gemini", developer = false))
+        assertTrue(SettingsItem.matching("entwickler").none { it == SettingsItem.BAND || it == SettingsItem.COACH })
+    }
 }

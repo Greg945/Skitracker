@@ -63,6 +63,8 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsScore
@@ -297,6 +299,14 @@ private fun OverviewPage(resort: Resort, totals: SeasonTotals?) {
             }
             AppCard(padding = Spacing.m) {
                 LinkRow("Snowboard lernen", "Für den ersten Tag: Übungen mit Animation", Icons.Filled.School) { nav.push(Screen.LearnSnowboard) }
+            }
+            AppCard(padding = Spacing.m) {
+                LinkRow("KI-Technikanalyse", "Filmen und Tipps zu deiner Technik bekommen", Icons.Filled.Videocam) { nav.push(Screen.Coach) }
+            }
+            AppCard(padding = Spacing.m) {
+                val source by c.settings.source.collectAsState()
+                val detail = if (source.bandTest) "Sensor am Bein ist an" else if (source.bandDisplay) "Anzeige am Handgelenk ist an" else "Als Anzeige am Handgelenk oder Sensor am Bein"
+                LinkRow("Huawei Band", detail, Icons.Filled.Watch) { nav.push(Screen.Band) }
             }
             totals?.let { ProgressTiles(it) }
             pins.firstOrNull()?.let { pin ->

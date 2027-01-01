@@ -1,4 +1,4 @@
-package com.greg.skitracker.features.debug
+package com.greg.skitracker.features.band
 
 import android.content.Context
 import android.content.Intent
@@ -109,11 +109,11 @@ private val chestColor = Color(0xFF2A6FDB)
 private val legColor = Color(0xFFE35D00)
 
 /**
- * Entwickler → Huawei Band, mit zwei Modi. Anzeige: Das Band am Handgelenk zeigt die Live-Werte. Sensor (Band-Test): Handy (Brust)
- * und Band (Bein) gleichzeitig aufzeichnen und prüfen, was die Daten taugen. Nur zum Ausprobieren, die normale Auswertung der Skitage nutzt nichts davon.
+ * Berg → Übersicht → Huawei Band, mit zwei Modi. Anzeige: Das Band am Handgelenk zeigt die Live-Werte. Sensor (Band-Test): Handy (Brust)
+ * und Band (Bein) gleichzeitig aufzeichnen und prüfen, was die Daten taugen. Die normale Auswertung der Skitage nutzt nichts davon.
  */
 @Composable
-fun BandTestScreen() {
+fun BandScreen() {
     val c = LocalContext.current.container
     val nav = navigator
     val source by c.settings.source.collectAsState()

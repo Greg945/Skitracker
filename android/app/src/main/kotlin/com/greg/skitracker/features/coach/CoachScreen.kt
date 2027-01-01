@@ -65,7 +65,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Entwickler → KI-Technikanalyse: Einer filmt, einer fährt, Gemini vergleicht Video und Messwerte. */
+/** Berg → Übersicht → KI-Technikanalyse: Einer filmt, einer fährt, Gemini vergleicht Video und Messwerte. */
 @Composable
 fun CoachScreen() {
     val c = LocalContext.current.container
@@ -99,7 +99,7 @@ fun CoachScreen() {
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("KI-Technikanalyse", onBack = { nav.pop() })
         PageScroll(spacing = Spacing.m) {
-            Note("Zum Ausprobieren: Einer filmt, der andere fährt mit laufendem Skitag. Gemini vergleicht das Video mit den Messwerten und sagt, was schon gut ist und was du verbessern kannst.")
+            Note("Einer filmt, der andere fährt mit laufendem Skitag. Gemini vergleicht das Video mit den Messwerten und sagt, was schon gut ist und was du verbessern kannst.")
             if (live.friends.isEmpty()) {
                 PrimaryButton("Jemanden filmen", Modifier.fillMaxWidth(), Icons.Filled.Videocam) { nav.push(Screen.CoachFilm()) }
                 Note("Füge deine Freunde hinzu (Profil → Freunde), dann geht der Clip nach dem Filmen von selbst an deinen Freund.")

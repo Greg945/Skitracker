@@ -22,10 +22,11 @@ enum class SettingsItem(val title: String, private val keywords: String, val pag
     MAP_ONLINE("Weltkarte online", "karte offline internet daten"),
     AUTO_BACKUP("Automatisches Backup", "backup sicherung downloads kopie"),
     BACKUP("Skitage sichern", "backup export import einspielen kopie sicherung wiederherstellen google drive gpx andere app slopes ski tracks übernehmen"),
+    // Stehen unter Berg → Übersicht, die Suche findet sie trotzdem
+    BAND("Huawei Band", "band-test anzeige handgelenk tempo armband uhr gadgetbridge schienbein zweiter sensor bewegung"),
+    COACH("KI-Technikanalyse", "video filmen gemini helium schwung lehrer fehler tipps"),
     BAROMETER("Barometer benutzen", "entwickler höhe höhenmeter luftdruck gps sensor", developer = true),
     SENSOR_LAB("Sensor-Labor", "entwickler phyphox kurven csv gyroskop beschleunigung hangneigung", developer = true),
-    BAND_TEST("Huawei Band", "entwickler band-test anzeige handgelenk tempo armband uhr gadgetbridge schienbein zweiter sensor bewegung", developer = true),
-    COACH("KI-Technikanalyse", "entwickler video filmen gemini helium schwung lehrer fehler tipps", developer = true),
     SENSORS_LIVE("Sensoren live", "entwickler rohwerte messwerte gps barometer", developer = true),
     REPLAY_DIAGNOSTICS("Replay-Diagnose", "entwickler abspielen test", developer = true),
     FUSION_COMPARE("Fusion A/B", "entwickler vergleich gyroskop", developer = true),

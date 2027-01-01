@@ -1,13 +1,13 @@
 # Band-Test (Huawei Band)
 
-**Stand:** iOS ➖ · Android ✅ seit 4.94 (nur zum Testen, unter „Entwickler“)
+**Stand:** iOS ➖ · Android ✅ seit 4.94 (nur zum Testen, seit 5.05 unter Berg statt „Entwickler“)
 
 ## Was es tut
 Zeichnet das Handy an der Brust und ein Huawei Band am Schienbein gleichzeitig auf, ohne PC. Danach zeigt die App, wie gut die Banddaten
 sind und was sich mit beiden Geräten zusammen messen lässt. Die normale Auswertung der Skitage nutzt nichts davon.
 
 ## Verhalten
-- Einstellungen → Entwickler → **Huawei Band** → Modus „Sensor“, standardmäßig aus. Der Modus „Anzeige“ steht in [band-display.md](band-display.md).
+- Berg → Übersicht → **Huawei Band** → Modus „Sensor“, standardmäßig aus. Der Modus „Anzeige“ steht in [band-display.md](band-display.md).
 - Voraussetzung: die App „Gadgetbridge IMU“ (`nodomain.freeyourgadget.gadgetbridge.imu`) auf demselben Handy, mit dem Band verbunden und mit
   „Live-Bewegungsdaten (IMU)“ an. Sie liefert JSON-Zeilen auf Port 8765; Skitracker verbindet sich mit `127.0.0.1` und versucht es alle 2 s neu.
 - Im Modus „Sensor“ zeichnet jeder Skitag das Band in `Replays/<Name der Rohdaten>.skiband` mit auf (Format in `../formats.md`). Dabei gilt
@@ -36,7 +36,7 @@ sind und was sich mit beiden Geräten zusammen messen lässt. Die normale Auswer
   Stand um bis zu 10° unterschied. Harte Stöße am Bein erreichen die Messgrenze von 8 g je Achse. Auf der Piste noch nicht geprüft.
 
 ## Referenz-Code
-- Android: `core/.../core/band/` (`BandStream`, `BandLink`, `BandAnalysis` mit `BandTuning`), `app/.../features/debug/BandTestScreen.kt`,
+- Android: `core/.../core/band/` (`BandStream`, `BandLink`, `BandAnalysis` mit `BandTuning`), `app/.../features/band/BandScreen.kt`,
   Start und Ende der Aufnahme in `app/.../app/SkitrackerApp.kt`
 
 ## Plattform-Unterschiede

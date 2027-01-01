@@ -8,11 +8,11 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `DATE` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "5.04"
-    const val BUILD = 153
+    const val NUMBER = "5.05"
+    const val BUILD = 154
     /** Immer 0. Bis 143.20 zählte es reine Android-Änderungen; Etikett und `versionCode` brauchen die Stelle weiter. */
     const val PATCH = 0
-    const val DATE = "31.12.2026"
+    const val DATE = "1.1.2027"
 
     /** Neuerungen einer Version. */
     data class Release(val version: String, val changes: List<String>)
@@ -32,6 +32,7 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "5.05: KI-Technikanalyse und Huawei Band stehen jetzt unter Berg → Übersicht statt unter Einstellungen → Entwickler",
         "5.04: iPhone und Android haben ab jetzt dieselbe Versionsnummer. Überspringt deine App eine Nummer, gab es sie nur für die andere",
         "4.94: Snowboard lernen auf dem Huawei Band: Mit „Rechts (Goofy)“ zeigt auch das Band die Animationen mit dem rechten Fuß vorne",
         "4.94: Zurück heißt zurück: Jede Seite steht nach dem Schließen einer Unterseite noch an derselben Stelle, mit denselben Filtern und aufgeklappten Karten",

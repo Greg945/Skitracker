@@ -30,7 +30,7 @@ sealed interface Screen {
     data object SensorLab : Screen
     data class SensorLabDetail(val sensor: com.greg.skitracker.core.sensors.LabSensor) : Screen
     data object Inclinometer : Screen
-    data object BandTest : Screen
+    data object Band : Screen
     data class BandRecording(val name: String) : Screen
     data object Coach : Screen
     /** [friendID]: Freund, der den Clip bekommt. */

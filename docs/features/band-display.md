@@ -1,13 +1,13 @@
 # Huawei Band als Anzeige
 
-**Stand:** iOS ➖ · Android ✅ seit 4.94, Patch 9, Zifferblatt „ski-kombi“ seit Patch 10 (unter „Entwickler“; mit dieser App am echten Band noch nicht geprüft)
+**Stand:** iOS ➖ · Android ✅ seit 4.94, Patch 9, Zifferblatt „ski-kombi“ seit Patch 10 (seit 5.05 unter Berg statt „Entwickler“; mit dieser App am echten Band noch nicht geprüft)
 
 ## Was es tut
 Das Huawei Band am Handgelenk zeigt während des Skitags die Werte vom Handy und dient als Fernbedienung zum Blättern. Es misst dabei nichts:
 Am Arm sagen die Sensordaten wenig aus. Der zweite Modus, das Band am Schienbein als Sensor, steht in [band-test.md](band-test.md).
 
 ## Verhalten
-- Einstellungen → Entwickler → **Huawei Band**: „Aus“, „Sensor“ oder „Anzeige“. Es gilt immer nur ein Modus. „Anzeige“ lässt sich auch mitten
+- Berg → Übersicht → **Huawei Band** (auch über die Suche der Einstellungen; bis 5.04 unter „Entwickler“). Die Zeile dort zeigt, welcher Modus an ist. Modi: „Aus“, „Sensor“ oder „Anzeige“. Es gilt immer nur ein Modus. „Anzeige“ lässt sich auch mitten
   im Skitag ein- und ausschalten, „Sensor“ nur ohne laufende Aufnahme. Das Akku-Profil bleibt in der Anzeige unverändert.
 - Voraussetzung: „Gadgetbridge IMU“ (`nodomain.freeyourgadget.gadgetbridge.imu`) auf demselben Handy, mit dem Band verbunden, und am Band das
   Zifferblatt „ski-kombi“. Alles läuft über Broadcasts auf dem Handy, ohne Netz.
@@ -58,7 +58,7 @@ Während eine Animation übertragen wird, schickt die App keine Live-Werte.
 
 ## Referenz-Code
 - Android: `core/.../core/band/BandDisplay.kt` (Werte, Seiten, Tasten), `TrackingSession.bandValues()`,
-  `app/.../infrastructure/BandDisplayService.kt` (Broadcasts), gestartet in `TrackingForegroundService`, Ansicht in `features/debug/BandTestScreen.kt`
+  `app/.../infrastructure/BandDisplayService.kt` (Broadcasts), gestartet in `TrackingForegroundService`, Ansicht in `features/band/BandScreen.kt`
 
 ## Plattform-Unterschiede
 Nur Android: „Gadgetbridge IMU“ läuft nur dort und nimmt die Werte auf demselben Handy entgegen.
