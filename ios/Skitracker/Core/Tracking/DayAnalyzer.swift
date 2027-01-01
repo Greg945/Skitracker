@@ -13,7 +13,8 @@ nonisolated struct DayAnalyzer: Sendable {
     /// 9: Strecke in GPS-Löchern durch die Luftlinie begrenzt (`GapDistance`).
     /// 16: Höchsttempo des Tages ist das der schnellsten Abfahrt.
     /// 17: Unmögliche Sprünge der GPS-Höhe herausgerechnet (`VerticalReanalysis.withoutJumps`).
-    static let version = 17
+    /// 18: Lift bei schlechtem Empfang auch nach kurzer Störung eine Fahrt (`LiftStops`), ungenaue GPS-Höhe beim Anstehen zählt nicht.
+    static let version = 18
 
     var tuning: SegmentTuning = .standard
     /// Liefert das Skigebiet zu den Punkten (oder nil, dann ohne Zuordnung).
@@ -33,15 +34,24 @@ nonisolated struct DayAnalyzer: Sendable {
         var correctedElevation: (ascent: Double, descent: Double)?
     }
 
-    /// Höhenmeter aus den Punkten, mit der Hysterese der jeweiligen Höhenquelle.
-    static func elevation(of points: [TrackPoint], tuning: SegmentTuning, vertical: VerticalTuning = .standard)
+    /// Gemeldete Höhengenauigkeit, ab der die GPS-Höhe im Warten nicht zählt, m.
+    static let poorWaitingAccuracy = 15.0
+
+    /// Höhenmeter aus den Punkten, mit der Hysterese der jeweiligen Höhenquelle. Mit `segments` zählt eine GPS-Höhe schlechter als
+    /// `poorWaitingAccuracy` beim Anstehen und in Pausen nicht: Der Ort wandert, und das Stehen sieht nach Bewegung aus.
+    static func elevation(of points: [TrackPoint], tuning: SegmentTuning, vertical: VerticalTuning = .standard, segments: [Segment] = [])
         -> (ascent: Double, descent: Double) {
+        var waiting = [Bool](repeating: false, count: points.count)
+        for s in segments where s.kind == .queue || s.kind == .pause {
+            for i in s.startIndex...s.endIndex { waiting[i] = true }
+        }
         var counter = ElevationCounter()
         var accuracy: Double?   // Stand-Punkte haben keine eigene
-        for p in points {
+        for (i, p) in points.enumerated() {
             accuracy = p.gpsVerticalAccuracy ?? accuracy
             // Wie live: Im Stand wandert die GPS-Höhe nur, eine Stunde Hütte brächte bis zu 300 m. Echte Änderungen zählen beim nächsten Punkt in Bewegung.
             if p.altitudeSource == .gps, !vertical.isMoving(speed: p.speed) { continue }
+            if p.altitudeSource == .gps, waiting[i], (accuracy ?? vertical.unknownVerticalAccuracy) > poorWaitingAccuracy { continue }
             let h = p.altitudeSource == .gps
                 ? max(vertical.gpsHysteresis(accuracy: accuracy), tuning.altitudeHysteresis) : tuning.altitudeHysteresis
             counter.add(p.altitude, hysteresis: h)
@@ -65,15 +75,18 @@ nonisolated struct DayAnalyzer: Sendable {
         let vertical = vertical(input)
         let points = vertical.points
         var segments = SegmentDetector.detect(points, tuning: tuning)
-        let elevation = vertical.corrected ? Self.elevation(of: points, tuning: tuning) : nil
+        func elevation(_ s: [Segment]) -> (ascent: Double, descent: Double)? {
+            vertical.corrected ? Self.elevation(of: points, tuning: tuning, segments: s) : nil
+        }
         guard let resort = resortFor(points) else {
-            return Result(segments: segments, altitudeSpans: vertical.spans, correctedElevation: elevation)
+            segments = LiftStops(lifts: []).apply(to: segments, points: points, tuning: tuning)
+            return Result(segments: segments, altitudeSpans: vertical.spans, correctedElevation: elevation(segments))
         }
         segments = Self.excludeTravel(segments, points: points, resort: resort)
         segments = LiftStops(lifts: resort.lifts).apply(to: segments, points: points, tuning: tuning)
         segments = DownhillRides(lifts: resort.lifts).apply(to: segments, points: points, tuning: tuning)
         segments = Self.match(segments, points: points, resort: resort)
-        return Result(segments: segments, resortID: resort.id, altitudeSpans: vertical.spans, correctedElevation: elevation)
+        return Result(segments: segments, resortID: resort.id, altitudeSpans: vertical.spans, correctedElevation: elevation(segments))
     }
 
     /// Was überwiegend außerhalb des Skigebiets liegt, war An- oder Heimreise: keine Abfahrt und kein Lift.

@@ -126,6 +126,29 @@ struct DownhillRidesTests {
         #expect(progress.status(points.suffix(120), ride: points[...])?.key == "lift:A1")
     }
 
+    /// Zwei Strecken bergauf mit 120 m dazwischen, weit weg von jedem Lift der Karte.
+    private func twoClimbs(turn: Double, speed: Double, change: Double) -> [TrackPoint] {
+        let a = GeoPoint(latitude: 47.5, longitude: 11.5)
+        let b = GeoMath.destination(from: a, bearing: 40, distance: 800)
+        let c = GeoMath.destination(from: b, bearing: 40, distance: 120)
+        let d = GeoMath.destination(from: c, bearing: 40 + turn, distance: 800)
+        var points = ride(along: [a, b], from: 1500, to: 1700, speed: 5, start: t0)
+        points += ride(along: [b, c], from: 1700, to: 1700 + change, speed: speed, start: points.last!.timestamp + 1)
+        points += ride(along: [c, d], from: 1700 + change, to: 1900 + change, speed: 5, start: points.last!.timestamp + 1)
+        return points
+    }
+
+    /// Kennt die Karte den Lift nicht, zählt: geradeaus und gleich schnell weiter ist eine Fahrt, sonst sind es zwei.
+    @Test func unknownLiftWithWrongAltitudeIsOneRide() {
+        func lifts(_ points: [TrackPoint]) -> Int { DayAnalyzer().analyze(points).segments.count { $0.kind == .lift } }
+        let disturbed = twoClimbs(turn: 0, speed: 5, change: -12)
+        #expect(SegmentDetector.detect(disturbed).count { $0.kind == .lift } == 2)
+        #expect(lifts(disturbed) == 1)
+        #expect(lifts(twoClimbs(turn: 0, speed: 1.3, change: 0)) == 2)   // zu Fuß zum nächsten Lift
+        #expect(lifts(twoClimbs(turn: 0, speed: 10, change: -12)) == 2)  // auf Ski hinüber
+        #expect(lifts(twoClimbs(turn: 70, speed: 5, change: -12)) == 2)  // in eine andere Richtung
+    }
+
     /// Fährt die Trasse bergauf und bleibt an den genannten Stellen (Anteil der Strecke) stehen.
     private func rideUp(_ lift: Lift, stopsAt stops: [Double], seconds: Int) -> [TrackPoint] {
         let up = ride(along: lift.line, from: 2000, to: 2500, speed: 5, start: t0)

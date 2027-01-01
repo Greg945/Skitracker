@@ -22,6 +22,18 @@ nonisolated struct LiftLine: Sendable {
         self.along = along
     }
 
+    /// Gerade zwischen zwei Orten, für einen Lift, den die Karte nicht kennt.
+    init?(from: GeoPoint, to: GeoPoint) {
+        let projection = LocalProjection(origin: from)
+        let line = [projection.project(from), projection.project(to)]
+        let length = hypot(line[1].east - line[0].east, line[1].north - line[0].north)
+        guard length > 0 else { return nil }
+        key = ""
+        self.projection = projection
+        self.line = line.map { (east: $0.east, north: $0.north) }
+        along = [0, length]
+    }
+
     /// Abstand zur Trasse und Strecke ab der Talstation, m.
     func position(of c: GeoPoint) -> (offset: Double, along: Double)? {
         let q = projection.project(c)
@@ -66,6 +78,10 @@ nonisolated struct LiftStops: Sendable {
         var maxDrift: Double = 60
         /// Länger steht kein Lift, ohne dass geräumt wird, s.
         var maxStop: TimeInterval = 90 * 60
+        /// So lange dürfen Tempo und Höhe bei schlechtem Empfang mitten in der Fahrt täuschen, s.
+        var maxDisturbance: TimeInterval = 180
+        /// Bei einem Lift, den die Karte nicht kennt, läuft die Fahrt dazwischen höchstens um diesen Faktor langsamer oder schneller weiter.
+        var maxSpeedChange = 1.5
 
         static let standard = Tuning()
     }
@@ -84,11 +100,65 @@ nonisolated struct LiftStops: Sendable {
         }
         var i = 0
         while i < segs.count {
-            guard Self.canRide(segs[i].kind) || segs[i].kind == .run, let next = continuation(after: i, in: segs, points: points) else { i += 1; continue }
+            let canContinue = Self.canRide(segs[i].kind) || segs[i].kind == .run
+            guard let next = disturbance(after: i, in: segs, points: points) ?? (canContinue ? continuation(after: i, in: segs, points: points) : nil) else {
+                i += 1
+                continue
+            }
             segs.replaceSubrange(i...next, with: [SegmentDetector.makeSegment(.lift, points, segs[i].startIndex, segs[next].endIndex, segmentTuning)])
             // Ein Lift kann mehrmals stehen: denselben Abschnitt noch einmal prüfen.
         }
         return segs
+    }
+
+    /// Liftfahrt, kurz etwas anderes, Liftfahrt: dieselbe Fahrt, wenn es mitten auf einer Trasse weiter bergauf geht. Kennt die Karte den Lift
+    /// nicht, muss alles ohne Halt auf einer Geraden liegen: Wer umsteigt, steht dazwischen oder fährt in eine andere Richtung weiter.
+    private func disturbance(after i: Int, in segs: [Segment], points: [TrackPoint]) -> Int? {
+        guard segs[i].kind == .lift, let j = segs.indices.first(where: { $0 > i && segs[$0].kind == .lift }), segs[j].endIndex < points.count,
+              segs[j].start.timeIntervalSince(segs[i].end) <= tuning.maxDisturbance else { return nil }
+        let a = segs[i], b = segs[j]
+        let known = lines.filter { share(a, points, $0) >= tuning.minRunShare || share(b, points, $0) >= tuning.minRunShare }
+        // Neben einer langen Bahn kann eine kürzere enden (A1 neben A3): Dort kann man umgestiegen sein.
+        if known.contains(where: { changes(at: $0, a, b, points) }) { return nil }
+        if !known.isEmpty { return known.contains { stays(on: $0, a, b, points) } ? j : nil }
+        let usual = (a.averageSpeed + b.averageSpeed) / 2
+        let slowest = max(tuning.minMovingSpeed, usual / tuning.maxSpeedChange), fastest = usual * tuning.maxSpeedChange
+        for s in segs[(i + 1)..<j] {
+            if s.kind == .pause || s.kind == .queue || s.averageSpeed < slowest || s.averageSpeed > fastest { return nil }
+        }
+        return isStraight(a.startIndex...b.endIndex, points) ? j : nil
+    }
+
+    /// Die erste Fahrt endet an der Bergstation dieser Trasse, oder die zweite beginnt an ihrer Talstation.
+    private func changes(at line: LiftLine, _ a: Segment, _ b: Segment, _ points: [TrackPoint]) -> Bool {
+        if let end = position(points[a.endIndex], on: line), end > line.length - tuning.stationMargin,
+           share(a, points, line) >= tuning.minRunShare { return true }
+        if let start = position(points[b.startIndex], on: line), start < tuning.stationMargin,
+           share(b, points, line) >= tuning.minRunShare { return true }
+        return false
+    }
+
+    /// Beide Fahrten an derselben Trasse, und dazwischen hat man sie mitten auf der Strecke nicht verlassen.
+    private func stays(on line: LiftLine, _ a: Segment, _ b: Segment, _ points: [TrackPoint]) -> Bool {
+        guard share(a, points, line) >= tuning.minRunShare, share(b, points, line) >= tuning.minRunShare else { return false }
+        let gap = points[a.endIndex...b.startIndex]
+        let along = gap.compactMap { position($0, on: line) }
+        guard Double(along.count) >= tuning.minRunShare * Double(gap.count), let first = along.first, let last = along.last,
+              along.allSatisfy({ $0 >= tuning.stationMargin && $0 <= line.length - tuning.stationMargin }),
+              let from = points[a.startIndex...a.endIndex].lazy.compactMap({ position($0, on: line) }).first,
+              let to = points[b.startIndex...b.endIndex].reversed().lazy.compactMap({ position($0, on: line) }).first else { return false }
+        return last >= first - tuning.minMovingProgress && first - from >= tuning.minMovingProgress && to - last >= tuning.minMovingProgress
+    }
+
+    /// Anteil der Punkte an der Trasse.
+    private func share(_ s: Segment, _ points: [TrackPoint], _ line: LiftLine) -> Double {
+        Double(points[s.startIndex...s.endIndex].count { position($0, on: line) != nil }) / Double(s.pointCount)
+    }
+
+    /// Fast alle Punkte liegen auf der Geraden vom ersten zum letzten, so genau wie sonst an einer Trasse.
+    private func isStraight(_ range: ClosedRange<Int>, _ points: [TrackPoint]) -> Bool {
+        guard let line = LiftLine(from: points[range.lowerBound].coordinate, to: points[range.upperBound].coordinate) else { return false }
+        return Double(points[range].count { position($0, on: line) != nil }) >= tuning.minRunShare * Double(range.count)
     }
 
     /// Kurze Stücke vor oder nach dem Halt hält die Erkennung für Gehen, weil sie zu wenig steigen.

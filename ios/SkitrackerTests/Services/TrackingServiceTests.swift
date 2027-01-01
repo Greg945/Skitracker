@@ -326,6 +326,17 @@ struct TrackingServiceTests {
         #expect(result.distance < 0.03 && result.descent < 0.06)
     }
 
+    /// Auch wo Lifte und Gelände der Karte nicht zur Aufnahme passen, zerfällt bis 28 m keine Liftfahrt, und beim Anstehen kommen keine
+    /// Höhenmeter dazu.
+    @Test(arguments: PoorReception.levels.prefix(3)) func poorReceptionKeepsLiftsTheMapDoesNotKnow(level: PoorReception) async throws {
+        let item = try #require(ReplayCatalog().items().first { $0.url.lastPathComponent == "ischgl_synthetic_day.skireplay" })
+        let log = try ReplayParser.parse(Data(contentsOf: item.url))
+        let check = ReplayCheck(analyzer: DayAnalyzer())
+        let result = check.hardness(log, normal: check.run(log, usesBarometer: false), level: level)
+        #expect(result.exact == result.outcomes.count)
+        #expect(result.descent < 0.06)
+    }
+
     /// Startet iOS die App neu, während jemand liegt, bleibt der Hinweis offen, aber nur am selben Tag.
     @Test func openFallSurvivesARestart() async throws {
         let defaults = UserDefaults(suiteName: UUID().uuidString)!

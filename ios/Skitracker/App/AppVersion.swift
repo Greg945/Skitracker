@@ -18,11 +18,13 @@ enum AppVersion {
         return out
     }
 
-    static let number = "5.06"
-    static let build = 155
+    static let number = "5.07"
+    static let build = 156
     static let date = "1.1.2027"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "5.07: Bei schlechtem GPS zerfällt eine Liftfahrt seltener in mehrere, auch in Skigebieten ohne eigene Karte",
+        "5.07: Bei schlechtem GPS kommen beim Anstehen keine falschen Höhenmeter mehr dazu. Deine gespeicherten Skitage werden einmal neu ausgewertet",
         "5.06: KI-Technikanalyse steht jetzt unter Berg → Übersicht statt unter Einstellungen → Entwickler",
         "5.04: iPhone und Android haben ab jetzt dieselbe Versionsnummer. Überspringt deine App eine Nummer, gab es sie nur für die andere",
         "5.03: Sonnige Pisten zählen jetzt das Wetter mit: Bei Wolken oder Nebel verschwinden die Markierungen, der Zeitregler nutzt die Vorhersage je Stunde. Ausschalten: Einstellungen → Daten und Karte → Sonnige Pisten mit Wetter",
