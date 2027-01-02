@@ -674,6 +674,9 @@ Harte Regeln:
 - 2.1.2027: **5.10 (Build 159): Oberfläche aufgeräumt** (Gregs Wunsch, gleichzeitig mit Android, `../docs/features/map.md`). Bergschattierung ist ein Bild (`MapStyle.Hillshade`) statt
   Höhenkacheln, Kompass über `compassTop` unter den Knöpfen, `Features/Today/ToolsView.swift` mit dem Knopf „Tools“. Kartenquellen nur noch in den Einstellungen.
   Unter Windows geschrieben, nur von GitHub gebaut. Am Mac nachholen: alle Unit-Tests, am iPhone Bergschattierung, Kompass bei gedrehter Karte und „Tools“ ansehen.
+- 2.1.2027: **5.11 (Build 160): Ferienwohnung und Busplan** (Gregs Wunsch, gleichzeitig mit Android, `../docs/features/bus.md`). `HomeStore` am `AppEnvironment`, `BusPage`, `BusPlan`.
+  Die echte Adresse der Wohnung nie ins Repo schreiben (öffentlich). In der Cloud geschrieben, `BusPlanTests` unter Linux mit Swift 6.2 grün, App nur von GitHub gebaut.
+  Am Mac nachholen: alle Unit-Tests, am iPhone Adresssuche, Marker und Tab „Bus“ ansehen.
 
 ## Offene Fragen
 

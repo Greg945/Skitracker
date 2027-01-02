@@ -83,14 +83,15 @@ struct SegmentTabs<Value: Hashable>: View {
         ViewThatFits(in: .horizontal) {
             row(icons: true, fill: true)
             row(icons: false, fill: true)
+            row(icons: false, fill: true, tight: true)
             ScrollView(.horizontal, showsIndicators: false) { row(icons: false, fill: false) }
         }
         .padding(.vertical, Spacing.xs)
         .sensoryFeedback(.selection, trigger: selection)
     }
 
-    private func row(icons: Bool, fill: Bool) -> some View {
-        HStack(spacing: Spacing.s) {
+    private func row(icons: Bool, fill: Bool, tight: Bool = false) -> some View {
+        HStack(spacing: tight ? Spacing.xs : Spacing.s) {
             ForEach(Array(options.enumerated()), id: \.offset) { index, option in
                 let selected = option.value == selection
                 Button {
@@ -106,7 +107,7 @@ struct SegmentTabs<Value: Hashable>: View {
                             .fixedSize()
                     }
                     .foregroundStyle(selected ? Theme.onAccent : Theme.textSecondary)
-                    .padding(.horizontal, Spacing.m)
+                    .padding(.horizontal, tight ? Spacing.s : Spacing.m)
                     .frame(maxWidth: fill ? .infinity : nil)
                     .frame(height: 44)
                     .background {

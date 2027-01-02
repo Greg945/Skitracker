@@ -18,11 +18,13 @@ enum AppVersion {
         return out
     }
 
-    static let number = "5.10"
-    static let build = 159
+    static let number = "5.11"
+    static let build = 160
     static let date = "2.1.2027"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "5.11: Neuer Tab „Bus“ unter Berg: der ganze Winterfahrplan von Skibus 12 und Linie 260, mit dem nächsten Bus nach Hause, auch ohne Internet",
+        "5.11: Ferienwohnung: Unter Profil → Ich die Adresse eintragen, dann steht sie als Marker auf der Karte und der Busplan nimmt die nächste Haltestelle. Die Adresse bleibt auf deinem iPhone",
         "5.10: Graue Bergkarte nur noch im Skigebiet Ischgl. Sie ist jetzt ein einziges Bild, lädt immer ganz und springt beim Zoomen nicht mehr",
         "5.10: Neuer Knopf „Tools“ auf „Heute“ für Snowboard lernen und KI-Technikanalyse, Berg → Übersicht ist dadurch kürzer",
         "5.10: Der Kompass der Karte steht unter den Knöpfen statt dahinter",

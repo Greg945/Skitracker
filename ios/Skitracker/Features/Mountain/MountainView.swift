@@ -1,8 +1,8 @@
 import SwiftData
 import SwiftUI
 
-/// Berg: das Skigebiet in drei Unter-Tabs. Übersicht (was heute zählt: offen, Wetter, Lawinen, Heimweg, Freunde),
-/// Pisten & Lifte (dein Fortschritt und deine Lifte mit Wartezeiten) und Navi (Route zu Lift oder Piste).
+/// Berg: das Skigebiet in vier Unter-Tabs. Übersicht (was heute zählt: offen, Wetter, Lawinen, Heimweg, Freunde),
+/// Pisten & Lifte (dein Fortschritt und deine Lifte mit Wartezeiten), Navi (Route zu Lift oder Piste) und Bus (Fahrplan zur Ferienwohnung).
 /// Der Pistenplan liegt auf „Heute“ neben der Karte.
 struct MountainView: View {
     typealias Page = AppRouter.MountainPage
@@ -19,8 +19,20 @@ struct MountainView: View {
     @State private var showsRestaurants = false
     /// Ob das Skigebiets-Paket Webcams hat.
     @State private var hasWebcams = false
+    /// Busplan des Skigebiets, nil = kein Tab „Bus“.
+    @State private var bus: BusPlan?
 
     private var page: Page { environment.router.mountainPage }
+
+    private var pages: [(value: Page, title: String, systemImage: String?)] {
+        var all: [(value: Page, title: String, systemImage: String?)] = [
+            (.overview, String(localized: "Übersicht"), "mountain.2.fill"),
+            (.pistes, String(localized: "Pisten & Lifte"), "flag.checkered"),
+            (.navigate, String(localized: "Navi"), "location.north.line.fill"),
+        ]
+        if bus != nil { all.append((.bus, String(localized: "Bus"), "bus.fill")) }
+        return all
+    }
 
     /// Mit den Pisten von heute.
     private var current: SeasonTotals? {
@@ -48,9 +60,7 @@ struct MountainView: View {
                     VStack(spacing: 0) {
                         TabHeader(title: String(localized: "Berg"), subtitle: resort.manifest.name,
                                   page: $router.mountainPage,
-                                  pages: [(.overview, String(localized: "Übersicht"), "mountain.2.fill"),
-                                          (.pistes, String(localized: "Pisten & Lifte"), "flag.checkered"),
-                                          (.navigate, String(localized: "Navi"), "location.north.line.fill")],
+                                  pages: pages,
                                   identifier: "mountain.tabs") {
                             SettingsButton(floating: true)
                         }
@@ -59,6 +69,7 @@ struct MountainView: View {
                             case .overview: overview(resort)
                             case .pistes: PistesPage(resort: resort, totals: current) { selection = $0 }
                             case .navigate: NavigatePage(resort: resort, undriven: Set((current?.collection?.items ?? []).filter { !$0.driven }.map(\.key)))
+                            case .bus: if let bus { BusPage(plan: bus) }
                             }
                         }
                         .transition(.page)
@@ -75,7 +86,10 @@ struct MountainView: View {
             .background { AppBackground() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showsRestaurants) { RestaurantsView { showsRestaurants = false } }
-            .onAppear { hasWebcams = environment.defaultResort.map { !ResortLoader().webcams($0.id).isEmpty } ?? false }
+            .onAppear {
+                hasWebcams = environment.defaultResort.map { !ResortLoader().webcams($0.id).isEmpty } ?? false
+                if bus == nil { bus = environment.defaultResort.flatMap { ResortLoader().bus($0.id) } }
+            }
             .task { await environment.status.refresh() }
             .task(id: days.map(\.id)) {
                 let new = await SeasonTotals.compute(days: days, environment: environment)

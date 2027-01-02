@@ -408,6 +408,7 @@ struct SourcesView: View {
                 Text(OpenMeteo.attribution)
                 Link("Lawinenstufe: \(AvalancheBulletin.attribution)", destination: AvalancheBulletin.page)
                 Link("Offene Lifte und Pisten: ischgl.com, ohne Gewähr", destination: ResortStatus.page)
+                Text("Busplan: Paznauntaler Verkehrsunternehmen, ohne Gewähr. Haltestellen: OpenStreetMap-Mitwirkende")
             }
         }
         .font(.subheadline)

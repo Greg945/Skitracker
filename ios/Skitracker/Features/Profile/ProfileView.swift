@@ -206,6 +206,8 @@ private struct MePage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .card(fill: Theme.cobalt)
 
+            HomeRow()
+
             Text(season.map { "Winter \($0.name)" } ?? "Alle Winter").appText(.title).foregroundStyle(Theme.textPrimary)
             TileGrid(columns: 2) {
                 StatTile(title: "Bergab", value: Format.altitude(totals.descent), systemImage: "arrow.down.right", fill: Theme.violetSoft)

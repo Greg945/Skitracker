@@ -79,6 +79,12 @@ nonisolated struct ResortLoader: Sendable {
         return file.places.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
+    /// Busplan im Tal (`<id>.bus.json`), nil wenn das Paket keinen hat.
+    func bus(_ id: String) -> BusPlan? {
+        guard let url = try? url(id, "bus.json"), let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(BusPlan.self, from: data)
+    }
+
     /// Webcams (`<id>.webcams.json`), höchste zuerst; leer, wenn das Paket keine hat.
     func webcams(_ id: String) -> [ResortWebcam] {
         guard let url = try? url(id, "webcams.json"), let data = try? Data(contentsOf: url),

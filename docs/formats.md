@@ -167,6 +167,9 @@ Google-Maps-Fotos abgelesen ist; `url` zeigt dann auf den Ort in Google Maps. `p
 `pois.json`, `mood` = `calm`, `lively` oder `party`. Pflicht sind nur `id`, `summary` und `source`.
 `<id>.webcams.json` (seit 5.08, darf fehlen): Links zu Kameras, höchste zuerst, `{"asOf": …, "source": …, "webcams": [{"name": "Idalp", "elevation": 2320,
 "kind": "webcam", "url": "https://…"}]}`, `kind` = `panorama`, `live` oder `webcam`, `elevation` darf fehlen, `url` nur `https`. Verhalten: `features/webcams.md`.
+`<id>.bus.json` (seit 5.11, darf fehlen; `ios/Tools/make_bus.py`): Busplan im Tal für einen Winter, `{"asOf", "source", "url", "start", "end", "valley", "stops": [{"name", "lat", "lon"}],
+"services": {"<Kennung>": "0110…"}, "trips": [{"line", "service", "calls": [[Haltestelle, Minute], …], "exitOnly"}]}`. `services` hat ein Zeichen je Tag ab `start` („1“ = fährt), `calls` die Nummer
+in `stops` und die Minute ab Mitternacht (Ortszeit), `lat`/`lon` und `exitOnly` dürfen fehlen. Verhalten: `features/bus.md`.
 Die Dateien sind plattformneutral. Android nutzt dieselben Dateien (beim ersten Sync entscheiden: aus
 `ios/` mit einbinden oder nach `shared/` verschieben).
 Seit iOS 3.0 liest die App aus `runs.geojson` auch die **Höhe je Punkt** (dritte Koordinate) für die Navigation

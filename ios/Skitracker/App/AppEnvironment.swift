@@ -55,6 +55,8 @@ final class AppEnvironment {
     var clipError: String?
     /// Fortschritt im Snowboard-Kurs.
     let learn: LearnStore
+    /// Ferienwohnung: Marker und Haltestelle.
+    let home: HomeStore
     /// Beschreibt den Standort für den Notruf.
     let emergencyLocator: EmergencyLocator?
     /// Offene Lifte und Pisten, Lawinenstufe.
@@ -129,6 +131,7 @@ final class AppEnvironment {
         places = loaded.first.map { loader.places($0.id) } ?? []
         restaurants = loaded.first.map { loader.restaurants($0.id) } ?? [:]
         learn = LearnStore(defaults: settingsStore)
+        home = HomeStore(defaults: settingsStore)
         emergencyLocator = loaded.first.map(EmergencyLocator.init(resort:))
         status = ResortStatusService(hours: loaded.first.flatMap { loader.liftHours($0.id) },
                                      cache: inMemory ? nil : ResortStatusService.defaultCache)

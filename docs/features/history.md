@@ -37,7 +37,7 @@ Zeigt alle Skitage und je Tag Kennzahlen, Abfahrten, Liftfahrten, Pisten und Lif
 - Während der Aufnahme auf Heute: „Bisherige Fahrten“ (Auswertung auf Abruf, nichts gespeichert), seit iOS 4.14 mit denselben Karten wie das Tagesdetail.
 - Tage löschen: Wischen, Kontextmenü, Bearbeiten; immer mit Rückfrage.
 - Tab **Berg** mit drei Unter-Tabs: **Übersicht** (offene Lifte und Pisten, Heimweg, Wetter, Lawinenstufe, Freund am
-  Berg, Webcams, Restaurants, Pistenplan; auf beiden gleich seit 5.10), **Pisten & Lifte** (Fortschritt, nächste neue Piste, Wartezeiten), **Navi**.
+  Berg, Webcams, Restaurants, Pistenplan; auf beiden gleich seit 5.10), **Pisten & Lifte** (Fortschritt, nächste neue Piste, Wartezeiten), **Navi**, seit 5.11 **Bus** (`bus.md`).
 - Tab **Profil**: **Ich** (Name, Farbe, Werte des Winters) und **Freunde**.
 - Einstellungen nur noch über das Zahnrad.
 

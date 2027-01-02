@@ -212,7 +212,7 @@ struct TodayView: View {
     }
 
     private func overlays(_ resort: Resort) -> MapOverlays {
-        MapOverlays(route: environment.navigation.route?.line ?? [], friends: environment.friendPins,
+        MapOverlays(route: environment.navigation.route?.line ?? [], friends: environment.friendPins + environment.homePins,
                     sun: environment.sunOverlay, faded: environment.closedLines(resort), places: environment.placesOnMap, highlight: highlight)
     }
 
