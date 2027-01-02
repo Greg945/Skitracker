@@ -4,7 +4,7 @@ import Foundation
 /// (Schalter direkt bedienbar), Einträge von Unterseiten als Link dorthin.
 nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
     // Hauptseite
-    case update, readiness, power, automation, ratingReminder, lockScreen, barometer, homeBase, homeReminder, navigationVoice, runVoice, backup, sunWeather, mapOnline
+    case update, readiness, power, automation, ratingReminder, lockScreen, barometer, homeBase, homeReminder, navigationVoice, runVoice, demoFriend, backup, sunWeather, mapOnline
     case sensorLab, sensorsLive, recordingLog, replayCheck, detectionLab, replayDiagnostics, fusionCompare, testMode, coach, signature, version, whatsNew, sources
     // Unterseiten
     case maximumToday, profiles, powerAdvanced, customPlan, motionAnalysis, throttleInLift, autoPause, autoSave, rawStorage
@@ -38,6 +38,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .homeReminder: "An den Heimweg erinnern"
         case .navigationVoice: "Navi spricht"
         case .runVoice: "Abfahrt im Lift ansagen"
+        case .demoFriend: "Beispielfreund Alex"
         case .backup: "Skitage sichern"
         case .sunWeather: "Sonnige Pisten mit Wetter"
         case .mapOnline: "Weltkarte online"
@@ -87,6 +88,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .homeReminder: "mitteilung letzter lift nach hause"
         case .runVoice: "sprache stimme ton ansage kopfhörer vorlesen"
         case .navigationVoice: "sprache stimme ton ansage lautsprecher"
+        case .demoFriend: "freunde crew test ausblenden deaktivieren ausschalten karte"
         case .backup: "backup export import einspielen kopie sicherung wiederherstellen gpx import andere app slopes ski tracks übernehmen"
         case .sunWeather: "wolken nebel bewölkung bewölkt sonne schatten vorhersage karte"
         case .mapOnline: "karte offline internet daten"

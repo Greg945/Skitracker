@@ -6,7 +6,7 @@ import Observation
 @Observable
 final class HomeStore {
     struct Home: Codable, Equatable {
-        /// So eingegeben, leer = über den Standort gesetzt.
+        /// So eingegeben, leer = über den Standort oder auf der Karte gesetzt.
         var address = ""
         var latitude: Double?
         var longitude: Double?
@@ -43,6 +43,8 @@ final class HomeStore {
     }
 
     func remove() { home = Home(valleyStop: home.valleyStop) }
+    /// Wieder die nächste Haltestelle zur Wohnung.
+    func useNearestStop() { home.stop = nil }
     func setStop(_ name: String) { home.stop = name }
     func setValleyStop(_ name: String) { home.valleyStop = name }
 

@@ -29,7 +29,7 @@ Wie man Freunde hinzufügt, steht in [Freunde live auf der Karte](live-crew.md);
 - Banner „X hat dich überholt“, wenn ein Freund mehr Prozent der Pisten hat (mit „Aufholen“ → Berg → Pisten).
 - Rangliste nach Pisten / Bergab / Tempo / Fahrten; nur wer Werte aus dem neuesten Winter hat. Fehlst du deshalb selbst, steht darunter der Grund (seit 4.85).
 - **Entfallen seit iOS 4.3** (Gregs Wunsch): Crew-Karten teilen und importieren.
-- Schalter „Beispielfreund Alex fährt mit“ (Standard an; seit iOS 4.0 von selbst aus, sobald man echte Freunde hat, außer
+- Schalter „Beispielfreund Alex“, auf iOS seit 5.12 in den Einstellungen unter „Freunde“ (Gregs Wunsch vom 2.1.2027), auf Android unten auf Profil → Freunde (Standard an; seit iOS 4.0 von selbst aus, sobald man echte Freunde hat, außer
   man schaltet ihn bewusst ein).
 - Beispielfreund: Runde über echte Pisten und Lifte (Talstationen B3 → B4 → A3 → B5 → B2 → B3, Können „bis rot“),
   geplant mit dem Navigationsnetz, endlos wiederholt (~72 min). Position hängt nur von der Uhrzeit ab, alle 3 s neu,
@@ -46,7 +46,7 @@ Wie man Freunde hinzufügt, steht in [Freunde live auf der Karte](live-crew.md);
 - Android (`android/`, `...` = `src/main/kotlin/com/greg/skitracker`): `core/.../core/crew/` (`Crew.kt`, `CrewStore.kt`, `DemoFriend.kt`), `app/.../features/profile/ProfileScreen.kt`, `FriendProfileScreen.kt`, `app/.../infrastructure/ProfilePhoto.kt`, `app/.../features/crew/FriendPins.kt`, eigene Werte in `AppContainer.refreshCrewStats` und `CrewLocation.ownStats`
 
 ## Plattform-Unterschiede
-Keine im Verhalten. Android zeigt das Freundes-Profil als eigene Seite mit Zurück-Knopf; „Meine Werte zeigen“ und der Schalter für
+Der Schalter für den Beispielfreund steht auf iOS in den Einstellungen, sonst keine im Verhalten. Android zeigt das Freundes-Profil als eigene Seite mit Zurück-Knopf; „Meine Werte zeigen“ und der Schalter für
 den Beispielfreund stehen unten auf Profil → Freunde. Format der Werte in `../formats.md` (Abschnitt „Freunde“, `stats`).
 
 ## Tests

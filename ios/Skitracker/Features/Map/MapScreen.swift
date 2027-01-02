@@ -23,6 +23,8 @@ struct ResortMap: View {
     var follow: Binding<UserFollowMode>?
     /// Route und Freunde über der Karte.
     var overlays: MapOverlays = .none
+    /// Erster Ausschnitt um diese Punkte statt ums ganze Skigebiet.
+    var area: [GeoPoint] = []
     /// Freien Punkt wählen statt Pisten und Lifte zu öffnen.
     var onTap: ((GeoPoint) -> Void)?
     /// Hütte oder WC angetippt (`overlays.places`).
@@ -32,7 +34,7 @@ struct ResortMap: View {
     var body: some View {
         if MetalSupport.isUsable,
            let style = try? MapStyle.prepare(resortID: resort.id, online: environment.mapSettings.onlineDetail) {
-            ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, coveredBottom: coveredBottom, marker: marker, markerLabel: markerLabel,
+            ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, coveredBottom: coveredBottom, area: area, marker: marker, markerLabel: markerLabel,
                           embedded: embedded, showsCompass: showsCompass, compassTop: compassTop, follow: follow, overlays: overlays, onTap: onTap, onPlace: onPlace, onSelect: onSelect)
                 .ignoresSafeArea(edges: .bottom)
         } else {

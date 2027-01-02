@@ -85,6 +85,8 @@ struct SettingsView: View {
             Text("Die Erinnerung kommt eine halbe Stunde, bevor der letzte Weg nach Hause schließt.")
         }
 
+        Section("Freunde") { row(.demoFriend) }
+
         Section("Daten und Karte") {
             row(.backup)
             row(.sunWeather)
@@ -202,6 +204,11 @@ struct SettingsView: View {
                 SettingsToggleLabel(title: "Nach Sternen fragen", systemImage: "star.fill", tint: Theme.accent)
             }
             .accessibilityIdentifier("settings.ratingReminder")
+        case .demoFriend:
+            Toggle(isOn: Bindable(environment.crew).showDemoFriend) {
+                SettingsToggleLabel(title: "Beispielfreund Alex", systemImage: "person.fill", tint: Theme.accent)
+            }
+            .accessibilityIdentifier("crew.demoToggle")
         case .backup:
             NavigationLink { backupPage } label: {
                 SettingsRow(title: "Skitage sichern", systemImage: "externaldrive.fill.badge.checkmark", tint: Theme.success)

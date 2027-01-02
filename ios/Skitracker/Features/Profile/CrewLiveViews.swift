@@ -160,17 +160,8 @@ struct FriendSharingCard: View {
                     .accessibilityIdentifier("crewLive.shareStats")
                 toggle("Meine Bewertungen", "Sterne, Kommentare und Zustand der Pisten", isOn: Bindable(environment.ratings).isShared)
                     .accessibilityIdentifier("crewLive.shareRatings")
-                Divider().overlay(Theme.stroke)
-                demo
             }
-        } else {
-            demo.card(padding: Spacing.m)
         }
-    }
-
-    private var demo: some View {
-        toggle("Beispielfreund Alex", "Fährt zum Ausprobieren mit", isOn: Bindable(environment.crew).showDemoFriend)
-            .accessibilityIdentifier("crew.demoToggle")
     }
 
     private var summary: String {

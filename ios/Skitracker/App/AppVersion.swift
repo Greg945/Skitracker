@@ -18,11 +18,15 @@ enum AppVersion {
         return out
     }
 
-    static let number = "5.11"
-    static let build = 160
+    static let number = "5.12"
+    static let build = 161
     static let date = "2.1.2027"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "5.12: Ferienwohnung auch als Punkt auf der Karte setzen: Profil → Ich → Ferienwohnung → „Auf der Karte wählen“",
+        "5.12: Im Tab „Bus“ lässt sich die Ferienwohnung als Start oder Ziel wählen und dort gleich eintragen",
+        "5.12: Neuer Knopf „Ganze Fahrpläne“ im Tab „Bus“: Skibus 12 und Linie 260 mit allen Haltestellen, auch ohne Internet",
+        "5.12: Der Beispielfreund Alex lässt sich jetzt in den Einstellungen unter „Freunde“ ausschalten",
         "5.11: Neuer Tab „Bus“ unter Berg: der ganze Winterfahrplan von Skibus 12 und Linie 260, mit dem nächsten Bus nach Hause, auch ohne Internet",
         "5.11: Ferienwohnung: Unter Profil → Ich die Adresse eintragen, dann steht sie als Marker auf der Karte und der Busplan nimmt die nächste Haltestelle. Die Adresse bleibt auf deinem iPhone",
         "5.10: Graue Bergkarte nur noch im Skigebiet Ischgl. Sie ist jetzt ein einziges Bild, lädt immer ganz und springt beim Zoomen nicht mehr",

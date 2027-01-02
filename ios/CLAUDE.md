@@ -677,6 +677,9 @@ Harte Regeln:
 - 2.1.2027: **5.11 (Build 160): Ferienwohnung und Busplan** (Gregs Wunsch, gleichzeitig mit Android, `../docs/features/bus.md`). `HomeStore` am `AppEnvironment`, `BusPage`, `BusPlan`.
   Die echte Adresse der Wohnung nie ins Repo schreiben (öffentlich). In der Cloud geschrieben, `BusPlanTests` unter Linux mit Swift 6.2 grün, App nur von GitHub gebaut.
   Am Mac nachholen: alle Unit-Tests, am iPhone Adresssuche, Marker und Tab „Bus“ ansehen.
+- 2.1.2027: **5.12 (Build 161): Ferienwohnung auf der Karte setzen, ganze Fahrpläne, Alex in den Einstellungen** (Gregs Wunsch, bis auf Alex gleichzeitig mit Android,
+  `../docs/features/bus.md`, `crew.md`). `HomeMapPicker`, `BusTimetables`, `BusPlan.timetable`, `ResortMap(area:)`. In der Cloud geschrieben, `BusPlanTests` unter Linux grün.
+  Am Mac nachholen: alle Unit-Tests, am iPhone Kartenwahl, Tabelle und Schalter ansehen.
 
 ## Offene Fragen
 

@@ -89,6 +89,43 @@ nonisolated struct BusPlan: Codable, Sendable {
         .filter { seen.insert($0.id).inserted }
     }
 
+    /// Ein Blatt des ganzen Fahrplans: je Halt eine Zeile, je Fahrt eine Spalte.
+    struct Timetable: Sendable {
+        var stops: [String]
+        /// Je Fahrt die Minute an jedem Halt aus `stops`, nil = hält dort nicht.
+        var trips: [[Int?]]
+    }
+
+    /// Alle Linien, in der Reihenfolge des Plans.
+    var lines: [String] { trips.reduce(into: []) { if !$0.contains($1.line) { $0.append($1.line) } } }
+
+    /// Fahrten einer Linie in einer Richtung; `up` = taleinwärts (so stehen die Halte in `stops`).
+    private func trips(line: String, up: Bool) -> [Trip] {
+        trips.filter { $0.line == line && ($0.calls[0][0] < $0.calls[$0.calls.count - 1][0]) == up }
+    }
+
+    /// Ort am Ende der Linie, z. B. „Galtür“.
+    func destination(line: String, up: Bool) -> String {
+        guard let longest = trips(line: line, up: up).max(by: { $0.calls.count < $1.calls.count }), let last = longest.calls.last else { return "" }
+        return String(stops[last[0]].name.prefix { $0 != " " && $0 != "-" })
+    }
+
+    /// Der ganze Plan einer Linie für einen Tag. Die längste Fahrt gibt die Reihenfolge der Halte vor, alle anderen sind Teile davon.
+    func timetable(line: String, up: Bool, on date: Date) -> Timetable {
+        let all = trips(line: line, up: up)
+        guard let day = index(of: date), let longest = all.max(by: { $0.calls.count < $1.calls.count }) else { return Timetable(stops: [], trips: []) }
+        let offsets = Dictionary(longest.calls.map { ($0[0], $0[1]) }) { a, _ in a }
+        // Kürzere Fahrten steigen später ein: sortiert wird, als führen alle ab dem ersten Halt.
+        let running = all.filter { services[$0.service]?.utf8.dropFirst(day).first == UInt8(ascii: "1") }
+            .sorted { $0.calls[0][1] - (offsets[$0.calls[0][0]] ?? 0) < $1.calls[0][1] - (offsets[$1.calls[0][0]] ?? 0) }
+        let served = Set(running.flatMap { $0.calls.map { $0[0] } })
+        let order = longest.calls.map { $0[0] }.filter(served.contains)
+        return Timetable(stops: order.map { stops[$0].name }, trips: running.map { trip in
+            let times = Dictionary(trip.calls.map { ($0[0], $0[1]) }) { a, _ in a }
+            return order.map { times[$0] }
+        })
+    }
+
     /// Nächste Haltestelle zu einem Ort, höchstens `within` Meter entfernt.
     func nearestStop(to point: GeoPoint, within: Double = 2000) -> Stop? {
         stops.compactMap { s in s.point.map { (stop: s, distance: GeoMath.distance(point, $0)) } }

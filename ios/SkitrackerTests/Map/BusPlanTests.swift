@@ -25,6 +25,26 @@ struct BusPlanTests {
         #expect(try departures("Ischgl Silvrettabahn", "Galtür Dorfplatz", 2027, 5, 3).isEmpty)
     }
 
+    @Test func wholeTimetable() throws {
+        let plan = try #require(ResortLoader().bus("ischgl"))
+        let date = try #require(BusPlan.calendar.date(from: DateComponents(year: 2027, month: 1, day: 2, hour: 12)))
+        #expect(plan.lines == ["12", "260"])
+        #expect(plan.destination(line: "12", up: true) == "Galtür")
+        #expect(plan.destination(line: "12", up: false) == "Ischgl")
+        #expect(plan.destination(line: "260", up: false) == "Landeck")
+        for line in plan.lines {
+            for up in [true, false] {
+                let table = plan.timetable(line: line, up: up, on: date)
+                #expect(!table.trips.isEmpty)
+                #expect(table.trips.allSatisfy { $0.count == table.stops.count })
+                // In jeder Spalte steigen die Zeiten, in jeder Zeile stehen die Fahrten nacheinander.
+                for trip in table.trips { let times = trip.compactMap { $0 }; #expect(times == times.sorted()) }
+                for row in table.stops.indices { let times = table.trips.compactMap { $0[row] }; #expect(times == times.sorted(), "\(line) \(table.stops[row])") }
+            }
+        }
+        #expect(plan.timetable(line: "12", up: true, on: date.addingTimeInterval(-200 * 86_400)).trips.isEmpty)
+    }
+
     @Test func nearestStop() throws {
         let plan = try #require(ResortLoader().bus("ischgl"))
         #expect(plan.nearestStop(to: GeoPoint(latitude: 46.9684, longitude: 10.1873))?.name == "Galtür Dorfplatz")

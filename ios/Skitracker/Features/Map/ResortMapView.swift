@@ -145,6 +145,8 @@ struct ResortMapView: UIViewRepresentable {
     var fitToTrack = false
     /// Anteil der Höhe, den eine Tafel unten verdeckt. Der erste Ausschnitt liegt darüber.
     var coveredBottom: CGFloat = 0
+    /// Erster Ausschnitt um diese Punkte statt ums ganze Skigebiet.
+    var area: [GeoPoint] = []
     /// Markierung, z. B. die Stelle, die im Höhenprofil gewählt ist.
     var marker: GeoPoint?
     /// Text an der Markierung, z. B. das Tempo an dieser Stelle.
@@ -276,6 +278,7 @@ struct ResortMapView: UIViewRepresentable {
             guard !didFit, !parent.fitToTrack, parent.overlays.highlight == nil, parent.follow?.wrappedValue ?? .off == .off,
                   parent.follow == nil || UserDefaults.standard.object(forKey: "mapZoom") == nil else { return }
             didFit = true
+            if !parent.area.isEmpty { fit(parent.area, on: map); return }
             fit(parent.resort.pistes.flatMap(\.line) + parent.resort.lifts.flatMap(\.line), on: map)
         }
 
