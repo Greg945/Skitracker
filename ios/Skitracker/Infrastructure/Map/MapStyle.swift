@@ -101,7 +101,7 @@ nonisolated enum MapStyle {
                 sources["online"] = ["type": "vector", "url": online.absoluteString]
                 layers += onlineLayers(source: "online")
             }
-            layers += protomapsLayers(b, hillshade: b.id == "basemap" && hillshade != nil)
+            layers += protomapsLayers(b, hillshade: b.id == "basemap" && hillshade != nil, isLowest: i == 0)
         }
         if let hillshade {
             sources["hillshade"] = ["type": "image", "url": hillshade.url.absoluteString, "coordinates": hillshade.corners]
@@ -116,7 +116,7 @@ nonisolated enum MapStyle {
     }
 
     /// Ebenen für eine Protomaps-Basiskarte.
-    private static func protomapsLayers(_ b: Basemap, hillshade: Bool) -> [[String: Any]] {
+    private static func protomapsLayers(_ b: Basemap, hillshade: Bool, isLowest: Bool) -> [[String: Any]] {
         let src = b.id
         func scoped(_ layer: [String: Any], detail: Bool = false) -> [String: Any] {
             var l = layer
@@ -125,23 +125,31 @@ nonisolated enum MapStyle {
             let minzoom = max(b.minzoom, layer["minzoom"] as? Double ?? 0)
             l["minzoom"] = minzoom
             if detail, let max = b.detailMaxzoom { l["maxzoom"] = max }
+            // Grobe Straßen und Grenzen lägen sonst sichtbar neben den genauen des Skigebiets.
+            if detail, b.detailMaxzoom == nil, src != "basemap", layer["type"] as? String == "line" { l["maxzoom"] = 10.0 }
             return l
         }
-        var layers: [[String: Any]] = [
-            fill("earth", "earth", "#f6f7fb"),
+        // Das Skigebiets-Paket hat keine Wälder: Eine eigene Grundfläche wäre ein weißes Rechteck in der Karte darunter.
+        let ground: [[String: Any]] = src == "basemap" && !isLowest ? [] : [fill("earth", "earth", "#f6f7fb")]
+        let fills: [[String: Any]] = [
             fill("landcover-forest", "landcover", "#c9dfc5", filter: ["==", ["get", "kind"], "forest"]),
             fill("landcover-scrub", "landcover", "#dde9d4", filter: ["in", ["get", "kind"], ["literal", ["scrub", "grassland"]]]),
             fill("landcover-glacier", "landcover", "#eef6fb", filter: ["==", ["get", "kind"], "glacier"]),
             fill("landcover-barren", "landcover", "#ebe8e3", filter: ["==", ["get", "kind"], "barren"]),
-            fill("landuse", "landuse", "#ece9e4", opacity: 0.6),
-        ].map { scoped($0) }
+            fill("landuse", "landuse", "#ece9e4",
+                 filter: ["in", ["get", "kind"], ["literal", ["residential", "commercial", "industrial", "school", "hospital"]]] as [Any], opacity: 0.6),
+        ]
+        var layers = (ground + fills).map { scoped($0) }
         if hillshade {
             // Auf der Weltkarte wäre das Bild nur ein grauer Fleck, deshalb blendet es beim Herauszoomen aus.
             layers.append(["id": "hillshade", "type": "raster", "source": "hillshade", "minzoom": 8,
                            "paint": ["raster-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, 1] as [Any],
                                      "raster-fade-duration": 0] as [String: Any]])
         }
-        layers.append(scoped(fill("water", "water", "#a7cbe8")))
+        // Flüsse sind Linien: als Fläche gefüllt ergäben sie breite blaue Keile.
+        layers.append(scoped(fill("water", "water", "#a7cbe8", filter: ["==", ["geometry-type"], "Polygon"] as [Any])))
+        layers.append(scoped(line("rivers", source: "water", filter: ["==", ["geometry-type"], "LineString"] as [Any], color: "#a7cbe8",
+                                  width: ["interpolate", ["linear"], ["zoom"], 8, 0.5, 11, 1, 16, 4] as [Any]), detail: true))
         layers.append(scoped(fill("buildings", "buildings", "#d6d2cc", minzoom: 14)))
         let details: [[String: Any]] = [
             line("roads-minor", filter: ["in", ["get", "kind"], ["literal", ["minor_road", "other", "path"]]],

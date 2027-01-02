@@ -10,6 +10,7 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
 - **Graue Bergschattierung** (seit 5.10, Gregs Wunsch vom 2.1.2027): nur rund um das Skigebiet, mit weichem Rand. Sie ist EIN fertiges Bild
   (`<id>.hillshade.webp` mit Ecken in `<id>.hillshade.json`, erzeugt mit `ios/Tools/make_hillshade.py`) und blendet unter Zoom 9,5 aus. Vorher kam sie aus
   den Höhenkacheln: harte Kanten, je Zoomstufe ein anderes Rechteck, manchmal nur halb geladen. `terrain.pmtiles` bleibt für Höhen und Sonne.
+  Das Skigebiets-Paket hat keine eigene Grundfläche mehr (sonst ein weißes Rechteck ohne Wälder), und Flüsse sind Linien, keine Flächen.
 - **Kompass der Karte** (seit 5.10): erscheint, sobald die Karte gedreht ist, rechts oben unter den Knöpfen und der Navigationsleiste. Antippen stellt Norden nach oben.
 - **Kartenquellen** (seit 5.10, Gregs Wunsch) stehen nur unter Einstellungen → Quellen und Lizenzen, auf keiner Karte mehr.
   Grobe Weltkarte (`world` z0–5, `alps` z6–7); optional Online-Details außerhalb (OpenFreeMap, Einstellungen → Karte).

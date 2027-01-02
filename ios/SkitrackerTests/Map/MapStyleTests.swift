@@ -19,6 +19,9 @@ struct MapStyleTests {
         #expect(Set(sources.keys).isSuperset(of: ["world", "alps", "basemap", "hillshade"]))
         #expect((sources["hillshade"] as? [String: Any])?["type"] as? String == "image")
         #expect(sources["online"] == nil)
+        // Kein weißes Rechteck um das Skigebiet.
+        let ids = try #require(style["layers"] as? [[String: Any]]).compactMap { $0["id"] as? String }
+        #expect(ids.contains("alps-earth") && !ids.contains("basemap-earth"))
         print("Metal:", MetalSupport.details)
     }
 
