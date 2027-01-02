@@ -168,6 +168,7 @@ import com.greg.skitracker.designsystem.Dot
 import com.greg.skitracker.designsystem.Format
 import com.greg.skitracker.designsystem.GroupPicker
 import com.greg.skitracker.designsystem.PageScroll
+import com.greg.skitracker.designsystem.LinkRow
 import com.greg.skitracker.designsystem.PercentRing
 import com.greg.skitracker.designsystem.PisteDot
 import com.greg.skitracker.designsystem.PrimaryButton
@@ -208,9 +209,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Berg (wie `MountainView.swift`): das Skigebiet und was du dort schon kennst, in fünf Unter-Tabs. Übersicht
- * (Landschaft mit Wetter, Fortschritt, Pistenplan), Pisten (Fortschritt, nächste offene Piste), Navi (Route zu
- * Lift oder Piste), Lifte (Wartezeiten, deine Lifte) und Plan (Pistenplan mit Standort).
+ * Berg (wie `MountainView.swift`): das Skigebiet in drei Unter-Tabs. Übersicht (was heute zählt: offen, Wetter, Lawinen, Heimweg,
+ * Webcams, Restaurants), Pisten & Lifte (dein Fortschritt, deine Lifte mit Wartezeiten) und Navi (Route zu Lift oder Piste).
  */
 /** Mit den Pisten des laufenden Skitags, sonst gälten sie bis zum Beenden als „noch nicht gefahren“ (wie iOS 4.39). */
 @Composable
@@ -256,7 +256,7 @@ fun MountainScreen() {
             { router.mountainPage = it }, subtitle = resort.manifest.name,
         ) { RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) }, size = 40.dp) }
         when (router.mountainPage) {
-            MountainPage.OVERVIEW -> OverviewPage(resort, totals)
+            MountainPage.OVERVIEW -> OverviewPage(resort)
             MountainPage.PISTES -> {
                 GroupPicker(router.showsLifts, listOf(false to "Pisten", true to "Lifte"), { router.showsLifts = it },
                     Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs))
@@ -270,122 +270,39 @@ fun MountainScreen() {
 // MARK: Übersicht
 
 @Composable
-private fun OverviewPage(resort: Resort, totals: SeasonTotals?) {
+private fun OverviewPage(resort: Resort) {
     val c = LocalContext.current.container
     val nav = navigator
-    val weather by c.weather.weather.collectAsState()
     val pins = rememberFriendPins(onMountain = true)
-    LaunchedEffect(Unit) { c.weather.refresh() }
     DisposableEffect(Unit) {
         c.crew.startLive()
         onDispose { c.crew.stopLive() }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberPageScroll())) {
-        Box(Modifier.fillMaxWidth().height(300.dp)) {
-            AlpineScene(Modifier.fillMaxSize(), showRun = true, peaksTrailing = true)
-            Column(Modifier.padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                val pistes = resort.pistes.filter { !it.isArea }.map { it.groupKey }.toSet().size
-                val lifts = resort.lifts.map { it.groupKey }.toSet().size
-                StickerChip("$pistes Pisten · $lifts Lifte · offline", Icons.Filled.AcUnit, Color.White)
-                weather?.let { w ->
-                    StickerChip("${w.valley.current.temperature.roundToInt()}° im Tal", Icons.Filled.Thermostat, Color.White)
-                    StickerChip("${w.summit.current.temperature.roundToInt()}° am Berg", Icons.Filled.Thermostat, AppColors.marker)
-                }
-            }
+    PageScroll {
+        ResortStatusCard(resort)
+        WayHomeRow()
+        WeatherCard()
+        AvalancheRow()
+        val hasWebcams = remember(resort.id) { c.assets.webcams(resort.id)?.webcams.orEmpty().isNotEmpty() }
+        val hasRestaurants = c.restaurants.isNotEmpty()
+        if (hasWebcams || hasRestaurants) AppCard(padding = Spacing.m) {
+            if (hasWebcams) LinkRow("Webcams", Icons.Filled.PhotoCamera) { nav.push(Screen.Webcams) }
+            if (hasWebcams && hasRestaurants) HorizontalDivider(color = AppColors.stroke)
+            if (hasRestaurants) LinkRow("Restaurants", Icons.Filled.Restaurant) { nav.push(Screen.Restaurants) }
         }
-        Column(
-            Modifier.padding(horizontal = Spacing.l).offset(y = -Spacing.xxl).padding(bottom = Spacing.l),
-            verticalArrangement = Arrangement.spacedBy(Spacing.l),
-        ) {
-            ResortStatusCard(resort)
-            WayHomeRow()
-            AvalancheRow()
-            val webcams = remember(resort.id) { c.assets.webcams(resort.id)?.webcams.orEmpty().size }
-            if (webcams > 0) AppCard(padding = Spacing.m) {
-                LinkRow("Webcams", "$webcams Kameras: wie es oben gerade aussieht", Icons.Filled.PhotoCamera) { nav.push(Screen.Webcams) }
-            }
-            if (c.restaurants.isNotEmpty()) AppCard(padding = Spacing.m) {
-                LinkRow("Restaurants", "Speisekarten, Zeiten und wo Après-Ski ist", Icons.Filled.Restaurant) { nav.push(Screen.Restaurants) }
-            }
-            AppCard(padding = Spacing.m) {
-                LinkRow("Snowboard lernen", "Für den ersten Tag: Übungen mit Animation", Icons.Filled.School) { nav.push(Screen.LearnSnowboard) }
-            }
-            AppCard(padding = Spacing.m) {
-                LinkRow("KI-Technikanalyse", "Filmen und Tipps zu deiner Technik bekommen", Icons.Filled.Videocam) { nav.push(Screen.Coach) }
-            }
-            AppCard(padding = Spacing.m) {
-                val source by c.settings.source.collectAsState()
-                val detail = if (source.bandTest) "Sensor am Bein ist an" else if (source.bandDisplay) "Anzeige am Handgelenk ist an" else "Als Anzeige am Handgelenk oder Sensor am Bein"
-                LinkRow("Huawei Band", detail, Icons.Filled.Watch) { nav.push(Screen.Band) }
-            }
-            totals?.let { ProgressTiles(it) }
-            pins.firstOrNull()?.let { pin ->
-                AppCard(padding = Spacing.m, onClick = { c.router.tab = AppTab.Today }) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                        RiderAvatar(pin.id, pin.initial, pin.color, 40.dp)
-                        Column(Modifier.weight(1f)) {
-                            Text("${pin.name} ist gerade am Berg", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-                            Text(pin.detail, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary, maxLines = 1)
-                        }
-                        Icon(Icons.Filled.Map, null, tint = AppColors.ink, modifier = Modifier.size(18.dp))
+        pins.firstOrNull()?.let { pin ->
+            AppCard(padding = Spacing.m, onClick = { c.router.tab = AppTab.Today }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                    RiderAvatar(pin.id, pin.initial, pin.color, 40.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text("${pin.name} ist gerade am Berg", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+                        Text(pin.detail, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary, maxLines = 1)
                     }
+                    Icon(Icons.Filled.Map, null, tint = AppColors.ink, modifier = Modifier.size(18.dp))
                 }
             }
-            PlanCard(resort.id) { c.router.mapMode = AppRouter.MapMode.PLAN; c.router.tab = AppTab.Today }
-            WeatherCard()
-            Text(resort.manifest.attribution, fontSize = 11.sp, color = AppColors.textTertiary)
         }
-    }
-}
-
-@Composable
-private fun ProgressTiles(t: SeasonTotals) {
-    val c = LocalContext.current.container
-    val nav = navigator
-    Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        t.collection?.let { col ->
-            AppCard(Modifier.weight(1f).fillMaxHeight(), onClick = { c.router.mountainPage = MountainPage.PISTES; c.router.showsLifts = false }) {
-                PercentRing(col.progress, 64.dp, 8.dp)
-                Text("Pisten", style = AppText.eyebrow, color = AppColors.textSecondary)
-                Text("${col.drivenCount} von ${col.items.size}", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-            }
-        }
-        if (t.waits.liftRides > 0) {
-            AppCard(Modifier.weight(1f).fillMaxHeight(), fill = AppColors.markerSoft, onClick = { nav.push(Screen.WaitTimes) }) {
-                Box(Modifier.height(64.dp), contentAlignment = Alignment.BottomStart) { BigNumber(formatted = Format.hoursMinutes(t.waits.total), style = AppText.metric) }
-                Text("Wartezeit", style = AppText.eyebrow, color = AppColors.textSecondary)
-                Text("an ${t.waits.liftRides} Liftfahrten", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-            }
-        }
-    }
-}
-
-/** Vorschau des Pistenplans; führt zum zoombaren Plan mit Standort. */
-@Composable
-private fun PlanCard(resortID: String, onClick: () -> Unit) {
-    val c = LocalContext.current.container
-    val thumb by produceState<ImageBitmap?>(null, resortID) {
-        value = withContext(Dispatchers.IO) {
-            val file = c.assets.pistePlanImage(resortID) ?: return@withContext null
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.absolutePath, bounds)
-            val opts = BitmapFactory.Options().apply { inSampleSize = maxOf(1, bounds.outWidth / 900) }
-            BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
-        }
-    }
-    AppCard(padding = Spacing.s, onClick = onClick) {
-        Box(Modifier.fillMaxWidth().height(176.dp).clip(RoundedCornerShape(Radius.l - Spacing.s)).background(AppColors.field)) {
-            thumb?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        }
-        Row(Modifier.padding(horizontal = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-                Text("Pistenplan", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-                Text("Zoombar, mit deinem Standort", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-            }
-            Box(Modifier.size(40.dp).background(AppColors.ink, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.CallMade, null, tint = AppColors.marker, modifier = Modifier.size(18.dp))
-            }
-        }
+        SecondaryButton("Pistenplan öffnen", icon = Icons.Filled.Map) { c.router.mapMode = AppRouter.MapMode.PLAN; c.router.tab = AppTab.Today }
     }
 }
 
@@ -428,27 +345,19 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
             return@PageScroll
         }
         AppCard {
-            Row(verticalAlignment = Alignment.Top) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-                    Text(resort.manifest.name, style = AppText.title, color = AppColors.textPrimary, maxLines = 2)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Filled.Place, null, tint = AppColors.textSecondary, modifier = Modifier.size(14.dp))
-                        Text("Österreich · Schweiz", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                    Text("${col.drivenCount} von ${col.items.size}", style = AppText.title, color = AppColors.textPrimary)
+                    Text("Pisten mit Nummer gefahren", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                    col.nextMilestone?.let {
+                        Text(
+                            "noch ${it.missing} bis ${(it.target * 100).toInt()} %",
+                            Modifier.padding(top = Spacing.s).background(AppColors.marker, CircleShape).padding(horizontal = Spacing.s, vertical = 4.dp),
+                            fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AppColors.ink,
+                        )
                     }
                 }
                 PercentRing(col.progress, 88.dp, 11.dp)
-            }
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text("${col.drivenCount}", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.textPrimary)
-                Text("von ${col.items.size} Pisten", Modifier.padding(bottom = 4.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textSecondary)
-                Spacer(Modifier.weight(1f))
-                col.nextMilestone?.let {
-                    Text(
-                        "noch ${it.missing} bis ${(it.target * 100).toInt()} %",
-                        Modifier.padding(bottom = 4.dp).background(AppColors.marker, CircleShape).padding(horizontal = Spacing.s, vertical = 4.dp),
-                        fontSize = 14.sp, fontWeight = FontWeight.Bold, color = AppColors.ink,
-                    )
-                }
             }
             ColorBars(col.levels.map { ColorBarItem(it.level.name, it.done, it.total, it.level.color) })
         }
@@ -495,34 +404,21 @@ private fun PistesPage(resort: Resort, totals: SeasonTotals?) {
             }
         }
         AppCard(padding = Spacing.m) {
-            LinkRow("Fortschritt auf der Karte", "Was du gefahren bist und was noch fehlt", Icons.Filled.Map) { nav.push(Screen.CollectionMap) }
+            LinkRow("Fortschritt auf der Karte", Icons.Filled.Map) { nav.push(Screen.CollectionMap) }
             HorizontalDivider(color = AppColors.stroke)
-            LinkRow("Pisten vergleichen", "Die steilsten, die längsten und die ohne Flachstück", Icons.Filled.Straighten) { nav.push(Screen.PisteCompare) }
+            LinkRow("Pisten vergleichen", Icons.Filled.Straighten) { nav.push(Screen.PisteCompare) }
             HorizontalDivider(color = AppColors.stroke)
-            LinkRow("Bewertungen und Tipps", "Die besten Pisten und Tipps deiner Freunde", Icons.Filled.Star) { nav.push(Screen.CrewRatings) }
+            LinkRow("Bewertungen und Tipps", Icons.Filled.Star) { nav.push(Screen.CrewRatings) }
+            HorizontalDivider(color = AppColors.stroke)
+            LinkRow("Sammlung und Abzeichen", Icons.Filled.Hexagon) { nav.push(Screen.PisteCollection) }
         }
-        SecondaryButton("Sammlung und Abzeichen", Modifier.fillMaxWidth(), Icons.Filled.Hexagon) { nav.push(Screen.PisteCollection) }
+        SectionTitle("Alle Pisten")
         val levels = col.levels.map { it.level }
         if (levels.isNotEmpty()) {
             val shown = if (level in levels) level else levels.first()
             GroupPicker(shown, levels.map { it to it.title }, { router.pisteLevel = it })
             Checklist(col.items(shown))
         }
-    }
-}
-
-/** Zeile, die zu einer eigenen Seite führt. */
-@Composable
-private fun LinkRow(title: String, detail: String, icon: ImageVector, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().pressable(onClick), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-        Box(Modifier.size(36.dp).background(AppColors.gradient(AppColors.cobalt), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = AppColors.onAccent, modifier = Modifier.size(20.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-            Text(detail, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
-        }
-        Icon(Icons.Filled.ChevronRight, null, tint = AppColors.textTertiary)
     }
 }
 
@@ -710,7 +606,7 @@ private fun NavigatePage(resort: Resort, undriven: Set<String>) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                     for (hours in 1..3) SecondaryButton("$hours h", Modifier.weight(1f)) { if (!planning) planTour(hours) }
                 }
-                Text("Reine Fahrzeit, ohne Anstehen. Nur offene Pisten, passend zum Können oben, und so, dass du danach noch heimkommst.", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
+                Text("Reine Fahrzeit, ohne Anstehen", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary)
             }
             if (query.isEmpty() && recent.isNotEmpty()) {
                 SectionTitle("Zuletzt")
@@ -838,7 +734,6 @@ private fun StartMapPicker(resort: Resort, onDismiss: () -> Unit, onChoose: (Nav
                             Modifier.fillMaxWidth(), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary, textAlign = TextAlign.Center,
                         )
                         if (origin != null) PrimaryButton("Hier starten", icon = Icons.Filled.Place) { onChoose(origin) }
-                        Text(com.greg.skitracker.core.map.MapStyle.SHORT_ATTRIBUTION, style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary, maxLines = 1)
                     }
                 }
             }

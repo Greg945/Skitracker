@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -325,6 +327,24 @@ fun SegmentTimeline(segments: List<Segment>, modifier: Modifier = Modifier) {
             val w = (s.duration / total).toFloat()
             if (w > 0f) Box(Modifier.weight(w).height(12.dp).background(s.kind.color))
         }
+    }
+}
+
+/** Zeile einer Gruppe, die zu einer eigenen Seite führt. [detail] nur für einen Zustand („Aus“), nie als Erklärung des Titels. */
+@Composable
+fun LinkRow(title: String, icon: ImageVector, detail: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+    ) {
+        Box(Modifier.size(36.dp).background(AppColors.gradient(AppColors.cobalt), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = AppColors.onAccent, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
+            detail?.let { Text(it, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textSecondary) }
+        }
+        Icon(Icons.Filled.ChevronRight, null, tint = AppColors.textTertiary)
     }
 }
 

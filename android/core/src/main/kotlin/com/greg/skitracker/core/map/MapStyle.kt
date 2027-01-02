@@ -38,8 +38,6 @@ fun json(value: Any?): JsonElement = when (value) {
 object MapStyle {
     val fonts = listOf("NotoSansRegular", "NotoSansMedium", "NotoSansItalic")
     const val ONLINE_TILE_JSON = "https://tiles.openfreemap.org/planet"
-    /** Kurz an der Karte; ausführlich in den Einstellungen unter „Quellen und Lizenzen“. */
-    const val SHORT_ATTRIBUTION = "© OpenStreetMap · OpenSkiMap"
     const val ONLINE_ATTRIBUTION = "Online-Karte: OpenFreeMap © OpenMapTiles, Daten © OpenStreetMap-Mitwirkende"
 
     /** Quellen, die zur Laufzeit befüllt werden. */
@@ -57,11 +55,17 @@ object MapStyle {
     const val FRIENDS_SOURCE = "friends"
     const val PLACES_SOURCE = "places-pins"
 
+    /**
+     * Die graue Bergkarte des Skigebiets: ein Bild mit weichem Rand (`ios/Tools/make_hillshade.py`). Ein Bild und keine Kacheln, damit
+     * sie ganz da ist oder gar nicht und außerhalb des Skigebiets nie auftaucht. [corners]: oben links, im Uhrzeigersinn, je [Länge, Breite].
+     */
+    data class Hillshade(val url: String, val corners: List<List<Double>>)
+
     /** Eine Offline-Basiskarte (Protomaps-Schema). `url` z. B. `file:///…/ischgl.basemap.pmtiles`. */
     data class Basemap(val id: String, val url: String, val minzoom: Double, val detailMaxzoom: Double?)
 
     /**
-     * Vollständiger Stil. `world`, `alps`, `terrain` dürfen fehlen. `glyphs`: Ordner-URL ohne Schrägstrich am Ende,
+     * Vollständiger Stil. `world`, `alps`, `hillshade` dürfen fehlen. `glyphs`: Ordner-URL ohne Schrägstrich am Ende,
      * darin `<Schrift>/<Bereich>.pbf`.
      */
     fun build(
@@ -69,7 +73,7 @@ object MapStyle {
         resortBasemap: String?,
         world: String?,
         alps: String?,
-        terrain: String?,
+        hillshade: Hillshade?,
         glyphs: String,
         online: Boolean,
     ): String {
@@ -77,7 +81,7 @@ object MapStyle {
         if (world != null) basemaps += Basemap("world", world, 0.0, if (online) 7.0 else null)
         if (alps != null) basemaps += Basemap("alps", alps, 5.5, if (online) 9.0 else null)
         if (resortBasemap != null) basemaps += Basemap("basemap", resortBasemap, if (basemaps.isEmpty()) 0.0 else 8.0, null)
-        val style = makeStyle(basemaps, if (online) ONLINE_TILE_JSON else null, terrain, glyphs)
+        val style = makeStyle(basemaps, if (online) ONLINE_TILE_JSON else null, hillshade, glyphs)
         @Suppress("UNCHECKED_CAST")
         val sources = style["sources"] as MutableMap<String, Any?>
         @Suppress("UNCHECKED_CAST")
@@ -87,7 +91,7 @@ object MapStyle {
         return json(style).toString()
     }
 
-    fun makeStyle(basemaps: List<Basemap>, online: String?, terrain: String?, glyphs: String): MutableMap<String, Any?> {
+    fun makeStyle(basemaps: List<Basemap>, online: String?, hillshade: Hillshade?, glyphs: String): MutableMap<String, Any?> {
         val sources = mutableMapOf<String, Any?>()
         val layers = mutableListOf<Any?>(
             mapOf("id" to "background", "type" to "background", "paint" to mapOf("background-color" to "#f3f4fa")),
@@ -100,21 +104,16 @@ object MapStyle {
                 sources["online"] = mapOf("type" to "vector", "url" to online)
                 layers.addAll(onlineLayers("online"))
             }
-            layers.addAll(protomapsLayers(b, if (b.id == "basemap") terrain else null))
+            layers.addAll(protomapsLayers(b, b.id == "basemap" && hillshade != null, isLowest = b == basemaps.first()))
         }
-        if (terrain != null) {
-            sources["terrain"] = mapOf(
-                "type" to "raster-dem", "url" to "pmtiles://$terrain", "encoding" to "terrarium",
-                "tileSize" to 512, "attribution" to "© Mapterhorn",
-            )
-        }
+        if (hillshade != null) sources["hillshade"] = mapOf("type" to "image", "url" to hillshade.url, "coordinates" to hillshade.corners)
         return mutableMapOf(
             "version" to 8, "name" to "Skitracker", "glyphs" to "$glyphs/{fontstack}/{range}.pbf",
             "sources" to sources, "layers" to layers,
         )
     }
 
-    private fun protomapsLayers(b: Basemap, terrain: String?): List<Any?> {
+    private fun protomapsLayers(b: Basemap, hillshade: Boolean, isLowest: Boolean): List<Any?> {
         val src = b.id
         fun scoped(layer: Map<String, Any?>, detail: Boolean = false): Map<String, Any?> {
             val l = layer.toMutableMap()
@@ -125,28 +124,31 @@ object MapStyle {
                 val own = (layer["maxzoom"] as? Number)?.toDouble()
                 l["maxzoom"] = if (own != null) minOf(own, b.detailMaxzoom) else b.detailMaxzoom
             }
+            // Grobe Straßen und Grenzen lägen sonst sichtbar neben den genauen des Skigebiets.
+            if (detail && b.detailMaxzoom == null && src != "basemap" && layer["type"] == "line") l["maxzoom"] = 10
             return l
         }
         val layers = mutableListOf<Any?>()
-        layers.addAll(listOf(
-            fill("earth", "earth", "#f6f7fb"),
+        layers.addAll(listOfNotNull(
+            // Das Skigebiets-Paket hat keine Wälder: Eine eigene Grundfläche wäre ein weißes Rechteck in der Karte darunter.
+            if (src == "basemap" && !isLowest) null else fill("earth", "earth", "#f6f7fb"),
             fill("landcover-forest", "landcover", "#c9dfc5", filter = listOf("==", listOf("get", "kind"), "forest")),
             fill("landcover-scrub", "landcover", "#dde9d4",
                 filter = listOf("in", listOf("get", "kind"), listOf("literal", listOf("scrub", "grassland")))),
             fill("landcover-glacier", "landcover", "#eef6fb", filter = listOf("==", listOf("get", "kind"), "glacier")),
             fill("landcover-barren", "landcover", "#ebe8e3", filter = listOf("==", listOf("get", "kind"), "barren")),
-            fill("landuse", "landuse", "#ece9e4", opacity = 0.6),
-            fill("water", "water", "#a7cbe8"),
+            fill("landuse", "landuse", "#ece9e4", opacity = 0.6,
+                filter = listOf("in", listOf("get", "kind"), listOf("literal", listOf("residential", "commercial", "industrial", "school", "hospital")))),
         ).map { scoped(it) })
-        if (terrain != null) {
-            layers += mapOf(
-                "id" to "hillshade", "type" to "hillshade", "source" to "terrain",
-                "paint" to mapOf(
-                    "hillshade-exaggeration" to 0.55, "hillshade-shadow-color" to "#5b6573",
-                    "hillshade-highlight-color" to "#ffffff", "hillshade-accent-color" to "#8a96a3",
-                ),
-            )
-        }
+        // Weit herausgezoomt wäre das Bild nur noch ein grauer Fleck.
+        if (hillshade) layers += mapOf(
+            "id" to "hillshade", "type" to "raster", "source" to "hillshade", "minzoom" to 8,
+            "paint" to mapOf("raster-opacity" to listOf("interpolate", listOf("linear"), listOf("zoom"), 8, 0, 9.5, 1), "raster-fade-duration" to 0),
+        )
+        // Flüsse sind Linien: als Fläche gefüllt ergäben sie breite blaue Keile.
+        layers += scoped(fill("water", "water", "#a7cbe8", filter = listOf("==", listOf("geometry-type"), "Polygon")))
+        layers += scoped(line("rivers", source = "water", filter = listOf("==", listOf("geometry-type"), "LineString"),
+            color = "#a7cbe8", width = listOf("interpolate", listOf("linear"), listOf("zoom"), 8, 0.5, 11, 1, 16, 4)), detail = true)
         layers += scoped(fill("buildings", "buildings", "#d6d2cc", minzoom = 14.0))
         val halo = { color: String, width: Double ->
             mapOf("text-color" to color, "text-halo-color" to "#ffffff", "text-halo-width" to width)

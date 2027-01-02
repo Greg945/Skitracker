@@ -17,6 +17,7 @@ sealed interface Screen {
     data class RunDetail(val dayID: String, val segmentIndex: Int) : Screen
     data class Element(val groupKey: String) : Screen
     data object Settings : Screen
+    data object Tools : Screen
     data object PisteCollection : Screen
     data object WaitTimes : Screen
     data object LearnSnowboard : Screen

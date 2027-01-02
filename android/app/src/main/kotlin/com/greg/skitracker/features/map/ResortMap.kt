@@ -93,6 +93,8 @@ fun ResortMap(
     onTap: ((GeoPoint) -> Unit)? = null,
     /** Kompass oben rechts, sobald die Karte gedreht ist. */
     showsCompass: Boolean = true,
+    /** Liegen oben Knöpfe über der Karte: So weit reichen sie herunter (Pixel), der Kompass steht darunter. */
+    compassTop: Int = 0,
     /** false: Die Karte bleibt fertig geladen, ist aber versteckt und angehalten (kein Standort, kein Zeichnen, keine Tipps). */
     active: Boolean = true,
 ) {
@@ -184,6 +186,7 @@ fun ResortMap(
                 holder.markerLabel = markerLabel
                 holder.overlays = overlays
                 holder.showsCompass = showsCompass
+                holder.compassTop = compassTop
                 holder.setStyle(styleJson)
                 holder.refresh()
             },
@@ -250,6 +253,14 @@ private class MapHolder(val resort: Resort) {
     var onTap: ((GeoPoint) -> Unit)? = null
     var showsCompass = true
         set(value) { field = value; map?.uiSettings?.isCompassEnabled = value }
+    var compassTop = 0
+        set(value) { if (field != value) { field = value; placeCompass() } }
+
+    private fun placeCompass() {
+        val density = view?.resources?.displayMetrics?.density ?: return
+        map?.uiSettings?.setCompassMargins(0, compassTop + (8 * density).toInt(), (16 * density).toInt(), 0)
+    }
+
     private var pins = PlacePins.NONE
     private var shownPlace: String? = null
     var onFollowChange: (FollowMode) -> Unit = {}
@@ -267,6 +278,8 @@ private class MapHolder(val resort: Resort) {
         m.uiSettings.isLogoEnabled = false
         m.uiSettings.isAttributionEnabled = false
         m.uiSettings.isCompassEnabled = showsCompass
+        view?.context?.let { m.uiSettings.setCompassImage(CompassImage.drawable(it)) }
+        placeCompass()
         m.setMinZoomPreference(1.0)
         m.setMaxZoomPreference(17.5)
         m.cameraPosition = CameraPosition.Builder()

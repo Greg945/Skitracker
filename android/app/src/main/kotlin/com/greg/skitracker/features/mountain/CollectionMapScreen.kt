@@ -64,7 +64,6 @@ fun CollectionMapScreen() {
                             fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AppColors.textPrimary,
                         )
                     }
-                    Text(resort.manifest.attribution, fontSize = 11.sp, color = AppColors.textTertiary)
                 }
             }
             ElementSheet(element, { element = null; marker = null }) { marker = it }

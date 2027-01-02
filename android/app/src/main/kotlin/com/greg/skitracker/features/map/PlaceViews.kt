@@ -192,6 +192,31 @@ internal object PlaceImages {
 }
 
 /** Kegel für die Blickrichtung: 70° breit, zeigt nach oben, die Spitze in der Bildmitte (dort sitzt der Standort-Punkt). */
+/** Kompass der Karte im Stil der Knöpfe: weiße Scheibe mit Tinte-Rand, rote Nadel nach Norden. MapLibre dreht das Bild. */
+internal object CompassImage {
+    fun drawable(context: Context): android.graphics.drawable.Drawable {
+        val d = context.resources.displayMetrics.density
+        val size = 44 * d
+        val bitmap = Bitmap.createBitmap(size.toInt(), size.toInt(), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val c = size / 2
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = AppColors.surface.toArgb()
+        canvas.drawCircle(c, c, c - d, paint)
+        fun needle(tip: Float, color: Color) {
+            paint.color = color.toArgb()
+            canvas.drawPath(android.graphics.Path().apply { moveTo(c, tip); lineTo(c + 5 * d, c); lineTo(c - 5 * d, c); close() }, paint)
+        }
+        needle(c - 13 * d, AppColors.danger)
+        needle(c + 13 * d, AppColors.ink)
+        paint.color = AppColors.outline.toArgb()
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 1.5f * d
+        canvas.drawCircle(c, c, c - d, paint)
+        return android.graphics.drawable.BitmapDrawable(context.resources, bitmap)
+    }
+}
+
 internal object MeCone {
     const val RADIUS = 34f
     const val SWEEP = 70f

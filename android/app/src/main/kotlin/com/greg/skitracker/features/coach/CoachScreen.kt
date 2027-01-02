@@ -65,7 +65,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Berg → Übersicht → KI-Technikanalyse: Einer filmt, einer fährt, Gemini vergleicht Video und Messwerte. */
+/** Heute → Tools → KI-Technikanalyse: Einer filmt, einer fährt, Gemini vergleicht Video und Messwerte. */
 @Composable
 fun CoachScreen() {
     val c = LocalContext.current.container

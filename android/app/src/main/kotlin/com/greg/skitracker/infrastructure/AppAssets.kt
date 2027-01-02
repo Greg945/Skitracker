@@ -11,6 +11,11 @@ import com.greg.skitracker.core.replay.ReplayParser
 import com.greg.skitracker.core.sensors.ImuFileCodec
 import com.greg.skitracker.core.resort.ResortParser
 import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Mitgelieferte Daten aus `ios/Skitracker/Resources` (als Assets eingebunden): Skigebiets-Pakete,
@@ -64,6 +69,7 @@ class AppAssets(private val context: Context) {
     private val mapDir = File(context.filesDir, "MapAssets")
 
     /** Kopiert eine Asset-Datei einmalig in den App-Speicher (MapLibre liest PMTiles nur von Dateien). */
+    @Synchronized   // Zwei Karten beim ersten Start schrieben sonst in dieselbe Datei, und sie bliebe kaputt.
     private fun copy(assetPath: String, target: File = File(mapDir, assetPath.substringAfterLast('/'))): File {
         if (target.exists() && target.length() > 0) return target
         target.parentFile?.mkdirs()
@@ -94,11 +100,19 @@ class AppAssets(private val context: Context) {
             resortBasemap = url(id?.let { copyIfPresent("Resorts/$it/$it.basemap.pmtiles") }),
             world = url(copyIfPresent("Map/world.basemap.pmtiles")),
             alps = url(copyIfPresent("Map/alps.basemap.pmtiles")),
-            terrain = url(id?.let { copyIfPresent("Resorts/$it/$it.terrain.pmtiles") }),
+            hillshade = id?.let(::hillshade),
             glyphs = "file://" + glyphDir.absolutePath,
             online = online,
         )
     }
+
+    private fun hillshade(id: String): MapStyle.Hillshade? = runCatching {
+        // Bis 5.09 lag hier das Höhenmodell für die Karte, 4 MB, die niemand mehr liest.
+        File(mapDir, "$id.terrain.pmtiles").delete()
+        val corners = Json.parseToJsonElement(text("Resorts/$id/$id.hillshade.json")).jsonObject.getValue("coordinates").jsonArray
+            .map { c -> c.jsonArray.map { it.jsonPrimitive.double } }
+        MapStyle.Hillshade("file://" + copy("Resorts/$id/$id.hillshade.webp").absolutePath, corners)
+    }.getOrNull()
 
     // Replays
 

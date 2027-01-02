@@ -1,5 +1,7 @@
 package com.greg.skitracker.features.history
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.heightIn
 import com.greg.skitracker.core.analysis.DayJumps
 import androidx.compose.animation.core.Spring
@@ -197,6 +199,7 @@ fun DayDetailScreen(dayID: String) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val full = maxHeight
+        var headerHeight by remember { mutableIntStateOf(0) }
         // Karte
         if (resort != null && data != null && data.points.size >= 2) {
             val highlight = selectedRun?.let { runs.getOrNull(it) }?.let { it.startIndex..it.endIndex }
@@ -212,12 +215,13 @@ fun DayDetailScreen(dayID: String) {
                     highlight = remember(element, resort) { element?.let { com.greg.skitracker.core.map.MapHighlight.of(it, resort) } },
                 ),
                 onSelect = { element = selectionKey(it) },
+                compassTop = headerHeight,
             )
         } else {
             AlpineScene(Modifier.fillMaxSize(), showRun = true, fadeToPage = false)
         }
         // Kopf über der Karte
-        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Spacing.m, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Column(Modifier.fillMaxWidth().onSizeChanged { headerHeight = it.height }.statusBarsPadding().padding(horizontal = Spacing.m, vertical = Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Zurück", { nav.pop() }, size = 40.dp)
                 Spacer(Modifier.weight(1f))

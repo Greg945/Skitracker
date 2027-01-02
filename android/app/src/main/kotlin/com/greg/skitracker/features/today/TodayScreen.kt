@@ -7,6 +7,9 @@ import com.greg.skitracker.app.AppRouter
 import com.greg.skitracker.designsystem.Sticker
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material.icons.filled.Science
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.Info
@@ -106,7 +109,6 @@ import com.greg.skitracker.app.MainActivity
 import com.greg.skitracker.app.Screen
 import com.greg.skitracker.app.container
 import com.greg.skitracker.app.navigator
-import com.greg.skitracker.core.map.MapStyle
 import com.greg.skitracker.core.map.MapTrack
 import com.greg.skitracker.core.matching.MapSelection
 import com.greg.skitracker.core.power.AutoStopRule
@@ -169,6 +171,8 @@ fun TodayScreen() {
     // Pistenplan: Zähler rückt den eigenen Standort in die Mitte; den Knopf gibt es nur, wenn man auf dem Plan ist.
     var planCenter by remember { mutableStateOf(0) }
     var isOnPlan by remember { mutableStateOf(false) }
+    // So weit reichen Knöpfe und Navigation oben herunter, der Kompass der Karte steht darunter.
+    var topHeight by remember { mutableIntStateOf(0) }
     val finishing by c.isFinishing.collectAsState()
     var boardPage by rememberSaveable { mutableStateOf(BoardPage.LIVE) }
     var selectedRun by remember { mutableStateOf<Int?>(null) }
@@ -245,7 +249,7 @@ fun TodayScreen() {
         c.places.filter { (it.kind == ResortPlace.Kind.HUT && source.mapHuts) || (it.kind == ResortPlace.Kind.TOILET && source.mapToilets) }
     }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Griff, Knopf, Quellenangabe und obere Leiste: So viel braucht die Tafel außer ihrem Inhalt.
+        // Griff, Knopf und obere Leiste: So viel braucht die Tafel außer ihrem Inhalt.
         val contentMax = (maxHeight - 250.dp).coerceAtLeast(120.dp)
         val resort = c.defaultResort
         val full = c.router.fullscreen
@@ -261,7 +265,7 @@ fun TodayScreen() {
                 overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins, sun = sunOverlay, faded = faded, places = places, highlight = highlight),
                 onSelect = { sel -> element = selectionKey(sel) },
                 onPlace = { element = it.key },
-                showsCompass = !full,
+                showsCompass = !full, compassTop = topHeight,
             ))
         } else {
             Box(Modifier.fillMaxSize().background(AppColors.skyLow))
@@ -284,7 +288,7 @@ fun TodayScreen() {
         }
 
         // Obere Leiste, darunter die Führung der Navigation. Das ausgefahrene Kartenmenü liegt darüber.
-        Column(Modifier.fillMaxWidth().zIndex(if (menuOpen) 1f else 0f).statusBarsPadding()) {
+        Column(Modifier.fillMaxWidth().zIndex(if (menuOpen) 1f else 0f).onSizeChanged { topHeight = it.height }.statusBarsPadding()) {
         // Feste Höhe: Ohne Zahnrad (Blatt offen) rutscht darunter nichts hoch.
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.l).padding(top = Spacing.s).heightIn(min = 44.dp + Sticker.offset), verticalAlignment = Alignment.CenterVertically) {
             if (resort != null) Box(Modifier.width(250.dp).background(AppColors.surface, CircleShape).border(Sticker.border, AppColors.outline, CircleShape)) {
@@ -297,7 +301,8 @@ fun TodayScreen() {
             RoundIconButton(Icons.Filled.LocalHospital, "Notfall", { nav.push(Screen.Emergency) }, tint = AppColors.danger)
             Column(Modifier.weight(1f).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 live.poorReception?.let { FrostChip("GPS ±${Format.distance(it)}", Icons.Filled.GpsFixed) }
-                weather?.let { FrostChip("${it.summit.current.temperature.roundToInt()}° am Berg", Icons.Filled.Thermostat) }
+                // Vor dem Start steht das Wetter schon auf der Tafel.
+                if (live.isRecording) weather?.let { FrostChip("${it.summit.current.temperature.roundToInt()}° am Berg", Icons.Filled.Thermostat) }
                 if (resort != null) SunChip()
             }
             // Alles, was die Karte kann, hinter einem Knopf. Auf dem Pistenplan nur, was es dort gibt.
@@ -410,7 +415,7 @@ fun TodayScreen() {
                                         BoardPage.TECHNIQUE -> TechniqueContent(live, c.recordingPower(power).usesMotionSensors)
                                     }
                                 }
-                                else -> IdleContent(source.replayFileName, c.defaultResort?.manifest?.name, c.weather.isAvailable)
+                                else -> IdleContent(c.weather.isAvailable)
                             }
                         }
                     }
@@ -419,12 +424,6 @@ fun TodayScreen() {
                     Box(Modifier.heightIn(max = if (expanded) minOf(contentMax, 460.dp) else contentMax)
                         .verticalScroll(scroll, enabled = expanded || scroll.maxValue in 1 until Int.MAX_VALUE)) { content() }
                     Controls(live, expanded, { expanded = !expanded }, { confirmStop = true })
-                }
-                resort?.let {
-                    Text(
-                        MapStyle.SHORT_ATTRIBUTION,   // ausführlich unter „Quellen und Lizenzen“
-                        style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary, maxLines = 1,
-                    )
                 }
             }
         }
@@ -561,7 +560,10 @@ private fun information(live: TrackingSession.Live, walkingSetting: Boolean): Li
         }
     }
     if (if (live.isRecording) live.mode == TrackingMode.WALKING_TEST else walkingSetting) {
-        notes += { Banner("Testmodus Gehen: Gehen zählt als Abfahrt, bergauf als Lift", AppColors.accent, Icons.Filled.DirectionsWalk) }
+        notes += { Banner("Testmodus Gehen ist an", AppColors.accent, Icons.Filled.DirectionsWalk) }
+    }
+    source.replayFileName?.takeIf { !live.isRecording }?.let { name ->
+        notes += { Banner("Testmodus: Replay „$name“", AppColors.accent, Icons.Filled.Science) }
     }
     live.savingReason?.let { r ->
         notes += {
@@ -589,15 +591,7 @@ private fun information(live: TrackingSession.Live, walkingSetting: Boolean): Li
 }
 
 @Composable
-private fun IdleContent(replay: String?, resortName: String?, weatherAvailable: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-        Text("Bereit für die Piste", style = AppText.title, color = AppColors.textPrimary)
-        Text(
-            if (replay != null) "Testmodus: Replay „$replay“ statt echter Sensoren"
-            else "${resortName ?: "Skigebiet"} · läuft im Hintergrund weiter, auch gesperrt",
-            fontSize = 15.sp, color = AppColors.textSecondary,
-        )
-    }
+private fun IdleContent(weatherAvailable: Boolean) {
     if (weatherAvailable) WeatherStrip()
     val friends = rememberFriendPins(onMountain = true)
     for (friend in friends.take(2)) FriendOnMountainRow(friend)
@@ -633,7 +627,8 @@ fun MaximumTodayToggle() {
         Icon(Icons.Filled.GpsFixed, null, tint = AppColors.ink, modifier = Modifier.size(18.dp))
         Column(Modifier.weight(1f)) {
             Text("Maximal für heute", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-            Text(if (band) "Fest an, solange das Huawei Band als Sensor läuft" else if (on) "Höchste Genauigkeit bis zum Ende des Skitags" else "Profil „${power.profile.title}“", fontSize = 12.sp, color = AppColors.textSecondary)
+            val state = if (band) "Fest an, solange das Huawei Band als Sensor läuft" else if (on) null else "Profil „${power.profile.title}“"
+            state?.let { Text(it, fontSize = 12.sp, color = AppColors.textSecondary) }
         }
         Switch(on, { v ->
             c.settings.updatePower { it.copy(maximumForDay = if (v) PowerSettings.nowSeconds() else null) }
@@ -883,13 +878,17 @@ private fun Controls(live: TrackingSession.Live, expanded: Boolean, toggleExpand
     val finishing by context.container.isFinishing.collectAsState()
     if (finishing) return Busy("Wird ausgewertet …")
     when (live.state) {
-        TrackingSession.State.IDLE -> PrimaryButton("Skitag starten", icon = Icons.Filled.PlayArrow) {
-            (context as? MainActivity)?.requestStart() ?: context.container.startDay()
+        TrackingSession.State.IDLE -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+            PrimaryButton("Skitag starten", Modifier.weight(1f), icon = Icons.Filled.PlayArrow) {
+                (context as? MainActivity)?.requestStart() ?: context.container.startDay()
+            }
+            ToolsButton()
         }
         TrackingSession.State.STARTING -> Busy("Starte …")
-        TrackingSession.State.RECORDING -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m), verticalAlignment = Alignment.CenterVertically) {
+        TrackingSession.State.RECORDING -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
             RoundIconButton(if (expanded) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess, if (expanded) "Weniger anzeigen" else "Mehr anzeigen", toggleExpanded)
             SecondaryButton("Skitag beenden", Modifier.weight(1f), icon = Icons.Filled.Stop, tint = AppColors.danger, onClick = stop)
+            ToolsButton()
         }
     }
 }

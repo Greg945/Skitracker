@@ -49,7 +49,7 @@ import com.greg.skitracker.designsystem.SectionTitle
 import com.greg.skitracker.designsystem.Spacing
 import com.greg.skitracker.designsystem.pressable
 
-/** Berg → Übersicht → „Snowboard lernen“: Snowboard für Leute, die noch nie gefahren sind. Übungen der Reihe nach, dazu Wissen zum Nachlesen. */
+/** Heute → Tools → „Snowboard lernen“: Snowboard für Leute, die noch nie gefahren sind. Übungen der Reihe nach, dazu Wissen zum Nachlesen. */
 @Composable
 fun LearnScreen() {
     val c = LocalContext.current.container

@@ -109,7 +109,7 @@ private val chestColor = Color(0xFF2A6FDB)
 private val legColor = Color(0xFFE35D00)
 
 /**
- * Berg → Übersicht → Huawei Band, mit zwei Modi. Anzeige: Das Band am Handgelenk zeigt die Live-Werte. Sensor (Band-Test): Handy (Brust)
+ * Heute → Tools → Huawei Band, mit zwei Modi. Anzeige: Das Band am Handgelenk zeigt die Live-Werte. Sensor (Band-Test): Handy (Brust)
  * und Band (Bein) gleichzeitig aufzeichnen und prüfen, was die Daten taugen. Die normale Auswertung der Skitage nutzt nichts davon.
  */
 @Composable

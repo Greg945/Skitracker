@@ -109,6 +109,7 @@ fun RootScreen(navigator: Navigator = remember { Navigator() }) {
                     is Screen.RunDetail -> RunDetailScreen(top.dayID, top.segmentIndex)
                     is Screen.Element -> ElementDetailScreen(top.groupKey)
                     Screen.Settings -> SettingsScreen()
+                    Screen.Tools -> com.greg.skitracker.features.today.ToolsScreen()
                     Screen.PisteCollection -> PisteCollectionScreen()
                     Screen.WaitTimes -> WaitTimesScreen()
                     Screen.Restaurants -> com.greg.skitracker.features.restaurants.RestaurantsScreen()

@@ -50,7 +50,7 @@ import com.greg.skitracker.designsystem.AppColors
 import com.greg.skitracker.designsystem.Banner
 import com.greg.skitracker.designsystem.Format
 import com.greg.skitracker.designsystem.Radius
-import com.greg.skitracker.designsystem.SectionTitle
+import androidx.compose.material3.HorizontalDivider
 import com.greg.skitracker.designsystem.Spacing
 import java.time.Instant
 import java.time.ZoneId
@@ -104,11 +104,11 @@ fun WeatherStrip() {
 private fun StripPlace(p: ResortWeather.Place, modifier: Modifier) {
     val symbol = WeatherCode.symbol(p.current.code)
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
-        Icon(symbol.icon(), null, Modifier.size(26.dp), tint = symbol.tint())
+        Icon(symbol.icon(), WeatherCode.title(p.current.code), Modifier.size(26.dp), tint = symbol.tint())
         Column {
             Text("${p.current.temperature.roundToInt()}° · ${p.name}", fontWeight = FontWeight.Medium, color = AppColors.textPrimary, maxLines = 1)
             Text(
-                "${WeatherCode.title(p.current.code)} · Wind ${p.current.wind.roundToInt()} km/h",
+                "Wind ${p.current.wind.roundToInt()} km/h",
                 style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary, maxLines = 1,
             )
         }
@@ -123,7 +123,6 @@ fun WeatherCard() {
     val error by c.weather.error.collectAsState()
     LaunchedEffect(Unit) { c.weather.refresh() }
     AppCard(radius = Radius.xl) {
-        SectionTitle("Wetter")
         val w = weather
         if (w == null) {
             Text(error ?: "Wird geladen …", style = MaterialTheme.typography.bodySmall, color = AppColors.textSecondary)
@@ -139,7 +138,7 @@ fun WeatherCard() {
         if (hours.size > 2) {   // am Abend bliebe eine einzelne Stunde übrig
             val first = hours.first()
             val today = Instant.ofEpochSecond(first.time.toLong()).atZone(ZoneId.systemDefault()).toLocalDate() == java.time.LocalDate.now()
-            Text(if (today) "Stunden am Berg" else "Morgen am Berg", style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary)
+            if (!today) Text("Morgen am Berg", style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary)
             HourStrip(hours)
             val sight = hours.mapNotNull { it.visibility }.minOrNull()
             val freezing = first.freezingLevel
@@ -152,11 +151,11 @@ fun WeatherCard() {
         }
         val days = w.summit.upcomingDays(System.currentTimeMillis() / 1000.0)
         if (days.isNotEmpty()) {
-            Text("Nächste Tage am Berg", style = MaterialTheme.typography.labelMedium, color = AppColors.textSecondary)
+            HorizontalDivider(Modifier.padding(vertical = Spacing.xs), color = AppColors.stroke)
             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 items(days.size) { i -> DayTile(days[i], isTrend = days[i].date >= w.fetched + (OpenMeteo.TREND_FROM - 1) * 86_400.0) }
             }
-            Text("Zum Wischen. Blasse Tage sind nur ein grober Trend.", style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary)
+            Text("Blass: nur ein grober Trend", style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary)
         }
         if (outlook == null) days.firstOrNull()?.let { WeatherCode.hint(it) }?.let { Banner(it, icon = Icons.Filled.Warning) }
         Text("Stand ${Format.time(w.fetched)} · ${OpenMeteo.SHORT_ATTRIBUTION}", style = MaterialTheme.typography.labelSmall, color = AppColors.textTertiary)

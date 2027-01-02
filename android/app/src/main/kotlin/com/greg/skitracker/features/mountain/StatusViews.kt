@@ -195,7 +195,7 @@ private fun ClosedListDialog(resort: Resort, s: ResortStatus, onDismiss: () -> U
     )
 }
 
-/** Lawinenstufe mit Quelle (CC BY 4.0). */
+/** Lawinenstufe; die Quelle (CC BY 4.0) steht unter „Quellen und Lizenzen“. */
 @Composable
 fun AvalancheRow() {
     val c = LocalContext.current.container
@@ -210,7 +210,7 @@ fun AvalancheRow() {
             }
             Column(Modifier.weight(1f)) {
                 Text("Lawinen: ${b.text}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = AppColors.textPrimary)
-                Text("Wichtig für Skirouten und abseits der Pisten. ${b.region}, ${AvalancheBulletin.ATTRIBUTION}", fontSize = 12.sp, color = AppColors.textSecondary)
+                Text(b.region, fontSize = 12.sp, color = AppColors.textSecondary)
             }
             Icon(Icons.Filled.OpenInBrowser, null, tint = AppColors.textTertiary, modifier = Modifier.size(16.dp))
         }
@@ -253,7 +253,7 @@ fun WayHomeRow() {
                             else -> "Spätestens ${StatusText.clockOf(info.latest)} los nach ${info.base.title}"
                         }
                         val source = if (info.isLive) "Betriebszeiten von heute" else "übliche Betriebszeiten"
-                        val detail = info.lift?.let { "Sonst schließt $it. Mit Reserve gerechnet, $source." } ?: "Pisten bis etwa 17 Uhr, danach wird präpariert."
+                        val detail = info.lift?.let { "Sonst schließt $it ($source)" } ?: "Pisten bis etwa 17 Uhr, danach wird präpariert."
                         Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (info.lift != null && left < 30 * 60) AppColors.danger else AppColors.textPrimary)
                         Text(detail, fontSize = 12.sp, color = AppColors.textSecondary)
                     } else {

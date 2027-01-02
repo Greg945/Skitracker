@@ -77,6 +77,9 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
 - 1.1.2027: **5.08 (Build 157): Webcams, Wetter für zehn Tage, Zeitvergleich mit Freunden, Fotos am Skitag** (`../docs/features/webcams.md`, `weather.md`, `friend-times.md`,
   `day-photos.md`, auf beiden Apps gleichzeitig, Gregs Wunsch). `PisteTimeStore` und `DayPhotos` hängen an `SkitrackerApp`; Bestzeiten
   reisen in `RatingBook.times`. Noch nicht am Gerät: Kamera, Foto-Auswahl, Webcam-Links.
+- 2.1.2027: **5.10 (Build 159): Oberfläche aufgeräumt** (Gregs Wunsch, gleichzeitig mit iOS, `../docs/features/map.md`). Bergschattierung ist ein Bild (`MapStyle.Hillshade`) statt
+  Höhenkacheln, Kompass über `compassTop` unter den Knöpfen, `features/today/ToolsScreen.kt` mit dem Knopf „Tools“, Berg → Übersicht wie auf iOS. `LinkRow` liegt im Designsystem;
+  `detail` nur für einen Zustand. Kartenquellen nur noch in den Einstellungen.
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 

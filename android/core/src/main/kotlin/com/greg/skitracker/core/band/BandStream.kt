@@ -12,7 +12,7 @@ import java.io.File
 
 /**
  * Bewegungsdaten eines Huawei Band 8, wie sie die App „Gadgetbridge IMU“ auf demselben Handy über TCP ausgibt (JSON-Zeilen).
- * Nur für den Band-Test unter Berg → Übersicht → Huawei Band, siehe docs/features/band-test.md.
+ * Nur für den Band-Test unter Heute → Tools → Huawei Band, siehe docs/features/band-test.md.
  */
 object BandSensor {
     const val ACCELERATION = 33

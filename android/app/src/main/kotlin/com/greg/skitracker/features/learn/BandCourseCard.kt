@@ -55,10 +55,7 @@ internal fun BandCourseCard(drill: Drill? = null) {
     val on = source.bandCourse
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-            Column(Modifier.weight(1f)) {
-                Text("Übungen auf dem Band", style = AppText.headline, color = AppColors.textPrimary)
-                if (!on) Text("Das Huawei Band zeigt die Animation als Zifferblatt.", fontSize = 13.sp, color = AppColors.textSecondary)
-            }
+            Text("Übungen auf dem Band", Modifier.weight(1f), style = AppText.headline, color = AppColors.textPrimary)
             Switch(
                 on, { service.setOn(it, drill) }, Modifier.semantics { contentDescription = "Übungen auf dem Band" }, enabled = installed || on,
                 colors = SwitchDefaults.colors(checkedTrackColor = AppColors.cobalt),

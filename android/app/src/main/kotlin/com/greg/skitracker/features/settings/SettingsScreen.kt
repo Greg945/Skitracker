@@ -374,6 +374,7 @@ private fun SourcesPage() {
         for (line in listOfNotNull(
             "Kartendaten © OpenStreetMap-Mitwirkende, aufbereitet von OpenSkiMap (ODbL).", c.defaultResort?.manifest?.attribution,
             com.greg.skitracker.core.map.MapStyle.ONLINE_ATTRIBUTION, "Gelände © Mapterhorn, Grundkarte Protomaps.",
+            "Pistenplan © Silvrettaseilbahn AG / Bergbahnen Samnaun, nur für private Nutzung",
         ).distinct()) SourceLine(line)
     }
     Group("Aktuelles") {

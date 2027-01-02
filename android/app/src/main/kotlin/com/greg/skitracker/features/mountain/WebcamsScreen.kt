@@ -53,7 +53,6 @@ fun WebcamsScreen() {
             Modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(horizontal = Spacing.l).padding(bottom = Spacing.xxl).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(Spacing.m),
         ) {
-            Text("Antippen öffnet die Kamera im Browser. Dafür brauchst du Internet.", fontSize = 13.sp, color = AppColors.textSecondary)
             AppCard(padding = Spacing.m) {
                 file?.webcams.orEmpty().forEachIndexed { i, cam ->
                     if (i > 0) HorizontalDivider(color = AppColors.field)

@@ -36,6 +36,7 @@ class MainMap {
         val onSelect: (MapSelection) -> Unit,
         val onPlace: (ResortPlace) -> Unit,
         val showsCompass: Boolean,
+        val compassTop: Int,
     )
 
     internal var content by mutableStateOf<Content?>(null)
@@ -69,6 +70,6 @@ fun MainMapLayer(map: MainMap, visible: Boolean, modifier: Modifier = Modifier) 
         }.fillMaxSize(),
         track = content.track, coveredBottom = 0.42f, follow = content.follow, onFollowChange = content.onFollowChange,
         marker = content.marker, overlays = content.overlays, onSelect = content.onSelect, onPlace = content.onPlace,
-        showsCompass = content.showsCompass, active = visible,
+        showsCompass = content.showsCompass, compassTop = content.compassTop, active = visible,
     )
 }

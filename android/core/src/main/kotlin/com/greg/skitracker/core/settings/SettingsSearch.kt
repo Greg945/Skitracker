@@ -22,7 +22,7 @@ enum class SettingsItem(val title: String, private val keywords: String, val pag
     MAP_ONLINE("Weltkarte online", "karte offline internet daten"),
     AUTO_BACKUP("Automatisches Backup", "backup sicherung downloads kopie"),
     BACKUP("Skitage sichern", "backup export import einspielen kopie sicherung wiederherstellen google drive gpx andere app slopes ski tracks übernehmen"),
-    // Stehen unter Berg → Übersicht, die Suche findet sie trotzdem
+    // Stehen unter Heute → Tools, die Suche findet sie trotzdem
     BAND("Huawei Band", "band-test anzeige handgelenk tempo armband uhr gadgetbridge schienbein zweiter sensor bewegung"),
     COACH("KI-Technikanalyse", "video filmen gemini helium schwung lehrer fehler tipps"),
     BAROMETER("Barometer benutzen", "entwickler höhe höhenmeter luftdruck gps sensor", developer = true),

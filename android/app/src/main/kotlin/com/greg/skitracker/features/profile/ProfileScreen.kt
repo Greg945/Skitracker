@@ -495,7 +495,6 @@ fun BadgesPage(totals: SeasonTotals?, technique: TechniqueTotals?) {
     PageScroll {
         AppCard(fill = AppColors.ink) {
             Text("Hol dir Gold", style = AppText.display, color = Color.White)
-            Text("Bronze, Silber und Gold für Pisten, Tempo, Sprünge und Technik", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.75f))
             for (pair in medals.chunked(2)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                     for (m in pair) MedalTile(m, Modifier.weight(1f))
