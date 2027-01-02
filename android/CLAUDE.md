@@ -82,6 +82,8 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
   `detail` nur für einen Zustand. Kartenquellen nur noch in den Einstellungen.
 - 2.1.2027: **5.11 (Build 160): Ferienwohnung und Busplan** (Gregs Wunsch, gleichzeitig mit iOS, `../docs/features/bus.md`). `HomeSettings` im `SettingsStore`, `BusPage`, `BusPlan` in `:core`.
   `SegmentTabs` ohne Symbole ab vier Tabs. Die echte Adresse der Wohnung nie ins Repo schreiben (öffentlich). Noch nicht am Gerät: Adresssuche, Marker, Tab „Bus“.
+- 2.1.2027: **5.12 (Build 161): Ferienwohnung auf der Karte setzen, ganze Fahrpläne** (Gregs Wunsch, gleichzeitig mit iOS, `../docs/features/bus.md`). `HomeMapPicker`, `BusTimetables`,
+  `BusPlan.timetable`, `ResortMap(area =)` für den ersten Ausschnitt. Noch nicht am Gerät.
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 

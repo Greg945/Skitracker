@@ -56,6 +56,33 @@ data class BusPlan(
         }.sortedWith(compareBy({ it.departure }, { it.arrival })).distinctBy { Triple(it.line, it.departure, it.arrival) }   // zwei Busse zur selben Minute = eine Zeile
     }
 
+    /** Ein Blatt des ganzen Fahrplans: je Halt eine Zeile, je Fahrt eine Spalte (Minute, null = hält dort nicht). */
+    data class Timetable(val stops: List<String>, val trips: List<List<Int?>>)
+
+    /** Alle Linien, in der Reihenfolge des Plans. */
+    val lines: List<String> get() = trips.map { it.line }.distinct()
+
+    /** Fahrten einer Linie in einer Richtung; [up] = taleinwärts (so stehen die Halte in [stops]). */
+    private fun trips(line: String, up: Boolean) = trips.filter { it.line == line && (it.calls.first()[0] < it.calls.last()[0]) == up }
+
+    /** Ort am Ende der Linie, z. B. „Galtür“. */
+    fun destination(line: String, up: Boolean): String =
+        trips(line, up).maxByOrNull { it.calls.size }?.let { stops[it.calls.last()[0]].name.takeWhile { c -> c != ' ' && c != '-' } }.orEmpty()
+
+    /** Der ganze Plan einer Linie für einen Tag. Die längste Fahrt gibt die Reihenfolge der Halte vor, alle anderen sind Teile davon. */
+    fun timetable(line: String, up: Boolean, date: LocalDate): Timetable {
+        val all = trips(line, up)
+        val longest = all.maxByOrNull { it.calls.size }
+        if (longest == null || !covers(date)) return Timetable(emptyList(), emptyList())
+        val day = ChronoUnit.DAYS.between(LocalDate.parse(start), date).toInt()
+        val offsets = longest.calls.associate { it[0] to it[1] }
+        // Kürzere Fahrten steigen später ein: sortiert wird, als führen alle ab dem ersten Halt.
+        val running = all.filter { services[it.service]?.getOrNull(day) == '1' }.sortedBy { it.calls[0][1] - (offsets[it.calls[0][0]] ?: 0) }
+        val served = running.flatMap { t -> t.calls.map { it[0] } }.toSet()
+        val order = longest.calls.map { it[0] }.filter { it in served }
+        return Timetable(order.map { stops[it].name }, running.map { t -> t.calls.associate { it[0] to it[1] }.let { times -> order.map { times[it] } } })
+    }
+
     /** Nächste Haltestelle zu einem Ort, höchstens [within] Meter entfernt. */
     fun nearestStop(point: GeoPoint, within: Double = 2000.0): Stop? =
         stops.mapNotNull { s -> s.point?.let { s to GeoMath.distance(point, it) } }.filter { it.second <= within }.minByOrNull { it.second }?.first

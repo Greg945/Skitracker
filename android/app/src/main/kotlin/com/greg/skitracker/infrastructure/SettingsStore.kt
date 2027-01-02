@@ -61,7 +61,7 @@ data class LearnSettings(
 /** Deine Ferienwohnung: Marker auf der Karte und Haltestelle im Busplan. Nur auf diesem Handy, nicht im Backup und nie an Freunde. */
 @Serializable
 data class HomeSettings(
-    /** So eingegeben, leer = über den Standort gesetzt. */
+    /** So eingegeben, leer = über den Standort oder auf der Karte gesetzt. */
     val address: String = "",
     val latitude: Double? = null,
     val longitude: Double? = null,

@@ -78,6 +78,8 @@ fun ResortMap(
     fitToTrack: Boolean = false,
     /** Anteil der Höhe, den eine Tafel unten verdeckt. Der erste Ausschnitt liegt darüber. */
     coveredBottom: Float = 0f,
+    /** Erster Ausschnitt um diese Punkte statt ums ganze Skigebiet. */
+    area: List<GeoPoint> = emptyList(),
     marker: GeoPoint? = null,
     /** Text an der Markierung, z. B. das Tempo an dieser Stelle. */
     markerLabel: String? = null,
@@ -110,6 +112,7 @@ fun ResortMap(
     holder.onSelect = onSelect
     holder.onPlace = onPlace
     holder.onTap = onTap
+    holder.area = area
     holder.onFollowChange = onFollowChange
 
     val me = if (follow != null && active) rememberMyLocation(context) else null
@@ -199,6 +202,7 @@ private class MapHolder(val resort: Resort) {
     var view: MapView? = null
     var map: MapLibreMap? = null
     var style: Style? = null
+    var area: List<GeoPoint> = emptyList()
 
     /** Sichtbar? Sonst versteckt und angehalten. */
     var active = true
@@ -445,6 +449,7 @@ private class MapHolder(val resort: Resort) {
         val points = when {
             fitToTrack -> if (t != null && t.points.size >= 2) (t.highlight ?: t.points.indices).mapNotNull { t.points.getOrNull(it)?.coordinate } else return
             overlays.highlight != null || follow != FollowMode.OFF -> return
+            area.isNotEmpty() -> area
             else -> resort.pistes.flatMap { it.line } + resort.lifts.flatMap { it.line }
         }
         didFit = true

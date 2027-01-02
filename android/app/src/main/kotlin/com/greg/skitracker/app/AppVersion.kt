@@ -8,8 +8,8 @@ package com.greg.skitracker.app
  * Bei JEDEM Commit unter android/ anpassen, dazu `DATE` und `changes`. Regeln: SYNC.md → „Versionsnummern“.
  */
 object AppVersion {
-    const val NUMBER = "5.11"
-    const val BUILD = 160
+    const val NUMBER = "5.12"
+    const val BUILD = 161
     /** Immer 0. Bis 143.20 zählte es reine Android-Änderungen; Etikett und `versionCode` brauchen die Stelle weiter. */
     const val PATCH = 0
     const val DATE = "2.1.2027"
@@ -32,6 +32,9 @@ object AppVersion {
 
     /** Was in dieser Version neu ist (kurz, für die Einstellungen). */
     val changes = listOf(
+        "5.12: Ferienwohnung auch als Punkt auf der Karte setzen: Profil → Ich → Ferienwohnung → „Auf der Karte wählen“",
+        "5.12: Im Tab „Bus“ lässt sich die Ferienwohnung als Start oder Ziel wählen und dort gleich eintragen",
+        "5.12: Neuer Knopf „Ganze Fahrpläne“ im Tab „Bus“: Skibus 12 und Linie 260 mit allen Haltestellen, auch ohne Internet",
         "5.11: Neuer Tab „Bus“ unter Berg: der ganze Winterfahrplan von Skibus 12 und Linie 260, mit dem nächsten Bus nach Hause, auch ohne Internet",
         "5.11: Ferienwohnung: Unter Profil → Ich die Adresse eintragen, dann steht sie als Marker auf der Karte und der Busplan nimmt die nächste Haltestelle. Die Adresse bleibt auf deinem Handy",
         "5.10: Graue Bergkarte nur noch im Skigebiet Ischgl. Sie ist jetzt ein einziges Bild, lädt immer ganz und springt beim Zoomen nicht mehr",

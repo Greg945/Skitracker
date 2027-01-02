@@ -57,6 +57,21 @@ class BusPlanTest {
         assertTrue(departures(valley, "Nirgendwo", "2027-01-02").isEmpty())
     }
 
+    @Test fun wholeTimetable() {
+        assertEquals(listOf("12", "260"), plan.lines)
+        assertEquals("Galtür", plan.destination("12", true))
+        assertEquals("Ischgl", plan.destination("12", false))
+        assertEquals("Landeck", plan.destination("260", false))
+        for (line in plan.lines) for (up in listOf(true, false)) {
+            val table = plan.timetable(line, up, LocalDate.parse("2027-01-02"))
+            assertTrue(table.trips.isNotEmpty() && table.trips.all { it.size == table.stops.size })
+            // In jeder Spalte steigen die Zeiten, in jeder Zeile stehen die Fahrten nacheinander.
+            for (trip in table.trips) trip.filterNotNull().let { assertEquals(it.sorted(), it) }
+            for (row in table.stops.indices) table.trips.mapNotNull { it[row] }.let { assertEquals(it.sorted(), it, "$line ${table.stops[row]}") }
+        }
+        assertTrue(plan.timetable("12", true, LocalDate.parse("2026-06-01")).trips.isEmpty())
+    }
+
     @Test fun nearestStop() {
         assertEquals(village, plan.nearestStop(GeoPoint(46.9684, 10.1873))?.name)
         assertNull(plan.nearestStop(GeoPoint(48.1, 11.5)))
