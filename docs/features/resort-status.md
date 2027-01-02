@@ -24,7 +24,7 @@ Sagt, was heute offen ist und wie hoch die Lawinengefahr ist.
   ohne Netz rechnet.
 
 ## Lizenz
-Lagebericht: CC BY 4.0, „Lawinenwarndienst des Landes Tirol“ steht mit Link dabei. ischgl.com wird als Quelle genannt,
+Lagebericht: CC BY 4.0, „Lawinenwarndienst des Landes Tirol“ steht unter Quellen und Lizenzen, die Zeile selbst führt zum Bericht. ischgl.com wird als Quelle genannt,
 ohne Gewähr.
 
 ## Referenz-Code

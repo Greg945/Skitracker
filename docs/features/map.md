@@ -1,12 +1,17 @@
 # Karte und Pistenplan
 
-**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 2.0, Restaurants, WCs und Kartenmenü seit 4.89, Blickrichtung und Mitdrehen seit 5.06
+**Stand:** iOS ✅ seit 1.0 · Android ✅ seit 2.0, Restaurants, WCs und Kartenmenü seit 4.89, Blickrichtung und Mitdrehen seit 5.06 · Bergschattierung als Bild auf beiden seit 5.10
 
 ## Was es tut
 Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Standort; zusätzlich der offizielle Pistenplan.
 
 ## Verhalten
-- MapLibre mit lokalem Stil: Basiskarte und Gelände als PMTiles, Glyphen im Paket, kein Netzabruf.
+- MapLibre mit lokalem Stil: Basiskarte als PMTiles, Glyphen im Paket, kein Netzabruf.
+- **Graue Bergschattierung** (seit 5.10, Gregs Wunsch vom 2.1.2027): nur rund um das Skigebiet, mit weichem Rand. Sie ist EIN fertiges Bild
+  (`<id>.hillshade.webp` mit Ecken in `<id>.hillshade.json`, erzeugt mit `ios/Tools/make_hillshade.py`) und blendet unter Zoom 9,5 aus. Vorher kam sie aus
+  den Höhenkacheln: harte Kanten, je Zoomstufe ein anderes Rechteck, manchmal nur halb geladen. `terrain.pmtiles` bleibt für Höhen und Sonne.
+- **Kompass der Karte** (seit 5.10): erscheint, sobald die Karte gedreht ist, rechts oben unter den Knöpfen und der Navigationsleiste. Antippen stellt Norden nach oben.
+- **Kartenquellen** (seit 5.10, Gregs Wunsch) stehen nur unter Einstellungen → Quellen und Lizenzen, auf keiner Karte mehr.
   Grobe Weltkarte (`world` z0–5, `alps` z6–7); optional Online-Details außerhalb (OpenFreeMap, Einstellungen → Karte).
 - Pisten in ihrer Farbe (schwarze Pisten mit hellem Rand), Lifte rosa.
 - Standort mit Blickrichtung (Kegel, 70° breit); Knopf schaltet aus / folgen / mitdrehen. Verschieben beendet beides. Der Kompass misst nur, solange Karte oder Plan zu sehen ist.
@@ -41,14 +46,14 @@ Interaktive Offline-Karte mit Pisten, Liften, Gelände, eigenem Track und Stando
 - **Knöpfe bis 4.88**: Standort, Sonne, Skitag wählen und Vollbild stehen rechts in einer gemeinsamen Leiste, oben nur Umschalter und
   Zahnrad, links Notfall und Sonnen-Hinweis. Eine hohe Tafel (große Schrift, kleines iPhone) wird scrollbar, und die Leiste zeigt nur die Knöpfe,
   die darüber ganz Platz haben (seit 4.85: erst fällt „Skitag wählen“ weg, dann Sonne, dann Standort; Vollbild bleibt immer, dort sind alle da).
-  „Skitag starten“ bzw. „Skitag beenden“ bleibt immer sichtbar. Kein Maßstabsbalken. Quellenangabe kurz „© OpenStreetMap · OpenSkiMap“, ausführlich in den Einstellungen.
+  „Skitag starten“ bzw. „Skitag beenden“ bleibt immer sichtbar. Kein Maßstabsbalken.
 - Seit iOS 4.0 liegen Karte und Pistenplan zusammen auf **Heute** (Umschalter oben links). Seit iOS 4.2 hat die
   Sonne wieder ihren eigenen Knopf (`sun.md`); ein Knopf wählt, welcher Skitag auf der Karte liegt. Geschlossene Pisten und Lifte sind auf der Karte blass (`resort-status.md`).
 - Sonnige Pisten sind auf Karte und Pistenplan markiert (`sun.md`); auf dem Pistenplan öffnet Antippen einer
   Pistennummer das Detailblatt (Fangradius 30 pt).
 - **Vollbild** (Knopf im Kartenmenü, auf Karte und Pistenplan; seit 4.94 ganz leer, Gregs Wunsch vom 28.12.2026): Die Karte reicht bis an alle
   Ränder, darüber liegt nur ein Kreuz oben rechts zum Schließen. Statusleiste, Tab-Leiste, Umschalter, Notfall-Knopf, Kartenmenü, Tafel,
-  Navigationsleiste, Sonnen-Hinweis, Kompass und Quellenangabe sind weg; die Navi spricht weiter. Der Pistenplan füllt immer die ganze Fläche und
+  Navigationsleiste, Sonnen-Hinweis und Kompass sind weg; die Navi spricht weiter. Der Pistenplan füllt immer die ganze Fläche und
   lässt sich nicht kleiner zoomen oder über den Rand ziehen. Antippen von Pisten, Liften und Hütten geht weiter. Start und Ende eines Skitags
   und der Sturz-Hinweis beenden das Vollbild, auf Android auch die Zurück-Taste.
 - Ohne GPU (Simulator/VM) vereinfachte schematische Karte.

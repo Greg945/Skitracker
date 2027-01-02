@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Berg → Übersicht → „Snowboard lernen“: Snowboard für Leute, die noch nie gefahren sind. Übungen der Reihe nach, dazu Wissen zum Nachlesen.
+/// Heute → Tools → „Snowboard lernen“: Snowboard für Leute, die noch nie gefahren sind. Übungen der Reihe nach, dazu Wissen zum Nachlesen.
 struct LearnView: View {
     @Environment(AppEnvironment.self) private var environment
 

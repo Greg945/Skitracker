@@ -8,7 +8,7 @@ Einer filmt, der andere fährt mit laufendem Skitag. Die App legt Video und Mess
 und zeigt, was schon klappt, was man verbessern kann und welche Übung dazu passt. iPhone und Android lassen sich mischen.
 
 ## Verhalten
-- **Ort:** Berg → Übersicht → „KI-Technikanalyse“ (Gregs Wunsch vom 1.1.2027, Android seit 5.05, iOS seit 5.06), vorher Einstellungen → Entwickler. Auf beiden auch über die Suche der Einstellungen.
+- **Ort:** Heute → „Tools“ → „KI-Technikanalyse“ (seit 5.10, Gregs Wunsch vom 2.1.2027), davor Berg → Übersicht und bis 5.04 Einstellungen → Entwickler. Auf beiden auch über die Suche der Einstellungen.
 - **Uhren:** Beim Öffnen der Seite vergleicht jedes Handy seine Uhr mit `time.google.com` (SNTP, 6 Messungen, die mit dem kürzesten Weg zählt).
   Neu nach 5 min, gültig 24 h. Ohne Abgleich geht alles weiter, mit Hinweis.
 - **Filmen:** Kamera hinten, 1080p, 8 Mbit/s, **ohne Ton**, höchstens 60 s, mindestens 1 s, Zoom mit zwei Fingern (iOS höchstens 10-fach).

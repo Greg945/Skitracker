@@ -6,8 +6,8 @@
 Sagt am Berg, bis wann man spätestens losfahren muss, um mit den letzten Liften noch nach Hause zu kommen.
 
 ## Verhalten
-- Berg → Übersicht und in der großen Live-Tafel auf Heute: „Spätestens 15:20 los nach Ischgl. Sonst schließt C1
-  Höllbodenbahn.“ Knopf startet die Navigation ins Tal. Geht es ohne Lift, steht das da.
+- Berg → Übersicht und in der großen Live-Tafel auf Heute: „Spätestens 15:20 los nach Ischgl“, darunter „Sonst schließt C1
+  Höllbodenbahn“. Knopf startet die Navigation ins Tal. Geht es ohne Lift, steht das da.
 - Zuhause ist Ischgl oder Samnaun (Einstellungen → Am Berg, Standard Ischgl).
 - Rechnet rückwärts durch das Navigationsnetz: Von jeder Stelle die späteste Zeit, mit der das Tal noch erreichbar ist.
   Einsteigen geht nur bis Betriebsschluss; Gondeln und Pendelbahnen zählen auch bergab.

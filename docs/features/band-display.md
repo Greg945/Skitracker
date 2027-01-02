@@ -7,7 +7,7 @@ Das Huawei Band am Handgelenk zeigt während des Skitags die Werte vom Handy und
 Am Arm sagen die Sensordaten wenig aus. Der zweite Modus, das Band am Schienbein als Sensor, steht in [band-test.md](band-test.md).
 
 ## Verhalten
-- Berg → Übersicht → **Huawei Band** (auch über die Suche der Einstellungen; bis 5.04 unter „Entwickler“). Die Zeile dort zeigt, welcher Modus an ist. Modi: „Aus“, „Sensor“ oder „Anzeige“. Es gilt immer nur ein Modus. „Anzeige“ lässt sich auch mitten
+- Heute → „Tools“ → **Huawei Band** (seit 5.10; auch über die Suche der Einstellungen). Die Zeile dort zeigt, welcher Modus an ist. Modi: „Aus“, „Sensor“ oder „Anzeige“. Es gilt immer nur ein Modus. „Anzeige“ lässt sich auch mitten
   im Skitag ein- und ausschalten, „Sensor“ nur ohne laufende Aufnahme. Das Akku-Profil bleibt in der Anzeige unverändert.
 - Voraussetzung: „Gadgetbridge IMU“ (`nodomain.freeyourgadget.gadgetbridge.imu`) auf demselben Handy, mit dem Band verbunden, und am Band das
   Zifferblatt „ski-kombi“. Alles läuft über Broadcasts auf dem Handy, ohne Netz.

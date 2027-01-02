@@ -8,7 +8,7 @@ dann in vier zum Festigen und sechs für danach (Gregs Wunsch vom 26.12.2026). J
 hat eine eigene Animation. Funktioniert ohne Netz.
 
 ## Verhalten
-- Berg → Übersicht → „Snowboard lernen“ öffnet die Seite: Fortschritt mit „Start/Weiter“, Wahl des vorderen Fußes,
+- Heute → „Tools“ → „Snowboard lernen“ öffnet die Seite: Fortschritt mit „Start/Weiter“, Wahl des vorderen Fußes,
   Wissen zum Aufklappen (Ausrüstung, Wörter, Sicherheit, Lift) und die Übungen in sechs Stufen:
   Ankommen, Bremsen, Lenken, Kurven, Sicher werden (Hoch und tief, große und kleine Kurven, schnell anhalten, Ziehwege),
   Für danach (steilere Hänge, Switch, Carven, Tail Press, Ollie, 180).

@@ -24,7 +24,7 @@ Hilft beim Prüfen ohne echten Skitag.
   (dieselbe Fahrt = gleiche Art, Deckung über die Hälfte der längeren). Speichert nichts und ändert nichts an der App; Bericht mit den
   geänderten Werten als Text teilbar.
 - **Replay-Diagnose / Testmodus**: `.skireplay` in die echte Pipeline einspeisen, Tempo bis 300× oder sofort.
-- Die KI-Technikanalyse (Android seit 5.05, iOS seit 5.06) und das Huawei Band (nur Android) stehen nicht mehr hier, sondern unter Berg → Übersicht ([band-display.md](band-display.md), [ai-technique.md](ai-technique.md)).
+- Die KI-Technikanalyse (Android seit 5.05, iOS seit 5.06) und das Huawei Band (nur Android) stehen nicht mehr hier, sondern unter Heute → „Tools“ ([band-display.md](band-display.md), [ai-technique.md](ai-technique.md)).
 - Versionsanzeige mit Änderungen unten in den Einstellungen.
 
 ## Referenz-Code

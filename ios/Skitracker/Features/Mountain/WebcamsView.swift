@@ -7,8 +7,6 @@ struct WebcamsView: View {
 
     var body: some View {
         PageScroll(spacing: Spacing.m) {
-            Text("Antippen öffnet die Kamera im Browser. Dafür brauchst du Internet.")
-                .font(.footnote).foregroundStyle(Theme.textSecondary)
             if !webcams.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(webcams) { cam in

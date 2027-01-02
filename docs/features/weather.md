@@ -7,7 +7,7 @@ Zeigt das Wetter an tiefster Talstation und höchster Bergstation.
 
 ## Verhalten
 - Open-Meteo (ohne Schlüssel, CC BY 4.0), 10 Tage, stündlich neu, Cache-Datei; ohne Netz letzter Stand. Auch die sonnigen Pisten nutzen es (`sun.md`).
-- Heute: eine Zeile (Temperatur am Berg, Wind, Zustand). Berg → Übersicht: ganze Karte, je Tag mit Neuschnee (ab 0,5 cm) oder sonst Sonnenstunden (Android seit 5.06).
+- Heute: eine Zeile (Temperatur am Berg, Wind, Zustand als Symbol). Berg → Übersicht: ganze Karte, je Tag mit Neuschnee (ab 0,5 cm) oder sonst Sonnenstunden (Android seit 5.06).
 - **Zehn Tage am Berg** (seit 5.08, vorher drei): eine Reihe zum Wischen mit „Heute“ bzw. Wochentag und Datum. Tage ab dem sechsten sind
   blasser, darunter steht, dass sie nur ein grober Trend sind. Ohne Netz fallen vergangene Tage weg.
 - Stundenwerte behält die App trotzdem nur für die ersten 3 Tage (Stunden am Berg, sonnige Pisten, Temperatur am Band).

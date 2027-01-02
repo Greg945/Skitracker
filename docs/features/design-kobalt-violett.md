@@ -111,6 +111,8 @@ Aufbau bleiben. Das ganze Plakat-Design liegt im Branch `design/plakat-1936`. An
   - **Heute**: Karte oder Pistenplan. Vor dem Start nur Wetter, Freunde und Start; bei der Aufnahme Tempo groß und drei
     Werte, der Rest beim Hochziehen.
   - **Berg**: Übersicht · Pisten & Lifte · Navi.
+  - **Untertitel** (seit 5.10, Gregs Wunsch vom 2.1.2027): Eine Zeile unter dem Titel eines Knopfs nur für einen Zustand oder Wert („Aus“, „Sensor am Bein“), nie als
+    Erklärung, was der Knopf macht. Was nichts mit dem Skigebiet zu tun hat, liegt auf „Heute“ hinter dem Knopf „Tools“.
   - **Verlauf**: Tage · Bestwerte.
   - **Profil**: Ich · Freunde.
 - Alle Werte in den Theme-Dateien, keine festen Farben/Größen in Bildschirmen.

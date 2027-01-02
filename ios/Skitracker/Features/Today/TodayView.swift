@@ -14,6 +14,8 @@ struct TodayView: View {
     /// Nur Karte bzw. Pistenplan bis an alle Ränder und ein Knopf zum Schließen (Test: `-mapFullScreen YES`).
     @State private var fullScreen = UserDefaults.standard.bool(forKey: "mapFullScreen")
     // Karte
+    /// Unterkante der Knöpfe (und der Navigation) oben, darunter steht der Kompass.
+    @State private var compassTop: CGFloat = 0
     @State private var follow: UserFollowMode = .off
     @State private var planCenter = 0
     /// Der eigene Standort liegt auf dem Pistenplan.
@@ -61,6 +63,8 @@ struct TodayView: View {
                                     .padding(.top, Spacing.s)
                                     .transition(.move(edge: .top).combined(with: .opacity))
                             }
+                            Color.clear.frame(height: 0)
+                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { compassTop = $0 }
                             Spacer(minLength: 0)
                         }
                         .zIndex(menuOpen ? 1 : 0)
@@ -70,7 +74,7 @@ struct TodayView: View {
                                 .padding(.horizontal, Spacing.m)
                                 .padding(.bottom, Spacing.s)
                                 .hidden(behindSheet: isSheetOpen || menuOpen)
-                            TodayBoard(size: shownBoardSize, maxHeight: min(geo.size.height * 0.62, geo.size.height - Self.topBarHeight - TodayBoard.fixedHeight), attribution: attribution) {
+                            TodayBoard(size: shownBoardSize, maxHeight: min(geo.size.height * 0.62, geo.size.height - Self.topBarHeight - TodayBoard.fixedHeight)) {
                                 confirmStop = true
                             } onOpenRuns: {
                                 openRuns = true
@@ -189,7 +193,7 @@ struct TodayView: View {
         if environment.router.mapMode == .plan {
             PistePlanView(resortID: resort.id, centerRequest: planCenter, fillsScreen: fullScreen, selected: highlight?.id, isLocated: $isOnPlan, onSelect: openElement)
         } else {
-            ResortMap(resort: resort, track: currentTrack, coveredBottom: 0.42, marker: profileMarker, showsOrnaments: !fullScreen, follow: $follow, overlays: overlays(resort),
+            ResortMap(resort: resort, track: currentTrack, coveredBottom: 0.42, marker: profileMarker, showsCompass: !fullScreen, compassTop: compassTop, follow: $follow, overlays: overlays(resort),
                       onPlace: openPlace, onSelect: openElement)
                 .sunUpdates()
         }
@@ -381,11 +385,6 @@ struct TodayView: View {
                             revision: day.pointCount, topSpeed: day.maxSpeed)
     }
 
-    private var attribution: String? {
-        guard environment.defaultResort != nil else { return nil }
-        if environment.router.mapMode == .plan { return PistePlanView.attribution() }
-        return environment.mapSettings.onlineDetail ? MapAttribution.online : MapAttribution.short
-    }
 }
 
 private extension View {

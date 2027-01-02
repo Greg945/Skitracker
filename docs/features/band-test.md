@@ -7,7 +7,7 @@ Zeichnet das Handy an der Brust und ein Huawei Band am Schienbein gleichzeitig a
 sind und was sich mit beiden Geräten zusammen messen lässt. Die normale Auswertung der Skitage nutzt nichts davon.
 
 ## Verhalten
-- Berg → Übersicht → **Huawei Band** → Modus „Sensor“, standardmäßig aus. Der Modus „Anzeige“ steht in [band-display.md](band-display.md).
+- Heute → „Tools“ → **Huawei Band** → Modus „Sensor“, standardmäßig aus. Der Modus „Anzeige“ steht in [band-display.md](band-display.md).
 - Voraussetzung: die App „Gadgetbridge IMU“ (`nodomain.freeyourgadget.gadgetbridge.imu`) auf demselben Handy, mit dem Band verbunden und mit
   „Live-Bewegungsdaten (IMU)“ an. Sie liefert JSON-Zeilen auf Port 8765; Skitracker verbindet sich mit `127.0.0.1` und versucht es alle 2 s neu.
 - Im Modus „Sensor“ zeichnet jeder Skitag das Band in `Replays/<Name der Rohdaten>.skiband` mit auf (Format in `../formats.md`). Dabei gilt

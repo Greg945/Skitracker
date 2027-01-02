@@ -61,9 +61,8 @@ nonisolated enum MapStyle {
         // Das Skigebiets-Paket enthält auch grobe Kacheln (ganze Welt bei Zoom 0); die zeigen
         // schon die Karten darunter.
         basemaps.append(Basemap(id: "basemap", url: resortMap, minzoom: basemaps.isEmpty ? 0 : 8, detailMaxzoom: nil))
-        let terrain = bundle.url(forResource: "\(resortID).terrain", withExtension: "pmtiles")
         let style = makeStyle(basemaps: basemaps, online: online ? URL(string: onlineTileJSON) : nil,
-                              terrain: terrain, glyphs: glyphDir)
+                              hillshade: hillshade(resortID: resortID, bundle: bundle), glyphs: glyphDir)
         let data = try JSONSerialization.data(withJSONObject: style, options: [.sortedKeys, .withoutEscapingSlashes])
         let styleURL = directory.appending(path: "\(resortID)\(online ? ".online" : "").style.json")
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -71,7 +70,23 @@ nonisolated enum MapStyle {
         return styleURL
     }
 
-    static func makeStyle(basemaps: [Basemap], online: URL?, terrain: URL?, glyphs: URL) -> [String: Any] {
+    /// Graue Bergschattierung: EIN fertiges Bild mit weichem Rand, nur rund um das Skigebiet (`Tools/make_hillshade.py`).
+    /// Als Höhenkacheln lud sie stückweise und sprang beim Zoomen.
+    struct Hillshade {
+        var url: URL
+        /// Ecken [Länge, Breite]: oben links, oben rechts, unten rechts, unten links.
+        var corners: [[Double]]
+    }
+
+    private static func hillshade(resortID: String, bundle: Bundle) -> Hillshade? {
+        struct File: Decodable { var coordinates: [[Double]] }
+        guard let url = bundle.url(forResource: "\(resortID).hillshade", withExtension: "webp"),
+              let json = bundle.url(forResource: "\(resortID).hillshade", withExtension: "json"),
+              let data = try? Data(contentsOf: json), let file = try? JSONDecoder().decode(File.self, from: data) else { return nil }
+        return Hillshade(url: url, corners: file.coordinates)
+    }
+
+    static func makeStyle(basemaps: [Basemap], online: URL?, hillshade: Hillshade?, glyphs: URL) -> [String: Any] {
         var sources: [String: Any] = [:]
         var layers: [[String: Any]] = [
             ["id": "background", "type": "background", "paint": ["background-color": "#f3f4fa"]],
@@ -86,11 +101,10 @@ nonisolated enum MapStyle {
                 sources["online"] = ["type": "vector", "url": online.absoluteString]
                 layers += onlineLayers(source: "online")
             }
-            layers += protomapsLayers(b, terrain: b.id == "basemap" ? terrain : nil)
+            layers += protomapsLayers(b, hillshade: b.id == "basemap" && hillshade != nil)
         }
-        if let terrain {
-            sources["terrain"] = ["type": "raster-dem", "url": "pmtiles://" + terrain.absoluteString,
-                                  "encoding": "terrarium", "tileSize": 512, "attribution": "© Mapterhorn"]
+        if let hillshade {
+            sources["hillshade"] = ["type": "image", "url": hillshade.url.absoluteString, "coordinates": hillshade.corners]
         }
         return [
             "version": 8,
@@ -102,7 +116,7 @@ nonisolated enum MapStyle {
     }
 
     /// Ebenen für eine Protomaps-Basiskarte.
-    private static func protomapsLayers(_ b: Basemap, terrain: URL?) -> [[String: Any]] {
+    private static func protomapsLayers(_ b: Basemap, hillshade: Bool) -> [[String: Any]] {
         let src = b.id
         func scoped(_ layer: [String: Any], detail: Bool = false) -> [String: Any] {
             var l = layer
@@ -120,13 +134,14 @@ nonisolated enum MapStyle {
             fill("landcover-glacier", "landcover", "#eef6fb", filter: ["==", ["get", "kind"], "glacier"]),
             fill("landcover-barren", "landcover", "#ebe8e3", filter: ["==", ["get", "kind"], "barren"]),
             fill("landuse", "landuse", "#ece9e4", opacity: 0.6),
-            fill("water", "water", "#a7cbe8"),
         ].map { scoped($0) }
-        if terrain != nil {
-            layers.append(["id": "hillshade", "type": "hillshade", "source": "terrain",
-                           "paint": ["hillshade-exaggeration": 0.55, "hillshade-shadow-color": "#5b6573",
-                                     "hillshade-highlight-color": "#ffffff", "hillshade-accent-color": "#8a96a3"]])
+        if hillshade {
+            // Auf der Weltkarte wäre das Bild nur ein grauer Fleck, deshalb blendet es beim Herauszoomen aus.
+            layers.append(["id": "hillshade", "type": "raster", "source": "hillshade", "minzoom": 8,
+                           "paint": ["raster-opacity": ["interpolate", ["linear"], ["zoom"], 8, 0, 9.5, 1] as [Any],
+                                     "raster-fade-duration": 0] as [String: Any]])
         }
+        layers.append(scoped(fill("water", "water", "#a7cbe8")))
         layers.append(scoped(fill("buildings", "buildings", "#d6d2cc", minzoom: 14)))
         let details: [[String: Any]] = [
             line("roads-minor", filter: ["in", ["get", "kind"], ["literal", ["minor_road", "other", "path"]]],

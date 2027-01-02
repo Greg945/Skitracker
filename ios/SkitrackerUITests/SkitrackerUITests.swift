@@ -512,8 +512,7 @@ final class SkitrackerUITests: XCTestCase {
 
         sleep(5)   // Kacheln rendern
         attachScreenshot(app, name: "8-Karte")
-        XCTAssertTrue(app.descendants(matching: .any)["map.attribution"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["today.start"].exists)
+        XCTAssertTrue(app.buttons["today.start"].waitForExistence(timeout: 10))
 
         app.tabBars.buttons["Berg"].tap()
         let plan = app.buttons["mountain.plan"]

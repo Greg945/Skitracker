@@ -12,7 +12,6 @@ struct TodayBoard: View {
     @Environment(\.openURL) private var openURL
     @Binding var size: Size
     let maxHeight: CGFloat
-    let attribution: String?
     let onStop: () -> Void
     let onOpenRuns: () -> Void
     @State private var selectedRun: Int?
@@ -54,14 +53,6 @@ struct TodayBoard: View {
                 if size == .small { mostUrgentNote } else { capped { idleContent } }
                 startControl
             }
-            if let attribution {
-                Text(attribution)
-                    .font(.caption2)
-                    .foregroundStyle(Theme.textTertiary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .accessibilityIdentifier("map.attribution")
-            }
         }
         .padding(.top, -Spacing.s)
         .card(padding: Spacing.m, radius: Radius.xl, fill: Theme.cobaltSoft, raised: true)
@@ -80,8 +71,8 @@ struct TodayBoard: View {
         .accessibilityIdentifier("today.board")
     }
 
-    /// Griff, Knopf, Quellenangabe und Ränder: So viel braucht die Tafel außer ihrem Inhalt.
-    static let fixedHeight: CGFloat = 170
+    /// Griff, Knopf und Ränder: So viel braucht die Tafel außer ihrem Inhalt.
+    static let fixedHeight: CGFloat = 146
 
     /// So hoch wie der Inhalt, aber nie höher als der Platz: Dann lässt er sich scrollen, und der Knopf darunter bleibt sichtbar.
     private func capped(@ViewBuilder _ content: () -> some View) -> some View {
@@ -150,8 +141,11 @@ struct TodayBoard: View {
             .frame(maxWidth: .infinity)
             .frame(height: 56)
         } else {
-            SwipeStartButton(title: "Skitag starten", identifier: "today.start") {
-                Task { await tracking.start() }
+            HStack(spacing: Spacing.m) {
+                SwipeStartButton(title: "Skitag starten", identifier: "today.start") {
+                    Task { await tracking.start() }
+                }
+                ToolsButton()
             }
         }
     }
@@ -300,16 +294,19 @@ struct TodayBoard: View {
     }
 
     private var stopButton: some View {
-        Button(role: .destructive, action: onStop) {
-            if tracking.isFinishing {
-                HStack(spacing: Spacing.s) { ProgressView(); Text("Wird ausgewertet …") }
-            } else {
-                Label("Skitag beenden", systemImage: "stop.fill")
+        HStack(spacing: Spacing.m) {
+            Button(role: .destructive, action: onStop) {
+                if tracking.isFinishing {
+                    HStack(spacing: Spacing.s) { ProgressView(); Text("Wird ausgewertet …") }
+                } else {
+                    Label("Skitag beenden", systemImage: "stop.fill")
+                }
             }
+            .disabled(tracking.isFinishing)
+            .buttonStyle(SecondaryButtonStyle(tint: Theme.danger))
+            .accessibilityIdentifier("today.stop")
+            ToolsButton()
         }
-        .disabled(tracking.isFinishing)
-        .buttonStyle(SecondaryButtonStyle(tint: Theme.danger))
-        .accessibilityIdentifier("today.stop")
     }
 
     // MARK: Hinweise
@@ -403,13 +400,13 @@ struct TodayBoard: View {
                 .accessibilityIdentifier("today.signatureWarning")
         }
         if isRecording ? tracking.mode == .walkingTest : environment.settings.walkingTest {
-            Banner(text: String(localized: "Testmodus Gehen: Gehen zählt als Abfahrt, bergauf als Lift"),
+            Banner(text: String(localized: "Testmodus Gehen ist an"),
                    systemImage: "figure.walk", tint: Theme.accent)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("today.walkingTest")
         }
         if !isRecording, let replay = environment.settings.replayFileName {
-            Banner(text: String(localized: "Testmodus: Replay „\(replay)“ statt echter Sensoren"), systemImage: "testtube.2", tint: Theme.accent)
+            Banner(text: String(localized: "Testmodus: Replay „\(replay)“"), systemImage: "testtube.2", tint: Theme.accent)
         }
         if let reason = tracking.autoStopReason, tracking.state == .idle {
             Banner(text: reason == .leftResort ? String(localized: "Skitag automatisch beendet: Skigebiet verlassen")
@@ -581,7 +578,7 @@ extension PowerSettings.AutoSave.Reason {
 }
 
 #Preview {
-    TodayBoard(size: .constant(.normal), maxHeight: 400, attribution: "© OpenStreetMap", onStop: {}, onOpenRuns: {})
+    TodayBoard(size: .constant(.normal), maxHeight: 400, onStop: {}, onOpenRuns: {})
         .padding()
         .environment(AppEnvironment.preview)
 }

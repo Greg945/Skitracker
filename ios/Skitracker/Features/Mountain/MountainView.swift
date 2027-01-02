@@ -97,27 +97,15 @@ struct MountainView: View {
             VStack(spacing: 0) {
                 if hasWebcams {
                     NavigationLink { WebcamsView() } label: {
-                        LinkRow(title: "Webcams", detail: "Wie es oben gerade aussieht", systemImage: "camera.fill")
+                        LinkRow(title: "Webcams", systemImage: "camera.fill")
                     }
                     .accessibilityIdentifier("mountain.webcams")
-                    Divider().overlay(Theme.stroke)
                 }
+                if hasWebcams, !environment.restaurants.isEmpty { Divider().overlay(Theme.stroke) }
                 if !environment.restaurants.isEmpty {
-                    Button { showsRestaurants = true } label: {
-                        LinkRow(title: "Restaurants", detail: "Speisekarten, Zeiten und wo Après-Ski ist", systemImage: "fork.knife")
-                    }
-                    .accessibilityIdentifier("mountain.restaurants")
-                    Divider().overlay(Theme.stroke)
+                    Button { showsRestaurants = true } label: { LinkRow(title: "Restaurants", systemImage: "fork.knife") }
+                        .accessibilityIdentifier("mountain.restaurants")
                 }
-                NavigationLink { LearnView() } label: {
-                    LinkRow(title: "Snowboard lernen", detail: "Für den ersten Tag: Übungen mit Animation", systemImage: "figure.snowboarding")
-                }
-                .accessibilityIdentifier("mountain.learn")
-                Divider().overlay(Theme.stroke)
-                NavigationLink { CoachView() } label: {
-                    LinkRow(title: "KI-Technikanalyse", detail: "Filmen und Tipps zu deiner Technik bekommen", systemImage: "video.fill")
-                }
-                .accessibilityIdentifier("mountain.coach")
             }
             .buttonStyle(.plain)
             .padding(.horizontal, Spacing.m)
@@ -395,7 +383,7 @@ private struct PistesPage: View {
 }
 
 /// Zeile einer Gruppe, die zu einer eigenen Seite führt.
-private struct LinkRow: View {
+struct LinkRow: View {
     let title: LocalizedStringKey
     var detail: LocalizedStringKey?
     let systemImage: String

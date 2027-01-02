@@ -3,7 +3,7 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Berg → Übersicht → KI-Technikanalyse: Einer filmt, einer fährt, Gemini vergleicht Video und Messwerte.
+/// Heute → Tools → KI-Technikanalyse: Einer filmt, einer fährt, Gemini vergleicht Video und Messwerte.
 struct CoachView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var checksClock = false

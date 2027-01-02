@@ -152,7 +152,8 @@ struct ResortMapView: UIViewRepresentable {
     /// Karte in einer Liste: mit zwei Fingern verschieben, zoomen und drehen, ein Finger scrollt die
     /// Liste. Sonst (große Karte) alles mit einem Finger. Karten sind immer beweglich (7.12.2026).
     var embedded = false
-    var showsOrnaments = true
+    var showsCompass = true
+    var compassTop: CGFloat = 0
     /// Eigener Standort (Punkt mit Blickrichtung) und Folgen-Modus; nil = kein Standort.
     var follow: Binding<UserFollowMode>?
     /// Route (Navigation) und Freunde.
@@ -167,6 +168,7 @@ struct ResortMapView: UIViewRepresentable {
         let map = MLNMapView(frame: .zero, styleURL: styleURL)
         map.delegate = context.coordinator
         map.logoView.isHidden = true
+        map.attributionButton.isHidden = true   // Quellen stehen unter Einstellungen → Quellen und Lizenzen
         map.compassViewPosition = .topRight
         // Weltkarte: ganz herauszoomen erlaubt (offline grob, online genau).
         map.minimumZoomLevel = 1
@@ -203,9 +205,11 @@ struct ResortMapView: UIViewRepresentable {
 
     func updateUIView(_ map: MLNMapView, context: Context) {
         context.coordinator.parent = self
-        let compass: MLNOrnamentVisibility = showsOrnaments ? .adaptive : .hidden
+        let compass: MLNOrnamentVisibility = showsCompass ? .adaptive : .hidden
         if map.compassView.compassVisibility != compass { map.compassView.compassVisibility = compass }
-        map.attributionButton.isHidden = !showsOrnaments
+        // DEVICE-VERIFY: MapLibre misst den Abstand ab der Safe Area, `compassTop` ab dem Bildschirmrand.
+        let margins = CGPoint(x: 16, y: max(8, compassTop - map.safeAreaInsets.top + 8))
+        if map.compassViewMargins != margins { map.compassViewMargins = margins }
         if map.styleURL != styleURL { map.styleURL = styleURL }   // z. B. Online-Karte umgeschaltet
         context.coordinator.applyFollow(on: map)
         context.coordinator.updateTrack(on: map)

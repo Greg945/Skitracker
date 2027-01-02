@@ -164,18 +164,14 @@ struct AvalancheRow: View {
     var body: some View {
         if let b = environment.status.currentAvalanche, let level = b.highest {
             Link(destination: AvalancheBulletin.page) {
-                HStack(alignment: .top, spacing: Spacing.m) {
+                HStack(spacing: Spacing.m) {
                     Text("\(level.rawValue)")
                         .font(.system(.title3, weight: .heavy).width(.expanded))
                         .foregroundStyle(level >= .considerable ? .white : Theme.ink)
                         .frame(width: 44, height: 44)
                         .background(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).fill(level >= .considerable ? Theme.danger : Theme.field)
                             .overlay(RoundedRectangle(cornerRadius: Radius.s, style: .continuous).strokeBorder(Theme.outline, lineWidth: Sticker.border)))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Lawinen: \(b.text)").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                        Text("Wichtig für Skirouten und abseits der Pisten")
-                            .font(.caption).foregroundStyle(Theme.textSecondary)
-                    }
+                    Text("Lawinen: \(b.text)").font(.subheadline.weight(.bold)).foregroundStyle(Theme.textPrimary)
                     .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     Image(systemName: "arrow.up.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
@@ -241,7 +237,7 @@ struct WayHomeRow: View {
     private func detail(_ info: WayHomeService.Info) -> String {
         let source = info.isLive ? String(localized: "Betriebszeiten von heute") : String(localized: "übliche Betriebszeiten")
         guard let lift = info.lift else { return String(localized: "Pisten bis etwa 17 Uhr, danach wird präpariert.") }
-        return String(localized: "Sonst schließt \(lift). Mit Reserve gerechnet, \(source).")
+        return String(localized: "Sonst schließt \(lift) (\(source))")
     }
 }
 

@@ -401,6 +401,7 @@ struct SourcesView: View {
         SettingsPage(title: "Quellen und Lizenzen") {
             Section("Karte") {
                 Text("Kartendaten © OpenStreetMap-Mitwirkende, aufbereitet von OpenSkiMap (ODbL).")
+                Text("Basiskarte: Protomaps, Gelände: Mapterhorn, Online-Karte: OpenFreeMap © OpenMapTiles.")
                 Text(PistePlanView.attribution())
             }
             Section("Aktuelles") {

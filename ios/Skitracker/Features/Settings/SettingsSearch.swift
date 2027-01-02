@@ -98,7 +98,7 @@ nonisolated enum SettingsItem: String, CaseIterable, Identifiable, Sendable {
         case .replayDiagnostics: "entwickler abspielen test"
         case .fusionCompare: "entwickler vergleich gyroskop"
         case .testMode: "entwickler gehen replay spaziergang"
-        // Steht unter Berg → Übersicht, die Suche findet es trotzdem.
+        // Steht unter Heute → Tools, die Suche findet es trotzdem.
         case .coach: "video filmen gemini helium schwung lehrer fehler tipps"
         case .signature: "ablauf läuft ab sidestore erneuern 7 tage"
         case .version: "build nummer info"

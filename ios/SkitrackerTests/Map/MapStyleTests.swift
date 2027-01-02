@@ -16,7 +16,8 @@ struct MapStyleTests {
         // Weltkarte offline: Welt, Alpenraum und Skigebiet als eigene Quellen.
         let style = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let sources = try #require(style["sources"] as? [String: Any])
-        #expect(Set(sources.keys).isSuperset(of: ["world", "alps", "basemap", "terrain"]))
+        #expect(Set(sources.keys).isSuperset(of: ["world", "alps", "basemap", "hillshade"]))
+        #expect((sources["hillshade"] as? [String: Any])?["type"] as? String == "image")
         #expect(sources["online"] == nil)
         print("Metal:", MetalSupport.details)
     }

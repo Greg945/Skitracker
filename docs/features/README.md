@@ -59,7 +59,7 @@ Zeichen: ✅ fertig · 🟡 teilweise · ⏳ fehlt noch · ➖ auf dieser Plattf
 | [App aktualisieren](app-update.md) | ✅ | ✅ |
 | [App-Symbol](app-icon.md) | ✅ | ✅ |
 
-Stand 5.08 (Build 157, 1.1.2027): Beide Apps haben alle Funktionen, bis auf das Huawei Band (nur Android), und dieselbe Versionsnummer
+Stand 5.10 (Build 159, 2.1.2027): Beide Apps haben alle Funktionen, bis auf das Huawei Band (nur Android), und dieselbe Versionsnummer
 (`../../SYNC.md` → „Versionsnummern“). Offen auf Android (🟡): ein echter Tag am Berg.
 Was fehlt oder anders ist, steht in der jeweiligen Datei unter „Plattform-Unterschiede“ und in [`../../SYNC.md`](../../SYNC.md).
 

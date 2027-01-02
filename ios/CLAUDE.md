@@ -671,6 +671,9 @@ Harte Regeln:
 - 1.1.2027: **5.08 (Build 157): Webcams, Wetter für zehn Tage, Zeitvergleich mit Freunden, Fotos am Skitag** (`../docs/features/webcams.md`, `weather.md`, `friend-times.md`,
   `day-photos.md`, auf beiden Apps gleichzeitig, Gregs Wunsch). `PisteTimeStore` und `DayPhotoStore` hängen am `AppEnvironment`; Bestzeiten reisen in `RatingBook.times`.
   In der Cloud geschrieben, `PisteTimeTests` unter Linux mit Swift 6.2 grün, App nur von GitHub gebaut. Am Mac nachholen: alle Unit-Tests, Kamera und Foto-Auswahl am iPhone.
+- 2.1.2027: **5.10 (Build 159): Oberfläche aufgeräumt** (Gregs Wunsch, gleichzeitig mit Android, `../docs/features/map.md`). Bergschattierung ist ein Bild (`MapStyle.Hillshade`) statt
+  Höhenkacheln, Kompass über `compassTop` unter den Knöpfen, `Features/Today/ToolsView.swift` mit dem Knopf „Tools“. Kartenquellen nur noch in den Einstellungen.
+  Unter Windows geschrieben, nur von GitHub gebaut. Am Mac nachholen: alle Unit-Tests, am iPhone Bergschattierung, Kompass bei gedrehter Karte und „Tools“ ansehen.
 
 ## Offene Fragen
 

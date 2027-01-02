@@ -84,7 +84,7 @@ struct WeatherCard: View {
                         }
                     }
                     .accessibilityIdentifier("weather.days")
-                    Text("Zum Wischen. Blasse Tage sind nur ein grober Trend.")
+                    Text("Blass: nur ein grober Trend")
                         .font(.caption2).foregroundStyle(Theme.textTertiary)
                 }
                 Text("\(StatusText.asOf(w.fetched)) · \(OpenMeteo.shortAttribution)")

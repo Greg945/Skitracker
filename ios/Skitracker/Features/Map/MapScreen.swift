@@ -15,8 +15,10 @@ struct ResortMap: View {
     var markerLabel: String?
     /// In einer Liste: Karte mit zwei Fingern bewegen, ein Finger scrollt die Liste.
     var embedded = false
-    /// Eigene Zeichen von MapLibre: Kompass (sobald die Karte gedreht ist) und das „i“ mit den Quellen. Im Vollbild aus.
-    var showsOrnaments = true
+    /// Kompass, sobald die Karte gedreht ist. Im Vollbild aus.
+    var showsCompass = true
+    /// Liegen oben Knöpfe über der Karte: So weit reichen sie herunter (Bildschirm), der Kompass steht darunter.
+    var compassTop: CGFloat = 0
     /// Eigener Standort mit Blickrichtung und Folgen-Modus (nur die große Karte).
     var follow: Binding<UserFollowMode>?
     /// Route und Freunde über der Karte.
@@ -31,31 +33,12 @@ struct ResortMap: View {
         if MetalSupport.isUsable,
            let style = try? MapStyle.prepare(resortID: resort.id, online: environment.mapSettings.onlineDetail) {
             ResortMapView(resort: resort, styleURL: style, track: track, fitToTrack: fitToTrack, coveredBottom: coveredBottom, marker: marker, markerLabel: markerLabel,
-                          embedded: embedded, showsOrnaments: showsOrnaments, follow: follow, overlays: overlays, onTap: onTap, onPlace: onPlace, onSelect: onSelect)
+                          embedded: embedded, showsCompass: showsCompass, compassTop: compassTop, follow: follow, overlays: overlays, onTap: onTap, onPlace: onPlace, onSelect: onSelect)
                 .ignoresSafeArea(edges: .bottom)
         } else {
             SchematicMapView(resort: resort, track: track, fitToTrack: fitToTrack, marker: marker, markerLabel: markerLabel,
                              embedded: embedded, overlays: overlays, onTap: onTap, onPlace: onPlace, onSelect: onSelect)
         }
-    }
-}
-
-/// Quellenangabe (Pflicht laut ODbL), klein über der Karte.
-struct MapAttribution: View {
-    /// Ausführlich stehen die Quellen in den Einstellungen.
-    static let short = "© OpenStreetMap · OpenSkiMap"
-    static let online = short + " · OpenFreeMap © OpenMapTiles"
-    let text: String
-    var body: some View {
-        Text(text)
-            .font(.caption2)
-            .foregroundStyle(Theme.textSecondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, Spacing.s).padding(.vertical, Spacing.xs)
-            .background(Theme.surface, in: Capsule())
-            .padding(.bottom, Spacing.s)
-            .accessibilityIdentifier("map.attribution")
     }
 }
 
@@ -84,10 +67,7 @@ struct DayMapView: View {
                     } else {
                         ProgressView()
                     }
-                    VStack(spacing: Spacing.s) {
-                        if highlight?.kind == .run { SpeedLegend().padding(.horizontal) }
-                        MapAttribution(text: MapAttribution.short)
-                    }
+                    if highlight?.kind == .run { SpeedLegend().padding(.horizontal).padding(.bottom, Spacing.s) }
                 }
             } else {
                 PlaceholderView(title: "Keine Kartendaten", systemImage: "map", message: "Für diesen Tag gibt es keine Karte.")

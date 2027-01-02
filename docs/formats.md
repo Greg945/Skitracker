@@ -151,6 +151,8 @@ Referenz: `ios/Skitracker/Resources/Resorts/<id>/` (erzeugt mit `ios/Tools/fetch
 `<id>.resort.json` (Name, Grenzen, Teilgebiete), `<id>.runs.geojson`, `<id>.lifts.geojson` (OpenSkiMap, ODbL),
 `<id>.basemap.pmtiles`, `<id>.terrain.pmtiles`, `<id>.pistenplan.jpg` + `.json` (Passpunkte `points`,
 aufgemalte Pistennummern `labels` mit `ref`, `x`, `y` in Pixeln des Originalbilds; `labels` darf fehlen).
+`<id>.hillshade.webp` + `.json` (seit 5.10, darf fehlen; `ios/Tools/make_hillshade.py`): graue Bergschattierung als ein Bild mit durchsichtigem Rand,
+`{"coordinates": [[lon, lat] × 4]}` = Ecken oben links, oben rechts, unten rechts, unten links.
 `<id>.hours.json` (seit iOS 4.0, darf fehlen): übliche Betriebszeiten, `{"asOf": …, "source": …, "lifts": {"lift:A1": [510, 960]}}`,
 Minuten ab Mitternacht Ortszeit.
 `<id>.pois.json` (seit iOS 4.1, darf fehlen; `ios/Tools/fetch_pois.py`): Orte am Berg aus OpenStreetMap (ODbL),

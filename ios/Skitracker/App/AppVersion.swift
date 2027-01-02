@@ -18,11 +18,15 @@ enum AppVersion {
         return out
     }
 
-    static let number = "5.08"
-    static let build = 157
-    static let date = "1.1.2027"
+    static let number = "5.10"
+    static let build = 159
+    static let date = "2.1.2027"
     /// Was in dieser Version neu ist (kurz, für die Einstellungen).
     static let changes = [
+        "5.10: Graue Bergkarte nur noch im Skigebiet Ischgl. Sie ist jetzt ein einziges Bild, lädt immer ganz und springt beim Zoomen nicht mehr",
+        "5.10: Neuer Knopf „Tools“ auf „Heute“ für Snowboard lernen und KI-Technikanalyse, Berg → Übersicht ist dadurch kürzer",
+        "5.10: Der Kompass der Karte steht unter den Knöpfen statt dahinter",
+        "5.10: Weniger Text: Untertitel, die nur den Knopf erklären, sind weg. Die Kartenquellen stehen nur noch unter Einstellungen → Quellen und Lizenzen",
         "5.08: Zeit gegen Freunde: Im Pistenblatt und im Profil eines Freunds siehst du, wer auf derselben Piste schneller war und wo. Dein Freund braucht auch mindestens 5.08",
         "5.08: Wetter am Berg für zehn Tage statt drei",
         "5.08: Webcams unter Berg → Übersicht, sie öffnen sich im Browser",

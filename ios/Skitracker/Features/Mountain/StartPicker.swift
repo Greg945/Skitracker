@@ -188,8 +188,6 @@ private struct StartMapPicker: View {
                             .buttonStyle(PrimaryButtonStyle())
                             .accessibilityIdentifier("start.confirm")
                     }
-                    Text(MapAttribution.short)
-                        .font(.caption2).foregroundStyle(Theme.textTertiary).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity)
                 .card(padding: Spacing.m, radius: Radius.xl, raised: true)
