@@ -74,6 +74,7 @@ Nichts (Stand 1.1.2027).
 - 5.08 (157): Webcams, Wetter für zehn Tage, Zeitvergleich mit Freunden, Fotos am Skitag, Android `1dd3026`, iOS `d1af269` und `7d123be`.
 - 5.10 (159): Oberfläche aufgeräumt (Bergschattierung als Bild, Tools, Kompass, Untertitel), Android `08734ad`, iOS `1317d29` und `ef4b5f6`. Huawei Band nur auf Android.
 - 5.11 (160): Ferienwohnung und Busplan, Android `90a2721`, iOS `606238f`.
+- 5.12 (161): Ferienwohnung auf der Karte setzen und ganze Fahrpläne, Android `6f6abdd`, iOS `a08926d`. Schalter für Alex in den Einstellungen nur auf iOS.
 
 ## Verlauf
 
