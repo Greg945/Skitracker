@@ -381,6 +381,7 @@ private fun SourcesPage() {
         SourceLine(com.greg.skitracker.core.weather.OpenMeteo.ATTRIBUTION)
         SourceLine("Lawinenstufe: ${com.greg.skitracker.core.status.AvalancheBulletin.ATTRIBUTION}")
         SourceLine("Offene Lifte und Pisten: ischgl.com, ohne Gewähr")
+        SourceLine("Busplan: Paznauntaler Verkehrsunternehmen, ohne Gewähr. Haltestellen: OpenStreetMap-Mitwirkende")
     }
 }
 

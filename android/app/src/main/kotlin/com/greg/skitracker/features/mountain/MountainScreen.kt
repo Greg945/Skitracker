@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Hexagon
 import androidx.compose.material.icons.filled.HourglassBottom
@@ -209,8 +210,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Berg (wie `MountainView.swift`): das Skigebiet in drei Unter-Tabs. Übersicht (was heute zählt: offen, Wetter, Lawinen, Heimweg,
- * Webcams, Restaurants), Pisten & Lifte (dein Fortschritt, deine Lifte mit Wartezeiten) und Navi (Route zu Lift oder Piste).
+ * Berg (wie `MountainView.swift`): das Skigebiet in vier Unter-Tabs. Übersicht (was heute zählt: offen, Wetter, Lawinen, Heimweg,
+ * Webcams, Restaurants), Pisten & Lifte (dein Fortschritt, deine Lifte mit Wartezeiten) Navi (Route zu Lift oder Piste) und Bus (Fahrplan zur Ferienwohnung).
  */
 /** Mit den Pisten des laufenden Skitags, sonst gälten sie bis zum Beenden als „noch nicht gefahren“ (wie iOS 4.39). */
 @Composable
@@ -241,6 +242,7 @@ fun MountainScreen() {
     val router = c.router
     val resort = c.defaultResort
     val totals = withToday(rememberSeasonTotals())
+    val bus = remember(resort?.id) { resort?.let { c.assets.bus(it.id) } }
     Column(Modifier.fillMaxSize()) {
         if (resort == null) {
             PageScroll { DoodleEmptyState(DoodleKind.PEAK_FLAG, "Keine Kartendaten", "Das Skigebiets-Paket fehlt.") }
@@ -252,7 +254,7 @@ fun MountainScreen() {
                 TabOption(MountainPage.OVERVIEW, "Übersicht", Icons.Filled.Landscape),
                 TabOption(MountainPage.PISTES, "Pisten & Lifte", Icons.Filled.SportsScore),
                 TabOption(MountainPage.NAVIGATE, "Navi", Icons.Filled.Navigation),
-            ),
+            ) + if (bus == null) emptyList() else listOf(TabOption(MountainPage.BUS, "Bus", Icons.Filled.DirectionsBus)),
             { router.mountainPage = it }, subtitle = resort.manifest.name,
         ) { RoundIconButton(Icons.Filled.Settings, "Einstellungen", { nav.push(Screen.Settings) }, size = 40.dp) }
         when (router.mountainPage) {
@@ -263,6 +265,7 @@ fun MountainScreen() {
                 if (router.showsLifts) LiftsPage(resort, totals) else PistesPage(resort, totals)
             }
             MountainPage.NAVIGATE -> NavigatePage(resort, totals?.collection?.items.orEmpty().filter { !it.driven }.map { it.key }.toSet())
+            MountainPage.BUS -> bus?.let { BusPage(it) }
         }
     }
 }

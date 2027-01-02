@@ -291,6 +291,7 @@ private fun MePage(totals: SeasonTotals?, technique: TechniqueTotals?, allDays: 
             }
         }
         photoProblem?.let { Banner(it, AppColors.danger, Icons.Filled.Info) }
+        HomeRow()
         SectionTitle("Dein Winter")
         TileGrid(
             2,

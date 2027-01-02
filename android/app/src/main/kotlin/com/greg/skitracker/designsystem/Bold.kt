@@ -120,9 +120,10 @@ data class TabOption<T>(val value: T, val title: String, val icon: ImageVector? 
 @Composable
 fun <T> SegmentTabs(selection: T, options: List<TabOption<T>>, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
+    val tight = options.size > 3   // sonst steht der letzte Tab außerhalb des Bildschirms
     Row(
         modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        horizontalArrangement = Arrangement.spacedBy(if (tight) Spacing.xs else Spacing.s),
     ) {
         for (o in options) {
             val selected = o.value == selection
@@ -134,11 +135,11 @@ fun <T> SegmentTabs(selection: T, options: List<TabOption<T>>, onSelect: (T) -> 
                         else Modifier.background(AppColors.gradient(AppColors.surface), CircleShape).border(1.5.dp, AppColors.stroke, CircleShape),
                     )
                     .pressable { if (!selected) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(o.value) } }
-                    .padding(horizontal = Spacing.m + 2.dp),
+                    .padding(horizontal = if (tight) Spacing.s + 2.dp else Spacing.m + 2.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
                 val tint = if (selected) AppColors.onAccent else AppColors.textSecondary
-                o.icon?.let { Icon(it, null, tint = tint, modifier = Modifier.size(14.dp)) }
+                if (!tight) o.icon?.let { Icon(it, null, tint = tint, modifier = Modifier.size(14.dp)) }
                 Text(o.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = tint, maxLines = 1)
             }
         }

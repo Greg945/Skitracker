@@ -1,6 +1,7 @@
 package com.greg.skitracker.infrastructure
 
 import android.content.Context
+import com.greg.skitracker.core.domain.GeoPoint
 import com.greg.skitracker.core.power.AutomationSettings
 import com.greg.skitracker.core.power.BatteryStats
 import com.greg.skitracker.core.power.PowerSettings
@@ -57,6 +58,21 @@ data class LearnSettings(
     val goofy: Boolean = false,
 )
 
+/** Deine Ferienwohnung: Marker auf der Karte und Haltestelle im Busplan. Nur auf diesem Handy, nicht im Backup und nie an Freunde. */
+@Serializable
+data class HomeSettings(
+    /** So eingegeben, leer = über den Standort gesetzt. */
+    val address: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    /** Selbst gewählte Haltestelle daheim, null = die nächste zur Wohnung. */
+    val stop: String? = null,
+    /** Selbst gewählte Haltestelle am Skigebiet, null = Vorschlag aus dem Plan. */
+    val valleyStop: String? = null,
+) {
+    val point: GeoPoint? get() = if (latitude != null && longitude != null) GeoPoint(latitude, longitude) else null
+}
+
 /**
  * Alle Einstellungen (SharedPreferences, je Gruppe ein JSON wie die UserDefaults-Schlüssel auf iOS)
  * als StateFlow, damit Compose Änderungen sofort sieht.
@@ -78,11 +94,19 @@ class SettingsStore(context: Context) {
     private val _source = MutableStateFlow(load(SOURCE, SourceSettings.serializer(), SourceSettings()))
     private val _learn = MutableStateFlow(load(LEARN, LearnSettings.serializer(), LearnSettings()))
 
+    private val _home = MutableStateFlow(load(HOME, HomeSettings.serializer(), HomeSettings()))
+
     val power: StateFlow<PowerSettings> = _power.asStateFlow()
     val automation: StateFlow<AutomationSettings> = _automation.asStateFlow()
     val battery: StateFlow<BatteryStats> = _battery.asStateFlow()
     val source: StateFlow<SourceSettings> = _source.asStateFlow()
     val learn: StateFlow<LearnSettings> = _learn.asStateFlow()
+
+    val home: StateFlow<HomeSettings> = _home.asStateFlow()
+
+    fun updateHome(f: (HomeSettings) -> HomeSettings) {
+        _home.value = f(_home.value); save(HOME, HomeSettings.serializer(), _home.value)
+    }
 
     fun updateLearn(f: (LearnSettings) -> LearnSettings) {
         _learn.value = f(_learn.value); save(LEARN, LearnSettings.serializer(), _learn.value)
@@ -108,6 +132,7 @@ class SettingsStore(context: Context) {
         private const val POWER = "powerSettings"
         private const val AUTOMATION = "automationSettings"
         private const val BATTERY = "batteryStats"
+        private const val HOME = "homeSettings"
         private const val LEARN = "learnSettings"
         private const val SOURCE = "sourceSettings"
     }

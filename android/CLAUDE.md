@@ -80,6 +80,8 @@ Texte in der App auf Deutsch in `app/src/main/res/values/strings.xml`.
 - 2.1.2027: **5.10 (Build 159): Oberfläche aufgeräumt** (Gregs Wunsch, gleichzeitig mit iOS, `../docs/features/map.md`). Bergschattierung ist ein Bild (`MapStyle.Hillshade`) statt
   Höhenkacheln, Kompass über `compassTop` unter den Knöpfen, `features/today/ToolsScreen.kt` mit dem Knopf „Tools“, Berg → Übersicht wie auf iOS. `LinkRow` liegt im Designsystem;
   `detail` nur für einen Zustand. Kartenquellen nur noch in den Einstellungen.
+- 2.1.2027: **5.11 (Build 160): Ferienwohnung und Busplan** (Gregs Wunsch, gleichzeitig mit iOS, `../docs/features/bus.md`). `HomeSettings` im `SettingsStore`, `BusPage`, `BusPlan` in `:core`.
+  `SegmentTabs` ohne Symbole ab vier Tabs. Die echte Adresse der Wohnung nie ins Repo schreiben (öffentlich). Noch nicht am Gerät: Adresssuche, Marker, Tab „Bus“.
 - Testgerät: **Xiaomi Redmi Note 10 Pro, Android 13 (API 33)**. Google Play-Dienste wären erlaubt, werden aber
   bisher nicht gebraucht (Auto-Start läuft über `LocationManager.addProximityAlert`).
 

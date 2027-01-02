@@ -85,7 +85,7 @@ class AppRouter {
 
     /** Doodle je Unterseite: der Kopf wechselt beim Blättern sein Bild. */
     enum class MountainPage {
-        OVERVIEW, PISTES, NAVIGATE
+        OVERVIEW, PISTES, NAVIGATE, BUS
     }
 
     enum class RestaurantFilter { ALL, MENU, PARTY, CALM }

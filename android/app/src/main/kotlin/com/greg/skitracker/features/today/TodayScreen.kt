@@ -90,6 +90,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.DisposableEffect
 import com.greg.skitracker.core.map.MapOverlays
 import com.greg.skitracker.features.crew.rememberFriendPins
+import com.greg.skitracker.features.profile.homePin
 import com.greg.skitracker.features.map.rememberMyLocation
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -200,6 +201,8 @@ fun TodayScreen() {
     val takePhoto = com.greg.skitracker.features.history.rememberPhotoCamera(live.activeDayID)
     val navState by c.navigation.state.collectAsState()
     val friendPins = rememberFriendPins()
+    val home by c.settings.home.collectAsState()
+    val homePin = remember(home) { homePin(home) }
     DisposableEffect(Unit) {
         c.crew.startLive()
         onDispose { c.crew.stopLive() }
@@ -262,7 +265,7 @@ fun TodayScreen() {
             // Gezeichnet wird sie im Hauptgerüst unter diesem Bildschirm, siehe `MainMap`.
             mainMap.show(MainMap.Content(
                 resort, track = track, follow = follow, onFollowChange = { follow = it }, marker = profileMarker,
-                overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins, sun = sunOverlay, faded = faded, places = places, highlight = highlight),
+                overlays = MapOverlays(route = navState.route?.line ?: emptyList(), friends = friendPins + listOfNotNull(homePin), sun = sunOverlay, faded = faded, places = places, highlight = highlight),
                 onSelect = { sel -> element = selectionKey(sel) },
                 onPlace = { element = it.key },
                 showsCompass = !full, compassTop = topHeight,
