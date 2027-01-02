@@ -73,6 +73,7 @@ Nichts (Stand 1.1.2027).
 - 5.07 (156): Lifte und Höhenmeter bei schlechtem GPS, Android `9799f6e`, iOS `db0a2a0`. Die Höhe auf der Notfall-Seite (im Android-Commit) betraf nur Android.
 - 5.08 (157): Webcams, Wetter für zehn Tage, Zeitvergleich mit Freunden, Fotos am Skitag, Android `1dd3026`, iOS `d1af269` und `7d123be`.
 - 5.10 (159): Oberfläche aufgeräumt (Bergschattierung als Bild, Tools, Kompass, Untertitel), Android `08734ad`, iOS `1317d29` und `ef4b5f6`. Huawei Band nur auf Android.
+- 5.11 (160): Ferienwohnung und Busplan, Android `90a2721`, iOS `606238f`.
 
 ## Verlauf
 
