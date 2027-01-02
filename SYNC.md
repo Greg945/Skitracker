@@ -67,12 +67,12 @@ Nichts (Stand 1.1.2027).
 | Huawei Band: Sensor am Bein, Anzeige am Handgelenk, Snowboard-Kurs (`band-test.md`, `band-display.md`, `band-course.md`) | Android → iOS | Die Verbindung läuft über „Gadgetbridge IMU“, das gibt es nur auf Android. |
 | Update-Suche mit Patch-Nummern (`96cfd8d`) | Android → iOS | Betrifft nur die Etiketten der Android-Versionen. |
 | Schneller Tab-Wechsel und geladene Karte (`31435f7`), gemerkte Stelle je Seite (`ad8b063`) | Android → iOS | Macht iOS von selbst: Tabs und Seiten bleiben dort erhalten. |
-| Fortschritts-Kacheln und Sitzplan auf Berg → Übersicht | Android → iOS | Die Übersicht ist auf beiden absichtlich anders aufgebaut. |
 
 ## Gleichzeitig gebaut (beim nächsten Sync überspringen)
 
 - 5.07 (156): Lifte und Höhenmeter bei schlechtem GPS, Android `9799f6e`, iOS `db0a2a0`. Die Höhe auf der Notfall-Seite (im Android-Commit) betraf nur Android.
 - 5.08 (157): Webcams, Wetter für zehn Tage, Zeitvergleich mit Freunden, Fotos am Skitag, Android `1dd3026`, iOS `d1af269` und `7d123be`.
+- 5.10 (159): Oberfläche aufgeräumt (Bergschattierung als Bild, Tools, Kompass, Untertitel), Android `08734ad`, iOS `1317d29` und `ef4b5f6`. Huawei Band nur auf Android.
 
 ## Verlauf
 
